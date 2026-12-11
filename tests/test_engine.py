@@ -290,5 +290,33 @@ class AgentReflexes(unittest.TestCase):
         self.assertEqual(second.action, "deny")
 
 
+class StoreCloseCase(unittest.TestCase):
+    def test_close_reaches_connections_opened_on_other_threads(self):
+        import sqlite3
+        import threading
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(Path(tmp) / "immunity.db")
+            store.put("k", "v")
+            held, ready, release = [], threading.Event(), threading.Event()
+
+            def worker():
+                store.get("k")
+                held.append(store.conn)
+                ready.set()
+                release.wait(5)
+
+            thread = threading.Thread(target=worker)
+            thread.start()
+            self.assertTrue(ready.wait(5))
+            store.close()
+            with self.assertRaises(sqlite3.ProgrammingError):
+                held[0].execute("SELECT 1")
+            release.set()
+            thread.join(5)
+            self.assertEqual(store.get("k"), "v")   # the store reconnects when it is used again
+            store.close()
+
+
 if __name__ == "__main__":
     unittest.main()

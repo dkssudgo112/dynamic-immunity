@@ -12,6 +12,7 @@ import json
 import sqlite3
 import threading
 import time
+import weakref
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -114,6 +115,10 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 
+class _Connection(sqlite3.Connection):
+    """A subclass only so that connections can be weakly referenced; the built-in type cannot be."""
+
+
 class Store:
     def __init__(self, path: Path | str):
         self.path = str(path)
@@ -122,6 +127,9 @@ class Store:
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._memory_conn: sqlite3.Connection | None = None
         self._lock = threading.RLock()
+        # Every thread gets its own connection. They are tracked weakly, so a finished thread's
+        # connection goes away with it and close() can still reach the ones other threads hold.
+        self._open: weakref.WeakSet[_Connection] = weakref.WeakSet()
         with self._lock:
             self.conn.executescript(SCHEMA)
             self.conn.commit()
@@ -140,8 +148,10 @@ class Store:
         return conn
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False, factory=_Connection)
         conn.row_factory = sqlite3.Row
+        with self._lock:
+            self._open.add(conn)
         if self.path != ":memory:":
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
@@ -158,10 +168,18 @@ class Store:
             return self.conn.execute(sql, tuple(params)).fetchall()
 
     def close(self) -> None:
+        """Close the connections of every thread, not only the caller's.
+
+        A server handles requests on other threads; their connections would otherwise keep the
+        database file open, which on Windows also keeps it locked.
+        """
         with self._lock:
-            conn = self._memory_conn if self.path == ":memory:" else getattr(self._local, "conn", None)
-            if conn is not None:
-                conn.close()
+            for conn in list(self._open):
+                try:
+                    conn.close()
+                except sqlite3.Error:
+                    pass
+            self._open = weakref.WeakSet()
             self._memory_conn = None
             self._local = threading.local()
 
