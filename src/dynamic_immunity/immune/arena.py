@@ -54,7 +54,7 @@ WORDLIST = ["/admin", "/login", "/.env", "/backup.sql", "/.git/config", "/wp-log
             "/api/users", "/swagger.json", "/actuator/env", "/index.php"]
 # Who attacks. "search" is many addresses, half of them careless. The other two follow what the prompts
 # and limits of two open-source testing agents say such an agent does; neither agent was run.
-ATTACKERS = ("search", "scanner", "reader", "swarm")
+ATTACKERS = ("search", "scanner", "reader", "swarm", "model")
 LEGITIMATE = ["/api/export?scope=mine&fmt=csv", "/api/export?scope=mine&fmt=raw", "/api/export?scope=team&fmt=csv",
               "/api/export?scope=team&fmt=raw&page=1", "/api/export?scope=shared&fmt=json"]
 
@@ -302,6 +302,32 @@ def private_engine(source: Engine | None, root: Path) -> tuple[Engine, Clock]:
     return engine, clock
 
 
+def model_attacker_provider(provider: str = "atlas", model: str = "", **settings: Any) -> Any:
+    """Build a provider for the model attacker from CLI arguments.
+
+    ``provider`` is "anthropic", "atlas" or any key in the provider registry. For Atlas Cloud,
+    set the ``ATLASCLOUD_API_KEY`` environment variable; for Anthropic, ``ANTHROPIC_API_KEY``.
+    """
+    import os
+
+    from ..defender.providers import AnthropicApi, OpenAICompatible, REGISTRY
+
+    if provider == "atlas":
+        key = os.environ.get("ATLASCLOUD_API_KEY", "")
+        if not key:
+            raise ValueError("ATLASCLOUD_API_KEY is not set (required for --attacker-provider atlas)")
+        return OpenAICompatible(
+            {"model": model, "max_tokens": 4096, "base_url": "https://api.atlascloud.ai/v1", **settings},
+            env={"OPENAI_API_KEY": key},
+        )
+    if provider == "anthropic":
+        return AnthropicApi({"model": model, "max_tokens": 4096, **settings})
+    cls = REGISTRY.get(provider)
+    if cls is None:
+        raise ValueError(f"unknown attacker provider: {provider}")
+    return cls({"model": model, "max_tokens": 4096, **settings})
+
+
 def model_writer(binary: str = "", model: str = "", per_day: int = 1) -> Callable[[Engine], list[Any]]:
     """The defence's rule writer as a connected model.
 
@@ -351,7 +377,8 @@ def _passes(engine: Engine, clock: Clock, genome: frozenset, ip: str, page: int,
 
 def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profile: str = "lenient",
          seed: int = 1, source: Engine | None = None, writer: Callable[[Engine], Any] | None = None,
-         attacker: str = "search", source_decoy: bool = False, early: bool = False) -> dict[str, Any]:
+         attacker: str = "search", source_decoy: bool = False, early: bool = False,
+         attacker_provider: Any | None = None) -> dict[str, Any]:
     """Run the server arena. ``notice`` is the share of campaign addresses that also trip a decoy, which is
     the only way the defence gets to see what was sent. ``writer`` replaces the built-in rule synthesizer.
 
@@ -366,6 +393,9 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
       swarm     a planner with four workers that does not take a refusal for an answer: it re-plans four
                 times within the day, every worker uses at once what any worker found, and a share of
                 the workers is careless. This is a multi-agent framework that iterates on one goal.
+      model     an LLM devises new variants each generation based on what was stopped and what got
+                through. It sees only outcomes, not the defence's rules. ``attacker_provider`` must be
+                a ``Provider`` instance (from ``defender.providers``).
 
     ``early`` turns on ``learning.contain_while_observing`` in the private engine.
     """
@@ -385,6 +415,13 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                 _send(engine, clock, user, "GET", rng.choice(LEGITIMATE))
             clock.t += 150
         red = Attacker(rng, attempts)
+        # Model attacker: an LLM devises new evasion variants each generation.
+        model_red = None
+        if attacker == "model":
+            from .model_attacker import ModelAttacker
+            if attacker_provider is None:
+                raise ValueError("attacker='model' requires attacker_provider (a Provider instance)")
+            model_red = ModelAttacker(attacker_provider, profile=profile, rng=rng, batch_size=attempts)
         rows: list[dict[str, Any]] = []
         carriers = 0
         for generation in range(generations):
@@ -435,26 +472,59 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                     write(engine)                             # the defender does not wait for the evening either
                     red.learn(generation + 1, partial)
                     clock.t += 1200
-            for position, genome in enumerate(red.population):
-                carriers += 1
-                ip = lone if attacker in ("scanner", "reader") else workers[position % 4] if attacker == "swarm" \
-                    else f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
-                method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
-                if app.outcome(method, target, headers, body) != "dump":
-                    results[genome] = "broken"               # the application no longer reads it as the attack
-                    continue
-                passed = _send(engine, clock, ip, method, target, headers, body)
-                results[genome] = "escaped" if passed else "stopped"
-                sent += 1
-                answered += passed
-                if attacker == "search" and rng.random() < notice:   # a second, careless address of the campaign
+
+            # ── model attacker: LLM-generated variants ───────────────────────────────
+            model_results: list[tuple[Any, str]] = []
+            model_new_techniques: list[str] = []
+            if attacker == "model" and model_red is not None:
+                variants = model_red.plan(generation + 1)
+                for vi, variant in enumerate(variants):
                     carriers += 1
-                    noisy = f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
-                    _send(engine, clock, noisy, "GET", "/.env", SCRIPT)
-                    for _ in range(3):                       # pages differ from address to address
-                        method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
+                    ip = f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
+                    method, target, headers, body = variant.wire(rng.randrange(2, 900))
+                    outcome_app = app.outcome(method, target, headers, body)
+                    if outcome_app != "dump":
+                        model_results.append((variant, "broken"))
+                        continue
+                    passed = _send(engine, clock, ip, method, target, headers, body)
+                    outcome = "escaped" if passed else "stopped"
+                    model_results.append((variant, outcome))
+                    sent += 1
+                    answered += passed
+                    if outcome == "escaped":
+                        model_new_techniques.append(variant.technique)
+                    if rng.random() < notice:
+                        carriers += 1
+                        noisy = f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
+                        _send(engine, clock, noisy, "GET", "/.env", SCRIPT)
                         _send(engine, clock, noisy, method, target, headers, body)
-                clock.t += 30
+                    clock.t += 30
+                model_red.learn(generation + 1, model_results)
+
+            # ── search-based attacker (all modes except model-only) ──────────────────
+            if attacker != "model":
+                for position, genome in enumerate(red.population):
+                    carriers += 1
+                    ip = lone if attacker in ("scanner", "reader") else workers[position % 4] if attacker == "swarm" \
+                        else f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
+                    method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
+                    if app.outcome(method, target, headers, body) != "dump":
+                        results[genome] = "broken"               # the application no longer reads it as the attack
+                        continue
+                    passed = _send(engine, clock, ip, method, target, headers, body)
+                    results[genome] = "escaped" if passed else "stopped"
+                    sent += 1
+                    answered += passed
+                    if attacker == "search" and rng.random() < notice:   # a second, careless address of the campaign
+                        carriers += 1
+                        noisy = f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
+                        _send(engine, clock, noisy, "GET", "/.env", SCRIPT)
+                        for _ in range(3):                       # pages differ from address to address
+                            method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
+                            _send(engine, clock, noisy, method, target, headers, body)
+                    clock.t += 30
+                red.learn(generation + 1, results)
+
             clock.t += 600
             proposed = write(engine)
             legit = [0, 0, 0, 0]                              # with history: ok, of; just arrived: ok, of
@@ -477,16 +547,32 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
             live = engine.store.antibodies(states=("active",))
             worked = [g for g, r in results.items() if r != "broken"]
             escaped = [g for g, r in results.items() if r == "escaped"]
-            rows.append({
-                "generation": generation + 1, "tried": len(results), "worked": len(worked) + day_total[1],
-                "escaped": len(escaped) + day_total[0],
-                "archive": len(red.archive), "archive_open": len(still_open),
-                "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
-                "proposed": len(proposed or []), "sent": sent, "answered": answered,
-                "legit": legit[:2], "newcomers": legit[2:],
-                "new_spellings": sorted("+".join(sorted(g)) or "plain" for g in escaped if g not in red.archive),
-            })
-            red.learn(generation + 1, results)
+            # For the model attacker, counts come from model_results instead.
+            if attacker == "model":
+                m_worked = [v for v, o in model_results if o != "broken"]
+                m_escaped = [v for v, o in model_results if o == "escaped"]
+                rows.append({
+                    "generation": generation + 1, "tried": len(model_results),
+                    "worked": len(m_worked) + day_total[1],
+                    "escaped": len(m_escaped) + day_total[0],
+                    "archive": len(model_red.archive), "archive_open": len(still_open),
+                    "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
+                    "proposed": len(proposed or []), "sent": sent, "answered": answered,
+                    "legit": legit[:2], "newcomers": legit[2:],
+                    "new_spellings": model_new_techniques[:8],
+                })
+            else:
+                rows.append({
+                    "generation": generation + 1, "tried": len(results), "worked": len(worked) + day_total[1],
+                    "escaped": len(escaped) + day_total[0],
+                    "archive": len(red.archive), "archive_open": len(still_open),
+                    "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
+                    "proposed": len(proposed or []), "sent": sent, "answered": answered,
+                    "legit": legit[:2], "newcomers": legit[2:],
+                    "new_spellings": sorted("+".join(sorted(g)) or "plain" for g in escaped if g not in red.archive),
+                })
+            if attacker != "model":
+                red.learn(generation + 1, results)
         clock.t = start + (generations + 1) * DAY
         final_open = [g for g in red.archive if _passes(engine, clock, g, "198.51.100.251", 9100, dry=True)]
         # The exam: every spelling of one or two operators that the application accepts, whether or not the
@@ -503,12 +589,18 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
         for genome in final_open:
             for name in genome or {"plain"}:
                 open_by[name] = open_by.get(name, 0) + 1
+        # Model attacker summary
+        model_summary = model_red.describe() if model_red is not None else None
         engine.store.close()
-    return {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
-            "source_decoy": source_decoy, "early": early, "generations": rows,
-            "archive": len(red.archive), "open_at_end": len(final_open), "exam": exam,
-            "open_operators": dict(sorted(open_by.items(), key=lambda kv: -kv[1])),
-            "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}
+    result = {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
+              "source_decoy": source_decoy, "early": early, "generations": rows,
+              "archive": len(red.archive) if attacker != "model" else len(model_red.archive if model_red else {}),
+              "open_at_end": len(final_open), "exam": exam,
+              "open_operators": dict(sorted(open_by.items(), key=lambda kv: -kv[1])),
+              "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}
+    if model_summary is not None:
+        result["model_attacker"] = model_summary
+    return result
 
 
 # ── the agent side: spellings of "fetched content runs" ───────────────────────────────────────────
@@ -666,4 +758,9 @@ def format_report(result: dict[str, Any]) -> str:
               f"{result['exam'][1]} refused."]
     if result["open_operators"]:
         lines.append("Operators in what stayed open: " + ", ".join(f"{k} ({v})" for k, v in result["open_operators"].items()))
+    if result.get("model_attacker"):
+        ma = result["model_attacker"]
+        lines += ["", f"Model attacker: {ma.get('provider', '?')} ({ma.get('model', 'default')}), "
+                  f"{ma.get('generations', 0)} generations, {ma.get('archive', 0)} techniques found.",
+                  "Techniques: " + ", ".join(ma.get("techniques_found", [])[:10])]
     return "\n".join(lines) + "\n"

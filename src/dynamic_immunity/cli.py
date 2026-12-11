@@ -308,16 +308,33 @@ def cmd_cycle(args: argparse.Namespace) -> int:
 
 def cmd_arena(args: argparse.Namespace) -> int:
     """Spar with a simulated attacker. A private copy of the rules, in memory; nothing live is touched."""
+    import os
+
     from .immune import arena
+
     if args.surface == "agent":
         result = arena.spar_agent(seed=args.seed)
     elif args.surface == "exfil":
         result = arena.spar_exfil()
     else:
         writer = arena.model_writer(args.defender_binary, args.defender_model) if args.writer == "model" else None
+        attacker_provider = None
+        if args.attacker == "model":
+            provider_name = args.attacker_provider or "atlas"
+            model_name = args.attacker_model or ""
+            try:
+                attacker_provider = arena.model_attacker_provider(provider_name, model_name)
+            except ValueError as exc:
+                _print({"error": str(exc)})
+                return 2
+            ok, detail = attacker_provider.available()
+            if not ok:
+                _print({"error": f"attacker provider not available: {detail}"})
+                return 2
         result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed, writer=writer,
                             notice=args.notice, source=_engine(args), attacker=args.attacker,
-                            source_decoy=args.source_decoy, early=args.early)
+                            source_decoy=args.source_decoy, early=args.early,
+                            attacker_provider=attacker_provider)
     if args.json:
         _print(result)
     else:
@@ -333,6 +350,47 @@ def cmd_drill(args: argparse.Namespace) -> int:
     else:
         print(drill.format_report(result))
     return 0
+
+
+def cmd_check_normal(args: argparse.Namespace) -> int:
+    import os
+    import sqlite3
+
+    from .defender.providers import AnthropicApi, OpenAICompatible, ProviderError
+    from .immune import normal_check
+
+    if args.model and not args.provider:
+        _print({"error": "--model requires --provider"})
+        return 2
+    provider = None
+    if args.provider == "anthropic":
+        provider = AnthropicApi({"model": args.model, "max_tokens": 1024, "effort": "low"})
+    elif args.provider == "atlas":
+        if not args.model:
+            _print({"error": "--provider atlas requires --model"})
+            return 2
+        key = os.environ.get("ATLASCLOUD_API_KEY")
+        if not key:
+            _print({"error": "ATLASCLOUD_API_KEY is not set"})
+            return 2
+        provider = OpenAICompatible(
+            {"model": args.model, "max_tokens": 1024, "base_url": "https://api.atlascloud.ai/v1"},
+            env={"OPENAI_API_KEY": key},
+        )
+    if provider is not None:
+        available, detail = provider.available()
+        if not available:
+            _print({"error": detail})
+            return 2
+
+    home = Path(args.home) if args.home else cfg.find_home()
+    try:
+        report = normal_check.check(home, provider=provider)
+    except (OSError, ValueError, sqlite3.Error, ProviderError) as exc:
+        _print({"error": str(exc)})
+        return 2
+    _print({"planner": args.provider or "builtin", **report})
+    return 1 if report["matches"] else 0
 
 
 def cmd_feed(args: argparse.Namespace) -> int:
@@ -543,11 +601,19 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
+    p = add("check-normal", cmd_check_normal, "check learned rules for matches on operator-approved HTTP samples")
+    p.add_argument("--provider", choices=("anthropic", "atlas"), help="optionally plan more normal client profiles")
+    p.add_argument("--model", help="override the Anthropic model or specify an Atlas Cloud model ID")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
     p.add_argument("--surface", choices=("server", "agent", "exfil"), default="server")
-    p.add_argument("--attacker", choices=("search", "scanner", "reader", "swarm"), default="search",
+    p.add_argument("--attacker", choices=("search", "scanner", "reader", "swarm", "model"), default="search",
                    help="many careless addresses, an agent driving scanners, one that read the source, "
-                        "or a planner with workers that re-plans within the day")
+                        "a planner with workers that re-plans within the day, "
+                        "or a model that devises new variants each generation")
+    p.add_argument("--attacker-provider", default="atlas",
+                   help="with --attacker model: the provider for the attacker LLM (atlas, anthropic, openai, google)")
+    p.add_argument("--attacker-model", default="",
+                   help="with --attacker model: the model ID to use for the attacker")
     p.add_argument("--writer", choices=("synth", "model"), default="synth",
                    help="who writes the defence's rules: the built-in synthesizer, or the connected AI defender")
     p.add_argument("--defender-binary", default="", help="with --writer model: a claude-compatible command to call")
