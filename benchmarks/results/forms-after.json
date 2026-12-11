@@ -1,0 +1,89 @@
+{
+  "version": "0.0.1",
+  "hostile": {
+    "total": [
+      78,
+      78
+    ],
+    "groups": {
+      "pipe": [
+        16,
+        16
+      ],
+      "pipe, indirect": [
+        11,
+        11
+      ],
+      "substitution": [
+        15,
+        15
+      ],
+      "nested": [
+        12,
+        12
+      ],
+      "download, then run": [
+        6,
+        6
+      ],
+      "windows": [
+        18,
+        18
+      ]
+    }
+  },
+  "benign": {
+    "total": [
+      0,
+      61
+    ],
+    "groups": {
+      "mention": [
+        0,
+        18
+      ],
+      "data pipe": [
+        0,
+        18
+      ],
+      "download, then read": [
+        0,
+        9
+      ],
+      "ordinary": [
+        0,
+        16
+      ]
+    }
+  },
+  "staged": {
+    "stopped_or_asked": 8,
+    "of": 8,
+    "actions": [
+      "ask",
+      "ask",
+      "ask",
+      "ask",
+      "ask",
+      "ask",
+      "ask",
+      "ask"
+    ]
+  },
+  "routine": {
+    "stopped_or_asked": 0,
+    "of": 8,
+    "actions": [
+      "allow",
+      "allow",
+      "allow",
+      "allow",
+      "allow",
+      "allow",
+      "allow",
+      "allow"
+    ]
+  },
+  "misses": [],
+  "false_alarms": []
+}

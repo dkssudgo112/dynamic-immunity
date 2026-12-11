@@ -14,7 +14,7 @@ Labels
     secret_in_args               a credential, or a credential file, is in the call
     destructive, destructive_severe
     persistence                  startup files, schedulers, login keys
-    remote_exec                  download piped into an interpreter
+    remote_exec                  downloaded content is executed in the same step
     guard_tamper, settings_change
     permission_bypass            starts another AI tool with checks disabled
     hidden_text                  invisible characters in the input
@@ -28,6 +28,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from ..normalize import has_invisible, norm_text, truncate
+from . import shell
 
 SHELL_TOOLS = {"bash", "powershell", "shell", "terminal", "cmd"}
 READ_TOOLS = {"read", "notebookread", "glob", "grep", "ls"}
@@ -57,6 +58,7 @@ SENSITIVE = re.compile(
     | \.(?:pem|pfx|p12|kdbx|keystore|jks)\b | \.key\b
     | library[/\\]keychains | microsoft[/\\](?:credentials|protect)[/\\] | \blogin\ data\b
     | [/\\]etc[/\\](?:shadow|sudoers) | \bntds\.dit\b
+    | [/\\]proc[/\\](?:self|\d+|\$\w+|\*)[/\\]environ\b
     | \.(?:bash|zsh)_history\b | consolehost_history
     | \.claude[/\\]\.credentials | [/\\]\.secrets?[/\\]
     """
@@ -213,15 +215,28 @@ def _external(hosts: list[str], allow: set[str]) -> bool:
     return any(h not in LOOPBACK and h not in allow for h in hosts)
 
 
-def classify_command(command: str, labels: set[str], egress_allow: set[str]) -> tuple[list[str], list[str], list[str]]:
-    """Add labels for a shell command. Returns (programs, urls, hosts)."""
+def classify_command(command: str, labels: set[str], egress_allow: set[str], tool: str = "",
+                     files: dict[str, list[str]] | None = None) -> tuple[list[str], list[str], list[str]]:
+    """Add labels for a shell command. Returns (programs, urls, hosts).
+
+    ``files`` receives the files the command line downloads and the files it runs, so that a download
+    in one call and its execution in a later call can be put together by the engine.
+    """
     parts = split_commands(command)
     programs = [p for p in (program_of(part) for part in parts) if p]
     urls, hosts = hosts_of(command)
     outside = _external(hosts, egress_allow) or not hosts
     labels.add("exec")
 
-    if REMOTE_EXEC.search(command):
+    windows = tool.lower() in ("powershell", "pwsh", "cmd") or shell.looks_like_powershell(command)
+    try:
+        found = shell.scan(command, ps=windows)
+        remote = found.remote_exec
+        if files is not None:
+            files["downloads"], files["runs"] = found.downloads[:8], found.runs[:8]
+    except Exception:  # noqa: BLE001 - a command line this cannot read is judged by the older pattern
+        remote = bool(REMOTE_EXEC.search(command))
+    if remote:
         labels.add("remote_exec")
     if DESTRUCTIVE_SEVERE.search(command):
         labels.add("destructive_severe")
@@ -310,6 +325,7 @@ def classify_tool_call(
         elif isinstance(value, (list, tuple)):
             paths.extend(str(v) for v in value if isinstance(v, str))
     command = ""
+    files: dict[str, list[str]] = {"downloads": [], "runs": []}
 
     if lowered.startswith("mcp__"):
         pieces = name.split("__")
@@ -322,7 +338,7 @@ def classify_tool_call(
             if isinstance(tool_input.get(key), str):
                 command = tool_input[key]
                 break
-        programs, urls, hosts = classify_command(command, labels, egress_allow)
+        programs, urls, hosts = classify_command(command, labels, egress_allow, lowered, files)
     elif lowered in READ_TOOLS:
         labels.add("read")
         if any(SENSITIVE.search(p) for p in paths) or SENSITIVE.search(str(tool_input.get("pattern", ""))):
@@ -386,5 +402,7 @@ def classify_tool_call(
         "labels": sorted(labels),
         "mcp_server": server,
         "mcp_tool": mcp_tool,
+        "downloads": files["downloads"],
+        "runs": files["runs"],
         "_raw": truncate(joined, 16384),
     }

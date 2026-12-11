@@ -24,6 +24,17 @@ A second round, after reading further (Paragraph and the allergy attacks on sign
 - New settings under `learning`: `clean_quorum`, `reject_quorum`, `clean_pass_budget`, `clean_pass_window_seconds`, `precedent_samples`, `standing_recovery_seconds`, `corpus_per_client`. An existing database is migrated when it is opened.
 - Fixed on Windows: `immunity hook` and `Store.close()` now close every SQLite connection, including those opened on other threads.
 
+
+Source of other open-source tools was read (guards for agents and servers, and autonomous testing agents; nothing was run), and three things were measured and changed. [docs/evaluation.md](docs/evaluation.md), third round.
+
+- The agent gate reads a command line the way a shell does instead of matching a pattern over its text. Downloaded content that is executed is refused in 78 of 78 spellings written for the test (36 before); 61 harmless command lines that mention such a command or pipe a download into something that reads it as data are all left alone (23 were refused before). New module `innate/shell.py`.
+- A file that one call downloads and a later call in the same session runs is put to the person (`innate.agent.staged-exec`).
+- A match with normal samples rejects a learned rule only when five independent clients did it at different times. Before, one request sent ahead of the attack from an address that was kept clean made the right rule look wrong. The sample of normal traffic is spread over two-hour windows, a rule is checked against it again before promotion, and a rule's note names who sent matching requests before it existed. New settings `learning.normal_window_seconds`, `normal_support_windows`, `corpus_windows`.
+- A decoy credential is recognised base64-encoded (also inside a larger encoded file), hex-encoded and reversed, on both surfaces.
+- New decoy credentials are random strings without a common prefix. Existing installations keep theirs.
+- A run of variation selectors counts as hidden text; reading `/proc/<pid>/environ` counts as access to secrets; the scanner list knows ffuf, commix and wfuzz by their default headers.
+- New: `benchmarks/command_forms.py` and `benchmarks/signals.py`.
+
 ## 0.0.1 (pre-release)
 
 First public version. Pre-release: commands, configuration keys and the rule format may still change.

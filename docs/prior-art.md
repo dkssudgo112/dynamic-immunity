@@ -79,6 +79,27 @@ As of the date above we did not find an open-source project that does all six fo
 | Paragraph (Newsome, Karp and Song, RAID 2006; [author copy](https://intelli-sec.cs.berkeley.edu/papers/paragraph.pdf)) | Red herring and related attacks on learners that generate worm signatures | The redesign of the built-in synthesizer: one parameter per rule, known parameters only | — |
 | Allergy attack and Advanced Allergy Attacks (Chung and Mok, RAID 2006 and 2007) | Making a signature generator block normal traffic; the second paper argues a corpus of normal traffic does not prevent it | Tying rules to the attacked route, and a keep list that can name traffic before it exists | Read as abstracts only |
 
+## Read in December 2026: other guards, and tools on the other side
+
+Source was read; nothing was installed or run. What was measured afterwards is in [evaluation.md](evaluation.md), third round.
+
+| Project | What it does | What we took | Difference |
+|---|---|---|---|
+| [Prismor](https://github.com/PrismorSec/prismor) | Self-hosted control plane for agents: policy per rule in observe or enforce, MCP pinning, canaries, rule candidates mined from session history | Staged execution (a script downloaded earlier in the session); not letting a blocked agent's own report feed learning | The closest project on the agent side. Its mined rules wait for a person; there is no replay against recorded attacks and normal traffic, and no server surface |
+| [HOL Guard](https://github.com/hashgraph-online/hol-guard) | Hooks, an MCP proxy and an approval centre for coding agents; blocks package installs | — | No learning, no server surface |
+| [Doberman](https://github.com/DobermanCore/Doberman-Core) | Deterministic guard for coding agents with an adaptive layer that can only tighten; loosening needs a possession factor | Confirmation of the same rule here: learning tightens, people loosen | Agents only |
+| [injection-guard](https://github.com/Zazel-pixel/injection-guard) | One-file hook guard, measured on public datasets, with a list of what it misses | The spellings of download-and-run it lists as open; its regression lists as a check on our classifier | Patterns over text; warns after a tool call instead of deciding before one |
+| [open-appsec](https://github.com/openappsec/openappsec) | Machine-learning WAF that learns what is normal in the protected environment | "Normal" needs several sources in several time windows | A model over payloads, not explicit rules; servers only |
+| [gatewarden](https://github.com/limitcool/gatewarden) | AI-assisted WAF behind `forward_auth`; a model proposes rules, a person publishes them | — | Early; no replay, no agents |
+| [Arcjet](https://github.com/arcjet/arcjet-js) | SDK that protects server routes and agent tool calls | — | Decisions involve the vendor's service; no learning |
+| [nono](https://github.com/nolabs-ai/nono) | Kernel-enforced sandbox for agents, with credential injection | — | Isolation instead of judgement; a good layer underneath this one |
+| [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | Scans skills and MCP servers before installation | — | Before install, not at run time |
+| [Uber ADR](https://github.com/uber/ADR) | Detection and response for agents in production: a cheap first triage, then deeper reasoning | The two-step use of a model, as a way to keep the defender affordable (not built yet) | Detection after the fact |
+| [AiSOC](https://github.com/beenuar/AiSOC) | Self-hosted SOC: rules that must be seen to fire on replayed events, retro-hunts over history | A new rule names earlier matching requests, and is checked again before promotion | Works on telemetry after the fact |
+| [mcp-gateway-security-bench](https://github.com/mapyr/mcp-gateway-security-bench) | A benchmark of checks for MCP intermediaries | A list to hold our MCP proxy against (roadmap) | — |
+| [promptfoo](https://github.com/promptfoo/promptfoo) | Evaluation and red-team framework for LLM applications | Transformed copies of a planted value; hidden text in variation selectors; reads of `/proc/*/environ` | It tests; it does not sit in the path |
+| [PentAGI](https://github.com/vxcontrol/pentagi), [Shannon](https://github.com/KeygraphHQ/shannon) | Autonomous penetration-testing agents | What such an agent looks like from the server, from their prompts and limits ([threat-model.md](threat-model.md)) | The other side. Read to defend against; never run |
+
 ## Formats we want to stay compatible with
 
 - **In:** OSV schema for advisories.

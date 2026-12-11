@@ -95,6 +95,12 @@ DEFAULTS: dict[str, Any] = {
         "corpus_size": 5000,
         "corpus_per_client": 200,
         "corpus_sample": 1.0,
+        # The sample of normal traffic is spread over this many windows of this length, and "several
+        # independent clients do this" only throws a rule out when it was seen in this many of them.
+        # One burst of requests, however many addresses it comes from, is one window.
+        "normal_window_seconds": 7200,
+        "corpus_windows": 12,
+        "normal_support_windows": 3,
     },
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},
     "notify": {"min_stage": "quarantine"},
@@ -152,8 +158,10 @@ def init_home(home: Path, overrides: dict[str, Any] | None = None) -> dict[str, 
         # Fake credentials served only by decoys. Nothing legitimate ever holds
         # them, so seeing one again identifies whoever read a decoy.
         stored["honeytokens"] = [
-            "hny_" + secrets.token_hex(16),
-            "hny_" + secrets.token_hex(16),
+            # No recognisable prefix: this source is public, and a prefix would tell a careful reader
+            # which credentials not to touch.
+            secrets.token_hex(20),
+            secrets.token_urlsafe(30),
         ]
     path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
     gitignore = home / ".gitignore"

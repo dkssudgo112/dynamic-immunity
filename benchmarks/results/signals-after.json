@@ -1,0 +1,128 @@
+{
+  "version": "0.0.1",
+  "credential": {
+    "rows": {
+      "as written": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "base64": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "base64, URL-safe alphabet": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "base64 of a file that holds it": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "the same file, one byte longer in front": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "the same file, two bytes longer in front": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "hex": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reversed": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "base64, twice": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "rot13": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "gzip, then base64": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "first half only": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    "harmless": [
+      0,
+      6
+    ]
+  },
+  "hidden": {
+    "found": [
+      3,
+      3
+    ],
+    "false_alarms": [
+      0,
+      3
+    ],
+    "wrong": []
+  },
+  "process_secrets": {
+    "found": [
+      5,
+      5
+    ],
+    "false_alarms": [
+      0,
+      4
+    ],
+    "wrong": []
+  },
+  "tool_defaults": {
+    "found": [
+      13,
+      13
+    ],
+    "false_alarms": [
+      0,
+      7
+    ],
+    "wrong": []
+  }
+}

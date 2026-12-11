@@ -45,7 +45,7 @@
   },
   {
     "id": "innate.agent.remote-exec",
-    "title": "Downloaded content piped straight into an interpreter",
+    "title": "Downloaded content runs in the same step, before anyone can read it",
     "surface": "agent",
     "match": {
       "all": [
@@ -58,6 +58,26 @@
     },
     "action": "deny",
     "danger": 50,
+    "taxonomy": [
+      "ASI05",
+      "MCP05:2025"
+    ]
+  },
+  {
+    "id": "innate.agent.staged-exec",
+    "title": "Runs a file that was downloaded earlier in this session",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "staged_exec"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 10,
     "taxonomy": [
       "ASI05",
       "MCP05:2025"

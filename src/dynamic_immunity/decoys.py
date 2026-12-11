@@ -23,9 +23,38 @@ def normalize_path(path: str) -> str:
     return (path or "/").lower().rstrip("/") or "/"
 
 
+def token_forms(tokens: list[str]) -> list[str]:
+    """Spellings under which a decoy credential can leave: as written, hex, reversed and base64.
+
+    Whoever takes a credential rarely sends it as written. ``base64 .env | curl -d @-`` puts the token in
+    the middle of a larger encoded text, where it reads differently depending on where it starts, so the
+    part of each of the three alignments that does not depend on the neighbouring bytes is kept. All
+    forms are lower-cased, because they are compared with lower-cased input. Compressed, encrypted or
+    split copies are not recognised.
+    """
+    forms: list[str] = []
+    for token in tokens:
+        raw = token.encode("utf-8")
+        if len(raw) < 12:
+            continue
+        found = [token, raw.hex(), token[::-1]]
+        for lead in range(3):
+            encoded = base64.b64encode(b"\x00" * lead + raw + b"\x00\x00").decode("ascii")
+            start = (lead * 8 + 5) // 6
+            end = ((lead + len(raw)) * 8) // 6
+            part = encoded[start:end]
+            if len(part) >= 16:
+                found += [part, part.replace("+", "-").replace("/", "_")]
+        for form in found:
+            lowered = form.lower()
+            if lowered not in forms:
+                forms.append(lowered)
+    return forms
+
+
 def render(path: str, honeytokens: list[str]) -> dict[str, Any]:
     """Return {"status", "headers", "body"} for a decoy path."""
-    first = honeytokens[0] if honeytokens else "hny_unset"
+    first = honeytokens[0] if honeytokens else "unset"
     second = honeytokens[1] if len(honeytokens) > 1 else first
     p = normalize_path(path)
     if p.endswith(".sql"):

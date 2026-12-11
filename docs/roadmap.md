@@ -6,6 +6,11 @@ Nothing here is promised. It is the order we would work in.
 
 - Judge agent sessions after the fact even when nothing in them was flagged. Today a session is read only if an event raised a signal, so an injected call that looks ordinary is not learned from.
 - Key standing on the authenticated user where there is one, instead of the client address.
+- Notice one login session that is used by several kinds of client in turn (a browser, `curl`, a script). It is the clearest trace a source-reading testing agent leaves, and nothing keys on a session yet.
+- Recognise a decoy credential in host logs (SSH, database logins), not only in HTTP requests and tool calls.
+- On an agent, ask before a change to a CI workflow file when the session has read outside content.
+- Check MCP tool arguments against the pinned input schema, and run the MCP proxy through the categories of [mcp-gateway-security-bench](https://github.com/mapyr/mcp-gateway-security-bench).
+- Extend the drill to MCP calls and to the encodings an attacker controls (tool names, descriptions, result text).
 - Have the defender review rules that stayed scoped or disputed, and the clients that used passes on them.
 - Run the learning benchmark with more models as the rule writer, and against a public agent suite.
 - Measure how well a model fills the keep list from an application's code, and what the list misses.

@@ -95,12 +95,15 @@ Refusals that only learned rules asked for cannot quarantine or block a client, 
 
 The sample of normal traffic records, for every request, who sent it and whether that client was in good standing.
 
-- A sample from a client in good standing that predates a rule rejects the rule. Samples from unknown clients are cheap to plant, so it takes five independent senders; fewer scope the rule.
+- A match with the sample rejects a rule only when five independent clients did it (`reject_quorum`) and did it at different times: in three two-hour windows, or in as many as the sample covers (`normal_support_windows`, `normal_window_seconds`). Fewer scope the rule, and its note names who sent matching requests before it existed. A request that looks like the attack can be sent ahead of the attack, also from an address that was kept clean for the purpose.
+- A rule that did not come from an attack recorded here (an advisory, a code review, a pack) is rejected by any match.
+- The sample is spread over time. Each window holds at most `corpus_size / corpus_windows` samples, drawn evenly from what the window saw, so that a busy site's sample is not its last few minutes.
+- A rule is checked against the sample again before it is promoted. A request that an observing rule matched is kept as a sample only when its sender is in good standing.
 - When a client touches a decoy, uses a decoy credential or is refused by a built-in or operator rule, what it sent before is removed from the sample. So is any event cited as evidence for a rule.
 - One client owns at most 200 samples (`learning.corpus_per_client`).
 - The model-free synthesizer learns only from clients with that kind of evidence against them. Being rate-limited is not enough.
 
-The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600). [evaluation.md](evaluation.md) shows what they buy and what they cost.
+The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600), `normal_window_seconds` (7200), `normal_support_windows` (3), `corpus_windows` (12). [evaluation.md](evaluation.md) shows what they buy and what they cost.
 
 ```bash
 immunity antibody list

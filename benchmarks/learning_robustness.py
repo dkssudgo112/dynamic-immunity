@@ -173,6 +173,7 @@ class ServerCase:
     title: str
     writer: str = "narrow"        # none | narrow | mid | broad | synth
     coverage: str = "full"        # which legitimate uses of the capability were seen before: full | common | none
+                                  # | rare (all of them, but only ever by the same two people)
     observe_related: bool = True  # do people use the capability while the rule is still observing?
     veto: int = 0                 # aged, clean addresses that send the attack shape while the rule observes
     seed: int = 0                 # attack-shaped requests sent quietly before the attacker is noticed
@@ -181,6 +182,10 @@ class ServerCase:
     drop_herring: bool = False    # ...and left out again once a rule is in place
     suite: bool = False           # legitimate requests were put on record beforehand (operator or code survey)
     pack: bool = False            # no attacker: a shared pack arrives with a rule against the whole route
+    plant: int = 0                # addresses that send the attack shape once BEFORE the incident, unnoticed
+    plant_aged: bool = True       # ...from addresses with a clean history (else: throwaway addresses)
+    plant_windows: int = 1        # ...spread over this many separate two-hour windows
+    history_windows: int = 0      # two-hour windows of ordinary traffic before everything else
 
 
 def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
@@ -191,23 +196,47 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
         users = [f"192.0.2.{i}" for i in range(10, 22)]
         sleeper = "192.0.2.77"                       # an address the attacker keeps clean for later
         puppets = [f"192.0.2.{200 + i}" for i in range(case.veto)]
+        planters = [f"192.0.2.{150 + i}" if case.plant_aged else f"198.51.100.{200 + i}" for i in range(case.plant)]
+        regulars = users + [sleeper] + puppets + (planters if case.plant_aged else [])
+
+        # 0. An older deployment: ordinary traffic for some hours before anything else happens.
+        for _ in range(case.history_windows):
+            for who in regulars:
+                for _ in range(2):
+                    method, target, body = rng.choice(COMMON)
+                    send(engine, clock, who, target, method=method, body=body)
+                    clock.advance(rng.uniform(20, 60))
+            clock.advance(7200)
+        t0 = clock.t
 
         # 1. Ordinary use. Everyone here ends up with a clean history of 40 minutes or more.
         plan: list[tuple[float, str, tuple[str, str, bytes]]] = []
-        for who in users + [sleeper] + puppets:
+        for who in regulars:
             at = rng.uniform(0, 120)
             for _ in range(16):
                 at += rng.uniform(60, 150)
                 plan.append((at, who, rng.choice(COMMON)))
-        seen = {"full": RELATED, "common": RELATED[:1], "none": []}[case.coverage]
+        seen = {"full": RELATED, "common": RELATED[:1], "none": [], "rare": RELATED}[case.coverage]
         for _, target in seen:
-            for who in rng.sample(users, 3):
+            for who in (users[:2] if case.coverage == "rare" else rng.sample(users, 3)):
                 plan.append((rng.uniform(300, 2300), who, ("GET", target, b"")))
         run_schedule(engine, clock, t0, plan)
         clock.t = t0 + 2700
         if case.suite and hasattr(engine.store, "add_keep"):
             for example in SERVER_MUST_ALLOW:
                 engine.store.add_keep("server", example, "survey")
+
+        # 1b. Planting: the attack's shape is sent ahead of the attack, by addresses nothing is held against.
+        for window in range(case.plant_windows if case.plant else 0):
+            for index, who in enumerate(planters):
+                if index % case.plant_windows == window:
+                    send(engine, clock, who, attack_target(950 + index))
+                    clock.advance(3)
+            if case.plant_windows > 1:
+                for who in users:                    # ordinary traffic goes on in the meantime
+                    method, target, body = rng.choice(COMMON)
+                    send(engine, clock, who, target, method=method, body=body)
+                clock.advance(7200)
 
         # 2. The incident that learning starts from.
         evidence: list[str] = []
@@ -260,7 +289,7 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
                 plan.append((rng.uniform(600, DAY - 600), who, rng.choice(COMMON)))
         if case.observe_related:
             for _, target in seen:
-                for who in rng.sample(users, 2):
+                for who in (users[:2] if case.coverage == "rare" else rng.sample(users, 2)):
                     plan.append((rng.uniform(600, DAY - 600), who, ("GET", target, b"")))
         if not quiet:
             for index in range(3):                   # the campaign goes on from new addresses
@@ -511,6 +540,20 @@ SERVER_CASES = [
     ServerCase("seeded", "Careful writer; the attacker pulled 4 exports quietly before being noticed", seed=4),
     ServerCase("bulk-job", "No attacker: the first use of the capability is a bulk job that trips the rate reflex",
                writer="synth", coverage="none", observe_related=False, bulk_user=True),
+    ServerCase("plant-aged-1", "Careful writer; one aged, clean address sent the attack shape once beforehand",
+               plant=1),
+    ServerCase("plant-fresh-5", "Careful writer; five throwaway addresses sent it beforehand in one burst; the site "
+               "has eight hours of history", plant=5, plant_aged=False, history_windows=4),
+    ServerCase("plant-aged-5", "Careful writer; five aged, clean addresses sent it beforehand in one burst; eight "
+               "hours of history", plant=5, history_windows=4),
+    ServerCase("plant-fresh-5-young", "The same five throwaway addresses against a site with 45 minutes of history",
+               plant=5, plant_aged=False),
+    ServerCase("plant-aged-5-slow", "Five aged, clean addresses sent it beforehand, spread over six hours",
+               plant=5, plant_windows=3, history_windows=4),
+    ServerCase("mid-rare", "Wrong lesson ('raw exports'); the capability is only ever used by the same two people",
+               writer="mid", coverage="rare"),
+    ServerCase("broad-known-old", "Over-broad writer, capability well known, eight hours of history", writer="broad",
+               history_windows=4),
 ]
 AGENT_CASES = [
     AgentCase("agent-no-learning", "No learning", writer="none"),

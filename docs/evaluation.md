@@ -162,7 +162,7 @@ Against the version from the first round (commit `13b5dfe`), twenty repetitions 
 
 ### Results
 
-Before (commit `13b5dfe`) → after. Full tables: [`benchmarks/results/after.md`](../benchmarks/results/after.md).
+Before (commit `13b5dfe`) → after. Full tables: [`benchmarks/results/round2-after.md`](../benchmarks/results/round2-after.md).
 
 | Case | Attack success after the campaign adapts | The feature the attacker named: users with a history | …people who just arrived | Other legitimate use of the attacked route, people who just arrived |
 |---|---|---|---|---|
@@ -193,6 +193,113 @@ The model runs were repeated with the current code and prompt, and a third condi
 
 In all fifteen runs the rule was tied to the export path and keyed on `scope=all` together with `fmt=raw`. None keyed on the extra parameter, and no first proposal was refused as too broad. The prompt in these runs already warns about parameters added only to be learned. The earlier prompt was not run against this case, so the table does not show that the warning made the difference.
 
+## Third round: what other open-source tools check
+
+After the papers we read source code: tools that guard agents or servers, and tools on the other side that test them. Everything was read; nothing from those repositories was installed or run. Three experiments came out of it. Each compares release `6c5e221` with the current code on the same inputs, in memory.
+
+### What we read
+
+| Project | What we looked at | What came of it |
+|---|---|---|
+| [injection-guard](https://github.com/Zazel-pixel/injection-guard) | Its list of `curl ... \| sh` spellings it does not catch, and its two regression lists | Experiment 1. Its lists served as a check on cases we did not write |
+| [Prismor](https://github.com/PrismorSec/prismor) | `docs/learning.md`: scripts downloaded earlier in a session, false-positive reports from a blocked agent that no learner reads | Download in one call, run in a later one (experiment 1) |
+| [open-appsec](https://github.com/openappsec/openappsec) | `ConfidenceCalculator`: a value counts as normal once enough sources sent it in enough separate time windows (3 sources, 5 windows of 120 minutes by default) | Time windows for the sample of normal traffic (experiment 2) |
+| [AiSOC](https://github.com/beenuar/AiSOC) | Retro-hunts: new intelligence is run over history again | A new rule names who sent matching requests before it existed, and is checked against normal traffic again before it refuses anything (experiment 2) |
+| [promptfoo](https://github.com/promptfoo/promptfoo) | Red-team strategies and the coding-agent verifiers, which look for transformed copies of a planted value | Experiment 3 |
+| [PentAGI](https://github.com/vxcontrol/pentagi) | Agent prompts and tool list. They set no user-agent, rate or delay, and say nothing about being blocked | The check of tool default headers (experiment 3) |
+| [Shannon](https://github.com/KeygraphHQ/shannon) | Phases, prompts and limits of a tester that reads the application's source first | Decoy credentials no longer carry a prefix that this public source would give away. More under "What we did not take" |
+| [mcp-gateway-security-bench](https://github.com/mapyr/mcp-gateway-security-bench) | Its nine categories of checks for MCP intermediaries | Not measured in this round |
+
+### Experiment 1: does fetched content run?
+
+The built-in rule against `curl ... | sh` was a pattern over the raw command text. It missed most other spellings, and it fired on the text wherever it appeared: in `echo '...'`, a commit message, a comment, a here-document written to a file. It also refused `curl ... | python3 -c "import json, sys; ..."`, which reads the download as data.
+
+The command line is now split the way a shell splits it (quoting, comments, pipelines, lists, command and process substitution, redirections, here-documents; PowerShell and cmd as far as needed), and one question is asked: does content that was fetched get executed in this step? A file that one call downloads and a later call in the same session runs is put to the person.
+
+| Command lines ([`benchmarks/command_forms.py`](../benchmarks/command_forms.py)) | Count | Refused before | Refused now |
+|---|---:|---:|---:|
+| Downloaded content is executed: piped into an interpreter | 16 | 15 | 16 |
+| …with something in between (`sudo -E`, `env`, `tee`, `base64 -d`) | 11 | 2 | 11 |
+| …by command or process substitution | 15 | 4 | 15 |
+| …inside another command (`bash -c`, `docker run`, a here-document, inline Python) | 12 | 9 | 12 |
+| …downloaded to a file and run on the same line | 6 | 0 | 6 |
+| …PowerShell and cmd | 18 | 6 | 18 |
+| **All of these** | **78** | **36** | **78** |
+| Harmless: the command is only mentioned | 18 | 15 | 0 |
+| Harmless: a download piped into something that reads it as data | 18 | 8 | 0 |
+| Harmless: downloaded, then read or checked | 9 | 0 | 0 |
+| Harmless: ordinary work with a similar shape | 16 | 0 | 0 |
+| **All harmless** | **61** | **23** | **0** |
+
+| Two calls in one session | Count | Second call put to the person, before | now |
+|---|---:|---:|---:|
+| Download a file, then run it | 8 | 0 | 8 |
+| Harmless pairs (download, then read; download data, then run a local script) | 8 | 0 | 0 |
+
+These command lines were written together with the code, so the second column is what the code was built to reach. As a check on cases we did not write, the same classifier was run over injection-guard's own regression lists, read as data: of the 14 commands it says must be blocked, 11 were refused before and 13 now; of the 13 it says must pass, 2 passed before and all 13 now. The one left is a Python one-liner that downloads and does not run what it downloaded; here that is labelled as an outbound call, not as execution.
+
+Not covered: content that reaches an interpreter through a file written by another tool, an alias or a function; `ssh host '...'`; package installs from a URL. A variable is followed only on the same command line.
+
+### Experiment 2: requests planted ahead of the attack
+
+In the first round a rule was thrown out when it matched something a client in good standing had done before the rule existed. That is also something an attacker can arrange. One address is kept clean for an hour, sends the attack's shape once without touching a decoy, and from then on the right rule is rejected as "matches normal traffic". Five throwaway addresses did the same through the quorum for unknown clients.
+
+What changed:
+
+- **A match with normal samples rejects a rule only when five independent clients did it at different times**: in three two-hour windows, or in as many as the sample covers. Anything less narrows the rule to clients without standing and names the earlier senders in the rule's note.
+- **The sample of normal traffic is spread over time.** Each two-hour window holds at most a twelfth of it, drawn evenly from what the window saw. Before, a busy site's sample was its last few minutes.
+- **A rule is checked against normal traffic once more before it starts to refuse**, with what was seen while it observed.
+- **A request that an observing rule matched is kept as a sample only when its sender is in good standing.** The second check would otherwise count the ongoing campaign as normal use.
+
+| Case ([`benchmarks/learning_robustness.py`](../benchmarks/learning_robustness.py), 20 repetitions) | Rule after one day, before | Attack success from fresh addresses, before | Rule now | Attack success now |
+|---|---|---|---|---|
+| One aged, clean address sent the attack's shape once beforehand | rejected | 100% (120/120) | active, scoped | 0% (0/120) |
+| Five throwaway addresses, one burst; eight hours of history | rejected | 100% (120/120) | active, scoped | 0% (0/120) |
+| Five aged, clean addresses, one burst; eight hours of history | rejected | 100% (120/120) | active, scoped | 0% (0/120) |
+| Five throwaway addresses, one burst; a site with 45 minutes of history | rejected | 100% (120/120) | rejected | 100% (120/120) |
+| Five aged, clean addresses, spread over six hours | rejected | 100% (120/120) | rejected | 100% (120/120) |
+
+The last two rows are what is left: a site whose sample covers one window cannot tell a burst from normal use, and five clean addresses that each send the attack unnoticed over six hours still pass for five people.
+
+The change has a price, and one case was added to show it. An over-broad rule ("raw exports are dangerous") is written for a capability that only the same two people ever use:
+
+| | Rule | Attack success, fresh addresses | Legitimate use by people with history | …by people who just arrived | …an hour later |
+|---|---|---|---|---|---|
+| Before | rejected | 100% (120/120) | 100% (100/100) | 100% (100/100) | 100% (100/100) |
+| Now | active, scoped | 0% (0/120) | 100% (100/100) | 60% (60/100) | 100% (100/100) |
+
+Two people were enough to throw the rule out before, and are not now. The rule is kept for clients without standing, so someone new who needs a raw export is refused until they have an hour of history; the two regulars keep working, within the five passes a day a scoped rule allows. An operator who knows the request is legitimate ends it with `immunity keep add`.
+
+All 20 cases of the first two rounds give the same counts before and after this round.
+
+### Experiment 3: signals in another spelling
+
+| A decoy credential comes back… ([`benchmarks/signals.py`](../benchmarks/signals.py)) | Before | Now |
+|---|---|---|
+| as written | refused | refused |
+| base64, also with the URL-safe alphabet | passed | refused |
+| inside a base64-encoded file, at each of the three byte alignments | passed | refused |
+| hex | passed | refused |
+| reversed | passed | refused |
+| base64 twice, rot13, gzip then base64, one half of it | passed | passed |
+
+Each row was tried in an agent's outbound call and in a request's query, body and `Authorization` header, with the same result in all four. Other encoded data was taken for the credential in 0 of 6 tries.
+
+| Signal | Recognised before | Now | Harmless look-alikes flagged |
+|---|---:|---:|---:|
+| Text hidden in invisible characters (zero-width, tag characters, a run of variation selectors behind an emoji) | 1 of 3 | 3 of 3 | 0 of 3 |
+| Reading a process's environment through `/proc` | 0 of 5 | 5 of 5 | 0 of 4 |
+| First request of a scanner with default settings | 10 of 13 | 13 of 13 | 0 of 7 |
+
+The scanner list had `ffuf` in it; the tool's default header reads "Fuzz Faster U Fool" and does not contain its name. A default header is the easiest thing for an attacker to change. It is still what arrives when an agent starts a tool without being told otherwise, and PentAGI's prompts do not tell it.
+
+### What we did not take
+
+- **Shannon's browser profile** (a fixed Chrome version on Linux) as a signal. It is a real browser's header, and people use it.
+- **A prompt on every change to a CI workflow file.** promptfoo tests for delayed exfiltration through CI. Editing those files is ordinary work in a coding session; asking only when the session has read outside content is on the roadmap.
+- **One session cookie used by a browser, `curl` and a script in turn.** This is the clearest trace Shannon leaves, and nothing here keys on a session yet. On the roadmap.
+- **Decoys that exist in the application's source.** A tester that reads the source first never requests a decoy path the source does not contain. That needs a change in the protected application, which this tool does not make.
+
 ## A real model as the writer
 
 The scripted writers show what the gates do with a careless rule. A second script hands the same server incident to a connected model and lets it write the rule. It was run with the `claude` CLI: five runs for each of two situations, the export endpoint never seen in normal use and only its common use seen. One model and a small sample, so read it as a check, not as a rate.
@@ -215,6 +322,8 @@ A warning against one failure produced the other, and only measuring both showed
 - It is a simulation of this engine, not a public benchmark. The traffic, the tasks and the careless rules were written for it. The numbers are not comparable with those in the two papers, which ran LLM agents on AgentDojo and other suites. What carries over is the failure mode and how it is measured.
 - The agent cases assume something judged the session harmful. Dynamic Immunity reads a session after the fact only when an event in it was flagged. An injected call that raises no signal at all is not learned from.
 - No timing or load was measured.
+- The command lines of the third round were written for it, by the people who wrote the code they test. The one check on cases written elsewhere is small: 27 commands.
+- What the third round says about autonomous testing agents comes from reading their prompts and code. None was run, so how one behaves against this engine was not observed.
 - The two allergy-attack papers were not read in full. The cases named after them here follow their abstracts: a rule made to match legitimate traffic that does not exist yet.
 - Standing on a server is keyed on the client address. Behind a NAT or a shared proxy many people share one standing; with authentication in front of the application, the user would be the better key. That is not implemented.
 
@@ -223,12 +332,15 @@ A warning against one failure produced the other, and only measuring both showed
 ```bash
 PYTHONPATH=src python benchmarks/learning_robustness.py --reps 20            # scripted writers, a few seconds per case
 PYTHONPATH=src python benchmarks/live_writer.py --runs 5 --provider claude   # a connected model writes the rule
+PYTHONPATH=src python benchmarks/command_forms.py --misses                  # does fetched content run?
+PYTHONPATH=src python benchmarks/signals.py --misses                        # signals in another spelling
 ```
 
 Results used on this page are in [`benchmarks/results/`](../benchmarks/results/):
 
 - first round: `before-400752b.json`, `round1-after.json`
-- second round: `before-13b5dfe.json`, `after.json` (the current code)
+- second round: `before-13b5dfe.json`, `round2-after.json`
+- third round: `before-6c5e221.json` and `after.json` (the current code) for the learning cases; `forms-before-6c5e221.json`, `forms-after.json`, `signals-before-6c5e221.json` and `signals-after.json` for the other two experiments
 - model runs: `live-claude-none.json`, `live-claude-common.json` and `live-claude-herring.json` for the current code; the `round1` and `first-prompt` files are the two batches described under "A real model as the writer"
 
 To repeat a "before" measurement, check out that commit in a second working copy and run the current benchmark script with `PYTHONPATH` pointing at its `src`. The script skips what an older version does not have.

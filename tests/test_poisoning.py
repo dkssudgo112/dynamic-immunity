@@ -162,13 +162,71 @@ class Disputes(unittest.TestCase):
 
 
 class NormalSamples(unittest.TestCase):
-    def test_a_sample_from_a_regular_that_predates_the_rule_rejects_it(self):
+    def test_one_earlier_request_from_a_regular_narrows_the_rule_and_names_the_client(self):
+        # An address that was kept clean can send the attack's shape once, ahead of the attack. That must
+        # not be enough to throw the right rule out.
         engine, _ = make_engine()
         user, = regulars(engine, 1)
         ok(engine, "/docs/zxqdump-format", user)
         outcome = lifecycle.propose(engine, dict(BY_NAME), origin="defender", evidence=campaign(engine))
-        self.assertFalse(outcome["accepted"])
-        self.assertIn("normal samples", outcome["reason"])
+        self.assertTrue(outcome["accepted"], outcome)
+        self.assertEqual(outcome["scope"], "untrusted")
+        self.assertIn(f"ip:{user}", outcome["reason"])
+
+    def test_many_regulars_reject_a_rule_when_they_did_it_at_different_times(self):
+        window = 7200
+        for spread, accepted in ((False, True), (True, False)):
+            engine, _ = make_engine()
+            users = regulars(engine, 6)
+            for hour in range(4):                       # the sample of normal traffic covers eight hours
+                for index, user in enumerate(users):
+                    ok(engine, f"/projects/{index}/issues?page={hour}", user)
+                    if spread and index < 5 and hour == index % 3:
+                        ok(engine, "/docs/zxqdump-format", user)      # five people, at three different times
+                engine.clock.now += window
+            if not spread:
+                for user in users[:5]:                  # the same five requests, in one burst
+                    ok(engine, "/docs/zxqdump-format", user)
+            outcome = lifecycle.propose(engine, dict(BY_NAME), origin="defender", evidence=campaign(engine))
+            self.assertEqual(outcome["accepted"], accepted, (spread, outcome))
+            if accepted:
+                self.assertEqual(outcome["scope"], "untrusted")
+            else:
+                self.assertIn("different time", outcome["reason"])
+
+    def test_a_rule_is_checked_against_normal_traffic_again_before_it_starts_to_refuse(self):
+        engine, _ = make_engine()
+        users = regulars(engine, 6)
+        for user in users[:3]:                          # three people used the page before the rule existed
+            ok(engine, "/docs/zxqdump-format", user)
+        outcome = lifecycle.propose(engine, dict(BY_NAME), origin="defender", evidence=campaign(engine))
+        self.assertTrue(outcome["accepted"], outcome)   # three, at one time: not enough to call it normal
+        # While the rule only observes, three other people use it, hours apart. Neither group is large
+        # enough to reject the rule on its own; the sample of normal traffic at the end of the day is.
+        for user in users[3:]:
+            engine.clock.now += 7200
+            ok(engine, "/docs/zxqdump-format", user)
+        self.assertEqual(len(engine.store.antibody(outcome["id"])["rule"].get("disputed_by", [])), 3)
+        engine.clock.now += engine.config["learning"]["observe_seconds"]
+        changed = lifecycle.cycle(engine)
+        self.assertEqual(changed["rejected"], [outcome["id"]])
+        self.assertIn("after observing", engine.store.antibody(outcome["id"])["note"])
+
+    def test_the_sample_of_normal_traffic_is_spread_over_time(self):
+        store = Store(":memory:")
+        try:
+            for hour in range(30):                      # a busy site: 400 requests in each two-hour window
+                for index in range(400):
+                    store.add_corpus("server", f'{{"n": {hour * 1000 + index}}}', 1200,
+                                     principal=f"ip:192.0.2.{index % 50}", ts=hour * 7200.0 + index,
+                                     window=7200.0, windows=12)
+            rows = store.corpus_samples("server")
+            self.assertLessEqual(len(rows), 1200)
+            windows = {int(row["ts"] // 7200) for row in rows}
+            self.assertGreaterEqual(len(windows), 12)   # without the spread: the newest three windows only
+            self.assertEqual(max(windows), 29)
+        finally:
+            store.close()
 
     def test_samples_from_unknown_clients_narrow_a_rule_and_only_many_reject_it(self):
         for planted, accepted in ((3, True), (5, False)):

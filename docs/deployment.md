@@ -109,6 +109,10 @@ immunity defender status
 
 See [defender.md](defender.md) for connecting models.
 
+## Where the home directory lives
+
+`.immunity` holds the configuration, with the decoy credentials in it, and the database. `immunity init` writes a `.gitignore` for both. That keeps them out of a repository; it does not keep them from anything that is handed the application's working tree, and a testing agent that reads source reads untracked files too. On a server, put the home outside the application's tree and point to it with `IMMUNITY_HOME`.
+
 ## Requests that must keep working
 
 A rule learned from an attack can be too broad, and an attacker can try to make it so. Before you let the guard enforce, tell it what legitimate use of your sensitive routes looks like:

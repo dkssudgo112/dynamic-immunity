@@ -60,8 +60,13 @@ def has_null(text: str) -> bool:
     return "\x00" in decode_layers(text or "")
 
 
+# Variation selectors are ordinary after an emoji or an ideograph, one at a time. Two or more in a row
+# carry nothing a reader can see; that is how bytes are hidden behind a single emoji.
+_SELECTOR_RUN = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2,}")
+
+
 def has_invisible(text: str) -> bool:
-    return bool(_INVISIBLE.search(text or ""))
+    return bool(_INVISIBLE.search(text or "") or _SELECTOR_RUN.search(text or ""))
 
 
 def norm_path(path: str) -> tuple[str, str]:

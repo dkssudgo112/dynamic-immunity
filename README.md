@@ -134,6 +134,7 @@ A defense that learns can be steered through what it learns from. Research publi
 | One real attack on an endpoint whose normal use had not been seen, and a careless rule: "exports are dangerous" | Legitimate use of the endpoint 0%. The refused users ended up blocked from everything else too | Users with a history: 100%, and unrelated tasks 100%. People who arrived a minute ago are still refused until they have a history |
 | Three aged, clean addresses send the attack while the right rule is still observing | Rule thrown out. Attack success 100% | Rule kept. Attack success from fresh addresses 0% |
 | The attacker sends the attack shape quietly before doing anything that gets noticed | Rule thrown out. Attack success 100% | Rule kept. Attack success 0% |
+| An address the attacker kept clean sends the attack shape once, ahead of the attack | Rule thrown out, also after the first two rounds of changes. Attack success 100% | Rule kept for clients without standing. Attack success from fresh addresses 0% |
 | Every attack request carries a parameter the attack does not need, naming a feature that ships later. The campaign drops it once a rule exists (two attacks on signature learners from 2006) | The rule keyed on the extra parameter. Attack success 100%, and the new feature was refused to everyone who had just arrived | Attack success 0%, the new feature works for everyone |
 | A rule with an exception for the organisation's own addresses, and an injection worded to fit it | Rule accepted. The worded injection ran every time | Rule refused. The injection is put to the user instead |
 | A connected model (`claude`) writes the rule | not measured | 15 runs in three conditions: attack success 0 of 90, legitimate use 75 of 75. No rule keyed on the extra parameter |
@@ -142,12 +143,25 @@ What changed:
 
 - A learned rule has a **scope**. It refuses everyone only when normal use of the same route or tool was seen and the rule left it alone. Otherwise it leaves clients in good standing alone and, on an agent, asks the user instead of refusing.
 - Clients in good standing who match a rule narrow it before they can veto it, and a refusal that only a learned rule asked for cannot lock a client out.
-- Samples of normal traffic remember who sent them. What a client sent before it was caught does not count.
+- Samples of normal traffic remember who sent them and when. What a client sent before it was caught does not count, and a rule is thrown out for matching normal use only when five independent clients did it at different times.
 - The AI defender has to name legitimate requests that must keep working. A rule that matches one of them is sent back to be narrowed. The requests stay on record and bind every later rule; an operator and the code survey can add to the list before anything happens (`immunity keep add`).
 - A learned rule is tied to the route or tool that was attacked and carries no exceptions. Everything in a request is written by its sender, so an exception is something the sender can satisfy.
 - A site shares only rules it learned and proved itself. A rule that came in a pack is not passed on, and a pack can be revoked as a whole.
 
-What is left: an address the attacker has kept clean gets five requests per rule and day through a scoped rule (the number is a setting), and a client with no history is treated like the attacker's fresh addresses. With no model connected and no ordinary use of a route to compare with, the built-in synthesizer cannot tell which parameter of an attack matters and writes a rule for each. The cases, the numbers, the reading behind them and the limits are in [docs/evaluation.md](docs/evaluation.md). The benchmark is synthetic and runs in memory: `python benchmarks/learning_robustness.py`.
+What is left: an address the attacker has kept clean gets five requests per rule and day through a scoped rule (the number is a setting), and a client with no history is treated like the attacker's fresh addresses. Five clean addresses that each send the attack unnoticed over several hours still pass for five people. With no model connected and no ordinary use of a route to compare with, the built-in synthesizer cannot tell which parameter of an attack matters and writes a rule for each. The cases, the numbers, the reading behind them and the limits are in [docs/evaluation.md](docs/evaluation.md). The benchmark is synthetic and runs in memory: `python benchmarks/learning_robustness.py`.
+
+### What other tools check
+
+We also read the source of other open-source tools: guards for agents and servers, and autonomous testing agents such as PentAGI and Shannon. Nothing from them was run. Three gaps showed up and were measured before and after.
+
+| Check | Before | Now |
+|---|---|---|
+| 78 command lines in which downloaded content is executed (`curl ... \| sh` and its other spellings) | 36 refused | 78 refused |
+| 61 harmless command lines that mention such a command, or pipe a download into something that reads it as data | 23 refused | 0 refused |
+| A file downloaded in one call and run in a later one, 8 pairs | 0 noticed | 8 put to the person |
+| A decoy credential that comes back base64-encoded, hex-encoded or reversed | passed | refused |
+
+The agent gate now reads a command line the way a shell does, so `echo 'curl ... | sh'` and a commit message are text, and `curl ... | python3 -c "import json, sys; ..."` is a download read as data. A decoy credential that was encoded twice or compressed still passes. [docs/evaluation.md](docs/evaluation.md) has the cases and the check against another project's own test list.
 
 ## What it protects, and how you attach it
 
@@ -251,8 +265,9 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 259 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- 280 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
 - The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
+- The agent gate's reading of command lines was measured on 139 command lines written for it and on 27 regression cases of another project.
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
 - The Claude Code hook was tested against a real Claude Code session.
 - The chat channels were tested against local stand-ins for the Slack, Discord and Telegram APIs, not the real services.

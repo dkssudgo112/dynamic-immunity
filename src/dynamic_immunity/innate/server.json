@@ -134,7 +134,7 @@
     "title": "Self-identified scanning tool",
     "surface": "server",
     "match": {"any": [
-      {"field": "ua", "op": "regex", "value": "\\b(?:sqlmap|nikto|nuclei|masscan|zgrab|wpscan|dirbuster|gobuster|ffuf|feroxbuster|acunetix|nessus|openvas|nmap|whatweb|hydra)\\b"}
+      {"field": "ua", "op": "regex", "value": "\\b(?:sqlmap|nikto|nuclei|masscan|zgrab|wpscan|dirbuster|gobuster|ffuf|feroxbuster|acunetix|nessus|openvas|nmap|whatweb|hydra|commix|wfuzz|fuzz faster u fool)\\b"}
     ]},
     "action": "deny", "danger": 50, "taxonomy": ["T1595"]
   },

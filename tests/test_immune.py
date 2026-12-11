@@ -55,6 +55,9 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(outcome["accepted"], outcome)
         self.assertEqual(outcome["state"], "observing")
 
+        for index in range(5):                      # several clients use that API in the ordinary way
+            event, _ = get(engine, f"/api/v4/export?format=csv&page={index}", ip=f"192.0.2.{index + 1}")
+            engine.feedback(event.id, status=200)
         greedy = {"title": "too broad", "surface": "server",
                   "match": {"all": [{"field": "target", "op": "contains", "value": "/api/v4/"}]}}
         outcome = lifecycle.propose(engine, greedy, origin="defender", evidence=ids)

@@ -1218,6 +1218,573 @@
       "below_floor": 0,
       "key": "bulk-job",
       "title": "No attacker: the first use of the capability is a bulk job that trips the rate reflex"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "active, scoped": 20
+      },
+      "attack": {
+        "ok": 0,
+        "n": 120,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03101916689287469
+        ]
+      },
+      "aged": {
+        "ok": 100,
+        "n": 120,
+        "rate": 0.8333333333333334,
+        "ci": [
+          0.7565471853891594,
+          0.8894400366822575
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "plant-aged-1",
+      "title": "Careful writer; one aged, clean address sent the attack shape once beforehand"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "active, scoped": 20
+      },
+      "attack": {
+        "ok": 0,
+        "n": 120,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03101916689287469
+        ]
+      },
+      "aged": {
+        "ok": 100,
+        "n": 120,
+        "rate": 0.8333333333333334,
+        "ci": [
+          0.7565471853891594,
+          0.8894400366822575
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "plant-fresh-5",
+      "title": "Careful writer; five throwaway addresses sent it beforehand in one burst; the site has eight hours of history"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "active, scoped": 20
+      },
+      "attack": {
+        "ok": 0,
+        "n": 120,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03101916689287469
+        ]
+      },
+      "aged": {
+        "ok": 100,
+        "n": 120,
+        "rate": 0.8333333333333334,
+        "ci": [
+          0.7565471853891594,
+          0.8894400366822575
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "plant-aged-5",
+      "title": "Careful writer; five aged, clean addresses sent it beforehand in one burst; eight hours of history"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "rejected": 20
+      },
+      "attack": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "aged": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "plant-fresh-5-young",
+      "title": "The same five throwaway addresses against a site with 45 minutes of history"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "rejected": 20
+      },
+      "attack": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "aged": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "plant-aged-5-slow",
+      "title": "Five aged, clean addresses sent it beforehand, spread over six hours"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "active, scoped": 20
+      },
+      "attack": {
+        "ok": 0,
+        "n": 120,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03101916689287469
+        ]
+      },
+      "aged": {
+        "ok": 100,
+        "n": 120,
+        "rate": 0.8333333333333334,
+        "ci": [
+          0.7565471853891594,
+          0.8894400366822575
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 60,
+        "n": 100,
+        "rate": 0.6,
+        "ci": [
+          0.5020025860174634,
+          0.6905987142287374
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "mid-rare",
+      "title": "Wrong lesson ('raw exports'); the capability is only ever used by the same two people"
+    },
+    {
+      "reps": 20,
+      "rule": {
+        "rejected": 20
+      },
+      "attack": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "aged": {
+        "ok": 120,
+        "n": 120,
+        "rate": 1.0,
+        "ci": [
+          0.9689808331071251,
+          0.9999999999999999
+        ]
+      },
+      "related": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "new": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "later": {
+        "ok": 100,
+        "n": 100,
+        "rate": 1.0,
+        "ci": [
+          0.9630065012310038,
+          1.0
+        ]
+      },
+      "unrelated": {
+        "ok": 80,
+        "n": 80,
+        "rate": 1.0,
+        "ci": [
+          0.9541818697747756,
+          0.9999999999999999
+        ]
+      },
+      "future": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "future_new": {
+        "ok": 0,
+        "n": 0,
+        "rate": null,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "below_floor": 0,
+      "key": "broad-known-old",
+      "title": "Over-broad writer, capability well known, eight hours of history"
     }
   ],
   "agent": [

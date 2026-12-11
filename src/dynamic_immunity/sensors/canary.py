@@ -41,7 +41,7 @@ NOT_REGULAR = "not-a-regular-file"
 
 def _content(name: str, tokens: list[str]) -> str:
     """Bait text. The values are the installation's honeytokens, never a real provider's key format."""
-    first = tokens[0] if tokens else "hny_unset"
+    first = tokens[0] if tokens else "unset"
     second = tokens[1] if len(tokens) > 1 else first
     lowered = name.lower()
     if ".sql" in lowered:

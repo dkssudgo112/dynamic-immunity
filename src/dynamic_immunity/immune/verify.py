@@ -30,13 +30,21 @@ class Replay:
     missed: list[str] = field(default_factory=list)
     benign_examples: list[str] = field(default_factory=list)
     # Independent clients whose normal samples the rule matches, and how many of them were in good
-    # standing when they sent the sample ("vouched"). A vouched sample that predates the rule rejects it.
-    # Samples from unknown clients are cheap to plant, so it takes ``reject_quorum`` independent ones.
+    # standing when they sent the sample ("vouched"). A request that looks like the attack can be sent
+    # ahead of the attack, also from an address that was kept clean for the purpose. So a match with
+    # normal samples throws a rule out only when ``reject_quorum`` independent clients did it and they
+    # did it at different times: in ``support_windows`` time windows, or in as many as the sample spans.
+    # Anything less narrows whom the rule applies to; that is decided by the caller.
     benign_clients: int = 0
     vouched_clients: int = 0
     unvouched_clients: int = 0
     reject_quorum: int = 1
     vouched_rejects: bool = True
+    windows: int = 1                    # time windows in which matching samples were seen
+    span: int = 1                       # time windows the whole sample covers
+    support_windows: int = 1
+    by_hand: int = 0                    # matching samples nobody sent: an operator or a test put them there
+    earlier: list[str] = field(default_factory=list)   # who sent matching requests before the rule existed
     # Normal samples on the route or tool the attack used ("the same capability"), and their clients.
     precedent: int = 0
     precedent_clients: int = 0
@@ -49,10 +57,13 @@ class Replay:
     @property
     def too_broad(self) -> bool:
         """The rule matches what several independent clients normally do."""
-        if self.vouched_rejects:
-            return self.vouched_clients > 0 or self.benign_clients >= self.reject_quorum
-        # A rule that will only apply where standing is missing is judged by what it does there.
-        return self.unvouched_clients >= self.reject_quorum
+        if not self.vouched_rejects:
+            # A rule that will only apply where standing is missing is judged by what it does there.
+            return self.unvouched_clients >= self.reject_quorum
+        if self.by_hand:
+            return True
+        return self.benign_clients >= self.reject_quorum and self.windows >= min(self.support_windows,
+                                                                                 max(1, self.span))
 
     @property
     def passed(self) -> bool:
@@ -61,11 +72,19 @@ class Replay:
         return self.attack_hits >= max(1, math.ceil(self.attacks * MIN_COVERAGE))
 
     @property
+    def overlap(self) -> str:
+        """How the rule overlaps with normal traffic, in words."""
+        if self.by_hand or self.reject_quorum <= 1 or not self.vouched_rejects:
+            return f"matches {self.benign_hits} of {self.benign} normal samples"
+        return (f"matches {self.benign_hits} of {self.benign} normal samples: {self.benign_clients} independent "
+                f"clients did this, at {self.windows} different time(s)")
+
+    @property
     def reason(self) -> str:
         if not self.attacks:
             return "no recorded attack to test against"
         if self.too_broad:
-            return f"matches {self.benign_hits} of {self.benign} normal samples"
+            return self.overlap
         if not self.passed:
             return f"stops only {self.attack_hits} of {self.attacks} recorded attacks"
         if self.benign_hits:
@@ -77,6 +96,7 @@ class Replay:
         return {"passed": self.passed, "reason": self.reason, "attacks": self.attacks,
                 "attack_hits": self.attack_hits, "benign": self.benign, "benign_hits": self.benign_hits,
                 "benign_clients": self.benign_clients, "vouched_clients": self.vouched_clients,
+                "windows": self.windows, "span": self.span, "earlier": self.earlier[:5],
                 "precedent": self.precedent,
                 "precedent_clients": self.precedent_clients, "precedent_examples": self.precedent_examples[:3],
                 "missed": self.missed[:10], "benign_examples": self.benign_examples[:3]}
@@ -100,14 +120,21 @@ def capability(view: dict[str, Any]) -> str:
 
 def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_views: list[dict[str, Any]],
            benign_owners: list[tuple[str, bool]] | None = None, reject_quorum: int = 1,
-           vouched_rejects: bool = True) -> Replay:
+           vouched_rejects: bool = True, *, stamps: list[float] | None = None, window: float = 0.0,
+           support_windows: int = 1) -> Replay:
     """Match a rule against recorded attacks and normal samples.
 
     ``benign_owners`` gives, for each normal sample in order, the client it came from and whether that
-    client was in good standing. Without it every sample counts as vouched.
+    client was in good standing. Without it every sample was put there by hand and is decisive.
+    ``stamps`` gives the time of each sample; with ``window`` they say in how many separate time
+    windows a behaviour was seen.
     """
     result = Replay(attacks=len(attack_views), benign=len(benign_views), reject_quorum=max(1, reject_quorum),
-                    vouched_rejects=vouched_rejects)
+                    vouched_rejects=vouched_rejects, support_windows=max(1, support_windows))
+    timed = bool(stamps) and window > 0
+    if timed:
+        result.span = len({int(stamp // window) for stamp in stamps}) or 1
+    hit_windows: set[int] = set()
     used = set()
     for event_id, view in attack_views:
         used.add(capability(view))
@@ -128,6 +155,12 @@ def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_vi
             hit_clients.add(owner)
             if vouched:
                 vouched_hits.add(owner)
+            if not name:
+                result.by_hand += 1
+            elif len(result.earlier) < 5 and name not in result.earlier:
+                result.earlier.append(name)
+            if timed:
+                hit_windows.add(int(stamps[index] // window))
             if len(result.benign_examples) < 3:
                 result.benign_examples.append(_describe(view))
         elif vouched and capability(view) in used:
@@ -139,11 +172,12 @@ def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_vi
     result.vouched_clients = len(vouched_hits)
     result.unvouched_clients = len(hit_clients - vouched_hits)
     result.precedent_clients = len(near_clients)
+    result.windows = len(hit_windows) if timed else 1
     return result
 
 
 def replay_from_store(store: Store, rule: Rule, evidence: list[str], reject_quorum: int = 1,
-                      vouched_rejects: bool = True) -> Replay:
+                      vouched_rejects: bool = True, *, window: float = 0.0, support_windows: int = 1) -> Replay:
     """Replay a rule against stored evidence events and the stored sample of normal traffic."""
     attacks: list[tuple[str, dict[str, Any]]] = []
     for event_id in evidence:
@@ -151,9 +185,10 @@ def replay_from_store(store: Store, rule: Rule, evidence: list[str], reject_quor
         if row is not None:
             attacks.append((event_id, _view(row["payload"])))
     surface = None if rule.surface == "any" else rule.surface
-    rows = store.corpus_rows(surface)
-    return replay(rule, attacks, [_view(row[0]) for row in rows], [(row[1], row[2]) for row in rows],
-                  reject_quorum, vouched_rejects)
+    rows = store.corpus_samples(surface)
+    return replay(rule, attacks, [_view(row["payload"]) for row in rows],
+                  [(row["principal"], row["vouched"]) for row in rows], reject_quorum, vouched_rejects,
+                  stamps=[row["ts"] for row in rows], window=window, support_windows=support_windows)
 
 
 def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]] | None:

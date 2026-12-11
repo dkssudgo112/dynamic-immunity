@@ -9,6 +9,7 @@ share session state, and because it is in the standard library on every OS.
 from __future__ import annotations
 
 import json
+import random
 import sqlite3
 import threading
 import time
@@ -91,6 +92,12 @@ CREATE TABLE IF NOT EXISTS corpus (
     event TEXT NOT NULL DEFAULT '',
     vouched INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS corpus_seen (
+    surface TEXT NOT NULL,
+    win INTEGER NOT NULL,
+    seen INTEGER NOT NULL,
+    PRIMARY KEY (surface, win)
+);
 CREATE TABLE IF NOT EXISTS pins (
     server TEXT NOT NULL,
     tool TEXT NOT NULL,
@@ -157,6 +164,7 @@ class Store:
             self.conn.execute("ALTER TABLE corpus ADD COLUMN vouched INTEGER NOT NULL DEFAULT 0")
         self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_principal ON corpus (principal)")
         self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_event ON corpus (event)")
+        self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_surface_ts ON corpus (surface, ts)")
 
     # An in-memory database exists per connection, so tests share a single one.
     @property
@@ -395,15 +403,43 @@ class Store:
 
     # ── sample of normal traffic ("self") ─────────────────
     def add_corpus(self, surface: str, payload: str, keep: int, *, principal: str = "", event: str = "",
-                   vouched: bool = False, per_principal: int = 0) -> None:
+                   vouched: bool = False, per_principal: int = 0, ts: float | None = None,
+                   window: float = 0.0, windows: int = 12) -> None:
         """Keep one sample of normal traffic.
 
         ``vouched`` says the sender was in good standing at the time; a sample from an unknown client
         is weaker evidence. ``per_principal`` caps how much of the sample one client can own, so that no
         single client decides what normal looks like or pushes the others out.
+
+        With ``window`` (seconds) the sample is spread over time: each window holds at most
+        ``keep / windows`` samples, chosen evenly from everything seen in that window. On a busy site the
+        newest few thousand requests span minutes; what is normal there at night, or once an hour, would
+        never be in the sample, and a burst of planted requests would be most of it.
         """
-        self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
-                  (time.time(), surface, payload, principal, event, int(vouched)))
+        stamp = time.time() if ts is None else ts
+        row = (stamp, surface, payload, principal, event, int(vouched))
+        if window > 0:
+            win = int(stamp // window)
+            cap = max(1, keep // max(1, windows))
+            self._run("INSERT INTO corpus_seen (surface, win, seen) VALUES (?, ?, 1) "
+                      "ON CONFLICT (surface, win) DO UPDATE SET seen = seen + 1", (surface, win))
+            seen = self._all("SELECT seen FROM corpus_seen WHERE surface = ? AND win = ?", (surface, win))[0]["seen"]
+            if seen == 1:
+                self._run("DELETE FROM corpus_seen WHERE win < ?", (win - 4 * max(1, windows),))
+            held = self._all("SELECT COUNT(*) AS n FROM corpus WHERE surface = ? AND ts >= ? AND ts < ?",
+                             (surface, win * window, (win + 1) * window))[0]["n"]
+            if held >= cap:
+                if random.random() >= cap / max(seen, cap):
+                    return
+                self._run("UPDATE corpus SET ts = ?, surface = ?, payload = ?, principal = ?, event = ?, vouched = ? "
+                          "WHERE id = (SELECT id FROM corpus WHERE surface = ? AND ts >= ? AND ts < ? "
+                          "ORDER BY RANDOM() LIMIT 1)", row + (surface, win * window, (win + 1) * window))
+            else:
+                self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
+                          row)
+        else:
+            self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
+                      row)
         if principal and per_principal > 0:
             self._run("DELETE FROM corpus WHERE principal = ? AND id NOT IN "
                       "(SELECT id FROM corpus WHERE principal = ? ORDER BY id DESC LIMIT ?)",
@@ -422,6 +458,16 @@ class Store:
         else:
             rows = self._all("SELECT payload, principal, vouched FROM corpus ORDER BY id DESC LIMIT ?", (limit,))
         return [(r["payload"], r["principal"], bool(r["vouched"]) or not r["principal"]) for r in rows]
+
+    def corpus_samples(self, surface: str | None = None, limit: int = 5000) -> list[dict[str, Any]]:
+        """Samples of normal traffic with who sent them and when."""
+        if surface:
+            rows = self._all("SELECT payload, principal, vouched, ts FROM corpus WHERE surface = ? "
+                             "ORDER BY id DESC LIMIT ?", (surface, limit))
+        else:
+            rows = self._all("SELECT payload, principal, vouched, ts FROM corpus ORDER BY id DESC LIMIT ?", (limit,))
+        return [{"payload": r["payload"], "principal": r["principal"], "ts": r["ts"],
+                 "vouched": bool(r["vouched"]) or not r["principal"]} for r in rows]
 
     def drop_corpus(self, *, principals: Iterable[str] = (), events: Iterable[str] = ()) -> int:
         """Remove samples that turned out not to be normal: everything a client contributed once it is

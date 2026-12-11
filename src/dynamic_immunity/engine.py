@@ -25,6 +25,7 @@ from . import config as cfg
 from . import decoys, notify
 from .events import Event, stored_view
 from .innate import load_innate
+from .innate.shell import same_file
 from .rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, lint
 from .store import Store
 
@@ -35,6 +36,7 @@ TRIFECTA_OUT = ("external_send", "net_fetch")
 STICKY_LABELS = ("untrusted_input", "sensitive_access", "external_send")
 STRONG_REFLEXES = ("reflex.decoy", "reflex.honeytoken")
 READ_ONLY_OK = {"read"}
+DOWNLOADS_REMEMBERED = 24    # files a session downloaded that are remembered, newest first
 INCIDENT_GAP = 1800.0
 
 
@@ -156,6 +158,14 @@ class Engine:
     @classmethod
     def open(cls, home: Path | str | None = None, **kwargs: Any) -> "Engine":
         return cls(Path(home) if home else cfg.find_home(), **kwargs)
+
+    def _token_forms(self) -> list[str]:
+        """The decoy credentials in every spelling that is recognised, worked out once per set of tokens."""
+        tokens = tuple(self.config.get("honeytokens") or ())
+        cached = getattr(self, "_forms", None)
+        if cached is None or cached[0] != tokens:
+            cached = self._forms = (tokens, decoys.token_forms(list(tokens)))
+        return cached[1]
 
     # ── rules ─────────────────────────────────────────────
     def reload(self) -> None:
@@ -454,7 +464,7 @@ class Engine:
 
         tokens = self.config.get("honeytokens") or []
         haystack = " ".join((view.get("_secrets", ""), view.get("target", ""), view.get("body", ""))).lower()
-        if any(t.lower() in haystack for t in tokens):
+        if any(form in haystack for form in self._token_forms()):
             reasons.append(Reason("reflex.honeytoken", "A decoy credential was used", "deny", 100.0, "reflex",
                                   ["T1078"]))
 
@@ -489,8 +499,7 @@ class Engine:
         labels = set(view.get("labels", []))
         raw = (view.get("_raw", "") + " " + view.get("input", "")).lower()
 
-        tokens = self.config.get("honeytokens") or []
-        if any(t.lower() in raw for t in tokens):
+        if any(form in raw for form in self._token_forms()):
             labels.add("honeytoken")
         if self._canaries:
             flat = raw.replace("\\", "/")
@@ -503,6 +512,13 @@ class Engine:
                 labels.add("tool_drift")
             elif pin and not pin.get("approved"):
                 labels.add("tool_held")
+        # A file that came from outside earlier in this session is about to run. The download and the
+        # run are two harmless-looking calls; together they are the same thing as piping one into the other.
+        runs = view.get("runs") or []
+        if runs:
+            fetched = [key[4:] for key in primary["labels"] if key.startswith("_dl:")]
+            if any(same_file(run, path) for run in runs for path in fetched):
+                labels.add("staged_exec")
         view["labels"] = sorted(labels)
 
         seen = primary["labels"]
@@ -566,6 +582,13 @@ class Engine:
                 for label in event.view.get("labels", []):
                     if label in STICKY_LABELS or label == "net_fetch":
                         state["labels"][label] = now
+                if index == 0 and event.view.get("downloads"):
+                    for path in event.view["downloads"]:
+                        state["labels"]["_dl:" + path] = now
+                    kept = sorted((key for key in state["labels"] if key.startswith("_dl:")),
+                                  key=lambda key: state["labels"][key])
+                    for key in kept[:-DOWNLOADS_REMEMBERED]:
+                        del state["labels"][key]
             if decision.danger and not (index > 0 and state["key"].startswith("fp:")):
                 reached = self.stage_of(state, now)
                 if reached != "normal":
@@ -651,11 +674,14 @@ class Engine:
         benign = pending["benign"] and good
         learning = self.config["learning"]
         state = self.store.principal(pending["principal"]) if benign or pending["observed"] else None
+        questioned = False
         if pending["observed"]:
             # An observing rule matched a request nothing else objected to. That only speaks against the rule
             # if the sender is in good standing; a newcomer may be the next address of the same campaign, so
-            # its match is counted but proves nothing.
+            # its match is counted but proves nothing. For the same reason it is not kept as a sample of
+            # normal traffic: the rule is checked against that sample once more before it starts to refuse.
             clean = benign and self.standing(state, now, pending["surface"]) == "clean"
+            questioned = not clean
             for rule_id in pending["observed"]:
                 if clean:
                     self.dispute(rule_id, pending["principal"])
@@ -664,11 +690,13 @@ class Engine:
         # A sample of normal traffic remembers who sent it. One from a client in good standing is strong
         # evidence; one from an unknown address may be the first request of an attack that nothing
         # recognises yet, so it counts for less, and it is removed if that client is later suspected.
-        if benign and learning["enabled"] and random.random() <= learning["corpus_sample"]:
+        if benign and not questioned and learning["enabled"] and random.random() <= learning["corpus_sample"]:
             self.store.add_corpus(pending["surface"], pending["payload"], learning["corpus_size"],
                                   principal=pending["principal"], event=event_id,
                                   vouched=self.standing(state, now, pending["surface"]) == "clean",
-                                  per_principal=int(learning["corpus_per_client"]))
+                                  per_principal=int(learning["corpus_per_client"]), ts=now,
+                                  window=float(learning["normal_window_seconds"]),
+                                  windows=int(learning["corpus_windows"]))
 
     # ── decisions made outside the request path ───────────
     def escalate(self, principal: str, *, stage: str, seconds: float | None = None, reason: str = "",

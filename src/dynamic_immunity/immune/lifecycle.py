@@ -84,18 +84,26 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     # An event that is cited as evidence of an attack is not a sample of normal traffic, whatever the
     # engine thought of it when it happened.
     engine.store.drop_corpus(events=evidence)
-    # A rule that matches what a client in good standing did before the rule existed is rejected. Samples
-    # from unknown clients are cheap to plant ahead of an attack, so a rule written from an attack recorded
-    # here survives a few of those, with a narrower scope. A rule from anywhere else (an advisory, a code
-    # review, another site) protects against nothing seen here yet: any match with normal traffic rejects it.
+    # A request that looks like the attack can be sent ahead of it, to make the rule look as if it broke
+    # normal use: from throwaway addresses, or from one that was kept clean for the purpose. So a rule
+    # written from an attack recorded here is thrown out only when several independent clients did the
+    # same thing at different times; anything less narrows whom it applies to, and whoever did it is named
+    # with the rule. A rule from anywhere else (an advisory, a code review, another site) protects against
+    # nothing seen here yet: any match with normal traffic rejects it.
     local = bool(evidence) and not preventive
     # On the agent surface "good standing" is provenance: the session read nothing from outside. A rule
     # learned from an injection that also matches what such sessions do is not thrown out; it is kept
     # for the sessions that did read outside content, which is where an injected action comes from.
     by_provenance = local and data.get("surface") == "agent"
     result = replay_from_store(engine.store, Rule.from_dict(data), evidence,
-                               int(learning["reject_quorum"]) if local else 1, vouched_rejects=not by_provenance)
+                               int(learning["reject_quorum"]) if local else 1, vouched_rejects=not by_provenance,
+                               window=float(learning["normal_window_seconds"]),
+                               support_windows=int(learning["normal_support_windows"]) if local else 1)
     passed, reason = result.passed, result.reason
+    if passed and result.earlier:
+        # Requests that already passed and that the new rule matches: an earlier, quieter part of the
+        # same campaign, or a person who does this legitimately. A person can tell which.
+        reason += "; sent before the rule existed by " + ", ".join(result.earlier[:3])
     if preventive and result.attacks == 0 and result.benign_hits == 0:
         passed, reason = True, f"preventive rule: matches none of {result.benign} normal samples"
     scope, scope_reason = _scope(data, result, learning)
@@ -132,7 +140,9 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
 def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple[str, str]:
     """Whom a new rule may refuse. Everyone, only if its effect on normal use is known to be nil."""
     if result.vouched_clients:
-        return "untrusted", f"sessions that read nothing from outside do this too ({result.vouched_clients} seen)"
+        who = "sessions that read nothing from outside do" if data.get("surface") == "agent" else \
+            "clients in good standing did"
+        return "untrusted", f"{who} this too ({result.vouched_clients} seen)"
     if result.benign_hits:
         return "untrusted", f"it matches samples from {result.benign_clients} client(s) nothing is known about"
     if capability_only(data):
@@ -177,6 +187,20 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
                     engine.store.save_antibody(record)
                     changed["held"].append(record["id"])
                     continue
+            if proven:
+                # Look at normal traffic once more, with everything that was seen while the rule observed.
+                agent = record["surface"] == "agent"
+                again = replay_from_store(
+                    engine.store, Rule.from_dict({**record["rule"], "id": record["id"]}), [],
+                    int(learning["reject_quorum"]), vouched_rejects=not agent,
+                    window=float(learning["normal_window_seconds"]),
+                    support_windows=int(learning["normal_support_windows"]))
+                if again.too_broad:
+                    _set(engine, record, "rejected", f"after observing, it {again.overlap}")
+                    changed["rejected"].append(record["id"])
+                    continue
+                if again.vouched_clients and not agent and record["rule"].get("scope", "all") == "all":
+                    record["rule"]["scope"] = "untrusted"
             note = (f"observed {int(now - record['observe_started'])}s with {record['hostile_matches']} hostile "
                     f"and {record['benign_matches']} normal matches")
             if doubters >= int(learning["clean_quorum"]) and record["rule"].get("scope", "all") == "all":

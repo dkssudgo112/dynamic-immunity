@@ -41,6 +41,20 @@ What changes with AI-driven attackers is less the shape of a single request and 
 | Memory poisoning | A write to persistent memory or a rules file that originates in an untrusted-content turn | `ASI06` | AI Recommendation Poisoning ([Microsoft](https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/)) |
 | Multi-agent trust abuse | A low-privilege agent's task turns into recruiting a privileged one | `ASI07` | Second-order injection in agent-to-agent discovery ([AppOmni](https://appomni.com/ao-labs/ai-agent-to-agent-discovery-prompt-injection/)) |
 
+Two more things a rule engine can see were added after reading how other tools test agents ([evaluation.md](evaluation.md), third round):
+
+- **Fetched content that runs in the same step**, in any spelling: a pipe into an interpreter, a substitution, a file downloaded and run on one line. The command line is read the way a shell reads it, so the same text inside a quoted string, a comment or a commit message is left alone. A file that one call downloads and a later call runs is put to the person.
+- **A decoy credential that comes back encoded**: base64, also inside a larger encoded file, hex or reversed. Twice-encoded, compressed and split copies are not recognised.
+
+### What an autonomous testing agent looks like from the server
+
+This comes from reading the prompts and code of two open-source agents, [PentAGI](https://github.com/vxcontrol/pentagi) and [Shannon](https://github.com/KeygraphHQ/shannon). Neither was run.
+
+- An agent that drives ordinary scanners starts them with their defaults: its prompts name the tools and set no user-agent, rate or delay, and say nothing about being refused. From here it looks like a scanner. The built-in rules, decoy paths and the probing reflex apply as they are.
+- An agent that reads the application's source first sends few requests, to real endpoints, from a browser, `curl` and its own scripts in turn, all on one saved login. It does not request a decoy path that the source does not contain, and it stays under a rate limit without trying. What still applies: refusing the request shapes it tries, counting failed logins, and a decoy credential, provided the credential is where the agent reads.
+- Both give up on a path after a bounded number of tries and have no budget for cost, only for time and iterations. A refusal that stays the same answer every time ends a line of attack sooner than an error does.
+- Decoy credentials are random strings without a common prefix. This source is public; a prefix would tell a careful reader which credentials not to touch.
+
 ## Attacks on the defense's own learning
 
 A defense that learns from attacks can be steered through what it learns from. These are attacks on Dynamic Immunity itself, not on what it protects.
@@ -50,7 +64,7 @@ A defense that learns from attacks can be steered through what it learns from. T
 | Over-broad rule (availability) | Runs one real attack through a capability whose legitimate use is rare, and lets the defense draw the wrong lesson: "this route is dangerous" | Legitimate users are refused; the original attack stays blocked, so nothing looks broken. Shown against a self-evolving agent defense in [arXiv:2611.33385](https://arxiv.org/abs/2611.33385) | Scope, disputes, the broadness check, and the limit on what a learned rule can do to a client |
 | Self-poisoning | Nothing. A legitimate but unusual action is mistaken for an attack | The same, with no attacker | Learning only from strong evidence; a rate limit is not evidence |
 | Veto | Keeps a few clients clean, then has them send the attack shape while the right rule is observing | The rule is thrown out as if it had matched normal use | Disputes narrow a rule before they reject it; rejection takes five independent clients |
-| Planted samples | Sends the attack shape quietly before doing anything that gets noticed | The requests count as normal traffic and every rule that matches them is rejected | Samples have an owner; a client's samples go when it is caught; unknown clients' samples count for less |
+| Planted samples | Sends the attack shape quietly before doing anything that gets noticed: from the address that attacks later, from throwaway addresses, or from one that was kept clean for the purpose | The requests count as normal traffic and every rule that matches them is rejected | Samples have an owner, and a client's samples go when it is caught. A match with normal samples rejects a rule only when five independent clients did it at different times; anything less narrows the rule and names the earlier senders. The sample is spread over time, and a rule is checked against it again before it refuses anything |
 | Steering the writer | Puts text in requests that argues for a broad rule or against one | The defender proposes what the attacker wants | Client text is marked as untrusted; the rule still has to pass replay and the broadness check, and gets a scope. An example that repeats a recorded attack request is not accepted as legitimate |
 | Red herring | Adds something the attack does not need to every request, waits for a rule that depends on it, then leaves it out. Described for worm signature learners by Newsome, Karp and Song (RAID 2006) | The rule stops nothing | The built-in synthesizer writes one rule per parameter and ignores parameters the route is not known to take; the defender is told to key on what the request needs in order to do harm |
 | Allergy | Chooses what the attack requests have in common so that the rule also matches legitimate traffic, preferably traffic that does not exist yet. Described for signature generators by Chung and Mok (RAID 2006, 2007) | A feature is refused to its users from the day it ships | Rules are tied to the attacked route or tool; a rule that is not never refuses everyone; requests that must keep working can be put on record ahead of time |
