@@ -102,6 +102,7 @@ def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
     payload: dict[str, Any] = {}
+    engine: Engine | None = None
     try:
         payload = json.loads(stdin.read() or "{}")
         engine = Engine.open(_home_for(payload))
@@ -113,6 +114,12 @@ def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
             "permissionDecisionReason": f"Dynamic Immunity could not check this call ({type(exc).__name__}). "
                                         "Review it yourself before allowing."}}
+    finally:
+        if engine is not None:
+            try:
+                engine.store.close()
+            except Exception:
+                pass
     if result is not None:
         stdout.write(json.dumps(result))
         stdout.flush()
