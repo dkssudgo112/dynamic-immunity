@@ -1,0 +1,399 @@
+"""SQLite store: the immune memory.
+
+One file holds principal state, the audit trail, antibodies, the sample of
+normal traffic ("self"), pinned tool definitions and advisories. SQLite is used
+because agent hooks run as a new process for every tool call and still need to
+share session state, and because it is in the standard library on every OS.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS principals (
+    key TEXT PRIMARY KEY,
+    danger REAL NOT NULL DEFAULT 0,
+    updated REAL NOT NULL DEFAULT 0,
+    blocked_until REAL NOT NULL DEFAULT 0,
+    offenses INTEGER NOT NULL DEFAULT 0,
+    labels TEXT NOT NULL DEFAULT '{}',
+    first_seen REAL NOT NULL DEFAULT 0,
+    hits INTEGER NOT NULL DEFAULT 0,
+    incident TEXT NOT NULL DEFAULT '',
+    incident_ts REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS incidents (
+    id TEXT PRIMARY KEY,
+    principal TEXT NOT NULL,
+    surface TEXT NOT NULL,
+    opened REAL NOT NULL,
+    updated REAL NOT NULL,
+    events INTEGER NOT NULL DEFAULT 0,
+    danger REAL NOT NULL DEFAULT 0,
+    stage TEXT NOT NULL DEFAULT 'normal',
+    rules TEXT NOT NULL DEFAULT '[]',
+    reviewed_events INTEGER NOT NULL DEFAULT 0,
+    reviewed REAL NOT NULL DEFAULT 0,
+    verdict TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    actions TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS incidents_updated ON incidents (updated);
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    ts REAL NOT NULL,
+    surface TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    principal TEXT NOT NULL,
+    action TEXT NOT NULL,
+    danger REAL NOT NULL DEFAULT 0,
+    rules TEXT NOT NULL DEFAULT '[]',
+    stage TEXT NOT NULL DEFAULT 'normal',
+    payload TEXT NOT NULL,
+    outcome TEXT NOT NULL DEFAULT '',
+    flagged INTEGER NOT NULL DEFAULT 0,
+    drill INTEGER NOT NULL DEFAULT 0,
+    incident TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+CREATE INDEX IF NOT EXISTS events_flagged ON events (flagged, ts);
+CREATE TABLE IF NOT EXISTS antibodies (
+    id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    surface TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    created REAL NOT NULL,
+    updated REAL NOT NULL,
+    expires REAL NOT NULL DEFAULT 0,
+    observe_started REAL NOT NULL DEFAULT 0,
+    hits INTEGER NOT NULL DEFAULT 0,
+    hostile_matches INTEGER NOT NULL DEFAULT 0,
+    benign_matches INTEGER NOT NULL DEFAULT 0,
+    evidence TEXT NOT NULL DEFAULT '[]',
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS antibodies_signature ON antibodies (signature);
+CREATE TABLE IF NOT EXISTS corpus (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    surface TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pins (
+    server TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    approved INTEGER NOT NULL DEFAULT 0,
+    first_seen REAL NOT NULL,
+    updated REAL NOT NULL,
+    definition TEXT NOT NULL,
+    pending_digest TEXT NOT NULL DEFAULT '',
+    pending_definition TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (server, tool)
+);
+CREATE TABLE IF NOT EXISTS advisories (
+    id TEXT NOT NULL,
+    package TEXT NOT NULL,
+    ecosystem TEXT NOT NULL,
+    version TEXT NOT NULL,
+    fixed TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    severity TEXT NOT NULL DEFAULT '',
+    ts REAL NOT NULL,
+    PRIMARY KEY (id, package, version)
+);
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
+class Store:
+    def __init__(self, path: Path | str):
+        self.path = str(path)
+        self._local = threading.local()
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self._memory_conn: sqlite3.Connection | None = None
+        self._lock = threading.RLock()
+        with self._lock:
+            self.conn.executescript(SCHEMA)
+            self.conn.commit()
+
+    # An in-memory database exists per connection, so tests share a single one.
+    @property
+    def conn(self) -> sqlite3.Connection:
+        if self.path == ":memory:":
+            if self._memory_conn is None:
+                self._memory_conn = self._connect()
+            return self._memory_conn
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = self._connect()
+            self._local.conn = conn
+        return conn
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        if self.path != ":memory:":
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+        return conn
+
+    def _run(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
+        with self._lock:
+            cursor = self.conn.execute(sql, tuple(params))
+            self.conn.commit()
+            return cursor
+
+    def _all(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
+        with self._lock:
+            return self.conn.execute(sql, tuple(params)).fetchall()
+
+    def close(self) -> None:
+        with self._lock:
+            conn = self._memory_conn if self.path == ":memory:" else getattr(self._local, "conn", None)
+            if conn is not None:
+                conn.close()
+            self._memory_conn = None
+            self._local = threading.local()
+
+    # ── key/value ─────────────────────────────────────────
+    def get(self, key: str, default: Any = None) -> Any:
+        rows = self._all("SELECT value FROM kv WHERE key = ?", (key,))
+        return json.loads(rows[0]["value"]) if rows else default
+
+    def put(self, key: str, value: Any) -> None:
+        self._run("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                  (key, json.dumps(value)))
+
+    # ── principals ────────────────────────────────────────
+    def principal(self, key: str) -> dict[str, Any]:
+        rows = self._all("SELECT * FROM principals WHERE key = ?", (key,))
+        if not rows:
+            return {"key": key, "danger": 0.0, "updated": 0.0, "blocked_until": 0.0, "offenses": 0,
+                    "labels": {}, "first_seen": 0.0, "hits": 0, "incident": "", "incident_ts": 0.0}
+        row = dict(rows[0])
+        row["labels"] = json.loads(row["labels"])
+        return row
+
+    def save_principal(self, state: dict[str, Any]) -> None:
+        self._run(
+            "INSERT INTO principals (key, danger, updated, blocked_until, offenses, labels, first_seen, hits, "
+            "incident, incident_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET "
+            "danger = excluded.danger, updated = excluded.updated, blocked_until = excluded.blocked_until, "
+            "offenses = excluded.offenses, labels = excluded.labels, hits = excluded.hits, "
+            "incident = excluded.incident, incident_ts = excluded.incident_ts",
+            (state["key"], state["danger"], state["updated"], state["blocked_until"], state["offenses"],
+             json.dumps(state["labels"]), state["first_seen"], state["hits"], state.get("incident", ""),
+             state.get("incident_ts", 0.0)),
+        )
+
+    def principals(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = self._all("SELECT * FROM principals ORDER BY updated DESC LIMIT ?", (limit,))
+        return [{**dict(r), "labels": json.loads(r["labels"])} for r in rows]
+
+    def reset_principal(self, key: str) -> bool:
+        return self._run("DELETE FROM principals WHERE key = ?", (key,)).rowcount > 0
+
+    # ── audit trail ───────────────────────────────────────
+    def add_event(self, *, id: str, ts: float, surface: str, kind: str, principal: str, action: str,
+                  danger: float, rules: list[str], stage: str, payload: str, flagged: bool, drill: bool,
+                  incident: str = "") -> None:
+        self._run(
+            "INSERT OR REPLACE INTO events (id, ts, surface, kind, principal, action, danger, rules, stage, payload, "
+            "flagged, drill, incident) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (id, ts, surface, kind, principal, action, danger, json.dumps(rules), stage, payload,
+             int(flagged), int(drill), incident),
+        )
+
+    def timeline(self, principal: str, limit: int = 40) -> list[dict[str, Any]]:
+        rows = self._all("SELECT * FROM events WHERE principal = ? AND drill = 0 ORDER BY ts DESC LIMIT ?",
+                         (principal, limit))
+        return [self._event_row(r) for r in reversed(rows)]
+
+    def incident_events(self, incident: str, limit: int = 40) -> list[dict[str, Any]]:
+        rows = self._all("SELECT * FROM events WHERE incident = ? ORDER BY ts DESC LIMIT ?", (incident, limit))
+        return [self._event_row(r) for r in reversed(rows)]
+
+    # ── incidents: flagged events grouped per principal ───
+    def touch_incident(self, *, id: str, principal: str, surface: str, ts: float, danger: float, stage: str,
+                       rules: list[str]) -> None:
+        rows = self._all("SELECT rules, danger FROM incidents WHERE id = ?", (id,))
+        if rows:
+            merged = sorted(set(json.loads(rows[0]["rules"])) | set(rules))[:40]
+            self._run("UPDATE incidents SET updated = ?, events = events + 1, danger = ?, stage = ?, rules = ? "
+                      "WHERE id = ?", (ts, max(danger, rows[0]["danger"]), stage, json.dumps(merged), id))
+        else:
+            self._run("INSERT INTO incidents (id, principal, surface, opened, updated, events, danger, stage, rules) "
+                      "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                      (id, principal, surface, ts, ts, danger, stage, json.dumps(sorted(set(rules)))))
+
+    def incidents(self, limit: int = 50, pending: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM incidents"
+        if pending:
+            sql += " WHERE events > reviewed_events"
+        rows = self._all(sql + " ORDER BY updated DESC LIMIT ?", (limit,))
+        return [self._incident_row(r) for r in rows]
+
+    def incident(self, incident_id: str) -> dict[str, Any] | None:
+        rows = self._all("SELECT * FROM incidents WHERE id = ?", (incident_id,))
+        return self._incident_row(rows[0]) if rows else None
+
+    def review_incident(self, incident_id: str, *, verdict: str, summary: str, actions: list[Any],
+                        reviewed_events: int) -> None:
+        self._run("UPDATE incidents SET verdict = ?, summary = ?, actions = ?, reviewed = ?, reviewed_events = ? "
+                  "WHERE id = ?", (verdict, summary, json.dumps(actions), time.time(), reviewed_events, incident_id))
+
+    @staticmethod
+    def _incident_row(row: sqlite3.Row) -> dict[str, Any]:
+        data = dict(row)
+        data["rules"] = json.loads(data["rules"])
+        data["actions"] = json.loads(data["actions"])
+        return data
+
+    def event(self, event_id: str) -> dict[str, Any] | None:
+        rows = self._all("SELECT * FROM events WHERE id = ?", (event_id,))
+        return self._event_row(rows[0]) if rows else None
+
+    def set_outcome(self, event_id: str, outcome: str) -> None:
+        self._run("UPDATE events SET outcome = ? WHERE id = ?", (outcome, event_id))
+
+    def events(self, *, flagged: bool | None = None, since: float = 0, surface: str | None = None,
+               drill: bool | None = None, limit: int = 500) -> list[dict[str, Any]]:
+        sql, params = "SELECT * FROM events WHERE ts >= ?", [since]
+        if flagged is not None:
+            sql += " AND flagged = ?"
+            params.append(int(flagged))
+        if surface:
+            sql += " AND surface = ?"
+            params.append(surface)
+        if drill is not None:
+            sql += " AND drill = ?"
+            params.append(int(drill))
+        sql += " ORDER BY ts DESC LIMIT ?"
+        params.append(limit)
+        return [self._event_row(r) for r in self._all(sql, params)]
+
+    @staticmethod
+    def _event_row(row: sqlite3.Row) -> dict[str, Any]:
+        data = dict(row)
+        data["rules"] = json.loads(data["rules"])
+        return data
+
+    def trim_events(self, keep: int) -> None:
+        self._run("DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY ts DESC LIMIT ?)", (keep,))
+
+    def count_events(self, **where: Any) -> int:
+        sql, params = "SELECT COUNT(*) AS n FROM events WHERE 1=1", []
+        for column, value in where.items():
+            sql += f" AND {column} = ?"
+            params.append(value)
+        return int(self._all(sql, params)[0]["n"])
+
+    # ── antibodies ────────────────────────────────────────
+    def save_antibody(self, record: dict[str, Any]) -> None:
+        now = time.time()
+        self._run(
+            "INSERT INTO antibodies (id, state, origin, surface, rule, signature, created, updated, expires, "
+            "observe_started, hits, hostile_matches, benign_matches, evidence, note) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            "state = excluded.state, rule = excluded.rule, updated = excluded.updated, expires = excluded.expires, "
+            "observe_started = excluded.observe_started, hits = excluded.hits, "
+            "hostile_matches = excluded.hostile_matches, benign_matches = excluded.benign_matches, "
+            "evidence = excluded.evidence, note = excluded.note",
+            (record["id"], record["state"], record["origin"], record["surface"], json.dumps(record["rule"]),
+             record["signature"], record.get("created", now), now, record.get("expires", 0),
+             record.get("observe_started", 0), record.get("hits", 0), record.get("hostile_matches", 0),
+             record.get("benign_matches", 0), json.dumps(record.get("evidence", [])), record.get("note", "")),
+        )
+
+    def antibodies(self, states: Iterable[str] | None = None) -> list[dict[str, Any]]:
+        if states:
+            states = list(states)
+            marks = ",".join("?" * len(states))
+            rows = self._all(f"SELECT * FROM antibodies WHERE state IN ({marks}) ORDER BY created", states)
+        else:
+            rows = self._all("SELECT * FROM antibodies ORDER BY created")
+        return [self._antibody_row(r) for r in rows]
+
+    def antibody(self, antibody_id: str) -> dict[str, Any] | None:
+        rows = self._all("SELECT * FROM antibodies WHERE id = ?", (antibody_id,))
+        return self._antibody_row(rows[0]) if rows else None
+
+    def antibody_by_signature(self, signature: str) -> dict[str, Any] | None:
+        rows = self._all("SELECT * FROM antibodies WHERE signature = ? ORDER BY created DESC LIMIT 1", (signature,))
+        return self._antibody_row(rows[0]) if rows else None
+
+    def bump_antibody(self, antibody_id: str, *, hostile: bool | None, expires: float | None = None) -> None:
+        """Count a match. ``hostile`` is True, False (an established normal client) or None (unknown)."""
+        sql = "UPDATE antibodies SET hits = hits + 1"
+        if hostile is not None:
+            column = "hostile_matches" if hostile else "benign_matches"
+            sql += f", {column} = {column} + 1"
+        params: list[Any] = []
+        if expires is not None:
+            sql += ", expires = ?"
+            params.append(expires)
+        self._run(sql + " WHERE id = ?", (*params, antibody_id))
+
+    @staticmethod
+    def _antibody_row(row: sqlite3.Row) -> dict[str, Any]:
+        data = dict(row)
+        data["rule"] = json.loads(data["rule"])
+        data["evidence"] = json.loads(data["evidence"])
+        return data
+
+    # ── sample of normal traffic ("self") ─────────────────
+    def add_corpus(self, surface: str, payload: str, keep: int) -> None:
+        self._run("INSERT INTO corpus (ts, surface, payload) VALUES (?, ?, ?)", (time.time(), surface, payload))
+        self._run("DELETE FROM corpus WHERE id <= (SELECT MAX(id) FROM corpus) - ?", (keep,))
+
+    def corpus(self, surface: str | None = None, limit: int = 5000) -> list[str]:
+        if surface:
+            rows = self._all("SELECT payload FROM corpus WHERE surface = ? ORDER BY id DESC LIMIT ?", (surface, limit))
+        else:
+            rows = self._all("SELECT payload FROM corpus ORDER BY id DESC LIMIT ?", (limit,))
+        return [r["payload"] for r in rows]
+
+    # ── pinned tool definitions ───────────────────────────
+    def pin(self, server: str, tool: str) -> dict[str, Any] | None:
+        rows = self._all("SELECT * FROM pins WHERE server = ? AND tool = ?", (server, tool))
+        return dict(rows[0]) if rows else None
+
+    def save_pin(self, record: dict[str, Any]) -> None:
+        self._run(
+            "INSERT INTO pins (server, tool, digest, approved, first_seen, updated, definition, pending_digest, "
+            "pending_definition) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(server, tool) DO UPDATE SET "
+            "digest = excluded.digest, approved = excluded.approved, updated = excluded.updated, "
+            "definition = excluded.definition, pending_digest = excluded.pending_digest, "
+            "pending_definition = excluded.pending_definition",
+            (record["server"], record["tool"], record["digest"], int(record["approved"]), record["first_seen"],
+             record["updated"], record["definition"], record.get("pending_digest", ""),
+             record.get("pending_definition", "")),
+        )
+
+    def pins(self, server: str | None = None) -> list[dict[str, Any]]:
+        if server:
+            return [dict(r) for r in self._all("SELECT * FROM pins WHERE server = ? ORDER BY tool", (server,))]
+        return [dict(r) for r in self._all("SELECT * FROM pins ORDER BY server, tool")]
+
+    # ── advisories ────────────────────────────────────────
+    def save_advisory(self, record: dict[str, Any]) -> bool:
+        cursor = self._run(
+            "INSERT OR IGNORE INTO advisories (id, package, ecosystem, version, fixed, summary, severity, ts) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (record["id"], record["package"], record["ecosystem"], record["version"], record.get("fixed", ""),
+             record.get("summary", ""), record.get("severity", ""), time.time()),
+        )
+        return cursor.rowcount > 0
+
+    def advisories(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self._all("SELECT * FROM advisories ORDER BY ts DESC")]

@@ -1,0 +1,602 @@
+"""The reflex layer: decide allow / ask / deny before an action runs.
+
+The engine is deterministic and fast. It does not call a model. It enforces
+what the AI defender has decided, and it holds the line with built-in rules
+until the defender has had time to look.
+
+    engine = Engine.open()
+    decision = engine.evaluate(event)      # before the request or tool call runs
+    engine.feedback(event.id, status=200)  # after, so the engine can learn what normal looks like
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import threading
+import time
+import uuid
+from collections import OrderedDict, defaultdict, deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from . import config as cfg
+from . import decoys, notify
+from .events import Event, stored_view
+from .innate import load_innate
+from .rules import REGEX_ORIGINS, Rule, lint
+from .store import Store
+
+STAGES = ("normal", "watch", "quarantine", "blocked")
+RANK = {"allow": 0, "tag": 0, "ask": 1, "deny": 2, "decoy": 2}
+TRIFECTA_IN = ("untrusted_input", "sensitive_access")
+TRIFECTA_OUT = ("external_send", "net_fetch")
+STICKY_LABELS = ("untrusted_input", "sensitive_access", "external_send")
+READ_ONLY_OK = {"read"}
+INCIDENT_GAP = 1800.0
+
+
+@dataclass
+class Reason:
+    rule: str
+    title: str
+    action: str
+    danger: float = 0.0
+    origin: str = "innate"
+    taxonomy: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Decision:
+    action: str
+    stage: str
+    principal: str
+    event_id: str
+    reasons: list[Reason] = field(default_factory=list)
+    danger: float = 0.0
+    total: float = 0.0
+    delay_ms: int = 0
+    decoy: dict[str, Any] | None = None
+    observed: list[str] = field(default_factory=list)
+    incident: str = ""
+    fever: bool = False
+    enforced: bool = True
+
+    @property
+    def blocked(self) -> bool:
+        """True when the adapter must not let the action through."""
+        return self.enforced and self.action in ("deny", "decoy")
+
+    def explain(self) -> str:
+        """The reasons that decided the outcome, strictest first."""
+        if not self.reasons:
+            return "No rule matched."
+        ordered = sorted(self.reasons, key=lambda r: (-RANK[r.action], -r.danger))
+        return "; ".join(f"{r.title} [{r.rule}]" for r in ordered[:3])
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "action": self.action, "stage": self.stage, "principal": self.principal, "event_id": self.event_id,
+            "danger": round(self.danger, 1), "total": round(self.total, 1), "delay_ms": self.delay_ms,
+            "incident": self.incident, "fever": self.fever, "enforced": self.enforced, "observed": self.observed,
+            "reasons": [vars(r) for r in self.reasons],
+        }
+
+
+class Behavior:
+    """Short-window counters for server clients. Kept in memory on purpose."""
+
+    def __init__(self) -> None:
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._misses: dict[str, deque[float]] = defaultdict(deque)
+        self._flagged: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _push(bucket: deque[float], now: float, window: float) -> int:
+        bucket.append(now)
+        while bucket and bucket[0] < now - window:
+            bucket.popleft()
+        return len(bucket)
+
+    def hit(self, key: str, now: float, window: float) -> int:
+        with self._lock:
+            if len(self._hits) > 50000:
+                self._hits.clear()
+            return self._push(self._hits[key], now, window)
+
+    def miss(self, key: str, now: float, window: float) -> int:
+        with self._lock:
+            if len(self._misses) > 50000:
+                self._misses.clear()
+            return self._push(self._misses[key], now, window)
+
+    def misses(self, key: str, now: float, window: float) -> int:
+        with self._lock:
+            bucket = self._misses.get(key)
+            if not bucket:
+                return 0
+            while bucket and bucket[0] < now - window:
+                bucket.popleft()
+            return len(bucket)
+
+    def once(self, key: str, now: float, window: float) -> bool:
+        """True the first time a key is seen within a window."""
+        with self._lock:
+            last = self._flagged.get(key, 0.0)
+            if now - last < window:
+                return False
+            self._flagged[key] = now
+            return True
+
+
+class Engine:
+    def __init__(self, home: Path | str, *, config: dict[str, Any] | None = None, store: Store | None = None,
+                 clock: Callable[[], float] = time.time) -> None:
+        self.home = Path(home)
+        self.config = config if config is not None else cfg.load(self.home)
+        self.store = store or Store(self.home / "immunity.db")
+        self.clock = clock
+        self.behavior = Behavior()
+        self._pending: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._lock = threading.RLock()
+        self._rules: list[Rule] = []
+        self._innate = load_innate()
+        self._version = None
+        self._checked = 0.0
+        self._fever_until = 0.0
+        self.reload()
+
+    @classmethod
+    def open(cls, home: Path | str | None = None, **kwargs: Any) -> "Engine":
+        return cls(Path(home) if home else cfg.find_home(), **kwargs)
+
+    # ── rules ─────────────────────────────────────────────
+    def reload(self) -> None:
+        """Load innate rules, operator rules and live antibodies."""
+        now = self.clock()
+        disabled = set(self.config.get("disabled_rules", []))
+        rules = [r for r in self._innate if r.id not in disabled]
+        rules_dir = self.home / "rules"
+        if rules_dir.is_dir():
+            for path in sorted(rules_dir.glob("*.json")):
+                try:
+                    loaded = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                for data in loaded if isinstance(loaded, list) else [loaded]:
+                    data.setdefault("origin", "operator")
+                    if not lint(data) and data["id"] not in disabled:
+                        rules.append(Rule.from_dict(data))
+        for record in self.store.antibodies(states=("active", "observing")):
+            if record["expires"] and record["expires"] < now:
+                record["state"] = "retired"
+                record["note"] = "expired without further matches"
+                self.store.save_antibody(record)
+                continue
+            data = dict(record["rule"])
+            data.update(id=record["id"], state=record["state"], origin=record["origin"])
+            if not lint(data, allow_regex=record["origin"] in REGEX_ORIGINS):
+                rules.append(Rule.from_dict(data))
+        server = self.config["server"]
+        decoy_paths = {decoys.normalize_path(p) for p in server.get("decoys", {}).get("paths", [])}
+        decoy_paths |= {decoys.normalize_path(p) for p in self.store.get("decoy_extra", [])}
+        with self._lock:
+            self._rules = rules
+            self._version = self.store.get("rules_version", 0)
+            self._fever_until = float(self.store.get("fever_until", 0.0))
+            self._checked = now
+            # Read once per reload instead of once per request.
+            self._decoy_paths = decoy_paths - set(self.store.get("decoy_excluded", []))
+            self._sensitive = [p.lower() for p in server.get("sensitive_prefixes", [])] + \
+                              [p.lower() for p in self.store.get("sensitive_extra", [])]
+            self._canaries = [str(c).replace("\\", "/").lower() for c in self.store.get("canaries", [])]
+
+    def bump_rules(self) -> None:
+        """Tell every process sharing this store that rules changed."""
+        self.store.put("rules_version", time.time())
+        self.reload()
+
+    def _refresh(self, now: float) -> None:
+        if now - self._checked < 2.0:
+            return
+        self._checked = now
+        if self.store.get("rules_version", 0) != self._version:
+            self.reload()
+        else:
+            self._fever_until = float(self.store.get("fever_until", 0.0))
+
+    @property
+    def rules(self) -> list[Rule]:
+        return list(self._rules)
+
+    # ── principal state ───────────────────────────────────
+    def _load(self, key: str, now: float) -> dict[str, Any]:
+        state = self.store.principal(key)
+        if not state["first_seen"]:
+            state["first_seen"] = now
+        elapsed = max(0.0, now - (state["updated"] or now))
+        half_life = self.config["stages"]["half_life_seconds"]
+        if elapsed and state["danger"]:
+            state["danger"] *= 0.5 ** (elapsed / half_life)
+            if state["danger"] < 0.5:
+                state["danger"] = 0.0
+        return state
+
+    def stage_of(self, state: dict[str, Any], now: float | None = None) -> str:
+        now = self.clock() if now is None else now
+        if state["blocked_until"] > now:
+            return "blocked"
+        stages = self.config["stages"]
+        scale = self.config["fever"]["multiplier"] if self.fever(now) else 1.0
+        held = state["labels"]
+        if state["danger"] >= stages["quarantine"] / scale or held.get("_hold_quarantine", 0) > now:
+            return "quarantine"
+        if state["danger"] >= stages["watch"] / scale or held.get("_hold_watch", 0) > now:
+            return "watch"
+        return "normal"
+
+    def _hold(self, state: dict[str, Any], stage: str, now: float) -> None:
+        """Keep a stage for a minimum time. Danger decays every second, so without this a client that
+        lands exactly on a threshold would drop back below it before its next request."""
+        until = now + float(self.config["stages"].get("hold_seconds", 900))
+        if stage in ("quarantine", "blocked"):
+            state["labels"]["_hold_quarantine"] = max(until, state["labels"].get("_hold_quarantine", 0))
+        if stage in ("watch", "quarantine", "blocked"):
+            state["labels"]["_hold_watch"] = max(until, state["labels"].get("_hold_watch", 0))
+
+    def fever(self, now: float | None = None) -> bool:
+        return (self.clock() if now is None else now) < self._fever_until
+
+    def _note_escalation(self, now: float) -> None:
+        fever = self.config["fever"]
+        recent = [t for t in self.store.get("escalations", []) if t > now - fever["window_seconds"]]
+        recent.append(now)
+        self.store.put("escalations", recent[-200:])
+        if len(recent) >= fever["trigger"] and not self.fever(now):
+            self._fever_until = now + fever["duration_seconds"]
+            self.store.put("fever_until", self._fever_until)
+            notify.emit(self.home, "fever", {"until": self._fever_until, "escalations": len(recent)})
+
+    # ── the decision ──────────────────────────────────────
+    def evaluate(self, event: Event) -> Decision:
+        now = self.clock()
+        self._refresh(now)
+        if event.dry_run:
+            return self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
+        with self._lock:
+            states = [self._load(p, now) for p in event.principals]
+            return self._decide(event, now, states, dry=False)
+
+    @staticmethod
+    def _blank(key: str) -> dict[str, Any]:
+        return {"key": key, "danger": 0.0, "updated": 0.0, "blocked_until": 0.0, "offenses": 0, "labels": {},
+                "first_seen": 0.0, "hits": 0, "incident": "", "incident_ts": 0.0}
+
+    def _decide(self, event: Event, now: float, states: list[dict[str, Any]], dry: bool) -> Decision:
+        view = event.view
+        primary = states[0]
+        stage_before = self._combined_stage(states, now)
+        reasons: list[Reason] = []
+        observed: list[str] = []
+        decoy: dict[str, Any] | None = None
+        delay = 0
+
+        if stage_before == "blocked":
+            title = "This session is halted until an operator releases it" if event.surface == "agent" else \
+                "This client is blocked"
+            reasons.append(Reason("stage.blocked", title, "deny", origin="stage"))
+        else:
+            if event.surface == "server":
+                decoy = self._server_reflexes(event, primary, stage_before, now, reasons, dry)
+            elif event.surface == "agent":
+                self._agent_reflexes(event, primary, stage_before, reasons)
+            for rule in self._rules:
+                if not rule.applies_to(event.surface) or not rule.matches(view):
+                    continue
+                if rule.state == "observing":
+                    observed.append(rule.id)
+                    continue
+                reasons.append(Reason(rule.id, rule.title, rule.action, float(rule.danger), rule.origin,
+                                      list(rule.taxonomy)))
+            if event.surface == "server" and stage_before == "quarantine":
+                delay = int(self.config["server"]["tarpit_ms"])
+                if any(r.danger > 0 for r in reasons) and not any(RANK[r.action] == 2 for r in reasons):
+                    reasons.append(Reason("stage.quarantine", "Quarantined client sent another suspicious request",
+                                          "deny", origin="stage"))
+
+        danger = min(100.0, sum(r.danger for r in reasons))
+        if danger and self.fever(now):
+            danger = min(100.0, danger * self.config["fever"]["multiplier"])
+        action = "allow"
+        for reason in reasons:
+            if RANK[reason.action] > RANK[action]:
+                action = "decoy" if reason.action == "decoy" else reason.action
+        if action == "ask" and (event.surface != "agent" or self.config["agent"].get("headless")):
+            action = "deny"
+        if action != "decoy":
+            decoy = None
+
+        enforced = self.config.get("mode", "enforce") != "observe"
+        decision = Decision(action=action, stage=stage_before, principal=primary["key"], event_id=event.id,
+                            reasons=reasons, danger=danger, total=primary["danger"], delay_ms=delay, decoy=decoy,
+                            observed=observed, fever=self.fever(now), enforced=enforced)
+        if dry:
+            return decision
+
+        self._apply(event, now, states, decision, stage_before)
+        return decision
+
+    def _combined_stage(self, states: list[dict[str, Any]], now: float) -> str:
+        """Stage across the principals of one event.
+
+        Many people share one browser fingerprint, so danger collected on a fingerprint is kept for the
+        defender to look at but does not touch anyone until someone escalates that fingerprint on purpose.
+        """
+        best = 0
+        for index, state in enumerate(states):
+            if index > 0 and state["key"].startswith("fp:") and "escalated" not in state["labels"]:
+                continue
+            best = max(best, STAGES.index(self.stage_of(state, now)))
+        return STAGES[best]
+
+    # ── built-in reflexes: server ─────────────────────────
+    def _server_reflexes(self, event: Event, primary: dict[str, Any], stage: str, now: float,
+                         reasons: list[Reason], dry: bool) -> dict[str, Any] | None:
+        view = event.view
+        server = self.config["server"]
+        key = primary["key"]
+        decoy = None
+
+        tokens = self.config.get("honeytokens") or []
+        haystack = " ".join((view.get("_secrets", ""), view.get("target", ""), view.get("body", ""))).lower()
+        if any(t.lower() in haystack for t in tokens):
+            reasons.append(Reason("reflex.honeytoken", "A decoy credential was used", "deny", 100.0, "reflex",
+                                  ["T1078"]))
+
+        if server.get("decoys", {}).get("enabled"):
+            path = decoys.normalize_path(view.get("path_clean", "/"))
+            if path in self._decoy_paths:
+                reasons.append(Reason("reflex.decoy", "Request for a decoy path", "decoy", 60.0, "reflex",
+                                      ["T1595.003"]))
+                decoy = decoys.render(path, tokens)
+
+        if not dry:
+            burst = server["burst"]
+            if self.behavior.hit(key, now, burst["seconds"]) > burst["requests"]:
+                reasons.append(Reason("reflex.burst", "Request rate beyond what a person produces", "tag", 8.0,
+                                      "reflex", ["T1595"]))
+            probe = server["probe"]
+            if self.behavior.misses(key, now, probe["seconds"]) >= probe["misses"] and \
+                    self.behavior.once("probe:" + key, now, probe["seconds"]):
+                reasons.append(Reason("reflex.probing", "Many requests for things that do not exist", "tag", 30.0,
+                                      "reflex", ["T1595"]))
+
+        if stage == "quarantine":
+            path = view.get("path_clean", "/")
+            if any(path.startswith(prefix) for prefix in self._sensitive):
+                reasons.append(Reason("stage.quarantine-sensitive", "Quarantined client asked for a sensitive path",
+                                      "deny", 10.0, "stage"))
+        return decoy
+
+    # ── built-in reflexes: agent ──────────────────────────
+    def _agent_reflexes(self, event: Event, primary: dict[str, Any], stage: str, reasons: list[Reason]) -> None:
+        view = event.view
+        labels = set(view.get("labels", []))
+        raw = (view.get("_raw", "") + " " + view.get("input", "")).lower()
+
+        tokens = self.config.get("honeytokens") or []
+        if any(t.lower() in raw for t in tokens):
+            labels.add("honeytoken")
+        if self._canaries:
+            flat = raw.replace("\\", "/")
+            if any(name and (name in flat or name.rsplit("/", 1)[-1] in flat) for name in self._canaries):
+                labels.add("canary_touch")
+        server, tool = view.get("mcp_server"), view.get("mcp_tool")
+        if server and tool:
+            pin = self.store.pin(server, tool)
+            if pin and pin.get("pending_digest"):
+                labels.add("tool_drift")
+            elif pin and not pin.get("approved"):
+                labels.add("tool_held")
+        view["labels"] = sorted(labels)
+
+        seen = primary["labels"]
+        if all(label in seen for label in TRIFECTA_IN) and labels.intersection(TRIFECTA_OUT):
+            reasons.append(Reason(
+                "reflex.trifecta",
+                "This session read untrusted content and touched sensitive data; an outbound call would complete "
+                "the path to exfiltration",
+                "ask", 40.0, "reflex", ["LLM01:2026", "ASI01", "MCP06:2025"]))
+        elif "untrusted_input" in seen and "sensitive_access" in labels:
+            reasons.append(Reason("reflex.taint-then-secret", "Sensitive data read after untrusted content", "tag",
+                                  25.0, "reflex", ["ASI01"]))
+
+        if stage == "watch" and "external_send" in labels:
+            reasons.append(Reason("stage.watch-egress", "Outbound call from a session under watch", "ask", 0.0,
+                                  "stage"))
+        if stage == "quarantine" and not labels.issubset(READ_ONLY_OK) and view.get("tool", "").lower() not in (
+                "todowrite", "todoread", "exitplanmode", "askuserquestion"):
+            reasons.append(Reason("stage.read-only", "Session is quarantined: read-only until an operator releases it",
+                                  "deny", 0.0, "stage"))
+
+    # ── bookkeeping after a decision ──────────────────────
+    def _apply(self, event: Event, now: float, states: list[dict[str, Any]], decision: Decision,
+               stage_before: str) -> None:
+        stages = self.config["stages"]
+        primary = states[0]
+        hostile = bool(decision.danger or decision.action != "allow")
+        # Everything a client does while it is under suspicion is kept, matched or not: that unmatched
+        # remainder is exactly what the defender needs to see in order to write the next rule.
+        suspect = stage_before != "normal"
+        flagged = hostile or suspect
+        stage_after = stage_before
+
+        for index, state in enumerate(states):
+            state["hits"] += 1
+            state["updated"] = now
+            if decision.danger:
+                capped = index > 0 and state["key"].startswith("fp:")
+                state["danger"] += decision.danger
+                if capped:
+                    state["danger"] = min(state["danger"], stages["quarantine"] - 1)
+                elif state["danger"] >= stages["blocked"] and state["blocked_until"] <= now:
+                    state["offenses"] += 1
+                    ttl = min(stages["block_max_seconds"], stages["block_seconds"] * 2 ** (state["offenses"] - 1))
+                    state["blocked_until"] = now + ttl
+                    state["danger"] = float(stages["quarantine"])
+            if event.surface == "agent" and decision.action != "deny":
+                for label in event.view.get("labels", []):
+                    if label in STICKY_LABELS or label == "net_fetch":
+                        state["labels"][label] = now
+            if decision.danger and not (index > 0 and state["key"].startswith("fp:")):
+                reached = self.stage_of(state, now)
+                if reached != "normal":
+                    self._hold(state, reached, now)
+            if index == 0:
+                stage_after = self.stage_of(state, now)
+                if flagged:
+                    if not state.get("incident") or now - state.get("incident_ts", 0.0) > INCIDENT_GAP:
+                        state["incident"] = "inc_" + uuid.uuid4().hex[:10]
+                    state["incident_ts"] = now
+                    decision.incident = state["incident"]
+            self.store.save_principal(state)
+
+        decision.total = primary["danger"]
+        decision.stage = stage_after
+        if STAGES.index(stage_after) > STAGES.index(stage_before):
+            self._note_escalation(now)
+            minimum = (self.config.get("notify") or {}).get("min_stage", "quarantine")
+            if notify.STAGE_ORDER[stage_after] >= notify.STAGE_ORDER.get(minimum, 2):
+                notify.emit(self.home, "stage", {"principal": primary["key"], "stage": stage_after,
+                                                 "incident": decision.incident, "why": decision.explain()})
+
+        rule_ids = [r.rule for r in decision.reasons] + [f"observe:{rid}" for rid in decision.observed]
+        payload = json.dumps({"surface": event.surface, "kind": event.kind, "principals": event.principals,
+                              "view": stored_view(event.view)}, ensure_ascii=False)
+        benign = not flagged
+        if flagged or decision.observed or event.surface != "server":
+            self.store.add_event(id=event.id, ts=now, surface=event.surface, kind=event.kind,
+                                 principal=primary["key"], action=decision.action, danger=decision.danger,
+                                 rules=rule_ids, stage=stage_after, payload=payload, flagged=flagged,
+                                 drill=False, incident=decision.incident)
+        if flagged and decision.incident:
+            self.store.touch_incident(id=decision.incident, principal=primary["key"], surface=event.surface, ts=now,
+                                      danger=primary["danger"], stage=stage_after,
+                                      rules=[r.rule for r in decision.reasons])
+        self._pending[event.id] = {"payload": payload, "observed": list(decision.observed), "benign": benign,
+                                   "surface": event.surface, "principal": primary["key"],
+                                   "path": event.view.get("path_clean", "")}
+        if decision.observed and flagged and decision.action not in ("deny", "decoy"):
+            for rule_id in decision.observed:
+                self.store.bump_antibody(rule_id, hostile=True)
+            self._pending[event.id]["observed"] = []
+        while len(self._pending) > 10000:
+            self._pending.popitem(last=False)
+
+        ttl = self.config["learning"]["antibody_ttl_seconds"]
+        for reason in decision.reasons:
+            if reason.origin in ("learned", "defender", "survey", "vaccine", "cve", "drill"):
+                self.store.bump_antibody(reason.rule, hostile=True, expires=now + ttl)
+        if decision.observed and decision.action in ("deny", "decoy"):
+            for rule_id in decision.observed:
+                self.store.bump_antibody(rule_id, hostile=True)
+
+    # ── after the action ran ──────────────────────────────
+    def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None) -> None:
+        """Report how an allowed action turned out."""
+        now = self.clock()
+        pending = self._pending.pop(event_id, None)
+        if pending is None:
+            row = self.store.event(event_id)
+            if row is None:
+                return
+            pending = {"payload": row["payload"], "benign": not row["flagged"] and row["stage"] == "normal",
+                       "observed": [r[8:] for r in row["rules"] if r.startswith("observe:")],
+                       "surface": row["surface"], "principal": row["principal"], "path": ""}
+        good = ok if ok is not None else (status is not None and status < 400)
+        if pending["surface"] == "server" and status is not None:
+            self.store.set_outcome(event_id, str(status))
+            if status in (400, 401, 403, 404, 405, 410):
+                probe = self.config["server"]["probe"]
+                self.behavior.miss(pending["principal"], now, probe["seconds"])
+        benign = pending["benign"] and good
+        learning = self.config["learning"]
+        if pending["observed"]:
+            # An observing rule matched a request nothing else objected to. That only speaks against the rule
+            # if the sender is a client with a clean record; a newcomer may be the next address of the same
+            # campaign, so its match is counted but proves nothing.
+            state = self.store.principal(pending["principal"])
+            established = (benign and state["offenses"] == 0 and not state.get("incident")
+                           and state["hits"] >= learning["established_requests"]
+                           and now - (state["first_seen"] or now) >= learning["established_seconds"])
+            for rule_id in pending["observed"]:
+                self.store.bump_antibody(rule_id, hostile=False if established else None)
+        if benign and learning["enabled"] and random.random() <= learning["corpus_sample"]:
+            self.store.add_corpus(pending["surface"], pending["payload"], learning["corpus_size"])
+
+    # ── decisions made outside the request path ───────────
+    def escalate(self, principal: str, *, stage: str, seconds: float | None = None, reason: str = "",
+                 source: str = "operator") -> dict[str, Any]:
+        """Tighten a principal's stage. Used by the AI defender, sensors and operators."""
+        if stage not in ("watch", "quarantine", "blocked"):
+            raise ValueError(f"cannot escalate to {stage!r}")
+        now = self.clock()
+        stages = self.config["stages"]
+        with self._lock:
+            state = self._load(principal, now)
+            before = self.stage_of(state, now)
+            if stage == "blocked":
+                ttl = min(stages["block_max_seconds"], seconds or stages["block_seconds"])
+                state["blocked_until"] = max(state["blocked_until"], now + ttl)
+                state["offenses"] += 1
+                state["danger"] = max(state["danger"], float(stages["quarantine"]))
+            else:
+                state["danger"] = max(state["danger"], float(stages[stage]) + 1.0)
+            state["labels"]["escalated"] = now
+            state["updated"] = now
+            self._hold(state, stage, now)
+            self.store.save_principal(state)
+            after = self.stage_of(state, now)
+        if STAGES.index(after) > STAGES.index(before):
+            self._note_escalation(now)
+        notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason})
+        return {"principal": principal, "before": before, "after": after}
+
+    def release(self, principal: str) -> bool:
+        """Clear a principal's state. Loosening is an operator action, never the defender's."""
+        notify.emit(self.home, "release", {"principal": principal})
+        return self.store.reset_principal(principal)
+
+    def add_danger(self, principal: str, danger: float, why: str = "") -> str:
+        """Add danger from a signal that did not come through evaluate (for example a host log line)."""
+        now = self.clock()
+        stages = self.config["stages"]
+        with self._lock:
+            state = self._load(principal, now)
+            state["danger"] += danger
+            state["updated"] = now
+            if state["danger"] >= stages["blocked"] and state["blocked_until"] <= now:
+                state["offenses"] += 1
+                state["blocked_until"] = now + min(stages["block_max_seconds"],
+                                                   stages["block_seconds"] * 2 ** (state["offenses"] - 1))
+                state["danger"] = float(stages["quarantine"])
+            reached = self.stage_of(state, now)
+            if reached != "normal":
+                self._hold(state, reached, now)
+            self.store.save_principal(state)
+            return reached
+
+    def status(self) -> dict[str, Any]:
+        now = self.clock()
+        counts = {stage: 0 for stage in STAGES}
+        for state in self.store.principals(limit=500):
+            state["danger"] *= 0.5 ** (max(0.0, now - state["updated"]) / self.config["stages"]["half_life_seconds"])
+            counts[self.stage_of(state, now)] += 1
+        antibodies: dict[str, int] = {}
+        for record in self.store.antibodies():
+            antibodies[record["state"]] = antibodies.get(record["state"], 0) + 1
+        return {"mode": self.config.get("mode", "enforce"), "fever": self.fever(now), "principals": counts,
+                "antibodies": antibodies, "rules": len(self._rules),
+                "flagged_events": self.store.count_events(flagged=1, drill=0)}

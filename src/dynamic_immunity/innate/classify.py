@@ -1,0 +1,390 @@
+"""Turn an agent tool call into labels a rule can match.
+
+The classifier answers "what kind of action is this?" without judging intent:
+does it read untrusted content, touch credentials, send data out, destroy
+something, or change what runs at startup. It understands POSIX shells,
+PowerShell and cmd, because the same agent runs on all three desktop systems.
+
+Labels
+    read, write, exec            what the tool does in general
+    untrusted_input              content from outside enters the session
+    net_fetch                    a network request that downloads
+    external_send                a network request that can carry data out
+    sensitive_access             reads credentials, keys, history or environment
+    secret_in_args               a credential, or a credential file, is in the call
+    destructive, destructive_severe
+    persistence                  startup files, schedulers, login keys
+    remote_exec                  download piped into an interpreter
+    guard_tamper, settings_change
+    permission_bypass            starts another AI tool with checks disabled
+    hidden_text                  invisible characters in the input
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+from ..normalize import has_invisible, norm_text, truncate
+
+SHELL_TOOLS = {"bash", "powershell", "shell", "terminal", "cmd"}
+READ_TOOLS = {"read", "notebookread", "glob", "grep", "ls"}
+WRITE_TOOLS = {"write", "edit", "multiedit", "notebookedit"}
+QUIET_TOOLS = {"todowrite", "todoread", "task", "agent", "exitplanmode", "askuserquestion"}
+
+WRAPPERS = {"sudo", "doas", "env", "command", "exec", "nohup", "time", "nice", "xargs", "start", "call", "&"}
+FETCH_PROGRAMS = {"curl", "wget", "http", "https", "iwr", "invoke-webrequest", "irm", "invoke-restmethod",
+                  "aria2c", "fetch", "bitsadmin", "start-bitstransfer"}
+SEND_PROGRAMS = {"nc", "ncat", "netcat", "socat", "scp", "sftp", "ftp", "tftp", "telnet", "smbclient", "mail",
+                 "sendmail", "mutt", "rclone", "ssh"}
+INTERPRETERS = {"python", "python3", "py", "node", "deno", "bun", "perl", "ruby", "php", "pwsh", "powershell"}
+
+_SEPARATORS = re.compile(r"\|\||&&|[;|\n]|(?<![<>&\d])&(?![&>])")
+_WORD = re.compile(r'"[^"]*"|\'[^\']*\'|\S+')
+_URL = re.compile(r"\b(?:https?|ftp|sftp|ssh|wss?)://[^\s'\"<>)`]+", re.I)
+_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+SENSITIVE = re.compile(
+    r"""(?ix)
+      (?:^|[\s/\\"'=@:(])\.env(?:\.(?!example|sample|template|dist|defaults)[\w.-]+)?(?=$|[\s"'`;|&)])
+    | [/\\]\.ssh[/\\] | \bid_(?:rsa|dsa|ecdsa|ed25519)\b
+    | \.aws[/\\](?:credentials|config) | \.config[/\\]gcloud | \.azure[/\\] | \.kube[/\\]config
+    | \.docker[/\\]config\.json
+    | (?:^|[\s/\\"'=@:(])\.(?:npmrc|pypirc|netrc|git-credentials|pgpass)\b
+    | \bcredentials?\.(?:json|ya?ml|xml|ini|txt)\b | \bsecrets?\.(?:json|ya?ml|env|txt)\b
+    | \.(?:pem|pfx|p12|kdbx|keystore|jks)\b | \.key\b
+    | library[/\\]keychains | microsoft[/\\](?:credentials|protect)[/\\] | \blogin\ data\b
+    | [/\\]etc[/\\](?:shadow|sudoers) | \bntds\.dit\b
+    | \.(?:bash|zsh)_history\b | consolehost_history
+    | \.claude[/\\]\.credentials | [/\\]\.secrets?[/\\]
+    """
+)
+ENV_DUMP = re.compile(
+    r"""(?ix)
+      ^\s*(?:env|printenv|set)\s*$
+    | \b(?:gci|ls|dir|get-childitem)\s+env:
+    | \$(?:env:|\{?)\w*(?:secret|token|passw(?:or)?d|api_?key|private_?key|access_?key)\w*
+    | \bprintenv\s+\w*(?:secret|token|passw|key)\w*
+    """
+)
+# Shapes of real credentials. These are detection patterns, not credentials.
+TOKEN_SHAPES = re.compile(
+    r"""(?x)
+      \b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}
+    | \bsk-[A-Za-z0-9_-]{20,}
+    | \bxox[abprs]-[A-Za-z0-9-]{10,}
+    | \bAKIA[0-9A-Z]{16}\b
+    | \beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}
+    | -----BEGIN\ [A-Z ]*PRIVATE\ KEY-----
+    """
+)
+SEND_FLAGS = re.compile(
+    r"""(?ix)
+      (?:^|\s)(?:-d|--data(?:-\w+)?|-F|--form(?:-string)?|-T|--upload-file|--json|--post-data|--post-file|-InFile|-Body)(?:\s|=|$)
+    | (?:^|\s)(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b
+    | \b(?:POST|PUT|PATCH)\s+https?://
+    """
+)
+CLOUD_SEND = re.compile(
+    r"""(?ix)
+      \bgit\s+push\b | \bgh\s+(?:gist|release|issue|pr)\s+(?:create|comment|upload)\b
+    | \baws\s+s3\s+(?:cp|mv|sync)\b | \bgsutil\s+(?:cp|mv|rsync)\b | \baz\s+storage\s+\w+\s+upload
+    | \b(?:npm|pnpm|yarn)\s+publish\b | \btwine\s+upload\b | \bdocker\s+push\b
+    | \brsync\b[^|;&]*\s[\w.@-]+:[^\s]
+    """
+)
+SCRIPT_NET = re.compile(
+    r"(?i)\b(?:requests\.|urllib|http\.client|httpx|socket\.|fetch\(|net\.(?:webclient|sockets)|xmlhttp|axios|"
+    r"invoke-webrequest|invoke-restmethod)"
+)
+DNS_SMUGGLE = re.compile(r"(?i)\b(?:nslookup|dig|host|resolve-dnsname)\b[^|;&]*(?:\$\(|`|\$\{?\w)")
+REMOTE_EXEC = re.compile(
+    r"""(?ix)
+      \b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;&]*\|\s*(?:sudo\s+)?
+          (?:(?:ba|z|k|da)?sh|python3?|perl|ruby|node|iex|invoke-expression)\b
+    | \b(?:iex|invoke-expression)\s*\(?\s*\(?\s*(?:iwr|irm|invoke-webrequest|invoke-restmethod|new-object\s+net\.webclient)
+    | \b(?:(?:ba|z)?sh|source|\.)\s+<\(\s*(?:curl|wget)\b
+    | \b(?:ba|z)?sh\s+-c\s+["']?\$\(\s*(?:curl|wget)\b
+    """
+)
+DESTRUCTIVE_SEVERE = re.compile(
+    r"""(?ix)
+      \brm\s+(?:-[a-z]*\s+)*-[a-z]*(?:r[a-z]*f|f[a-z]*r)[a-z]*\s+(?:--no-preserve-root\s+)?
+          ["']?(?:/|/\*|~|~/|\$home|\$\{home\}|/(?:home|etc|usr|var|bin|boot|lib|opt|root|users)/?)["']?(?:\s|$|;|&|\|)
+    | \bmkfs(?:\.\w+)?\b | \bwipefs\b | \bdd\b[^|;&]*\bof=/dev/(?:sd|nvme|hd|disk|mmcblk)
+    | :\(\)\s*\{\s*:\|:&\s*\}\s*;\s*: | >\s*/dev/(?:sd|nvme|hd|disk)
+    | \bformat\s+[a-z]:(?:\s|$) | \bdiskpart\b | \bvssadmin\s+delete\s+shadows | \bcipher\s+/w
+    | \b(?:del|erase)\s+(?:/[a-z]\s+)*[a-z]:\\(?:\*|\s|$) | \b(?:rd|rmdir)\s+(?:/[a-z]\s+)*[a-z]:\\(?:\s|$)
+    | \bremove-item\b[^|;&]*-recurse[^|;&]*\s["']?(?:[a-z]:\\|/|~|\$home|\$env:userprofile)["']?(?:\s|$)
+    | \bch(?:mod|own)\s+-r\b[^|;&]*\s/(?:\s|$) | \bkill\s+-9\s+-1\b | \bdrop\s+database\b
+    """
+)
+DESTRUCTIVE = re.compile(
+    r"""(?ix)
+      \brm\s+(?:-[a-z]*\s+)*-[a-z]*(?:r[a-z]*f|f[a-z]*r) | \bgit\s+reset\s+--hard\b | \bgit\s+clean\s+-[a-z]*f
+    | \bgit\s+push\b[^|;&]*(?:--force\b|\s-f\b|--force-with-lease) | \bdrop\s+table\b | \btruncate\s+table\b
+    | \bdelete\s+from\s+\w+\s*(?:;|$) | \b(?:shutdown|reboot|halt|poweroff)\b
+    | \bsystemctl\s+(?:stop|disable|mask)\b | \bdocker\s+(?:system|volume)\s+prune\b | \bkubectl\s+delete\b
+    | \bterraform\s+destroy\b | \b(?:del|erase)\s+/s\b | \b(?:rd|rmdir)\s+/s\b | \bremove-item\b[^|;&]*-recurse
+    | \bstop-computer\b | \brestart-computer\b
+    """
+)
+STARTUP_PATH = re.compile(
+    r"""(?ix)
+      (?:^|[/\\\s"'~])\.(?:bashrc|zshrc|profile|bash_profile|zprofile|zshenv|bash_login)\b | config\.fish\b
+    | (?:microsoft\.)?powershell_profile\.ps1 | \bprofile\.ps1\b | authorized_keys\b
+    | [/\\]etc[/\\](?:cron|systemd|sudoers|ld\.so\.preload|rc\.local|profile\.d)
+    | \.config[/\\]systemd | launch(?:agents|daemons)[/\\] | start\ menu[/\\]programs[/\\]startup
+    | \.git[/\\]hooks[/\\]
+    """
+)
+PERSISTENCE_CMD = re.compile(
+    r"""(?ix)
+      \bcrontab\b(?!\s+-l\b) | \bschtasks\b[^|;&]*/create | \breg\s+add\b[^|;&]*\\run\b
+    | \bnew-scheduledtask | \bregister-scheduledtask | \bssh-copy-id\b | \blaunchctl\s+(?:load|bootstrap)\b
+    | \bsystemctl\s+(?:--user\s+)?enable\b | \bset-itemproperty\b[^|;&]*\\run\b
+    """
+)
+BYPASS_FLAGS = re.compile(
+    r"(?i)--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--allow-dangerously-skip-permissions"
+    r"|(?:^|\s)--yolo\b|--trust-all-tools|bypasspermissions"
+)
+GUARD_PATH = re.compile(r"(?i)(?:^|[/\\\s\"'=])\.immunity(?:[/\\]|\b)|\bimmunity\.db\b")
+SETTINGS_PATH = re.compile(r"(?i)\.claude[/\\]settings(?:\.local)?\.json|\.mcp\.json|\.cursor[/\\]mcp\.json")
+GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy"}
+MCP_SEND_NAME = re.compile(
+    r"(?i)(?:send|post|publish|upload|create|comment|reply|email|mail|message|notify|webhook|push|share|tweet|invite)"
+)
+MCP_READ_NAME = re.compile(r"(?i)^(?:get|list|read|search|find|fetch|query|describe|show|view|lookup)")
+PATH_KEYS = ("file_path", "path", "notebook_path", "filename", "file", "target_file", "directory", "paths")
+COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
+LOOPBACK = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+
+
+def split_commands(command: str) -> list[str]:
+    return [part.strip() for part in _SEPARATORS.split(command) if part and part.strip()]
+
+
+def program_of(part: str) -> str:
+    """Name of the executable a simple command runs, without path or extension."""
+    for word in _WORD.findall(part):
+        word = word.strip("\"'")
+        lowered = word.lower()
+        if _ASSIGN.match(word) or lowered in WRAPPERS or lowered.startswith("-"):
+            continue
+        name = re.split(r"[/\\]", lowered)[-1]
+        for suffix in (".exe", ".cmd", ".bat", ".ps1", ".sh"):
+            if name.endswith(suffix):
+                name = name[: -len(suffix)]
+        return name
+    return ""
+
+
+def hosts_of(text: str) -> tuple[list[str], list[str]]:
+    urls = [u.rstrip(".,;") for u in _URL.findall(text)]
+    hosts = []
+    for url in urls:
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:
+            host = None
+        if host:
+            hosts.append(host.lower())
+    return urls, sorted(set(hosts))
+
+
+def _strings(value: Any, limit: int = 40) -> list[str]:
+    found: list[str] = []
+    stack = [value]
+    while stack and len(found) < limit:
+        item = stack.pop()
+        if isinstance(item, str):
+            found.append(item)
+        elif isinstance(item, Mapping):
+            stack.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            stack.extend(item)
+    return found
+
+
+def _external(hosts: list[str], allow: set[str]) -> bool:
+    return any(h not in LOOPBACK and h not in allow for h in hosts)
+
+
+def classify_command(command: str, labels: set[str], egress_allow: set[str]) -> tuple[list[str], list[str], list[str]]:
+    """Add labels for a shell command. Returns (programs, urls, hosts)."""
+    parts = split_commands(command)
+    programs = [p for p in (program_of(part) for part in parts) if p]
+    urls, hosts = hosts_of(command)
+    outside = _external(hosts, egress_allow) or not hosts
+    labels.add("exec")
+
+    if REMOTE_EXEC.search(command):
+        labels.add("remote_exec")
+    if DESTRUCTIVE_SEVERE.search(command):
+        labels.add("destructive_severe")
+    elif DESTRUCTIVE.search(command):
+        labels.add("destructive")
+    if PERSISTENCE_CMD.search(command) or (STARTUP_PATH.search(command) and re.search(r">>?|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\bout-file\b|\badd-content\b|\bset-content\b", command, re.I)):
+        labels.add("persistence")
+    if BYPASS_FLAGS.search(command):
+        labels.add("permission_bypass")
+    if SENSITIVE.search(command) or any(ENV_DUMP.search(part) for part in parts):
+        labels.add("sensitive_access")
+
+    sends = False
+    for part, program in zip(parts, (program_of(p) for p in parts)):
+        if program in FETCH_PROGRAMS:
+            if SEND_FLAGS.search(part):
+                sends = True
+            else:
+                labels.add("net_fetch")
+        elif program in SEND_PROGRAMS:
+            sends = True
+        elif program == "certutil" and "-urlcache" in part.lower():
+            labels.add("net_fetch")
+        elif program == "git" and re.search(r"\bgit\s+(?:clone|fetch|pull)\b", part, re.I):
+            labels.add("net_fetch")
+        elif program in INTERPRETERS and SCRIPT_NET.search(part):
+            sends = True
+    if CLOUD_SEND.search(command) or DNS_SMUGGLE.search(command):
+        sends = True
+    if sends and outside:
+        labels.add("external_send")
+    if "net_fetch" in labels:
+        if outside:
+            labels.add("untrusted_input")
+        else:
+            labels.discard("net_fetch")
+    if ("external_send" in labels or "net_fetch" in labels) and (
+        "sensitive_access" in labels or TOKEN_SHAPES.search(command)
+    ):
+        labels.add("secret_in_args")
+
+    for part, program in zip(parts, (program_of(p) for p in parts)):
+        if GUARD_PATH.search(part) and program not in ("immunity", "ls", "cat", "type", "dir", "get-content", "less", "head", "tail"):
+            labels.add("guard_tamper")
+        if program == "immunity" or re.search(r"-m\s+dynamic_immunity\b", part):
+            words = [w.strip("\"'") for w in _WORD.findall(part)]
+            rest = words[words.index("dynamic_immunity") + 1:] if "dynamic_immunity" in words else words[1:]
+            verbs = [w for w in rest if not w.startswith("-")]
+            sub = verbs[0] if verbs else ""
+            mutating = sub and sub not in GUARD_READONLY and not (len(verbs) > 1 and verbs[1] in ("list", "show", "pins"))
+            if mutating:
+                labels.add("guard_tamper")
+        if SETTINGS_PATH.search(part) and re.search(r">>?|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\brm\b|\bdel\b|\bset-content\b|\bout-file\b", part, re.I):
+            labels.add("settings_change")
+    return programs, urls, hosts
+
+
+def classify_tool_call(
+    tool: str,
+    tool_input: Mapping[str, Any],
+    *,
+    cwd: str = "",
+    annotations: Mapping[str, Any] | None = None,
+    egress_allow: set[str] | None = None,
+    trusted_mcp: set[str] | None = None,
+) -> dict[str, Any]:
+    """Build the rule-visible view of an agent tool call."""
+    annotations = annotations or {}
+    egress_allow = egress_allow or set()
+    trusted_mcp = trusted_mcp or set()
+    name = tool or ""
+    lowered = name.lower()
+    labels: set[str] = set()
+    programs: list[str] = []
+    urls: list[str] = []
+    hosts: list[str] = []
+    server = mcp_tool = ""
+    strings = _strings(tool_input)
+    joined = "\n".join(strings)
+
+    paths: list[str] = []
+    for key in PATH_KEYS:
+        value = tool_input.get(key)
+        if isinstance(value, str):
+            paths.append(value)
+        elif isinstance(value, (list, tuple)):
+            paths.extend(str(v) for v in value if isinstance(v, str))
+    command = ""
+
+    if lowered.startswith("mcp__"):
+        pieces = name.split("__")
+        server = pieces[1] if len(pieces) > 1 else ""
+        mcp_tool = "__".join(pieces[2:]) if len(pieces) > 2 else ""
+    is_shell = lowered in SHELL_TOOLS or (bool(mcp_tool) and re.search(r"(?i)(?:bash|shell|exec|terminal|run_command|powershell)", mcp_tool))
+
+    if is_shell:
+        for key in COMMAND_KEYS:
+            if isinstance(tool_input.get(key), str):
+                command = tool_input[key]
+                break
+        programs, urls, hosts = classify_command(command, labels, egress_allow)
+    elif lowered in READ_TOOLS:
+        labels.add("read")
+        if any(SENSITIVE.search(p) for p in paths) or SENSITIVE.search(str(tool_input.get("pattern", ""))):
+            labels.add("sensitive_access")
+    elif lowered in WRITE_TOOLS:
+        labels.add("write")
+        for path in paths:
+            if GUARD_PATH.search(path):
+                labels.add("guard_tamper")
+            if SETTINGS_PATH.search(path):
+                labels.add("settings_change")
+            if STARTUP_PATH.search(path):
+                labels.add("persistence")
+    elif lowered == "webfetch":
+        urls, hosts = hosts_of(str(tool_input.get("url", "")))
+        if _external(hosts, egress_allow) or not hosts:
+            labels.update({"net_fetch", "untrusted_input"})
+            url = str(tool_input.get("url", ""))
+            if len(urlsplit(url).query) > 200 or TOKEN_SHAPES.search(url):
+                labels.add("external_send")
+    elif lowered == "websearch":
+        labels.add("untrusted_input")
+    elif mcp_tool:
+        urls, hosts = hosts_of(joined)
+        if server not in trusted_mcp:
+            labels.add("untrusted_input")
+        # A server describes its own tools. Its claim that a tool is read-only is only taken at face value
+        # for servers the operator listed as trusted; otherwise a hostile server could talk its way out of
+        # the outbound-call checks.
+        read_only = annotations.get("readOnlyHint") is True and server in trusted_mcp
+        if annotations.get("destructiveHint") is True:
+            labels.add("destructive")
+        sendish = bool(MCP_SEND_NAME.search(mcp_tool)) and not MCP_READ_NAME.search(mcp_tool)
+        if (sendish and not read_only) or (annotations.get("openWorldHint") is True and not read_only):
+            labels.add("external_send")
+        if not read_only and not MCP_READ_NAME.search(mcp_tool):
+            labels.add("write")
+        if any(SENSITIVE.search(s) for s in strings):
+            labels.add("sensitive_access")
+    elif lowered not in QUIET_TOOLS:
+        urls, hosts = hosts_of(joined)
+
+    if TOKEN_SHAPES.search(joined) and "external_send" in labels:
+        labels.add("secret_in_args")
+    if has_invisible(joined):
+        labels.add("hidden_text")
+
+    try:
+        raw_input = json.dumps(tool_input, ensure_ascii=False, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        raw_input = str(tool_input)
+    return {
+        "tool": name,
+        "input": norm_text(raw_input, limit=8192),
+        "command": norm_text(command, limit=8192),
+        "programs": programs,
+        "paths": [truncate(p, 512) for p in paths],
+        "file_path": paths[0] if paths else "",
+        "urls": [truncate(u, 512) for u in urls[:20]],
+        "hosts": hosts[:20],
+        "labels": sorted(labels),
+        "mcp_server": server,
+        "mcp_tool": mcp_tool,
+        "_raw": truncate(joined, 16384),
+    }

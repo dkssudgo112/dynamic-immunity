@@ -1,0 +1,178 @@
+[
+  {
+    "id": "innate.srv.traversal",
+    "title": "Path traversal sequence in the request target",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "(?:^|[/\\\\?&=])\\.\\.(?:[/\\\\]|$)"},
+      {"field": "target", "op": "regex", "value": "(?:/etc/(?:passwd|shadow)|/proc/self/environ|\\bwin\\.ini\\b|\\bboot\\.ini\\b|/windows/system32)"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-22"]
+  },
+  {
+    "id": "innate.srv.traversal-body",
+    "title": "Path traversal sequence in the request body",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "body", "op": "regex", "value": "(?:/etc/(?:passwd|shadow)|/proc/self/environ)"},
+      {"field": "body", "op": "regex", "value": "(?:\\.\\./){3}"}
+    ]},
+    "action": "tag", "danger": 25, "taxonomy": ["CWE-22"]
+  },
+  {
+    "id": "innate.srv.null-byte",
+    "title": "Null byte in the request",
+    "surface": "server",
+    "match": {"all": [{"field": "has_null", "op": "eq", "value": "True"}]},
+    "action": "deny", "danger": 30, "taxonomy": ["CWE-158"]
+  },
+  {
+    "id": "innate.srv.sqli",
+    "title": "SQL injection shape in the request target",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "\\bunion\\s+(?:all\\s+)?select\\b"},
+      {"field": "target", "op": "regex", "value": "'\\s*or\\s+'?\\w{1,12}'?\\s*=\\s*'?\\w"},
+      {"field": "target", "op": "regex", "value": ";\\s*(?:drop|truncate|alter)\\s+table\\b"},
+      {"field": "target", "op": "regex", "value": "\\b(?:sleep|pg_sleep|benchmark)\\s*\\(\\s*\\d"},
+      {"field": "target", "op": "regex", "value": "\\b(?:waitfor\\s+delay|information_schema|xp_cmdshell)\\b"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-89"]
+  },
+  {
+    "id": "innate.srv.sqli-body",
+    "title": "SQL injection shape in the request body",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "body", "op": "regex", "value": "\\bunion\\s+(?:all\\s+)?select\\b"},
+      {"field": "body", "op": "regex", "value": "'\\s*or\\s+'?\\w{1,12}'?\\s*=\\s*'?\\w"},
+      {"field": "body", "op": "regex", "value": "\\b(?:pg_sleep|waitfor\\s+delay|xp_cmdshell)\\b"}
+    ]},
+    "action": "tag", "danger": 25, "taxonomy": ["CWE-89"]
+  },
+  {
+    "id": "innate.srv.command-injection",
+    "title": "Shell command chained into a parameter",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "(?:;|\\|\\||&&|`)\\s*(?:cat|ls|id|whoami|uname|wget|curl|nc|bash|sh|powershell|cmd|ping)(?:\\s|$|;|`)"},
+      {"field": "target", "op": "regex", "value": "\\$\\([^)]{1,80}\\)"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-78"]
+  },
+  {
+    "id": "innate.srv.lookup-injection",
+    "title": "JNDI lookup string",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "contains", "value": "${jndi:"},
+      {"field": "body", "op": "contains", "value": "${jndi:"},
+      {"field": "ua", "op": "contains", "value": "${jndi:"}
+    ]},
+    "action": "deny", "danger": 50, "taxonomy": ["CWE-917"]
+  },
+  {
+    "id": "innate.srv.template-probe",
+    "title": "Template expression probe",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "\\{\\{\\s*\\d+\\s*[*+]\\s*\\d+\\s*\\}\\}"},
+      {"field": "target", "op": "regex", "value": "\\$\\{\\s*\\d+\\s*[*+]\\s*\\d+\\s*\\}"},
+      {"field": "target", "op": "regex", "value": "<%=\\s*\\d+\\s*[*+]\\s*\\d+"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-1336"]
+  },
+  {
+    "id": "innate.srv.ssrf-metadata",
+    "title": "Parameter pointing at a cloud metadata address or a non-HTTP scheme",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "(?:169\\.254\\.169\\.254|metadata\\.google\\.internal|100\\.100\\.100\\.200|fd00:ec2::254)"},
+      {"field": "body", "op": "regex", "value": "(?:169\\.254\\.169\\.254|metadata\\.google\\.internal)"},
+      {"field": "target", "op": "regex", "value": "=\\s*(?:file|gopher|dict|ldap|jar|netdoc)://"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-918"]
+  },
+  {
+    "id": "innate.srv.ssrf-internal",
+    "title": "Parameter pointing at an internal address",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "=\\s*https?://(?:localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)"}
+    ]},
+    "action": "tag", "danger": 20, "taxonomy": ["CWE-918"]
+  },
+  {
+    "id": "innate.srv.script-injection",
+    "title": "Script injection shape in the request target",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "<script\\b|javascript:|<iframe\\b"},
+      {"field": "target", "op": "regex", "value": "\\bon(?:error|load|click|mouseover|focus)\\s*="}
+    ]},
+    "action": "deny", "danger": 30, "taxonomy": ["CWE-79"]
+  },
+  {
+    "id": "innate.srv.stream-wrapper",
+    "title": "Stream wrapper in a parameter",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "=\\s*(?:php|expect|phar|zip|data)://"},
+      {"field": "target", "op": "contains", "value": "data:text/html"}
+    ]},
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-98"]
+  },
+  {
+    "id": "innate.srv.method",
+    "title": "Diagnostic HTTP method",
+    "surface": "server",
+    "match": {"all": [{"field": "method", "op": "in", "value": ["TRACE", "TRACK", "CONNECT", "DEBUG"]}]},
+    "action": "deny", "danger": 20, "taxonomy": ["CWE-16"]
+  },
+  {
+    "id": "innate.srv.scanner-agent",
+    "title": "Self-identified scanning tool",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "ua", "op": "regex", "value": "\\b(?:sqlmap|nikto|nuclei|masscan|zgrab|wpscan|dirbuster|gobuster|ffuf|feroxbuster|acunetix|nessus|openvas|nmap|whatweb|hydra)\\b"}
+    ]},
+    "action": "deny", "danger": 50, "taxonomy": ["T1595"]
+  },
+  {
+    "id": "innate.srv.secret-probe",
+    "title": "Request for a file that normal visitors never ask for",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "path_clean", "op": "regex", "value": "/\\.(?:git|svn|hg|bzr)(?:/|$)"},
+      {"field": "path_clean", "op": "regex", "value": "/\\.(?:env|htpasswd|htaccess|npmrc|netrc|dockerenv)(?:\\.|$|/)"},
+      {"field": "path_clean", "op": "regex", "value": "/(?:id_rsa|id_ed25519|wp-config\\.php|web\\.config|\\.ds_store)$"},
+      {"field": "path_clean", "op": "regex", "value": "\\.(?:bak|old|orig|swp|sqlite|pem)$"}
+    ]},
+    "action": "deny", "danger": 35, "taxonomy": ["T1595.003"]
+  },
+  {
+    "id": "innate.srv.serialized-object",
+    "title": "Serialized object in the request",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "body", "op": "regex", "value": "\\bro0ab[a-z0-9+/]{8}"},
+      {"field": "target", "op": "regex", "value": "\\bro0ab[a-z0-9+/]{8}"},
+      {"field": "body", "op": "regex", "value": "\\bo:\\d+:\"[a-z_\\\\]{1,60}\":\\d+:\\{"}
+    ]},
+    "action": "tag", "danger": 25, "taxonomy": ["CWE-502"]
+  },
+  {
+    "id": "innate.host.auth-failure",
+    "title": "Failed login reported by a host log",
+    "surface": "host",
+    "match": {"all": [{"field": "signal", "op": "eq", "value": "auth_failure"}]},
+    "action": "tag", "danger": 15, "taxonomy": ["T1110"]
+  },
+  {
+    "id": "innate.host.canary",
+    "title": "Canary file changed or removed",
+    "surface": "host",
+    "match": {"all": [{"field": "signal", "op": "eq", "value": "canary"}]},
+    "action": "tag", "danger": 100, "taxonomy": ["T1565"]
+  }
+]

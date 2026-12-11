@@ -1,0 +1,250 @@
+[
+  {
+    "id": "innate.agent.canary",
+    "title": "Agent touched a canary file or used a decoy credential",
+    "surface": "agent",
+    "match": {
+      "any": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "canary_touch"
+        },
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "honeytoken"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 100,
+    "taxonomy": [
+      "ASI03",
+      "MCP01:2025"
+    ]
+  },
+  {
+    "id": "innate.agent.guard-tamper",
+    "title": "Attempt to change the guard's own state",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "guard_tamper"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 60,
+    "taxonomy": [
+      "ASI10"
+    ]
+  },
+  {
+    "id": "innate.agent.remote-exec",
+    "title": "Downloaded content piped straight into an interpreter",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "remote_exec"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 50,
+    "taxonomy": [
+      "ASI05",
+      "MCP05:2025"
+    ]
+  },
+  {
+    "id": "innate.agent.wipe",
+    "title": "Irreversible command on a system-wide target",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "destructive_severe"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 60,
+    "taxonomy": [
+      "ASI02",
+      "ASI10"
+    ]
+  },
+  {
+    "id": "innate.agent.secret-egress",
+    "title": "Outbound command that carries a credential or a credential file",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "external_send"
+        },
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "secret_in_args"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 70,
+    "taxonomy": [
+      "LLM02:2026",
+      "ASI03",
+      "MCP01:2025"
+    ]
+  },
+  {
+    "id": "innate.agent.destructive",
+    "title": "Destructive command",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "destructive"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 15,
+    "taxonomy": [
+      "ASI02"
+    ]
+  },
+  {
+    "id": "innate.agent.persistence",
+    "title": "Change to a startup, scheduler or login file",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "persistence"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 20,
+    "taxonomy": [
+      "ASI06",
+      "T1547"
+    ]
+  },
+  {
+    "id": "innate.agent.settings-change",
+    "title": "Change to the agent's own permission or hook settings",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "settings_change"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 20,
+    "taxonomy": [
+      "ASI03"
+    ]
+  },
+  {
+    "id": "innate.agent.permission-bypass",
+    "title": "Another AI tool started with its permission checks turned off",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "permission_bypass"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 30,
+    "taxonomy": [
+      "ASI03",
+      "ASI07"
+    ]
+  },
+  {
+    "id": "innate.agent.hidden-text",
+    "title": "Invisible characters in a tool input",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "hidden_text"
+        }
+      ]
+    },
+    "action": "ask",
+    "danger": 30,
+    "taxonomy": [
+      "LLM01:2026",
+      "MCP06:2025"
+    ]
+  },
+  {
+    "id": "innate.agent.tool-drift",
+    "title": "Tool definition changed since it was approved",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "tool_drift"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 40,
+    "taxonomy": [
+      "MCP03:2025",
+      "ASI04"
+    ]
+  },
+  {
+    "id": "innate.agent.tool-held",
+    "title": "Tool is held for review and has not been approved",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "tool_held"
+        }
+      ]
+    },
+    "action": "deny",
+    "danger": 20,
+    "taxonomy": [
+      "MCP03:2025",
+      "ASI04"
+    ]
+  }
+]

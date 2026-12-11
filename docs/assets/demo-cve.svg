@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 946 418" width="946" height="418" role="img" aria-label="immunity demo cve">
+<rect width="946" height="418" rx="12" fill="#0d1117"/>
+<rect x="0.5" y="0.5" width="945" height="417" rx="12" fill="none" stroke="#30363d"/>
+<rect width="946" height="38" rx="12" fill="#161b22"/><rect y="26" width="946" height="12" fill="#161b22"/>
+<circle cx="22" cy="19" r="6" fill="#f85149"/><circle cx="42" cy="19" r="6" fill="#d29922"/><circle cx="62" cy="19" r="6" fill="#3fb950"/>
+<text x="473.0" y="24" text-anchor="middle" fill="#7d8590" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">immunity demo cve</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14" xml:space="preserve" style="white-space: pre">
+<text x="22.0" y="58" fill="#39c5cf" font-weight="700" textLength="514.2" lengthAdjust="spacingAndGlyphs">1.&#160;A&#160;new&#160;advisory&#160;is&#160;published&#160;for&#160;a&#160;library&#160;this&#160;server&#160;uses</text>
+<text x="38.9" y="79" fill="#e6edf3" textLength="328.8" lengthAdjust="spacingAndGlyphs">feed&#160;&#160;&#160;&#160;&#160;&#160;OSV-DEMO-0001&#160;notes-lib&#160;2.4.0</text>
+<text x="519.4" y="79" fill="#d29922" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">AFFECTED</text>
+<text x="603.7" y="79" fill="#7d8590" textLength="118.0" lengthAdjust="spacingAndGlyphs">fixed&#160;in&#160;2.4.1</text>
+<text x="22.0" y="121" fill="#39c5cf" font-weight="700" textLength="463.6" lengthAdjust="spacingAndGlyphs">2.&#160;The&#160;AI&#160;defender&#160;reads&#160;it&#160;and&#160;writes&#160;a&#160;temporary&#160;rule</text>
+<text x="38.9" y="142" fill="#7d8590" textLength="649.1" lengthAdjust="spacingAndGlyphs">AI&#160;defender:&#160;scripted&#160;stand-in&#160;(run&#160;with&#160;--live&#160;to&#160;use&#160;your&#160;connected&#160;model).</text>
+<text x="38.9" y="163" fill="#e6edf3" textLength="202.3" lengthAdjust="spacingAndGlyphs">defender&#160;&#160;temporary&#160;rule</text>
+<text x="519.4" y="163" fill="#39c5cf" font-weight="700" textLength="75.9" lengthAdjust="spacingAndGlyphs">OBSERVING</text>
+<text x="603.7" y="163" fill="#7d8590" textLength="303.5" lengthAdjust="spacingAndGlyphs">checked&#160;against&#160;normal&#160;traffic&#160;first</text>
+<text x="38.9" y="184" fill="#e6edf3" textLength="295.1" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all</text>
+<text x="519.4" y="184" fill="#f85149" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">403</text>
+<text x="603.7" y="184" fill="#7d8590" textLength="320.3" lengthAdjust="spacingAndGlyphs">stopped&#160;before&#160;the&#160;library&#160;is&#160;upgraded</text>
+<text x="38.9" y="205" fill="#e6edf3" textLength="303.5" lengthAdjust="spacingAndGlyphs">visitor&#160;&#160;&#160;GET&#160;/api/export?scope=mine</text>
+<text x="519.4" y="205" fill="#3fb950" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="603.7" y="205" fill="#7d8590" textLength="202.3" lengthAdjust="spacingAndGlyphs">ordinary&#160;use&#160;still&#160;works</text>
+<text x="22.0" y="247" fill="#39c5cf" font-weight="700" textLength="337.2" lengthAdjust="spacingAndGlyphs">3.&#160;The&#160;upgrade&#160;itself&#160;waits&#160;for&#160;a&#160;person</text>
+<text x="38.9" y="268" fill="#e6edf3" textLength="345.6" lengthAdjust="spacingAndGlyphs">defender&#160;&#160;request:&#160;run&#160;update&#160;&#x27;notes-lib&#x27;</text>
+<text x="519.4" y="268" fill="#d29922" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs">WAITING</text>
+<text x="603.7" y="268" fill="#7d8590" textLength="193.9" lengthAdjust="spacingAndGlyphs">approval&#160;apr_7748474789</text>
+<text x="38.9" y="289" fill="#7d8590" textLength="725.0" lengthAdjust="spacingAndGlyphs">Sent&#160;to&#160;the&#160;configured&#160;channels&#160;(Slack,&#160;Discord,&#160;Telegram)&#160;and&#160;shown&#160;in&#160;the&#160;dashboard.</text>
+<text x="38.9" y="310" fill="#7d8590" textLength="311.9" lengthAdjust="spacingAndGlyphs">Nothing&#160;has&#160;run&#160;yet:&#160;upgraded&#160;=&#160;False</text>
+<text x="38.9" y="331" fill="#e6edf3" textLength="143.3" lengthAdjust="spacingAndGlyphs">operator&#160;&#160;approve</text>
+<text x="519.4" y="331" fill="#3fb950" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">APPROVED</text>
+<text x="603.7" y="331" fill="#7d8590" textLength="134.9" lengthAdjust="spacingAndGlyphs">by&#160;demo-operator</text>
+<text x="38.9" y="352" fill="#e6edf3" textLength="303.5" lengthAdjust="spacingAndGlyphs">guard&#160;&#160;&#160;&#160;&#160;run&#160;the&#160;registered&#160;command</text>
+<text x="519.4" y="352" fill="#3fb950" font-weight="700" textLength="33.7" lengthAdjust="spacingAndGlyphs">DONE</text>
+<text x="603.7" y="352" fill="#7d8590" textLength="126.4" lengthAdjust="spacingAndGlyphs">upgraded&#160;=&#160;True</text>
+<text x="38.9" y="373" fill="#7d8590" textLength="758.7" lengthAdjust="spacingAndGlyphs">The&#160;command&#160;was&#160;written&#160;by&#160;the&#160;operator&#160;in&#160;the&#160;configuration.&#160;The&#160;model&#160;only&#160;asked&#160;for&#160;it.</text>
+</g></svg>

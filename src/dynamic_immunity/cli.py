@@ -1,0 +1,528 @@
+"""Command line: ``immunity <command>``.
+
+Commands an operator runs by hand are here. Loosening actions (release,
+retire, approve) exist only as commands for people; the AI defender has no
+way to reach them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from . import __version__, config as cfg, ui
+from .engine import Engine
+
+
+def _engine(args: argparse.Namespace) -> Engine:
+    home = Path(args.home) if getattr(args, "home", None) else cfg.find_home()
+    if not (home / "config.json").is_file():
+        cfg.init_home(home)
+    return Engine.open(home)
+
+
+def _outbox(engine: Engine) -> Any:
+    try:
+        from .outbox import Outbox
+    except ImportError:
+        return None
+    return Outbox(engine.home, engine.config, engine.store)
+
+
+def _defender(engine: Engine) -> Any:
+    from .defender.loop import Defender
+    return Defender(engine, outbox=_outbox(engine))
+
+
+def _host_port(text: str, default_host: str = "127.0.0.1") -> tuple[str, int]:
+    host, _, port = text.rpartition(":")
+    return (host or default_host, int(port))
+
+
+def _print(data: Any) -> None:
+    print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+
+
+# ── setup ─────────────────────────────────────────────────
+def cmd_init(args: argparse.Namespace) -> int:
+    home = Path(args.home) if args.home else Path.cwd() / cfg.DIR_NAME
+    overrides: dict[str, Any] = {}
+    if args.mode:
+        overrides["mode"] = args.mode
+    cfg.init_home(home, overrides)
+    engine = Engine.open(home)
+    print(f"Initialized {home}")
+    if args.upstream:
+        from .adapters.http_proxy import learn_self
+        served = learn_self(engine, args.upstream)
+        if served:
+            print("These decoy paths exist on your server and were switched off: " + ", ".join(served))
+    from .defender.providers import Roster
+    roster = Roster(engine.config)
+    if roster:
+        print("AI defender: connected to " + ", ".join(p.name for p in roster.providers))
+    else:
+        print("AI defender: no model connected. The engine will run on built-in rules only.")
+        print("  Connect one of: claude, codex, agy, gemini (CLI on PATH), or an API key. See docs/defender.md")
+    if args.survey:
+        return cmd_survey(argparse.Namespace(home=str(home), path=args.survey, json=False))
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    status = engine.status()
+    defender = _defender(engine).status()
+    if args.json:
+        _print({"engine": status, "defender": defender})
+        return 0
+    print(ui.paint("Dynamic Immunity", "bold") + f"  {__version__}   home: {engine.home}")
+    print(f"mode: {status['mode']}   fever: {'yes' if status['fever'] else 'no'}   rules loaded: {status['rules']}")
+    counts = status["principals"]
+    print("clients: " + "  ".join(f"{ui.stage(s)} {counts[s]}" for s in ("normal", "watch", "quarantine", "blocked")))
+    ab = status["antibodies"]
+    print("antibodies: " + ("  ".join(f"{k} {v}" for k, v in sorted(ab.items())) or "none yet"))
+    connected = [m for m in defender["models"] if m["state"] == "connected"]
+    if connected:
+        print("AI defender: " + ui.paint("on", "green") + "  (" + ", ".join(m["name"] for m in connected) +
+              f")  runs today: {defender['runs_today']}")
+    else:
+        print("AI defender: " + ui.paint("off", "red", "bold") + "  no model connected; built-in rules only")
+    for model in defender["models"]:
+        if model["state"] != "connected":
+            print(ui.paint(f"  {model['name']}: {model['state']} ({model['detail']})", "grey"))
+    return 0
+
+
+def cmd_incidents(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    if args.id:
+        incident = engine.store.incident(args.id)
+        if not incident:
+            print("No such incident.")
+            return 1
+        from .defender.tools import describe_event
+        rows = engine.store.incident_events(args.id, limit=60)
+        base = rows[0]["ts"] if rows else incident["opened"]
+        print(ui.paint(incident["id"], "bold"), incident["principal"], ui.stage(incident["stage"]),
+              f"{incident['events']} events")
+        print(f"verdict: {incident['verdict'] or 'not reviewed yet'}")
+        if incident["summary"]:
+            print(incident["summary"])
+        for action in incident["actions"]:
+            print("  action:", json.dumps(action, ensure_ascii=False))
+        for row in rows:
+            line = describe_event(row, base)
+            what = line["what"].split(">>", 1)[-1].rsplit("<<END", 1)[0]
+            print(f"  +{line['t']:>7.1f}s  {ui.action(row['action']):<16} {ui.clip(what, 90)}")
+        return 0
+    rows = []
+    for inc in engine.store.incidents(limit=args.limit):
+        rows.append([inc["id"], inc["principal"], inc["stage"], inc["events"], inc["verdict"] or "-",
+                     ui.ago(inc["updated"]), ui.clip(inc["summary"], 60)])
+    print(ui.table(rows, ["incident", "client", "stage", "events", "verdict", "last seen", "summary"])
+          if rows else "No incidents.")
+    return 0
+
+
+def cmd_antibody(args: argparse.Namespace) -> int:
+    from .immune import lifecycle
+    engine = _engine(args)
+    if args.action == "list":
+        rows = [[r["id"], r["state"], r["origin"], r["surface"], r["hostile"], r["normal"], r["age"],
+                 ui.clip(r["title"], 54)] for r in lifecycle.summary(engine)]
+        print(ui.table(rows, ["id", "state", "origin", "surface", "hostile", "normal", "age", "title"])
+              if rows else "No antibodies yet.")
+        return 0
+    if not args.id:
+        print("Give an antibody id.")
+        return 2
+    if args.action == "show":
+        _print(engine.store.antibody(args.id))
+        return 0
+    done = lifecycle.retire(engine, args.id) if args.action == "retire" else \
+        lifecycle.report_false_positive(engine, args.id)
+    print("Done." if done else "No such antibody.")
+    return 0 if done else 1
+
+
+def cmd_release(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    print("Released." if engine.release(args.principal) else "Nothing recorded for that client.")
+    return 0
+
+
+def cmd_escalate(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    _print(engine.escalate(args.principal, stage=args.stage, seconds=args.minutes * 60, reason=args.reason,
+                           source="operator"))
+    return 0
+
+
+# ── running ───────────────────────────────────────────────
+def _start_background(engine: Engine, args: argparse.Namespace) -> None:
+    if not getattr(args, "no_defender", False):
+        defender = _defender(engine)
+        defender.start_thread(interval=5.0)
+        names = [p.name for p in defender.roster.providers]
+        print("AI defender: " + (", ".join(names) if names else "no model connected (built-in rules only)"))
+    if getattr(args, "dashboard", None):
+        from .dashboard.server import start as start_dashboard
+        port = start_dashboard(engine, _outbox(engine), port=args.dashboard)
+        print(f"Dashboard: http://127.0.0.1:{port}")
+
+
+def cmd_proxy(args: argparse.Namespace) -> int:
+    from .adapters import http_proxy
+    engine = _engine(args)
+    served = http_proxy.learn_self(engine, args.upstream)
+    if served:
+        print("Decoys switched off because your server serves these paths: " + ", ".join(served))
+    _start_background(engine, args)
+    listen = _host_port(args.listen, "0.0.0.0")
+    print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')})")
+    try:
+        http_proxy.serve(engine, listen, args.upstream, certfile=args.cert or "", keyfile=args.key or "")
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_authz(args: argparse.Namespace) -> int:
+    from .adapters import authz
+    if args.print_nginx:
+        print(authz.NGINX_SNIPPET)
+        return 0
+    engine = _engine(args)
+    _start_background(engine, args)
+    listen = _host_port(args.listen)
+    server = authz.make_server(engine, listen)
+    print(f"Authorization endpoint on {listen[0]}:{listen[1]}")
+    try:
+        server.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    from .adapters import claude_code
+    return claude_code.main()
+
+
+def cmd_install_hooks(args: argparse.Namespace) -> int:
+    from .adapters import claude_code
+    if not args.write:
+        print("Add this to .claude/settings.json (project) or ~/.claude/settings.json (user),")
+        print("or run again with --write to merge it for you:\n")
+        _print(claude_code.settings_snippet())
+        return 0
+    base = Path.home() if args.scope == "user" else Path.cwd()
+    path = base / ".claude" / "settings.json"
+    backup = claude_code.install(path)
+    print(f"Hook added to {path}" + (f" (previous version saved as {backup.name})" if backup else ""))
+    return 0
+
+
+def cmd_mcp_proxy(args: argparse.Namespace) -> int:
+    from .adapters import mcp_proxy
+    command = [c for c in args.command if c != "--"]
+    if not command:
+        print("Give the real server command after --", file=sys.stderr)
+        return 2
+    return mcp_proxy.run_proxy(_engine(args), args.name, command, session=args.session)
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from .adapters import mcp_proxy
+    engine = _engine(args)
+    if args.action == "approve":
+        ok = mcp_proxy.approve_pin(engine.store, args.server, args.tool)
+        print("Approved." if ok else "No such tool is waiting.")
+        return 0 if ok else 1
+    rows = []
+    for pin in engine.store.pins():
+        state = "changed, held" if pin["pending_digest"] else ("approved" if pin["approved"] else "held")
+        rows.append([pin["server"], pin["tool"], state, pin["digest"][:12], ui.ago(pin["updated"])])
+    print(ui.table(rows, ["server", "tool", "state", "digest", "seen"]) if rows else "No tools pinned yet.")
+    return 0
+
+
+def cmd_defender(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    defender = _defender(engine)
+    if args.action == "status":
+        _print(defender.status())
+    elif args.action == "once":
+        defender.setup()
+        _print(defender.tick(max_items=args.items))
+    else:
+        print("Defender running. Ctrl-C to stop.")
+        try:
+            defender.serve(interval=args.interval)
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+def cmd_survey(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    print(f"Reviewing {args.path} ...")
+    result = _defender(engine).survey(Path(args.path))
+    if getattr(args, "json", False) or "error" in result:
+        _print(result)
+        return 1 if "error" in result else 0
+    print(f"Reviewed by {result['by']}: {result['stack']}")
+    print(f"  routes found: {result['routes']}   weak spots: {result['weaknesses']}")
+    if result["sensitive_prefixes"]:
+        print("  sensitive paths now guarded more strictly: " + ", ".join(result["sensitive_prefixes"]))
+    for rule in result["rules"]:
+        mark = ui.paint("observing", "green") if rule["accepted"] else ui.paint("not added", "grey")
+        print(f"  {mark}  {rule['title']}  ({rule['reason']})")
+    return 0
+
+
+def cmd_learn(args: argparse.Namespace) -> int:
+    from .immune import synthesize
+    engine = _engine(args)
+    results = [r for surface in ("server", "agent") for r in synthesize.synthesize(engine, surface)]
+    _print(results)
+    return 0
+
+
+def cmd_cycle(args: argparse.Namespace) -> int:
+    from .immune import lifecycle
+    _print(lifecycle.cycle(_engine(args)))
+    return 0
+
+
+def cmd_drill(args: argparse.Namespace) -> int:
+    from .immune import drill
+    result = drill.run(_engine(args))
+    if args.json:
+        _print(result)
+    else:
+        print(drill.format_report(result))
+    return 0
+
+
+def cmd_feed(args: argparse.Namespace) -> int:
+    from .feeds import osv
+    engine = _engine(args)
+    packages = osv.inventory(Path(args.path)) if args.path else None
+    fresh = osv.sync(engine, packages=packages)
+    for advisory in fresh:
+        print(f"{advisory['id']}  {advisory['package']} {advisory['version']}  fixed in "
+              f"{advisory.get('fixed') or '?'}  {ui.clip(advisory.get('summary', ''), 70)}")
+    print(f"{len(fresh)} new advisory(ies).")
+    if fresh and not args.no_rules:
+        defender = _defender(engine)
+        for advisory in fresh:
+            _print(defender.vaccinate(advisory))
+    return 0
+
+
+def cmd_vaccine(args: argparse.Namespace) -> int:
+    from . import vaccine
+    engine = _engine(args)
+    if args.action == "export":
+        info = vaccine.export_pack(engine, Path(args.file), name=args.name or "")
+        print(f"Wrote {info['antibodies']} antibodies to {args.file}\nsha256: {info['sha256']}")
+        return 0
+    info = vaccine.import_pack(engine, Path(args.file), expect_sha256=args.sha256 or "")
+    _print(info)
+    return 0 if info.get("ok") else 1
+
+
+def cmd_approvals(args: argparse.Namespace) -> int:
+    engine = _engine(args)
+    outbox = _outbox(engine)
+    if outbox is None:
+        print("The outbox is not available.")
+        return 1
+    if args.action in ("approve", "deny"):
+        ok = outbox.decide(args.id, "approved" if args.action == "approve" else "denied", by=args.by, via="cli")
+        print("Recorded." if ok else "No such pending request.")
+        if ok:
+            defender = _defender(engine)
+            defender.outbox = outbox
+            _print(defender.tick())
+        return 0 if ok else 1
+    rows = [[a["id"], a["kind"], ui.clip(a["title"], 60), ui.ago(a.get("created_at", time.time()))]
+            for a in outbox.pending()]
+    print(ui.table(rows, ["id", "kind", "what", "asked"]) if rows else "Nothing is waiting for approval.")
+    return 0
+
+
+def cmd_canary(args: argparse.Namespace) -> int:
+    from .sensors import canary
+    engine = _engine(args)
+    if args.action == "plant":
+        for path in canary.plant(engine, Path(args.directory)):
+            print(f"planted {path}")
+        engine.bump_rules()
+    else:
+        changed = canary.check(engine)
+        _print(changed)
+    return 0
+
+
+def cmd_dashboard(args: argparse.Namespace) -> int:
+    from .dashboard.server import start as start_dashboard
+    engine = _engine(args)
+    port = start_dashboard(engine, _outbox(engine), port=args.port, block=False)
+    print(f"Dashboard: http://127.0.0.1:{port}   Ctrl-C to stop.")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    from .ops import update
+    engine = _engine(args)
+    if args.action == "list":
+        _print(update.registered(engine))
+        return 0
+    result = update.request(engine, _outbox(engine), args.name, reason=args.reason)
+    _print(result)
+    return 0 if result.get("ok") else 1
+
+
+def cmd_patch(args: argparse.Namespace) -> int:
+    from .ops import patch
+    engine = _engine(args)
+    if args.action == "list":
+        _print(patch.listing(engine))
+        return 0
+    defender = _defender(engine)
+    result = patch.draft(engine, defender.roster, _outbox(engine), Path(args.repo), weakness=args.weakness)
+    _print(result)
+    return 0 if result.get("ok") else 1
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    from .demo import run as run_demo
+    return run_demo(args.name, fast=not args.slow, live=args.live)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="immunity", description="Dynamic Immunity: runtime defense that learns.")
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--home", help="data directory (default: nearest .immunity, else ~/.immunity)")
+    sub = parser.add_subparsers(dest="command", metavar="<command>")
+
+    def add(name: str, func: Any, help_text: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help_text)
+        p.set_defaults(func=func)
+        return p
+
+    p = add("init", cmd_init, "create the data directory and check what is connected")
+    p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")
+    p.add_argument("--mode", choices=["enforce", "observe"])
+    p.add_argument("--survey", metavar="PATH", help="also let the AI defender review your code at PATH")
+
+    p = add("proxy", cmd_proxy, "guard a server by standing in front of it")
+    p.add_argument("--upstream", required=True, help="for example http://127.0.0.1:8000")
+    p.add_argument("--listen", default="0.0.0.0:8080")
+    p.add_argument("--cert")
+    p.add_argument("--key")
+    p.add_argument("--no-defender", action="store_true")
+    p.add_argument("--dashboard", type=int, metavar="PORT")
+
+    p = add("authz", cmd_authz, "answer allow/deny for nginx auth_request, Traefik forwardAuth or Envoy ext_authz")
+    p.add_argument("--listen", default="127.0.0.1:9191")
+    p.add_argument("--print-nginx", action="store_true", help="print an nginx configuration snippet and exit")
+    p.add_argument("--no-defender", action="store_true")
+    p.add_argument("--dashboard", type=int, metavar="PORT")
+
+    add("hook", cmd_hook, "Claude Code hook entry point (reads the hook JSON on stdin)")
+    p = add("install-hooks", cmd_install_hooks, "show or install the Claude Code hook")
+    p.add_argument("--write", action="store_true")
+    p.add_argument("--scope", choices=["project", "user"], default="project")
+
+    p = add("mcp-proxy", cmd_mcp_proxy, "guard an MCP server: immunity mcp-proxy --name files -- <real command>")
+    p.add_argument("--name", required=True)
+    p.add_argument("--session")
+    p.add_argument("command", nargs=argparse.REMAINDER)
+    p = add("mcp", cmd_mcp, "list pinned MCP tools or approve a held one")
+    p.add_argument("action", choices=["pins", "approve"])
+    p.add_argument("server", nargs="?")
+    p.add_argument("tool", nargs="?")
+
+    p = add("status", cmd_status, "what the guard is doing right now")
+    p.add_argument("--json", action="store_true")
+    p = add("incidents", cmd_incidents, "attacks grouped per client; give an id for the full story")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--limit", type=int, default=20)
+    p = add("antibody", cmd_antibody, "learned rules: list, show, retire, false-positive")
+    p.add_argument("action", choices=["list", "show", "retire", "false-positive"])
+    p.add_argument("id", nargs="?")
+    p = add("release", cmd_release, "clear a client's or session's state (operator only)")
+    p.add_argument("principal")
+    p = add("escalate", cmd_escalate, "tighten a client by hand")
+    p.add_argument("principal")
+    p.add_argument("--stage", choices=["watch", "quarantine", "blocked"], default="blocked")
+    p.add_argument("--minutes", type=float, default=60)
+    p.add_argument("--reason", default="operator decision")
+
+    p = add("defender", cmd_defender, "the AI defender: run, once, status")
+    p.add_argument("action", choices=["run", "once", "status"])
+    p.add_argument("--interval", type=float, default=5.0)
+    p.add_argument("--items", type=int, default=5)
+    p = add("survey", cmd_survey, "let the AI defender review your own code and configuration")
+    p.add_argument("path")
+    p.add_argument("--json", action="store_true")
+    add("learn", cmd_learn, "propose rules from recent hostile events without a model")
+    add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
+    p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
+    p.add_argument("--json", action="store_true")
+    p = add("feed", cmd_feed, "check OSV for advisories affecting your dependencies")
+    p.add_argument("path", nargs="?", help="project directory to read dependency files from")
+    p.add_argument("--no-rules", action="store_true", help="only report; do not draft temporary rules")
+    p = add("vaccine", cmd_vaccine, "share verified antibodies: export FILE, import FILE")
+    p.add_argument("action", choices=["export", "import"])
+    p.add_argument("file")
+    p.add_argument("--name")
+    p.add_argument("--sha256", help="refuse the pack unless its hash matches")
+    p = add("approvals", cmd_approvals, "requests waiting for a person: list, approve ID, deny ID")
+    p.add_argument("action", nargs="?", choices=["list", "approve", "deny"], default="list")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--by", default="operator")
+    p = add("canary", cmd_canary, "decoy files: plant DIR, check")
+    p.add_argument("action", choices=["plant", "check"])
+    p.add_argument("directory", nargs="?", default=".")
+    p = add("dashboard", cmd_dashboard, "local web view of incidents, clients, antibodies and approvals")
+    p.add_argument("--port", type=int, default=9190)
+    p = add("update", cmd_update, "security updates: list registered commands, request NAME (runs after approval)")
+    p.add_argument("action", choices=["list", "request"])
+    p.add_argument("name", nargs="?", default="")
+    p.add_argument("--reason", default="")
+    p = add("patch", cmd_patch, "AI-drafted code fixes: list, draft (applied only after approval)")
+    p.add_argument("action", choices=["list", "draft"])
+    p.add_argument("--repo", default=".")
+    p.add_argument("--weakness", type=int, default=0, help="index of the weak spot from the last survey")
+    p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
+    p.add_argument("name", nargs="?", default="server", choices=["server", "agent", "cve", "dashboard", "all"])
+    p.add_argument("--slow", action="store_true", help="pause between steps, for presenting")
+    p.add_argument("--live", action="store_true", help="use the connected AI model instead of the scripted one")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, "func", None):
+        parser.print_help()
+        return 0
+    return int(args.func(args) or 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

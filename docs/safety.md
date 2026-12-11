@@ -1,0 +1,49 @@
+# Safety
+
+What this project will and will not do, and what it stores.
+
+## It will not
+
+- **Send traffic to a system you do not own.** There is no scanner and no exploit runner in this project. The drill rewrites requests the guard already stopped and evaluates them inside the engine in dry-run mode. They are not forwarded, not even to your own server.
+- **Let the AI defender loosen anything.** Releasing a client, retiring a rule, approving a changed tool definition and changing configuration are operator commands. The defender has no tool for them.
+- **Run a command a model wrote.** Updates run a command you registered, after a person approved it, and only if it still matches what was approved. Patches are drafted in a separate working copy and merged only after approval.
+- **Call a model on the request path.** Decisions on requests and tool calls are made by deterministic code.
+- **Answer "allow" from the Claude Code hook.** It only adds `deny` and `ask`. Your own permission prompts stay in charge of everything it does not object to.
+- **Phone home.** There is no telemetry. Network calls are limited to: your upstream server, the model provider you connected, OSV.dev when you run the advisory feed (package names and versions only), and the chat channels you configured.
+
+## It can be wrong
+
+- A built-in rule can match a legitimate request. Start in observe mode, read `immunity incidents`, and list a rule's id in `disabled_rules` if it does not fit your application.
+- A model can misjudge an incident. What it can do with a wrong judgement is limited to tightening: a block that expires, a rule that must survive replay and observation, a decoy on a path nobody uses.
+- A learned rule can be too broad. Replay against your normal traffic, the observation period, expiry and `immunity antibody false-positive <id>` exist for that.
+
+## If the guard fails
+
+| Where | What happens |
+|---|---|
+| Reverse proxy, middleware, authz endpoint | The request is forwarded and an alert is recorded. |
+| nginx `auth_request` cannot reach the endpoint | The supplied configuration forwards to your upstream. |
+| Claude Code hook | The call is turned into a question for the user. |
+| MCP proxy | The call is answered with a refusal; the proxy keeps running. |
+| No model connected, or every model fails | The engine keeps enforcing; model-free synthesis takes over learning. |
+
+## What is stored
+
+One directory, `.immunity/`, holding `config.json`, `immunity.db` (SQLite) and `alerts.jsonl`.
+
+- Events are stored only when something objected or the client was already under suspicion, plus all agent tool calls. At most 50,000 rows.
+- A sample of up to 5,000 normal requests is kept so that new rules can be checked against it.
+- `Authorization`, `Cookie` and similar headers are stored as short hashes. Query parameters with credential-like names are replaced by `<redacted>`.
+- Request bodies are stored for flagged requests only and cut to 4 KB.
+- The fake credentials used by decoys are generated per installation and kept in `config.json`. They are not real secrets, but treat the file as private so attackers cannot learn which values are bait.
+- Bot tokens for chat channels are read from environment variables and never written to the store.
+
+Do not commit `.immunity/` to a repository. The supplied `.gitignore` excludes it.
+
+## What the model sees
+
+When an incident is investigated, the model receives the normalized request lines of that incident (method, path, query, a body excerpt for flagged requests, user agent), the engine's decisions, and aggregate counts. For a code survey it reads the project you point it at. For an advisory it receives the advisory text and a short profile of your system. Choose a provider whose data handling you accept for that content.
+
+## Reporting a problem
+
+Security issues in this project: see [SECURITY.md](../SECURITY.md).

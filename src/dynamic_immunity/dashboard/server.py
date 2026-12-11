@@ -1,0 +1,177 @@
+"""Local dashboard: incidents, clients, antibodies, the AI defender's verdicts and pending approvals.
+
+It listens on 127.0.0.1 only. Reading needs no login because only someone on
+the machine can reach it. Deciding an approval needs a token that is embedded
+in the page, so another site open in the same browser cannot press the button.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+from .. import __version__, notify
+from ..engine import Engine
+from ..immune import isi, lifecycle
+
+PAGE = Path(__file__).with_name("index.html")
+_WRAPPER = re.compile(r"<<UNTRUSTED [0-9a-f]+>>(.*?)<<END [0-9a-f]+>>", re.S)
+
+
+def _plain(text: str) -> str:
+    return _WRAPPER.sub(lambda m: m.group(1), text)
+
+
+class Api:
+    def __init__(self, engine: Engine, outbox: Any = None) -> None:
+        self.engine = engine
+        self.outbox = outbox
+
+    def overview(self) -> dict[str, Any]:
+        from ..defender.loop import Defender
+        defender = Defender(self.engine, outbox=None).status()
+        connected = [m for m in defender["models"] if m["state"] == "connected"]
+        return {"version": __version__, "now": time.time(), "engine": self.engine.status(),
+                "defender": {"models": defender["models"], "connected": len(connected),
+                             "runs_today": defender["runs_today"], "inbox": defender["inbox"]},
+                "isi": isi.compute(self.engine, models_connected=len(connected)),
+                "alerts": notify.recent(self.engine.home, 12)[::-1],
+                "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
+
+    def incidents(self) -> list[dict[str, Any]]:
+        return self.engine.store.incidents(limit=60)
+
+    def incident(self, incident_id: str) -> dict[str, Any]:
+        from ..defender.tools import describe_event
+        incident = self.engine.store.incident(incident_id)
+        if incident is None:
+            return {"error": "not found"}
+        rows = self.engine.store.incident_events(incident_id, limit=80)
+        base = rows[0]["ts"] if rows else incident["opened"]
+        events = []
+        for row in rows:
+            line = describe_event(row, base)
+            line["what"] = _plain(line["what"])
+            line.pop("ua", None)
+            events.append(line)
+        return {**incident, "events_total": incident["events"], "events": events}
+
+    def clients(self) -> list[dict[str, Any]]:
+        now = self.engine.clock()
+        rows = []
+        for state in self.engine.store.principals(limit=200):
+            elapsed = max(0.0, now - state["updated"])
+            state["danger"] *= 0.5 ** (elapsed / self.engine.config["stages"]["half_life_seconds"])
+            rows.append({"key": state["key"], "stage": self.engine.stage_of(state, now),
+                         "danger": round(state["danger"], 1), "requests": state["hits"],
+                         "offenses": state["offenses"], "updated": state["updated"],
+                         "blocked_until": state["blocked_until"], "incident": state.get("incident", "")})
+        order = {"blocked": 0, "quarantine": 1, "watch": 2, "normal": 3}
+        rows.sort(key=lambda r: (order[r["stage"]], -r["updated"]))
+        return rows[:80]
+
+    def antibodies(self) -> list[dict[str, Any]]:
+        return lifecycle.summary(self.engine)
+
+    def approvals(self) -> dict[str, Any]:
+        if self.outbox is None:
+            return {"pending": [], "history": []}
+        return {"pending": self.outbox.pending(), "history": self.outbox.history(20)}
+
+    def decide(self, approval_id: str, decision: str) -> dict[str, Any]:
+        if self.outbox is None or decision not in ("approved", "denied"):
+            return {"ok": False}
+        return {"ok": bool(self.outbox.decide(approval_id, decision, by="dashboard", via="dashboard"))}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "immunity-dashboard"
+    sys_version = ""
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        pass
+
+    def _local(self) -> bool:
+        """Refuse requests that arrived under another host name (DNS rebinding)."""
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in ("127.0.0.1", "localhost", "[::1]")
+
+    def _send(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; "
+                                                    "script-src 'unsafe-inline'; img-src data:")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data: Any, status: int = 200) -> None:
+        self._send(status, json.dumps(data, default=str).encode("utf-8"), "application/json")
+
+    def do_GET(self) -> None:
+        if not self._local():
+            self._json({"error": "forbidden"}, 403)
+            return
+        api: Api = self.server.api  # type: ignore[attr-defined]
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        routes = {"/api/overview": api.overview, "/api/incidents": api.incidents, "/api/clients": api.clients,
+                  "/api/antibodies": api.antibodies, "/api/approvals": api.approvals}
+        try:
+            if url.path == "/":
+                page = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", self.server.token)  # type: ignore[attr-defined]
+                self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            elif url.path == "/api/incident":
+                self._json(api.incident((query.get("id") or [""])[0]))
+            elif url.path in routes:
+                self._json(routes[url.path]())
+            else:
+                self._json({"error": "not found"}, 404)
+        except Exception as exc:
+            self._json({"error": type(exc).__name__}, 500)
+
+    def do_POST(self) -> None:
+        api: Api = self.server.api  # type: ignore[attr-defined]
+        token_ok = secrets.compare_digest(self.headers.get("X-Immunity-Token", ""), self.server.token)  # type: ignore[attr-defined]
+        if not self._local() or not token_ok or urlsplit(self.path).path != "/api/approvals/decide":
+            self._json({"error": "forbidden"}, 403)
+            return
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)) or b"{}")
+            self._json(api.decide(str(body.get("id", "")), str(body.get("decision", ""))))
+        except (ValueError, TypeError):
+            self._json({"ok": False}, 400)
+
+
+class DashboardServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
+
+
+def start(engine: Engine, outbox: Any = None, port: int = 9190, block: bool = False) -> int:
+    """Start the dashboard on 127.0.0.1. Returns the port actually bound."""
+    server = DashboardServer(("127.0.0.1", port), Handler)
+    server.api = Api(engine, outbox)  # type: ignore[attr-defined]
+    server.token = secrets.token_urlsafe(24)  # type: ignore[attr-defined]
+    if block:
+        server.serve_forever(poll_interval=0.5)
+    else:
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True,
+                         name="immunity-dashboard").start()
+    return server.server_address[1]

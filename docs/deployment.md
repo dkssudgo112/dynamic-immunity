@@ -1,0 +1,150 @@
+# Deployment
+
+Start in observe mode. It records every decision and blocks nothing, so you can see what the guard would do to your real traffic before it does anything.
+
+```bash
+immunity init --mode observe --upstream http://127.0.0.1:8000
+immunity status
+```
+
+Switch to enforcing by setting `"mode": "enforce"` in `.immunity/config.json`.
+
+The data directory is found in this order: `IMMUNITY_HOME`, the nearest `.immunity` directory at or above the working directory, `~/.immunity`. Every command accepts `--home`.
+
+## Servers
+
+### Reverse proxy
+
+```bash
+immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboard 9190
+```
+
+- At start the proxy asks your server which of the decoy paths it really serves and switches those decoys off.
+- `--cert` and `--key` make it terminate TLS.
+- If your server sits behind another proxy that sets `X-Forwarded-For`, set `server.trust_forwarded_for` to `true`. Leave it `false` otherwise, or clients can choose their own address.
+- WebSocket upgrades are evaluated at the handshake and then tunnelled.
+- The proxy is HTTP/1.1 on the standard library. It is a reference implementation and has not been load-tested.
+
+### Behind nginx, Envoy or Traefik
+
+```bash
+immunity authz --listen 127.0.0.1:9191 --dashboard 9190
+immunity authz --print-nginx
+```
+
+Your existing proxy keeps handling TLS, WebSockets and large transfers and asks this endpoint, per request, whether to forward. It answers 204 (forward) or 403 (refuse). The nginx snippet uses `auth_request`, serves decoys through an internal location, and forwards to your upstream when the endpoint cannot be reached, so the guard failing does not take the site down.
+
+Limits of this mode: request bodies are not seen, and the response status is not seen, so probing is not detected from 404s. Exclude static asset locations from `auth_request` to keep the number of checks down.
+
+This is the recommended mode for GitLab-style deployments that already bundle nginx.
+
+### Python middleware
+
+```python
+from dynamic_immunity.adapters.wsgi import ImmunityMiddleware   # Flask, Django
+app.wsgi_app = ImmunityMiddleware(app.wsgi_app)
+
+from dynamic_immunity.adapters.asgi import ImmunityMiddleware   # FastAPI, Starlette
+app.add_middleware(ImmunityMiddleware)
+```
+
+The middleware only enforces. Run the defender next to it:
+
+```bash
+immunity defender run
+```
+
+## AI agents
+
+### Claude Code
+
+```bash
+immunity install-hooks              # print the settings snippet
+immunity install-hooks --write      # merge it into .claude/settings.json (a backup is kept)
+immunity install-hooks --write --scope user
+```
+
+The hook runs before and after every tool call. It answers `deny` or `ask` when it objects and stays silent otherwise, so Claude Code's own permission prompts are unaffected. If the hook itself fails, it answers `ask`.
+
+On Windows the hook command is `python -m dynamic_immunity hook` with the interpreter that ran `install-hooks`.
+
+Set `agent.headless` to `true` for unattended runs: every `ask` becomes `deny`.
+
+### MCP servers
+
+Wrap the real server command:
+
+```json
+{ "mcpServers": { "files": {
+    "command": "immunity",
+    "args": ["mcp-proxy", "--name", "files", "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "."]
+} } }
+```
+
+- Tool definitions are hashed on first sight. A changed definition is held: the client keeps seeing the approved one and calls are refused until `immunity mcp approve files <tool>`.
+- A definition that reads like instructions to the model is held from the start.
+- Proxies started by the same agent share one session, so a read through one server followed by a send through another is seen as one flow.
+- List servers you trust in `agent.trusted_mcp`. Only for those is returned content treated as trusted and a `readOnlyHint` believed.
+
+## The host
+
+```json
+"sensors": {
+  "logs": [{"path": "/var/log/auth.log", "pattern": "sshd"}],
+  "canaries": true
+}
+```
+
+- Failed logins in a log raise the danger of the same `ip:` principal the HTTP guard uses.
+- `immunity canary plant /srv/app` writes a few decoy files holding the installation's fake credentials. A change to one raises an alert. An agent that reads one through a guarded tool call is stopped. Reads by other processes cannot be detected by polling.
+
+## The AI defender
+
+`immunity proxy` and `immunity authz` start the defender in the same process. Otherwise run `immunity defender run`, or `immunity defender once` from a scheduler.
+
+```bash
+immunity survey ./my-app        # let it read your code: routes, sensitive paths, weak spots, protective rules
+immunity defender status
+```
+
+See [defender.md](defender.md) for connecting models.
+
+## Security updates
+
+Register the command yourself. The defender can only ask for it by name.
+
+```json
+"updates": {
+  "gitlab": {
+    "description": "Upgrade GitLab to the latest patch release",
+    "command": ["apt-get", "install", "-y", "gitlab-ee"],
+    "rollback": ["gitlab-ctl", "restart"],
+    "timeout": 3600
+  }
+}
+```
+
+```bash
+immunity update request gitlab --reason "advisory for the installed version"
+immunity approvals
+immunity approvals approve apr_1a2b3c4d5e
+```
+
+The command runs as the user that runs Dynamic Immunity, without a shell, only after approval, and only if it is byte-for-byte the command that was approved.
+
+## Code fixes
+
+```json
+"patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"]}
+```
+
+```bash
+immunity survey ./my-app
+immunity patch draft --repo ./my-app --weakness 0
+```
+
+A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there. The approval request carries the summary, the diff statistics and the test result. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted.
+
+## Running it as a service
+
+Use whatever supervises your other services (systemd, launchd, a Windows service wrapper, a container). The process needs write access to its data directory and nothing else. It does not need root, except to bind a port below 1024.

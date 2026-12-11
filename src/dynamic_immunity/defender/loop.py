@@ -1,0 +1,524 @@
+"""The AI defender: an always-on agent built from short runs.
+
+    inbox  ->  one worker  ->  tools (gated)  ->  outbox
+
+Each run starts from one inbox event, does a bounded amount of work, records
+what it concluded and ends. Between runs nothing is "thinking"; the reflex
+layer keeps enforcing. If no model is connected, or every model fails, the
+worker falls back to model-free rule synthesis so the immune cycle keeps
+turning in a reduced form.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+import uuid
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from .. import notify
+from ..engine import Engine
+from ..immune import lifecycle, synthesize
+from . import prompts
+from .inbox import Inbox
+from .providers import ProviderError, Roster, extract_json
+from .tools import Toolbox, describe_event, wrap
+
+DEFAULTS = {
+    "enabled": True,
+    "max_steps": 10,
+    "step_timeout_seconds": 180,
+    "run_timeout_seconds": 600,
+    "settle_seconds": 3,        # wait this long after an incident opens, so the first look sees more than one event
+    "regrowth_events": 10,      # look again after this many new events
+    "daily_runs": 400,          # hard ceiling on model-backed runs per day
+    "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600},
+}
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity", "vendor",
+             ".next", "target", ".tox", ".mypy_cache"}
+PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
+            "nginx", "route", "url", "view", "controller", "handler", "auth", "login", "admin", "upload", "config",
+            "settings", "server", "app", "main", "mcp", "prompt")
+
+
+def pack_files(root: Path, budget: int = 120_000) -> str:
+    """Text of the files most likely to matter for a defensive review, for providers that cannot read files."""
+    scored: list[tuple[int, int, Path]] = []
+    for path in root.rglob("*"):
+        if not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size == 0 or size > 60_000:
+            continue
+        name = path.name.lower()
+        rank = next((i for i, key in enumerate(PRIORITY) if key in name), len(PRIORITY))
+        scored.append((rank, size, path))
+    parts, used = [], 0
+    for _, size, path in sorted(scored):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if used + len(text) > budget:
+            continue
+        parts.append(f"=== {path.relative_to(root).as_posix()} ===\n{text}")
+        used += len(text)
+    return "\n\n".join(parts)
+
+
+class Defender:
+    def __init__(self, engine: Engine, roster: Roster | None = None, outbox: Any = None,
+                 owner: str | None = None) -> None:
+        self.engine = engine
+        self.roster = roster if roster is not None else Roster(engine.config)
+        self.outbox = outbox
+        self.inbox = Inbox(engine.store, engine.clock)
+        self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
+        self.settings["timers"] = {**DEFAULTS["timers"], **(self.settings.get("timers") or {})}
+        self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
+        self._author = ""
+
+    # ── scheduling ────────────────────────────────────────
+    def setup(self) -> None:
+        for name, every in self.settings["timers"].items():
+            if every and every > 0:
+                self.inbox.schedule(name, name, float(every), first_in=min(float(every), 30.0))
+        self.inbox.recover()
+
+    def tick(self, max_items: int = 3) -> dict[str, Any]:
+        """One pass of the worker. Safe to call from a timer thread or a cron job."""
+        if not self.settings.get("enabled", True):
+            return {"skipped": "defender disabled"}
+        if not self.inbox.acquire(self.owner):
+            return {"skipped": "another worker holds the inbox"}
+        summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
+        self._forward_alerts()
+        if self.outbox is not None:
+            for resolved in self.outbox.pump():
+                self.inbox.put("approval", resolved, source=f"approval:{resolved['id']}")
+        for _ in range(max_items):
+            row = self.inbox.claim()
+            if row is None:
+                break
+            try:
+                result = self._handle(row["kind"], row["payload"])
+                self.inbox.done(row["id"], result)
+                summary["handled"].append({"kind": row["kind"], "result": result})
+            except Exception as exc:  # a failing run must not stop the worker
+                self.inbox.fail(row["id"], f"{type(exc).__name__}: {exc}", row["attempts"])
+                summary["handled"].append({"kind": row["kind"], "error": f"{type(exc).__name__}: {exc}"})
+        return summary
+
+    def serve(self, interval: float = 5.0, stop: threading.Event | None = None) -> None:
+        self.setup()
+        stop = stop or threading.Event()
+        try:
+            while not stop.is_set():
+                self.tick()
+                stop.wait(interval)
+        finally:
+            self.inbox.release(self.owner)
+
+    def start_thread(self, interval: float = 5.0) -> threading.Event:
+        stop = threading.Event()
+        threading.Thread(target=self.serve, args=(interval, stop), name="immunity-defender", daemon=True).start()
+        return stop
+
+    def _queue_incidents(self) -> int:
+        now = self.engine.clock()
+        queued = 0
+        for incident in self.engine.store.incidents(limit=30, pending=True):
+            fresh = incident["events"] - incident["reviewed_events"]
+            first = incident["reviewed"] == 0
+            if first and now - incident["opened"] < self.settings["settle_seconds"]:
+                continue
+            if not first and fresh < self.settings["regrowth_events"]:
+                continue
+            source = f"incident:{incident['id']}:{incident['reviewed_events']}"
+            if self.inbox.put("incident", {"incident": incident["id"]}, source=source):
+                queued += 1
+        return queued
+
+    def _forward_alerts(self) -> None:
+        """Hand new engine alerts to the outbox. The engine itself never does network I/O."""
+        if self.outbox is None:
+            return
+        path = self.engine.home / "alerts.jsonl"
+        if not path.is_file():
+            return
+        position = int(self.engine.store.get("alerts_position", 0))
+        size = path.stat().st_size
+        if size < position:
+            position = 0
+        if size == position:
+            return
+        with open(path, "r", encoding="utf-8") as handle:
+            handle.seek(position)
+            lines = handle.readlines()
+            self.engine.store.put("alerts_position", handle.tell())
+        for line in lines[-50:]:
+            try:
+                alert = json.loads(line)
+            except ValueError:
+                continue
+            kind = alert.get("kind", "")
+            if kind == "stage" and alert.get("stage") in ("quarantine", "blocked"):
+                self.outbox.notify("stage", f"{alert.get('principal')} is now {alert.get('stage')}",
+                                   severity="warning", incident=alert.get("incident", ""),
+                                   untrusted=str(alert.get("why", "")), dedupe=f"stage:{alert.get('principal')}:{alert.get('stage')}")
+            elif kind == "antibody" and alert.get("state") in ("active", "rejected"):
+                self.outbox.notify("antibody", f"Antibody {alert.get('id')} is now {alert.get('state')}",
+                                   str(alert.get("why", "")), severity="info", untrusted=str(alert.get("title", "")))
+            elif kind in ("fever", "canary", "tool-drift", "tool-held"):
+                self.outbox.notify(kind, f"Engine alert: {kind}", severity="critical" if kind == "canary" else "warning",
+                                   untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
+
+    def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
+        if kind == "incident":
+            return self.investigate(payload["incident"])
+        if kind == "cycle":
+            reviewer = self.review_promotion if len(self.roster.usable("review")) >= 2 else None
+            changed = lifecycle.cycle(self.engine, reviewer=reviewer)
+            self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
+            self.inbox.trim()
+            return changed
+        if kind == "patrol":
+            return self.patrol()
+        if kind == "advisory":
+            return self.vaccinate(payload)
+        if kind == "approval":
+            return self.execute_approval(payload)
+        if kind == "survey":
+            return self.survey(Path(payload["path"]))
+        if kind == "drill":
+            from ..immune import drill
+            return drill.run(self.engine)
+        if kind == "feed":
+            from ..feeds import osv
+            fresh = osv.sync(self.engine)
+            for advisory in fresh:
+                self.inbox.put("advisory", advisory, source=f"advisory:{advisory['id']}:{advisory['package']}")
+            return {"new_advisories": len(fresh)}
+        if kind == "sensors":
+            from ..sensors.configured import run_configured
+            return run_configured(self.engine)
+        return {"ignored": kind}
+
+    # ── budget ────────────────────────────────────────────
+    def _spend(self) -> bool:
+        day = time.strftime("%Y-%m-%d")
+        used = self.engine.store.get("defender_runs", {})
+        if used.get("day") != day:
+            used = {"day": day, "runs": 0}
+        if used["runs"] >= int(self.settings["daily_runs"]):
+            return False
+        used["runs"] += 1
+        self.engine.store.put("defender_runs", used)
+        return True
+
+    # ── investigating an incident ─────────────────────────
+    def investigate(self, incident_id: str) -> dict[str, Any]:
+        store = self.engine.store
+        incident = store.incident(incident_id)
+        if incident is None:
+            return {"error": "no such incident"}
+        if not self.roster.usable("investigate") or not self._spend():
+            return self._without_model(incident, "No model is connected" if not self.roster else
+                                       "No model is available right now")
+
+        toolbox = Toolbox(self.engine, self.outbox, cross_check=self._cross_check)
+        opening = toolbox.call("get_incident", {"incident": incident_id})
+        steps: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        seen: Counter[str] = Counter()
+        deadline = time.time() + float(self.settings["run_timeout_seconds"])
+        bad_replies = 0
+        ended = "reached the step limit"
+        providers: list[str] = []
+
+        for step in range(int(self.settings["max_steps"])):
+            prompt = self._render(opening, steps, toolbox.spec(), step)
+            try:
+                reply = self.roster.ask("investigate", prompts.DEFENDER_SYSTEM, prompt,
+                                        timeout=int(self.settings["step_timeout_seconds"]))
+            except ProviderError as exc:
+                ended = f"no model reply ({exc})"
+                break
+            self._author = reply.provider
+            if reply.provider not in providers:
+                providers.append(reply.provider)
+            try:
+                action = extract_json(reply.text)
+                name, args = str(action.get("tool", "")), action.get("args") or {}
+                if not name:
+                    raise ProviderError("no tool named")
+            except ProviderError:
+                bad_replies += 1
+                if bad_replies > 2:
+                    ended = "the model did not reply in the required format"
+                    break
+                steps.append(({"tool": "(unreadable reply)"},
+                              {"error": "Reply with exactly one JSON object containing 'tool' and 'args'."}))
+                continue
+            key = name + json.dumps(args, sort_keys=True, default=str)
+            seen[key] += 1
+            if seen[key] >= 3:
+                ended = "the model repeated the same call"
+                break
+            result = toolbox.call(name, args)
+            steps.append(({"thought": str(action.get("thought", ""))[:400], "tool": name, "args": args}, result))
+            if toolbox.finished is not None:
+                ended = "finished"
+                break
+            if time.time() > deadline:
+                ended = "ran out of time"
+                break
+
+        verdict = toolbox.finished or {
+            "verdict": "suspicious", "confidence": 0.3,
+            "summary": f"The run ended before a conclusion ({ended}). Actions already taken stay in place.",
+        }
+        latest = store.incident(incident_id) or incident
+        store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
+                              actions=toolbox.actions, reviewed_events=latest["events"])
+        notify.emit(self.engine.home, "verdict", {"incident": incident_id, "principal": incident["principal"],
+                                                  **verdict, "actions": len(toolbox.actions), "by": providers})
+        if self.outbox is not None and (verdict["verdict"] == "attack" or toolbox.actions):
+            lines = [f"{a['tool']}: " + ", ".join(f"{k}={v}" for k, v in a.items() if k != "tool" and v is not None)
+                     for a in toolbox.actions]
+            self.outbox.notify("verdict", f"{verdict['verdict'].capitalize()} from {incident['principal']}",
+                               "Actions: " + ("; ".join(lines) if lines else "none"),
+                               severity="warning" if verdict["verdict"] == "attack" else "info",
+                               incident=incident_id, untrusted=verdict["summary"],
+                               fields={"confidence": verdict["confidence"], "model": ", ".join(providers)})
+        return {"incident": incident_id, **verdict, "actions": toolbox.actions, "steps": len(steps),
+                "ended": ended, "models": providers}
+
+    def _without_model(self, incident: dict[str, Any], why: str) -> dict[str, Any]:
+        proposed = synthesize.synthesize(self.engine, incident["surface"])
+        accepted = [p["id"] for p in proposed if p["accepted"]]
+        summary = f"{why}, so nobody has judged this incident. Model-free synthesis proposed {len(accepted)} rule(s)."
+        self.engine.store.review_incident(incident["id"], verdict="unreviewed", summary=summary,
+                                          actions=[{"tool": "synthesize", "id": a} for a in accepted],
+                                          reviewed_events=incident["events"])
+        return {"incident": incident["id"], "verdict": "unreviewed", "summary": summary, "actions": accepted}
+
+    @staticmethod
+    def _render(opening: dict[str, Any], steps: list[tuple[dict[str, Any], dict[str, Any]]], spec: str,
+                step: int) -> str:
+        parts = [prompts.tool_message(spec), "",
+                 "An incident needs your judgement. This is what the engine recorded:",
+                 json.dumps(opening, ensure_ascii=False, indent=1)]
+        if steps:
+            parts.append("\nYour calls so far and their results:")
+            start = max(0, len(steps) - 6)
+            if start:
+                parts.append("(earlier calls: " + ", ".join(s[0].get("tool", "?") for s in steps[:start]) + ")")
+            for action, result in steps[start:]:
+                parts.append("CALL " + json.dumps(action, ensure_ascii=False, default=str)[:1500])
+                parts.append("RESULT " + json.dumps(result, ensure_ascii=False, default=str)[:6000])
+        parts.append(f"\nThis is step {step + 1}. Reply with one JSON object naming the next tool.")
+        return "\n".join(parts)
+
+    # ── second opinions ───────────────────────────────────
+    def _cross_check(self, description: str) -> tuple[bool | None, str]:
+        reply = self.roster.second_opinion(prompts.REVIEW_SYSTEM, description, exclude=self._author,
+                                           timeout=int(self.settings["step_timeout_seconds"]))
+        if reply is None:
+            return None, "only one model is connected"
+        try:
+            answer = extract_json(reply.text)
+        except ProviderError:
+            return False, f"{reply.provider} gave an unreadable answer"
+        return bool(answer.get("agree")), f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
+
+    def review_promotion(self, record: dict[str, Any]) -> tuple[bool, str]:
+        """Second model's view before an observing antibody starts blocking."""
+        samples = []
+        for event_id in record["evidence"][:5]:
+            row = self.engine.store.event(event_id)
+            if row:
+                samples.append(describe_event(row))
+        description = (
+            "Promote this learned rule from observing to blocking.\n"
+            f"Rule: {json.dumps(record['rule'], ensure_ascii=False)}\n"
+            f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
+            f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
+        )
+        self._author = record.get("author", "")
+        agreed, why = self._cross_check(description)
+        return (True, why) if agreed is None else (agreed, why)
+
+    # ── patrol ────────────────────────────────────────────
+    def patrol(self) -> dict[str, Any]:
+        store = self.engine.store
+        now = self.engine.clock()
+        last = float(store.get("patrol_last", 0.0))
+        store.put("patrol_last", now)
+        events = store.events(since=last, drill=False, limit=300)
+        hostile = [e for e in events if e["flagged"]]
+        busy = [p for p in store.principals(limit=200)
+                if p["updated"] >= last and p["hits"] >= 200 and not p["incident"]]
+        observing = [r for r in lifecycle.summary(self.engine) if r["state"] == "observing"]
+        if not hostile and not busy:
+            return {"quiet": True, "model": False}
+        if not self.roster.usable("triage") or not self._spend():
+            return {"quiet": False, "model": False, "hostile_events": len(hostile)}
+        by_client = Counter(e["principal"] for e in hostile)
+        digest = {
+            "period_seconds": round(now - last) if last else None,
+            "hostile_events": len(hostile),
+            "clients_with_hostile_events": [{"principal": p, "events": n} for p, n in by_client.most_common(8)],
+            "busy_clients_without_incident": [{"principal": p["key"], "requests": p["hits"]} for p in busy[:8]],
+            "rules_under_observation": observing[:10],
+            "engine": self.engine.status(),
+            "samples": [describe_event(e) for e in hostile[:12]],
+        }
+        try:
+            reply = self.roster.ask("triage", prompts.PATROL_SYSTEM, json.dumps(digest, ensure_ascii=False, indent=1),
+                                    timeout=int(self.settings["step_timeout_seconds"]))
+            answer = extract_json(reply.text)
+        except ProviderError as exc:
+            return {"quiet": False, "model": False, "error": str(exc)}
+        known = {p["key"] for p in store.principals(limit=500)}
+        queued = []
+        for principal in [str(p) for p in (answer.get("investigate") or [])][:3]:
+            if principal not in known:
+                continue
+            self.engine.escalate(principal, stage="watch", reason="named by patrol", source="defender")
+            state = store.principal(principal)
+            if state.get("incident"):
+                self.inbox.put("incident", {"incident": state["incident"]},
+                               source=f"patrol:{state['incident']}:{int(now)}")
+                queued.append(principal)
+        note = str(answer.get("note", ""))[:600]
+        if note and not answer.get("quiet") and self.outbox is not None:
+            self.outbox.notify("patrol", "Patrol note", severity="info", untrusted=note, dedupe=f"patrol:{int(now // 900)}")
+        return {"quiet": bool(answer.get("quiet")), "model": True, "queued": queued, "note": note}
+
+    # ── advisories ────────────────────────────────────────
+    def vaccinate(self, advisory: dict[str, Any]) -> dict[str, Any]:
+        """Turn an advisory into temporary rules. Upgrading stays a human decision."""
+        if not self.roster.usable("investigate") or not self._spend():
+            return {"advisory": advisory.get("id"), "rules": [], "model": False}
+        profile = self.engine.store.get("self_profile") or {}
+        prompt = json.dumps({
+            "advisory": {"id": advisory.get("id"), "package": advisory.get("package"),
+                         "installed_version": advisory.get("version"), "fixed_version": advisory.get("fixed"),
+                         "severity": advisory.get("severity"),
+                         "text": wrap(str(advisory.get("summary", "")) + "\n" + str(advisory.get("details", "")), 4000)},
+            "system_profile": {"stack": profile.get("stack", "unknown"), "routes": profile.get("routes", [])[:60]},
+        }, ensure_ascii=False, indent=1)
+        try:
+            reply = self.roster.ask("investigate", prompts.VACCINE_SYSTEM, prompt,
+                                    timeout=int(self.settings["step_timeout_seconds"]))
+            answer = extract_json(reply.text)
+        except ProviderError as exc:
+            return {"advisory": advisory.get("id"), "rules": [], "error": str(exc)}
+        accepted = []
+        if answer.get("applies"):
+            for rule in (answer.get("rules") or [])[:3]:
+                if not isinstance(rule, dict):
+                    continue
+                rule["title"] = f"[{advisory.get('id')}] {str(rule.get('title', 'temporary rule'))[:100]}"
+                outcome = lifecycle.propose(self.engine, rule, origin="cve", evidence=[], preventive=True,
+                                            note=f"temporary rule for {advisory.get('id')} until {advisory.get('package')} "
+                                                 f"is upgraded")
+                if outcome["accepted"]:
+                    accepted.append(outcome["id"])
+        if self.outbox is not None:
+            self.outbox.notify(
+                "advisory", f"{advisory.get('id')} affects {advisory.get('package')} {advisory.get('version')}",
+                f"Temporary rules added: {len(accepted)}. Upgrade to: {advisory.get('fixed') or 'see advisory'}.",
+                severity="warning", untrusted=str(answer.get("why", "")), dedupe=f"advisory:{advisory.get('id')}")
+        return {"advisory": advisory.get("id"), "applies": bool(answer.get("applies")), "rules": accepted,
+                "upgrade": str(answer.get("upgrade", ""))[:200], "model": True}
+
+    # ── static analysis of the protected system ───────────
+    def survey(self, root: Path) -> dict[str, Any]:
+        """Read the operator's own code and configuration to learn what the guard should watch."""
+        root = Path(root).resolve()
+        if not root.is_dir():
+            return {"error": f"{root} is not a directory"}
+        task = "Review the project in the current directory."
+        explorer = self.roster.explorer()
+        text, by = "", ""
+        if explorer is not None and self._spend():
+            try:
+                text, by = explorer.explore(prompts.SURVEY_SYSTEM, task, root, timeout=900), explorer.name
+            except ProviderError as exc:
+                self.roster._rest(explorer, str(exc))
+        if not text:
+            packed = pack_files(root)
+            if not packed:
+                return {"error": "found no readable source or configuration files"}
+            try:
+                reply = self.roster.ask("survey", prompts.SURVEY_SYSTEM,
+                                        "These are the project's files.\n\n" + packed, timeout=600)
+            except ProviderError as exc:
+                return {"error": f"no model could do the review: {exc}"}
+            text, by = reply.text, reply.provider
+        try:
+            profile = extract_json(text)
+        except ProviderError:
+            return {"error": f"{by} did not return the review in the required format"}
+
+        store = self.engine.store
+        clean = lambda items: [str(i)[:200] for i in (items or []) if isinstance(i, str)][:100]  # noqa: E731
+        weaknesses = [w for w in (profile.get("weaknesses") or []) if isinstance(w, dict)][:12]
+        stored = {"stack": str(profile.get("stack", ""))[:300], "routes": clean(profile.get("routes")),
+                  "weaknesses": weaknesses, "notes": str(profile.get("notes", ""))[:1500], "root": str(root),
+                  "by": by, "ts": self.engine.clock()}
+        store.put("self_profile", stored)
+        sensitive = sorted(set(store.get("sensitive_extra", [])) |
+                           {p for p in clean(profile.get("sensitive_prefixes")) if p.startswith("/") and len(p) > 1})
+        store.put("sensitive_extra", sensitive[:100])
+        excluded = sorted(set(store.get("decoy_excluded", [])) |
+                          {p.lower().rstrip("/") for p in clean(profile.get("decoy_conflicts")) if p.startswith("/")})
+        store.put("decoy_excluded", excluded[:200])
+        rules = []
+        for weakness in weaknesses:
+            rule = weakness.get("rule")
+            if not isinstance(rule, dict):
+                continue
+            rule["title"] = f"[survey] {str(weakness.get('title', 'weak spot'))[:100]}"
+            outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True,
+                                        note=f"guards {weakness.get('file', '?')}: {str(weakness.get('why', ''))[:200]}")
+            rules.append({"title": rule["title"], "accepted": outcome["accepted"], "reason": outcome["reason"]})
+        self.engine.bump_rules()
+        return {"by": by, "stack": stored["stack"], "routes": len(stored["routes"]),
+                "sensitive_prefixes": sensitive, "decoys_excluded": excluded, "weaknesses": len(weaknesses),
+                "rules": rules}
+
+    # ── people's answers ──────────────────────────────────
+    def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
+        """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if resolved.get("decision") != "approved":
+            return {"approval": resolved.get("id"), "decision": resolved.get("decision"), "done": False}
+        if self.outbox is not None and not self.outbox.verify(resolved):
+            notify.emit(self.engine.home, "approval-tampered", {"id": resolved.get("id")})
+            return {"approval": resolved.get("id"), "done": False, "error": "approved content changed after approval"}
+        payload = resolved.get("payload") or {}
+        action = payload.get("action")
+        if action == "release" and payload.get("principal"):
+            released = self.engine.release(str(payload["principal"]))
+            return {"approval": resolved["id"], "done": released, "released": payload["principal"],
+                    "by": resolved.get("by")}
+        if action == "update":
+            from ..ops import update
+            return {"approval": resolved["id"], **update.run_registered(self.engine, payload)}
+        if action == "patch":
+            from ..ops import patch
+            return {"approval": resolved["id"], **patch.apply(self.engine, payload)}
+        return {"approval": resolved.get("id"), "done": False, "note": "approved, nothing to run"}
+
+    def status(self) -> dict[str, Any]:
+        return {"enabled": bool(self.settings.get("enabled", True)), "models": self.roster.describe(),
+                "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
+                "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

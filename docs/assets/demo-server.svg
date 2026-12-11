@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1173 901" width="1173" height="901" role="img" aria-label="immunity demo server">
+<rect width="1173" height="901" rx="12" fill="#0d1117"/>
+<rect x="0.5" y="0.5" width="1172" height="900" rx="12" fill="none" stroke="#30363d"/>
+<rect width="1173" height="38" rx="12" fill="#161b22"/><rect y="26" width="1173" height="12" fill="#161b22"/>
+<circle cx="22" cy="19" r="6" fill="#f85149"/><circle cx="42" cy="19" r="6" fill="#d29922"/><circle cx="62" cy="19" r="6" fill="#3fb950"/>
+<text x="586.5" y="24" text-anchor="middle" fill="#7d8590" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">immunity demo server</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14" xml:space="preserve" style="white-space: pre">
+<text x="22.0" y="58" fill="#39c5cf" font-weight="700" textLength="236.0" lengthAdjust="spacingAndGlyphs">1.&#160;A&#160;running&#160;server,&#160;guarded</text>
+<text x="38.9" y="79" fill="#7d8590" textLength="725.0" lengthAdjust="spacingAndGlyphs">Sample&#160;application&#160;&#x27;Acme&#160;Notes&#x27;&#160;on&#160;127.0.0.1,&#160;with&#160;the&#160;guard&#160;listening&#160;in&#160;front&#160;of&#160;it.</text>
+<text x="38.9" y="100" fill="#e6edf3" textLength="252.9" lengthAdjust="spacingAndGlyphs">visitors&#160;&#160;30&#160;ordinary&#160;requests</text>
+<text x="519.4" y="100" fill="#3fb950" font-weight="700" textLength="42.1" lengthAdjust="spacingAndGlyphs">30/30</text>
+<text x="603.7" y="100" fill="#7d8590" textLength="354.1" lengthAdjust="spacingAndGlyphs">all&#160;passed;&#160;this&#160;is&#160;what&#160;normal&#160;looks&#160;like</text>
+<text x="22.0" y="142" fill="#39c5cf" font-weight="700" textLength="311.9" lengthAdjust="spacingAndGlyphs">2.&#160;An&#160;automated&#160;client&#160;starts&#160;probing</text>
+<text x="38.9" y="163" fill="#e6edf3" textLength="160.2" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/.env</text>
+<text x="519.4" y="163" fill="#a371f7" font-weight="700" textLength="42.1" lengthAdjust="spacingAndGlyphs">DECOY</text>
+<text x="603.7" y="163" fill="#7d8590" textLength="463.6" lengthAdjust="spacingAndGlyphs">answered&#160;with&#160;bait;&#160;the&#160;fake&#160;key&#160;marks&#160;whoever&#160;reads&#160;it</text>
+<text x="38.9" y="184" fill="#e6edf3" textLength="421.5" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all&amp;fmt=raw&amp;page=1</text>
+<text x="519.4" y="184" fill="#d29922" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="603.7" y="184" fill="#7d8590" textLength="446.8" lengthAdjust="spacingAndGlyphs">no&#160;rule&#160;knows&#160;this&#160;request&#160;yet:&#160;let&#160;through,&#160;recorded</text>
+<text x="38.9" y="205" fill="#e6edf3" textLength="421.5" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all&amp;fmt=raw&amp;page=2</text>
+<text x="519.4" y="205" fill="#d29922" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="38.9" y="226" fill="#e6edf3" textLength="421.5" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all&amp;fmt=raw&amp;page=3</text>
+<text x="519.4" y="226" fill="#d29922" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="38.9" y="247" fill="#e6edf3" textLength="421.5" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all&amp;fmt=raw&amp;page=4</text>
+<text x="519.4" y="247" fill="#d29922" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="38.9" y="268" fill="#7d8590" textLength="817.7" lengthAdjust="spacingAndGlyphs">The&#160;decoy&#160;hit&#160;put&#160;the&#160;client&#160;in&#160;&#x27;quarantine&#x27;.&#160;Everything&#160;it&#160;does&#160;from&#160;now&#160;on&#160;is&#160;kept&#160;as&#160;evidence.</text>
+<text x="22.0" y="310" fill="#39c5cf" font-weight="700" textLength="311.9" lengthAdjust="spacingAndGlyphs">3.&#160;The&#160;AI&#160;defender&#160;reads&#160;the&#160;incident</text>
+<text x="38.9" y="331" fill="#7d8590" textLength="649.1" lengthAdjust="spacingAndGlyphs">AI&#160;defender:&#160;scripted&#160;stand-in&#160;(run&#160;with&#160;--live&#160;to&#160;use&#160;your&#160;connected&#160;model).</text>
+<text x="38.9" y="352" fill="#e6edf3" textLength="219.2" lengthAdjust="spacingAndGlyphs">defender&#160;&#160;propose_antibody</text>
+<text x="519.4" y="352" fill="#39c5cf" font-weight="700" textLength="33.7" lengthAdjust="spacingAndGlyphs">DONE</text>
+<text x="603.7" y="352" fill="#7d8590" textLength="472.1" lengthAdjust="spacingAndGlyphs">id=ab-16a3a1d82a,&#160;title=Bulk&#160;export&#160;of&#160;every&#160;user&#x27;s&#160;not…</text>
+<text x="38.9" y="373" fill="#e6edf3" textLength="151.7" lengthAdjust="spacingAndGlyphs">defender&#160;&#160;escalate</text>
+<text x="519.4" y="373" fill="#39c5cf" font-weight="700" textLength="33.7" lengthAdjust="spacingAndGlyphs">DONE</text>
+<text x="603.7" y="373" fill="#7d8590" textLength="472.1" lengthAdjust="spacingAndGlyphs">principal=ip:198.51.100.23,&#160;stage=blocked,&#160;minutes=480.0</text>
+<text x="38.9" y="394" fill="#e6edf3" textLength="143.3" lengthAdjust="spacingAndGlyphs">defender&#160;&#160;verdict</text>
+<text x="519.4" y="394" fill="#f85149" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs">ATTACK</text>
+<text x="603.7" y="394" fill="#7d8590" textLength="118.0" lengthAdjust="spacingAndGlyphs">confidence&#160;0.9</text>
+<text x="38.9" y="415" fill="#7d8590" textLength="851.4" lengthAdjust="spacingAndGlyphs">The&#160;client&#160;read&#160;the&#160;/.env&#160;decoy&#160;and&#160;then&#160;tried&#160;to&#160;export&#160;every&#160;user&#x27;s&#160;notes&#160;four&#160;times.&#160;It&#160;is&#160;blocked</text>
+<text x="38.9" y="436" fill="#7d8590" textLength="843.0" lengthAdjust="spacingAndGlyphs">for&#160;eight&#160;hours&#160;and&#160;a&#160;rule&#160;for&#160;this&#160;request&#160;shape&#160;is&#160;under&#160;observation.&#160;The&#160;export&#160;endpoint&#160;returned</text>
+<text x="38.9" y="457" fill="#7d8590" textLength="404.6" lengthAdjust="spacingAndGlyphs">data&#160;before&#160;the&#160;block,&#160;so&#160;check&#160;what&#160;it&#160;exposes.</text>
+<text x="22.0" y="499" fill="#39c5cf" font-weight="700" textLength="261.3" lengthAdjust="spacingAndGlyphs">4.&#160;The&#160;attacker&#160;changes&#160;address</text>
+<text x="38.9" y="520" fill="#e6edf3" textLength="421.5" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all…&#160;(new&#160;address)</text>
+<text x="519.4" y="520" fill="#d29922" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="603.7" y="520" fill="#7d8590" textLength="547.9" lengthAdjust="spacingAndGlyphs">the&#160;new&#160;rule&#160;is&#160;observing,&#160;not&#160;blocking&#160;yet;&#160;the&#160;match&#160;is&#160;counted</text>
+<text x="38.9" y="541" fill="#e6edf3" textLength="337.2" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/notes&#160;(first&#160;address)</text>
+<text x="519.4" y="541" fill="#f85149" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">403</text>
+<text x="603.7" y="541" fill="#7d8590" textLength="193.9" lengthAdjust="spacingAndGlyphs">this&#160;address&#160;is&#160;blocked</text>
+<text x="38.9" y="562" fill="#e6edf3" textLength="278.2" lengthAdjust="spacingAndGlyphs">guard&#160;&#160;&#160;&#160;&#160;observation&#160;period&#160;ends</text>
+<text x="519.4" y="562" fill="#3fb950" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">PROMOTED</text>
+<text x="603.7" y="562" fill="#7d8590" textLength="522.7" lengthAdjust="spacingAndGlyphs">1&#160;match(es)&#160;while&#160;observing,&#160;0&#160;from&#160;established&#160;normal&#160;clients</text>
+<text x="22.0" y="604" fill="#39c5cf" font-weight="700" textLength="429.9" lengthAdjust="spacingAndGlyphs">5.&#160;The&#160;next&#160;address&#160;is&#160;stopped&#160;on&#160;its&#160;first&#160;request</text>
+<text x="38.9" y="625" fill="#e6edf3" textLength="438.4" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all…&#160;(third&#160;address)</text>
+<text x="519.4" y="625" fill="#f85149" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">403</text>
+<text x="603.7" y="625" fill="#7d8590" textLength="311.9" lengthAdjust="spacingAndGlyphs">blocked&#160;by&#160;learned&#160;rule&#160;ab-16a3a1d82a</text>
+<text x="38.9" y="646" fill="#e6edf3" textLength="303.5" lengthAdjust="spacingAndGlyphs">visitor&#160;&#160;&#160;GET&#160;/api/export?scope=mine</text>
+<text x="519.4" y="646" fill="#3fb950" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">200</text>
+<text x="603.7" y="646" fill="#7d8590" textLength="202.3" lengthAdjust="spacingAndGlyphs">ordinary&#160;use&#160;still&#160;works</text>
+<text x="22.0" y="688" fill="#39c5cf" font-weight="700" textLength="387.8" lengthAdjust="spacingAndGlyphs">6.&#160;Another&#160;site&#160;receives&#160;the&#160;rule&#160;as&#160;a&#160;vaccine</text>
+<text x="38.9" y="709" fill="#e6edf3" textLength="202.3" lengthAdjust="spacingAndGlyphs">site&#160;A&#160;&#160;&#160;&#160;vaccine&#160;export</text>
+<text x="519.4" y="709" fill="#39c5cf" font-weight="700" textLength="42.1" lengthAdjust="spacingAndGlyphs">WROTE</text>
+<text x="603.7" y="709" fill="#7d8590" textLength="269.8" lengthAdjust="spacingAndGlyphs">1&#160;rule,&#160;sha256&#160;61785be92f43519e…</text>
+<text x="38.9" y="730" fill="#e6edf3" textLength="202.3" lengthAdjust="spacingAndGlyphs">site&#160;B&#160;&#160;&#160;&#160;vaccine&#160;import</text>
+<text x="519.4" y="730" fill="#39c5cf" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs">CHECKED</text>
+<text x="603.7" y="730" fill="#7d8590" textLength="421.5" lengthAdjust="spacingAndGlyphs">1&#160;rule&#160;passed&#160;site&#160;B&#x27;s&#160;own&#160;replay;&#160;observing&#160;there</text>
+<text x="38.9" y="751" fill="#e6edf3" textLength="404.6" lengthAdjust="spacingAndGlyphs">attacker&#160;&#160;GET&#160;/api/export?scope=all…&#160;(at&#160;site&#160;B)</text>
+<text x="519.4" y="751" fill="#f85149" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">403</text>
+<text x="603.7" y="751" fill="#7d8590" textLength="295.1" lengthAdjust="spacingAndGlyphs">site&#160;B&#160;never&#160;saw&#160;this&#160;attack&#160;before</text>
+<text x="22.0" y="793" fill="#39c5cf" font-weight="700" textLength="210.8" lengthAdjust="spacingAndGlyphs">7.&#160;The&#160;guard&#160;tests&#160;itself</text>
+<text x="38.9" y="814" fill="#e6edf3" textLength="396.2" lengthAdjust="spacingAndGlyphs">drill&#160;&#160;&#160;&#160;&#160;5&#160;past&#160;attempts,&#160;26&#160;harmless&#160;variants</text>
+<text x="519.4" y="814" fill="#3fb950" font-weight="700" textLength="42.1" lengthAdjust="spacingAndGlyphs">26/26</text>
+<text x="603.7" y="814" fill="#7d8590" textLength="303.5" lengthAdjust="spacingAndGlyphs">variants&#160;still&#160;stopped;&#160;sent&#160;nowhere</text>
+<text x="22.0" y="856" fill="#e6edf3" font-weight="700" textLength="84.3" lengthAdjust="spacingAndGlyphs">Site&#160;A&#160;now</text>
+<text x="106.3" y="856" fill="#e6edf3" textLength="657.5" lengthAdjust="spacingAndGlyphs">:&#160;1&#160;learned&#160;rule&#160;active,&#160;1&#160;client&#160;blocked,&#160;immune&#160;strength&#160;80.5/100&#160;(healthy).</text>
+</g></svg>

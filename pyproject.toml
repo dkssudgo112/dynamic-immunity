@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dynamic-immunity"
+version = "0.0.1"
+description = "Runtime defense for running servers and AI agents: an AI defender that blocks attacks as they happen, learns from them, and shares what it learned."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+keywords = ["security", "ai-agents", "runtime-security", "waf", "mcp", "prompt-injection", "claude-code"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/dkssudgo112/dynamic-immunity"
+Repository = "https://github.com/dkssudgo112/dynamic-immunity"
+Issues = "https://github.com/dkssudgo112/dynamic-immunity/issues"
+Changelog = "https://github.com/dkssudgo112/dynamic-immunity/blob/main/CHANGELOG.md"
+
+[project.scripts]
+immunity = "dynamic_immunity.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+dynamic_immunity = ["innate/*.json", "dashboard/*.html"]

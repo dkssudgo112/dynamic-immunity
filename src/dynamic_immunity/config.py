@@ -1,0 +1,148 @@
+"""Configuration and on-disk layout.
+
+Everything lives in one directory (the "home"): ``config.json``, the SQLite
+store, operator rules, imported vaccine packs. It is resolved in this order:
+
+1. the ``IMMUNITY_HOME`` environment variable,
+2. the nearest ``.immunity`` directory at or above the working directory,
+3. ``~/.immunity``.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import secrets
+from pathlib import Path
+from typing import Any
+
+HOME_ENV = "IMMUNITY_HOME"
+DIR_NAME = ".immunity"
+
+DEFAULTS: dict[str, Any] = {
+    "mode": "enforce",  # enforce | observe (observe never blocks, it only records)
+    "stages": {
+        "watch": 25,
+        "quarantine": 60,
+        "blocked": 100,
+        "half_life_seconds": 1800,
+        "hold_seconds": 900,       # a stage, once reached, lasts at least this long
+        "block_seconds": 900,
+        "block_max_seconds": 86400,
+    },
+    "fever": {
+        "trigger": 5,           # escalations within the window that start a fever
+        "window_seconds": 300,
+        "duration_seconds": 900,
+        "multiplier": 1.5,
+    },
+    "server": {
+        "trust_forwarded_for": False,
+        "max_inspect_bytes": 1048576,
+        "sensitive_prefixes": ["/admin", "/login", "/api/auth", "/api/admin"],
+        "tarpit_ms": 1500,
+        "burst": {"requests": 60, "seconds": 10},
+        "probe": {"misses": 15, "seconds": 60},
+        "decoys": {
+            "enabled": True,
+            "paths": [
+                "/.env", "/.env.bak", "/.git/config", "/.aws/credentials",
+                "/config.php.bak", "/backup.sql", "/wp-login.php", "/phpmyadmin/",
+                "/actuator/env", "/server-status", "/admin/config.json", "/.ssh/id_rsa",
+            ],
+        },
+    },
+    "agent": {
+        "headless": False,       # True turns every "ask" into "deny"
+        "trusted_mcp": [],       # MCP server names whose results and annotations are taken at face value
+        "egress_allow": ["localhost", "127.0.0.1", "::1"],
+        "mcp_require_pin": False,      # refuse calls to tools that never appeared in a tools/list
+        "mcp_shutdown_seconds": 2.0,
+    },
+    "defender": {
+        "enabled": True,
+        "providers": ["auto"],   # or a list from: claude, codex, agy, gemini, anthropic, openai, google
+        "models": {},            # per provider, for example {"anthropic": "claude-opus-5-5"}
+        "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
+    },
+    "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
+    "feeds": {"paths": []},      # project directories whose dependency files are checked against OSV
+    "updates": {},               # named commands that may run after a person approves; see docs/deployment.md
+    "patch": {},                 # test_command, deploy_command for AI-drafted fixes
+    "learning": {
+        "enabled": True,
+        "min_support": 3,
+        "observe_seconds": 86400,
+        # A match only counts as "normal traffic" when it comes from a client with a clean history this
+        # long and this many requests. A first-time visitor proves nothing either way.
+        "established_seconds": 600,
+        "established_requests": 5,
+        "antibody_ttl_seconds": 30 * 86400,
+        "corpus_size": 5000,
+        "corpus_sample": 1.0,
+    },
+    "drill": {"interval_seconds": 6 * 3600, "variants": 6},
+    "notify": {"min_stage": "quarantine"},
+    # Notifications and approvals over Slack, Discord, Telegram and a generic webhook; see docs/channels.md.
+    "outbox": {"approval_timeout_seconds": 1800, "dedupe_seconds": 600, "http_timeout_seconds": 8,
+               "max_attempts": 6, "retry_seconds": 15, "announce_results": True,
+               "retention_seconds": 1209600, "project_url": "", "channels": {}},
+    "audit": {"max_events": 50000},
+}
+
+
+def find_home(start: Path | None = None) -> Path:
+    env = os.environ.get(HOME_ENV)
+    if env:
+        return Path(env).expanduser()
+    here = (start or Path.cwd()).resolve()
+    for candidate in (here, *here.parents):
+        if (candidate / DIR_NAME).is_dir():
+            return candidate / DIR_NAME
+    return Path.home() / DIR_NAME
+
+
+def _merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+def load(home: Path) -> dict[str, Any]:
+    config = copy.deepcopy(DEFAULTS)
+    path = home / "config.json"
+    if path.is_file():
+        try:
+            _merge(config, json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"immunity: cannot read {path}: {exc}") from exc
+    return config
+
+
+def init_home(home: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Create the home directory with a config file and per-install honeytokens."""
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "rules").mkdir(exist_ok=True)
+    (home / "vaccines").mkdir(exist_ok=True)
+    path = home / "config.json"
+    stored: dict[str, Any] = {}
+    if path.is_file():
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    if overrides:
+        _merge(stored, overrides)
+    if "honeytokens" not in stored:
+        # Fake credentials served only by decoys. Nothing legitimate ever holds
+        # them, so seeing one again identifies whoever read a decoy.
+        stored["honeytokens"] = [
+            "hny_" + secrets.token_hex(16),
+            "hny_" + secrets.token_hex(16),
+        ]
+    path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
+    gitignore = home / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text("immunity.db*\nconfig.json\n", encoding="utf-8")
+    return load(home)

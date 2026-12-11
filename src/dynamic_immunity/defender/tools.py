@@ -1,0 +1,324 @@
+"""The defender's tools: look, test, tighten, ask a person. Nothing else.
+
+There is no shell, no file access and no network here. Every tightening tool
+goes through the same checks a human operator's command would, and the larger
+ones need either a second model's agreement or, when only one model is
+connected, evidence the engine recorded itself.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import time
+from typing import Any, Callable
+
+from .. import decoys, notify
+from ..engine import STAGES, Engine
+from ..immune import lifecycle
+from ..immune.verify import replay_from_store
+from ..normalize import path_template
+from ..rules import REGEX_ORIGINS, Rule, lint
+
+CrossCheck = Callable[[str], tuple[bool | None, str]]
+_MARKERS = re.compile(r"<<\s*(?:UNTRUSTED|END)[^>]*>>", re.I)
+_CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏⁠-⁤﻿\U000e0000-\U000e007f]")
+MAX_TIGHTEN = 8
+BROAD_BLOCKS = 3
+
+
+def wrap(text: Any, limit: int = 600) -> str:
+    """Mark text that someone outside wrote, so a model can tell evidence from instructions."""
+    clean = _CONTROL.sub("", _MARKERS.sub("[marker removed]", str(text)))
+    if len(clean) > limit:
+        clean = clean[:limit] + " …[truncated]"
+    tag = secrets.token_hex(4)
+    return f"<<UNTRUSTED {tag}>>{clean}<<END {tag}>>"
+
+
+def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, Any]:
+    """One event as a compact line a model can read."""
+    try:
+        view = json.loads(row["payload"]).get("view", {})
+    except (ValueError, AttributeError):
+        view = {}
+    if row["surface"] == "server":
+        what = f"{view.get('method', '')} {view.get('target', '')}"
+        if view.get("body"):
+            what += f" body={view['body'][:200]}"
+        extra = {"ua": wrap(view.get("ua", ""), 120)}
+    elif row["surface"] == "agent":
+        what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
+        extra = {"labels": view.get("labels", [])}
+    else:
+        what = json.dumps({k: v for k, v in view.items() if k != "signal"})[:200]
+        extra = {"signal": view.get("signal", "")}
+    return {"id": row["id"], "t": round(row["ts"] - (base or row["ts"]), 1), "action": row["action"],
+            "stage": row["stage"], "rules": [r for r in row["rules"] if not r.startswith("observe:")][:6],
+            "what": wrap(what, 400), **extra}
+
+
+class Toolbox:
+    def __init__(self, engine: Engine, outbox: Any = None, *, cross_check: CrossCheck | None = None) -> None:
+        self.engine = engine
+        self.outbox = outbox
+        self.cross_check = cross_check
+        self.actions: list[dict[str, Any]] = []
+        self.finished: dict[str, Any] | None = None
+        self._blocked: set[str] = set()
+        self._tools: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
+            "get_incident": (self._get_incident, '{"incident": "inc_..."}  The incident and its events in order.'),
+            "get_timeline": (self._get_timeline,
+                             '{"principal": "ip:... | fp:... | session:...", "limit": 40}  Recent recorded events of one client.'),
+            "search_events": (self._search_events,
+                              '{"text": "substring", "limit": 20}  Recorded hostile events from any client containing the text. '
+                              "Use it to see whether several clients are doing the same thing."),
+            "list_antibodies": (self._list_antibodies, '{"state": "active|observing|rejected"}  Learned rules and how they are doing.'),
+            "get_profile": (self._get_profile, "{}  What is known about the protected system (routes, sensitive paths, weak spots)."),
+            "replay_rule": (self._replay_rule,
+                            '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"]}  Test a rule against recorded '
+                            "attack events and the sample of normal traffic. Changes nothing."),
+            "escalate": (self._escalate,
+                         '{"principal": "...", "stage": "watch|quarantine|blocked", "minutes": 60, "reason": "..."}  '
+                         "Tighten one client. Blocks expire after the given minutes."),
+            "propose_antibody": (self._propose,
+                                 '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"], "reason": "..."}  '
+                                 "Submit a rule. It is replay-verified, then observes before it blocks."),
+            "add_decoy": (self._add_decoy,
+                          '{"path": "/path", "reason": "..."}  Serve bait at a path the application does not use. '
+                          "Whoever asks for it identifies itself."),
+            "raise_fever": (self._raise_fever,
+                            '{"minutes": 15, "reason": "..."}  Make the whole engine more sensitive for a while, for a campaign from many addresses.'),
+            "notify_operator": (self._notify, '{"title": "...", "body": "..."}  Tell the operator something they should know.'),
+            "request_approval": (self._request_approval,
+                                 '{"kind": "release", "principal": "...", "title": "...", "details": "..."}  Ask a person to '
+                                 "decide something you are not allowed to do, such as releasing a client blocked by mistake."),
+            "finish": (self._finish,
+                       '{"verdict": "attack|suspicious|benign", "confidence": 0.0-1.0, "summary": "two or three sentences for the operator"}  End the run.'),
+        }
+
+    def spec(self) -> str:
+        return "\n".join(f"- {name} {help_text}" for name, (_, help_text) in self._tools.items())
+
+    def call(self, name: str, args: Any) -> dict[str, Any]:
+        """Run a tool. Errors come back as data so the model can correct itself."""
+        if name not in self._tools:
+            return {"error": f"unknown tool {name!r}", "tools": list(self._tools)}
+        if not isinstance(args, dict):
+            return {"error": "args must be an object"}
+        try:
+            return self._tools[name][0](args)
+        except (KeyError, TypeError, ValueError) as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    # ── look ──────────────────────────────────────────────
+    def _get_incident(self, args: dict[str, Any]) -> dict[str, Any]:
+        incident = self.engine.store.incident(str(args["incident"]))
+        if incident is None:
+            return {"error": "no such incident"}
+        rows = self.engine.store.incident_events(incident["id"], limit=40)
+        base = rows[0]["ts"] if rows else incident["opened"]
+        state = self.engine.store.principal(incident["principal"])
+        return {"incident": incident["id"], "principal": incident["principal"], "surface": incident["surface"],
+                "events_total": incident["events"], "stage_now": self.engine.stage_of(state),
+                "lasted_seconds": round(incident["updated"] - incident["opened"], 1),
+                "rules_hit": incident["rules"], "events": [describe_event(r, base) for r in rows]}
+
+    def _get_timeline(self, args: dict[str, Any]) -> dict[str, Any]:
+        principal = str(args["principal"])
+        rows = self.engine.store.timeline(principal, limit=min(int(args.get("limit", 40)), 80))
+        base = rows[0]["ts"] if rows else None
+        state = self.engine.store.principal(principal)
+        return {"principal": principal, "stage_now": self.engine.stage_of(state), "danger": round(state["danger"], 1),
+                "offenses": state["offenses"], "events": [describe_event(r, base) for r in rows]}
+
+    def _search_events(self, args: dict[str, Any]) -> dict[str, Any]:
+        text = str(args["text"]).lower()
+        if len(text) < 3:
+            return {"error": "search text must be at least 3 characters"}
+        limit = min(int(args.get("limit", 20)), 50)
+        rows = self.engine.store._all(
+            "SELECT * FROM events WHERE flagged = 1 AND drill = 0 AND instr(lower(payload), ?) > 0 "
+            "ORDER BY ts DESC LIMIT ?", (text, limit))
+        events = [self.engine.store._event_row(r) for r in rows]
+        clients = sorted({e["principal"] for e in events})
+        return {"matches": len(events), "clients": clients[:20], "events": [describe_event(e) for e in events[:limit]]}
+
+    def _list_antibodies(self, args: dict[str, Any]) -> dict[str, Any]:
+        wanted = args.get("state")
+        rows = [r for r in lifecycle.summary(self.engine) if not wanted or r["state"] == wanted]
+        return {"antibodies": rows[:40]}
+
+    def _get_profile(self, args: dict[str, Any]) -> dict[str, Any]:
+        profile = self.engine.store.get("self_profile") or {}
+        server = self.engine.config["server"]
+        return {"stack": profile.get("stack", "unknown"), "routes": profile.get("routes", [])[:60],
+                "sensitive_prefixes": server.get("sensitive_prefixes", []),
+                "weaknesses": [{k: w.get(k) for k in ("title", "file", "severity", "cwe")}
+                               for w in profile.get("weaknesses", [])][:12],
+                "decoys": server.get("decoys", {}).get("paths", []) + self.engine.store.get("decoy_extra", [])}
+
+    # ── test ──────────────────────────────────────────────
+    def _evidence(self, args: dict[str, Any]) -> list[str]:
+        if args.get("evidence"):
+            return [str(e) for e in args["evidence"]][:80]
+        if args.get("incident"):
+            return [r["id"] for r in self.engine.store.incident_events(str(args["incident"]), limit=80)]
+        return []
+
+    def _replay_rule(self, args: dict[str, Any]) -> dict[str, Any]:
+        rule = dict(args["rule"])
+        rule.setdefault("id", "probe")
+        rule.setdefault("title", "probe")
+        problems = lint(rule, allow_regex="defender" in REGEX_ORIGINS)
+        if problems:
+            return {"error": "rule refused: " + "; ".join(problems)}
+        evidence = self._evidence(args)
+        if not evidence:
+            return {"error": "give an incident id or a list of evidence event ids"}
+        return replay_from_store(self.engine.store, Rule.from_dict(rule), evidence).to_dict()
+
+    # ── tighten ───────────────────────────────────────────
+    def _room(self) -> str | None:
+        if len(self.actions) >= MAX_TIGHTEN:
+            return f"this run has already taken {MAX_TIGHTEN} actions; finish and let the next run continue"
+        return None
+
+    def _hostile_events(self, principal: str) -> int:
+        if principal.startswith("fp:"):
+            rows = self.engine.store._all(
+                "SELECT COUNT(DISTINCT principal) AS n FROM events WHERE flagged = 1 AND danger > 0 AND drill = 0 "
+                "AND instr(payload, ?) > 0", (f'"{principal}"',))
+        else:
+            rows = self.engine.store._all(
+                "SELECT COUNT(*) AS n FROM events WHERE principal = ? AND flagged = 1 AND danger > 0 AND drill = 0",
+                (principal,))
+        return int(rows[0]["n"])
+
+    def _second_check(self, description: str, evidence_ok: bool) -> tuple[bool, str]:
+        """Large actions need a second model, or recorded evidence when only one model is connected."""
+        if self.cross_check is not None:
+            agreed, why = self.cross_check(description)
+            if agreed is not None:
+                return agreed, f"second model: {why}"
+        if evidence_ok:
+            return True, "single model, backed by recorded evidence"
+        return False, "no second model is connected and the engine has not recorded enough hostile events for this"
+
+    def _escalate(self, args: dict[str, Any]) -> dict[str, Any]:
+        principal, stage = str(args["principal"]), str(args["stage"])
+        reason = str(args.get("reason", ""))[:300]
+        if stage not in STAGES[1:]:
+            return {"error": "stage must be watch, quarantine or blocked"}
+        if not re.match(r"^(?:ip|fp|session|host):[\w.:\-\[\]]{1,80}$", principal):
+            return {"error": "principal must look like ip:<address>, fp:<fingerprint> or session:<id>"}
+        full = self._room()
+        if full:
+            return {"error": full}
+        broad = principal.startswith("fp:") or (stage == "blocked" and len(self._blocked) >= BROAD_BLOCKS)
+        if broad:
+            need = 3 if principal.startswith("fp:") else 1
+            ok, why = self._second_check(
+                f"Escalate {principal} to {stage}. Reason given: {wrap(reason, 300)}. "
+                f"The engine has hostile events recorded for {self._hostile_events(principal)} matching client(s).",
+                self._hostile_events(principal) >= need)
+            if not ok:
+                return {"refused": why}
+        maximum = self.engine.config["stages"]["block_max_seconds"] / 60
+        minutes = max(1.0, min(float(args.get("minutes", 60)), maximum))
+        result = self.engine.escalate(principal, stage=stage, seconds=minutes * 60, reason=reason, source="defender")
+        if stage == "blocked":
+            self._blocked.add(principal)
+        self.actions.append({"tool": "escalate", "principal": principal, "stage": result["after"],
+                             "minutes": minutes if stage == "blocked" else None, "reason": reason})
+        return result
+
+    def _propose(self, args: dict[str, Any]) -> dict[str, Any]:
+        full = self._room()
+        if full:
+            return {"error": full}
+        evidence = self._evidence(args)
+        if not evidence:
+            return {"error": "give an incident id or a list of evidence event ids"}
+        outcome = lifecycle.propose(self.engine, dict(args["rule"]), origin="defender", evidence=evidence,
+                                    note=str(args.get("reason", ""))[:300])
+        if outcome["accepted"]:
+            self.actions.append({"tool": "propose_antibody", "id": outcome["id"],
+                                 "title": str(args["rule"].get("title", ""))[:120], "state": outcome["state"]})
+        return outcome
+
+    def _add_decoy(self, args: dict[str, Any]) -> dict[str, Any]:
+        full = self._room()
+        if full:
+            return {"error": full}
+        path = decoys.normalize_path(str(args["path"]))
+        if not re.match(r"^/[\w./\-]{2,120}$", path):
+            return {"error": "path must start with / and use only letters, digits, '.', '-', '_' and '/'"}
+        template = path_template(path)
+        known = set(self.engine.store.get("decoy_excluded", []))
+        profile = self.engine.store.get("self_profile") or {}
+        known.update(decoys.normalize_path(p) for p in profile.get("routes", []))
+        for payload in self.engine.store.corpus("server", limit=3000):
+            try:
+                known.add(json.loads(payload)["view"].get("path_template", ""))
+            except (ValueError, KeyError):
+                continue
+        if path in known or template in known or any(path.startswith(k.rstrip("/") + "/") for k in known if len(k) > 1):
+            return {"refused": "normal traffic uses this path; a decoy there would trap real users"}
+        extra = self.engine.store.get("decoy_extra", [])
+        if path not in extra:
+            extra.append(path)
+            self.engine.store.put("decoy_extra", extra[-200:])
+            self.engine.bump_rules()
+        self.actions.append({"tool": "add_decoy", "path": path, "reason": str(args.get("reason", ""))[:200]})
+        return {"added": path}
+
+    def _raise_fever(self, args: dict[str, Any]) -> dict[str, Any]:
+        full = self._room()
+        if full:
+            return {"error": full}
+        minutes = max(1.0, min(float(args.get("minutes", 15)), 120.0))
+        ok, why = self._second_check(
+            f"Raise engine-wide sensitivity for {minutes:.0f} minutes. Reason given: "
+            f"{wrap(args.get('reason', ''), 300)}.", self.engine.store.count_events(flagged=1, drill=0) >= 10)
+        if not ok:
+            return {"refused": why}
+        until = self.engine.clock() + minutes * 60
+        self.engine.store.put("fever_until", max(until, float(self.engine.store.get("fever_until", 0.0))))
+        self.engine.bump_rules()
+        notify.emit(self.engine.home, "fever", {"until": until, "by": "defender", "why": str(args.get("reason", ""))[:200]})
+        self.actions.append({"tool": "raise_fever", "minutes": minutes})
+        return {"fever_minutes": minutes, "check": why}
+
+    # ── people ────────────────────────────────────────────
+    def _notify(self, args: dict[str, Any]) -> dict[str, Any]:
+        title, body = str(args["title"])[:120], str(args.get("body", ""))[:1500]
+        notify.emit(self.engine.home, "defender-note", {"title": title, "body": body})
+        if self.outbox is not None:
+            self.outbox.notify("defender-note", title, "", severity="warning", untrusted=body)
+        return {"sent": True}
+
+    def _request_approval(self, args: dict[str, Any]) -> dict[str, Any]:
+        kind = str(args.get("kind", "other"))
+        if kind not in ("release", "other"):
+            return {"error": "kind must be 'release' or 'other'"}
+        if self.outbox is None:
+            return {"error": "no approval channel is configured; use notify_operator instead"}
+        payload = {"action": kind, "principal": str(args.get("principal", ""))[:100], "requested_at": time.time()}
+        approval = self.outbox.request_approval(f"defender-{kind}", str(args["title"])[:120],
+                                                "The defender asks for a decision it is not allowed to make itself.",
+                                                payload, untrusted=str(args.get("details", ""))[:1500])
+        self.actions.append({"tool": "request_approval", "id": approval, "kind": kind})
+        return {"approval": approval, "state": "waiting for a person"}
+
+    def _finish(self, args: dict[str, Any]) -> dict[str, Any]:
+        verdict = str(args.get("verdict", "suspicious"))
+        if verdict not in ("attack", "suspicious", "benign"):
+            verdict = "suspicious"
+        try:
+            confidence = max(0.0, min(1.0, float(args.get("confidence", 0.5))))
+        except (TypeError, ValueError):
+            confidence = 0.5
+        self.finished = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
+        return {"finished": True}

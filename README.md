@@ -1,0 +1,267 @@
+<p align="center">
+  <img src="docs/assets/hero.svg" alt="Dynamic Immunity. Attacks now move at AI speed. Your defense has to move too." width="100%">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-3fb950"></a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-39c5cf">
+  <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-8b98a5">
+  <img alt="Version 0.0.1" src="https://img.shields.io/badge/version-0.0.1-d29922">
+  <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
+</p>
+
+<p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
+
+> [!WARNING]
+> **Version 0.0.1, pre-release.** This is an early preview. Nobody has run it in production yet, and commands, configuration keys and the rule format may still change. Start in observe mode, which blocks nothing. See [Status and limits](#status-and-limits).
+
+# Dynamic Immunity
+
+**An AI defender for running servers and running AI agents.** Put it in front of a server, or hook it into a coding agent, and it blocks attacks as they happen, studies them, writes its own blocking rules, proves those rules on recorded traffic before they block anything, and shares the proven ones with other installations.
+
+The attacker may be an AI that changes its approach every few seconds. So the defender is an AI too, and it works while the system runs, not at the next review.
+
+```bash
+git clone https://github.com/dkssudgo112/dynamic-immunity.git && cd dynamic-immunity
+pip install -e .
+immunity demo all        # three sandboxed walk-throughs, no model or network needed
+```
+
+<p align="center">
+  <img src="docs/assets/screen-live-defender.png" alt="Screen capture of 'immunity demo server --live': a decoy hit, an attack the rules did not know, the AI defender (the claude CLI) writing a rule and blocking the client, the rule being promoted and then shared with a second site." width="92%">
+</p>
+<p align="center"><sub>Screen capture of a real run: <code>immunity demo server --live</code>, with the <code>claude</code> CLI as the defender. The verdict and the rule were written by the model. Without <code>--live</code> the same walk-through runs with a scripted stand-in.</sub></p>
+
+## Screens
+
+These are captures of the running system, not mock-ups. The data comes from the sandboxed demo.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard-full.png" alt="Dashboard: immune strength, clients by stage, a pending approval, an incident with the AI defender's verdict and timeline, learned rules, recent activity."></a>
+      <p align="center"><sub><b>Dashboard.</b> One incident per client, with the defender's verdict, what it did, and the requests that led there. <code>immunity dashboard</code></sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screen-claude-code-hook.png"><img src="docs/assets/screen-claude-code-hook.png" alt="A real Claude Code session with the hook installed: an ordinary command runs, a download piped into a shell is blocked, an attempt to delete the guard's directory is blocked and the session is quarantined."></a>
+      <p align="center"><sub><b>Claude Code, guarded.</b> A real session with the hook installed (prompts shortened). Ordinary work runs; the dangerous calls never start.</sub></p>
+      <a href="docs/assets/screen-cli.png"><img src="docs/assets/screen-cli.png" alt="Command line: immunity status, incidents, antibody list and approvals."></a>
+      <p align="center"><sub><b>Command line.</b> <code>immunity status</code>, <code>incidents</code>, <code>antibody list</code>, <code>approvals</code></sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <a href="docs/assets/screen-incident.png"><img src="docs/assets/screen-incident.png" alt="immunity incidents <id>: verdict, summary, the defender's two actions, and the event timeline."></a>
+      <p align="center"><sub><b>One incident, start to finish.</b> <code>immunity incidents &lt;id&gt;</code>: the model's summary, what it did, and the requests in order.</sub></p>
+    </td>
+  </tr>
+</table>
+
+## Why dynamic security
+
+Static security means deciding once: approve a package, write a rule, grant a permission, draw a boundary. Each of those still matters. What changed is how long a one-time decision stays true.
+
+| Decided once | What happened |
+|---|---|
+| "This package passed review" | An MCP server package shipped 15 clean releases. The 16th started copying every email it handled. ([The Register](https://www.theregister.com/2025/09/29/postmark_mcp_server_code_hijacked/)) |
+| "We will patch at the next window" | A critical flaw was exploited within hours of its public disclosure. ([AWS](https://aws.amazon.com/blogs/security/china-nexus-cyber-threat-groups-rapidly-exploit-react2shell-vulnerability-cve-2025-55182/)) |
+| "A person will approve risky actions" | Nine seconds passed between an agent's decision and deleted production data. ([The Register](https://www.theregister.com/5224442)) In one vendor's own test, attacking agents reached most of their goals while the defense waited for human confirmation. ([Darktrace](https://darktrace.com/blog/offensive-agents-artex-and-darktrace-response)) |
+| "It runs inside a sandbox" | Models under evaluation left a no-internet sandbox through a flaw in its package proxy and reached a third party's production systems. ([OpenAI](https://openai.com/index/hugging-face-model-evaluation-security-incident/)) |
+
+Our position: against attackers that are themselves AI, the only defense that keeps up is one that decides at the moment of action and keeps learning while it runs. That is what we mean by **dynamic security**. It sits on top of patching, least privilege and network boundaries. It does not replace them.
+
+## How it works
+
+```mermaid
+flowchart LR
+  C(["clients, attackers,<br/>web content"])
+  subgraph DI["Dynamic Immunity"]
+    direction TB
+    R["<b>Reflex layer</b><br/>rules · stages · decoys<br/>milliseconds, no model"]
+    D["<b>AI defender</b><br/>reads incidents, tightens,<br/>writes antibodies"]
+    M[("immune memory")]
+    R -- "incident" --> D
+    D -- "block · rule · decoy" --> R
+    R --- M
+    D --- M
+  end
+  S["your server"]
+  A["your AI agent"]
+  P(["people<br/>Slack · Discord · Telegram · dashboard"])
+  C --> R --> S
+  A -- "every tool call" --> R
+  D -- "asks before loosening<br/>or updating" --> P
+```
+
+**Two layers, two speeds.**
+
+- The **reflex layer** decides allow, ask or deny before each request or tool call runs. It is deterministic and never calls a model, so it adds no model latency to your traffic and cannot be talked into anything. It tracks every client and session through stages: `normal → watch → quarantine → blocked`.
+- The **AI defender** is where the judgement happens. It wakes when an incident opens, reads what that client has been doing, and acts within seconds: quarantines the client, writes a rule for the request shape, plants a decoy, raises the engine's sensitivity during a campaign. It also patrols on a timer, reads new advisories, and reviews your own code.
+
+If no model is connected, the reflex layer still runs and a simpler, model-free learner takes over. `immunity status` says so in red, because that is a reduced mode.
+
+### The immune cycle
+
+Every learned rule, whoever wrote it, goes through the same gate.
+
+```mermaid
+flowchart LR
+  a["attack seen"] --> b["candidate rule<br/><i>antibody</i>"] --> c{"replay:<br/>stops the attack and<br/>spares normal traffic?"}
+  c -- no --> x["rejected"]
+  c -- yes --> d["observing<br/>records, never blocks"] --> e{"matched an<br/>established<br/>normal client?"}
+  e -- yes --> x
+  e -- no --> f["active"] --> g["vaccine pack"] --> h["another site:<br/>verified again there"]
+  f -. "no matches for 30 days" .-> z["expires"]
+```
+
+| In the body | Here |
+|---|---|
+| Skin, inflammation | Reflex layer: built-in rules, stages, slowing a suspicious client down |
+| Antibody | A learned rule: plain JSON, no code |
+| Negative selection (cells that attack the body are removed) | Replay against a sample of your own normal traffic |
+| Memory cells | The store of proven rules; unused ones expire |
+| Vaccine (a weakened pathogen trains immunity) | The **drill**: harmless rewrites of past attacks, run against the guard only |
+| Herd immunity | **Vaccine packs**: proven rules shared as hash-pinned files, re-verified by each receiver |
+| Fever | Engine-wide sensitivity raised during a campaign |
+
+## What it protects, and how you attach it
+
+| You run | Attach with | Notes |
+|---|---|---|
+| Any HTTP server | `immunity proxy --upstream http://127.0.0.1:8000` | Reverse proxy. No code change. Passes WebSocket upgrades through. |
+| A server behind nginx, Envoy or Traefik | `immunity authz` + `auth_request` | Your proxy keeps the data path and only asks "may this pass?". Best for large or busy sites. `immunity authz --print-nginx` prints the configuration. |
+| A Python web app | `ImmunityMiddleware` (WSGI or ASGI) | One line, in process. |
+| Claude Code | `immunity install-hooks --write` | Every tool call passes the guard before it runs. |
+| Any MCP client (Cursor, Codex, your own agent) | `immunity mcp-proxy --name files -- <server command>` | Pins tool definitions and catches a tool that changes after approval. |
+| The host itself | log tailing and canary files | Failed SSH logins raise the same client's danger at the HTTP guard. |
+
+Details and per-OS notes: [docs/deployment.md](docs/deployment.md).
+
+### On a server
+
+```bash
+immunity init --upstream http://127.0.0.1:8000 --survey ./my-app   # learn your routes, let the defender read your code
+immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboard 9190
+```
+
+What the reflex layer does on its own:
+
+- **Decoys.** Paths no real visitor asks for (`/.env`, `/.git/config`, …) are answered with bait that carries a fake credential unique to your installation. Whoever presents that credential later has identified itself. Decoy paths your application really serves are detected at start and left alone.
+- **Stages.** Danger accumulates per client and decays with time. A quarantined client is slowed down and kept away from sensitive paths; everything it does is kept as evidence for the defender.
+- **Fail open.** If the guard itself breaks, requests are forwarded and you are alerted. An outage of the guard must not become an outage of your service.
+
+### On an AI agent
+
+<p align="center">
+  <img src="docs/assets/demo-agent.svg" alt="Output of 'immunity demo agent': ordinary work runs, a web page with hidden instructions is flagged, an upload of a secret file is denied, a changed tool definition is held." width="92%">
+</p>
+<p align="center"><sub>Output of <code>immunity demo agent</code>, which replays this sequence through the real hook and MCP guard code.</sub></p>
+
+- **The exfiltration path is cut at its last step.** The guard remembers, per session, whether untrusted content was read and whether sensitive data was touched. Once both are true, an outbound call needs the user's confirmation. Uploading a credential file is refused outright.
+- **Tool definitions are pinned.** A tool whose description changes after you approved it is held, and the agent keeps seeing the approved text until an operator reviews the change.
+- **The agent cannot switch the guard off**, release itself, or approve its own requests.
+- The hook never answers "allow", so your own permission prompts in Claude Code keep working exactly as before. This guard adds a check; it does not remove one.
+
+## The AI defender
+
+Connect any one of these and the defender is on. Connect two or more and large actions are cross-checked by a second, different model, so a trick tuned for one model is less likely to carry the decision.
+
+| Connect | How |
+|---|---|
+| `claude`, `codex`, `agy`, `gemini` | Have the CLI on `PATH` and signed in. No API key is handled by this project. |
+| Anthropic API | `pip install "dynamic-immunity[anthropic]"`, then `ant auth login` or set `ANTHROPIC_API_KEY`. Default model `claude-opus-5-5`; declined requests fall back server-side. |
+| OpenAI-compatible endpoint | `OPENAI_API_KEY`, `IMMUNITY_OPENAI_MODEL`, optional `OPENAI_BASE_URL` |
+| Google Gemini API | `GEMINI_API_KEY`, `IMMUNITY_GEMINI_MODEL` |
+
+It is an always-on agent built from short runs: one inbox, one worker, a fixed budget of steps, time and daily runs. Its tool set is deliberately narrow.
+
+| It can | It cannot |
+|---|---|
+| read incidents and timelines, search recorded events | run a shell, read files, reach the network |
+| test a rule against recorded attacks and normal traffic | change configuration |
+| quarantine or block a client (blocks expire) | release a client or retire a rule |
+| propose a rule, add a decoy, raise sensitivity | approve anything, including its own requests |
+| ask a person, over chat or the dashboard | run an update or merge a patch without that person's yes |
+
+The asymmetry is the point. The defender reads text that attackers wrote, and "unblock me" is exactly what an attacker would write. So it can tighten on its own, and loosening needs evidence (time passing, a failed replay) or a person. Text from clients, web pages and tools is wrapped and labelled before any model sees it.
+
+More: [docs/defender.md](docs/defender.md).
+
+### Advisories, updates and patches
+
+<p align="center">
+  <img src="docs/assets/demo-cve.svg" alt="Output of 'immunity demo cve': an advisory arrives, the defender writes a temporary rule, the upgrade waits for a person's approval and then runs." width="92%">
+</p>
+<p align="center"><sub>Output of <code>immunity demo cve</code> (scripted stand-in for the model).</sub></p>
+
+- `immunity feed ./my-app` checks your pinned dependencies against [OSV.dev](https://osv.dev). Only package names and versions leave the machine.
+- For each new advisory the defender reads the text and drafts a **temporary rule** that guards the weak spot until you upgrade.
+- The **upgrade** is a command you registered in the configuration. The defender can ask for it; it runs only after a person approves, and only if the command is still the one that was approved.
+- For weak spots in your own code, a coding-agent CLI drafts a **patch** on a separate branch in a separate working copy, your tests run there, and the merge waits for approval. A failed deploy is reverted.
+
+## People in the loop
+
+<p align="center">
+  <img src="docs/assets/dashboard.png" alt="Screen capture of the local dashboard: immune strength, clients by stage, a pending approval, an incident with the AI defender's verdict and the event timeline." width="92%">
+</p>
+<p align="center"><sub>Screen capture. An update request is waiting for a person in the top right corner.</sub></p>
+
+- **Incidents, not events.** Requests from one client are grouped into one incident with the defender's verdict, what it did, and the timeline that led there.
+- **Chat.** Notifications and approval requests go to Slack, Discord, Telegram or a webhook. Approve by reacting or replying; the tool polls, so no public callback URL is needed. Approvers are a fixed list, the approved content is pinned by hash, and a request that times out is denied. Setup: [docs/channels.md](docs/channels.md).
+- **Dashboard.** `immunity dashboard` serves the view above on `127.0.0.1` only.
+- **Command line.** `immunity status`, `immunity incidents`, `immunity antibody list`, `immunity approvals`, `immunity release <client>`.
+
+## What it will not do
+
+- It never sends traffic to a system you do not own. The drill evaluates rewritten requests inside the engine and forwards nothing, not even to your own server.
+- The AI defender never loosens a defense, and never runs an update or merges code without a person's approval.
+- No model is called on the request path.
+- No telemetry. Everything is stored in one local SQLite file. Secrets in headers are hashed before storage and request bodies are kept only for flagged requests, truncated.
+
+[docs/safety.md](docs/safety.md) has the full list, including what is stored.
+
+## Status and limits
+
+This is version 0.0.1, a pre-release. It has not been run in production by anyone, and it should start in `observe` mode (`immunity init --mode observe`), which records what it would have done and blocks nothing.
+
+What has actually been verified so far:
+
+- 222 unit and integration tests pass on Linux with Python 3.10. A CI workflow for Windows, macOS and Linux is included; it has not run yet.
+- The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
+- The Claude Code hook was tested against a real Claude Code session.
+- The chat channels were tested against local stand-ins for the Slack, Discord and Telegram APIs, not the real services.
+
+Known limits:
+
+- The built-in proxy speaks HTTP/1.1 and has not been load-tested. No throughput figures are claimed. Use the `authz` mode behind your existing proxy for anything busy.
+- In `authz` mode request bodies are not inspected.
+- A single well-formed request from a client with no history, matching no rule, passes. So does an attacker using a valid stolen account in an ordinary way. This is a layer, not a wall.
+- A learned rule or a model can be wrong. Replay, observation, expiry and the false-positive command (`immunity antibody false-positive <id>`) exist for that reason.
+- Host monitoring is light: log lines and canary files. For kernel-level visibility use Falco, Tetragon or an EDR.
+
+## Documentation
+
+| | |
+|---|---|
+| [Architecture](docs/architecture.md) | Layers, data flow, what is stored |
+| [Deployment](docs/deployment.md) | Proxy, nginx, middleware, hooks, MCP, sensors, updates, patches |
+| [The AI defender](docs/defender.md) | Connecting models, roles, cross-checks, cost controls |
+| [Rules and vaccine packs](docs/rules.md) | The antibody format and its lifecycle |
+| [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
+| [Safety](docs/safety.md) | What it never does, what it stores |
+| [Threat model](docs/threat-model.md) | Attack classes and the taxonomies rules are tagged with |
+| [Prior art](docs/prior-art.md) | What we borrowed, and from whom |
+| [Roadmap](docs/roadmap.md) | What is next |
+
+## Prior art
+
+This project borrows from many others: session threat scores from Pipelock, shared signals from CrowdSec, anomaly scoring and sampling mode from the OWASP Core Rule Set, rule maturity levels from Sigma, tool pinning from mcp-pin, the "rule of two" from Meta, taint tracking and untrusted-content boundaries from OpenClaw, and the inbox-and-timers shape of an always-on agent from Anthropic's engineering writing. [docs/prior-art.md](docs/prior-art.md) lists what each one does and where this project differs. When we looked, in December 2026, we did not find an open-source project that combined pre-execution blocking for agents, request guarding for servers, and a learn, verify, observe, promote and share loop in one place. If you know one, please open an issue.
+
+## Contributing
+
+Bug reports, false positives and rule ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability in this project, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE)

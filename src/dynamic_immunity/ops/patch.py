@@ -1,0 +1,161 @@
+"""Code fixes: the AI drafts a patch, a person approves it, then it is merged.
+
+    draft    a coding-agent CLI edits a separate git worktree on its own branch,
+             the project's tests run there, and an approval request goes out with
+             the summary, the diff statistics and the test result
+    apply    after approval: merge the branch, run the registered deploy command,
+             and undo the merge if that command fails
+
+The live checkout is never edited by a model. Until the patch is merged, the
+temporary rule from the survey or the advisory keeps guarding the weak spot.
+
+Configuration (all optional):
+
+    "patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "app"],
+              "timeout": 1800}
+"""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .. import notify
+from ..defender import prompts
+from ..defender.providers import ProviderError, Roster
+from ..engine import Engine
+
+AUTHOR = ["-c", "user.name=Dynamic Immunity", "-c", "user.email=dynamic-immunity@users.noreply.github.com"]
+
+
+def _git(repo: Path, *args: str, timeout: float = 120) -> tuple[int, str]:
+    try:
+        done = subprocess.run(["git", *args], cwd=str(repo), capture_output=True, text=True, errors="replace",
+                              timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, str(exc)
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
+def _run(argv: list[str], cwd: Path, timeout: float) -> tuple[int, str]:
+    try:
+        done = subprocess.run([str(a) for a in argv], cwd=str(cwd), capture_output=True, text=True,
+                              errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, "timed out"
+    except OSError as exc:
+        return 127, str(exc)
+    return done.returncode, (done.stdout + done.stderr)[-1500:]
+
+
+def listing(engine: Engine) -> list[dict[str, Any]]:
+    patches = engine.store.get("patches", {})
+    return [{k: v for k, v in p.items() if k != "worktree"} for p in patches.values()]
+
+
+def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path, weakness: int = 0) -> dict[str, Any]:
+    """Have a coding agent fix one weak spot from the last survey, on a branch of its own."""
+    repo = Path(repo).resolve()
+    profile = engine.store.get("self_profile") or {}
+    spots = profile.get("weaknesses") or []
+    if not spots or weakness >= len(spots):
+        return {"ok": False, "error": "no such weak spot; run 'immunity survey <path>' first"}
+    spot = spots[weakness]
+    code, top = _git(repo, "rev-parse", "--show-toplevel")
+    if code != 0:
+        return {"ok": False, "error": f"{repo} is not a git repository"}
+    repo = Path(top)
+    patcher = roster.patcher()
+    if patcher is None:
+        return {"ok": False, "error": "drafting a patch needs a coding-agent CLI (claude or codex) to be connected"}
+
+    patch_id = "fix-" + uuid.uuid4().hex[:8]
+    branch = f"immunity/{patch_id}"
+    worktree = Path(tempfile.mkdtemp(prefix="immunity-patch-")) / "tree"
+    _, base = _git(repo, "rev-parse", "HEAD")
+    code, out = _git(repo, "worktree", "add", "-b", branch, str(worktree), "HEAD")
+    if code != 0:
+        return {"ok": False, "error": f"could not create a working copy: {out[-200:]}"}
+
+    task = (f"Weak spot to fix:\n  title: {spot.get('title')}\n  file: {spot.get('file')} (around line "
+            f"{spot.get('line')})\n  category: {spot.get('cwe')}\n  what could go wrong: {spot.get('why')}\n"
+            f"  suggested fix: {spot.get('fix')}\n")
+    settings = engine.config.get("patch") or {}
+    try:
+        summary = patcher.patch(prompts.PATCH_SYSTEM, task, worktree, timeout=int(settings.get("timeout", 1800)))
+    except ProviderError as exc:
+        _git(repo, "worktree", "remove", "--force", str(worktree))
+        _git(repo, "branch", "-D", branch)
+        return {"ok": False, "error": f"{patcher.name} could not draft the patch: {exc}"}
+
+    _git(worktree, "add", "-A")
+    code, _ = _git(worktree, *AUTHOR, "commit", "-m",
+                   f"Fix: {str(spot.get('title', 'security weakness'))[:60]}\n\nDrafted by Dynamic Immunity "
+                   f"({patcher.name}); merge only after review.")
+    if code != 0:
+        _git(repo, "worktree", "remove", "--force", str(worktree))
+        _git(repo, "branch", "-D", branch)
+        return {"ok": False, "error": f"{patcher.name} made no changes", "summary": summary[:600]}
+    _, commit = _git(worktree, "rev-parse", "HEAD")
+    _, stat = _git(repo, "diff", "--stat", f"{base}..{commit}")
+
+    tests = "not configured"
+    if settings.get("test_command"):
+        test_code, test_tail = _run(settings["test_command"], worktree, float(settings.get("timeout", 1800)))
+        tests = "passed" if test_code == 0 else f"FAILED (exit {test_code}): {test_tail[-300:]}"
+
+    record = {"id": patch_id, "repo": str(repo), "branch": branch, "worktree": str(worktree), "base": base,
+              "commit": commit, "weakness": str(spot.get("title", ""))[:200], "by": patcher.name,
+              "tests": tests, "stat": stat[-800:], "state": "waiting for approval", "created": time.time()}
+    patches = engine.store.get("patches", {})
+    patches[patch_id] = record
+    engine.store.put("patches", patches)
+    approval = None
+    if outbox is not None:
+        body = (f"Branch {branch} in {repo.name}\nTests: {tests.split(':')[0]}\nChanged files:\n{stat[-600:]}\n"
+                f"Review with: git diff {base[:10]}..{commit[:10]}")
+        approval = outbox.request_approval("patch", f"Merge the drafted fix for: {record['weakness'][:80]}", body,
+                                           {"action": "patch", "patch": patch_id, "commit": commit},
+                                           untrusted=summary[:1200])
+        record["approval"] = approval
+        engine.store.put("patches", patches)
+    return {"ok": True, "patch": patch_id, "branch": branch, "commit": commit, "tests": tests, "stat": stat,
+            "approval": approval, "summary": summary[:1200]}
+
+
+def apply(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
+    """Merge an approved patch. Called only from the approval path."""
+    patches = engine.store.get("patches", {})
+    record = patches.get(str(payload.get("patch", "")))
+    if not record:
+        return {"done": False, "error": "no such patch"}
+    repo = Path(record["repo"])
+    _, head = _git(repo, "rev-parse", record["branch"])
+    if head != payload.get("commit") or head != record["commit"]:
+        return {"done": False, "error": "the branch changed after it was approved; review and approve again"}
+    code, dirty = _git(repo, "status", "--porcelain", "--untracked-files=no")
+    if code != 0 or dirty:
+        return {"done": False, "error": "the checkout has uncommitted changes; commit or stash them, then approve again"}
+    code, out = _git(repo, *AUTHOR, "merge", "--no-ff", "-m", f"Merge {record['branch']} (approved security fix)",
+                     record["branch"])
+    if code != 0:
+        _git(repo, "merge", "--abort")
+        return {"done": False, "error": f"merge failed and was aborted: {out[-300:]}"}
+    result: dict[str, Any] = {"done": True, "patch": record["id"], "merged": record["branch"]}
+    settings = engine.config.get("patch") or {}
+    if settings.get("deploy_command"):
+        deploy_code, tail = _run(settings["deploy_command"], repo, float(settings.get("timeout", 1800)))
+        result["deploy"] = "ok" if deploy_code == 0 else f"failed (exit {deploy_code})"
+        if deploy_code != 0:
+            _git(repo, *AUTHOR, "revert", "-m", "1", "--no-edit", "HEAD")
+            _run(settings["deploy_command"], repo, float(settings.get("timeout", 1800)))
+            result.update(done=False, reverted=True, output_tail=tail[-400:])
+    record["state"] = "merged" if result["done"] else "reverted after failed deploy"
+    engine.store.put("patches", patches)
+    _git(repo, "worktree", "remove", "--force", record["worktree"])
+    notify.emit(engine.home, "patch", {"id": record["id"], "state": record["state"]})
+    return result

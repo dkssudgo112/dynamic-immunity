@@ -1,0 +1,91 @@
+# The AI defender
+
+The defender is the part of Dynamic Immunity that judges. The rule engine decides each request in milliseconds; the defender reads what a client or session has been doing and changes what the engine will do next.
+
+## Connecting a model
+
+One connected provider is enough. `immunity status` and `immunity defender status` show what is connected and why anything is not.
+
+| Provider | What it needs | Used as |
+|---|---|---|
+| `claude` | Claude Code CLI on `PATH`, signed in | judge, code reader, patch author |
+| `codex` | Codex CLI on `PATH`, signed in | judge, code reader, patch author |
+| `agy` | Antigravity CLI on `PATH`, signed in | judge, code reader |
+| `gemini` | Gemini CLI on `PATH`, signed in | judge, code reader |
+| `anthropic` | `pip install "dynamic-immunity[anthropic]"`; `ant auth login` or `ANTHROPIC_API_KEY` | judge |
+| `openai` | `OPENAI_API_KEY`, `IMMUNITY_OPENAI_MODEL`; `OPENAI_BASE_URL` for a compatible gateway | judge |
+| `google` | `GEMINI_API_KEY`, `IMMUNITY_GEMINI_MODEL` | judge |
+
+By default every available provider is used, in the order above. To choose:
+
+```json
+"defender": {
+  "providers": ["claude", "anthropic"],
+  "models": {"anthropic": "claude-opus-5-5"},
+  "roles": {"investigate": ["claude"], "review": ["anthropic"]}
+}
+```
+
+Roles are `triage` (patrol), `investigate` (incidents, advisories), `review` (second opinions), `survey` (reading your code) and `patch` (drafting fixes). A role falls back to the other connected providers when its preferred one fails.
+
+A CLI being on `PATH` does not prove it is signed in or reachable. A provider that fails is rested for ten minutes and the next one is used.
+
+### How the CLIs are started
+
+The prompt contains text attackers wrote, so each CLI is started with as little power as it allows:
+
+- `claude -p` with no tools at all, no setting sources and no MCP servers. It does not inherit your personal instructions, hooks or plugins.
+- `codex exec` in a read-only sandbox, in an empty temporary directory.
+- `gemini -p` and `agy -p` in plan (read-only) mode, in an empty temporary directory.
+
+For a code survey the working directory is your project and the tools are read-only. For a patch the working directory is a throwaway git worktree.
+
+### The Anthropic API provider
+
+Uses the official SDK, which is an optional dependency. The default model is `claude-opus-5-5`. Requests are sent with server-side fallbacks enabled, so a request the model declines for policy reasons is retried on a fallback model inside the same call. A refusal by the whole chain is treated as a failed provider and the next one is tried.
+
+## What it does
+
+| Trigger | Run | Result |
+|---|---|---|
+| An incident opens, or grows by ten events | investigate | verdict, summary, actions |
+| Patrol timer (15 min) | deterministic check first; a model is called only if something changed | names up to three clients for investigation |
+| A new advisory | read it against your system profile | temporary rules, upgrade note |
+| `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
+| Cycle timer (1 min), two providers connected | review each rule before promotion | promote or hold |
+| A person answers an approval request | carry it out | release, registered update, patch merge |
+
+## Its tools
+
+- Read: `get_incident`, `get_timeline`, `search_events`, `list_antibodies`, `get_profile`
+- Test: `replay_rule`
+- Tighten: `escalate`, `propose_antibody`, `add_decoy`, `raise_fever`
+- People: `notify_operator`, `request_approval`
+- End: `finish`
+
+There is no tool that releases a client, retires a rule, changes configuration, runs a command or reads a file. Those are operator commands.
+
+## Why it can only tighten
+
+The defender reads request paths, bodies, user agents, web pages and tool results. All of that is written by whoever is attacking. If the defender could loosen defenses, the shortest attack would be a request that says so.
+
+So:
+
+- loosening is not in its tool set at all;
+- client-written text is wrapped in markers with a random id, stripped of look-alike markers and invisible characters, and described to the model as evidence;
+- every action it takes is validated by ordinary code: principals must look like principals, rules are linted and replayed, decoys are refused on paths normal traffic uses, blocks have a maximum length;
+- a model's reply that is not a single JSON tool call is not acted on.
+
+A defender that is fooled can therefore block something it should not have. Blocks expire, learned rules must survive observation, and `immunity release` and `immunity antibody false-positive` undo the rest.
+
+## Cost and pace
+
+- The engine never waits for a model.
+- A quiet patrol makes no model call.
+- An incident is looked at once when it opens and again only after it grows.
+- `defender.daily_runs` caps model-backed runs per day (default 400). Past the cap, incidents are handled by model-free synthesis and marked unreviewed.
+- With the `claude` CLI, each step is a separate short invocation with no inherited context. In development one incident took about five steps and 25 to 40 seconds.
+
+## Without a model
+
+Everything in the reflex layer works. Hostile events are still recorded and grouped, and model-free synthesis proposes substring rules from tokens that recur in hostile events and never in normal ones. Nobody judges incidents, writes advisory rules or reviews your code. `immunity status` shows this state as "AI defender: off".

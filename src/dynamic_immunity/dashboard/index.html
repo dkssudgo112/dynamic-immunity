@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Immunity</title>
+<style>
+  :root {
+    --bg: #0c1116; --panel: #141b22; --panel-2: #1a232c; --line: #26323d; --text: #e6edf3; --muted: #8b98a5;
+    --green: #3fb950; --amber: #d29922; --violet: #a371f7; --red: #f85149; --cyan: #39c5cf;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+          border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .on .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,.18); }
+  .off { border-color: rgba(248,81,73,.5); color: #ffb3ad; } .off .dot { background: var(--red); }
+  .fever { border-color: rgba(210,153,34,.6); color: #f0c674; }
+  main { padding: 20px 24px 40px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .card h2 { margin: 0 0 12px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
+  .span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+  @media (max-width: 1100px) { .span-3, .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; } }
+  .score { display: flex; align-items: center; gap: 16px; }
+  .ring { width: 84px; height: 84px; flex: none; }
+  .ring text { font: 600 22px system-ui; fill: var(--text); }
+  .bars { flex: 1; display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 78px 1fr 34px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+  .bar i { display: block; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+  .bar i b { display: block; height: 100%; background: var(--cyan); border-radius: 3px; }
+  .stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stage { background: var(--panel-2); border-radius: 8px; padding: 10px 12px; }
+  .stage b { display: block; font-size: 24px; font-weight: 650; }
+  .stage span { font-size: 12px; color: var(--muted); }
+  .normal b { color: var(--green); } .watch b { color: var(--amber); } .quarantine b { color: var(--violet); } .blocked b { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; padding: 0 8px 8px; }
+  td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: var(--panel-2); } tr.selected td { background: var(--panel-2); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid transparent; }
+  .t-normal, .t-allow, .t-active, .t-benign { color: var(--green); border-color: rgba(63,185,80,.35); }
+  .t-watch, .t-ask, .t-observing, .t-suspicious { color: var(--amber); border-color: rgba(210,153,34,.4); }
+  .t-quarantine, .t-decoy, .t-candidate { color: var(--violet); border-color: rgba(163,113,247,.4); }
+  .t-blocked, .t-deny, .t-attack { color: var(--red); border-color: rgba(248,81,73,.4); }
+  .t-rejected, .t-retired, .t-unreviewed, .t-none { color: var(--muted); border-color: var(--line); }
+  .muted { color: var(--muted); } .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0; width: 100%; }
+  .verdict { background: var(--panel-2); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .verdict p { margin: 6px 0 0; }
+  .timeline { max-height: 380px; overflow: auto; border-top: 1px solid var(--line); }
+  .event { display: grid; grid-template-columns: 64px 62px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .event .what { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .event .why { grid-column: 3; font-size: 11px; color: var(--muted); }
+  .actions li { margin: 2px 0; }
+  button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
+  button.ok { border-color: rgba(63,185,80,.5); color: var(--green); } button.no { border-color: rgba(248,81,73,.5); color: var(--red); }
+  button:hover { filter: brightness(1.2); }
+  .empty { color: var(--muted); padding: 16px 0; text-align: center; }
+  .alerts div { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dynamic Immunity</h1>
+  <span class="meta" id="version"></span>
+  <span class="spacer"></span>
+  <span class="pill" id="mode"></span>
+  <span class="pill fever" id="fever" hidden>fever: sensitivity raised</span>
+  <span class="pill" id="defender"><span class="dot"></span><span id="defender-text">AI defender</span></span>
+</header>
+<main>
+  <section class="card span-4">
+    <h2>Immune strength</h2>
+    <div class="score">
+      <svg class="ring" viewBox="0 0 84 84" aria-hidden="true">
+        <circle cx="42" cy="42" r="36" fill="none" stroke="#1a232c" stroke-width="8"/>
+        <circle id="ring" cx="42" cy="42" r="36" fill="none" stroke="#39c5cf" stroke-width="8" stroke-linecap="round"
+                stroke-dasharray="226" stroke-dashoffset="226" transform="rotate(-90 42 42)"/>
+        <text id="score" x="42" y="50" text-anchor="middle">–</text>
+      </svg>
+      <div class="bars" id="bars"></div>
+    </div>
+  </section>
+  <section class="card span-4">
+    <h2>Clients and sessions</h2>
+    <div class="stages" id="stages"></div>
+    <p class="muted" id="counts" style="margin:12px 0 0"></p>
+  </section>
+  <section class="card span-4">
+    <h2>Waiting for a person</h2>
+    <div id="approvals"></div>
+  </section>
+
+  <section class="card span-5">
+    <h2>Incidents</h2>
+    <table><thead><tr><th>Client</th><th>Stage</th><th>Events</th><th>Verdict</th><th>Seen</th></tr></thead>
+      <tbody id="incidents"></tbody></table>
+    <div class="empty" id="no-incidents" hidden>No incidents. Nothing has needed a second look.</div>
+  </section>
+  <section class="card span-7">
+    <h2 id="detail-title">Incident</h2>
+    <div id="detail"><div class="empty">Select an incident to see what happened and what was done about it.</div></div>
+  </section>
+
+  <section class="card span-8">
+    <h2>Antibodies (learned rules)</h2>
+    <table><thead><tr><th>State</th><th>Rule</th><th>Origin</th><th>Hostile</th><th>Normal</th><th>Age</th></tr></thead>
+      <tbody id="antibodies"></tbody></table>
+    <div class="empty" id="no-antibodies" hidden>No learned rules yet. They appear after the first attack is studied.</div>
+  </section>
+  <section class="card span-4">
+    <h2>Recent activity</h2>
+    <div class="alerts" id="alerts"></div>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+let selected = null;
+const $ = id => document.getElementById(id);
+// Every value from the server may contain text an attacker wrote, so nothing is ever inserted as HTML.
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+function tag(value) { return el("span", "tag t-" + (value || "none"), value || "–"); }
+function ago(ts, now) { const s = Math.max(0, Math.round(now - ts)); if (s >= 86400) return Math.floor(s / 86400) + "d"; if (s >= 3600) return Math.floor(s / 3600) + "h"; if (s >= 60) return Math.floor(s / 60) + "m"; return s + "s"; }
+async function get(path) { const r = await fetch(path, { cache: "no-store" }); return r.json(); }
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+async function decide(id, decision) {
+  await fetch("/api/approvals/decide", { method: "POST", headers: { "Content-Type": "application/json", "X-Immunity-Token": TOKEN }, body: JSON.stringify({ id, decision }) });
+  refresh();
+}
+
+function renderOverview(o) {
+  $("version").textContent = "v" + o.version;
+  $("mode").textContent = "mode: " + o.engine.mode;
+  $("fever").hidden = !o.engine.fever;
+  const on = o.defender.connected > 0, names = o.defender.models.filter(m => m.state === "connected").map(m => m.name);
+  $("defender").className = "pill " + (on ? "on" : "off");
+  $("defender-text").textContent = on ? "AI defender on · " + names.join(", ") + " · " + o.defender.runs_today + (o.defender.runs_today === 1 ? " run today" : " runs today") : "AI defender off · built-in rules only";
+  $("score").textContent = Math.round(o.isi.score);
+  $("ring").style.strokeDashoffset = 226 - 226 * o.isi.score / 100;
+  const bars = $("bars"); clear(bars);
+  for (const [name, value] of Object.entries(o.isi.parts)) {
+    const row = el("div", "bar"); row.append(el("span", "", name));
+    const track = el("i"); const fill = el("b"); fill.style.width = value + "%"; track.append(fill); row.append(track, el("span", "", Math.round(value)));
+    bars.append(row);
+  }
+  const stages = $("stages"); clear(stages);
+  for (const name of ["normal", "watch", "quarantine", "blocked"]) {
+    const box = el("div", "stage " + name); box.append(el("b", "", o.engine.principals[name]), el("span", "", name)); stages.append(box);
+  }
+  const ab = o.engine.antibodies;
+  $("counts").textContent = o.engine.rules + " rules loaded · " + (ab.active || 0) + " learned and active · " + (ab.observing || 0) + " observing · " + o.engine.flagged_events + " hostile events recorded";
+  const alerts = $("alerts"); clear(alerts);
+  for (const a of o.alerts) {
+    const line = el("div"); line.append(el("span", "muted mono", ago(a.ts, o.now) + " "), document.createTextNode(describeAlert(a))); alerts.append(line);
+  }
+  if (!o.alerts.length) alerts.append(el("div", "empty", "Quiet so far."));
+  return o.now;
+}
+function describeAlert(a) {
+  if (a.kind === "stage") return a.principal + " moved to " + a.stage;
+  if (a.kind === "escalate") return a.principal + " set to " + a.stage + " by " + a.by;
+  if (a.kind === "antibody") return "antibody " + a.id + " is " + a.state;
+  if (a.kind === "verdict") return "AI verdict " + a.verdict + " for " + a.principal + " (" + a.actions + " actions)";
+  if (a.kind === "fever") return "fever: engine sensitivity raised";
+  if (a.kind === "release") return a.principal + " released by an operator";
+  return a.kind;
+}
+function renderIncidents(list, now) {
+  const body = $("incidents"); clear(body); $("no-incidents").hidden = list.length > 0;
+  for (const i of list) {
+    const tr = el("tr", "row" + (i.id === selected ? " selected" : ""));
+    const who = el("td", "mono", i.principal); const stage = el("td"); stage.append(tag(i.stage));
+    const verdict = el("td"); verdict.append(tag(i.verdict));
+    tr.append(who, stage, el("td", "", i.events), verdict, el("td", "muted", ago(i.updated, now)));
+    tr.onclick = () => { selected = i.id; refresh(); };
+    body.append(tr);
+  }
+  if (!selected && list.length) { selected = (list.find(i => i.verdict) || list[0]).id; }
+}
+function renderDetail(d) {
+  const box = $("detail"); clear(box);
+  if (!d || d.error) { box.append(el("div", "empty", "Select an incident to see what happened and what was done about it.")); return; }
+  $("detail-title").textContent = "Incident · " + d.principal;
+  const verdict = el("div", "verdict"); const head = el("div");
+  head.append(tag(d.verdict || "unreviewed"), document.createTextNode("  " + d.events.length + " of " + (d.events_total || d.events.length) + " events shown"));
+  verdict.append(head);
+  verdict.append(el("p", "", d.summary || "The AI defender has not looked at this incident yet."));
+  if (d.actions && d.actions.length) {
+    const list = el("ul", "actions");
+    for (const a of d.actions) { const rest = Object.entries(a).filter(([k, v]) => k !== "tool" && v !== null).map(([k, v]) => k + "=" + v).join(", "); list.append(el("li", "", a.tool + (rest ? ": " + rest : ""))); }
+    verdict.append(list);
+  }
+  box.append(verdict);
+  const timeline = el("div", "timeline");
+  for (const e of d.events) {
+    const row = el("div", "event"); const action = el("span"); action.append(tag(e.action));
+    row.append(el("span", "muted mono", "+" + e.t.toFixed(1) + "s"), action, el("span", "what", e.what));
+    if (e.rules && e.rules.length) row.append(el("span", "why", e.rules.join(", ")));
+    timeline.append(row);
+  }
+  box.append(timeline);
+}
+function renderAntibodies(list) {
+  const body = $("antibodies"); clear(body); $("no-antibodies").hidden = list.length > 0;
+  for (const a of list.slice().reverse().slice(0, 30)) {
+    const tr = el("tr"); const state = el("td"); state.append(tag(a.state));
+    const rule = el("td", "clip"); rule.title = a.note; rule.textContent = a.title;
+    tr.append(state, rule, el("td", "muted", a.origin), el("td", "", a.hostile), el("td", "", a.normal), el("td", "muted", a.age));
+    body.append(tr);
+  }
+}
+function renderApprovals(a) {
+  const box = $("approvals"); clear(box);
+  if (!a.pending.length) { box.append(el("div", "empty", "Nothing is waiting. The defender asks here when it wants to loosen something or run an update.")); return; }
+  for (const p of a.pending) {
+    const item = el("div", "verdict"); item.append(el("div", "", p.title), el("p", "muted mono", p.id + " · " + p.kind));
+    const row = el("p"); const yes = el("button", "ok", "Approve"); const no = el("button", "no", "Deny");
+    yes.onclick = () => decide(p.id, "approved"); no.onclick = () => decide(p.id, "denied"); row.append(yes, document.createTextNode(" "), no);
+    item.append(row); box.append(item);
+  }
+}
+async function refresh() {
+  try {
+    const [o, incidents, antibodies, approvals] = await Promise.all([get("/api/overview"), get("/api/incidents"), get("/api/antibodies"), get("/api/approvals")]);
+    const now = renderOverview(o); renderIncidents(incidents, now); renderAntibodies(antibodies); renderApprovals(approvals);
+    if (selected) { const d = await get("/api/incident?id=" + encodeURIComponent(selected)); renderDetail(d); }
+  } catch (e) { /* the next tick retries */ }
+}
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>
