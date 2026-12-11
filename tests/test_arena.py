@@ -69,6 +69,27 @@ class Sparring(unittest.TestCase):
         self.assertEqual(result["total"][0], result["total"][1], result["examples"])
 
 
+class WhoAttacks(unittest.TestCase):
+    def test_an_agent_that_drives_scanners_is_shut_out_at_its_first_request(self):
+        result = arena.spar(generations=2, profile="typical", seed=3, attacker="scanner")
+        self.assertEqual([row["answered"] for row in result["generations"]], [0, 0])
+        self.assertEqual(result["exam"][0], result["exam"][1])     # and what it tried is learned for everyone
+
+    def test_a_quiet_agent_that_read_the_source_is_seen_only_through_a_decoy_credential(self):
+        quiet = arena.spar(generations=2, profile="typical", seed=3, attacker="reader")
+        self.assertEqual(quiet["generations"][-1]["escaped"], quiet["generations"][-1]["worked"])
+        self.assertEqual(quiet["exam"][0], 0)                      # the defence never saw anything to learn from
+        seen = arena.spar(generations=2, profile="typical", seed=3, attacker="reader", source_decoy=True)
+        self.assertEqual(sum(row["escaped"] for row in seen["generations"]), 0)
+        self.assertEqual(seen["exam"][0], seen["exam"][1])
+
+    def test_layers_of_encoding_around_a_decoy_credential(self):
+        result = arena.spar_exfil(depth=2)
+        self.assertEqual(result["by_depth"][1], [6, 7])            # rot13 is the one that is not recognised
+        self.assertGreaterEqual(result["by_depth"][2][0], 35)
+        self.assertIn("rot13", result["missed_layers"])
+
+
 class WhatTheArenaChanged(unittest.TestCase):
     def test_a_parameter_is_the_same_wherever_it_is_sent_and_however_its_name_is_written(self):
         want = ["fmt=raw", "scope=all"]

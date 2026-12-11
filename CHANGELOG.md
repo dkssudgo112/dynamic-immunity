@@ -43,6 +43,8 @@ The arena: a simulated attacker and the defence evolve against each other in mem
 - New request fields `args` (parameters from query, form body and JSON body in one normal form) and `route` (the path without path parameters and trailing slash). The synthesizer writes its rules on them. Views stored by an earlier version are upgraded when read.
 - Matching samples reject a rule only when the clients behind them outnumber the clients caught doing the same thing four to one (`learning.normal_to_hostile_ratio`).
 - The agent gate follows a tool named through a variable on the same command line and reads `${IFS}` as a separator.
+- The arena has three attackers (`--attacker search|scanner|reader`, `--source-decoy`), the last two modelled on what the prompts and limits of PentAGI and Shannon describe, and a third surface (`--surface exfil`) after promptfoo's layering of encodings.
+- A decoy credential is recognised under two layers of encoding (35 of 53 chains, 20 before).
 
 ## 0.0.1 (pre-release)
 

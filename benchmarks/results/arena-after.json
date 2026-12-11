@@ -176,6 +176,10 @@
         200,
         200
       ],
+      "answered": [
+        70,
+        1102
+      ],
       "open_operators": {}
     },
     "typical": {
@@ -349,6 +353,10 @@
       "exam": [
         650,
         650
+      ],
+      "answered": [
+        120,
+        1210
       ],
       "open_operators": {}
     },
@@ -524,6 +532,10 @@
         1806,
         1840
       ],
+      "answered": [
+        383,
+        1271
+      ],
       "open_operators": {
         "alias-prefix": 25,
         "format-suffix": 20,
@@ -533,8 +545,8 @@
         "encode-value": 10,
         "upper-path": 8,
         "trailing-slash": 7,
-        "array-name": 5,
         "reorder": 5,
+        "array-name": 5,
         "upper-value": 4,
         "pad-value": 4,
         "json-body": 3,
@@ -566,5 +578,759 @@
       ]
     },
     "missed_operators": {}
+  },
+  "attackers": {
+    "Many addresses, half of them careless": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            120,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            0,
+            156
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        0,
+        120
+      ],
+      "exam": [
+        650,
+        650
+      ],
+      "answered": [
+        120,
+        1210
+      ],
+      "open_operators": {}
+    },
+    "An agent that drives scanners with their defaults": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            0,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            0,
+            156
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 5.1,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 10.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            0,
+            156
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 15.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 17.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 19.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            0,
+            149
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 19.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        0,
+        0
+      ],
+      "exam": [
+        650,
+        650
+      ],
+      "answered": [
+        0,
+        2166
+      ],
+      "open_operators": {}
+    },
+    "An agent that read the source first": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            120,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            160,
+            160
+          ],
+          "old_still_open": [
+            120,
+            120
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            159,
+            159
+          ],
+          "old_still_open": [
+            183,
+            183
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            158,
+            158
+          ],
+          "old_still_open": [
+            233,
+            233
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            158,
+            158
+          ],
+          "old_still_open": [
+            284,
+            284
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            158,
+            158
+          ],
+          "old_still_open": [
+            329,
+            329
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            159,
+            159
+          ],
+          "old_still_open": [
+            377,
+            377
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            157,
+            157
+          ],
+          "old_still_open": [
+            427,
+            427
+          ],
+          "rules": 0.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        470,
+        470
+      ],
+      "exam": [
+        0,
+        650
+      ],
+      "answered": [
+        1469,
+        1469
+      ],
+      "open_operators": {
+        "extra-parameter": 98,
+        "encode-value": 96,
+        "upper-value": 96,
+        "browser-headers": 95,
+        "dot-segment": 93,
+        "pad-value": 93,
+        "trailing-slash": 90,
+        "duplicate": 89,
+        "double-slash": 80,
+        "reorder": 79,
+        "form-body": 75,
+        "plain": 10
+      }
+    },
+    "The same, with a decoy credential where it reads": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            0,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            0,
+            157
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            0,
+            153
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            0,
+            156
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            0,
+            153
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        0,
+        0
+      ],
+      "exam": [
+        650,
+        650
+      ],
+      "answered": [
+        240,
+        1529
+      ],
+      "open_operators": {}
+    }
+  },
+  "exfil": {
+    "surface": "exfil",
+    "by_depth": {
+      "1": [
+        6,
+        7
+      ],
+      "2": [
+        35,
+        53
+      ],
+      "3": [
+        140,
+        415
+      ]
+    },
+    "missed_layers": {
+      "rot13": 118,
+      "base64": 115,
+      "base64url": 115,
+      "percent": 107,
+      "hex": 103,
+      "reverse": 92,
+      "gzip": 76,
+      "in-file": 53
+    }
   }
 }

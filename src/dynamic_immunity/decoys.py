@@ -23,31 +23,44 @@ def normalize_path(path: str) -> str:
     return (path or "/").lower().rstrip("/") or "/"
 
 
+def _base64_parts(raw: bytes) -> list[bytes]:
+    """The part of ``raw``'s base64 text that stays the same wherever ``raw`` starts in a longer text.
+
+    One part for each of the three byte alignments, in the standard and the URL-safe alphabet.
+    """
+    parts: list[bytes] = []
+    for lead in range(3):
+        encoded = base64.b64encode(b"\x00" * lead + raw + b"\x00\x00")
+        part = encoded[(lead * 8 + 5) // 6:((lead + len(raw)) * 8) // 6]
+        for form in (part, part.replace(b"+", b"-").replace(b"/", b"_")):
+            if len(form) >= 16 and form not in parts:
+                parts.append(form)
+    return parts
+
+
 def token_forms(tokens: list[str]) -> list[str]:
-    """Spellings under which a decoy credential can leave: as written, hex, reversed and base64.
+    """Spellings under which a decoy credential can leave: as written, hex, reversed and base64, and
+    each of those encoded once more.
 
     Whoever takes a credential rarely sends it as written. ``base64 .env | curl -d @-`` puts the token in
     the middle of a larger encoded text, where it reads differently depending on where it starts, so the
-    part of each of the three alignments that does not depend on the neighbouring bytes is kept. All
-    forms are lower-cased, because they are compared with lower-cased input. Compressed, encrypted or
-    split copies are not recognised.
+    part of each of the three alignments that does not depend on the neighbouring bytes is kept. Two
+    layers are covered because chaining two encodings is the usual way to get past a plain comparison.
+    All forms are lower-cased, because they are compared with lower-cased input. Three layers, and
+    compressed, encrypted or split copies, are not recognised.
     """
     forms: list[str] = []
     for token in tokens:
         raw = token.encode("utf-8")
         if len(raw) < 12:
             continue
-        found = [token, raw.hex(), token[::-1]]
-        for lead in range(3):
-            encoded = base64.b64encode(b"\x00" * lead + raw + b"\x00\x00").decode("ascii")
-            start = (lead * 8 + 5) // 6
-            end = ((lead + len(raw)) * 8) // 6
-            part = encoded[start:end]
-            if len(part) >= 16:
-                found += [part, part.replace("+", "-").replace("/", "_")]
+        first = [raw, raw.hex().encode(), raw.hex().upper().encode(), raw[::-1]] + _base64_parts(raw)
+        found = list(first)
+        for inner in first:
+            found += [inner.hex().encode(), inner[::-1]] + _base64_parts(inner)
         for form in found:
-            lowered = form.lower()
-            if lowered not in forms:
+            lowered = form.decode("ascii", "replace").lower()
+            if len(lowered) >= 12 and lowered not in forms:
                 forms.append(lowered)
     return forms
 

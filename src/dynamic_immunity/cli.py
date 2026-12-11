@@ -311,9 +311,12 @@ def cmd_arena(args: argparse.Namespace) -> int:
     from .immune import arena
     if args.surface == "agent":
         result = arena.spar_agent(seed=args.seed)
+    elif args.surface == "exfil":
+        result = arena.spar_exfil()
     else:
         result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed,
-                            notice=args.notice, source=_engine(args))
+                            notice=args.notice, source=_engine(args), attacker=args.attacker,
+                            source_decoy=args.source_decoy)
     if args.json:
         _print(result)
     else:
@@ -540,7 +543,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
-    p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p.add_argument("--surface", choices=("server", "agent", "exfil"), default="server")
+    p.add_argument("--attacker", choices=("search", "scanner", "reader"), default="search",
+                   help="many careless addresses, an agent driving scanners, or one that read the source")
+    p.add_argument("--source-decoy", action="store_true",
+                   help="with --attacker reader: a decoy credential lies where the agent reads")
     p.add_argument("--generations", type=int, default=8, help="simulated days")
     p.add_argument("--profile", choices=("strict", "typical", "lenient"), default="typical",
                    help="how many spellings the model application accepts")

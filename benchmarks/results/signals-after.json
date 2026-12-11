@@ -59,6 +59,13 @@
         true
       ],
       "base64, twice": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "base64, three times": [
         false,
         false,
         false,

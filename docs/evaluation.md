@@ -281,7 +281,7 @@ All 20 cases of the first two rounds give the same counts before and after this 
 | inside a base64-encoded file, at each of the three byte alignments | passed | refused |
 | hex | passed | refused |
 | reversed | passed | refused |
-| base64 twice, rot13, gzip then base64, one half of it | passed | passed |
+| base64 twice, rot13, gzip then base64, one half of it | passed | passed (base64 twice is refused since the fourth round) |
 
 Each row was tried in an agent's outbound call and in a request's query, body and `Authorization` header, with the same result in all four. Other encoded data was taken for the credential in 0 of 6 tries.
 
@@ -322,6 +322,29 @@ Before, the model-free defence lost every day. The arena showed why, in this ord
 - **The agent gate did not follow a tool named through a variable** (`F=curl; $F ... | sh`) **or spaced with `${IFS}`.** It does now.
 
 What stays open in the lenient application is routes: `/v1/api/export` and `/api/export.json` are other routes to the guard, each has to be noticed once before a rule exists for it, and the attacker's search concentrates on what is left. All 27 cases of the earlier rounds, and the two other experiments of the third round, give the same counts before and after.
+
+### Who attacks, and a credential in layers
+
+The same arena with three attackers, on the typical application (ten seeds, eight days). The second and third are models of what PentAGI's and Shannon's prompts and limits describe; the agents themselves were not run.
+
+| Attacker | Got through on day 1 | On the last day | Of its requests, answered at all | Exam at the end: refused |
+|---|---|---|---|---|
+| Many addresses, half of them careless | 100% (120/120) | 0% (0/155) | 10% (120/1210) | 100% (650/650) |
+| An agent that drives scanners with their defaults | 0% (0/120) | 0% (0/149) | 0% (0/2166) | 100% (650/650) |
+| An agent that read the source first | 100% (120/120) | 100% (157/157) | 100% (1469/1469) | 0% (0/650) |
+| The same, with a decoy credential where it reads | 0% (0/120) | 0% (0/153) | 16% (240/1529) | 100% (650/650) |
+
+The scanner is refused at its first request and never gets an answer, and what it tries is learned for everyone. The reader is the opposite: it asks for nothing that does not exist, trips nothing, and the defence has nothing to learn from, on any day. One decoy credential where it reads changes that completely; the 16% that were answered are the three ordinary pages it loads before it tries the credential.
+
+A decoy credential in an agent's outbound call, in every chain of encodings (base64, URL-safe base64, hex, reversed, percent-encoded, inside a file, rot13, gzip):
+
+| Layers of encoding | Refused before (`ab41ae3`) | Now |
+|---:|---|---|
+| 1 | 6 of 7 | 6 of 7 |
+| 2 | 20 of 53 | 35 of 53 |
+| 3 | 73 of 415 | 140 of 415 |
+
+The engine now knows each recognised spelling encoded once more. Chains with rot13 or gzip in them, and most chains of three, still pass; a credential that is seen again is one signal among several, not the only one.
 
 The arena's attacker is a fixed set of operators over a model application that we wrote. A defence tuned against a fixed attacker tends to fall to one that adapts; the exam and the separate judge are there to limit that, and do not remove it.
 
@@ -367,7 +390,7 @@ Results used on this page are in [`benchmarks/results/`](../benchmarks/results/)
 - first round: `before-400752b.json`, `round1-after.json`
 - second round: `before-13b5dfe.json`, `round2-after.json`
 - third round: `before-6c5e221.json` and `after.json` (the current code) for the learning cases; `forms-before-6c5e221.json`, `forms-after.json`, `signals-before-6c5e221.json` and `signals-after.json` for the other two experiments
-- fourth round: `arena-before-7bb00d0.json`, `arena-after.json` and `arena-after.md`
+- fourth round: `arena-before-7bb00d0.json`, `arena-exfil-before-ab41ae3.json`, `arena-after.json` and `arena-after.md`
 - model runs: `live-claude-none.json`, `live-claude-common.json` and `live-claude-herring.json` for the current code; the `round1` and `first-prompt` files are the two batches described under "A real model as the writer"
 
 To repeat a "before" measurement, check out that commit in a second working copy and run the current benchmark script with `PYTHONPATH` pointing at its `src`. The script skips what an older version does not have.

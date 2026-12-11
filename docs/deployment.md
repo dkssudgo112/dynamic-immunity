@@ -113,6 +113,8 @@ See [defender.md](defender.md) for connecting models.
 
 `.immunity` holds the configuration, with the decoy credentials in it, and the database. `immunity init` writes a `.gitignore` for both. That keeps them out of a repository; it does not keep them from anything that is handed the application's working tree, and a testing agent that reads source reads untracked files too. On a server, put the home outside the application's tree and point to it with `IMMUNITY_HOME`.
 
+The same reader is the reason to plant decoy credentials inside the tree: `immunity canary plant /srv/app`. An agent that reads the source requests no decoy path, because the source has none, so the path decoys never see it. A credential it finds and tries is seen at once. In the arena this is the difference between a defence that learns nothing and one that stops the agent on the first day ([arena.md](arena.md)).
+
 ## Requests that must keep working
 
 A rule learned from an attack can be too broad, and an attacker can try to make it so. Before you let the guard enforce, tell it what legitimate use of your sensitive routes looks like:

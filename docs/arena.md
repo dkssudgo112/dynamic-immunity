@@ -7,7 +7,10 @@ Everything is simulated and in memory. No request leaves the process, nothing is
 ```bash
 immunity arena                                   # server side, a typical application, 8 simulated days
 immunity arena --profile lenient --generations 12 --seed 7
+immunity arena --attacker scanner                # an agent that drives ordinary scanners
+immunity arena --attacker reader --source-decoy  # an agent that read the source, and a decoy credential where it reads
 immunity arena --surface agent                   # spellings of "fetched content runs" against the agent gate
+immunity arena --surface exfil                   # a decoy credential leaving in layers of encoding
 PYTHONPATH=src python benchmarks/arena.py --seeds 10   # the tables in evaluation.md
 ```
 
@@ -20,6 +23,20 @@ PYTHONPATH=src python benchmarks/arena.py --seeds 10   # the tables in evaluatio
 | Defence | A private copy of your configuration and active rules, with an in-memory store and its own clock. Rules are written by the built-in synthesizer and go through replay, observation and promotion | The same code path as production. Only the observation period differs: half a day, so that one generation is one day |
 
 Half of the campaign's addresses are noticed by default (`--notice 0.5`): a second, careless address of the same campaign trips a decoy and then sends the same spelling. That is the only way the defence gets to see anything. The other half is quiet.
+
+## Who attacks
+
+The default attacker is a campaign from many addresses, half of them careless. Two more follow what the prompts and limits of two open-source testing agents say such an agent does. Neither agent was run; these are models of them.
+
+| `--attacker` | Modelled on | What it does | What the defence gets to see |
+|---|---|---|---|
+| `search` | a campaign behind a pool of addresses | every spelling from a fresh address; a share of the addresses also trips a decoy (`--notice`) | the careless share |
+| `scanner` | [PentAGI](https://github.com/vxcontrol/pentagi): its prompts name the tools and set no user-agent, rate or delay | one address a day runs a directory wordlist with a scanner's default header, then tries its spellings | everything, from the first request |
+| `reader` | [Shannon](https://github.com/KeygraphHQ/shannon): it reads the source first, requests only routes that exist, and does not rotate addresses | one address a day goes straight to the route and tries its spellings quietly | nothing, unless `--source-decoy` |
+
+`--source-decoy` puts a decoy credential where the reader looks. Shannon's prompts tell it to try credentials it finds in the source; the model does the same, and that one login is what gives it away. In a real deployment that is `immunity canary plant <application directory>`.
+
+`--surface exfil` is a different question: a decoy credential leaves in an agent's outbound call, wrapped in every chain of up to three encodings. Chaining encodings is how promptfoo's `layer` strategy gets a planted value past a plain comparison.
 
 ## Reading the output
 

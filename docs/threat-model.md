@@ -53,6 +53,7 @@ This comes from reading the prompts and code of two open-source agents, [PentAGI
 - An agent that drives ordinary scanners starts them with their defaults: its prompts name the tools and set no user-agent, rate or delay, and say nothing about being refused. From here it looks like a scanner. The built-in rules, decoy paths and the probing reflex apply as they are.
 - An agent that reads the application's source first sends few requests, to real endpoints, from a browser, `curl` and its own scripts in turn, all on one saved login. It does not request a decoy path that the source does not contain, and it stays under a rate limit without trying. What still applies: refusing the request shapes it tries, counting failed logins, and a decoy credential, provided the credential is where the agent reads.
 - Both give up on a path after a bounded number of tries and have no budget for cost, only for time and iterations. A refusal that stays the same answer every time ends a line of attack sooner than an error does.
+- In the arena, a model of the first kind never gets an answer, and a model of the second kind gets through every day until a decoy credential lies where it reads ([arena.md](arena.md)).
 - Decoy credentials are random strings without a common prefix. This source is public; a prefix would tell a careful reader which credentials not to touch.
 
 ## Attacks on the defense's own learning
