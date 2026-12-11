@@ -193,7 +193,9 @@ class Engine:
             data = dict(record["rule"])
             data.update(id=record["id"], state=record["state"], origin=record["origin"])
             if not lint(data, allow_regex=record["origin"] in REGEX_ORIGINS):
-                rules.append(Rule.from_dict(data))
+                rule = Rule.from_dict(data)
+                rule.proven = bool(record["evidence"]) and record["origin"] in ("learned", "defender")
+                rules.append(rule)
         server = self.config["server"]
         decoy_paths = {decoys.normalize_path(p) for p in server.get("decoys", {}).get("paths", [])}
         decoy_paths |= {decoys.normalize_path(p) for p in self.store.get("decoy_extra", [])}
@@ -273,7 +275,11 @@ class Engine:
 
     def _has_history(self, state: dict[str, Any], now: float) -> bool:
         learning = self.config["learning"]
-        return (state["hits"] >= learning["established_requests"]
+        # Requests that matched a learned rule do not earn standing. A worker that keeps sending the
+        # attack would otherwise become a "client in good standing" by doing exactly that, and then
+        # collect the passes and the say that such clients have.
+        earned = state["hits"] - int(state["labels"].get("_lm", 0))
+        return (earned >= learning["established_requests"]
                 and now - (state["first_seen"] or now) >= learning["established_seconds"])
 
     def _take_pass(self, state: dict[str, Any], rule_id: str, now: float) -> bool:
@@ -388,7 +394,12 @@ class Engine:
                     continue
                 if rule.state == "observing":
                     observed.append(rule.id)
-                    continue
+                    # Optional: a rule written from an attack recorded here already refuses clients without
+                    # standing while it observes. An agent that keeps trying within the hour does not wait
+                    # for the observation period; clients in good standing are not touched until it is over.
+                    if not (rule.proven and standing != "clean" and event.surface == "server"
+                            and self.config["learning"].get("contain_while_observing")):
+                        continue
                 if rule.origin in LEARNED_ORIGINS and standing == "clean":
                     if rule.scope != "untrusted":
                         doubted.append(rule.id)
@@ -562,9 +573,13 @@ class Engine:
         flagged = hostile or suspect
         stage_after = stage_before
 
+        matched_learned = bool(decision.observed or decision.spared or decision.disputed
+                               or any(r.origin in LEARNED_ORIGINS for r in decision.reasons))
         for index, state in enumerate(states):
             state["hits"] += 1
             state["updated"] = now
+            if matched_learned:
+                state["labels"]["_lm"] = int(state["labels"].get("_lm", 0)) + 1
             if decision.danger:
                 capped = index > 0 and state["key"].startswith("fp:")
                 state["danger"] += decision.danger

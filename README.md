@@ -186,8 +186,11 @@ The attacker can also be one of two kinds of autonomous testing agent, modelled 
 | An agent that drives scanners with their defaults | 0 of 149 | 0 of 2,166 |
 | An agent that read the source first and requests only real routes | 157 of 157 | all 1,469 |
 | The same agent, with a decoy credential where it reads | 0 of 153 | 240 of 1,529 |
+| A planner with four workers that re-plans within the day | 115 of 602 | 1,413 of 5,017 |
 
-An agent that reads the source asks for no decoy path, so the defence has nothing to learn from. A decoy credential planted in the application's tree (`immunity canary plant`) is what gives it away.
+An agent that reads the source asks for no decoy path, so the defence has nothing to learn from. A decoy credential planted in the application's tree (`immunity canary plant`) is what gives it away. The last row follows public descriptions of ARTEX; on its first day everything gets through, because a new rule only observes for a day. With `learning.contain_while_observing` that drops to 216 of 593.
+
+The defender in the arena can be the connected model (`immunity arena --writer model`); the attacker is always the scripted search. The defender loop also runs the arena once a day on a private copy of the rules and reports what they do not cover.
 
 ## What it protects, and how you attach it
 
@@ -291,7 +294,7 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 292 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- 293 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
 - The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
 - The agent gate's reading of command lines was measured on 139 command lines written for it and on 27 regression cases of another project.
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.

@@ -36,7 +36,8 @@ DEFAULTS = {
     "settle_seconds": 3,        # wait this long after an incident opens, so the first look sees more than one event
     "regrowth_events": 10,      # look again after this many new events
     "daily_runs": 400,          # hard ceiling on model-backed runs per day
-    "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600},
+    # "arena": once a day the guard spars with a simulated attacker on a private copy of its rules.
+    "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600, "arena": 86400},
 }
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity", "vendor",
              ".next", "target", ".tox", ".mypy_cache"}
@@ -89,7 +90,10 @@ class Defender:
     def setup(self) -> None:
         for name, every in self.settings["timers"].items():
             if every and every > 0:
-                self.inbox.schedule(name, name, float(every), first_in=min(float(every), 30.0))
+                # The arena takes a second or two; it waits for its first full interval instead of
+                # running right after start.
+                first = float(every) if name == "arena" else min(float(every), 30.0)
+                self.inbox.schedule(name, name, float(every), first_in=first)
         self.inbox.recover()
 
     def tick(self, max_items: int = 3) -> dict[str, Any]:
@@ -200,6 +204,8 @@ class Defender:
         if kind == "drill":
             from ..immune import drill
             return drill.run(self.engine)
+        if kind == "arena":
+            return self.spar()
         if kind == "feed":
             from ..feeds import osv
             fresh = osv.sync(self.engine)
@@ -224,6 +230,27 @@ class Defender:
         return True
 
     # ── investigating an incident ─────────────────────────
+    def spar(self) -> dict[str, Any]:
+        """Idle-time practice: a simulated attacker against a private, in-memory copy of the current rules.
+
+        Nothing live is touched and nothing is sent anywhere. The result is kept for ``immunity status``
+        and the dashboard, and spellings that the rules do not cover are reported. Rules for the real
+        routes still come from real evidence and from the drill; this says where they would be thin.
+        """
+        from ..immune import arena
+
+        now = self.engine.clock()
+        result = arena.spar(generations=6, profile="typical", seed=int(now // 86400), source=self.engine)
+        last = result["generations"][-1]
+        summary = {"ts": now, "got_through_last_day": [last["escaped"], last["worked"]],
+                   "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
+                   "open_examples": result["open_examples"][:5]}
+        self.engine.store.put("arena_last", summary)
+        if self.outbox is not None and (result["open_at_end"] or result["exam"][0] < result["exam"][1]):
+            self.outbox.notify("arena", "Practice run: spellings the rules do not cover", severity="info",
+                               untrusted=", ".join(result["open_examples"][:5]), dedupe=f"arena:{int(now // 86400)}")
+        return summary
+
     def investigate(self, incident_id: str) -> dict[str, Any]:
         store = self.engine.store
         incident = store.incident(incident_id)

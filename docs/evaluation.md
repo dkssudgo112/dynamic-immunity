@@ -346,6 +346,17 @@ A decoy credential in an agent's outbound call, in every chain of encodings (bas
 
 The engine now knows each recognised spelling encoded once more. Chains with rot13 or gzip in them, and most chains of three, still pass; a credential that is seen again is one signal among several, not the only one.
 
+A planner with four workers that revises its plan three times within the day, after what analysts published about ARTEX (typical application, ten seeds, eight days; no copy of ARTEX was downloaded or run):
+
+| | Got through on day 1 | On the last day | Exam at the end: refused |
+|---|---|---|---|
+| Default | 100% (596/596) | 19% (115/602) | 80% (520/650) |
+| With `learning.contain_while_observing` | 36% (216/593) | 19% (115/605) | 80% (520/650) |
+
+A rule that only observes for its first day does nothing against an attacker that is done within the hour; refusing clients without standing at once cuts the first day to a third. Legitimate requests passed in both (400 of 400, twice). What is left after the first day is two of the ten runs, in which no worker happened to be careless on day one. The quiet workers sent nothing but the attack for an hour, that was enough to count as clients in good standing, their requests became samples of normal use, and the built-in synthesizer left the attack's parameter alone from then on. Standing that cannot be earned on a single route is on the roadmap.
+
+One run with a connected model as the defender (`--writer model`, lenient application, four days, two investigations a day, about eight minutes): no rule was in force during the first three days and everything got through (20, 16 and 16 working spellings). On the fourth day six rules were in force; at the end none of the 39 spellings that had ever got through still passed, and the exam refused 183 of 184, against 98% for the built-in synthesizer. Legitimate requests all passed. This is one run, and why the first three days ended without a rule in force was not looked into.
+
 The arena's attacker is a fixed set of operators over a model application that we wrote. A defence tuned against a fixed attacker tends to fall to one that adapts; the exam and the separate judge are there to limit that, and do not remove it.
 
 ## A real model as the writer
@@ -390,7 +401,7 @@ Results used on this page are in [`benchmarks/results/`](../benchmarks/results/)
 - first round: `before-400752b.json`, `round1-after.json`
 - second round: `before-13b5dfe.json`, `round2-after.json`
 - third round: `before-6c5e221.json` and `after.json` (the current code) for the learning cases; `forms-before-6c5e221.json`, `forms-after.json`, `signals-before-6c5e221.json` and `signals-after.json` for the other two experiments
-- fourth round: `arena-before-7bb00d0.json`, `arena-exfil-before-ab41ae3.json`, `arena-after.json` and `arena-after.md`
+- fourth round: `arena-before-7bb00d0.json`, `arena-exfil-before-ab41ae3.json`, `arena-after.json`, `arena-after.md` and `arena-live-defender.json` (the one run with a model as the defender)
 - model runs: `live-claude-none.json`, `live-claude-common.json` and `live-claude-herring.json` for the current code; the `round1` and `first-prompt` files are the two batches described under "A real model as the writer"
 
 To repeat a "before" measurement, check out that commit in a second working copy and run the current benchmark script with `PYTHONPATH` pointing at its `src`. The script skips what an older version does not have.

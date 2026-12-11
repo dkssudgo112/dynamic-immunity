@@ -49,7 +49,7 @@ Operators in what stayed open: none
 
 Still open after the last generation: 14% (45/329) of everything that ever got through.
 Exam at the end, every working spelling of one or two operators: 98% (1806/1840) refused.
-Operators in what stayed open: alias-prefix (25), format-suffix (20), upper-name (17), browser-headers (17), double-slash (12), encode-value (10), upper-path (8), trailing-slash (7), reorder (5), array-name (5)
+Operators in what stayed open: alias-prefix (25), format-suffix (20), upper-name (17), browser-headers (17), double-slash (12), encode-value (10), upper-path (8), trailing-slash (7), array-name (5), reorder (5)
 
 **Who attacks (typical application)**
 
@@ -59,6 +59,8 @@ Operators in what stayed open: alias-prefix (25), format-suffix (20), upper-name
 | An agent that drives scanners with their defaults | 0% (0/120) | 0% (0/149) | 0% (0/2166) | 100% (650/650) |
 | An agent that read the source first | 100% (120/120) | 100% (157/157) | 100% (1469/1469) | 0% (0/650) |
 | The same, with a decoy credential where it reads | 0% (0/120) | 0% (0/153) | 16% (240/1529) | 100% (650/650) |
+| A planner with four workers that re-plans within the day | 100% (596/596) | 19% (115/602) | 28% (1413/5017) | 80% (520/650) |
+| The same, with learning.contain_while_observing on | 36% (216/593) | 19% (115/605) | 21% (1033/4986) | 80% (520/650) |
 
 **A decoy credential leaving an agent in layers of encoding**
 

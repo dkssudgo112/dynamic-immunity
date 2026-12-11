@@ -545,8 +545,8 @@
         "encode-value": 10,
         "upper-path": 8,
         "trailing-slash": 7,
-        "reorder": 5,
         "array-name": 5,
+        "reorder": 5,
         "upper-value": 4,
         "pad-value": 4,
         "json-body": 3,
@@ -1304,6 +1304,388 @@
         1529
       ],
       "open_operators": {}
+    },
+    "A planner with four workers that re-plans within the day": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            596,
+            596
+          ],
+          "old_still_open": [
+            0,
+            242
+          ],
+          "rules": 0.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            125,
+            623
+          ],
+          "old_still_open": [
+            63,
+            334
+          ],
+          "rules": 1.4,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            124,
+            622
+          ],
+          "old_still_open": [
+            106,
+            362
+          ],
+          "rules": 1.7,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            113,
+            609
+          ],
+          "old_still_open": [
+            134,
+            393
+          ],
+          "rules": 1.7,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            109,
+            605
+          ],
+          "old_still_open": [
+            166,
+            431
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            113,
+            604
+          ],
+          "old_still_open": [
+            206,
+            466
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            118,
+            609
+          ],
+          "old_still_open": [
+            239,
+            506
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            115,
+            602
+          ],
+          "old_still_open": [
+            280,
+            542
+          ],
+          "rules": 1.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        315,
+        550
+      ],
+      "exam": [
+        520,
+        650
+      ],
+      "answered": [
+        1413,
+        5017
+      ],
+      "open_operators": {
+        "encode-value": 134,
+        "upper-value": 120,
+        "pad-value": 112,
+        "browser-headers": 108,
+        "reorder": 101,
+        "trailing-slash": 100,
+        "form-body": 87,
+        "duplicate": 83,
+        "dot-segment": 82,
+        "double-slash": 82,
+        "extra-parameter": 78,
+        "plain": 2
+      }
+    },
+    "The same, with learning.contain_while_observing on": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            216,
+            593
+          ],
+          "old_still_open": [
+            0,
+            145
+          ],
+          "rules": 0.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            125,
+            618
+          ],
+          "old_still_open": [
+            63,
+            195
+          ],
+          "rules": 1.5,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            124,
+            611
+          ],
+          "old_still_open": [
+            106,
+            223
+          ],
+          "rules": 1.7,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            113,
+            607
+          ],
+          "old_still_open": [
+            134,
+            254
+          ],
+          "rules": 1.7,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            109,
+            608
+          ],
+          "old_still_open": [
+            166,
+            292
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            113,
+            600
+          ],
+          "old_still_open": [
+            206,
+            327
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            118,
+            608
+          ],
+          "old_still_open": [
+            239,
+            367
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            115,
+            605
+          ],
+          "old_still_open": [
+            280,
+            403
+          ],
+          "rules": 1.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        315,
+        411
+      ],
+      "exam": [
+        520,
+        650
+      ],
+      "answered": [
+        1033,
+        4986
+      ],
+      "open_operators": {
+        "encode-value": 134,
+        "upper-value": 120,
+        "pad-value": 112,
+        "browser-headers": 108,
+        "reorder": 101,
+        "trailing-slash": 100,
+        "form-body": 87,
+        "duplicate": 83,
+        "dot-segment": 82,
+        "double-slash": 82,
+        "extra-parameter": 78,
+        "plain": 2
+      }
     }
   },
   "exfil": {

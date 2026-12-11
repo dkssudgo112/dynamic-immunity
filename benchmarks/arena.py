@@ -52,12 +52,15 @@ def run(seeds: int, generations: int, notice: float) -> dict[str, Any]:
         result["server"][profile] = summarise(runs)
         print(f"  done: {profile}", file=sys.stderr)
     result["attackers"] = {}
-    for title, who, decoy in (("Many addresses, half of them careless", "search", False),
-                              ("An agent that drives scanners with their defaults", "scanner", False),
-                              ("An agent that read the source first", "reader", False),
-                              ("The same, with a decoy credential where it reads", "reader", True)):
+    for title, who, decoy, early in (
+            ("Many addresses, half of them careless", "search", False, False),
+            ("An agent that drives scanners with their defaults", "scanner", False, False),
+            ("An agent that read the source first", "reader", False, False),
+            ("The same, with a decoy credential where it reads", "reader", True, False),
+            ("A planner with four workers that re-plans within the day", "swarm", False, False),
+            ("The same, with learning.contain_while_observing on", "swarm", False, True)):
         runs = [arena.spar(generations=generations, profile="typical", seed=seed, notice=notice, attacker=who,
-                           source_decoy=decoy) for seed in range(1, seeds + 1)]
+                           source_decoy=decoy, early=early) for seed in range(1, seeds + 1)]
         result["attackers"][title] = summarise(runs)
         print(f"  done: {who}{' + decoy' if decoy else ''}", file=sys.stderr)
     result["exfil"] = arena.spar_exfil()

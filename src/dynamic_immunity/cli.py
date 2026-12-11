@@ -314,9 +314,10 @@ def cmd_arena(args: argparse.Namespace) -> int:
     elif args.surface == "exfil":
         result = arena.spar_exfil()
     else:
-        result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed,
+        writer = arena.model_writer(args.defender_binary, args.defender_model) if args.writer == "model" else None
+        result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed, writer=writer,
                             notice=args.notice, source=_engine(args), attacker=args.attacker,
-                            source_decoy=args.source_decoy)
+                            source_decoy=args.source_decoy, early=args.early)
     if args.json:
         _print(result)
     else:
@@ -544,8 +545,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
     p.add_argument("--surface", choices=("server", "agent", "exfil"), default="server")
-    p.add_argument("--attacker", choices=("search", "scanner", "reader"), default="search",
-                   help="many careless addresses, an agent driving scanners, or one that read the source")
+    p.add_argument("--attacker", choices=("search", "scanner", "reader", "swarm"), default="search",
+                   help="many careless addresses, an agent driving scanners, one that read the source, "
+                        "or a planner with workers that re-plans within the day")
+    p.add_argument("--writer", choices=("synth", "model"), default="synth",
+                   help="who writes the defence's rules: the built-in synthesizer, or the connected AI defender")
+    p.add_argument("--defender-binary", default="", help="with --writer model: a claude-compatible command to call")
+    p.add_argument("--defender-model", default="", help="with --writer model: the model to ask for")
+    p.add_argument("--early", action="store_true",
+                   help="try learning.contain_while_observing: proven rules refuse strangers while observing")
     p.add_argument("--source-decoy", action="store_true",
                    help="with --attacker reader: a decoy credential lies where the agent reads")
     p.add_argument("--generations", type=int, default=8, help="simulated days")

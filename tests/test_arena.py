@@ -90,6 +90,21 @@ class WhoAttacks(unittest.TestCase):
         self.assertIn("rot13", result["missed_layers"])
 
 
+class IdlePractice(unittest.TestCase):
+    def test_the_defender_spars_on_a_timer_and_keeps_the_result(self):
+        from dynamic_immunity.defender.loop import DEFAULTS, Defender
+        from dynamic_immunity.defender.providers import Roster
+
+        self.assertEqual(DEFAULTS["timers"]["arena"], 86400)
+        engine, _ = make_engine()
+        campaign(engine)
+        before = (len(engine.store.events()), len(engine.store.antibodies()))
+        summary = Defender(engine, Roster(engine.config, providers=[])).spar()
+        self.assertEqual(engine.store.get("arena_last")["exam"], summary["exam"])
+        self.assertEqual(summary["open_at_end"][0], 0)
+        self.assertEqual(before, (len(engine.store.events()), len(engine.store.antibodies())))
+
+
 class WhatTheArenaChanged(unittest.TestCase):
     def test_a_parameter_is_the_same_wherever_it_is_sent_and_however_its_name_is_written(self):
         want = ["fmt=raw", "scope=all"]

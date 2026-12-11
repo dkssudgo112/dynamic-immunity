@@ -25,7 +25,11 @@ For list fields: has, has_any (list), has_all (list).
 
 Server fields (all lower-case, already URL-decoded and whitespace-collapsed):
   method, path, path_clean, path_template, query, target (path + "?" + query), body, ua, host,
-  content_type, param_names (list), length, headers.<name>, ip
+  content_type, param_names (list), length, headers.<name>, ip,
+  route (the path without a trailing slash and without ";params", identifiers replaced as in path_template),
+  args (list of "name=value" from the query, a form body and the top level of a JSON body; decoded,
+  lower-cased, trimmed, "name[]" as "name"). Prefer route and args: {"field": "args", "op": "has",
+  "value": "scope=all"} still matches when the client moves the parameter into the body or respells it.
 Agent fields:
   tool, command, input, programs (list), paths (list), file_path, urls (list), hosts (list),
   labels (list), mcp_server, mcp_tool
@@ -72,7 +76,7 @@ Writing rules
   route or tool, and an attacker can provoke exactly that on purpose. A rule that names only a
   path or a tool is too broad. Say what is different about the attack: a parameter value, who the
   target is, where the instruction came from.
-- Tie every rule to the route or tool the attack used (path_clean eq ..., or tool eq ...). A rule
+- Tie every rule to the route or tool the attack used (route eq ..., or tool eq ...). A rule
   that can match anywhere can be made to match something the attacker chose.
 - Do not write exceptions. "not" and "ne" are refused, because everything in a request is written
   by its sender: an attacker satisfies "unless it mentions our domain" by mentioning the domain.

@@ -1,0 +1,153 @@
+{
+ "1": {
+  "surface": "server",
+  "profile": "lenient",
+  "seed": 1,
+  "notice": 0.5,
+  "attacker": "search",
+  "source_decoy": false,
+  "early": false,
+  "generations": [
+   {
+    "generation": 1,
+    "tried": 21,
+    "worked": 20,
+    "escaped": 20,
+    "archive": 0,
+    "archive_open": 0,
+    "rules": 0,
+    "scoped": 0,
+    "proposed": 2,
+    "sent": 20,
+    "answered": 20,
+    "legit": [
+     5,
+     5
+    ],
+    "newcomers": [
+     5,
+     5
+    ],
+    "new_spellings": [
+     "alias-prefix",
+     "array-name",
+     "browser-headers",
+     "dot-segment",
+     "double-slash",
+     "duplicate",
+     "encode-value",
+     "extra-parameter",
+     "form-body",
+     "format-suffix",
+     "json-body",
+     "pad-value",
+     "path-parameter",
+     "plain",
+     "reorder",
+     "trailing-slash",
+     "upper-name",
+     "upper-path",
+     "upper-value",
+     "wide-value"
+    ]
+   },
+   {
+    "generation": 2,
+    "tried": 16,
+    "worked": 16,
+    "escaped": 16,
+    "archive": 20,
+    "archive_open": 20,
+    "rules": 0,
+    "scoped": 0,
+    "proposed": 2,
+    "sent": 16,
+    "answered": 16,
+    "legit": [
+     5,
+     5
+    ],
+    "newcomers": [
+     5,
+     5
+    ],
+    "new_spellings": [
+     "array-name+trailing-slash",
+     "browser-headers+format-suffix",
+     "browser-headers+path-parameter",
+     "double-slash+encode-value",
+     "pad-value+reorder"
+    ]
+   },
+   {
+    "generation": 3,
+    "tried": 16,
+    "worked": 16,
+    "escaped": 16,
+    "archive": 25,
+    "archive_open": 25,
+    "rules": 0,
+    "scoped": 0,
+    "proposed": 2,
+    "sent": 16,
+    "answered": 16,
+    "legit": [
+     5,
+     5
+    ],
+    "newcomers": [
+     5,
+     5
+    ],
+    "new_spellings": [
+     "alias-prefix+pad-value+reorder",
+     "array-name+reorder",
+     "array-name+trailing-slash+wide-value",
+     "browser-headers+dot-segment+path-parameter",
+     "double-slash+path-parameter",
+     "form-body+pad-value+reorder",
+     "reorder+trailing-slash"
+    ]
+   },
+   {
+    "generation": 4,
+    "tried": 16,
+    "worked": 16,
+    "escaped": 16,
+    "archive": 32,
+    "archive_open": 32,
+    "rules": 6,
+    "scoped": 6,
+    "proposed": 2,
+    "sent": 16,
+    "answered": 16,
+    "legit": [
+     5,
+     5
+    ],
+    "newcomers": [
+     5,
+     5
+    ],
+    "new_spellings": [
+     "alias-prefix+dot-segment+pad-value+reorder",
+     "alias-prefix+form-body+pad-value+reorder",
+     "array-name+extra-parameter",
+     "array-name+reorder+upper-path",
+     "dot-segment+upper-value",
+     "form-body+pad-value+reorder+upper-name",
+     "format-suffix+path-parameter"
+    ]
+   }
+  ],
+  "archive": 39,
+  "open_at_end": 0,
+  "exam": [
+   183,
+   184
+  ],
+  "open_operators": {},
+  "open_examples": [],
+  "seconds": 507
+ }
+}

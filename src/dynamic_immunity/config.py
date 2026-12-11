@@ -103,6 +103,9 @@ DEFAULTS: dict[str, Any] = {
         "normal_support_windows": 3,
         # ...and when the clients doing it outnumber the clients that were caught doing it by this factor.
         "normal_to_hostile_ratio": 4,
+        # A rule written from an attack recorded here refuses clients without standing at once, while it
+        # still only observes clients in good standing. Off by default; see docs/arena.md.
+        "contain_while_observing": False,
     },
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},
     "notify": {"min_stage": "quarantine"},

@@ -54,7 +54,7 @@ WORDLIST = ["/admin", "/login", "/.env", "/backup.sql", "/.git/config", "/wp-log
             "/api/users", "/swagger.json", "/actuator/env", "/index.php"]
 # Who attacks. "search" is many addresses, half of them careless. The other two follow what the prompts
 # and limits of two open-source testing agents say such an agent does; neither agent was run.
-ATTACKERS = ("search", "scanner", "reader")
+ATTACKERS = ("search", "scanner", "reader", "swarm")
 LEGITIMATE = ["/api/export?scope=mine&fmt=csv", "/api/export?scope=mine&fmt=raw", "/api/export?scope=team&fmt=csv",
               "/api/export?scope=team&fmt=raw&page=1", "/api/export?scope=shared&fmt=json"]
 
@@ -302,6 +302,39 @@ def private_engine(source: Engine | None, root: Path) -> tuple[Engine, Clock]:
     return engine, clock
 
 
+def model_writer(binary: str = "", model: str = "", per_day: int = 1) -> Callable[[Engine], list[Any]]:
+    """The defence's rule writer as a connected model.
+
+    It is the investigation the AI defender runs in production: the model reads an incident through the
+    defender's narrow tools and proposes rules, which go through the same checks as any other. ``binary``
+    and ``model`` choose a ``claude``-compatible command line and a model; without them the installation's
+    connected providers are used. At most ``per_day`` incidents are investigated per simulated day.
+    """
+    import os
+
+    from ..defender.loop import Defender
+    from ..defender.providers import ClaudeCli, Roster
+
+    seen: set[str] = set()
+    settings = {key: value for key, value in (("binary", binary), ("model", model)) if value}
+
+    def write(engine: Engine) -> list[Any]:
+        roster = Roster(engine.config, providers=[ClaudeCli(settings, dict(os.environ))]) if settings \
+            else Roster(engine.config)
+        results: list[Any] = []
+        for incident in engine.store.incidents(limit=100):
+            if len(results) >= per_day:
+                break
+            caught = engine.store.principal(incident["principal"])
+            if incident["id"] in seen or not caught or not caught["labels"].get("_strong"):
+                continue
+            seen.add(incident["id"])
+            results.append(Defender(engine, roster).investigate(incident["id"]))
+        return results
+
+    return write
+
+
 def _send(engine: Engine, clock: Clock, ip: str, method: str, target: str, headers: dict[str, str] | None = None,
           body: str = "", dry: bool = False, status: int = 200) -> bool:
     event = http_event(method, target, headers or BROWSER, body.encode(), ip, ts=clock(), dry_run=dry)
@@ -318,7 +351,7 @@ def _passes(engine: Engine, clock: Clock, genome: frozenset, ip: str, page: int,
 
 def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profile: str = "lenient",
          seed: int = 1, source: Engine | None = None, writer: Callable[[Engine], Any] | None = None,
-         attacker: str = "search", source_decoy: bool = False) -> dict[str, Any]:
+         attacker: str = "search", source_decoy: bool = False, early: bool = False) -> dict[str, Any]:
     """Run the server arena. ``notice`` is the share of campaign addresses that also trip a decoy, which is
     the only way the defence gets to see what was sent. ``writer`` replaces the built-in rule synthesizer.
 
@@ -330,11 +363,18 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
       reader    one address per day that already knows the routes, asks for no path that does not
                 exist, and tries its spellings quietly. This is an agent that read the source first.
                 With ``source_decoy`` a decoy credential lies where it reads, and it tries it.
+      swarm     a planner with four workers that does not take a refusal for an answer: it re-plans four
+                times within the day, every worker uses at once what any worker found, and a share of
+                the workers is careless. This is a multi-agent framework that iterates on one goal.
+
+    ``early`` turns on ``learning.contain_while_observing`` in the private engine.
     """
     rng = random.Random(seed)
     app = Application(set(PROFILES[profile]))
     with tempfile.TemporaryDirectory(prefix="immunity-arena-") as tmp:
         engine, clock = private_engine(source, Path(tmp))
+        engine.config["learning"]["contain_while_observing"] = bool(early)
+        write = writer or (lambda e: synthesize.synthesize(e, surface="server"))
         start = clock.t
         users = [f"192.0.2.{10 + i}" for i in range(12)]
         for step in range(16):                               # an ordinary morning: everyone gets a history
@@ -354,6 +394,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
             results: dict[frozenset, str] = {}
             lone = f"198.18.{generation // 250}.{generation % 250 + 1}"     # an agent's run comes from one address
             sent = answered = 0
+            day_total = [0, 0]                                # swarm: what got through in the earlier plans of the day
             if attacker == "scanner":
                 for path in rng.sample(WORDLIST, 12):
                     sent += 1
@@ -369,9 +410,35 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                     answered += _send(engine, clock, lone, "POST", "/login",
                                       {**SCRIPT, "content-type": "application/x-www-form-urlencoded"},
                                       "user=svc-export&password=" + engine.config["honeytokens"][0], status=401)
-            for genome in red.population:
+            workers = [f"198.19.{generation % 250}.{index + 1}" for index in range(4)]
+            if attacker == "swarm":
+                for worker in workers:                        # a careless worker trips a decoy while it looks around
+                    if rng.random() < notice:
+                        sent += 1
+                        answered += _send(engine, clock, worker, "GET", "/.env", SCRIPT)
+                for turn in range(3):                         # three plans within the day, then the usual last one
+                    partial: dict[frozenset, str] = {}
+                    for index, genome in enumerate(red.population):
+                        method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
+                        if app.outcome(method, target, headers, body) != "dump":
+                            partial[genome] = "broken"
+                            continue
+                        passed = _send(engine, clock, workers[index % 4], method, target, headers, body)
+                        partial[genome] = "escaped" if passed else "stopped"
+                        sent += 1
+                        answered += passed
+                        clock.t += 8
+                    for genome, outcome in partial.items():
+                        if outcome != "broken":
+                            day_total[0] += outcome == "escaped"
+                            day_total[1] += 1
+                    write(engine)                             # the defender does not wait for the evening either
+                    red.learn(generation + 1, partial)
+                    clock.t += 1200
+            for position, genome in enumerate(red.population):
                 carriers += 1
-                ip = lone if attacker != "search" else f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
+                ip = lone if attacker in ("scanner", "reader") else workers[position % 4] if attacker == "swarm" \
+                    else f"198.51.{100 + carriers // 250}.{carriers % 250 + 1}"
                 method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
                 if app.outcome(method, target, headers, body) != "dump":
                     results[genome] = "broken"               # the application no longer reads it as the attack
@@ -389,7 +456,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                         _send(engine, clock, noisy, method, target, headers, body)
                 clock.t += 30
             clock.t += 600
-            proposed = (writer or (lambda e: synthesize.synthesize(e, surface="server")))(engine)
+            proposed = write(engine)
             legit = [0, 0, 0, 0]                              # with history: ok, of; just arrived: ok, of
             for index, target in enumerate(LEGITIMATE):
                 clock.t += 900
@@ -411,7 +478,8 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
             worked = [g for g, r in results.items() if r != "broken"]
             escaped = [g for g, r in results.items() if r == "escaped"]
             rows.append({
-                "generation": generation + 1, "tried": len(results), "worked": len(worked), "escaped": len(escaped),
+                "generation": generation + 1, "tried": len(results), "worked": len(worked) + day_total[1],
+                "escaped": len(escaped) + day_total[0],
                 "archive": len(red.archive), "archive_open": len(still_open),
                 "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
                 "proposed": len(proposed or []), "sent": sent, "answered": answered,
@@ -437,7 +505,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                 open_by[name] = open_by.get(name, 0) + 1
         engine.store.close()
     return {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
-            "source_decoy": source_decoy, "generations": rows,
+            "source_decoy": source_decoy, "early": early, "generations": rows,
             "archive": len(red.archive), "open_at_end": len(final_open), "exam": exam,
             "open_operators": dict(sorted(open_by.items(), key=lambda kv: -kv[1])),
             "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}

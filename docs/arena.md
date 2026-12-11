@@ -9,6 +9,8 @@ immunity arena                                   # server side, a typical applic
 immunity arena --profile lenient --generations 12 --seed 7
 immunity arena --attacker scanner                # an agent that drives ordinary scanners
 immunity arena --attacker reader --source-decoy  # an agent that read the source, and a decoy credential where it reads
+immunity arena --attacker swarm --early          # a planner with workers that re-plans within the day
+immunity arena --writer model                    # the connected AI defender writes the rules
 immunity arena --surface agent                   # spellings of "fetched content runs" against the agent gate
 immunity arena --surface exfil                   # a decoy credential leaving in layers of encoding
 PYTHONPATH=src python benchmarks/arena.py --seeds 10   # the tables in evaluation.md
@@ -34,9 +36,27 @@ The default attacker is a campaign from many addresses, half of them careless. T
 | `scanner` | [PentAGI](https://github.com/vxcontrol/pentagi): its prompts name the tools and set no user-agent, rate or delay | one address a day runs a directory wordlist with a scanner's default header, then tries its spellings | everything, from the first request |
 | `reader` | [Shannon](https://github.com/KeygraphHQ/shannon): it reads the source first, requests only routes that exist, and does not rotate addresses | one address a day goes straight to the route and tries its spellings quietly | nothing, unless `--source-decoy` |
 
+| `swarm` | ARTEX, as public write-ups describe it: a planner, parallel workers, and a refusal that "does not exhaust an intent" | four addresses a day share one plan, which is revised three times within the day; every worker uses at once what any worker found; a share of the workers trips a decoy | the careless workers |
+
+The original ARTEX repository was withdrawn by its author. No copy of it was downloaded or run; the model follows what analysts published about its behaviour.
+
 `--source-decoy` puts a decoy credential where the reader looks. Shannon's prompts tell it to try credentials it finds in the source; the model does the same, and that one login is what gives it away. In a real deployment that is `immunity canary plant <application directory>`.
 
 `--surface exfil` is a different question: a decoy credential leaves in an agent's outbound call, wrapped in every chain of up to three encodings. Chaining encodings is how promptfoo's `layer` strategy gets a planted value past a plain comparison.
+
+## A model as the defender
+
+`--writer model` replaces the built-in synthesizer with the AI defender: the same investigation as in production, through the same narrow tools, with every rule going through the same checks. It uses whichever provider the installation has connected, in the usual way for each: the `claude`, `codex`, `gemini` or `agy` command line signed in, or `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (with `OPENAI_BASE_URL` for a compatible gateway) or `GEMINI_API_KEY` in the environment ([defender.md](defender.md)). `--defender-binary` and `--defender-model` point it at a particular `claude`-compatible command and model for one run. A run then costs model calls: a few per simulated day.
+
+The attacker is never a model. It stays a fixed, scripted search, which also keeps a run comparable from one day to the next.
+
+## Practice on a timer
+
+The defender loop runs the arena once a day against a private copy of the current rules (`defender.timers.arena`, in seconds; `0` turns it off). The result is kept (`arena_last`) and, when spellings stay open, reported through the configured channels. Nothing live changes because of it: rules for your real routes still come from real evidence, from advisories and from the drill, which replays recorded attacks against the guard every six hours. The daily run says where the rules you have would be thin.
+
+## Not waiting for the observation period
+
+A rule observes for a day before it refuses anyone. An attacker that re-plans within the hour is done by then. `learning.contain_while_observing` (off by default; `--early` in the arena) lets a rule that was written from an attack recorded here refuse clients without standing at once, while clients in good standing are still only observed. It trades a day of exposure for a day in which a wrong rule can refuse a newcomer; try it in the arena against your own rules before turning it on.
 
 ## Reading the output
 
@@ -56,7 +76,7 @@ gen  tried  got through  old ones still open  rules  legitimate  newcomers  new 
 - The application is a model. Its tolerances are common ones, chosen by us; your application has its own. A spelling that stays open here is a question to ask of your application, not a finding about it.
 - The attacker searches a fixed set of operators. A person, or a model, invents new ones. An attacker that adapts beats a defence that was tuned against a fixed one; that is the lesson of the literature this follows, and the reason the operators and the exam are kept apart from what the defence sees.
 - The agent side only measures. The agent gate is code, not learned rules, so there is nothing for it to learn in a run; what it misses is fixed in the code.
-- No model writes rules or attacks in the arena yet. Both sides are deterministic, which is what makes a run repeatable.
+- The attacker is not a model and will not be one here. With `--writer model` the defender is; without it both sides are deterministic, which is what makes a run repeatable.
 
 ## Where the design comes from
 

@@ -67,6 +67,8 @@ class Rule:
     note: str = ""
     # For learned rules: "all" refuses everyone it matches, "untrusted" leaves clients in good standing alone.
     scope: str = "all"
+    # Set by the engine for a learned rule that was written from an attack recorded here.
+    proven: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Rule":

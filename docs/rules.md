@@ -111,7 +111,7 @@ The sample of normal traffic records, for every request, who sent it and whether
 - One client owns at most 200 samples (`learning.corpus_per_client`).
 - The model-free synthesizer learns only from clients with that kind of evidence against them. Being rate-limited is not enough.
 
-The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600), `normal_window_seconds` (7200), `normal_support_windows` (3), `corpus_windows` (12), `normal_to_hostile_ratio` (4). [evaluation.md](evaluation.md) shows what they buy and what they cost.
+The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600), `normal_window_seconds` (7200), `normal_support_windows` (3), `corpus_windows` (12), `normal_to_hostile_ratio` (4), `contain_while_observing` (off). [evaluation.md](evaluation.md) shows what they buy and what they cost.
 
 ```bash
 immunity antibody list
