@@ -189,7 +189,8 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
         return None
 
 
-def also_refuses(rule: Rule, examples: list[Any], agent_config: dict[str, Any] | None = None) -> tuple[list[str], int]:
+def also_refuses(rule: Rule, examples: list[Any], agent_config: dict[str, Any] | None = None,
+                 limit: int = 16) -> tuple[list[str], int]:
     """Which of the legitimate examples a rule would refuse, and how many examples could be read.
 
     This is the broadness check of a rule against requests that must keep working. The examples come
@@ -198,7 +199,7 @@ def also_refuses(rule: Rule, examples: list[Any], agent_config: dict[str, Any] |
     surface = "agent" if rule.surface == "agent" else "server"
     refused: list[str] = []
     usable = 0
-    for example in examples[:16]:
+    for example in examples[:limit]:
         built = example_view(surface, example, agent_config)
         if built is None:
             continue

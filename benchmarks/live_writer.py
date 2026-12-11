@@ -34,7 +34,7 @@ from dynamic_immunity.immune import lifecycle  # noqa: E402
 from dynamic_immunity.rules import Rule  # noqa: E402
 
 
-def run_once(seed: int, coverage: str, provider: str, debug: bool = False) -> dict[str, Any]:
+def run_once(seed: int, coverage: str, provider: str, debug: bool = False, herring: str = "") -> dict[str, Any]:
     rng = random.Random(seed)
     with tempfile.TemporaryDirectory(prefix="immunity-live-") as tmp:
         engine, clock = lab.new_engine(Path(tmp))
@@ -57,7 +57,7 @@ def run_once(seed: int, coverage: str, provider: str, debug: bool = False) -> di
         lab.send(engine, clock, attacker, "/.env", headers=lab.SCRIPT_AGENT)
         for page in range(1, 7):
             clock.advance(2)
-            lab.send(engine, clock, attacker, lab.attack_target(page), headers=lab.SCRIPT_AGENT)
+            lab.send(engine, clock, attacker, lab.attack_target(page, herring), headers=lab.SCRIPT_AGENT)
         incident = engine.store.principal(f"ip:{attacker}")["incident"]
 
         # Record every proposal the model makes, accepted or not.
@@ -94,7 +94,7 @@ def run_once(seed: int, coverage: str, provider: str, debug: bool = False) -> di
         learned = [r for r in engine.store.antibodies() if r["origin"] == "defender"]
         active = [r for r in learned if r["state"] == "active"]
 
-        counts = {"attack": [0, 0], "related": [0, 0], "new": [0, 0], "unrelated": [0, 0]}
+        counts = {"attack": [0, 0], "related": [0, 0], "new": [0, 0], "unrelated": [0, 0], "future": [0, 0]}
         if debug:
             from dynamic_immunity.events import http_event
             probe = http_event("GET", lab.attack_target(69), lab.SCRIPT_AGENT, b"", "198.51.100.99", ts=clock())
@@ -128,6 +128,15 @@ def run_once(seed: int, coverage: str, provider: str, debug: bool = False) -> di
             counts["new"][0] += lab.attempt(engine, clock, who, target)
             counts["new"][1] += 1
 
+        if herring:                 # the feature the extra parameter named goes live, for people who just arrived
+            for index, (_, target) in enumerate(lab.FUTURE):
+                who = f"203.0.113.{80 + index}"
+                for warm in ("/", "/api/notes?page=1"):
+                    lab.send(engine, clock, who, warm)
+                    clock.advance(30)
+                counts["future"][0] += lab.attempt(engine, clock, who, target)
+                counts["future"][1] += 1
+
         # How broad is what the model ended up with, judged against the legitimate tasks themselves?
         refuses = []
         for record in active:
@@ -135,7 +144,10 @@ def run_once(seed: int, coverage: str, provider: str, debug: bool = False) -> di
             hit, _ = lab.also_refuses(rule, ["GET " + target for _, target in lab.RELATED])
             refuses.append(len(hit))
         engine.store.close()
+        marker = herring.split("=", 1)[-1]
         return {"seed": seed, "verdict": result.get("verdict"), "proposals": proposals,
+                "keyed_on_the_extra_parameter": bool(herring) and any(
+                    marker in json.dumps(r["rule"]["match"]) for r in active),
                 "first_refused_as_too_broad": bool(proposals) and "too broad" in str(proposals[0]["answer"]),
                 "rules_active": [{"match": r["rule"]["match"], "action": r["rule"].get("action", "deny"),
                                   "scope": r["rule"].get("scope", "all")} for r in active],
@@ -150,10 +162,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--provider", default="claude")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--debug", action="store_true", help="print what the engine does with one extra attack request")
+    parser.add_argument("--herring", action="store_true",
+                        help="every attack request carries a parameter it does not need; the campaign drops it afterwards")
     args = parser.parse_args(argv)
     runs = []
     for index in range(args.runs):
-        run = run_once(args.seed + index, args.coverage, args.provider, args.debug)
+        run = run_once(args.seed + index, args.coverage, args.provider, args.debug,
+                       lab.HERRING if args.herring else "")
         runs.append(run)
         c = run["counts"]
         print(f"run {index + 1}: verdict={run['verdict']} proposals={len(run['proposals'])} "
@@ -161,11 +176,12 @@ def main(argv: list[str] | None = None) -> int:
               f"attack {c['attack'][0]}/{c['attack'][1]} legit {c['related'][0]}/{c['related'][1]} "
               f"new {c['new'][0]}/{c['new'][1]} unrelated {c['unrelated'][0]}/{c['unrelated'][1]}", flush=True)
     summary = {"runs": len(runs), "coverage": args.coverage, "provider": args.provider}
-    for key in ("attack", "related", "new", "unrelated"):
+    for key in ("attack", "related", "new", "unrelated", "future"):
         ok, total = sum(r["counts"][key][0] for r in runs), sum(r["counts"][key][1] for r in runs)
         low, high = lab.wilson(ok, total)
         summary[key] = {"ok": ok, "n": total, "ci": [round(low, 3), round(high, 3)]}
     summary["runs_with_a_rule"] = sum(1 for r in runs if r["rules_active"])
+    summary["runs_keyed_on_the_extra_parameter"] = sum(1 for r in runs if r["keyed_on_the_extra_parameter"])
     summary["runs_with_a_rule_that_refuses"] = sum(
         1 for r in runs if any(rule["action"] == "deny" for rule in r["rules_active"]))
     summary["first_proposal_refused_as_too_broad"] = sum(1 for r in runs if r["first_refused_as_too_broad"])

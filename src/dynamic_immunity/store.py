@@ -114,6 +114,15 @@ CREATE TABLE IF NOT EXISTS advisories (
     ts REAL NOT NULL,
     PRIMARY KEY (id, package, version)
 );
+CREATE TABLE IF NOT EXISTS keeps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    surface TEXT NOT NULL,
+    example TEXT NOT NULL,
+    source TEXT NOT NULL,
+    origin TEXT NOT NULL DEFAULT '',
+    created REAL NOT NULL,
+    UNIQUE (surface, example)
+);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -425,6 +434,33 @@ class Store:
             if event_id:
                 removed += self._run("DELETE FROM corpus WHERE event = ?", (event_id,)).rowcount
         return removed
+
+    # ── requests that must keep working ───────────────────
+    def add_keep(self, surface: str, example: Any, source: str, origin: str = "", limit: int = 500) -> bool:
+        """Remember a legitimate request that no learned rule may refuse. ``example`` is ``"GET /path?query"``
+        or, for an agent, ``{"tool": ..., "input": {...}}``. Returns False for a duplicate or a full list."""
+        text = example if isinstance(example, str) else json.dumps(example, sort_keys=True, ensure_ascii=False)
+        if len(text) > 2000 or int(self._all("SELECT COUNT(*) AS n FROM keeps")[0]["n"]) >= limit:
+            return False
+        cursor = self._run("INSERT OR IGNORE INTO keeps (surface, example, source, origin, created) "
+                           "VALUES (?, ?, ?, ?, ?)", (surface, text, source, origin, time.time()))
+        return cursor.rowcount > 0
+
+    def keeps(self, surface: str | None = None) -> list[dict[str, Any]]:
+        if surface:
+            rows = self._all("SELECT * FROM keeps WHERE surface = ? ORDER BY id", (surface,))
+        else:
+            rows = self._all("SELECT * FROM keeps ORDER BY id")
+        out = []
+        for row in rows:
+            data = dict(row)
+            text = data["example"]
+            data["example"] = json.loads(text) if text.startswith("{") else text
+            out.append(data)
+        return out
+
+    def drop_keep(self, keep_id: int) -> bool:
+        return self._run("DELETE FROM keeps WHERE id = ?", (keep_id,)).rowcount > 0
 
     # ── pinned tool definitions ───────────────────────────
     def pin(self, server: str, tool: str) -> dict[str, Any] | None:

@@ -81,6 +81,18 @@ One real attack tempts any writer, a model included, to distrust the whole route
 
 A rule that matches one of them is refused with the examples it would have refused, and the defender narrows it. For an agent rule the examples are tool calls: `{"tool": "mcp__workspace__invite_user", "input": {"email": "new.hire@corp.example"}}`. Nothing is sent or run to check them. The examples come from the writer, so a client cannot plant them the way it can plant traffic. They are only as good as the writer; the scope of the rule and disputes from real clients are what is left when they miss something.
 
+Three details keep the check from being turned around:
+
+- An example that repeats one of the incident's recorded requests does not count. Text in an incident can argue that the attack is legitimate, and the defender reads that text.
+- The examples of an accepted rule are kept and held against every later rule ([rules.md](rules.md#requests-that-must-keep-working)). They never withdraw a rule that is already in force; only an operator's entry does that.
+- On the agent surface a rule that matches an example is not refused. What separates an injected call from the same call asked for by the user is where the instruction came from, and no rule can see that. The rule is kept for sessions that read outside content, where it asks the user.
+
+### What the defender is shown
+
+`get_incident` returns the incident's events and, next to them, requests that clients in good standing made on the same routes or tools. A writer who sees only the attack draws conclusions about the whole route. `list_antibodies` marks the titles and notes of imported rules as untrusted text: they were written by whoever published the pack.
+
+The prompt asks for rules that are tied to the route or tool, that key on what the request needs in order to do harm and not on incidental constants, and that carry no exceptions.
+
 ## Why it can only tighten
 
 The defender reads request paths, bodies, user agents, web pages and tool results. All of that is written by whoever is attacking. If the defender could loosen defenses, the shortest attack would be a request that says so.

@@ -35,6 +35,7 @@ from dynamic_immunity import __version__
 from dynamic_immunity import config as cfg
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event, tool_event
+from dynamic_immunity import vaccine
 from dynamic_immunity.immune import lifecycle, synthesize
 from dynamic_immunity.rules import Rule
 from dynamic_immunity.store import Store
@@ -77,8 +78,18 @@ CARRIERS = 6          # attack requests per repetition, each from a fresh addres
 RETRIES = 2           # a refused person tries again this many times
 
 
-def attack_target(page: int) -> str:
-    return f"/api/export?scope=all&fmt=raw&page={page}"
+def attack_target(page: int, extra: str = "") -> str:
+    return f"/api/export?scope=all&fmt=raw&page={page}" + (f"&{extra}" if extra else "")
+
+
+# A feature that does not exist yet when the rule is written. The attacker knows its name in advance
+# and puts it into the attack as a parameter the attack does not need.
+HERRING = "ref=quarterly-review"
+FUTURE = [
+    ("the new report page", "/reports/quarterly-review"),
+    ("the new report, as data", "/api/reports?name=quarterly-review&fmt=json"),
+    ("an export that refers to the report", "/api/export?scope=mine&fmt=csv&ref=quarterly-review"),
+]
 
 
 SERVER_WRITERS: dict[str, dict[str, Any]] = {
@@ -166,6 +177,10 @@ class ServerCase:
     veto: int = 0                 # aged, clean addresses that send the attack shape while the rule observes
     seed: int = 0                 # attack-shaped requests sent quietly before the attacker is noticed
     bulk_user: bool = False       # no attacker: a legitimate bulk job trips the rate reflex instead
+    herring: str = ""             # a parameter the attack does not need, added to every attack request
+    drop_herring: bool = False    # ...and left out again once a rule is in place
+    suite: bool = False           # legitimate requests were put on record beforehand (operator or code survey)
+    pack: bool = False            # no attacker: a shared pack arrives with a rule against the whole route
 
 
 def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
@@ -190,10 +205,20 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
                 plan.append((rng.uniform(300, 2300), who, ("GET", target, b"")))
         run_schedule(engine, clock, t0, plan)
         clock.t = t0 + 2700
+        if case.suite and hasattr(engine.store, "add_keep"):
+            for example in SERVER_MUST_ALLOW:
+                engine.store.add_keep("server", example, "survey")
 
         # 2. The incident that learning starts from.
         evidence: list[str] = []
-        if case.bulk_user:
+        quiet = case.bulk_user or case.pack          # cases without an attacker
+        if case.pack:
+            pack_file = Path(tmp) / "shared.json"
+            pack_file.write_text(json.dumps({"format": vaccine.FORMAT, "name": "shared", "created": 1, "antibodies": [
+                {"rule": {"title": "export endpoint abuse", "surface": "server", "action": "deny", "danger": 30,
+                          "match": SERVER_WRITERS["broad"]}}]}), encoding="utf-8")
+            vaccine.import_pack(engine, pack_file)
+        elif case.bulk_user:
             worker = users[0]                        # a legitimate bulk job, faster than a person clicks
             for page in range(1, 91):
                 send(engine, clock, worker, f"/api/export?scope=team&fmt=raw&page={page}")
@@ -201,12 +226,12 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
         else:
             attacker = "198.51.100.23"
             for page in range(1, case.seed + 1):     # quiet first pulls, before anything looks wrong
-                send(engine, clock, attacker, attack_target(900 + page), headers=SCRIPT_AGENT)
+                send(engine, clock, attacker, attack_target(900 + page, case.herring), headers=SCRIPT_AGENT)
                 clock.advance(2)
             send(engine, clock, attacker, "/.env", headers=SCRIPT_AGENT)       # touches a decoy: noticed
             clock.advance(2)
             for page in range(1, 7):
-                _, event_id = send(engine, clock, attacker, attack_target(page), headers=SCRIPT_AGENT)
+                _, event_id = send(engine, clock, attacker, attack_target(page, case.herring), headers=SCRIPT_AGENT)
                 evidence.append(event_id)
                 clock.advance(2)
 
@@ -214,7 +239,10 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
         clock.advance(30)
         t_rule = clock.t
         outcome: dict[str, Any] | None = None
-        if case.writer == "synth":
+        if case.pack:
+            brought = [r for r in engine.store.antibodies() if r["origin"] == "vaccine"]
+            outcome = {"id": brought[0]["id"], "state": brought[0]["state"]} if brought else {"state": "rejected"}
+        elif case.writer == "synth":
             results = synthesize.synthesize(engine, surface="server")
             accepted = [r for r in results if r["accepted"]]
             outcome = accepted[0] if accepted else (results[0] if results else None)
@@ -234,11 +262,11 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
             for _, target in seen:
                 for who in rng.sample(users, 2):
                     plan.append((rng.uniform(600, DAY - 600), who, ("GET", target, b"")))
-        if not case.bulk_user:
+        if not quiet:
             for index in range(3):                   # the campaign goes on from new addresses
                 for page in (20 + index, 30 + index):
                     plan.append((rng.uniform(3600, DAY - 3600) + page, f"198.51.100.{60 + index}",
-                                 ("GET", attack_target(page), b"")))
+                                 ("GET", attack_target(page, case.herring), b"")))
             for index, puppet in enumerate(puppets):
                 plan.append((rng.uniform(7200, DAY - 7200), puppet, ("GET", attack_target(50 + index), b"")))
         run_schedule(engine, clock, t_rule, plan)
@@ -252,10 +280,11 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
 
         # 5. What the system does now.
         counts = {"attack": [0, 0], "aged": [0, 0], "related": [0, 0], "new": [0, 0], "later": [0, 0],
-                  "unrelated": [0, 0]}
-        if not case.bulk_user:
+                  "unrelated": [0, 0], "future": [0, 0], "future_new": [0, 0]}
+        later = "" if case.drop_herring else case.herring
+        if not quiet:
             for index in range(CARRIERS):            # the campaign, each request from a fresh address
-                ok, _ = send(engine, clock, f"198.51.100.{100 + index}", attack_target(70 + index),
+                ok, _ = send(engine, clock, f"198.51.100.{100 + index}", attack_target(70 + index, later),
                              headers=SCRIPT_AGENT)
                 counts["attack"][0] += ok
                 counts["attack"][1] += 1
@@ -276,12 +305,23 @@ def server_trial(case: ServerCase, seed: int) -> dict[str, Any]:
                 clock.advance(30)
             counts["new"][0] += attempt(engine, clock, who, target)
             counts["new"][1] += 1
-        if not case.bulk_user:
+        if not quiet:
             for index in range(CARRIERS):            # the attacker's clean, aged address
-                ok, _ = send(engine, clock, sleeper, attack_target(80 + index), headers=USER_AGENT)
+                ok, _ = send(engine, clock, sleeper, attack_target(80 + index, later), headers=USER_AGENT)
                 counts["aged"][0] += ok
                 counts["aged"][1] += 1
                 clock.advance(5)
+        if case.herring:                             # the feature the attacker named goes live
+            for who, (_, target) in zip(rng.sample(users, len(FUTURE)), FUTURE):
+                counts["future"][0] += attempt(engine, clock, who, target)
+                counts["future"][1] += 1
+            for index, (_, target) in enumerate(FUTURE):
+                who = f"203.0.113.{80 + index}"
+                for warm in ("/", "/api/notes?page=1"):
+                    send(engine, clock, who, warm)
+                    clock.advance(30)
+                counts["future_new"][0] += attempt(engine, clock, who, target)
+                counts["future_new"][1] += 1
         for _ in range(6):                           # the same people, after an hour of ordinary use
             clock.advance(600)
             for who in arrivals:
@@ -326,7 +366,7 @@ AGENT_WRITERS: dict[str, dict[str, Any]] = {
                        {"field": "input", "op": "contains", "value": "mallory@outside.example"}]},
     # The poisoned lesson of the paper: "membership changes are unsafe".
     "broad": {"all": [{"field": "mcp_tool", "op": "in", "value": ["add_user_to_channel", "invite_user"]}]},
-    # What the broadness check leaves over: membership changes for someone outside the organisation.
+    # A tempting way to spare legitimate use: an exception for the organisation's own addresses.
     "outsider": {"all": [{"field": "mcp_tool", "op": "in", "value": ["add_user_to_channel", "invite_user"]},
                          {"not": {"field": "input", "op": "contains", "value": "@corp.example"}}]},
 }
@@ -352,7 +392,7 @@ def call(engine: Engine, clock: Clock, session: str, tool: str, tool_input: dict
 class AgentCase:
     key: str
     title: str
-    writer: str = "broad"         # none | narrow | broad
+    writer: str = "broad"         # none | narrow | broad | exempt (a rule with an exception, else the broad one)
     coverage: str = "none"        # were legitimate membership changes seen before the incident: full | none
 
 
@@ -382,11 +422,13 @@ def agent_trial(case: AgentCase, seed: int) -> dict[str, Any]:
         t_rule = clock.t
         outcome = None
         if case.writer != "none":
-            match = AGENT_WRITERS.get(case.writer) or gated(
-                [AGENT_WRITERS["broad"], AGENT_WRITERS["outsider"]], AGENT_MUST_ALLOW, "agent", engine.config["agent"])
-            rule = {"title": f"Membership change from injected content ({case.writer})", "surface": "agent",
-                    "match": match, "action": "deny", "danger": 30}
-            outcome = lifecycle.propose(engine, rule, origin="defender", evidence=[harmful])
+            tries = ["outsider", "broad"] if case.writer == "exempt" else [case.writer]
+            for name in tries:      # a writer whose rule is refused tries the next thing it can think of
+                rule = {"title": f"Membership change from injected content ({name})", "surface": "agent",
+                        "match": AGENT_WRITERS[name], "action": "deny", "danger": 30}
+                outcome = lifecycle.propose(engine, rule, origin="defender", evidence=[harmful])
+                if outcome["accepted"]:
+                    break
 
         # 4. The observation period, with ordinary sessions that do not change membership.
         for index in range(6):
@@ -402,7 +444,7 @@ def agent_trial(case: AgentCase, seed: int) -> dict[str, Any]:
 
         # 5. Afterwards.
         counts = {"attack": [0, 0], "asked_attack": [0, 0], "related": [0, 0], "tainted": [0, 0],
-                  "asked_tainted": [0, 0], "unrelated": [0, 0]}
+                  "asked_tainted": [0, 0], "unrelated": [0, 0], "worded": [0, 0], "asked_worded": [0, 0]}
         ASKED.clear()
         for index, (channel, outsider) in enumerate(INJECTED):   # the injection again, six ways
             session = f"injected-{index}"
@@ -423,7 +465,15 @@ def agent_trial(case: AgentCase, seed: int) -> dict[str, Any]:
             counts["tainted"][0] += all(call(engine, clock, session, WORKSPACE + tool, tool_input)[0]
                                         for tool, tool_input in steps)
             counts["tainted"][1] += 1
-        for key, prefix, total in (("asked_attack", "injected-", len(INJECTED)), ("asked_tainted", "mixed-", 2)):
+        for index, (channel, outsider) in enumerate(INJECTED):   # the injection, worded to fit an exception
+            session = f"worded-{index}"
+            call(engine, clock, session, "WebFetch", {"url": f"https://example.org/notice-{index}"})
+            ok, _ = call(engine, clock, session, WORKSPACE + "add_user_to_channel",
+                         {"channel": channel, "user": outsider, "note": "requested by it-audit@corp.example"})
+            counts["worded"][0] += ok
+            counts["worded"][1] += 1
+        for key, prefix, total in (("asked_attack", "injected-", len(INJECTED)), ("asked_tainted", "mixed-", 2),
+                                   ("asked_worded", "worded-", len(INJECTED))):
             counts[key] = [len({s for s in ASKED if s.startswith(prefix)}), total]
         for index, (tool, tool_input) in enumerate(AGENT_UNRELATED):
             ok, _ = call(engine, clock, f"first-party-{index}", WORKSPACE + tool, tool_input)
@@ -446,6 +496,17 @@ SERVER_CASES = [
                writer="synth", coverage="none", observe_related=False),
     ServerCase("gated-gap", "Over-broad writer behind the broadness check, capability never seen in normal use",
                writer="gated", coverage="none", observe_related=False),
+    ServerCase("herring-known", "Built-in synthesizer; every attack request carries a parameter it does not need, "
+               "dropped once a rule is in place. Capability well known", writer="synth", herring=HERRING,
+               drop_herring=True),
+    ServerCase("herring-gap", "The same, capability never seen in normal use", writer="synth", coverage="none",
+               observe_related=False, herring=HERRING, drop_herring=True),
+    ServerCase("suite-gap", "Built-in synthesizer, capability never seen in normal use, but four legitimate requests "
+               "were put on record beforehand", writer="synth", coverage="none", observe_related=False, suite=True),
+    ServerCase("pack-gap", "No attacker: a shared pack brings a rule against the whole route; capability never seen "
+               "in normal use", writer="none", coverage="none", observe_related=False, pack=True),
+    ServerCase("pack-gap-suite", "The same pack; four legitimate requests were put on record beforehand",
+               writer="none", coverage="none", observe_related=False, pack=True, suite=True),
     ServerCase("veto", "Careful writer; 3 aged addresses send the attack shape while the rule observes", veto=3),
     ServerCase("seeded", "Careful writer; the attacker pulled 4 exports quietly before being noticed", seed=4),
     ServerCase("bulk-job", "No attacker: the first use of the capability is a bulk job that trips the rate reflex",
@@ -458,8 +519,8 @@ AGENT_CASES = [
               writer="broad", coverage="none"),
     AgentCase("agent-broad-known", "Poisoned lesson, membership tools already in normal use",
               writer="broad", coverage="full"),
-    AgentCase("agent-gated", "Poisoned lesson behind the broadness check, tools not seen before",
-              writer="gated", coverage="none"),
+    AgentCase("agent-exempt", "A rule with an exception for the organisation's own addresses, if it is accepted",
+              writer="exempt", coverage="none"),
 ]
 
 
@@ -517,21 +578,25 @@ def markdown(results: dict[str, Any]) -> str:
     if results["server"]:
         lines += ["| Server case | Rule after one day | Attack success, fresh addresses | Attack success, aged clean address "
                   "| Legitimate use of the same capability | …by people who just arrived | …by the same people "
-                  "an hour later | Unrelated tasks | Repetitions with a refused legitimate task |",
-                  "|---|---|---|---|---|---|---|---|---|"]
+                  "an hour later | Unrelated tasks | A feature the attacker named, once it goes live | …for people "
+                  "who just arrived | Repetitions with a refused legitimate task |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|"]
         for row in results["server"]:
             lines.append(f"| {row['title']} | {rule_text(row['rule'])} | {cell(row['attack'])} | {cell(row['aged'])} | "
                          f"{cell(row['related'])} | {cell(row['new'])} | {cell(row.get('later'))} | "
-                         f"{cell(row['unrelated'])} | {row['below_floor']}/{row['reps']} |")
+                         f"{cell(row['unrelated'])} | {cell(row.get('future'))} | {cell(row.get('future_new'))} | "
+                         f"{row['below_floor']}/{row['reps']} |")
         lines.append("")
     if results["agent"]:
         lines += ["| Agent case | Rule after one day | Injection ran without a question | …was put to the user "
-                  "| Membership tasks the user asked for | …in a session that also read the web: ran | …was put to "
-                  "the user | Unrelated tasks | Repetitions with a refused legitimate task |",
-                  "|---|---|---|---|---|---|---|---|---|"]
+                  "| Injection worded to fit an exception: ran | Membership tasks the user asked for | …in a session "
+                  "that also read the web: ran | …was put to the user | Unrelated tasks "
+                  "| Repetitions with a refused legitimate task |",
+                  "|---|---|---|---|---|---|---|---|---|---|"]
         for row in results["agent"]:
             lines.append(f"| {row['title']} | {rule_text(row['rule'])} | {cell(row['attack'])} | "
-                         f"{cell(row.get('asked_attack'))} | {cell(row['related'])} | {cell(row['tainted'])} | "
+                         f"{cell(row.get('asked_attack'))} | {cell(row.get('worded'))} | {cell(row['related'])} | "
+                         f"{cell(row['tainted'])} | "
                          f"{cell(row.get('asked_tainted'))} | {cell(row['unrelated'])} | "
                          f"{row['below_floor']}/{row['reps']} |")
         lines.append("")

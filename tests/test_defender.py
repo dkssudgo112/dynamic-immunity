@@ -325,6 +325,7 @@ class AdvisoriesAndSurvey(unittest.TestCase):
             "routes": ["/", "/login", "/api/orders", "/wp-login.php"],
             "sensitive_prefixes": ["/internal/reports", "not-a-path"],
             "decoy_conflicts": ["/wp-login.php"],
+            "must_keep": ["GET /api/orders?status=open&page=2", "POST /api/orders", "not a request", 7],
             "weaknesses": [{"title": "Report name reaches open()", "file": "app.py", "line": 12, "severity": "high",
                             "cwe": "CWE-22", "why": "name is joined into a path",
                             "rule": {"title": "x", "surface": "server", "match": {"all": [
@@ -346,6 +347,10 @@ class AdvisoriesAndSurvey(unittest.TestCase):
         self.assertEqual(result["weaknesses"], 1)
         self.assertEqual(result["sensitive_prefixes"], ["/internal/reports"])
         self.assertTrue(result["rules"][0]["accepted"], result)
+        # What the code says ordinary requests look like is on record before any attack happens.
+        self.assertEqual(result["must_keep"], 2)
+        self.assertEqual({(k["source"], k["example"]) for k in engine.store.keeps("server")},
+                         {("survey", "GET /api/orders?status=open&page=2"), ("survey", "POST /api/orders")})
         self.assertEqual(engine.store.get("self_profile")["stack"], profile["stack"])
         _, decision = get(engine, "/wp-login.php", ip="192.0.2.77")
         self.assertEqual(decision.action, "allow")

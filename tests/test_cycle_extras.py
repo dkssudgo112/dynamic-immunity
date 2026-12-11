@@ -72,6 +72,9 @@ class Vaccine(unittest.TestCase):
         lifecycle.propose(engine, rule, origin="defender", evidence=ids)
         clock.now += engine.config["learning"]["observe_seconds"] + 1
         lifecycle.cycle(engine)
+        # The campaign comes back from another address and is stopped: the rule has now proved itself here.
+        _, decision = get(engine, "/api/v4/internal/zxqdump?tok=zz&mode=full", ip="198.51.100.44")
+        assert decision.action == "deny"
         return engine
 
     def test_pack_carries_rules_only_and_is_reverified_on_import(self):

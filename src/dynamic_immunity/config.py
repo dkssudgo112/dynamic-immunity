@@ -91,6 +91,7 @@ DEFAULTS: dict[str, Any] = {
         # may refuse clients in good standing.
         "precedent_samples": 3,
         "antibody_ttl_seconds": 30 * 86400,
+        "max_antibodies": 500,
         "corpus_size": 5000,
         "corpus_per_client": 200,
         "corpus_sample": 1.0,

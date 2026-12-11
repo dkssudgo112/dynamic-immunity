@@ -109,6 +109,19 @@ immunity defender status
 
 See [defender.md](defender.md) for connecting models.
 
+## Requests that must keep working
+
+A rule learned from an attack can be too broad, and an attacker can try to make it so. Before you let the guard enforce, tell it what legitimate use of your sensitive routes looks like:
+
+```bash
+immunity survey ./my-app                                  # a connected model reads the code and lists typical requests
+immunity keep add "GET /api/export?scope=mine&fmt=csv"    # or add them yourself
+immunity keep add "POST /api/admin/members"
+immunity keep list
+```
+
+No learned rule is accepted if it would refuse a request on this list, and adding an entry withdraws a rule already in force that would. Add the requests of a new feature before it ships: a sample of past traffic cannot know them. See [rules.md](rules.md#requests-that-must-keep-working).
+
 ## Security updates
 
 Register the command yourself. The defender can only ask for it by name.

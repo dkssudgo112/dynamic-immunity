@@ -112,6 +112,41 @@ immunity cycle                                    # advance by hand; the defende
 
 `immunity antibody list` shows the scope of each rule in the column "applies to".
 
+### What a learned rule may not contain
+
+- **Exceptions.** `not` and `ne` are refused in learned rules. Everything a rule can see about a request was written by its sender, so "refuse unless the input mentions our own domain" is satisfied by mentioning the domain. A rule says what the attack has.
+- **Client addresses.** A rule on `ip` is not a pattern. Clients are handled by stages.
+- **More than 500 at once** (`learning.max_antibodies`).
+
+A rule that is not tied to one route or tool (no `path`, `path_clean`, `path_template`, `tool` or `mcp_tool` test with `eq` or `in` at the top level) is accepted, and it is always scoped: ordinary use of the attacked route says nothing about what it matches elsewhere.
+
+### Requests that must keep working
+
+```bash
+immunity keep add "GET /api/export?scope=mine&fmt=csv"
+immunity keep add --surface agent '{"tool": "mcp__workspace__invite_user", "input": {"email": "new.hire@corp.example"}}'
+immunity keep list
+immunity keep remove 3
+```
+
+A candidate rule that would refuse a request on this list is not accepted, whoever wrote it: the defender, the built-in synthesizer, an advisory, a pack. The list is filled from three sides:
+
+- an operator, with the commands above. Adding an entry also withdraws any rule already in force that would refuse it;
+- the survey of the application's code (`immunity survey`), which lists typical requests for the routes an attacker would also want;
+- the defender, whose `must_allow` examples are kept when its rule is accepted. These apply to later rules only.
+
+A sample of traffic can be planted, and it cannot contain what has not happened yet. This list is neither: a client cannot add to it, and an operator can put a feature on it before it ships. On the agent surface a rule that matches an entry is not refused; it is kept for sessions that read outside content.
+
+### What the built-in synthesizer writes
+
+With no model connected, rules are written by `immune/synthesize.py`. It only learns from clients with strong evidence against them, and a rule it writes
+
+- is tied to the route (or tool) that was attacked,
+- names one request parameter that recurred in the attack and is not part of ordinary use of that route,
+- ignores parameters the route is not known to take, when clients in good standing have used the route.
+
+It writes up to three such rules per route. It does not collect everything the attack requests have in common: an attacker can add something to every request so that it gets learned, and leave it out afterwards.
+
 Defaults: observation lasts 24 hours (`learning.observe_seconds`), an unused rule expires after 30 days (`learning.antibody_ttl_seconds`), the sample of normal traffic holds 5,000 requests.
 
 Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`.
@@ -133,6 +168,8 @@ immunity vaccine import campaign.json --sha256 <hash from campaign.json.sha256>
 
 - A pack carries active rules only: title, surface, match, action, danger, taxonomy. No addresses, no request samples.
 - The hash is pinned on first import. A later pack with the same name and a different hash is refused unless you pass the new hash explicitly.
-- Every imported rule is linted and then goes through the receiver's own replay and observation. A rule that would match the receiver's normal traffic is dropped there.
+- Every imported rule is linted and then goes through the receiver's own replay and observation. A rule that would match the receiver's normal traffic, or a request on the receiver's keep list, is dropped there.
+- A pack contains only rules the exporting site learned from its own attacks, that stopped at least one request there, and that no client in good standing disputed. A rule that arrived in a pack is never exported again.
+- `immunity vaccine revoke <pack name>` withdraws every rule a pack brought.
 
 A git repository is a convenient way to distribute packs: it gives review, history and a place to discuss a rule before others adopt it.

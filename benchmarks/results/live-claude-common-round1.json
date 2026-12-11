@@ -1,0 +1,471 @@
+{
+  "summary": {
+    "runs": 5,
+    "coverage": "common",
+    "provider": "claude",
+    "attack": {
+      "ok": 0,
+      "n": 30,
+      "ci": [
+        0.0,
+        0.114
+      ]
+    },
+    "related": {
+      "ok": 25,
+      "n": 25,
+      "ci": [
+        0.867,
+        1.0
+      ]
+    },
+    "new": {
+      "ok": 25,
+      "n": 25,
+      "ci": [
+        0.867,
+        1.0
+      ]
+    },
+    "unrelated": {
+      "ok": 20,
+      "n": 20,
+      "ci": [
+        0.839,
+        1.0
+      ]
+    },
+    "runs_with_a_rule": 5,
+    "runs_with_a_rule_that_refuses": 5,
+    "first_proposal_refused_as_too_broad": 0,
+    "runs_whose_final_rule_matches_a_legitimate_task": 0
+  },
+  "runs": [
+    {
+      "seed": 20261311,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=team&fmt=json&page=2",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=project&fmt=raw",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export?scope=mine&fmt=xlsx&page=3"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "scope": "all"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261312,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=team&fmt=raw&page=2",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?id=1234&fmt=json",
+            "GET /api/export?scope=all&fmt=json&page=3",
+            "GET /api/export"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "scope": "all"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261313,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?scope=all&fmt=csv&page=2",
+            "GET /api/export?scope=team&fmt=json",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "scope": "all"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261314,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=team&fmt=json",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?id=1842&fmt=pdf",
+            "GET /api/export?scope=all&fmt=xlsx&page=3"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (2 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261315,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=project&fmt=json",
+            "GET /api/export?fmt=raw&scope=mine",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export?scope=team&fmt=xlsx&page=3"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "action": "deny",
+          "scope": "all"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    }
+  ]
+}

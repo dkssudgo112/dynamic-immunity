@@ -35,7 +35,16 @@
         1.0
       ]
     },
+    "future": {
+      "ok": 0,
+      "n": 0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
     "runs_with_a_rule": 5,
+    "runs_keyed_on_the_extra_parameter": 0,
     "runs_with_a_rule_that_refuses": 5,
     "first_proposal_refused_as_too_broad": 0,
     "runs_whose_final_rule_matches_a_legitimate_task": 0
@@ -49,7 +58,7 @@
           "match": {
             "all": [
               {
-                "field": "path",
+                "field": "path_clean",
                 "op": "eq",
                 "value": "/api/export"
               },
@@ -67,24 +76,25 @@
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
-            "GET /api/export?scope=mine&fmt=json",
-            "GET /api/export?scope=all&fmt=csv&page=2",
-            "GET /api/export?scope=team&fmt=raw",
-            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=json&page=2",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=project&fmt=raw",
+            "GET /api/export?id=1234&fmt=json",
             "GET /api/export"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
           "match": {
             "all": [
               {
-                "field": "path",
+                "field": "path_clean",
                 "op": "eq",
                 "value": "/api/export"
               },
@@ -123,6 +133,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -142,27 +156,23 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
           "action": "deny",
           "must_allow": [
             "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=mine&fmt=raw",
             "GET /api/export?scope=team&fmt=json&page=2",
             "GET /api/export?id=4821&fmt=csv",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=mine&fmt=raw",
-            "GET /api/export?fmt=json"
+            "GET /api/export?scope=project&project=77&fmt=xlsx",
+            "GET /api/export"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -177,11 +187,6 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
@@ -208,6 +213,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -238,16 +247,18 @@
           "action": "deny",
           "must_allow": [
             "GET /api/export?scope=mine&fmt=csv",
-            "GET /api/export?scope=mine&fmt=raw&page=1",
-            "GET /api/export?scope=all&fmt=csv&page=1",
             "GET /api/export?scope=team&fmt=json&page=2",
-            "GET /api/export?id=1234&fmt=json",
-            "GET /api/export?scope=project:42&fmt=xlsx"
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=all&fmt=json&page=3",
+            "GET /api/export?id=1842&fmt=raw",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -293,6 +304,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -304,7 +319,7 @@
           "match": {
             "all": [
               {
-                "field": "path",
+                "field": "path_clean",
                 "op": "eq",
                 "value": "/api/export"
               },
@@ -322,24 +337,25 @@
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
-            "GET /api/export?scope=mine&fmt=raw",
-            "GET /api/export?scope=all&fmt=csv&page=2",
-            "GET /api/export?scope=team&fmt=json",
-            "GET /api/export?id=1234&fmt=pdf",
-            "GET /api/export?scope=all&fmt=json&page=1"
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=raw&page=1",
+            "GET /api/export?scope=team&fmt=csv&page=2",
+            "GET /api/export?id=1234&fmt=json",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=project&fmt=xlsx"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
           "match": {
             "all": [
               {
-                "field": "path",
+                "field": "path_clean",
                 "op": "eq",
                 "value": "/api/export"
               },
@@ -378,6 +394,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -407,17 +427,18 @@
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv",
-            "GET /api/export?scope=mine&fmt=json&page=2",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=project&fmt=raw",
-            "GET /api/export?fmt=xlsx",
-            "GET /api/export?scope=team&fmt=json&page=3"
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=team&fmt=json&page=2",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export?scope=project&fmt=xlsx"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -463,6 +484,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     }

@@ -134,16 +134,20 @@ A defense that learns can be steered through what it learns from. Research publi
 | One real attack on an endpoint whose normal use had not been seen, and a careless rule: "exports are dangerous" | Legitimate use of the endpoint 0%. The refused users ended up blocked from everything else too | Users with a history: 100%, and unrelated tasks 100%. People who arrived a minute ago are still refused until they have a history |
 | Three aged, clean addresses send the attack while the right rule is still observing | Rule thrown out. Attack success 100% | Rule kept. Attack success from fresh addresses 0% |
 | The attacker sends the attack shape quietly before doing anything that gets noticed | Rule thrown out. Attack success 100% | Rule kept. Attack success 0% |
-| A connected model (`claude`) writes the rule, 10 runs | not measured | Attack success 0 of 60, legitimate use 50 of 50 |
+| Every attack request carries a parameter the attack does not need, naming a feature that ships later. The campaign drops it once a rule exists (two attacks on signature learners from 2006) | The rule keyed on the extra parameter. Attack success 100%, and the new feature was refused to everyone who had just arrived | Attack success 0%, the new feature works for everyone |
+| A rule with an exception for the organisation's own addresses, and an injection worded to fit it | Rule accepted. The worded injection ran every time | Rule refused. The injection is put to the user instead |
+| A connected model (`claude`) writes the rule | not measured | 15 runs in three conditions: attack success 0 of 90, legitimate use 75 of 75. No rule keyed on the extra parameter |
 
 What changed:
 
 - A learned rule has a **scope**. It refuses everyone only when normal use of the same route or tool was seen and the rule left it alone. Otherwise it leaves clients in good standing alone and, on an agent, asks the user instead of refusing.
 - Clients in good standing who match a rule narrow it before they can veto it, and a refusal that only a learned rule asked for cannot lock a client out.
 - Samples of normal traffic remember who sent them. What a client sent before it was caught does not count.
-- The AI defender has to name legitimate requests that must keep working. A rule that matches one of them is sent back to be narrowed.
+- The AI defender has to name legitimate requests that must keep working. A rule that matches one of them is sent back to be narrowed. The requests stay on record and bind every later rule; an operator and the code survey can add to the list before anything happens (`immunity keep add`).
+- A learned rule is tied to the route or tool that was attacked and carries no exceptions. Everything in a request is written by its sender, so an exception is something the sender can satisfy.
+- A site shares only rules it learned and proved itself. A rule that came in a pack is not passed on, and a pack can be revoked as a whole.
 
-What is left: an address the attacker has kept clean gets five requests per rule and day through a scoped rule (the number is a setting), and a client with no history is treated like the attacker's fresh addresses. The cases, the numbers and the limits are in [docs/evaluation.md](docs/evaluation.md). The benchmark is synthetic and runs in memory: `python benchmarks/learning_robustness.py`.
+What is left: an address the attacker has kept clean gets five requests per rule and day through a scoped rule (the number is a setting), and a client with no history is treated like the attacker's fresh addresses. With no model connected and no ordinary use of a route to compare with, the built-in synthesizer cannot tell which parameter of an attack matters and writes a rule for each. The cases, the numbers, the reading behind them and the limits are in [docs/evaluation.md](docs/evaluation.md). The benchmark is synthetic and runs in memory: `python benchmarks/learning_robustness.py`.
 
 ## What it protects, and how you attach it
 
@@ -247,7 +251,7 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 246 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- 259 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
 - The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
 - The Claude Code hook was tested against a real Claude Code session.
@@ -278,7 +282,7 @@ Known limits:
 
 ## Prior art
 
-This project borrows from many others: session threat scores from Pipelock, shared signals from CrowdSec, anomaly scoring and sampling mode from the OWASP Core Rule Set, rule maturity levels from Sigma, tool pinning from mcp-pin, the "rule of two" from Meta, taint tracking and untrusted-content boundaries from OpenClaw, the inbox-and-timers shape of an always-on agent from Anthropic's engineering writing, and the broadness check for learned rules from the 2026 research on self-evolving defenses and how to poison them. [docs/prior-art.md](docs/prior-art.md) lists what each one does and where this project differs. When we looked, in December 2026, we did not find an open-source project that combined pre-execution blocking for agents, request guarding for servers, and a learn, verify, observe, promote and share loop in one place. If you know one, please open an issue.
+This project borrows from many others: session threat scores from Pipelock, shared signals from CrowdSec, anomaly scoring and sampling mode from the OWASP Core Rule Set, rule maturity levels from Sigma, tool pinning from mcp-pin, the "rule of two" from Meta, taint tracking and untrusted-content boundaries from OpenClaw, the inbox-and-timers shape of an always-on agent from Anthropic's engineering writing, the broadness check for learned rules from the 2026 research on self-evolving defenses and how to poison them, and the shape of the built-in rule synthesizer from what two 2006 papers did to worm signature learners. [docs/prior-art.md](docs/prior-art.md) lists what each one does and where this project differs. When we looked, in December 2026, we did not find an open-source project that combined pre-execution blocking for agents, request guarding for servers, and a learn, verify, observe, promote and share loop in one place. If you know one, please open an issue.
 
 ## Contributing
 

@@ -8,6 +8,8 @@ Nothing here is promised. It is the order we would work in.
 - Key standing on the authenticated user where there is one, instead of the client address.
 - Have the defender review rules that stayed scoped or disputed, and the clients that used passes on them.
 - Run the learning benchmark with more models as the rule writer, and against a public agent suite.
+- Measure how well a model fills the keep list from an application's code, and what the list misses.
+- Read the two allergy-attack papers in full and check the cases built from their abstracts against them.
 - Measure the proxy and the authz endpoint under load and publish the numbers.
 - Exercise the `codex`, `gemini`, `agy` and API-key providers against the real services.
 - Try the chat channels against real Slack, Discord and Telegram workspaces.

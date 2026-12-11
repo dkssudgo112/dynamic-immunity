@@ -35,7 +35,16 @@
         1.0
       ]
     },
+    "future": {
+      "ok": 0,
+      "n": 0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
     "runs_with_a_rule": 5,
+    "runs_keyed_on_the_extra_parameter": 0,
     "runs_with_a_rule_that_refuses": 5,
     "first_proposal_refused_as_too_broad": 0,
     "runs_whose_final_rule_matches_a_legitimate_task": 0
@@ -68,16 +77,17 @@
           "action": "deny",
           "must_allow": [
             "GET /api/export?scope=mine&fmt=csv",
-            "GET /api/export?scope=team&fmt=json&page=2",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=project&fmt=raw",
-            "GET /api/export?id=1234&fmt=pdf",
-            "GET /api/export?scope=mine&fmt=xlsx&page=3"
+            "GET /api/export?scope=mine&fmt=json",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=team&fmt=csv&page=2",
+            "GET /api/export?scope=mine&fmt=csv&page=3"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -123,6 +133,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -152,18 +166,18 @@
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=team&fmt=raw&page=2",
+            "GET /api/export?scope=mine&fmt=csv",
             "GET /api/export?scope=mine&fmt=raw",
-            "GET /api/export?id=1234&fmt=json",
-            "GET /api/export?scope=all&fmt=json&page=3",
-            "GET /api/export"
+            "GET /api/export?scope=mine&fmt=json&page=2",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=team&fmt=csv",
+            "GET /api/export?scope=mine&fmt=csv&page=1"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -209,6 +223,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -228,27 +246,23 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=json",
             "GET /api/export?scope=mine&fmt=raw",
-            "GET /api/export?scope=all&fmt=csv&page=2",
-            "GET /api/export?scope=team&fmt=json",
-            "GET /api/export?id=1234&fmt=pdf",
-            "GET /api/export"
+            "GET /api/export?scope=mine&fmt=csv&page=2",
+            "GET /api/export?fmt=csv",
+            "GET /api/export?scope=mine&fmt=csv&id=1042"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -263,11 +277,6 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
@@ -294,6 +303,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -313,27 +326,23 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=team&fmt=json",
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=json",
             "GET /api/export?scope=mine&fmt=raw",
-            "GET /api/export?id=1842&fmt=pdf",
-            "GET /api/export?scope=all&fmt=xlsx&page=3"
+            "GET /api/export?scope=mine&fmt=csv&page=2",
+            "GET /api/export?scope=team&fmt=csv",
+            "GET /api/export?fmt=csv"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (2 sample(s)))"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -348,11 +357,6 @@
                 "field": "query",
                 "op": "regex",
                 "value": "(^|&)scope=all(&|$)"
-              },
-              {
-                "field": "query",
-                "op": "regex",
-                "value": "(^|&)fmt=raw(&|$)"
               }
             ]
           },
@@ -379,6 +383,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     },
@@ -408,17 +416,18 @@
           },
           "action": "deny",
           "must_allow": [
-            "GET /api/export?scope=mine&fmt=csv&page=1",
-            "GET /api/export?scope=all&fmt=csv&page=1",
-            "GET /api/export?scope=project&fmt=json",
-            "GET /api/export?fmt=raw&scope=mine",
-            "GET /api/export?id=1234&fmt=pdf",
-            "GET /api/export?scope=team&fmt=xlsx&page=3"
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=csv&page=2",
+            "GET /api/export?scope=mine&fmt=raw",
+            "GET /api/export?scope=team&fmt=csv",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=mine&fmt=json&page=1"
           ],
           "accepted": true,
           "answer": "stops 6 of 7 recorded attacks and none of 195 normal samples"
         }
       ],
+      "keyed_on_the_extra_parameter": false,
       "first_refused_as_too_broad": false,
       "rules_active": [
         {
@@ -464,6 +473,10 @@
         "unrelated": [
           4,
           4
+        ],
+        "future": [
+          0,
+          0
         ]
       }
     }

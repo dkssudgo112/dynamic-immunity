@@ -104,13 +104,13 @@ The defender is not a process that thinks continuously. It is a series of short 
 | Step | What happens | Who can do it |
 |---|---|---|
 | propose | lint the rule (schema, no unsafe regular expressions), refuse duplicates | defender, synthesis, vaccine import, advisory, survey |
-| verify | replay against the recorded attack events and the sample of normal traffic; must stop the first and leave alone what clients in good standing did. The AI defender also has to name legitimate requests that must keep working, and the rule must match none of them | automatic |
+| verify | refuse exceptions and client addresses in a learned rule; replay against the recorded attack events and the sample of normal traffic (must stop the first and leave alone what clients in good standing did); check against the requests on record that must keep working, to which the AI defender adds with every rule | automatic |
 | scope | decide whom the rule may refuse: everyone, or only clients without good standing | automatic |
 | observe | match live traffic without blocking; count matches from hostile clients, from clients in good standing (disputes), and from unknown ones | automatic |
 | promote | after the observation period; two disputes narrow the scope | automatic, plus a second model's review when two are connected |
 | reject | five clients in good standing matched while it observed, or an operator reports a false positive | automatic or operator |
 | expire | no match for 30 days | automatic |
-| share | export active rules as a vaccine pack | operator |
+| share | export, as a vaccine pack, the rules that were learned here, stopped something here and were not disputed; an imported rule is not passed on | operator |
 
 "Good standing" on a server means at least five requests over at least ten minutes, a normal stage and nothing held against the client in the last week; for an agent it means a session that has read nothing from outside. A first-time visitor's match proves nothing either way: it may be the next address of the same campaign. Why a learned rule has a scope, and what disputes do, is in [rules.md](rules.md#scope-whom-a-learned-rule-may-refuse); what was measured is in [evaluation.md](evaluation.md).
 

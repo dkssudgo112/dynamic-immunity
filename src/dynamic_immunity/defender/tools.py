@@ -17,7 +17,7 @@ from typing import Any, Callable
 from .. import decoys, notify
 from ..engine import STAGES, Engine
 from ..immune import lifecycle
-from ..immune.verify import also_refuses, replay_from_store
+from ..immune.verify import also_refuses, capability, example_view, replay_from_store
 from ..normalize import path_template
 from ..rules import REGEX_ORIGINS, Rule, lint
 
@@ -128,7 +128,36 @@ class Toolbox:
         return {"incident": incident["id"], "principal": incident["principal"], "surface": incident["surface"],
                 "events_total": incident["events"], "stage_now": self.engine.stage_of(state),
                 "lasted_seconds": round(incident["updated"] - incident["opened"], 1),
-                "rules_hit": incident["rules"], "events": [describe_event(r, base) for r in rows]}
+                "rules_hit": incident["rules"], "events": [describe_event(r, base) for r in rows],
+                "normal_use_of_the_same_routes": self._contrast(rows, incident["surface"])}
+
+    def _contrast(self, rows: list[dict[str, Any]], surface: str) -> list[str]:
+        """What clients in good standing do on the routes or tools this incident touched.
+
+        A writer who is shown only the attack concludes things about the whole route. The same route in
+        ordinary use, next to it, is what shows where the line is.
+        """
+        used = set()
+        for row in rows:
+            try:
+                used.add(capability(json.loads(row["payload"])["view"]))
+            except (ValueError, KeyError):
+                continue
+        used.discard("")
+        seen: list[str] = []
+        for payload, _, vouched in self.engine.store.corpus_rows(surface, limit=2000):
+            if not vouched:
+                continue
+            try:
+                view = json.loads(payload)["view"]
+            except (ValueError, KeyError):
+                continue
+            text = str(view.get("target") or f"{view.get('tool', '')} {view.get('input', '')}")[:160]
+            if capability(view) in used and text not in seen:
+                seen.append(text)
+                if len(seen) >= 6:
+                    break
+        return seen or ["none recorded: nobody in good standing has used these routes or tools yet"]
 
     def _get_timeline(self, args: dict[str, Any]) -> dict[str, Any]:
         principal = str(args["principal"])
@@ -153,6 +182,9 @@ class Toolbox:
     def _list_antibodies(self, args: dict[str, Any]) -> dict[str, Any]:
         wanted = args.get("state")
         rows = [r for r in lifecycle.summary(self.engine) if not wanted or r["state"] == wanted]
+        for row in rows:
+            if row["origin"] == "vaccine":      # written by whoever published the pack
+                row["title"], row["note"] = wrap(row["title"], 160), wrap(row["note"], 200)
         return {"antibodies": rows[:40]}
 
     def _get_profile(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -255,22 +287,53 @@ class Toolbox:
         rule = dict(args["rule"])
         rule.setdefault("id", "probe")
         rule.setdefault("title", "probe")
-        examples = args.get("must_allow") if isinstance(args.get("must_allow"), list) else []
+        surface = "agent" if rule.get("surface") == "agent" else "server"
+        examples = self._legitimate(args.get("must_allow"), evidence, surface)
         refused, usable = ([], 0) if lint(rule, allow_regex=True) else also_refuses(
             Rule.from_dict(rule), examples, self.engine.config["agent"])
         if usable < MIN_MUST_ALLOW:
             return {"error": f"list at least {MIN_MUST_ALLOW} legitimate requests on the same route or tool that "
                              'must keep working, as must_allow: "GET /path?query" for a server, '
-                             '{"tool": "...", "input": {...}} for an agent'}
-        if refused:
+                             '{"tool": "...", "input": {...}} for an agent. A request that was recorded as part '
+                             "of the attack does not count"}
+        if refused and surface == "server":
             return {"refused": "too broad: the rule would also refuse legitimate requests you listed: "
                                + "; ".join(refused[:5]) + ". Keep what the recorded attack has and these lack."}
         outcome = lifecycle.propose(self.engine, dict(args["rule"]), origin="defender", evidence=evidence,
-                                    note=str(args.get("reason", ""))[:300])
+                                    note=str(args.get("reason", ""))[:300], must_allow=examples)
         if outcome["accepted"]:
+            # What the writer said must keep working is kept and held against every later rule.
+            for example in examples[:8]:
+                self.engine.store.add_keep(surface, example, "defender", outcome["id"])
             self.actions.append({"tool": "propose_antibody", "id": outcome["id"],
                                  "title": str(args["rule"].get("title", ""))[:120], "state": outcome["state"]})
         return outcome
+
+    def _legitimate(self, given: Any, evidence: list[str], surface: str) -> list[Any]:
+        """The writer's must_allow examples, without any that is one of the recorded attack requests.
+
+        Text in an incident can argue that the attack is legitimate. An example that repeats a request the
+        incident recorded would turn that argument into a veto over the rule.
+        """
+        attack: set[str] = set()
+        for event_id in evidence:
+            row = self.engine.store.event(event_id)
+            if row is None:
+                continue
+            try:
+                view = json.loads(row["payload"])["view"]
+            except (ValueError, KeyError):
+                continue
+            attack.add(str(view.get("target") or (view.get("tool"), view.get("input"))))
+        kept = []
+        for example in given if isinstance(given, list) else []:
+            built = example_view(surface, example, self.engine.config["agent"])
+            if built is None:
+                continue
+            view = built[1]
+            if str(view.get("target") or (view.get("tool"), view.get("input"))) not in attack:
+                kept.append(example)
+        return kept[:16]
 
     def _add_decoy(self, args: dict[str, Any]) -> dict[str, Any]:
         full = self._room()

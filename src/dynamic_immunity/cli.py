@@ -18,11 +18,16 @@ from . import __version__, config as cfg, ui
 from .engine import Engine
 
 
+_OPENED: list[Engine] = []
+
+
 def _engine(args: argparse.Namespace) -> Engine:
     home = Path(args.home) if getattr(args, "home", None) else cfg.find_home()
     if not (home / "config.json").is_file():
         cfg.init_home(home)
-    return Engine.open(home)
+    engine = Engine.open(home)
+    _OPENED.append(engine)       # main() closes the database when the command is done
+    return engine
 
 
 def _outbox(engine: Engine) -> Any:
@@ -334,9 +339,44 @@ def cmd_vaccine(args: argparse.Namespace) -> int:
         info = vaccine.export_pack(engine, Path(args.file), name=args.name or "")
         print(f"Wrote {info['antibodies']} antibodies to {args.file}\nsha256: {info['sha256']}")
         return 0
+    if args.action == "revoke":
+        info = vaccine.revoke_pack(engine, args.file)
+        print(f"Withdrew {len(info['withdrawn'])} rule(s) from pack '{info['pack']}'."
+              if info["known"] or info["withdrawn"] else "No pack of that name was imported here.")
+        return 0
     info = vaccine.import_pack(engine, Path(args.file), expect_sha256=args.sha256 or "")
     _print(info)
     return 0 if info.get("ok") else 1
+
+
+def cmd_keep(args: argparse.Namespace) -> int:
+    """Requests that must keep working: no learned rule may refuse them."""
+    from .immune import lifecycle
+    engine = _engine(args)
+    if args.action == "add":
+        if not args.example:
+            print('Give the request, for example: immunity keep add "GET /api/export?scope=mine&fmt=csv"')
+            return 1
+        text = " ".join(args.example)
+        example: Any = json.loads(text) if text.lstrip().startswith("{") else text
+        info = lifecycle.keep(engine, args.surface, example, source="operator")
+        if info.get("error"):
+            print("Not added: " + info["error"])
+            return 1
+        print(("Added: " if info["added"] else "Already on the list: ") + info["example"])
+        for rule_id in info["withdrawn"]:
+            print(f"  withdrew {rule_id}: it would have refused this request")
+        return 0
+    if args.action == "remove":
+        done = bool(args.example) and args.example[0].isdigit() and engine.store.drop_keep(int(args.example[0]))
+        print("Removed." if done else "Give the number shown by 'immunity keep list'.")
+        return 0 if done else 1
+    rows = [[k["id"], k["surface"], k["source"], k["origin"] or "-",
+             ui.clip(k["example"] if isinstance(k["example"], str) else json.dumps(k["example"]), 90)]
+            for k in engine.store.keeps()]
+    print(ui.table(rows, ["#", "surface", "from", "rule", "request"]) if rows else
+          "Nothing yet. Add requests that must keep working with: immunity keep add \"GET /path?query\"")
+    return 0
 
 
 def cmd_approvals(args: argparse.Namespace) -> int:
@@ -487,11 +527,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("feed", cmd_feed, "check OSV for advisories affecting your dependencies")
     p.add_argument("path", nargs="?", help="project directory to read dependency files from")
     p.add_argument("--no-rules", action="store_true", help="only report; do not draft temporary rules")
-    p = add("vaccine", cmd_vaccine, "share verified antibodies: export FILE, import FILE")
-    p.add_argument("action", choices=["export", "import"])
-    p.add_argument("file")
+    p = add("vaccine", cmd_vaccine, "share verified antibodies: export FILE, import FILE, revoke PACK-NAME")
+    p.add_argument("action", choices=["export", "import", "revoke"])
+    p.add_argument("file", help="a file to export to or import from; for revoke, the name of the pack")
     p.add_argument("--name")
     p.add_argument("--sha256", help="refuse the pack unless its hash matches")
+    p = add("keep", cmd_keep, "requests that must keep working: list, add REQUEST, remove NUMBER")
+    p.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
+    p.add_argument("example", nargs="*", help='"GET /path?query", or {"tool": ..., "input": {...}} with --surface agent')
+    p.add_argument("--surface", choices=["server", "agent"], default="server")
     p = add("approvals", cmd_approvals, "requests waiting for a person: list, approve ID, deny ID")
     p.add_argument("action", nargs="?", choices=["list", "approve", "deny"], default="list")
     p.add_argument("id", nargs="?")
@@ -518,11 +562,25 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        # argparse cannot take "keep add --surface agent <request>": the request comes after an option.
+        if args.command == "keep" and not any(part.startswith("--") for part in extra):
+            args.example = list(args.example) + extra
+        else:
+            parser.error("unrecognized arguments: " + " ".join(extra))
     if not getattr(args, "func", None):
         parser.print_help()
         return 0
-    return int(args.func(args) or 0)
+    try:
+        return int(args.func(args) or 0)
+    finally:
+        # Close what the command opened. An open SQLite file stays locked on Windows.
+        while _OPENED:
+            try:
+                _OPENED.pop().store.close()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

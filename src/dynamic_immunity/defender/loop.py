@@ -482,6 +482,10 @@ class Defender:
         excluded = sorted(set(store.get("decoy_excluded", [])) |
                           {p.lower().rstrip("/") for p in clean(profile.get("decoy_conflicts")) if p.startswith("/")})
         store.put("decoy_excluded", excluded[:200])
+        kept = 0
+        for example in clean(profile.get("must_keep"))[:40]:
+            # Read from the operator's code, not from traffic: nothing a client sends can add to this list.
+            kept += bool(lifecycle.keep(self.engine, "server", example, source="survey").get("added"))
         rules = []
         for weakness in weaknesses:
             rule = weakness.get("rule")
@@ -494,7 +498,7 @@ class Defender:
         self.engine.bump_rules()
         return {"by": by, "stack": stored["stack"], "routes": len(stored["routes"]),
                 "sensitive_prefixes": sensitive, "decoys_excluded": excluded, "weaknesses": len(weaknesses),
-                "rules": rules}
+                "must_keep": kept, "rules": rules}
 
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:

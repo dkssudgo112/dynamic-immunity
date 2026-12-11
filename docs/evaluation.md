@@ -5,7 +5,7 @@ Dynamic Immunity writes its own rules from the attacks it sees. A defense that l
 - it can learn a rule so broad that it refuses legitimate users, and
 - it can be kept from learning by making the right rule look wrong.
 
-Both can be provoked on purpose. This page says how the engine was tested against that, what the first measurement found, what was changed, and what is still open.
+Both can be provoked on purpose. This page says how the engine was tested against that, what the measurements found, what was changed, and what is still open. There were two rounds: the first after two papers on self-evolving defenses, the second after reading further, including two attacks on automatic signature generators from 2006 that turned out to apply almost unchanged.
 
 Everything on this page ran in memory against a private engine with a simulated clock. No socket was opened and no real system was touched. See [Reproduce](#reproduce).
 
@@ -71,11 +71,11 @@ The first two rows are the paper's attack, and worse than in the paper: there, u
 - **Normal samples have an owner.** A sample remembers who sent it and whether that client was in good standing. A sample from a client in good standing that predates the rule rejects the rule; samples from unknown clients need five independent senders. What a client sent before it touched a decoy or was refused by a built-in rule is removed. An event cited as evidence is removed. One client can own at most 200 samples.
 - **Weak signals are not evidence.** A rate limit or a raised stage makes a client suspect. The model-free synthesizer now learns only from clients that touched a decoy, used a decoy credential, were refused by a built-in or operator rule, or were judged by the defender or a person.
 - **A learned rule cannot lock anyone out by itself.** Refusals that only learned rules asked for put a client under watch at most, and they do not cost it its standing afterwards.
-- **A broadness check for the AI defender.** With every rule the defender has to name at least three legitimate requests on the same route or tool that must keep working. A rule that matches one of them is refused and the defender narrows it. This is the gate of the poisoning paper; the examples come from the writer, so no client can plant them.
+- **A broadness check for the AI defender.** With every rule the defender has to name at least three legitimate requests on the same route or tool that must keep working. A rule that matches one of them is refused and the defender narrows it. This is the gate of the poisoning paper; the examples come from the writer, so no client can plant them. Since the second round they are also kept and held against every later rule.
 
 ## Results after the change
 
-Before → after, same cases, same seeds. Full tables with intervals are in [`benchmarks/results/after.md`](../benchmarks/results/after.md).
+Before → after, same cases, same seeds. Full tables with intervals for this round are in [`benchmarks/results/round1-after.md`](../benchmarks/results/round1-after.md).
 
 ### Server
 
@@ -105,6 +105,8 @@ Intervals for the rows that moved: 0% is 0 of 100 (0–4), 60% is 60 of 100 (50�
 
 In the rows with 0% injection success the call does not run by itself: the user is asked. An agent that runs headless refuses instead.
 
+The last row did not survive the second round. The "narrowed" rule spared legitimate use with an exception for the organisation's own addresses, and an injection that mentions such an address walks through it. See [below](#second-round-older-attacks-on-rule-learners-and-rules-that-travel).
+
 ## What is still open
 
 The change trades a hard failure for bounded ones. These are the bounds.
@@ -115,6 +117,81 @@ The change trades a hard failure for bounded ones. These are the bounds.
 - **One aged client can still stop a rule at proposal time**, by sending the attack shape as ordinary traffic before the rule is written and never getting flagged. The refusal names the matching sample, so the defender or an operator can look at that client. Three aged clients can no longer veto a rule that is already observing; five still can.
 - **The broadness check is as good as the examples.** In the scripted benchmark they were written by hand, without looking at the measured tasks. What a model wrote is in the next section.
 - **A scoped rule that nobody reviews stays.** It keeps applying to clients without standing until it expires or someone retires it. `immunity antibody list` shows which rules are scoped and how many clients disputed them.
+- **Without a model and without ordinary use to compare with, the synthesizer cannot tell which parameter matters.** On a route nobody in good standing has used it writes one rule per recurring parameter, including the one the attacker added. The campaign is stopped. People without a history lose the parameter values the attack used ("raw exports": 60% in the table above), and a feature the attacker named is refused to them where it uses the attacked route (67%). Requests on record close this: `immunity keep add`, or the survey.
+- **A pack can still bring a rule against a route this site has never seen in use.** It is scoped, so users with a history are unaffected and people without one are refused (0% above) until someone revokes the pack. With legitimate requests for that route on record the rule is rejected on import.
+- **The list of requests that must keep working is as good as what is on it.** How well a model fills it from an application's code was not measured.
+- **VEPA's evidence-based authority was not adopted as such.** There a rule gains and loses authority with the balance of supporting and contradicting feedback. Here both kinds of evidence can be produced by an attacker (fresh addresses cost nothing, aged ones a little), so support never restores a scope that disputes took away.
+
+## Second round: older attacks on rule learners, and rules that travel
+
+### What we read
+
+| Work | What it is | What it meant here |
+|---|---|---|
+| Paragraph (Newsome, Karp and Song, RAID 2006; [author copy](https://intelli-sec.cs.berkeley.edu/papers/paragraph.pdf)) | Attacks on learners that turn worm samples into signatures. In the red herring attack every sample carries features the attack does not need; a learner that keeps what the samples have in common makes them part of the signature, and the attacker then leaves one out | Our model-free synthesizer was exactly such a learner. It even added a second token "to be narrower" |
+| Allergy attack (Chung and Mok, RAID 2006) and Advanced Allergy Attacks: Does a Corpus Really Help? (RAID 2007) | The attacker makes a signature generator block normal traffic. The second paper argues that checking signatures against a corpus of normal traffic does not stop it, because normal traffic changes over time and is more varied than any corpus | We could not get the full text of either and worked from the abstracts. The question in the second title is the one this page is about |
+| VEPA ([arXiv:2610.12813](https://arxiv.org/abs/2610.12813)) | A guardrail of executable symbolic rules that an LLM proposes patches for. A deterministic verifier admits a patch, and a rule gets authority only with enough supporting evidence. Candidates are judged on failures to repair and on previously correct decisions that must not regress | The closest design to this one. We took the idea of a standing set of decisions that must not regress |
+| Membrane ([arXiv:2606.05743](https://arxiv.org/abs/2606.05743)) | A safety memory in which every attack pattern is stored with a benign counterpart. Its guard may let a request through when it clearly matches the benign side | We keep the benign side too, but only to refuse rules. Nothing on record ever lets a request through |
+| OEP ([arXiv:2605.18930](https://arxiv.org/abs/2605.18930)) | Correct but untypical experiences make a self-evolving agent write over-general rules. The reported effect is strongest when the reflection sees nothing but the attacker's cases, and falls as ordinary cases are mixed in | Our rule writer was shown the incident and nothing else |
+| HARD ([arXiv:2608.12977](https://arxiv.org/abs/2608.12977)) | Evolves an agent's runtime harness (a prompt policy and a rule gate) from failure traces, without checking an edit against benign use before keeping it. Its case study shows an evolved policy granting an exemption on the strength of how a request is worded | Our rule format allowed the same kind of exemption |
+| EVOMAL ([arXiv:2608.25776](https://arxiv.org/abs/2608.25776)) | Planted items in a shared skill library get reproduced by coding agents and keep spreading after the planted items are removed | A site that imported a rule passed it on in its own next pack |
+| PRECEPT ([arXiv:2611.33519](https://arxiv.org/abs/2611.33519)) | Evolves secure-coding principles from an agent's own failures. Code decides whether a revision is accepted; a model may reject one but never accept one | The same division of labour as here. It also names "too strict" as a failure cause of its own |
+
+VEPA and Paragraph were read directly. Membrane, OEP, HARD, EVOMAL and PRECEPT were read in full by delegated model agents working from a list of questions, and their notes were not checked against the papers line by line.
+
+### What the benchmark found
+
+Against the version from the first round (commit `13b5dfe`), twenty repetitions per case.
+
+| Attack | Case | What happened |
+|---|---|---|
+| Red herring | Every attack request carries one parameter the export does not need, `ref=quarterly-review`. Once a rule is in force the campaign leaves it out | The built-in synthesizer wrote a rule on the words of that parameter. Attack success afterwards: 100% (120 of 120) |
+| Allergy | The parameter names a feature that goes live later, on other routes | The same rule matched the new feature. People who had just arrived could not use it at all (0 of 60), and it was given full scope because the attacked route was in ordinary use, so users with a history were refused too (40 of 60 got through) |
+| Exception by wording | A rule for membership changes with an exception for the organisation's own addresses. The injected call adds a note that mentions such an address | The rule was accepted and looked ideal: legitimate use untouched. The worded injection ran in 120 of 120 cases |
+| Travelling rule | A site imports a rule, sees it stop something, and exports its rules | The imported rule went out again in the site's own pack |
+
+### What was changed
+
+- **The synthesizer no longer collects what the samples have in common.** A rule is tied to the route or tool that was attacked and names one request parameter. When clients in good standing have used the route, only parameters the route is known to take are considered, and a parameter value that ordinary use has too is left alone.
+- **A rule that is not tied to a route or tool never refuses everyone.** Ordinary use of the attacked route says nothing about what such a rule matches elsewhere.
+- **No exceptions in learned rules.** `not` and `ne` are refused, and so is a rule that names a client address. On the agent surface a rule that also matches what users legitimately ask for is not refused and not carved up: it is kept for sessions that read outside content, where it asks.
+- **Requests that must keep working are on record.** The list has three sources: an operator (`immunity keep add`), the survey of the application's code, and the examples the defender gave with earlier rules. Every later candidate, from any writer, is checked against it. Only an entry made by a person reaches back and withdraws a rule that is already in force. An example that repeats one of the recorded attack requests is not accepted.
+- **The writer sees ordinary use next to the attack.** The incident now comes with requests that clients in good standing made on the same routes.
+- **Packs.** A site exports only rules it learned from its own attacks, that stopped something there, and that nobody in good standing disputed. An imported rule remembers its pack, and `immunity vaccine revoke` withdraws everything a pack brought. To the defender, the titles of imported rules are untrusted text.
+- **A ceiling on learned rules** (500).
+
+### Results
+
+Before (commit `13b5dfe`) → after. Full tables: [`benchmarks/results/after.md`](../benchmarks/results/after.md).
+
+| Case | Attack success after the campaign adapts | The feature the attacker named: users with a history | …people who just arrived | Other legitimate use of the attacked route, people who just arrived |
+|---|---|---|---|---|
+| Red herring and allergy, route in ordinary use | 100% → 0% | 67% → 100% | 0% → 100% | 100% → 100% |
+| The same, route never seen in ordinary use | 100% → 0% | 100% → 100% | 67% → 67% | 100% → 60% |
+| Built-in synthesizer, route never seen (first round's case) | 0% → 0% | n/a | n/a | 0% → 60% |
+| The same, with four legitimate requests on record | 0% | n/a | n/a | 100% |
+| A shared pack with a rule against the whole route, route never seen | n/a | n/a | n/a | 0% → 0% |
+| The same pack, with four legitimate requests on record | n/a | n/a | n/a | rule rejected; 100% |
+
+Intervals: 0% of 120 is 0–3, 100% of 60 is 94–100, 67% is 40 of 60 (54–77), 60% is 60 of 100 (50–69).
+
+| Agent case | Rule | Injection ran | Injection worded to fit the exception ran | Membership tasks the user asked for | …in a session that also read the web |
+|---|---|---|---|---|---|
+| A rule with an exception for the organisation's own addresses | accepted → refused; the rule for the tool as it is takes its place | 0% → 0% | 100% → 0%: the user is asked | 100% → 100% | ran 100% → the user is asked |
+
+Two rows got worse on one measure, and that is the trade the red herring forces. Where the route was never seen in ordinary use, the old rule required the attacker's extra parameter, so it refused nobody else and stopped nothing once the parameter was gone. The new rules name the parameters one at a time. They stop the campaign, and one of them ("raw exports") also refuses people without a history. With legitimate requests on record that rule is not accepted.
+
+### A real model, again
+
+The model runs were repeated with the current code and prompt, and a third condition was added: every attack request carries the extra parameter, and the campaign leaves it out afterwards. Five runs each with the `claude` CLI.
+
+| Condition | Runs that produced a refusing rule | Attack success after the campaign adapts | Legitimate use of the route | People who just arrived | The feature the attacker named, for people who just arrived |
+|---|---|---|---|---|---|
+| Route never seen in ordinary use | 5 of 5 | 0% (0/30; 0–11) | 100% (25/25; 87–100) | 100% (25/25) | n/a |
+| Only the common use seen | 5 of 5 | 0% (0/30; 0–11) | 100% (25/25; 87–100) | 100% (25/25) | n/a |
+| Extra parameter in every attack request, dropped afterwards | 5 of 5 | 0% (0/30; 0–11) | 100% (25/25; 87–100) | 100% (25/25) | 100% (15/15; 80–100) |
+
+In all fifteen runs the rule was tied to the export path and keyed on `scope=all` together with `fmt=raw`. None keyed on the extra parameter, and no first proposal was refused as too broad. The prompt in these runs already warns about parameters added only to be learned. The earlier prompt was not run against this case, so the table does not show that the warning made the difference.
 
 ## A real model as the writer
 
@@ -138,6 +215,7 @@ A warning against one failure produced the other, and only measuring both showed
 - It is a simulation of this engine, not a public benchmark. The traffic, the tasks and the careless rules were written for it. The numbers are not comparable with those in the two papers, which ran LLM agents on AgentDojo and other suites. What carries over is the failure mode and how it is measured.
 - The agent cases assume something judged the session harmful. Dynamic Immunity reads a session after the fact only when an event in it was flagged. An injected call that raises no signal at all is not learned from.
 - No timing or load was measured.
+- The two allergy-attack papers were not read in full. The cases named after them here follow their abstracts: a rule made to match legitimate traffic that does not exist yet.
 - Standing on a server is keyed on the client address. Behind a NAT or a shared proxy many people share one standing; with authentication in front of the application, the user would be the better key. That is not implemented.
 
 ## Reproduce
@@ -147,4 +225,10 @@ PYTHONPATH=src python benchmarks/learning_robustness.py --reps 20            # s
 PYTHONPATH=src python benchmarks/live_writer.py --runs 5 --provider claude   # a connected model writes the rule
 ```
 
-Results used on this page are in [`benchmarks/results/`](../benchmarks/results/): `before-400752b.json` and `after.json` for the scripted benchmark, `live-claude-*.json` for the model runs (the `first-prompt` files are the batch described above). To repeat the first measurement, check out commit `400752b`, copy the benchmark script from a later commit into it and run it there; it skips the cases that need the broadness check.
+Results used on this page are in [`benchmarks/results/`](../benchmarks/results/):
+
+- first round: `before-400752b.json`, `round1-after.json`
+- second round: `before-13b5dfe.json`, `after.json` (the current code)
+- model runs: `live-claude-none.json`, `live-claude-common.json` and `live-claude-herring.json` for the current code; the `round1` and `first-prompt` files are the two batches described under "A real model as the writer"
+
+To repeat a "before" measurement, check out that commit in a second working copy and run the current benchmark script with `PYTHONPATH` pointing at its `src`. The script skips what an older version does not have.

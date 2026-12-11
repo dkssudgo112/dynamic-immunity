@@ -261,6 +261,51 @@ def capability_only(data: dict[str, Any]) -> bool:
     return bool(fields) and fields <= CAPABILITY_FIELDS
 
 
+ANCHOR_FIELDS = ("path", "path_clean", "path_template", "tool", "mcp_tool")
+
+
+def anchored(data: dict[str, Any]) -> bool:
+    """True when every match of the rule is on a route or tool that the rule names.
+
+    That holds when the top level is a conjunction and one of its tests pins the route or tool with
+    ``eq`` or ``in``. A rule like "the target contains X" is not anchored: it can match anywhere.
+    """
+    match = data.get("match")
+    if not isinstance(match, dict):
+        return False
+    tests = match.get("all") if isinstance(match.get("all"), list) else [match]
+    return any(isinstance(node, dict) and node.get("field") in ANCHOR_FIELDS and node.get("op", "eq") in ("eq", "in")
+               for node in tests)
+
+
+def learned_rule_problems(data: dict[str, Any]) -> list[str]:
+    """Things a rule may only contain if a person or the project wrote it.
+
+    A refusal with an exception is only as strong as the exception, and everything a rule can see about
+    a request was written by its sender. "Refuse unless the input mentions our own domain" is satisfied
+    by mentioning the domain. An address is not a pattern either: clients are handled by stages.
+    """
+    problems: list[str] = []
+
+    def walk(node: Any) -> None:
+        if not isinstance(node, dict):
+            return
+        for combinator in ("all", "any"):
+            for child in node.get(combinator, []) if isinstance(node.get(combinator), list) else []:
+                walk(child)
+        if "not" in node:
+            problems.append("an exception ('not') can be satisfied by the sender; say what the attack has, "
+                            "not what it lacks")
+            walk(node["not"])
+        if node.get("op") == "ne":
+            problems.append("'ne' is an exception the sender can satisfy; say what the attack has")
+        if isinstance(node.get("field"), str) and node["field"].split(".")[0] == "ip":
+            problems.append("a rule may not name a client address; block the client instead")
+
+    walk(data.get("match"))
+    return sorted(set(problems))
+
+
 def signature(data: dict[str, Any]) -> str:
     """Stable identity of what a rule matches, used to avoid proposing it twice."""
     import hashlib

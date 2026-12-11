@@ -11,6 +11,16 @@ The learning loop was measured against the attack described in "Poisoning Self-E
 - Refusals that only learned rules asked for cannot quarantine or block a client and do not cost it its standing.
 - The AI defender has to pass `must_allow` with every rule: legitimate requests on the same route or tool that must keep working. A rule that matches one is refused. The prompt explains why, and when `deny` is the right action.
 - New: `benchmarks/learning_robustness.py` (scripted rule writers) and `benchmarks/live_writer.py` (a connected model writes the rule), with the results used in the documentation.
+
+A second round, after reading further (Paragraph and the allergy attacks on signature generators, VEPA, Membrane, OEP, HARD, EVOMAL, PRECEPT):
+
+- The built-in synthesizer was rewritten. It used to turn whatever the attack requests had in common into one rule, which an attacker can feed: add a parameter to be learned, then drop it. A rule is now tied to the attacked route or tool and names one parameter, and parameters the route is not known to take are ignored.
+- A rule that is not tied to a route or tool is always scoped.
+- Learned rules may not contain exceptions (`not`, `ne`) or client addresses. On the agent surface a rule that also matches legitimate requests is kept for sessions that read outside content instead of being refused.
+- New: requests that must keep working are on record (`immunity keep list|add|remove`). The survey fills the list from the application's code, the defender's `must_allow` examples are added to it, and every candidate rule from any writer is checked against it. An entry added by an operator withdraws a rule already in force.
+- The defender's incident view includes ordinary use of the same routes, and titles of imported rules are marked as untrusted.
+- Vaccine packs: a site exports only rules it learned from its own attacks, that stopped something there and were not disputed; an imported rule is not exported again. New: `immunity vaccine revoke <pack>`.
+- New setting `learning.max_antibodies` (500).
 - New settings under `learning`: `clean_quorum`, `reject_quorum`, `clean_pass_budget`, `clean_pass_window_seconds`, `precedent_samples`, `standing_recovery_seconds`, `corpus_per_client`. An existing database is migrated when it is opened.
 - Fixed on Windows: `immunity hook` and `Store.close()` now close every SQLite connection, including those opened on other threads.
 

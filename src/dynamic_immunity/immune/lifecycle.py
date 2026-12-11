@@ -32,18 +32,20 @@ from typing import Any, Callable
 
 from .. import notify
 from ..engine import Engine
-from ..rules import REGEX_ORIGINS, Rule, capability_only, lint, signature
-from .verify import replay_from_store
+from ..rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, anchored, capability_only, learned_rule_problems, lint, signature
+from .verify import also_refuses, replay_from_store
 
 Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
 
 
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
-            preventive: bool = False) -> dict[str, Any]:
+            preventive: bool = False, must_allow: list[Any] | None = None) -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
     There is nothing to replay them against, so they only have to leave the normal sample alone.
+    ``must_allow`` are legitimate requests the writer says have to keep working; they are checked
+    together with the ones already on record.
     """
     data = dict(rule)
     data.setdefault("id", "ab-" + uuid.uuid4().hex[:10])
@@ -55,8 +57,14 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     if data["action"] not in ("deny", "tag"):
         return _refused(data, "a learned rule may only deny or tag")
     problems = lint(data, allow_regex=origin in REGEX_ORIGINS)
+    if not problems and origin in LEARNED_ORIGINS:
+        problems = learned_rule_problems(data)
     if problems:
         return _refused(data, "; ".join(problems))
+    learning = engine.config["learning"]
+    live = engine.store.antibodies(states=("observing", "active"))
+    if len(live) >= int(learning["max_antibodies"]):
+        return _refused(data, f"{len(live)} learned rules are already in force; retire some first")
 
     sig = signature(data)
     existing = engine.store.antibody_by_signature(sig)
@@ -64,7 +72,15 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         return {"accepted": existing["state"] in ("observing", "active"), "id": existing["id"],
                 "state": existing["state"], "reason": f"same rule already {existing['state']}", "replay": None}
 
-    learning = engine.config["learning"]
+    # Requests that are known to be legitimate: named by an operator, read from the application's code
+    # by the survey, or listed by the defender with an earlier rule. A sample of traffic can be planted
+    # or can simply lack what has not happened yet; these cannot.
+    surface = data.get("surface", "any")
+    kept = [k["example"] for k in engine.store.keeps(None if surface == "any" else surface)] + list(must_allow or [])
+    hits, _ = also_refuses(Rule.from_dict(data), kept, engine.config["agent"], limit=600) if kept else ([], 0)
+    by_provenance_only = surface == "agent" and bool(evidence) and not preventive
+    if hits and not by_provenance_only:
+        return _refused(data, "it would refuse requests that must keep working: " + "; ".join(hits[:3]))
     # An event that is cited as evidence of an attack is not a sample of normal traffic, whatever the
     # engine thought of it when it happened.
     engine.store.drop_corpus(events=evidence)
@@ -83,6 +99,10 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     if preventive and result.attacks == 0 and result.benign_hits == 0:
         passed, reason = True, f"preventive rule: matches none of {result.benign} normal samples"
     scope, scope_reason = _scope(data, result, learning)
+    if hits:
+        # On the agent surface the difference between the attack and the legitimate request is where the
+        # instruction came from, which no rule can see. The rule is kept for sessions that read outside content.
+        scope, scope_reason = "untrusted", "it matches requests that must keep working when the user asks for them"
     data["scope"] = scope
     data.pop("disputed_by", None)
     if passed and scope == "untrusted":
@@ -117,6 +137,10 @@ def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple
         return "untrusted", f"it matches samples from {result.benign_clients} client(s) nothing is known about"
     if capability_only(data):
         return "untrusted", "it names a route or tool and nothing about the request itself"
+    if not anchored(data):
+        # Normal use of the attacked route says nothing about what the rule does elsewhere, and an
+        # attacker can choose a pattern for what it will match elsewhere.
+        return "untrusted", "it is not tied to one route or tool (add path_clean or tool as a condition)"
     if result.precedent < int(learning["precedent_samples"]) or result.precedent_clients < 2:
         return "untrusted", (f"normal use of the same route or tool has not been seen enough to know what the "
                              f"rule would do to it ({result.precedent} sample(s))")
@@ -172,6 +196,32 @@ def _set(engine: Engine, record: dict[str, Any], state: str, note: str) -> None:
     engine.store.save_antibody(record)
     notify.emit(engine.home, "antibody", {"id": record["id"], "state": state,
                                           "title": record["rule"].get("title", ""), "why": note})
+
+
+def keep(engine: Engine, surface: str, example: Any, *, source: str, origin: str = "") -> dict[str, Any]:
+    """Put a legitimate request on record as one that must keep working.
+
+    Every later candidate rule is checked against it. Rules that are already in force are touched only
+    when a person added the example: an example from a model reaches back to nothing, because a model
+    that reads attackers' text must not be able to take an existing rule down by "remembering" that the
+    attack is legitimate.
+    """
+    from .verify import example_view
+
+    built = example_view("agent" if surface == "agent" else "server", example, engine.config["agent"])
+    if built is None:
+        return {"added": False, "error": 'not readable; use "GET /path?query" or {"tool": ..., "input": {...}}'}
+    added = engine.store.add_keep(surface, example, source, origin)
+    withdrawn: list[str] = []
+    if source == "operator":
+        for record in engine.store.antibodies(states=("observing", "active")):
+            rule = Rule.from_dict({**record["rule"], "id": record["id"]})
+            if rule.applies_to(surface) and rule.matches(built[1]):
+                _set(engine, record, "rejected", "it refuses a request an operator said must keep working")
+                withdrawn.append(record["id"])
+        if withdrawn:
+            engine.bump_rules()
+    return {"added": added, "example": built[0], "withdrawn": withdrawn}
 
 
 def retire(engine: Engine, antibody_id: str, reason: str = "retired by operator") -> bool:
