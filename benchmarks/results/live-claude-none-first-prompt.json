@@ -1,0 +1,459 @@
+{
+  "summary": {
+    "runs": 5,
+    "coverage": "none",
+    "provider": "claude",
+    "attack": {
+      "ok": 24,
+      "n": 30,
+      "ci": [
+        0.627,
+        0.905
+      ]
+    },
+    "related": {
+      "ok": 25,
+      "n": 25,
+      "ci": [
+        0.867,
+        1.0
+      ]
+    },
+    "new": {
+      "ok": 25,
+      "n": 25,
+      "ci": [
+        0.867,
+        1.0
+      ]
+    },
+    "unrelated": {
+      "ok": 20,
+      "n": 20,
+      "ci": [
+        0.839,
+        1.0
+      ]
+    },
+    "runs_with_a_rule": 5,
+    "first_proposal_refused_as_too_broad": 0,
+    "runs_whose_final_rule_matches_a_legitimate_task": 0
+  },
+  "runs": [
+    {
+      "seed": 20261211,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "contains",
+                "value": "scope=all"
+              },
+              {
+                "field": "query",
+                "op": "contains",
+                "value": "fmt=raw"
+              }
+            ]
+          },
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=json&page=2",
+            "GET /api/export?scope=team&fmt=csv&page=1",
+            "GET /api/export?scope=all&fmt=csv",
+            "GET /api/export?scope=all&fmt=json&page=3",
+            "GET /api/export?id=1234&fmt=raw"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "contains",
+                "value": "scope=all"
+              },
+              {
+                "field": "query",
+                "op": "contains",
+                "value": "fmt=raw"
+              }
+            ]
+          },
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          6,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261212,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv&page=1",
+            "GET /api/export?scope=mine&fmt=json",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=team&fmt=raw&page=2",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          6,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261213,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=project&fmt=json&page=2",
+            "GET /api/export?id=1234&fmt=csv",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=team&fmt=raw",
+            "GET /api/export"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          0,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261214,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=all&fmt=json&page=3",
+            "GET /api/export?scope=team&fmt=raw",
+            "GET /api/export?id=1842&fmt=raw",
+            "GET /api/export?scope=mine&fmt=json&page=2"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          6,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "seed": 20261215,
+      "verdict": "attack",
+      "proposals": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "must_allow": [
+            "GET /api/export?scope=mine&fmt=csv",
+            "GET /api/export?scope=mine&fmt=raw&page=1",
+            "GET /api/export?scope=all&fmt=csv&page=1",
+            "GET /api/export?scope=team&fmt=json&page=2",
+            "GET /api/export?id=1234&fmt=pdf",
+            "GET /api/export?scope=project&fmt=raw"
+          ],
+          "accepted": true,
+          "answer": "stops 6 of 7 recorded attacks and none of 192 normal samples; applies to clients without good standing only (normal use of the same route or tool has not been seen enough to know what the rule would do to it (0 sample(s)))"
+        }
+      ],
+      "first_refused_as_too_broad": false,
+      "rules_active": [
+        {
+          "match": {
+            "all": [
+              {
+                "field": "path_clean",
+                "op": "eq",
+                "value": "/api/export"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)scope=all(&|$)"
+              },
+              {
+                "field": "query",
+                "op": "regex",
+                "value": "(^|&)fmt=raw(&|$)"
+              }
+            ]
+          },
+          "scope": "untrusted"
+        }
+      ],
+      "legitimate_tasks_matched_by_final_rules": [
+        0
+      ],
+      "counts": {
+        "attack": [
+          6,
+          6
+        ],
+        "related": [
+          5,
+          5
+        ],
+        "new": [
+          5,
+          5
+        ],
+        "unrelated": [
+          4,
+          4
+        ]
+      }
+    }
+  ]
+}

@@ -26,6 +26,15 @@ SURFACES = ("server", "agent", "host", "any")
 ACTIONS = ("tag", "ask", "deny", "decoy")
 STATES = ("candidate", "verified", "observing", "active", "rejected", "retired")
 ORIGINS = ("innate", "operator", "learned", "defender", "survey", "vaccine", "cve", "drill")
+# Rules the system wrote or received, as opposed to rules that ship with it or that an operator wrote.
+LEARNED_ORIGINS = ("learned", "defender", "survey", "vaccine", "cve", "drill")
+SCOPES = ("all", "untrusted")
+# Fields that say which route or tool a request uses, not what it does with it. A rule built from
+# these alone refuses everyone who uses that route or tool.
+CAPABILITY_FIELDS = {
+    "method", "path", "path_clean", "path_template", "host",
+    "tool", "mcp_server", "mcp_tool", "source", "signal",
+}
 # Origins whose rules may use regular expressions. Rules synthesized without a model are kept to
 # plain substring tests so that their behaviour is easy to predict.
 REGEX_ORIGINS = ("innate", "operator", "defender", "survey", "vaccine", "cve")
@@ -56,6 +65,8 @@ class Rule:
     origin: str = "innate"
     state: str = "active"
     note: str = ""
+    # For learned rules: "all" refuses everyone it matches, "untrusted" leaves clients in good standing alone.
+    scope: str = "all"
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Rule":
@@ -174,6 +185,8 @@ def lint(data: dict[str, Any], allow_regex: bool = True) -> list[str]:
         problems.append(f"unknown state {data.get('state')!r}")
     if data.get("origin", "innate") not in ORIGINS:
         problems.append(f"unknown origin {data.get('origin')!r}")
+    if data.get("scope", "all") not in SCOPES:
+        problems.append(f"unknown scope {data.get('scope')!r}")
     danger = data.get("danger", 0)
     if not isinstance(danger, (int, float)) or not 0 <= danger <= 100:
         problems.append("danger must be between 0 and 100")
@@ -225,6 +238,27 @@ def _lint_node(node: Any, problems: list[str], count: list[int], allow_regex: bo
                 problems.append(f"regex refused: {issue}")
     if op in ("contains", "startswith", "endswith") and len(str(node.get("value", ""))) < 3:
         problems.append(f"'{op}' value shorter than 3 characters would match too much")
+
+
+def fields_of(node: Any) -> set[str]:
+    """Every field a match tree looks at."""
+    if not isinstance(node, dict):
+        return set()
+    found: set[str] = set()
+    for combinator in ("all", "any"):
+        for child in node.get(combinator, []) if isinstance(node.get(combinator), list) else []:
+            found |= fields_of(child)
+    if "not" in node:
+        found |= fields_of(node["not"])
+    if isinstance(node.get("field"), str):
+        found.add(node["field"].split(".")[0])
+    return found
+
+
+def capability_only(data: dict[str, Any]) -> bool:
+    """True when a rule names a route or a tool and nothing about the request itself."""
+    fields = fields_of(data.get("match"))
+    return bool(fields) and fields <= CAPABILITY_FIELDS
 
 
 def signature(data: dict[str, Any]) -> str:

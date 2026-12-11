@@ -64,6 +64,14 @@ As of the date above we did not find an open-source project that does all six fo
 | Dependabot `cooldown`, Renovate and pnpm `minimumReleaseAge` | Delay ordinary version updates | Security fixes take a fast path; ordinary updates wait |
 | Google CodeMender with OSS-Fuzz | AI-written patches with compile, crash-reproduction and regression checks, then human review | Patches are proposed, not applied |
 
+## Defenses that learn, and attacks on their learning
+
+| Work | What it does | What we took | Difference |
+|---|---|---|---|
+| Self-Evolving Defense, SED ([arXiv:2609.36603](https://arxiv.org/abs/2609.36603), 2026) | A judge model reads each agent trajectory; harmful ones are distilled into plain-language policies, organised into a tree and retrieved into the agent's prompt | The evaluation questions: attack success after learning, benign utility, frozen versus evolving memory | Our learned rules are match conditions enforced by code before the action runs. Nothing is generalised into broader rules, and every rule passes replay, an observation period and a scope |
+| Poisoning Self-Evolving Security Policies ([arXiv:2611.33385](https://arxiv.org/abs/2611.33385), 2026) | Shows that one real attack makes SED learn an over-broad policy that refuses legitimate requests, and that a broadness-check gate reduces it | The broadness check: the writer names legitimate requests that must keep working, and a rule that matches one is refused and narrowed. Also the measurement: legitimate tasks, unrelated tasks and attack success, with intervals | We found the same failure in our first measurement, plus the opposite one (rules vetoed by planted traffic), and added standing, scope and disputes. See [evaluation.md](evaluation.md) |
+| Membrane ([arXiv:2606.05743](https://arxiv.org/abs/2606.05743), 2026) | Pairs each harmful condition with a similar benign case so the defense learns the boundary | Cited by the paper above as the precedent for contrastive examples; we did not read it ourselves | — |
+
 ## Formats we want to stay compatible with
 
 - **In:** OSV schema for advisories.

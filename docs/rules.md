@@ -68,10 +68,39 @@ To switch off a built-in rule, list its id in `disabled_rules` in the configurat
 ## Lifecycle
 
 ```
-candidate ──replay──▶ observing ──time passes, no established normal client matched──▶ active ──unused──▶ retired
+candidate ──replay──▶ observing ──one day──▶ active ──unused──▶ retired
      │                    │
-     └── rejected ◀───────┘   (matched normal traffic, or reported as a false positive)
+     └── rejected ◀───────┘   (matches what clients in good standing normally do, or reported as a false positive)
 ```
+
+### Scope: whom a learned rule may refuse
+
+A learned rule is the least proven kind of rule, and it can be wrong in a way that someone provokes on purpose: one real attack on an endpoint invites the conclusion that the endpoint is dangerous. So a learned rule has a scope.
+
+| Scope | Shown as | Whom it refuses | When a rule gets it |
+|---|---|---|---|
+| `all` | `everyone` | everyone it matches | normal use of the same route or tool was seen (three samples from two clients in good standing) and the rule matched none of it |
+| `untrusted` | `no standing` | everyone except clients in good standing, who get five passes per rule and day | every other case: normal use not seen yet, the rule names only a route or a tool, or clients in good standing have disputed it |
+
+Good standing on a server means a history: at least five requests over at least ten minutes, a normal stage, and nothing held against the client in the last seven days. For an agent it means the session has read nothing from outside. On the agent surface a scoped rule asks the user instead of refusing; a headless agent refuses.
+
+A client in good standing that matches a rule nothing else agrees with is a **dispute**:
+
+- against an active rule with scope `all`: the request is refused, nothing is held against the client, and the dispute is recorded. The second independent client scopes the rule and is let through;
+- against a rule that is still observing: two disputes scope it when it is promoted, five reject it. A rule written ahead of any attack is rejected by the first.
+
+Refusals that only learned rules asked for cannot quarantine or block a client, and they do not cost it its standing.
+
+### What counts as normal
+
+The sample of normal traffic records, for every request, who sent it and whether that client was in good standing.
+
+- A sample from a client in good standing that predates a rule rejects the rule. Samples from unknown clients are cheap to plant, so it takes five independent senders; fewer scope the rule.
+- When a client touches a decoy, uses a decoy credential or is refused by a built-in or operator rule, what it sent before is removed from the sample. So is any event cited as evidence for a rule.
+- One client owns at most 200 samples (`learning.corpus_per_client`).
+- The model-free synthesizer learns only from clients with that kind of evidence against them. Being rate-limited is not enough.
+
+The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600). [evaluation.md](evaluation.md) shows what they buy and what they cost.
 
 ```bash
 immunity antibody list
@@ -81,9 +110,11 @@ immunity antibody retire ab-1a2b3c4d5e
 immunity cycle                                    # advance by hand; the defender does this every minute
 ```
 
+`immunity antibody list` shows the scope of each rule in the column "applies to".
+
 Defaults: observation lasts 24 hours (`learning.observe_seconds`), an unused rule expires after 30 days (`learning.antibody_ttl_seconds`), the sample of normal traffic holds 5,000 requests.
 
-Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample.
+Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`.
 
 ## The drill
 

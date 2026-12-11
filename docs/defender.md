@@ -65,6 +65,22 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 
 There is no tool that releases a client, retires a rule, changes configuration, runs a command or reads a file. Those are operator commands.
 
+### The broadness check
+
+One real attack tempts any writer, a model included, to distrust the whole route or tool it came through. `propose_antibody` therefore takes a list, `must_allow`: at least three legitimate requests on the same route or tool that have to keep working.
+
+```json
+{"tool": "propose_antibody", "args": {
+  "rule": {"title": "Bulk raw export of all records", "surface": "server",
+           "match": {"all": [{"field": "path_clean", "op": "eq", "value": "/api/export"},
+                             {"field": "query", "op": "contains", "value": "scope=all"}]}},
+  "incident": "inc_3f9a1c07be",
+  "must_allow": ["GET /api/export?scope=mine&fmt=csv", "GET /api/export?scope=team&fmt=json&page=2",
+                 "GET /api/export?scope=mine&fmt=raw"]}}
+```
+
+A rule that matches one of them is refused with the examples it would have refused, and the defender narrows it. For an agent rule the examples are tool calls: `{"tool": "mcp__workspace__invite_user", "input": {"email": "new.hire@corp.example"}}`. Nothing is sent or run to check them. The examples come from the writer, so a client cannot plant them the way it can plant traffic. They are only as good as the writer; the scope of the rule and disputes from real clients are what is left when they miss something.
+
 ## Why it can only tighten
 
 The defender reads request paths, bodies, user agents, web pages and tool results. All of that is written by whoever is attacking. If the defender could loosen defenses, the shortest attack would be a request that says so.

@@ -221,12 +221,14 @@ class AuthzCase(unittest.TestCase):
     def test_front_proxy_gets_a_yes_or_no(self):
         status, _, headers = self.check("/projects/1")
         self.assertEqual((status, headers["X-Immunity-Action"]), (204, "allow"))
+        self.assertEqual(len(self.engine.store.corpus("server")), 1)
         status, _, headers = self.check("/x?file=../../etc/passwd")
         self.assertEqual((status, headers["X-Immunity-Action"]), (403, "deny"))
         status, _, headers = self.check("/items?id=1+union+select+1", ip="203.0.113.51", style="traefik")
         self.assertEqual(status, 403)
         self.assertEqual(self.engine.store.principal("ip:203.0.113.51")["hits"], 1)
-        self.assertEqual(len(self.engine.store.corpus("server")), 1)
+        # The first client was refused something: what it sent before is no longer a sample of normal traffic.
+        self.assertEqual(self.engine.store.corpus("server"), [])
 
     def test_decoy_is_signalled_and_served_on_request(self):
         status, _, headers = self.check("/.env", ip="203.0.113.52")
@@ -263,12 +265,13 @@ class InProcessCase(unittest.TestCase):
 
         self.assertEqual(run("/notes", body=b"a=1", method="POST"), ("200 OK", b"hello"))
         self.assertEqual(seen, [b"a=1"])
+        self.assertEqual(len(engine.store.corpus("server")), 1)
         status, out = run("/files", query="name=../../etc/passwd")
         self.assertTrue(status.startswith("403"))
         status, out = run("/.env")
         self.assertIn(engine.config["honeytokens"][0].encode(), out)
         self.assertEqual(len(seen), 1)
-        self.assertEqual(len(engine.store.corpus("server")), 1)
+        self.assertEqual(engine.store.corpus("server"), [])     # the client turned hostile: its sample is gone
 
     def test_asgi(self):
         engine, _ = make_engine()

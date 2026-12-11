@@ -46,7 +46,15 @@ def synthesize(engine: Engine, surface: str = "server", since: float = 0.0) -> l
     learning = engine.config["learning"]
     support = int(learning["min_support"])
     rows = engine.store.events(flagged=True, surface=surface, since=since, drill=None, limit=400)
-    hostile = [(eid, who, view) for eid, who, view in _views(rows) if not _covered(engine, view, surface)]
+    # A rate limit or a raised stage makes a client suspect, not hostile. Learning a rule from what a
+    # merely suspect client sent would turn one busy legitimate user into a rule against everyone.
+    proven: dict[str, bool] = {}
+    hostile = []
+    for event_id, who, view in _views(rows):
+        if who not in proven:
+            proven[who] = bool(engine.store.principal(who)["labels"].get("_strong"))
+        if proven[who] and not _covered(engine, view, surface):
+            hostile.append((event_id, who, view))
     if len(hostile) < support:
         return []
     normal_tokens: set[str] = set()

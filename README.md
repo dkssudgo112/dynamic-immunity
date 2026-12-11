@@ -109,7 +109,7 @@ Every learned rule, whoever wrote it, goes through the same gate.
 flowchart LR
   a["attack seen"] --> b["candidate rule<br/><i>antibody</i>"] --> c{"replay:<br/>stops the attack and<br/>spares normal traffic?"}
   c -- no --> x["rejected"]
-  c -- yes --> d["observing<br/>records, never blocks"] --> e{"matched an<br/>established<br/>normal client?"}
+  c -- yes --> s["scope:<br/>everyone, or only clients<br/>without good standing"] --> d["observing<br/>records, never blocks"] --> e{"matched by many<br/>clients in<br/>good standing?"}
   e -- yes --> x
   e -- no --> f["active"] --> g["vaccine pack"] --> h["another site:<br/>verified again there"]
   f -. "no matches for 30 days" .-> z["expires"]
@@ -124,6 +124,26 @@ flowchart LR
 | Vaccine (a weakened pathogen trains immunity) | The **drill**: harmless rewrites of past attacks, run against the guard only |
 | Herd immunity | **Vaccine packs**: proven rules shared as hash-pinned files, re-verified by each receiver |
 | Fever | Engine-wide sensitivity raised during a campaign |
+
+### When the learning itself is attacked
+
+A defense that learns can be steered through what it learns from. Research published in November 2026 showed it for a self-evolving agent defense: after one real attack it learned that "membership changes are unsafe", and legitimate requests then succeeded 36% of the time instead of 100% ([arXiv:2611.33385](https://arxiv.org/abs/2611.33385)). We ran the same kind of test against this engine, offline, and the first result was no better.
+
+| Situation | First measurement | Now |
+|---|---|---|
+| One real attack on an endpoint whose normal use had not been seen, and a careless rule: "exports are dangerous" | Legitimate use of the endpoint 0%. The refused users ended up blocked from everything else too | Users with a history: 100%, and unrelated tasks 100%. People who arrived a minute ago are still refused until they have a history |
+| Three aged, clean addresses send the attack while the right rule is still observing | Rule thrown out. Attack success 100% | Rule kept. Attack success from fresh addresses 0% |
+| The attacker sends the attack shape quietly before doing anything that gets noticed | Rule thrown out. Attack success 100% | Rule kept. Attack success 0% |
+| A connected model (`claude`) writes the rule, 10 runs | not measured | Attack success 0 of 60, legitimate use 50 of 50 |
+
+What changed:
+
+- A learned rule has a **scope**. It refuses everyone only when normal use of the same route or tool was seen and the rule left it alone. Otherwise it leaves clients in good standing alone and, on an agent, asks the user instead of refusing.
+- Clients in good standing who match a rule narrow it before they can veto it, and a refusal that only a learned rule asked for cannot lock a client out.
+- Samples of normal traffic remember who sent them. What a client sent before it was caught does not count.
+- The AI defender has to name legitimate requests that must keep working. A rule that matches one of them is sent back to be narrowed.
+
+What is left: an address the attacker has kept clean gets five requests per rule and day through a scoped rule (the number is a setting), and a client with no history is treated like the attacker's fresh addresses. The cases, the numbers and the limits are in [docs/evaluation.md](docs/evaluation.md). The benchmark is synthetic and runs in memory: `python benchmarks/learning_robustness.py`.
 
 ## What it protects, and how you attach it
 
@@ -227,7 +247,8 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 222 unit and integration tests pass on Linux with Python 3.10. A CI workflow for Windows, macOS and Linux is included; it has not run yet.
+- 246 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
 - The Claude Code hook was tested against a real Claude Code session.
 - The chat channels were tested against local stand-ins for the Slack, Discord and Telegram APIs, not the real services.
@@ -237,7 +258,7 @@ Known limits:
 - The built-in proxy speaks HTTP/1.1 and has not been load-tested. No throughput figures are claimed. Use the `authz` mode behind your existing proxy for anything busy.
 - In `authz` mode request bodies are not inspected.
 - A single well-formed request from a client with no history, matching no rule, passes. So does an attacker using a valid stolen account in an ordinary way. This is a layer, not a wall.
-- A learned rule or a model can be wrong. Replay, observation, expiry and the false-positive command (`immunity antibody false-positive <id>`) exist for that reason.
+- A learned rule or a model can be wrong, and both can be pushed to be. Scope, replay, observation, expiry and the false-positive command (`immunity antibody false-positive <id>`) exist for that reason. [docs/evaluation.md](docs/evaluation.md) lists what still gets through.
 - Host monitoring is light: log lines and canary files. For kernel-level visibility use Falco, Tetragon or an EDR.
 
 ## Documentation
@@ -247,7 +268,8 @@ Known limits:
 | [Architecture](docs/architecture.md) | Layers, data flow, what is stored |
 | [Deployment](docs/deployment.md) | Proxy, nginx, middleware, hooks, MCP, sensors, updates, patches |
 | [The AI defender](docs/defender.md) | Connecting models, roles, cross-checks, cost controls |
-| [Rules and vaccine packs](docs/rules.md) | The antibody format and its lifecycle |
+| [Rules and vaccine packs](docs/rules.md) | The antibody format, its lifecycle and its scope |
+| [Evaluation](docs/evaluation.md) | Can the learning be turned against its owner? What was measured, before and after |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
 | [Safety](docs/safety.md) | What it never does, what it stores |
 | [Threat model](docs/threat-model.md) | Attack classes and the taxonomies rules are tagged with |
@@ -256,7 +278,7 @@ Known limits:
 
 ## Prior art
 
-This project borrows from many others: session threat scores from Pipelock, shared signals from CrowdSec, anomaly scoring and sampling mode from the OWASP Core Rule Set, rule maturity levels from Sigma, tool pinning from mcp-pin, the "rule of two" from Meta, taint tracking and untrusted-content boundaries from OpenClaw, and the inbox-and-timers shape of an always-on agent from Anthropic's engineering writing. [docs/prior-art.md](docs/prior-art.md) lists what each one does and where this project differs. When we looked, in December 2026, we did not find an open-source project that combined pre-execution blocking for agents, request guarding for servers, and a learn, verify, observe, promote and share loop in one place. If you know one, please open an issue.
+This project borrows from many others: session threat scores from Pipelock, shared signals from CrowdSec, anomaly scoring and sampling mode from the OWASP Core Rule Set, rule maturity levels from Sigma, tool pinning from mcp-pin, the "rule of two" from Meta, taint tracking and untrusted-content boundaries from OpenClaw, the inbox-and-timers shape of an always-on agent from Anthropic's engineering writing, and the broadness check for learned rules from the 2026 research on self-evolving defenses and how to poison them. [docs/prior-art.md](docs/prior-art.md) lists what each one does and where this project differs. When we looked, in December 2026, we did not find an open-source project that combined pre-execution blocking for agents, request guarding for servers, and a learn, verify, observe, promote and share loop in one place. If you know one, please open an issue.
 
 ## Contributing
 

@@ -86,7 +86,10 @@ CREATE TABLE IF NOT EXISTS corpus (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,
     surface TEXT NOT NULL,
-    payload TEXT NOT NULL
+    payload TEXT NOT NULL,
+    principal TEXT NOT NULL DEFAULT '',
+    event TEXT NOT NULL DEFAULT '',
+    vouched INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS pins (
     server TEXT NOT NULL,
@@ -132,7 +135,19 @@ class Store:
         self._open: weakref.WeakSet[_Connection] = weakref.WeakSet()
         with self._lock:
             self.conn.executescript(SCHEMA)
+            self._migrate()
             self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Bring a database written by an earlier version up to the current layout."""
+        columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(corpus)")}
+        for name in ("principal", "event"):
+            if name not in columns:
+                self.conn.execute(f"ALTER TABLE corpus ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+        if "vouched" not in columns:
+            self.conn.execute("ALTER TABLE corpus ADD COLUMN vouched INTEGER NOT NULL DEFAULT 0")
+        self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_principal ON corpus (principal)")
+        self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_event ON corpus (event)")
 
     # An in-memory database exists per connection, so tests share a single one.
     @property
@@ -370,16 +385,46 @@ class Store:
         return data
 
     # ── sample of normal traffic ("self") ─────────────────
-    def add_corpus(self, surface: str, payload: str, keep: int) -> None:
-        self._run("INSERT INTO corpus (ts, surface, payload) VALUES (?, ?, ?)", (time.time(), surface, payload))
+    def add_corpus(self, surface: str, payload: str, keep: int, *, principal: str = "", event: str = "",
+                   vouched: bool = False, per_principal: int = 0) -> None:
+        """Keep one sample of normal traffic.
+
+        ``vouched`` says the sender was in good standing at the time; a sample from an unknown client
+        is weaker evidence. ``per_principal`` caps how much of the sample one client can own, so that no
+        single client decides what normal looks like or pushes the others out.
+        """
+        self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
+                  (time.time(), surface, payload, principal, event, int(vouched)))
+        if principal and per_principal > 0:
+            self._run("DELETE FROM corpus WHERE principal = ? AND id NOT IN "
+                      "(SELECT id FROM corpus WHERE principal = ? ORDER BY id DESC LIMIT ?)",
+                      (principal, principal, per_principal))
         self._run("DELETE FROM corpus WHERE id <= (SELECT MAX(id) FROM corpus) - ?", (keep,))
 
     def corpus(self, surface: str | None = None, limit: int = 5000) -> list[str]:
+        return [row[0] for row in self.corpus_rows(surface, limit)]
+
+    def corpus_rows(self, surface: str | None = None, limit: int = 5000) -> list[tuple[str, str, bool]]:
+        """Samples of normal traffic as ``(payload, principal, vouched)``. The principal is empty for a
+        sample that was put there by hand; such a sample counts as vouched."""
         if surface:
-            rows = self._all("SELECT payload FROM corpus WHERE surface = ? ORDER BY id DESC LIMIT ?", (surface, limit))
+            rows = self._all("SELECT payload, principal, vouched FROM corpus WHERE surface = ? "
+                             "ORDER BY id DESC LIMIT ?", (surface, limit))
         else:
-            rows = self._all("SELECT payload FROM corpus ORDER BY id DESC LIMIT ?", (limit,))
-        return [r["payload"] for r in rows]
+            rows = self._all("SELECT payload, principal, vouched FROM corpus ORDER BY id DESC LIMIT ?", (limit,))
+        return [(r["payload"], r["principal"], bool(r["vouched"]) or not r["principal"]) for r in rows]
+
+    def drop_corpus(self, *, principals: Iterable[str] = (), events: Iterable[str] = ()) -> int:
+        """Remove samples that turned out not to be normal: everything a client contributed once it is
+        under suspicion, and any event that is cited as evidence of an attack."""
+        removed = 0
+        for key in principals:
+            if key:
+                removed += self._run("DELETE FROM corpus WHERE principal = ?", (key,)).rowcount
+        for event_id in events:
+            if event_id:
+                removed += self._run("DELETE FROM corpus WHERE event = ?", (event_id,)).rowcount
+        return removed
 
     # ── pinned tool definitions ───────────────────────────
     def pin(self, server: str, tool: str) -> dict[str, Any] | None:

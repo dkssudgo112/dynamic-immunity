@@ -15,7 +15,8 @@ What this project will and will not do, and what it stores.
 
 - A built-in rule can match a legitimate request. Start in observe mode, read `immunity incidents`, and list a rule's id in `disabled_rules` if it does not fit your application.
 - A model can misjudge an incident. What it can do with a wrong judgement is limited to tightening: a block that expires, a rule that must survive replay and observation, a decoy on a path nobody uses.
-- A learned rule can be too broad. Replay against your normal traffic, the observation period, expiry and `immunity antibody false-positive <id>` exist for that.
+- A learned rule can be too broad, and an attacker can try to make it so: one real attack on an endpoint invites the lesson that the endpoint is dangerous. A learned rule therefore refuses everyone only when normal use of the same route or tool was seen and left alone. Otherwise it leaves clients in good standing alone and, on an agent, asks instead of refusing. Refusals that only learned rules asked for cannot lock a client out. Replay, the observation period, expiry and `immunity antibody false-positive <id>` are still there. [evaluation.md](evaluation.md) has the measurements and the cases that remain: a client without a history is still refused by an over-broad rule until it has one.
+- Learning can be obstructed. A client that is never flagged can send the shape of an attack as ordinary traffic, so that the right rule looks as if it matched normal use. One such client in good standing can stop a rule when it is proposed; the refusal names the sample, and blocking that client removes it.
 
 ## If the guard fails
 

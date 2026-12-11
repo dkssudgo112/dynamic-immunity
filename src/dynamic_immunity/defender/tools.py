@@ -17,7 +17,7 @@ from typing import Any, Callable
 from .. import decoys, notify
 from ..engine import STAGES, Engine
 from ..immune import lifecycle
-from ..immune.verify import replay_from_store
+from ..immune.verify import also_refuses, replay_from_store
 from ..normalize import path_template
 from ..rules import REGEX_ORIGINS, Rule, lint
 
@@ -25,6 +25,7 @@ CrossCheck = Callable[[str], tuple[bool | None, str]]
 _MARKERS = re.compile(r"<<\s*(?:UNTRUSTED|END)[^>]*>>", re.I)
 _CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏⁠-⁤﻿\U000e0000-\U000e007f]")
 MAX_TIGHTEN = 8
+MIN_MUST_ALLOW = 3     # legitimate requests a proposed rule has to be checked against
 BROAD_BLOCKS = 3
 
 
@@ -77,14 +78,18 @@ class Toolbox:
             "list_antibodies": (self._list_antibodies, '{"state": "active|observing|rejected"}  Learned rules and how they are doing.'),
             "get_profile": (self._get_profile, "{}  What is known about the protected system (routes, sensitive paths, weak spots)."),
             "replay_rule": (self._replay_rule,
-                            '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"]}  Test a rule against recorded '
-                            "attack events and the sample of normal traffic. Changes nothing."),
+                            '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"], "must_allow": [...]}  '
+                            "Test a rule against recorded attack events, the sample of normal traffic and the legitimate "
+                            "requests you list in must_allow. Changes nothing."),
             "escalate": (self._escalate,
                          '{"principal": "...", "stage": "watch|quarantine|blocked", "minutes": 60, "reason": "..."}  '
                          "Tighten one client. Blocks expire after the given minutes."),
             "propose_antibody": (self._propose,
-                                 '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"], "reason": "..."}  '
-                                 "Submit a rule. It is replay-verified, then observes before it blocks."),
+                                 '{"rule": {...}, "incident": "inc_..." or "evidence": ["event ids"], '
+                                 '"must_allow": ["GET /same/route?ordinary=use", {"tool": "same_tool", "input": {...}}], '
+                                 '"reason": "..."}  Submit a rule. must_allow lists at least three legitimate requests '
+                                 "on the same route or tool that have to keep working; a rule that matches one of them is "
+                                 "refused. An accepted rule is replay-verified, then observes before it blocks."),
             "add_decoy": (self._add_decoy,
                           '{"path": "/path", "reason": "..."}  Serve bait at a path the application does not use. '
                           "Whoever asks for it identifies itself."),
@@ -177,7 +182,11 @@ class Toolbox:
         evidence = self._evidence(args)
         if not evidence:
             return {"error": "give an incident id or a list of evidence event ids"}
-        return replay_from_store(self.engine.store, Rule.from_dict(rule), evidence).to_dict()
+        result = replay_from_store(self.engine.store, Rule.from_dict(rule), evidence).to_dict()
+        if args.get("must_allow"):
+            result["also_refuses"], result["must_allow_read"] = also_refuses(
+                Rule.from_dict(rule), list(args["must_allow"]), self.engine.config["agent"])
+        return result
 
     # ── tighten ───────────────────────────────────────────
     def _room(self) -> str | None:
@@ -241,6 +250,21 @@ class Toolbox:
         evidence = self._evidence(args)
         if not evidence:
             return {"error": "give an incident id or a list of evidence event ids"}
+        # The broadness check. One real attack tempts a writer to conclude "this route is dangerous"; naming
+        # what must keep working is what shows whether the rule drew that conclusion.
+        rule = dict(args["rule"])
+        rule.setdefault("id", "probe")
+        rule.setdefault("title", "probe")
+        examples = args.get("must_allow") if isinstance(args.get("must_allow"), list) else []
+        refused, usable = ([], 0) if lint(rule, allow_regex=True) else also_refuses(
+            Rule.from_dict(rule), examples, self.engine.config["agent"])
+        if usable < MIN_MUST_ALLOW:
+            return {"error": f"list at least {MIN_MUST_ALLOW} legitimate requests on the same route or tool that "
+                             'must keep working, as must_allow: "GET /path?query" for a server, '
+                             '{"tool": "...", "input": {...}} for an agent'}
+        if refused:
+            return {"refused": "too broad: the rule would also refuse legitimate requests you listed: "
+                               + "; ".join(refused[:5]) + ". Keep what the recorded attack has and these lack."}
         outcome = lifecycle.propose(self.engine, dict(args["rule"]), origin="defender", evidence=evidence,
                                     note=str(args.get("reason", ""))[:300])
         if outcome["accepted"]:

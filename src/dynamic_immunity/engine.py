@@ -25,7 +25,7 @@ from . import config as cfg
 from . import decoys, notify
 from .events import Event, stored_view
 from .innate import load_innate
-from .rules import REGEX_ORIGINS, Rule, lint
+from .rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, lint
 from .store import Store
 
 STAGES = ("normal", "watch", "quarantine", "blocked")
@@ -33,6 +33,7 @@ RANK = {"allow": 0, "tag": 0, "ask": 1, "deny": 2, "decoy": 2}
 TRIFECTA_IN = ("untrusted_input", "sensitive_access")
 TRIFECTA_OUT = ("external_send", "net_fetch")
 STICKY_LABELS = ("untrusted_input", "sensitive_access", "external_send")
+STRONG_REFLEXES = ("reflex.decoy", "reflex.honeytoken")
 READ_ONLY_OK = {"read"}
 INCIDENT_GAP = 1800.0
 
@@ -59,6 +60,10 @@ class Decision:
     delay_ms: int = 0
     decoy: dict[str, Any] | None = None
     observed: list[str] = field(default_factory=list)
+    # Learned rules that matched a client in good standing: ``spared`` let it through, ``disputed``
+    # refused it although nothing else objected.
+    spared: list[str] = field(default_factory=list)
+    disputed: list[str] = field(default_factory=list)
     incident: str = ""
     fever: bool = False
     enforced: bool = True
@@ -237,6 +242,78 @@ class Engine:
             return "watch"
         return "normal"
 
+    def standing(self, state: dict[str, Any], now: float, surface: str) -> str:
+        """``clean`` or ``untrusted``: may this principal be given the benefit of the doubt?
+
+        On a server that takes a history: enough requests over enough time with nothing held against
+        the client. For an agent it is provenance: a session that has not read outside content is
+        doing what its user asked.
+        """
+        learning = self.config["learning"]
+        if state["blocked_until"] > now or self.stage_of(state, now) != "normal":
+            return "untrusted"
+        recent = state.get("incident_ts") and now - state["incident_ts"] < learning["standing_recovery_seconds"]
+        # An incident in which nothing but learned rules objected is not held against the client once its
+        # stage is back to normal: otherwise one over-broad rule would keep a newcomer out for good.
+        if recent and state["labels"].get("_soft") != state.get("incident"):
+            return "untrusted"
+        if surface == "agent":
+            return "untrusted" if "untrusted_input" in state["labels"] else "clean"
+        return "clean" if self._has_history(state, now) else "untrusted"
+
+    def _has_history(self, state: dict[str, Any], now: float) -> bool:
+        learning = self.config["learning"]
+        return (state["hits"] >= learning["established_requests"]
+                and now - (state["first_seen"] or now) >= learning["established_seconds"])
+
+    def _take_pass(self, state: dict[str, Any], rule_id: str, now: float) -> bool:
+        """Use one of the passes a client in good standing has for a scoped learned rule."""
+        learning = self.config["learning"]
+        budget = int(learning["clean_pass_budget"])
+        if budget <= 0:
+            return False
+        labels = state["labels"]
+        since, used = "_pt:" + rule_id, "_pn:" + rule_id
+        if now - labels.get(since, 0.0) >= learning["clean_pass_window_seconds"]:
+            labels[since], labels[used] = now, 0
+        if labels.get(used, 0) >= budget:
+            return False
+        labels[used] = labels.get(used, 0) + 1
+        return True
+
+    def dispute(self, rule_id: str, principal: str) -> str:
+        """A client in good standing matched a learned rule and nothing else objected.
+
+        One such client is an anecdote. From ``clean_quorum`` independent clients on, an active rule
+        stops applying to clients in good standing; ``lifecycle.cycle`` decides for rules that are
+        still observing. Returns the rule's scope afterwards.
+        """
+        record = self.store.antibody(rule_id)
+        if record is None:
+            return "all"
+        rule = record["rule"]
+        who = rule.setdefault("disputed_by", [])
+        fresh = principal not in who
+        if fresh:
+            who.append(principal)
+            del who[:-50]
+        record["hits"] += 1
+        record["benign_matches"] += 1
+        scoped = False
+        if record["state"] == "active" and rule.get("scope", "all") == "all" and \
+                len(who) >= int(self.config["learning"]["clean_quorum"]):
+            rule["scope"] = "untrusted"
+            record["note"] = f"{len(who)} clients in good standing matched it; it now applies to other clients only"
+            scoped = True
+        self.store.save_antibody(record)
+        if scoped:
+            self.bump_rules()
+        if scoped or fresh:
+            notify.emit(self.home, "antibody", {
+                "id": rule_id, "state": "scoped" if scoped else "disputed", "title": rule.get("title", ""),
+                "why": record["note"] if scoped else "a client in good standing matched this rule"})
+        return rule.get("scope", "all")
+
     def _hold(self, state: dict[str, Any], stage: str, now: float) -> None:
         """Keep a stage for a minimum time. Danger decays every second, so without this a client that
         lands exactly on a threshold would drop back below it before its next request."""
@@ -280,8 +357,12 @@ class Engine:
         stage_before = self._combined_stage(states, now)
         reasons: list[Reason] = []
         observed: list[str] = []
+        spared: list[str] = []
+        doubted: list[str] = []
         decoy: dict[str, Any] | None = None
         delay = 0
+        # A drill replays past attacks as nobody in particular: learned rules get no benefit of the doubt.
+        standing = "untrusted" if dry else self.standing(primary, now, event.surface)
 
         if stage_before == "blocked":
             title = "This session is halted until an operator releases it" if event.surface == "agent" else \
@@ -298,8 +379,27 @@ class Engine:
                 if rule.state == "observing":
                     observed.append(rule.id)
                     continue
-                reasons.append(Reason(rule.id, rule.title, rule.action, float(rule.danger), rule.origin,
+                if rule.origin in LEARNED_ORIGINS and standing == "clean":
+                    if rule.scope != "untrusted":
+                        doubted.append(rule.id)
+                    elif self._take_pass(primary, rule.id, now):
+                        spared.append(rule.id)
+                        continue
+                action = rule.action
+                if action == "deny" and event.surface == "agent" and rule.origin in LEARNED_ORIGINS and \
+                        rule.scope == "untrusted":
+                    # Its effect on legitimate use is not known, and on this surface a person can be asked.
+                    # A headless agent has nobody to ask, and "ask" becomes "deny" further down.
+                    action = "ask"
+                reasons.append(Reason(rule.id, rule.title, action, float(rule.danger), rule.origin,
                                       list(rule.taxonomy)))
+            if doubted and any(r.rule not in doubted and (r.danger > 0 or RANK[r.action] > 0) for r in reasons):
+                doubted = []    # something else objects as well, so this says nothing about the learned rule
+            for rule_id in list(doubted):
+                if self.dispute(rule_id, primary["key"]) == "untrusted" and self._take_pass(primary, rule_id, now):
+                    reasons = [r for r in reasons if r.rule != rule_id]
+                    doubted.remove(rule_id)
+                    spared.append(rule_id)
             if event.surface == "server" and stage_before == "quarantine":
                 delay = int(self.config["server"]["tarpit_ms"])
                 if any(r.danger > 0 for r in reasons) and not any(RANK[r.action] == 2 for r in reasons):
@@ -307,6 +407,8 @@ class Engine:
                                           "deny", origin="stage"))
 
         danger = min(100.0, sum(r.danger for r in reasons))
+        if doubted:
+            danger = 0.0        # refused, but not held against a client in good standing
         if danger and self.fever(now):
             danger = min(100.0, danger * self.config["fever"]["multiplier"])
         action = "allow"
@@ -321,7 +423,8 @@ class Engine:
         enforced = self.config.get("mode", "enforce") != "observe"
         decision = Decision(action=action, stage=stage_before, principal=primary["key"], event_id=event.id,
                             reasons=reasons, danger=danger, total=primary["danger"], delay_ms=delay, decoy=decoy,
-                            observed=observed, fever=self.fever(now), enforced=enforced)
+                            observed=observed, spared=spared, disputed=doubted, fever=self.fever(now),
+                            enforced=enforced)
         if dry:
             return decision
 
@@ -426,7 +529,17 @@ class Engine:
                stage_before: str) -> None:
         stages = self.config["stages"]
         primary = states[0]
-        hostile = bool(decision.danger or decision.action != "allow")
+        # A refusal that only a learned rule asked for, of a client in good standing, is a dispute about
+        # the rule. It is recorded, and it is not held against the client.
+        hostile = not decision.disputed and bool(decision.danger or decision.action != "allow")
+        # Learned rules are the least proven rules there are. They can refuse a request and put a client
+        # under watch; on their own they cannot quarantine or block it.
+        weighty = [r for r in decision.reasons if r.danger > 0 or RANK[r.action] > 0]
+        learned_only = bool(weighty) and all(r.origin in LEARNED_ORIGINS for r in weighty)
+        # Evidence that does not depend on a guess: a decoy, a decoy credential, or a refusal by a rule
+        # that shipped with the system or that an operator wrote. A rate or a stage is not that.
+        strong = any(r.rule in STRONG_REFLEXES or (r.origin in ("innate", "operator") and RANK[r.action] == 2)
+                     for r in decision.reasons)
         # Everything a client does while it is under suspicion is kept, matched or not: that unmatched
         # remainder is exactly what the defender needs to see in order to write the next rule.
         suspect = stage_before != "normal"
@@ -441,6 +554,9 @@ class Engine:
                 state["danger"] += decision.danger
                 if capped:
                     state["danger"] = min(state["danger"], stages["quarantine"] - 1)
+                elif learned_only:
+                    scale = self.config["fever"]["multiplier"] if self.fever(now) else 1.0
+                    state["danger"] = min(state["danger"], stages["quarantine"] / scale - 1)
                 elif state["danger"] >= stages["blocked"] and state["blocked_until"] <= now:
                     state["offenses"] += 1
                     ttl = min(stages["block_max_seconds"], stages["block_seconds"] * 2 ** (state["offenses"] - 1))
@@ -459,6 +575,14 @@ class Engine:
                 if flagged:
                     if not state.get("incident") or now - state.get("incident_ts", 0.0) > INCIDENT_GAP:
                         state["incident"] = "inc_" + uuid.uuid4().hex[:10]
+                        if learned_only:
+                            state["labels"]["_soft"] = state["incident"]
+                    if any(r.origin not in LEARNED_ORIGINS for r in weighty):
+                        state["labels"].pop("_soft", None)
+                    if strong:
+                        # Whatever this client sent before no longer counts as a sample of normal traffic.
+                        state["labels"]["_strong"] = now
+                        self.store.drop_corpus(principals=[state["key"]])
                     state["incident_ts"] = now
                     decision.incident = state["incident"]
             self.store.save_principal(state)
@@ -472,11 +596,12 @@ class Engine:
                 notify.emit(self.home, "stage", {"principal": primary["key"], "stage": stage_after,
                                                  "incident": decision.incident, "why": decision.explain()})
 
-        rule_ids = [r.rule for r in decision.reasons] + [f"observe:{rid}" for rid in decision.observed]
+        rule_ids = [r.rule for r in decision.reasons] + [f"observe:{rid}" for rid in decision.observed] + \
+            [f"spared:{rid}" for rid in decision.spared] + [f"dispute:{rid}" for rid in decision.disputed]
         payload = json.dumps({"surface": event.surface, "kind": event.kind, "principals": event.principals,
                               "view": stored_view(event.view)}, ensure_ascii=False)
         benign = not flagged
-        if flagged or decision.observed or event.surface != "server":
+        if flagged or decision.observed or decision.spared or decision.disputed or event.surface != "server":
             self.store.add_event(id=event.id, ts=now, surface=event.surface, kind=event.kind,
                                  principal=primary["key"], action=decision.action, danger=decision.danger,
                                  rules=rule_ids, stage=stage_after, payload=payload, flagged=flagged,
@@ -497,8 +622,10 @@ class Engine:
 
         ttl = self.config["learning"]["antibody_ttl_seconds"]
         for reason in decision.reasons:
-            if reason.origin in ("learned", "defender", "survey", "vaccine", "cve", "drill"):
+            if reason.origin in LEARNED_ORIGINS and reason.rule not in decision.disputed:
                 self.store.bump_antibody(reason.rule, hostile=True, expires=now + ttl)
+        for rule_id in decision.spared:
+            self.store.bump_antibody(rule_id, hostile=False)
         if decision.observed and decision.action in ("deny", "decoy"):
             for rule_id in decision.observed:
                 self.store.bump_antibody(rule_id, hostile=True)
@@ -523,18 +650,25 @@ class Engine:
                 self.behavior.miss(pending["principal"], now, probe["seconds"])
         benign = pending["benign"] and good
         learning = self.config["learning"]
+        state = self.store.principal(pending["principal"]) if benign or pending["observed"] else None
         if pending["observed"]:
             # An observing rule matched a request nothing else objected to. That only speaks against the rule
-            # if the sender is a client with a clean record; a newcomer may be the next address of the same
-            # campaign, so its match is counted but proves nothing.
-            state = self.store.principal(pending["principal"])
-            established = (benign and state["offenses"] == 0 and not state.get("incident")
-                           and state["hits"] >= learning["established_requests"]
-                           and now - (state["first_seen"] or now) >= learning["established_seconds"])
+            # if the sender is in good standing; a newcomer may be the next address of the same campaign, so
+            # its match is counted but proves nothing.
+            clean = benign and self.standing(state, now, pending["surface"]) == "clean"
             for rule_id in pending["observed"]:
-                self.store.bump_antibody(rule_id, hostile=False if established else None)
+                if clean:
+                    self.dispute(rule_id, pending["principal"])
+                else:
+                    self.store.bump_antibody(rule_id, hostile=None)
+        # A sample of normal traffic remembers who sent it. One from a client in good standing is strong
+        # evidence; one from an unknown address may be the first request of an attack that nothing
+        # recognises yet, so it counts for less, and it is removed if that client is later suspected.
         if benign and learning["enabled"] and random.random() <= learning["corpus_sample"]:
-            self.store.add_corpus(pending["surface"], pending["payload"], learning["corpus_size"])
+            self.store.add_corpus(pending["surface"], pending["payload"], learning["corpus_size"],
+                                  principal=pending["principal"], event=event_id,
+                                  vouched=self.standing(state, now, pending["surface"]) == "clean",
+                                  per_principal=int(learning["corpus_per_client"]))
 
     # ── decisions made outside the request path ───────────
     def escalate(self, principal: str, *, stage: str, seconds: float | None = None, reason: str = "",
@@ -555,9 +689,13 @@ class Engine:
             else:
                 state["danger"] = max(state["danger"], float(stages[stage]) + 1.0)
             state["labels"]["escalated"] = now
+            state["labels"]["_strong"] = now       # a person or the defender judged this client
+            state["labels"].pop("_soft", None)
             state["updated"] = now
+            state["incident_ts"] = max(state.get("incident_ts", 0.0), now)
             self._hold(state, stage, now)
             self.store.save_principal(state)
+            self.store.drop_corpus(principals=[principal])
             after = self.stage_of(state, now)
         if STAGES.index(after) > STAGES.index(before):
             self._note_escalation(now)

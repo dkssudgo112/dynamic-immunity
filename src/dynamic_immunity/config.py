@@ -78,8 +78,21 @@ DEFAULTS: dict[str, Any] = {
         # long and this many requests. A first-time visitor proves nothing either way.
         "established_seconds": 600,
         "established_requests": 5,
+        # After something was held against a client, this long without another incident restores its standing.
+        "standing_recovery_seconds": 7 * 86400,
+        # How many independent clients in good standing it takes to (a) stop a learned rule from applying to
+        # such clients, and (b) throw a rule out because it matches what many of them normally do.
+        "clean_quorum": 2,
+        "reject_quorum": 5,
+        # Passes per rule and window that a client in good standing gets for a scoped learned rule. 0 = none.
+        "clean_pass_budget": 5,
+        "clean_pass_window_seconds": 86400,
+        # Normal samples on the same route or tool that must exist, and leave a rule alone, before the rule
+        # may refuse clients in good standing.
+        "precedent_samples": 3,
         "antibody_ttl_seconds": 30 * 86400,
         "corpus_size": 5000,
+        "corpus_per_client": 200,
         "corpus_sample": 1.0,
     },
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},

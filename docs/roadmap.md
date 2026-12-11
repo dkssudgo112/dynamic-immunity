@@ -4,7 +4,10 @@ Nothing here is promised. It is the order we would work in.
 
 ## Next
 
-- Run the CI matrix on Windows and macOS and fix what it finds.
+- Judge agent sessions after the fact even when nothing in them was flagged. Today a session is read only if an event raised a signal, so an injected call that looks ordinary is not learned from.
+- Key standing on the authenticated user where there is one, instead of the client address.
+- Have the defender review rules that stayed scoped or disputed, and the clients that used passes on them.
+- Run the learning benchmark with more models as the rule writer, and against a public agent suite.
 - Measure the proxy and the authz endpoint under load and publish the numbers.
 - Exercise the `codex`, `gemini`, `agy` and API-key providers against the real services.
 - Try the chat channels against real Slack, Discord and Telegram workspaces.
@@ -22,7 +25,7 @@ Nothing here is promised. It is the order we would work in.
 
 ## Later
 
-- An evaluation harness that scores the guard on public scenario suites (AgentDojo, CRS regression tests).
+- Score the guard on public scenario suites (AgentDojo, CRS regression tests). The benchmark in `benchmarks/` is synthetic.
 - A second engine implementation for high-traffic sites.
 
 ## Not planned

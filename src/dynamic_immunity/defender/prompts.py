@@ -31,8 +31,11 @@ Agent fields:
   labels (list), mcp_server, mcp_tool
 
 Regular expressions must be short and must not nest unbounded quantifiers; such rules are refused.
-"deny" blocks the request. "tag" only adds danger to the client, which is the right choice when a
-pattern is suspicious but could appear in normal use.
+"deny" refuses the request. It is the right action for a rule that names what sets the attack apart
+and passes the must_allow check. You do not need to weaken the action to be safe: a new rule only
+observes at first, and until normal use of that route or tool has been seen the engine keeps it away
+from clients in good standing by itself. "tag" lets the request through and only adds danger to the
+client. Keep it for a pattern you could not separate from normal use; a campaign is not stopped by it.
 """
 
 DEFENDER_SYSTEM = """\
@@ -64,7 +67,19 @@ Writing rules
 - Prefer the narrowest rule that still covers the recurring part of the attack. Key on what the
   attempts share and normal traffic lacks; do not key on values that change per attempt (random
   tokens, counters, IP addresses).
+- One real attack is not a reason to distrust a whole route or tool. "Exports are dangerous" and
+  "membership changes are unsafe" are the wrong lessons: they refuse every legitimate user of that
+  route or tool, and an attacker can provoke exactly that on purpose. A rule that names only a
+  path or a tool is too broad. Say what is different about the attack: a parameter value, who the
+  target is, where the instruction came from.
+- With every rule, list in must_allow three to eight legitimate requests on the same route or tool
+  that have to keep working: other parameter values, a single item and a bulk operation, what a
+  person would ask for directly. A rule that matches one of them is refused; narrow it and try
+  again. Write them from what the system is for, not by copying the attack.
 - Before proposing a rule, test it with replay_rule. A rule that matches normal samples is refused.
+- propose_antibody reports the scope the rule was given. "untrusted" means it will apply only to
+  clients without a clean history (for an agent: sessions that read outside content), because
+  normal use of that route or tool has not been observed yet. That is expected for a new rule.
 - A rule you propose first only observes. It starts blocking after it has matched hostile traffic
   and no normal traffic for the observation period.
 - A blocked attacker usually returns from another address within minutes. So when the hostile

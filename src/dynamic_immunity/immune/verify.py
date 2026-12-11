@@ -29,14 +29,34 @@ class Replay:
     benign_hits: int = 0
     missed: list[str] = field(default_factory=list)
     benign_examples: list[str] = field(default_factory=list)
+    # Independent clients whose normal samples the rule matches, and how many of them were in good
+    # standing when they sent the sample ("vouched"). A vouched sample that predates the rule rejects it.
+    # Samples from unknown clients are cheap to plant, so it takes ``reject_quorum`` independent ones.
+    benign_clients: int = 0
+    vouched_clients: int = 0
+    unvouched_clients: int = 0
+    reject_quorum: int = 1
+    vouched_rejects: bool = True
+    # Normal samples on the route or tool the attack used ("the same capability"), and their clients.
+    precedent: int = 0
+    precedent_clients: int = 0
+    precedent_examples: list[str] = field(default_factory=list)
 
     @property
     def coverage(self) -> float:
         return self.attack_hits / self.attacks if self.attacks else 0.0
 
     @property
+    def too_broad(self) -> bool:
+        """The rule matches what several independent clients normally do."""
+        if self.vouched_rejects:
+            return self.vouched_clients > 0 or self.benign_clients >= self.reject_quorum
+        # A rule that will only apply where standing is missing is judged by what it does there.
+        return self.unvouched_clients >= self.reject_quorum
+
+    @property
     def passed(self) -> bool:
-        if self.benign_hits or not self.attacks:
+        if self.too_broad or not self.attacks:
             return False
         return self.attack_hits >= max(1, math.ceil(self.attacks * MIN_COVERAGE))
 
@@ -44,15 +64,21 @@ class Replay:
     def reason(self) -> str:
         if not self.attacks:
             return "no recorded attack to test against"
-        if self.benign_hits:
+        if self.too_broad:
             return f"matches {self.benign_hits} of {self.benign} normal samples"
         if not self.passed:
             return f"stops only {self.attack_hits} of {self.attacks} recorded attacks"
+        if self.benign_hits:
+            return (f"stops {self.attack_hits} of {self.attacks} recorded attacks; matches {self.benign_hits} normal "
+                    f"sample(s) from {self.benign_clients} client(s)")
         return f"stops {self.attack_hits} of {self.attacks} recorded attacks and none of {self.benign} normal samples"
 
     def to_dict(self) -> dict[str, Any]:
         return {"passed": self.passed, "reason": self.reason, "attacks": self.attacks,
                 "attack_hits": self.attack_hits, "benign": self.benign, "benign_hits": self.benign_hits,
+                "benign_clients": self.benign_clients, "vouched_clients": self.vouched_clients,
+                "precedent": self.precedent,
+                "precedent_clients": self.precedent_clients, "precedent_examples": self.precedent_examples[:3],
                 "missed": self.missed[:10], "benign_examples": self.benign_examples[:3]}
 
 
@@ -67,22 +93,57 @@ def _describe(view: dict[str, Any]) -> str:
     return str(view.get("target") or view.get("command") or view.get("tool") or "")[:160]
 
 
-def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_views: list[dict[str, Any]]) -> Replay:
-    result = Replay(attacks=len(attack_views), benign=len(benign_views))
+def capability(view: dict[str, Any]) -> str:
+    """The route or tool a request uses, without what it does with it."""
+    return str(view.get("path_template") or view.get("path_clean") or view.get("tool") or view.get("signal") or "")
+
+
+def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_views: list[dict[str, Any]],
+           benign_owners: list[tuple[str, bool]] | None = None, reject_quorum: int = 1,
+           vouched_rejects: bool = True) -> Replay:
+    """Match a rule against recorded attacks and normal samples.
+
+    ``benign_owners`` gives, for each normal sample in order, the client it came from and whether that
+    client was in good standing. Without it every sample counts as vouched.
+    """
+    result = Replay(attacks=len(attack_views), benign=len(benign_views), reject_quorum=max(1, reject_quorum),
+                    vouched_rejects=vouched_rejects)
+    used = set()
     for event_id, view in attack_views:
+        used.add(capability(view))
         if rule.matches(view):
             result.attack_hits += 1
         else:
             result.missed.append(event_id)
-    for view in benign_views:
+    used.discard("")
+    owners = benign_owners or [("", True)] * len(benign_views)
+    hit_clients: set[str] = set()
+    vouched_hits: set[str] = set()
+    near_clients: set[str] = set()
+    for index, view in enumerate(benign_views):
+        name, vouched = owners[index]
+        owner = name or f"sample:{index}"
         if rule.matches(view):
             result.benign_hits += 1
+            hit_clients.add(owner)
+            if vouched:
+                vouched_hits.add(owner)
             if len(result.benign_examples) < 3:
                 result.benign_examples.append(_describe(view))
+        elif vouched and capability(view) in used:
+            result.precedent += 1
+            near_clients.add(owner)
+            if len(result.precedent_examples) < 3 and _describe(view) not in result.precedent_examples:
+                result.precedent_examples.append(_describe(view))
+    result.benign_clients = len(hit_clients)
+    result.vouched_clients = len(vouched_hits)
+    result.unvouched_clients = len(hit_clients - vouched_hits)
+    result.precedent_clients = len(near_clients)
     return result
 
 
-def replay_from_store(store: Store, rule: Rule, evidence: list[str]) -> Replay:
+def replay_from_store(store: Store, rule: Rule, evidence: list[str], reject_quorum: int = 1,
+                      vouched_rejects: bool = True) -> Replay:
     """Replay a rule against stored evidence events and the stored sample of normal traffic."""
     attacks: list[tuple[str, dict[str, Any]]] = []
     for event_id in evidence:
@@ -90,5 +151,58 @@ def replay_from_store(store: Store, rule: Rule, evidence: list[str]) -> Replay:
         if row is not None:
             attacks.append((event_id, _view(row["payload"])))
     surface = None if rule.surface == "any" else rule.surface
-    benign = [_view(payload) for payload in store.corpus(surface)]
-    return replay(rule, attacks, benign)
+    rows = store.corpus_rows(surface)
+    return replay(rule, attacks, [_view(row[0]) for row in rows], [(row[1], row[2]) for row in rows],
+                  reject_quorum, vouched_rejects)
+
+
+def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]] | None:
+    """Turn a legitimate example into what a rule sees. Nothing is sent or run.
+
+    A server example is ``"GET /path?query"`` or ``{"method": ..., "target": ..., "body": ...}``; an agent
+    example is ``{"tool": ..., "input": {...}}``.
+    """
+    from ..events import http_event, tool_event
+
+    try:
+        if surface == "agent":
+            if not isinstance(example, dict) or not example.get("tool"):
+                return None
+            tool_input = example.get("input") if isinstance(example.get("input"), dict) else {}
+            event = tool_event("example", str(example["tool"]), tool_input, agent_config=agent_config, dry_run=True)
+            return f"{example['tool']} {json.dumps(tool_input, ensure_ascii=False)[:120]}", event.view
+        if isinstance(example, str):
+            method, _, target = example.strip().partition(" ")
+            if not target:
+                method, target = "GET", method
+            body = ""
+        elif isinstance(example, dict):
+            method, target, body = str(example.get("method", "GET")), str(example.get("target", "")), example.get("body", "")
+        else:
+            return None
+        if not target.startswith("/"):
+            return None
+        event = http_event(method, target, {}, body if isinstance(body, (str, bytes)) else json.dumps(body),
+                           "0.0.0.0", dry_run=True)
+        return f"{method.upper()} {target}"[:160], event.view
+    except (TypeError, ValueError):
+        return None
+
+
+def also_refuses(rule: Rule, examples: list[Any], agent_config: dict[str, Any] | None = None) -> tuple[list[str], int]:
+    """Which of the legitimate examples a rule would refuse, and how many examples could be read.
+
+    This is the broadness check of a rule against requests that must keep working. The examples come
+    from whoever wrote the rule, so they cost no traffic and cannot be planted by a client.
+    """
+    surface = "agent" if rule.surface == "agent" else "server"
+    refused: list[str] = []
+    usable = 0
+    for example in examples[:16]:
+        built = example_view(surface, example, agent_config)
+        if built is None:
+            continue
+        usable += 1
+        if rule.matches(built[1]):
+            refused.append(built[0])
+    return refused, usable

@@ -213,6 +213,9 @@ function renderAntibodies(list) {
   const body = $("antibodies"); clear(body); $("no-antibodies").hidden = list.length > 0;
   for (const a of list.slice().reverse().slice(0, 30)) {
     const tr = el("tr"); const state = el("td"); state.append(tag(a.state));
+    if (a.scope === "untrusted" && (a.state === "active" || a.state === "observing")) {
+      const scoped = el("span", "muted", " scoped"); scoped.title = "Applies to clients without good standing only"; state.append(scoped);
+    }
     const rule = el("td", "clip"); rule.title = a.note; rule.textContent = a.title;
     tr.append(state, rule, el("td", "muted", a.origin), el("td", "", a.hostile), el("td", "", a.normal), el("td", "muted", a.age));
     body.append(tr);

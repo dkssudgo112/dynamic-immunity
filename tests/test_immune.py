@@ -14,7 +14,12 @@ def tearDownModule():
 
 
 def warm(engine, count=30):
-    """Give the engine a sample of normal traffic."""
+    """Give the engine a sample of normal traffic, from clients that have a history."""
+    visitors = [f"192.0.2.{index + 1}" for index in range(count)] + [f"192.0.2.{100 + index}" for index in range(3)]
+    for ip in visitors:
+        for _ in range(5):
+            get(engine, "/", ip=ip)
+    engine.clock.now += 900
     for index in range(count):
         event, _ = get(engine, f"/projects/{index}/issues?state=opened&page={index % 4}", ip=f"192.0.2.{index + 1}")
         engine.feedback(event.id, status=200)
@@ -103,22 +108,58 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(blocked.action, "deny")
         self.assertEqual(blocked.reasons[0].rule, antibody)
 
-    def test_antibody_that_touches_normal_traffic_is_rejected(self):
-        engine, clock = make_engine()
+    def regulars_read_the_docs(self, engine, clock, count):
+        """``count`` regular users with a clean history open a page the rule happens to match."""
+        users = [f"192.0.2.{200 + index}" for index in range(count)]
+        for ip in users:
+            for index in range(6):
+                event, _ = get(engine, f"/projects/{index}", ip=ip)
+                engine.feedback(event.id, status=200)
+        clock.now += 900
+        for ip in users:
+            event, decision = get(engine, "/docs/zxqdump-format", ip=ip)
+            self.assertEqual(decision.action, "allow")
+            engine.feedback(event.id, status=200)
+        return users
+
+    def observing_rule(self, engine):
         ids = campaign(engine)
         rule = {"title": "internal dump endpoint", "surface": "server",
                 "match": {"all": [{"field": "target", "op": "contains", "value": "zxqdump"}]}}
-        antibody = lifecycle.propose(engine, rule, origin="defender", evidence=ids)["id"]
-        for index in range(6):  # a regular user with a clean history
-            event, _ = get(engine, f"/projects/{index}", ip="192.0.2.200")
-            engine.feedback(event.id, status=200)
-        clock.now += 900
-        event, decision = get(engine, "/docs/zxqdump-format", ip="192.0.2.200")
-        self.assertEqual(decision.action, "allow")
-        engine.feedback(event.id, status=200)
+        return lifecycle.propose(engine, rule, origin="defender", evidence=ids)["id"]
+
+    def test_antibody_that_many_regular_users_match_is_rejected(self):
+        engine, clock = make_engine()
+        antibody = self.observing_rule(engine)
+        self.regulars_read_the_docs(engine, clock, 5)
         clock.now += engine.config["learning"]["observe_seconds"] + 1
         self.assertEqual(lifecycle.cycle(engine)["rejected"], [antibody])
         self.assertEqual(engine.store.antibody(antibody)["state"], "rejected")
+
+    def test_a_few_regular_users_narrow_a_rule_instead_of_vetoing_it(self):
+        engine, clock = make_engine()
+        antibody = self.observing_rule(engine)
+        users = self.regulars_read_the_docs(engine, clock, 2)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(lifecycle.cycle(engine)["promoted"], [antibody])
+        record = engine.store.antibody(antibody)
+        self.assertEqual((record["state"], record["rule"]["scope"]), ("active", "untrusted"))
+        # The campaign is still stopped, from an address nobody knows.
+        _, decision = get(engine, "/api/v4/internal/zxqdump?tok=zz", ip="198.51.100.77")
+        self.assertEqual(decision.action, "deny")
+        # The regular users are left alone, and nothing is held against them.
+        _, decision = get(engine, "/docs/zxqdump-format", ip=users[0])
+        self.assertEqual((decision.action, decision.spared, decision.danger), ("allow", [antibody], 0.0))
+        self.assertEqual(engine.store.principal(f"ip:{users[0]}")["incident"], "")
+
+    def test_a_rule_written_ahead_of_any_attack_is_dropped_by_one_regular_user(self):
+        engine, clock = make_engine()
+        rule = {"title": "advisory", "surface": "server",
+                "match": {"all": [{"field": "target", "op": "contains", "value": "zxqdump"}]}}
+        antibody = lifecycle.propose(engine, rule, origin="cve", evidence=[], preventive=True)["id"]
+        self.regulars_read_the_docs(engine, clock, 1)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(lifecycle.cycle(engine)["rejected"], [antibody])
 
     def test_a_first_time_visitor_does_not_count_against_a_rule(self):
         engine, clock = make_engine()

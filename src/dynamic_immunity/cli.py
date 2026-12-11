@@ -133,9 +133,10 @@ def cmd_antibody(args: argparse.Namespace) -> int:
     from .immune import lifecycle
     engine = _engine(args)
     if args.action == "list":
-        rows = [[r["id"], r["state"], r["origin"], r["surface"], r["hostile"], r["normal"], r["age"],
-                 ui.clip(r["title"], 54)] for r in lifecycle.summary(engine)]
-        print(ui.table(rows, ["id", "state", "origin", "surface", "hostile", "normal", "age", "title"])
+        # "applies to": everyone the rule matches, or only clients without good standing.
+        rows = [[r["id"], r["state"], "everyone" if r["scope"] == "all" else "no standing", r["origin"], r["surface"],
+                 r["hostile"], r["normal"], r["age"], ui.clip(r["title"], 48)] for r in lifecycle.summary(engine)]
+        print(ui.table(rows, ["id", "state", "applies to", "origin", "surface", "hostile", "normal", "age", "title"])
               if rows else "No antibodies yet.")
         return 0
     if not args.id:

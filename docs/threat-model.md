@@ -41,6 +41,20 @@ What changes with AI-driven attackers is less the shape of a single request and 
 | Memory poisoning | A write to persistent memory or a rules file that originates in an untrusted-content turn | `ASI06` | AI Recommendation Poisoning ([Microsoft](https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/)) |
 | Multi-agent trust abuse | A low-privilege agent's task turns into recruiting a privileged one | `ASI07` | Second-order injection in agent-to-agent discovery ([AppOmni](https://appomni.com/ao-labs/ai-agent-to-agent-discovery-prompt-injection/)) |
 
+## Attacks on the defense's own learning
+
+A defense that learns from attacks can be steered through what it learns from. These are attacks on Dynamic Immunity itself, not on what it protects.
+
+| Class | What the attacker does | What it achieves if it works | What is done about it |
+|---|---|---|---|
+| Over-broad rule (availability) | Runs one real attack through a capability whose legitimate use is rare, and lets the defense draw the wrong lesson: "this route is dangerous" | Legitimate users are refused; the original attack stays blocked, so nothing looks broken. Shown against a self-evolving agent defense in [arXiv:2611.33385](https://arxiv.org/abs/2611.33385) | Scope, disputes, the broadness check, and the limit on what a learned rule can do to a client |
+| Self-poisoning | Nothing. A legitimate but unusual action is mistaken for an attack | The same, with no attacker | Learning only from strong evidence; a rate limit is not evidence |
+| Veto | Keeps a few clients clean, then has them send the attack shape while the right rule is observing | The rule is thrown out as if it had matched normal use | Disputes narrow a rule before they reject it; rejection takes five independent clients |
+| Planted samples | Sends the attack shape quietly before doing anything that gets noticed | The requests count as normal traffic and every rule that matches them is rejected | Samples have an owner; a client's samples go when it is caught; unknown clients' samples count for less |
+| Steering the writer | Puts text in requests that argues for a broad rule or against one | The defender proposes what the attacker wants | Client text is marked as untrusted; the rule still has to pass replay and the broadness check, and gets a scope |
+
+What was measured, and what remains possible, is in [evaluation.md](evaluation.md).
+
 ## Why approve-once does not hold
 
 - A package that passed review 15 times turned malicious on the 16th release. An approval made once says nothing about the next version.

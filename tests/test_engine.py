@@ -43,13 +43,35 @@ def get(engine, target, ip="203.0.113.7", headers=None, method="GET", body=b""):
 
 
 class ServerReflexes(unittest.TestCase):
-    def test_normal_request_is_allowed_and_becomes_self(self):
-        engine, _ = make_engine()
+    def test_normal_request_is_allowed_and_becomes_self_once_the_client_has_a_history(self):
+        engine, clock = make_engine()
         event, decision = get(engine, "/projects/42?tab=activity")
         self.assertEqual(decision.action, "allow")
         self.assertFalse(decision.reasons)
         engine.feedback(event.id, status=200)
-        self.assertEqual(len(engine.store.corpus("server")), 1)
+        # Sampled, but a first request from an unknown address is weak evidence of what normal is.
+        self.assertEqual([row[1:] for row in engine.store.corpus_rows("server")], [("ip:203.0.113.7", False)])
+        for index in range(4):
+            get(engine, f"/projects/{index}")
+        clock.now += 900
+        event, _ = get(engine, "/projects/42?tab=activity")
+        engine.feedback(event.id, status=200)
+        self.assertEqual([row[2] for row in engine.store.corpus_rows("server")], [True, False])
+
+    def test_a_client_that_becomes_suspect_no_longer_defines_normal(self):
+        engine, clock = make_engine()
+        for index in range(5):
+            get(engine, f"/projects/{index}")
+        clock.now += 900
+        for index in range(3):
+            event, _ = get(engine, f"/api/v4/internal/dump?part={index}")
+            engine.feedback(event.id, status=200)
+        self.assertEqual(len(engine.store.corpus("server")), 3)
+        get(engine, "/.env")                                      # the same client trips a decoy
+        self.assertEqual(engine.store.corpus("server"), [])
+        event, _ = get(engine, "/projects/1")
+        engine.feedback(event.id, status=200)
+        self.assertEqual(engine.store.corpus("server"), [])      # nothing it sends while suspect is sampled
 
     def test_traversal_is_denied_in_every_encoding(self):
         engine, _ = make_engine()
