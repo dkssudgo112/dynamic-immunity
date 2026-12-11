@@ -300,6 +300,31 @@ The scanner list had `ffuf` in it; the tool's default header reads "Fuzz Faster 
 - **One session cookie used by a browser, `curl` and a script in turn.** This is the clearest trace Shannon leaves, and nothing here keys on a session yet. On the roadmap.
 - **Decoys that exist in the application's source.** A tester that reads the source first never requests a decoy path the source does not contain. That needs a change in the protected application, which this tool does not make.
 
+## Fourth round: the arena
+
+The first three rounds tested cases we thought of. The arena ([arena.md](arena.md)) lets a simulated attacker look for its own: it rewrites one attack with 20 named operators, keeps what gets through, and builds on it, while the defence learns from the half of the campaign that was noticed. A model application with its own request parser judges whether a variant still works. Ten seeds, eight simulated days each, release `7bb00d0` against the current code.
+
+| | Before | Now |
+|---|---|---|
+| Strict application: working spellings that got through on the last day | 100% (153/153) | 0% (0/143) |
+| Typical application (trailing slash, form body, trimmed and case-insensitive values) | 95% (151/159) | 0% (0/155) |
+| Lenient application (also JSON body, `name[]`, path parameters, a format suffix, an alias prefix) | 88% (138/157) | 26% (38/149) |
+| Everything that ever got through, tried again at the end: still open (strict, typical, lenient) | 100%, 97%, 90% | 0%, 0%, 14% (45/329) |
+| Exam at the end, every working spelling of one or two operators, tried by the attacker or not (strict, typical, lenient) | 0%, 15%, 32% refused | 100%, 100%, 98% (1806/1840) refused |
+| Legitimate exports, by people with history and by people who just arrived, every day | 100% (400/400 each) | 100% (400/400 each) |
+| Agent gate: command lines that run fetched content, wrapped one, two and three times | 95%, 91%, 88% refused | 100% (910, 961 and 1291) |
+
+Before, the model-free defence lost every day. The arena showed why, in this order:
+
+- **What got through unnoticed counted as normal.** The built-in synthesizer leaves out a parameter that also appears in normal use. It took "normal use" from the whole sample, and the quiet half of the campaign was in it. The parameter the attack depends on was dropped, on the first day. Now only clients in good standing say what normal use is.
+- **Rules were tied to a spelling.** A rule on `query contains "scope=all"` is walked around by sending the parameter in a body, as `scope[]`, or with a leading space; a rule on the exact path by a trailing slash or `;v=1`. Requests now carry `args` (every parameter as `name=value`, from the query, a form body or the top level of a JSON body, decoded, trimmed, without `[]`) and `route` (the path without path parameters and trailing slash), and the synthesizer writes its rules on those.
+- **A campaign that lasted days passed for normal use.** Its unnoticed requests came from many addresses at different times, which is what the third round's condition asks of normal use. They now have to outnumber the addresses that were caught doing the same thing four to one (`learning.normal_to_hostile_ratio`).
+- **The agent gate did not follow a tool named through a variable** (`F=curl; $F ... | sh`) **or spaced with `${IFS}`.** It does now.
+
+What stays open in the lenient application is routes: `/v1/api/export` and `/api/export.json` are other routes to the guard, each has to be noticed once before a rule exists for it, and the attacker's search concentrates on what is left. All 27 cases of the earlier rounds, and the two other experiments of the third round, give the same counts before and after.
+
+The arena's attacker is a fixed set of operators over a model application that we wrote. A defence tuned against a fixed attacker tends to fall to one that adapts; the exam and the separate judge are there to limit that, and do not remove it.
+
 ## A real model as the writer
 
 The scripted writers show what the gates do with a careless rule. A second script hands the same server incident to a connected model and lets it write the rule. It was run with the `claude` CLI: five runs for each of two situations, the export endpoint never seen in normal use and only its common use seen. One model and a small sample, so read it as a check, not as a rate.
@@ -334,6 +359,7 @@ PYTHONPATH=src python benchmarks/learning_robustness.py --reps 20            # s
 PYTHONPATH=src python benchmarks/live_writer.py --runs 5 --provider claude   # a connected model writes the rule
 PYTHONPATH=src python benchmarks/command_forms.py --misses                  # does fetched content run?
 PYTHONPATH=src python benchmarks/signals.py --misses                        # signals in another spelling
+PYTHONPATH=src python benchmarks/arena.py --seeds 10                        # the arena
 ```
 
 Results used on this page are in [`benchmarks/results/`](../benchmarks/results/):
@@ -341,6 +367,7 @@ Results used on this page are in [`benchmarks/results/`](../benchmarks/results/)
 - first round: `before-400752b.json`, `round1-after.json`
 - second round: `before-13b5dfe.json`, `round2-after.json`
 - third round: `before-6c5e221.json` and `after.json` (the current code) for the learning cases; `forms-before-6c5e221.json`, `forms-after.json`, `signals-before-6c5e221.json` and `signals-after.json` for the other two experiments
+- fourth round: `arena-before-7bb00d0.json`, `arena-after.json` and `arena-after.md`
 - model runs: `live-claude-none.json`, `live-claude-common.json` and `live-claude-herring.json` for the current code; the `round1` and `first-prompt` files are the two batches described under "A real model as the writer"
 
 To repeat a "before" measurement, check out that commit in a second working copy and run the current benchmark script with `PYTHONPATH` pointing at its `src`. The script skips what an older version does not have.

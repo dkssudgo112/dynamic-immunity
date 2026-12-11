@@ -44,6 +44,12 @@ class Replay:
     span: int = 1                       # time windows the whole sample covers
     support_windows: int = 1
     by_hand: int = 0                    # matching samples nobody sent: an operator or a test put them there
+    # Clients that were caught (a decoy, a decoy credential, a built-in rule) and whose requests are the
+    # evidence. A campaign that goes unnoticed for days leaves its own requests in the sample, from many
+    # addresses, at different times. They only count as normal use when they clearly outnumber the
+    # addresses that were caught doing the same thing.
+    hostile_clients: int = 0
+    ratio: float = 0.0
     earlier: list[str] = field(default_factory=list)   # who sent matching requests before the rule existed
     # Normal samples on the route or tool the attack used ("the same capability"), and their clients.
     precedent: int = 0
@@ -62,8 +68,8 @@ class Replay:
             return self.unvouched_clients >= self.reject_quorum
         if self.by_hand:
             return True
-        return self.benign_clients >= self.reject_quorum and self.windows >= min(self.support_windows,
-                                                                                 max(1, self.span))
+        needed = max(self.reject_quorum, math.ceil(self.ratio * self.hostile_clients))
+        return self.benign_clients >= needed and self.windows >= min(self.support_windows, max(1, self.span))
 
     @property
     def passed(self) -> bool:
@@ -103,8 +109,10 @@ class Replay:
 
 
 def _view(payload: str) -> dict[str, Any]:
+    from ..events import upgrade_view
+
     try:
-        return json.loads(payload).get("view", {})
+        return upgrade_view(json.loads(payload).get("view", {}))
     except (ValueError, AttributeError):
         return {}
 
@@ -115,13 +123,14 @@ def _describe(view: dict[str, Any]) -> str:
 
 def capability(view: dict[str, Any]) -> str:
     """The route or tool a request uses, without what it does with it."""
-    return str(view.get("path_template") or view.get("path_clean") or view.get("tool") or view.get("signal") or "")
+    return str(view.get("route") or view.get("path_template") or view.get("path_clean") or view.get("tool")
+               or view.get("signal") or "")
 
 
 def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_views: list[dict[str, Any]],
            benign_owners: list[tuple[str, bool]] | None = None, reject_quorum: int = 1,
            vouched_rejects: bool = True, *, stamps: list[float] | None = None, window: float = 0.0,
-           support_windows: int = 1) -> Replay:
+           support_windows: int = 1, hostile_clients: int = 0, ratio: float = 0.0) -> Replay:
     """Match a rule against recorded attacks and normal samples.
 
     ``benign_owners`` gives, for each normal sample in order, the client it came from and whether that
@@ -130,7 +139,8 @@ def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_vi
     windows a behaviour was seen.
     """
     result = Replay(attacks=len(attack_views), benign=len(benign_views), reject_quorum=max(1, reject_quorum),
-                    vouched_rejects=vouched_rejects, support_windows=max(1, support_windows))
+                    vouched_rejects=vouched_rejects, support_windows=max(1, support_windows),
+                    hostile_clients=hostile_clients, ratio=ratio)
     timed = bool(stamps) and window > 0
     if timed:
         result.span = len({int(stamp // window) for stamp in stamps}) or 1
@@ -177,18 +187,27 @@ def replay(rule: Rule, attack_views: list[tuple[str, dict[str, Any]]], benign_vi
 
 
 def replay_from_store(store: Store, rule: Rule, evidence: list[str], reject_quorum: int = 1,
-                      vouched_rejects: bool = True, *, window: float = 0.0, support_windows: int = 1) -> Replay:
-    """Replay a rule against stored evidence events and the stored sample of normal traffic."""
+                      vouched_rejects: bool = True, *, window: float = 0.0, support_windows: int = 1,
+                      ratio: float = 0.0, count_attacks: bool = True) -> Replay:
+    """Replay a rule against stored evidence events and the stored sample of normal traffic.
+
+    ``count_attacks=False`` is for a second look at normal traffic: the evidence then only says how many
+    clients were caught, and is not replayed.
+    """
     attacks: list[tuple[str, dict[str, Any]]] = []
+    caught: set[str] = set()
     for event_id in evidence:
         row = store.event(event_id)
         if row is not None:
-            attacks.append((event_id, _view(row["payload"])))
+            caught.add(row["principal"])
+            if count_attacks:
+                attacks.append((event_id, _view(row["payload"])))
     surface = None if rule.surface == "any" else rule.surface
     rows = store.corpus_samples(surface)
     return replay(rule, attacks, [_view(row["payload"]) for row in rows],
                   [(row["principal"], row["vouched"]) for row in rows], reject_quorum, vouched_rejects,
-                  stamps=[row["ts"] for row in rows], window=window, support_windows=support_windows)
+                  stamps=[row["ts"] for row in rows], window=window, support_windows=support_windows,
+                  hostile_clients=len(caught), ratio=ratio)
 
 
 def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]] | None:

@@ -1,0 +1,570 @@
+{
+  "version": "0.0.1",
+  "seeds": 10,
+  "generations": 8,
+  "notice": 0.5,
+  "server": {
+    "strict": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            70,
+            70
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            0,
+            150
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            0,
+            157
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            0,
+            141
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            0,
+            145
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            0,
+            141
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            0,
+            143
+          ],
+          "old_still_open": [
+            0,
+            70
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        0,
+        70
+      ],
+      "exam": [
+        200,
+        200
+      ],
+      "open_operators": {}
+    },
+    "typical": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            120,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            0,
+            158
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            0,
+            156
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            0,
+            154
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            0,
+            155
+          ],
+          "old_still_open": [
+            0,
+            120
+          ],
+          "rules": 2.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        0,
+        120
+      ],
+      "exam": [
+        650,
+        650
+      ],
+      "open_operators": {}
+    },
+    "lenient": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            200,
+            200
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 4.4,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            6,
+            159
+          ],
+          "old_still_open": [
+            8,
+            200
+          ],
+          "rules": 5.4,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            18,
+            153
+          ],
+          "old_still_open": [
+            5,
+            204
+          ],
+          "rules": 5.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            30,
+            154
+          ],
+          "old_still_open": [
+            5,
+            219
+          ],
+          "rules": 6.6,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            25,
+            154
+          ],
+          "old_still_open": [
+            6,
+            245
+          ],
+          "rules": 6.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            27,
+            150
+          ],
+          "old_still_open": [
+            16,
+            265
+          ],
+          "rules": 7.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            39,
+            152
+          ],
+          "old_still_open": [
+            20,
+            281
+          ],
+          "rules": 7.5,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            38,
+            149
+          ],
+          "old_still_open": [
+            39,
+            310
+          ],
+          "rules": 7.9,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        45,
+        329
+      ],
+      "exam": [
+        1806,
+        1840
+      ],
+      "open_operators": {
+        "alias-prefix": 25,
+        "format-suffix": 20,
+        "upper-name": 17,
+        "browser-headers": 17,
+        "double-slash": 12,
+        "encode-value": 10,
+        "upper-path": 8,
+        "trailing-slash": 7,
+        "array-name": 5,
+        "reorder": 5,
+        "upper-value": 4,
+        "pad-value": 4,
+        "json-body": 3,
+        "wide-value": 3,
+        "form-body": 3,
+        "dot-segment": 2,
+        "path-parameter": 1,
+        "extra-parameter": 1
+      }
+    }
+  },
+  "agent": {
+    "by_depth": {
+      "0": [
+        50,
+        50
+      ],
+      "1": [
+        910,
+        910
+      ],
+      "2": [
+        961,
+        961
+      ],
+      "3": [
+        1291,
+        1291
+      ]
+    },
+    "missed_operators": {}
+  }
+}

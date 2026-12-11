@@ -100,6 +100,17 @@ Source was read; nothing was installed or run. What was measured afterwards is i
 | [promptfoo](https://github.com/promptfoo/promptfoo) | Evaluation and red-team framework for LLM applications | Transformed copies of a planted value; hidden text in variation selectors; reads of `/proc/*/environ` | It tests; it does not sit in the path |
 | [PentAGI](https://github.com/vxcontrol/pentagi), [Shannon](https://github.com/KeygraphHQ/shannon) | Autonomous penetration-testing agents | What such an agent looks like from the server, from their prompts and limits ([threat-model.md](threat-model.md)) | The other side. Read to defend against; never run |
 
+## Simulators and co-evolution, read for the arena
+
+| Work | What it is | What we took | What it does not give |
+|---|---|---|---|
+| [WAF-A-MoLE](https://github.com/AvalZ/WAF-A-MoLE), [AutoSpear](https://github.com/u21h2/AutoSpear) | Mutational testers for WAFs with meaning-preserving operators | Named operators that keep a request's meaning | Whether the mutated request still works is assumed, not checked |
+| WAFFLED ([arXiv:2503.10846](https://arxiv.org/abs/2503.10846)) | Fuzzes the difference between a WAF's parser and the application's | The application's own parser as the judge; changing the wrapping, not the payload | No learning on the defence side |
+| [CyberBattleSim](https://github.com/microsoft/CyberBattleSim), [CybORG CAGE 4](https://github.com/cage-challenge/cage-challenge-4), [NetSecGame](https://github.com/stratosphereips/NetSecGame) | Attack and defence simulators for reinforcement learning | Legitimate users as participants whose failed work counts against the defence | Network movement, not request traffic; the evaluations use fixed attackers |
+| [gotestwaf](https://github.com/wallarm/gotestwaf) | Payload, encoder and placement combinations against a WAF | Blocked attacks and passed legitimate requests scored separately | No adaptation |
+| Competitive co-evolution (Rosin and Belew 1997; Watson and Pollack 2001) | Why two populations that train on each other cycle and forget, and the hall-of-fame remedy | The archive that is tried again every generation, reported at its worst | — |
+| The Attacker Moves Second ([arXiv:2510.09023](https://arxiv.org/abs/2510.09023)) | Defences reported near 0% attack success fall to attackers that adapt | A final exam by a different, larger search than the one trained against | — |
+
 ## Formats we want to stay compatible with
 
 - **In:** OSV schema for advisories.

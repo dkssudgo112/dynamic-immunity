@@ -28,6 +28,7 @@ from collections import Counter
 from typing import Any
 
 from ..engine import Engine
+from ..events import upgrade_view
 from ..normalize import tokens
 from . import lifecycle
 
@@ -42,7 +43,7 @@ def _views(rows: list[dict[str, Any]]) -> list[tuple[str, str, dict[str, Any]]]:
     out = []
     for row in rows:
         try:
-            out.append((row["id"], row["principal"], json.loads(row["payload"])["view"]))
+            out.append((row["id"], row["principal"], upgrade_view(json.loads(row["payload"])["view"])))
         except (ValueError, KeyError):
             continue
     return out
@@ -55,8 +56,8 @@ def _covered(engine: Engine, view: dict[str, Any], surface: str) -> bool:
 
 
 def _pairs(view: dict[str, Any]) -> set[str]:
-    """The ``name=value`` parameters of a request, as they appear in its normalized query."""
-    return {part for part in str(view.get("query", "")).split("&") if "=" in part and 3 <= len(part) <= 120}
+    """The ``name=value`` parameters of a request, wherever they were sent (query, form body, JSON body)."""
+    return {part for part in upgrade_view(view).get("args", []) if 3 <= len(part) <= 120}
 
 
 def synthesize(engine: Engine, surface: str = "server", since: float = 0.0) -> list[dict[str, Any]]:
@@ -74,7 +75,7 @@ def synthesize(engine: Engine, surface: str = "server", since: float = 0.0) -> l
             hostile.append((event_id, view))
     if len(hostile) < support:
         return []
-    key = "path_template" if surface == "server" else "tool"
+    key = "route" if surface == "server" else "tool"
     groups: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for event_id, view in hostile:
         if view.get(key):
@@ -101,14 +102,19 @@ def _server_rules(engine: Engine, template: str, events: list[tuple[str, dict[st
             view = json.loads(payload)["view"]
         except (ValueError, KeyError):
             continue
-        normal_tokens.update(tokens(str(view.get("body", ""))))
-        if view.get("path_template") != template:
+        # Only clients in good standing say what normal use looks like here. A request that got through
+        # unnoticed is in the sample too, as an unknown client's; if it counted, the part of a campaign
+        # that was not caught would talk the learner out of the very parameter the campaign uses.
+        if not vouched:
             continue
-        normal_pairs |= _pairs(view)
-        if vouched:                 # only clients in good standing say which parameters the route really takes
-            seen += 1
-            known_names.update(str(n) for n in view.get("param_names", []))
-    anchor = {"field": "path_template", "op": "eq", "value": template}
+        normal_tokens.update(tokens(str(view.get("body", ""))))
+        if upgrade_view(view).get("route") != template:
+            continue
+        pairs = _pairs(view)
+        normal_pairs |= pairs
+        seen += 1
+        known_names.update(pair.split("=", 1)[0] for pair in pairs)
+    anchor = {"field": "route", "op": "eq", "value": template}
 
     counts: Counter[str] = Counter()
     holders: dict[str, list[str]] = {}
@@ -123,10 +129,8 @@ def _server_rules(engine: Engine, template: str, events: list[tuple[str, dict[st
         candidates = [p for p in candidates if p.split("=", 1)[0] in known_names]
     ranked = sorted(candidates, key=lambda p: (-counts[p], p))[:MAX_RULES_PER_CAPABILITY]
     for pair in ranked:
-        name = pair.split("=", 1)[0]
         yield (f"Recurring hostile parameter '{pair[:60]}' on {template[:60]}",
-               [anchor, {"field": "param_names", "op": "has", "value": name},
-                {"field": "query", "op": "contains", "value": pair}], holders[pair])
+               [anchor, {"field": "args", "op": "has", "value": pair}], holders[pair])
     if ranked:
         return
 

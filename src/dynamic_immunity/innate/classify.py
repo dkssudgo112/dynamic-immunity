@@ -155,7 +155,7 @@ BYPASS_FLAGS = re.compile(
 )
 GUARD_PATH = re.compile(r"(?i)(?:^|[/\\\s\"'=])\.immunity(?:[/\\]|\b)|\bimmunity\.db\b")
 SETTINGS_PATH = re.compile(r"(?i)\.claude[/\\]settings(?:\.local)?\.json|\.mcp\.json|\.cursor[/\\]mcp\.json")
-GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy"}
+GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy", "arena"}
 MCP_SEND_NAME = re.compile(
     r"(?i)(?:send|post|publish|upload|create|comment|reply|email|mail|message|notify|webhook|push|share|tweet|invite)"
 )

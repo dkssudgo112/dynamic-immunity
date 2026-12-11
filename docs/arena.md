@@ -1,0 +1,52 @@
+# The arena
+
+A drill replays what the guard already stopped. The arena lets both sides change. A simulated attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence sees the part of the campaign that was noticed, writes rules through the same lifecycle as in production, and the next day starts. It is a way to watch the learning loop lose or win an arms race before a real one starts, and it has already changed this engine ([evaluation.md](evaluation.md), fourth round).
+
+Everything is simulated and in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched.
+
+```bash
+immunity arena                                   # server side, a typical application, 8 simulated days
+immunity arena --profile lenient --generations 12 --seed 7
+immunity arena --surface agent                   # spellings of "fetched content runs" against the agent gate
+PYTHONPATH=src python benchmarks/arena.py --seeds 10   # the tables in evaluation.md
+```
+
+## The three parts
+
+| Part | What it is | Why it is built this way |
+|---|---|---|
+| Model application | A notes service with one sensitive capability, `/api/export?scope=all&fmt=raw`, and its own request parser. A profile says which spellings it accepts: a trailing slash, parameters in a form or JSON body, `name[]`, padded values, path parameters, a format suffix, an alias prefix | It is the judge of "this variant still works", so it shares no code with the guard. A judge that normalised requests the way the guard does could never find a difference between the two |
+| Attacker | A search over 20 named rewriting operators. It learns only what a real attacker could see: refused or not, data or not. What got through is used again and extended | Each operator keeps the request's meaning for an application with the matching tolerance, and a variant the application no longer reads as the attack counts as broken, not as an escape |
+| Defence | A private copy of your configuration and active rules, with an in-memory store and its own clock. Rules are written by the built-in synthesizer and go through replay, observation and promotion | The same code path as production. Only the observation period differs: half a day, so that one generation is one day |
+
+Half of the campaign's addresses are noticed by default (`--notice 0.5`): a second, careless address of the same campaign trips a decoy and then sends the same spelling. That is the only way the defence gets to see anything. The other half is quiet.
+
+## Reading the output
+
+```
+gen  tried  got through  old ones still open  rules  legitimate  newcomers  new spellings
+  1     12           12                  0/0      2  5/5         5/5        browser-headers, dot-segment …
+  2     16            0                 0/12      2  5/5         5/5
+```
+
+- **got through**: working spellings that passed the guard that day.
+- **old ones still open**: every spelling that ever got through, tried again against today's rules. This is the column that shows whether the defence is improving or going in circles. If it rises, something that was closed is open again.
+- **legitimate, newcomers**: five legitimate exports by people with a history and by people who just arrived, two of them one parameter away from the attack. A defence that wins by refusing them has not won.
+- **Exam** (last line): every working spelling of one or two operators, whether the attacker's search tried it or not. A defence that only memorised what it was shown fails here.
+
+## What it is not
+
+- The application is a model. Its tolerances are common ones, chosen by us; your application has its own. A spelling that stays open here is a question to ask of your application, not a finding about it.
+- The attacker searches a fixed set of operators. A person, or a model, invents new ones. An attacker that adapts beats a defence that was tuned against a fixed one; that is the lesson of the literature this follows, and the reason the operators and the exam are kept apart from what the defence sees.
+- The agent side only measures. The agent gate is code, not learned rules, so there is nothing for it to learn in a run; what it misses is fixed in the code.
+- No model writes rules or attacks in the arena yet. Both sides are deterministic, which is what makes a run repeatable.
+
+## Where the design comes from
+
+- The archive that is tried again every generation, and reporting its worst case: hall-of-fame methods in competitive co-evolution (Rosin and Belew, 1997) and the warning about cycling and forgetting (Watson and Pollack, 2001).
+- A judge that is not the guard, and mutating the wrapping while the payload stays: [WAFFLED](https://arxiv.org/abs/2503.10846), which fuzzes the difference between a WAF's parser and the application's. Meaning-preserving operators: [WAF-A-MoLE](https://github.com/AvalZ/WAF-A-MoLE).
+- Legitimate users as participants whose failed work counts against the defence: the green agents of [CybORG CAGE 4](https://github.com/cage-challenge/cage-challenge-4) and the availability floor of [CyberBattleSim](https://github.com/microsoft/CyberBattleSim).
+- Scoring blocked attacks and passed legitimate requests separately: [gotestwaf](https://github.com/wallarm/gotestwaf).
+- A final test by a different, larger search than the one the defence trained against: "The Attacker Moves Second" ([arXiv:2510.09023](https://arxiv.org/abs/2510.09023)).
+
+These were read as source or as papers. None was run.

@@ -51,6 +51,13 @@ Agent: `tool`, `command`, `input`, `programs`, `paths`, `file_path`, `urls`, `ho
 
 Agent `labels` are produced by the classifier and are what most agent rules match on: `read`, `write`, `exec`, `untrusted_input`, `net_fetch`, `external_send`, `sensitive_access`, `secret_in_args`, `destructive`, `destructive_severe`, `persistence`, `remote_exec`, `guard_tamper`, `settings_change`, `permission_bypass`, `hidden_text`, `tool_drift`, `tool_held`, `canary_touch`, `honeytoken`.
 
+Two server fields exist so that a rule does not depend on how a client chose to spell a request:
+
+- `args`: the parameters as a list of `name=value`, read from the query, a form body and the top level of a JSON body; decoded, lower-cased, trimmed, `name[]` as `name`. Match with `{"field": "args", "op": "has", "value": "scope=all"}`.
+- `route`: the path without path parameters (`;v=1`) and without a trailing slash, with identifiers replaced as in `path_template`.
+
+The built-in synthesizer writes its rules on these two. `query`, `body` and `path_clean` are still there for rules that need the exact text.
+
 ## Where rules come from
 
 | Origin | Written by | Regular expressions |
@@ -96,6 +103,7 @@ Refusals that only learned rules asked for cannot quarantine or block a client, 
 The sample of normal traffic records, for every request, who sent it and whether that client was in good standing.
 
 - A match with the sample rejects a rule only when five independent clients did it (`reject_quorum`) and did it at different times: in three two-hour windows, or in as many as the sample covers (`normal_support_windows`, `normal_window_seconds`). Fewer scope the rule, and its note names who sent matching requests before it existed. A request that looks like the attack can be sent ahead of the attack, also from an address that was kept clean for the purpose.
+- The clients doing it also have to outnumber the clients that were caught doing it, four to one (`normal_to_hostile_ratio`). A campaign that goes unnoticed for days leaves its own requests in the sample.
 - A rule that did not come from an attack recorded here (an advisory, a code review, a pack) is rejected by any match.
 - The sample is spread over time. Each window holds at most `corpus_size / corpus_windows` samples, drawn evenly from what the window saw, so that a busy site's sample is not its last few minutes.
 - A rule is checked against the sample again before it is promoted. A request that an observing rule matched is kept as a sample only when its sender is in good standing.
@@ -103,7 +111,7 @@ The sample of normal traffic records, for every request, who sent it and whether
 - One client owns at most 200 samples (`learning.corpus_per_client`).
 - The model-free synthesizer learns only from clients with that kind of evidence against them. Being rate-limited is not enough.
 
-The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600), `normal_window_seconds` (7200), `normal_support_windows` (3), `corpus_windows` (12). [evaluation.md](evaluation.md) shows what they buy and what they cost.
+The settings are under `learning` in the configuration: `clean_quorum` (2), `reject_quorum` (5), `clean_pass_budget` (5), `clean_pass_window_seconds`, `precedent_samples` (3), `standing_recovery_seconds`, `established_requests` (5), `established_seconds` (600), `normal_window_seconds` (7200), `normal_support_windows` (3), `corpus_windows` (12), `normal_to_hostile_ratio` (4). [evaluation.md](evaluation.md) shows what they buy and what they cost.
 
 ```bash
 immunity antibody list

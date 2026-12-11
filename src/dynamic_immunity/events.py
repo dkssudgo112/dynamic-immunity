@@ -6,6 +6,7 @@ Event. The engine only ever looks at ``event.view``.
 
 from __future__ import annotations
 
+import re
 import hashlib
 import json
 import time
@@ -66,6 +67,54 @@ def _redact_query(query: str) -> str:
     return "&".join(parts)
 
 
+_INDEX = re.compile(r"\[\d*\]$")
+_PATH_PARAMS = re.compile(r";[^/]*")
+
+
+def request_args(raw_query: str, body_text: str, content_type: str) -> list[str]:
+    """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
+
+    Applications differ in where they look: many read a form body or a JSON body the same way as the
+    query, accept ``name[]`` for ``name``, and trim a value. A rule that names a parameter should not
+    depend on which of these spellings a client chose. Query, form body and the top level of a JSON
+    body are read; names lose a trailing ``[]``; names and values are decoded, case-folded and trimmed.
+    """
+    pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
+    if "urlencoded" in content_type:
+        pairs += parse_qsl(body_text[:16384], keep_blank_values=True)
+    elif "json" in content_type and body_text[:1] == "{":
+        try:
+            data = json.loads(body_text[:16384])
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            pairs += [(k, v) for k, v in data.items() if isinstance(v, (str, int, float, bool))]
+    out: set[str] = set()
+    for name, value in pairs[:200]:
+        key = _INDEX.sub("", norm_text(str(name), limit=128))
+        if not key:
+            continue
+        text = "<redacted>" if any(s in key for s in SECRET_PARAMS) else norm_text(str(value), limit=200)
+        out.add(f"{key}={text}")
+    return sorted(out)
+
+
+def route_of(path_clean: str) -> str:
+    """The route a path names: without path parameters (``;v=1``) and without a trailing slash."""
+    route = _PATH_PARAMS.sub("", path_clean or "/")
+    return path_template(route.rstrip("/") or "/")
+
+
+def upgrade_view(view: dict[str, Any]) -> dict[str, Any]:
+    """Give a server view that was stored by an earlier version the fields newer rules match on."""
+    if "path_clean" in view and "route" not in view:
+        view["route"] = route_of(str(view.get("path_clean", "/")))
+    if "query" in view and "args" not in view:
+        view["args"] = request_args(str(view.get("query", "")), str(view.get("body", "")),
+                                    str(view.get("content_type", "")))
+    return view
+
+
 def split_target(target: str) -> tuple[str, str]:
     """Split a request target into path and query the way an origin server does.
 
@@ -116,6 +165,8 @@ def http_event(
         "host": lowered.get("host", ""),
         "content_type": content_type,
         "param_names": sorted({n.lower() for n, _ in parse_qsl(raw_query, keep_blank_values=True)}),
+        "args": request_args(raw_query, body_text, content_type),
+        "route": route_of(path_clean),
         "length": len(body) if body else 0,
         "has_null": has_null(target) or has_null(body_text[:4096]),
         "ip": client_ip,

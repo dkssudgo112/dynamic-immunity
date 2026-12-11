@@ -11,6 +11,7 @@ Nothing here is promised. It is the order we would work in.
 - On an agent, ask before a change to a CI workflow file when the session has read outside content.
 - Check MCP tool arguments against the pinned input schema, and run the MCP proxy through the categories of [mcp-gateway-security-bench](https://github.com/mapyr/mcp-gateway-security-bench).
 - Extend the drill to MCP calls and to the encodings an attacker controls (tool names, descriptions, result text).
+- In the arena: let a connected model write the rules, and separately let one propose rewriting operators; keep a fixed outside test set next to the archive; give the attacker a score instead of refused-or-not; build the model application from a site's own recorded routes.
 - Have the defender review rules that stayed scoped or disputed, and the clients that used passes on them.
 - Run the learning benchmark with more models as the rule writer, and against a public agent suite.
 - Measure how well a model fills the keep list from an application's code, and what the list misses.

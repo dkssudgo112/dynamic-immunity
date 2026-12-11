@@ -306,6 +306,21 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_arena(args: argparse.Namespace) -> int:
+    """Spar with a simulated attacker. A private copy of the rules, in memory; nothing live is touched."""
+    from .immune import arena
+    if args.surface == "agent":
+        result = arena.spar_agent(seed=args.seed)
+    else:
+        result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed,
+                            notice=args.notice, source=_engine(args))
+    if args.json:
+        _print(result)
+    else:
+        print(arena.format_report(result))
+    return 0
+
+
 def cmd_drill(args: argparse.Namespace) -> int:
     from .immune import drill
     result = drill.run(_engine(args))
@@ -523,6 +538,14 @@ def build_parser() -> argparse.ArgumentParser:
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
+    p.add_argument("--json", action="store_true")
+    p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
+    p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p.add_argument("--generations", type=int, default=8, help="simulated days")
+    p.add_argument("--profile", choices=("strict", "typical", "lenient"), default="typical",
+                   help="how many spellings the model application accepts")
+    p.add_argument("--notice", type=float, default=0.5, help="share of the campaign the defence gets to see")
+    p.add_argument("--seed", type=int, default=1)
     p.add_argument("--json", action="store_true")
     p = add("feed", cmd_feed, "check OSV for advisories affecting your dependencies")
     p.add_argument("path", nargs="?", help="project directory to read dependency files from")

@@ -163,6 +163,20 @@ We also read the source of other open-source tools: guards for agents and server
 
 The agent gate now reads a command line the way a shell does, so `echo 'curl ... | sh'` and a commit message are text, and `curl ... | python3 -c "import json, sys; ..."` is a download read as data. A decoy credential that was encoded twice or compressed still passes. [docs/evaluation.md](docs/evaluation.md) has the cases and the check against another project's own test list.
 
+### The arena: the defence against a simulated attacker
+
+`immunity arena` runs a simulated attacker against the defence, in memory, for several simulated days. The attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence learns through the same lifecycle as in production. No request leaves the process, and the live database and rules are not touched.
+
+| Ten runs of eight days | Before | Now |
+|---|---|---|
+| Typical application: working spellings that got through on the last day | 151 of 159 | 0 of 155 |
+| Lenient application (parameters in a JSON body, `name[]`, path parameters, route aliases) | 138 of 157 | 38 of 149 |
+| Exam at the end, lenient application: every working spelling of one or two rewrites, tried by the attacker or not | 595 of 1,840 refused | 1,806 of 1,840 refused |
+| Agent gate: 3,212 command lines that run fetched content, wrapped up to three times | 2,926 refused | all refused |
+| Legitimate requests, every day | all passed | all passed |
+
+The first runs were lost on every day, and the arena showed why: a request that got through unnoticed counted as normal use, rules were tied to one spelling of a parameter and a path, and a campaign that lasted days passed for normal traffic. Each was fixed. What still gets through in the lenient application is route aliases, which the guard has to see once each. The model application and the attacker's 20 rewrites are ours; [docs/arena.md](docs/arena.md) says what that does and does not show.
+
 ## What it protects, and how you attach it
 
 | You run | Attach with | Notes |
@@ -265,7 +279,7 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 280 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- 289 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
 - The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
 - The agent gate's reading of command lines was measured on 139 command lines written for it and on 27 regression cases of another project.
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
@@ -289,6 +303,7 @@ Known limits:
 | [The AI defender](docs/defender.md) | Connecting models, roles, cross-checks, cost controls |
 | [Rules and vaccine packs](docs/rules.md) | The antibody format, its lifecycle and its scope |
 | [Evaluation](docs/evaluation.md) | Can the learning be turned against its owner? What was measured, before and after |
+| [The arena](docs/arena.md) | A simulated attacker against the defence, in memory, generation by generation |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
 | [Safety](docs/safety.md) | What it never does, what it stores |
 | [Threat model](docs/threat-model.md) | Attack classes and the taxonomies rules are tagged with |

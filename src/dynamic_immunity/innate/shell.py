@@ -303,6 +303,11 @@ class _Parser:
                 current.quoted = True
                 self.i = end + 1
                 continue
+            if c == "$" and not self.ps and (s.startswith("${IFS}", self.i) or (
+                    s.startswith("$IFS", self.i) and not (s[self.i + 4:self.i + 5].isalnum() or s[self.i + 4:self.i + 5] == "_"))):
+                end_word()                   # the field separator, written out: a space by another name
+                self.i += 6 if s.startswith("${IFS}", self.i) else 4
+                continue
             if c == "$" and s.startswith("$((", self.i) and not self.ps:
                 end = s.find("))", self.i)
                 end = n if end < 0 else end + 2
@@ -762,6 +767,7 @@ class Finding:
     downloads: list[str] = field(default_factory=list)    # files this command line downloads
     runs: list[str] = field(default_factory=list)         # files this command line runs
     tainted: set = field(default_factory=set)             # variables that hold downloaded content
+    plain: dict = field(default_factory=dict)             # variables that hold a literal, such as F=curl
 
     def flag(self, why: str) -> None:
         if not self.remote_exec:
@@ -796,6 +802,34 @@ def _carries(word: Word, finding: Finding) -> bool:
     return any(re.search(r"\$\{?" + re.escape(name) + r"\b", word.text) for name in finding.tainted)
 
 
+_VARIABLE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?")
+
+
+def _expand(simple: Simple, finding: Finding) -> None:
+    """Put literal values in place of variables that were assigned earlier on this command line.
+
+    ``F=curl; $F ... | sh`` runs curl. Only unquoted words are touched, and only variables whose value was
+    written out on the same line; everything else stays as it is, unexpanded.
+    """
+    if not finding.plain:
+        return
+    words: list[Word] = []
+    for word in simple.words:
+        if word.quoted or "$" not in word.text:
+            words.append(word)
+            continue
+        text = _VARIABLE.sub(lambda m: finding.plain.get(m.group(1), m.group(0)), word.text)
+        if text == word.text:
+            words.append(word)
+            continue
+        pieces = text.split()
+        if not pieces:
+            continue
+        words.append(Word(text=pieces[0], subs=word.subs, procs=word.procs))
+        words += [Word(text=piece) for piece in pieces[1:]]
+    simple.words = words
+
+
 def _script(script: Script, finding: Finding, ps: bool, depth: int) -> None:
     if depth > MAX_DEPTH:
         return
@@ -805,6 +839,7 @@ def _script(script: Script, finding: Finding, ps: bool, depth: int) -> None:
         decoded = False
         read: list[str] = []             # files an earlier stage reads out
         for index, simple in enumerate(pipeline):
+            _expand(simple, finding)
             info = inspect(simple)
             _simple(simple, info, finding, ps, depth)
             if info.kind == "stdin" and not info.xargs:
@@ -860,6 +895,11 @@ def _simple(simple: Simple, info: Info, finding: Finding, ps: bool, depth: int) 
                 _script(inner, finding, ps, depth + 1)
 
     if info.assigns:
+        if info.head is None:
+            for word in simple.words:            # NAME=literal, to be read back by a later command
+                match = _ASSIGN.match(word.text)
+                if match and not word.subs and not word.procs and len(finding.plain) < 32:
+                    finding.plain[match.group(0).rstrip("+=")] = word.text[match.end():]
         value = simple.words[-1] if not info.args else None
         words = info.args or ([value] if value is not None else [])
         text = " ".join(w.text for w in words)

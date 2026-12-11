@@ -101,6 +101,8 @@ DEFAULTS: dict[str, Any] = {
         "normal_window_seconds": 7200,
         "corpus_windows": 12,
         "normal_support_windows": 3,
+        # ...and when the clients doing it outnumber the clients that were caught doing it by this factor.
+        "normal_to_hostile_ratio": 4,
     },
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},
     "notify": {"min_stage": "quarantine"},

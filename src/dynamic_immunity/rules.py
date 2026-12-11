@@ -32,7 +32,7 @@ SCOPES = ("all", "untrusted")
 # Fields that say which route or tool a request uses, not what it does with it. A rule built from
 # these alone refuses everyone who uses that route or tool.
 CAPABILITY_FIELDS = {
-    "method", "path", "path_clean", "path_template", "host",
+    "method", "path", "path_clean", "path_template", "route", "host",
     "tool", "mcp_server", "mcp_tool", "source", "signal",
 }
 # Origins whose rules may use regular expressions. Rules synthesized without a model are kept to
@@ -261,7 +261,7 @@ def capability_only(data: dict[str, Any]) -> bool:
     return bool(fields) and fields <= CAPABILITY_FIELDS
 
 
-ANCHOR_FIELDS = ("path", "path_clean", "path_template", "tool", "mcp_tool")
+ANCHOR_FIELDS = ("path", "path_clean", "path_template", "route", "tool", "mcp_tool")
 
 
 def anchored(data: dict[str, Any]) -> bool:

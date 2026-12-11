@@ -98,7 +98,8 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     result = replay_from_store(engine.store, Rule.from_dict(data), evidence,
                                int(learning["reject_quorum"]) if local else 1, vouched_rejects=not by_provenance,
                                window=float(learning["normal_window_seconds"]),
-                               support_windows=int(learning["normal_support_windows"]) if local else 1)
+                               support_windows=int(learning["normal_support_windows"]) if local else 1,
+                               ratio=float(learning["normal_to_hostile_ratio"]) if local else 0.0)
     passed, reason = result.passed, result.reason
     if passed and result.earlier:
         # Requests that already passed and that the new rule matches: an earlier, quieter part of the
@@ -191,10 +192,11 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
                 # Look at normal traffic once more, with everything that was seen while the rule observed.
                 agent = record["surface"] == "agent"
                 again = replay_from_store(
-                    engine.store, Rule.from_dict({**record["rule"], "id": record["id"]}), [],
+                    engine.store, Rule.from_dict({**record["rule"], "id": record["id"]}), record["evidence"],
                     int(learning["reject_quorum"]), vouched_rejects=not agent,
                     window=float(learning["normal_window_seconds"]),
-                    support_windows=int(learning["normal_support_windows"]))
+                    support_windows=int(learning["normal_support_windows"]),
+                    ratio=float(learning["normal_to_hostile_ratio"]), count_attacks=False)
                 if again.too_broad:
                     _set(engine, record, "rejected", f"after observing, it {again.overlap}")
                     changed["rejected"].append(record["id"])

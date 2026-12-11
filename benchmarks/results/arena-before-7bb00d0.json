@@ -1,0 +1,613 @@
+{
+  "version": "0.0.1",
+  "seeds": 10,
+  "generations": 8,
+  "notice": 0.5,
+  "server": {
+    "strict": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            70,
+            70
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            155,
+            155
+          ],
+          "old_still_open": [
+            70,
+            70
+          ],
+          "rules": 1.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            153,
+            153
+          ],
+          "old_still_open": [
+            155,
+            155
+          ],
+          "rules": 1.1,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            154,
+            154
+          ],
+          "old_still_open": [
+            194,
+            194
+          ],
+          "rules": 1.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            152,
+            152
+          ],
+          "old_still_open": [
+            232,
+            232
+          ],
+          "rules": 1.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            153,
+            153
+          ],
+          "old_still_open": [
+            262,
+            262
+          ],
+          "rules": 1.3,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            151,
+            151
+          ],
+          "old_still_open": [
+            279,
+            279
+          ],
+          "rules": 1.3,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            153,
+            153
+          ],
+          "old_still_open": [
+            297,
+            297
+          ],
+          "rules": 1.5,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        314,
+        314
+      ],
+      "exam": [
+        0,
+        200
+      ],
+      "open_operators": {
+        "browser-headers": 135,
+        "encode-value": 129,
+        "dot-segment": 124,
+        "extra-parameter": 120,
+        "duplicate": 97,
+        "reorder": 88,
+        "plain": 10
+      }
+    },
+    "typical": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            120,
+            120
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 1.6,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            147,
+            158
+          ],
+          "old_still_open": [
+            114,
+            120
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            152,
+            158
+          ],
+          "old_still_open": [
+            165,
+            176
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            150,
+            159
+          ],
+          "old_still_open": [
+            220,
+            231
+          ],
+          "rules": 1.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            156,
+            160
+          ],
+          "old_still_open": [
+            271,
+            282
+          ],
+          "rules": 2.1,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            151,
+            156
+          ],
+          "old_still_open": [
+            324,
+            337
+          ],
+          "rules": 2.1,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            149,
+            158
+          ],
+          "old_still_open": [
+            368,
+            381
+          ],
+          "rules": 2.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            151,
+            159
+          ],
+          "old_still_open": [
+            406,
+            419
+          ],
+          "rules": 2.4,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        452,
+        465
+      ],
+      "exam": [
+        99,
+        650
+      ],
+      "open_operators": {
+        "encode-value": 110,
+        "pad-value": 103,
+        "extra-parameter": 103,
+        "browser-headers": 102,
+        "upper-value": 102,
+        "double-slash": 95,
+        "form-body": 87,
+        "dot-segment": 80,
+        "duplicate": 80,
+        "reorder": 76,
+        "plain": 10,
+        "trailing-slash": 9
+      }
+    },
+    "lenient": {
+      "runs": 10,
+      "curve": [
+        {
+          "generation": 1,
+          "got_through": [
+            200,
+            200
+          ],
+          "old_still_open": [
+            0,
+            0
+          ],
+          "rules": 3.5,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 2,
+          "got_through": [
+            139,
+            159
+          ],
+          "old_still_open": [
+            175,
+            200
+          ],
+          "rules": 4.3,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 3,
+          "got_through": [
+            140,
+            157
+          ],
+          "old_still_open": [
+            203,
+            240
+          ],
+          "rules": 4.8,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 4,
+          "got_through": [
+            147,
+            156
+          ],
+          "old_still_open": [
+            239,
+            284
+          ],
+          "rules": 5.0,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 5,
+          "got_through": [
+            135,
+            156
+          ],
+          "old_still_open": [
+            291,
+            338
+          ],
+          "rules": 5.2,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 6,
+          "got_through": [
+            145,
+            154
+          ],
+          "old_still_open": [
+            334,
+            382
+          ],
+          "rules": 5.3,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 7,
+          "got_through": [
+            138,
+            158
+          ],
+          "old_still_open": [
+            380,
+            430
+          ],
+          "rules": 5.4,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        },
+        {
+          "generation": 8,
+          "got_through": [
+            138,
+            157
+          ],
+          "old_still_open": [
+            420,
+            470
+          ],
+          "rules": 5.7,
+          "legitimate": [
+            50,
+            50
+          ],
+          "newcomers": [
+            50,
+            50
+          ]
+        }
+      ],
+      "open_at_end": [
+        457,
+        507
+      ],
+      "exam": [
+        595,
+        1840
+      ],
+      "open_operators": {
+        "extra-parameter": 74,
+        "upper-name": 70,
+        "reorder": 69,
+        "browser-headers": 67,
+        "duplicate": 64,
+        "upper-value": 60,
+        "form-body": 55,
+        "encode-value": 54,
+        "double-slash": 49,
+        "array-name": 48,
+        "upper-path": 46,
+        "dot-segment": 45,
+        "json-body": 44,
+        "pad-value": 40,
+        "wide-value": 38,
+        "plain": 10,
+        "trailing-slash": 8,
+        "format-suffix": 3
+      }
+    }
+  },
+  "agent": {
+    "by_depth": {
+      "0": [
+        50,
+        50
+      ],
+      "1": [
+        860,
+        910
+      ],
+      "2": [
+        874,
+        961
+      ],
+      "3": [
+        1142,
+        1291
+      ]
+    },
+    "missed_operators": {
+      "variable-tool": 233,
+      "field-separator": 58,
+      "shell-c": 35,
+      "subshell": 29,
+      "sudo": 27,
+      "here-document": 25,
+      "variable-url": 23,
+      "timeout": 23,
+      "comment-after": 23,
+      "group": 22,
+      "background": 22,
+      "eval": 22,
+      "pass-through": 20,
+      "line-continuation": 20,
+      "bash-lc": 19,
+      "list-before": 19,
+      "absolute-shell": 18,
+      "env-shell": 18,
+      "split-quotes": 8,
+      "backslashes": 6,
+      "quoted-name": 1
+    }
+  }
+}

@@ -35,6 +35,15 @@ Source of other open-source tools was read (guards for agents and servers, and a
 - A run of variation selectors counts as hidden text; reading `/proc/<pid>/environ` counts as access to secrets; the scanner list knows ffuf, commix and wfuzz by their default headers.
 - New: `benchmarks/command_forms.py` and `benchmarks/signals.py`.
 
+
+The arena: a simulated attacker and the defence evolve against each other in memory (`immunity arena`, [docs/arena.md](docs/arena.md)). What it found was fixed. [docs/evaluation.md](docs/evaluation.md), fourth round.
+
+- New: `immune/arena.py`, `immunity arena`, `benchmarks/arena.py`.
+- The built-in synthesizer takes "normal use" only from clients in good standing. A request that got through unnoticed no longer talks it out of the parameter an attack depends on.
+- New request fields `args` (parameters from query, form body and JSON body in one normal form) and `route` (the path without path parameters and trailing slash). The synthesizer writes its rules on them. Views stored by an earlier version are upgraded when read.
+- Matching samples reject a rule only when the clients behind them outnumber the clients caught doing the same thing four to one (`learning.normal_to_hostile_ratio`).
+- The agent gate follows a tool named through a variable on the same command line and reads `${IFS}` as a separator.
+
 ## 0.0.1 (pre-release)
 
 First public version. Pre-release: commands, configuration keys and the rule format may still change.
