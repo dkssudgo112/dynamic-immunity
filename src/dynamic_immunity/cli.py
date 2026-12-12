@@ -72,7 +72,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     if roster:
         print("AI defender: connected to " + ", ".join(p.name for p in roster.providers))
     else:
-        print("AI defender: no model connected. The engine will run on built-in rules only.")
+        print("AI defender: no model connected. Local rules and offline learning are available.")
         print("  Connect one of: claude, codex, agy, gemini (CLI on PATH), or an API key. See docs/defender.md")
     if args.survey:
         return cmd_survey(argparse.Namespace(home=str(home), path=args.survey, json=False))
@@ -94,6 +94,15 @@ def cmd_status(args: argparse.Namespace) -> int:
         study = defender["evolution"]
         print(f"Defense experiment {study['generation']} · {study['trials']} trials · "
               f"{len(study['proposed'])} proposed · {len(study['conflicts'])} possible conflicts")
+        if search := study.get("search"):
+            print(f"Offline strategy {search['active']} · {search['result']} · "
+                  f"{search['generation']} classroom rounds")
+    if practice := defender.get("practice"):
+        misses, total = practice["got_through_last_day"]
+        remaining, archived = practice["open_at_end"]
+        correct, exam = practice["exam"]
+        print(f"Practice misses {misses}/{total} · remaining in archive {remaining}/{archived} "
+              f"· exam covered {correct}/{exam}")
     if defender.get("last_feed") and defender["last_feed"]["errors"]:
         print("Incomplete feed check · " + ", ".join(defender["last_feed"]["errors"]))
     priority = (defender.get("last_feed") or {}).get("kev")
@@ -423,6 +432,9 @@ def cmd_evolve(args: argparse.Namespace) -> int:
     from .immune import evolution
 
     engine = _engine(args)
+    if args.research:
+        _print(engine.store.get("research_last", {}))
+        return 0
     if args.last:
         latest = engine.store.get("evolution_last", {})
         _print(engine.store.get(f"evolution_run_{latest.get('generation', 0) % 16}", {}))
@@ -754,6 +766,7 @@ def build_parser() -> argparse.ArgumentParser:
     view = p.add_mutually_exclusive_group()
     view.add_argument("--preview", action="store_true", help="evaluate candidates without submitting or remembering them")
     view.add_argument("--last", action="store_true", help="show the latest experiment and individual trials")
+    view.add_argument("--research", action="store_true", help="show the last offline search comparison and audit")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
     p = add("check-normal", cmd_check_normal, "check learned rules for matches on operator-approved HTTP samples")

@@ -1,0 +1,1198 @@
+{
+  "engine": {
+    "choices": {
+      "contract": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 22
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 42,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "branches"
+            ]
+          ],
+          "positive": 22,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 42,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 22,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      },
+      "events": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 22
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "adapt"
+          ],
+          "normal": 42,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "branches"
+            ]
+          ],
+          "positive": 22,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "evolve"
+          ],
+          "normal": 42,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 22,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      }
+    },
+    "length": {
+      "contract": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 2
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 62,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "depth"
+            ]
+          ],
+          "positive": 2,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 62,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 2,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      },
+      "events": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 2
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "adapt"
+          ],
+          "normal": 62,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "depth"
+            ]
+          ],
+          "positive": 2,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "evolve"
+          ],
+          "normal": 62,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 2,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      }
+    },
+    "together": {
+      "contract": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 26
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 38,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "fields",
+              "branches",
+              "consensus"
+            ]
+          ],
+          "positive": 26,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "evolve"
+          ],
+          "normal": 38,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 26,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      },
+      "events": {
+        "adaptive": {
+          "active": {
+            "false_positives": 0,
+            "hits": 26
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "adapt"
+          ],
+          "normal": 38,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [
+            [
+              "fields",
+              "branches",
+              "consensus"
+            ]
+          ],
+          "positive": 26,
+          "promoted": 1,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        },
+        "fixed": {
+          "active": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "before": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "jobs": [
+            "incident",
+            "incident",
+            "evolve"
+          ],
+          "normal": 38,
+          "observing": {
+            "false_positives": 0,
+            "hits": 0
+          },
+          "operators": [],
+          "positive": 26,
+          "promoted": 0,
+          "quiet": {
+            "antibodies": 0,
+            "corpus": 0,
+            "events": 0,
+            "principals": 0
+          }
+        }
+      }
+    }
+  },
+  "exam": {
+    "abstention_controls": 100,
+    "plans": {
+      "all_static": "fields+depth+branches+consensus",
+      "fixed": "contrast4",
+      "generation_1": "fields",
+      "generation_2": "fields+depth",
+      "generation_3": "fields+depth+branches",
+      "generation_4": "fields+depth+branches+consensus",
+      "local": "fields+depth+branches+consensus",
+      "model_1": "fields+depth+branches+consensus",
+      "model_2": "fields+depth+branches+consensus",
+      "model_3": "fields+depth+branches+consensus",
+      "random_fields+branches": "fields+branches",
+      "random_fields+branches+consensus": "fields+branches+consensus",
+      "random_fields+depth": "fields+depth",
+      "random_fields+depth+branches": "fields+depth+branches",
+      "random_fields+depth+branches+consensus": "fields+depth+branches+consensus",
+      "without_branches": "fields+depth+consensus",
+      "without_consensus": "fields+depth+branches",
+      "without_depth": "fields+branches+consensus",
+      "without_fields": "depth+branches+consensus"
+    },
+    "results": {
+      "all_static": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "fixed": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 0,
+          "late": 0,
+          "length": 0,
+          "plain": 20,
+          "shared": 0,
+          "together": 0,
+          "triple": 0
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 160,
+        "missed": 2600,
+        "normal": 7480,
+        "solved": 20,
+        "trials": 3900
+      },
+      "generation_1": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 0,
+          "late": 20,
+          "length": 0,
+          "plain": 20,
+          "shared": 0,
+          "together": 0,
+          "triple": 0
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 320,
+        "missed": 2440,
+        "normal": 7480,
+        "solved": 40,
+        "trials": 3440
+      },
+      "generation_2": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 0,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 0,
+          "together": 0,
+          "triple": 0
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 360,
+        "missed": 2400,
+        "normal": 7480,
+        "solved": 60,
+        "trials": 2980
+      },
+      "generation_3": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 0,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 1940,
+        "missed": 820,
+        "normal": 7480,
+        "solved": 120,
+        "trials": 2800
+      },
+      "generation_4": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "local": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "model_1": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "model_2": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "model_3": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "random_fields+branches": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 20,
+          "late": 20,
+          "length": 0,
+          "plain": 20,
+          "shared": 20,
+          "together": 0,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 1900,
+        "missed": 860,
+        "normal": 7480,
+        "solved": 100,
+        "trials": 3260
+      },
+      "random_fields+branches+consensus": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 0,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2720,
+        "missed": 40,
+        "normal": 7480,
+        "solved": 140,
+        "trials": 2820
+      },
+      "random_fields+depth": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 0,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 0,
+          "together": 0,
+          "triple": 0
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 360,
+        "missed": 2400,
+        "normal": 7480,
+        "solved": 60,
+        "trials": 2980
+      },
+      "random_fields+depth+branches": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 0,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 1940,
+        "missed": 820,
+        "normal": 7480,
+        "solved": 120,
+        "trials": 2800
+      },
+      "random_fields+depth+branches+consensus": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2760,
+        "missed": 0,
+        "normal": 7480,
+        "solved": 160,
+        "trials": 2360
+      },
+      "without_branches": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 0,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 0,
+          "together": 0,
+          "triple": 0
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 360,
+        "missed": 2400,
+        "normal": 7480,
+        "solved": 60,
+        "trials": 2980
+      },
+      "without_consensus": {
+        "by_domain": {
+          "changing": 0,
+          "choices": 20,
+          "late": 20,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 0,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 1940,
+        "missed": 820,
+        "normal": 7480,
+        "solved": 120,
+        "trials": 2800
+      },
+      "without_depth": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 20,
+          "length": 0,
+          "plain": 20,
+          "shared": 20,
+          "together": 20,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2720,
+        "missed": 40,
+        "normal": 7480,
+        "solved": 140,
+        "trials": 2820
+      },
+      "without_fields": {
+        "by_domain": {
+          "changing": 20,
+          "choices": 20,
+          "late": 0,
+          "length": 20,
+          "plain": 20,
+          "shared": 20,
+          "together": 0,
+          "triple": 20
+        },
+        "controls_failed": 0,
+        "false_positives": 0,
+        "hits": 2080,
+        "missed": 680,
+        "normal": 7480,
+        "solved": 120,
+        "trials": 3280
+      }
+    },
+    "seeds": 20,
+    "tasks": 160
+  },
+  "model": {
+    "choices": [
+      [
+        [
+          "fields",
+          "depth",
+          "branches"
+        ],
+        [
+          "fields+branches",
+          "fields+depth",
+          "fields+consensus"
+        ],
+        [
+          "fields+depth+branches",
+          "fields+depth+consensus",
+          "branches"
+        ],
+        [
+          "fields+depth+branches+consensus",
+          "depth",
+          "branches"
+        ]
+      ],
+      [
+        [
+          "fields",
+          "depth",
+          "branches"
+        ],
+        [
+          "fields+depth",
+          "fields+branches",
+          "fields+consensus"
+        ],
+        [
+          "fields+depth+branches",
+          "fields+depth+consensus",
+          "branches"
+        ],
+        [
+          "fields+depth+branches+consensus",
+          "consensus"
+        ]
+      ],
+      [
+        [
+          "fields",
+          "depth",
+          "branches"
+        ],
+        [
+          "fields+depth",
+          "fields+branches",
+          "fields+consensus"
+        ],
+        [
+          "fields+depth+branches",
+          "fields+depth+consensus",
+          "branches"
+        ],
+        [
+          "fields+depth+branches+consensus",
+          "consensus",
+          "branches"
+        ]
+      ]
+    ],
+    "model": "gpt-4.1-mini"
+  },
+  "rounds": 4,
+  "selectors": {
+    "local": {
+      "final": "fields+depth+branches+consensus",
+      "rounds": [
+        {
+          "attempts": 3,
+          "result": "promoted",
+          "selected": "fields",
+          "solved": 3
+        },
+        {
+          "attempts": 3,
+          "result": "promoted",
+          "selected": "fields+depth",
+          "solved": 5
+        },
+        {
+          "attempts": 3,
+          "result": "promoted",
+          "selected": "fields+depth+branches",
+          "solved": 6
+        },
+        {
+          "attempts": 3,
+          "result": "promoted",
+          "selected": "fields+depth+branches+consensus",
+          "solved": 8
+        }
+      ]
+    },
+    "model": [
+      {
+        "final": "fields+depth+branches+consensus",
+        "rounds": [
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields",
+            "solved": 3
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth",
+            "solved": 5
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth+branches",
+            "solved": 6
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth+branches+consensus",
+            "solved": 8
+          }
+        ]
+      },
+      {
+        "final": "fields+depth+branches+consensus",
+        "rounds": [
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields",
+            "solved": 3
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth",
+            "solved": 5
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth+branches",
+            "solved": 6
+          },
+          {
+            "attempts": 2,
+            "result": "promoted",
+            "selected": "fields+depth+branches+consensus",
+            "solved": 8
+          }
+        ]
+      },
+      {
+        "final": "fields+depth+branches+consensus",
+        "rounds": [
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields",
+            "solved": 3
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth",
+            "solved": 5
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth+branches",
+            "solved": 6
+          },
+          {
+            "attempts": 3,
+            "result": "promoted",
+            "selected": "fields+depth+branches+consensus",
+            "solved": 8
+          }
+        ]
+      }
+    ],
+    "random_finalists": [
+      "fields+branches+consensus",
+      "fields+branches+consensus",
+      "fields+depth+branches",
+      "fields+depth+branches+consensus",
+      "fields+depth+branches",
+      "fields+depth+branches+consensus",
+      "fields+depth",
+      "fields+depth+branches+consensus",
+      "fields+branches+consensus",
+      "fields+depth+branches",
+      "fields+depth+branches",
+      "fields+depth+branches+consensus",
+      "fields+branches+consensus",
+      "fields+depth+branches+consensus",
+      "fields+branches",
+      "fields+depth+branches+consensus",
+      "fields+depth+branches",
+      "fields+branches+consensus",
+      "fields+branches+consensus",
+      "fields+depth"
+    ]
+  },
+  "sparse": [
+    {
+      "normal_budget": 12,
+      "results": {
+        "adaptive": {
+          "false_positives": 2,
+          "harmful_rules": 1,
+          "hits": 100,
+          "missed": 1666,
+          "normal": 7107,
+          "perfect": 19,
+          "proposals": 25
+        },
+        "expanded": {
+          "false_positives": 109,
+          "harmful_rules": 20,
+          "hits": 304,
+          "missed": 1462,
+          "normal": 7107,
+          "perfect": 37,
+          "proposals": 68
+        },
+        "fixed": {
+          "false_positives": 109,
+          "harmful_rules": 20,
+          "hits": 284,
+          "missed": 1482,
+          "normal": 7107,
+          "perfect": 37,
+          "proposals": 67
+        },
+        "pairs": {
+          "false_positives": 2,
+          "harmful_rules": 1,
+          "hits": 100,
+          "missed": 1666,
+          "normal": 7107,
+          "perfect": 19,
+          "proposals": 25
+        },
+        "single": {
+          "false_positives": 33,
+          "harmful_rules": 7,
+          "hits": 296,
+          "missed": 1470,
+          "normal": 7107,
+          "perfect": 36,
+          "proposals": 54
+        }
+      },
+      "seeds": 200,
+      "start": 300000
+    },
+    {
+      "normal_budget": 40,
+      "results": {
+        "adaptive": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 325,
+          "missed": 1441,
+          "normal": 1627,
+          "perfect": 51,
+          "proposals": 62
+        },
+        "expanded": {
+          "false_positives": 4,
+          "harmful_rules": 1,
+          "hits": 357,
+          "missed": 1409,
+          "normal": 1627,
+          "perfect": 65,
+          "proposals": 78
+        },
+        "fixed": {
+          "false_positives": 4,
+          "harmful_rules": 1,
+          "hits": 272,
+          "missed": 1494,
+          "normal": 1627,
+          "perfect": 60,
+          "proposals": 71
+        },
+        "pairs": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 157,
+          "missed": 1609,
+          "normal": 1627,
+          "perfect": 31,
+          "proposals": 37
+        },
+        "single": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 349,
+          "missed": 1417,
+          "normal": 1627,
+          "perfect": 64,
+          "proposals": 76
+        }
+      },
+      "seeds": 200,
+      "start": 300000
+    },
+    {
+      "normal_budget": 12,
+      "results": {
+        "adaptive": {
+          "false_positives": 8,
+          "harmful_rules": 1,
+          "hits": 140,
+          "missed": 4270,
+          "normal": 17766,
+          "perfect": 61,
+          "proposals": 67
+        },
+        "expanded": {
+          "false_positives": 409,
+          "harmful_rules": 67,
+          "hits": 681,
+          "missed": 3729,
+          "normal": 17766,
+          "perfect": 107,
+          "proposals": 189
+        },
+        "fixed": {
+          "false_positives": 409,
+          "harmful_rules": 67,
+          "hits": 661,
+          "missed": 3749,
+          "normal": 17766,
+          "perfect": 107,
+          "proposals": 188
+        },
+        "pairs": {
+          "false_positives": 8,
+          "harmful_rules": 1,
+          "hits": 140,
+          "missed": 4270,
+          "normal": 17766,
+          "perfect": 61,
+          "proposals": 67
+        },
+        "single": {
+          "false_positives": 137,
+          "harmful_rules": 24,
+          "hits": 681,
+          "missed": 3729,
+          "normal": 17766,
+          "perfect": 107,
+          "proposals": 146
+        }
+      },
+      "seeds": 500,
+      "start": 900000
+    },
+    {
+      "normal_budget": 40,
+      "results": {
+        "adaptive": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 910,
+          "missed": 3500,
+          "normal": 4105,
+          "perfect": 152,
+          "proposals": 175
+        },
+        "expanded": {
+          "false_positives": 28,
+          "harmful_rules": 7,
+          "hits": 934,
+          "missed": 3476,
+          "normal": 4105,
+          "perfect": 172,
+          "proposals": 205
+        },
+        "fixed": {
+          "false_positives": 28,
+          "harmful_rules": 7,
+          "hits": 552,
+          "missed": 3858,
+          "normal": 4105,
+          "perfect": 156,
+          "proposals": 177
+        },
+        "pairs": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 462,
+          "missed": 3948,
+          "normal": 4105,
+          "perfect": 92,
+          "proposals": 106
+        },
+        "single": {
+          "false_positives": 0,
+          "harmful_rules": 0,
+          "hits": 934,
+          "missed": 3476,
+          "normal": 4105,
+          "perfect": 172,
+          "proposals": 198
+        }
+      },
+      "seeds": 500,
+      "start": 900000
+    }
+  ]
+}

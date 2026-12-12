@@ -230,7 +230,16 @@ class Defender:
 
     def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
         if kind == "incident":
-            return self.investigate(payload["incident"])
+            result = self.investigate(payload["incident"])
+            incident = self.engine.store.incident(payload["incident"])
+            learning = self.engine.config["learning"]
+            if (incident and incident["surface"] == "server" and learning["enabled"]
+                    and learning.get("strategy_search", True) and self.settings["timers"].get("evolve")
+                    and self.engine.store.principal(incident["principal"])["labels"].get("_strong")):
+                # Coalesce bursts. A client cannot advance the classroom, choose
+                # its examples or force a model call by triggering this job.
+                self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
+            return result
         if kind == "cycle":
             reviewer = self.review_promotion if len(self.roster.providers) >= 2 else None
             changed = lifecycle.cycle(self.engine, reviewer=reviewer)
@@ -250,9 +259,11 @@ class Defender:
             return drill.run(self.engine)
         if kind == "arena":
             return self.spar()
-        if kind == "evolve":
+        if kind in ("evolve", "adapt"):
             from ..immune import evolution
-            return evolution.run(self.engine, outbox=self.outbox)
+            if kind == "adapt" and not self.settings["timers"].get("evolve"):
+                return {"skipped": "evolution disabled"}
+            return evolution.run(self.engine, outbox=self.outbox, reactive=kind == "adapt")
         if kind == "feed":
             return self.check_feeds()
         if kind == "sensors":
@@ -280,18 +291,29 @@ class Defender:
         and the dashboard, and spellings that the rules do not cover are reported. Rules for the real
         routes still come from real evidence and from the drill; this says where they would be thin.
         """
-        from ..immune import arena
+        from ..immune import arena, evolution
 
         now = self.engine.clock()
-        result = arena.spar(generations=6, profile="typical", seed=int(now // 86400), source=self.engine)
+        learning = self.engine.config["learning"]
+        writer = None
+        if learning["enabled"] and learning.get("strategy_search", True) and self.settings["timers"].get("evolve"):
+            writer = evolution.Practice(self.engine.store.get("evolution", {}).get("research", {}),
+                                        self.engine.store.get("evolution_revoked", []))
+        result = arena.spar(generations=6, profile="typical", seed=int(now // 86400), source=self.engine, writer=writer)
         last = result["generations"][-1]
         summary = {"ts": now, "got_through_last_day": [last["escaped"], last["worked"]],
+                   "strategy": writer.active if writer else "synthesis",
+                   "extra_proposals": writer.proposed if writer else None,
                    "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
                    "open_examples": result["open_examples"][:5]}
         self.engine.store.put("arena_last", summary)
-        if self.outbox is not None and (result["open_at_end"] or result["exam"][0] < result["exam"][1]):
-            self.outbox.notify("arena", "Practice run: spellings the rules do not cover", severity="info",
-                               untrusted=", ".join(result["open_examples"][:5]), dedupe=f"arena:{int(now // 86400)}")
+        gaps = last["escaped"] or result["open_at_end"] or result["exam"][0] < result["exam"][1]
+        if self.outbox is not None and gaps:
+            self.outbox.notify("arena", "Practice run found gaps in coverage",
+                               f"Final round missed {last['escaped']} of {last['worked']}. "
+                               f"After learning, {result['open_at_end']} of {result['archive']} archived cases remain. "
+                               f"Separate exam covered {result['exam'][0]} of {result['exam'][1]}.",
+                               severity="info", dedupe=f"arena:{int(now // 86400)}")
         return summary
 
     def investigate(self, incident_id: str) -> dict[str, Any]:
@@ -600,5 +622,6 @@ class Defender:
                 "last_feed": self.engine.store.get("feed_last"), "last_update": self.engine.store.get("update_last"),
                 "security_notices": self.engine.store.get("security_last", []),
                 "evolution": self.engine.store.get("evolution_last"),
+                "practice": self.engine.store.get("arena_last"),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

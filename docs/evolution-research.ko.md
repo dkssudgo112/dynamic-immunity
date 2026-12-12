@@ -166,11 +166,13 @@ flowchart TD
 
 ## 6. 어떻게 결합했는가
 
+후속 업데이트에서는 [탐색 전략 자체를 비교하는 하네스](strategy-search.ko.md)를 추가했다. 업무 유형별로 짧은 성공 조합을 기억해 재조합하고, 같은 문제에서 현재 전략보다 나은 최종 후보를 별도로 검증한다. 새 조합이 훈련 단계의 실패를 다시 풀 수 있어도 이미 실패한 최종 시험은 같은 자료로 다시 열지 않는다.
+
 | 원본에서 배운 원칙 | 적용한 위치 | 확인할 수 있는 결과 |
 |---|---|---|
 | 평가 기준을 후보에서 분리 | [evolution.evaluate](../src/dynamic_immunity/immune/evolution.py), [검증 절차](../src/dynamic_immunity/immune/lifecycle.py) | 훈련, 별도 시험, 기존 정책 대비 추가 일치, 관찰 |
 | 탐색 다양성과 보존 | [후보 생성과 순환](../src/dynamic_immunity/immune/evolution.py) | 조건 수별 후보와 메서드 조합을 한정된 예산 안에서 비교 |
-| 가설과 구현 재조합 | [동일 입력 비교 실험](../benchmarks/defense_evolution.py) | 단일, 순차, 균등 탐색, 전이, 대조, 최소화 비교 |
+| 가설과 구현 재조합 | [탐색과 검증](../src/dynamic_immunity/immune/research.py) | 미해결 업무 유형, 전문 조합, 부모 정보, 동일 입력 비교와 채택 근거 |
 | 실패도 기억 | [주기 작업](../src/dynamic_immunity/defender/loop.py) | 같은 실패 반복 회피, 입력이 바뀌면 재검토 |
 | 검증된 구조를 재사용 | [실험 이력 검사](../tests/test_evolution.py) | 부모 규칙 추적, 값 재사용 금지, 기각한 부모 제외 |
 | 승인한 산출물만 실행 | [업데이트 처리](../src/dynamic_immunity/ops/update.py) | 권고를 명령으로 해석하지 않고 승인한 작업을 한 번만 시도 |

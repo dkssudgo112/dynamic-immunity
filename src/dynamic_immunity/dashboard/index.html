@@ -164,6 +164,17 @@ function renderOverview(o) {
   $("progress").textContent = study ? "Defense experiment " + study.generation + " · " + study.trials +
     " trials · " + study.proposed.length + " proposed · " + study.conflicts.length + " possible conflicts · " +
     (study.ambiguous || []).length + " inconclusive" : "";
+  if (study && study.search) {
+    const s = study.search;
+    $("progress").textContent += " · Offline strategy " + s.generation + " · " + s.active + " (" + s.result + ")";
+    if (s.positive) $("progress").textContent += " · Synthetic audit " + s.before + " → " + s.finalist +
+      " of " + s.positive + " · " + s.conflicts + " of " + s.normal + " normal examples affected";
+  }
+  if (o.practice && o.practice.got_through_last_day) {
+    const p = o.practice;
+    $("progress").textContent += " · Practice misses " + p.got_through_last_day.join("/") +
+      " · Still open after learning " + p.open_at_end.join("/") + " · Exam covered " + p.exam.join("/");
+  }
   for (const a of o.alerts) {
     const line = el("div"); line.append(el("span", "muted mono", ago(a.ts, o.now) + " "), document.createTextNode(describeAlert(a))); alerts.append(line);
   }

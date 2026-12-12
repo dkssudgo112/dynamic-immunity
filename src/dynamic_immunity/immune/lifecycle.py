@@ -40,7 +40,7 @@ Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
 
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
-            contract: str = "") -> dict[str, Any]:
+            contract: str = "", operators: tuple[str, ...] = ()) -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
@@ -51,6 +51,9 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     data = dict(rule)
     data.pop("_author", None)
     data.pop("_contract", None)
+    data.pop("_operators", None)
+    if operators:
+        data["_operators"] = list(operators)
     if author:
         data["_author"] = author
     if contract:
@@ -266,6 +269,7 @@ def keep(engine: Engine, surface: str, example: Any, *, source: str, origin: str
         for record in engine.store.antibodies(states=("observing", "active")):
             rule = Rule.from_dict({**record["rule"], "id": record["id"]})
             if rule.applies_to(surface) and rule.matches(built[1]):
+                _withdraw_search(engine, record)
                 _set(engine, record, "rejected", "it refuses a request an operator said must keep working")
                 withdrawn.append(record["id"])
         if withdrawn:
@@ -282,11 +286,25 @@ def retire(engine: Engine, antibody_id: str, reason: str = "retired by operator"
     return True
 
 
+def _withdraw_search(engine: Engine, record: dict[str, Any]) -> None:
+    """Only an operator can withhold search capabilities from later experiments."""
+    if record["rule"].get("_operators"):
+        # Revoke the minimum search combination behind this rule. This
+        # prevents a descendant policy from reusing it on another route.
+        from .research import PLANS
+        proof = "+".join(record["rule"]["_operators"])
+        if proof in PLANS:
+            with engine.store.atomic():
+                revoked = set(engine.store.get("evolution_revoked", []))
+                engine.store.put("evolution_revoked", sorted(revoked | {proof}))
+
+
 def report_false_positive(engine: Engine, antibody_id: str, by: str = "operator") -> bool:
     """An operator says this antibody blocked something legitimate. It stops matching immediately."""
     record = engine.store.antibody(antibody_id)
     if record is None:
         return False
+    _withdraw_search(engine, record)
     record["benign_matches"] += 1
     _set(engine, record, "rejected", f"false positive reported by {by}")
     engine.bump_rules()

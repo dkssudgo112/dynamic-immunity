@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare bounded defensive search strategies even without traffic. Inspect the paired audit with `immunity evolve --research`. Reuse verified combinations on supported incidents and exclude operators implicated in confirmed false positives.
+- Check competing subgroup explanations and context coverage before proposing a rule. Report misses during practice separately from the post-learning replay and exam. See the [experiments and limits](docs/strategy-search.ko.md).
 - Show validated CVE references and optionally correlate inventory matches with CISA KEV for notification priority only.
 - Route OSV malicious-package matches to a distinct critical incident workflow, even without a published fix. Added optional CycloneDX and SPDX JSON inputs and package-independent response bindings.
 - Added scheduled defensive experiments, optional example contracts, a normal client regression suite and bounded history. See [the experiment report](docs/defense-experiments.ko.md).

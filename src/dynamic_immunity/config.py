@@ -89,6 +89,7 @@ DEFAULTS: dict[str, Any] = {
     "learning": {
         "enabled": True,
         "contracts": [],  # operator-approved allow/deny examples for offline experiments
+        "strategy_search": True,  # compare bounded search policies offline, even without incidents
         "min_support": 3,
         "observe_seconds": 86400,
         # A match only counts as "normal traffic" when it comes from a client with a clean history this

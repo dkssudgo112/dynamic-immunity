@@ -274,6 +274,8 @@ More: [docs/defender.md](docs/defender.md).
 
 `immunity evolve --preview` compares bounded rule candidates against historical evidence and operator-defined examples. The defender runs a round every six hours by default. Ambiguous results are held back. Accepted proposals observe before enforcement. Run `immunity evolve --last` to inspect the latest trials. See the [architecture comparison](docs/evolution-research.ko.md) and [experiments and configuration](docs/defense-experiments.ko.md) in Korean.
 
+Even an empty installation can compare search strategies on fictional workflows. A separate paired audit must show a gain while preserving every previous hit and normal example. The worker reuses the winning search strategy on supported incidents. Practice data never creates a live rule. Inspect the audit with `immunity evolve --research`. Set `learning.strategy_search` to `false` to keep the original search. Sparse examples can lead to substantial undercoverage. See the [measurements and limits](docs/strategy-search.ko.md) in Korean.
+
 ### Advisories, updates and patches
 
 Register inventory directories or JSON SBOMs once. The defender checks dependency versions against OSV. Known malicious-package matches trigger critical notices even without a fixed version. One explicitly registered incident handler can cover many ecosystems. It requires approval and verification. An inventory match does not establish execution or containment. See [supply-chain response](docs/deployment.md#supply-chain-response).

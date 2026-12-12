@@ -19,11 +19,11 @@ from .. import notify
 from ..engine import Engine
 from ..events import SECRET_PARAMS, upgrade_view
 from ..rules import LEARNED_ORIGINS, Rule, signature
-from . import lifecycle, normal_check
+from . import induction, lifecycle, normal_check
 from .verify import capability, example_view
 
 View = dict[str, Any]
-Atom = tuple[str, str]
+Atom = induction.Atom
 CATALOG = [dict(zip(normal_check.HEADERS, values)) for values in
            itertools.product(*(choices for _, choices in normal_check.HEADERS.values()))]
 # Interleave clients, then languages and encodings. No client cohort monopolises a round.
@@ -45,13 +45,18 @@ class Case:
     allow: list[View]
     evidence: list[str]
     contract: str = ""
+    owners: list[str] | None = None
+
+
+def _identity(view: View) -> str:
+    return digest([view.get("method"), view.get("route"), sorted(view.get("args", [])),
+                   view.get("tool"), view.get("input")])
 
 
 def _distinct(views: list[View]) -> list[View]:
     seen = {}
     for view in views:
-        key = digest([view.get(k) for k in ("method", "route", "args", "tool", "input")])
-        seen.setdefault(key, view)
+        seen.setdefault(_identity(view), view)
     return list(seen.values())
 
 
@@ -87,10 +92,12 @@ def contracts(engine: Engine) -> list[Case]:
     return cases
 
 
-def _observed(engine: Engine) -> list[Case]:
+def _observed(engine: Engine, *, uncovered: bool = False) -> list[Case]:
     """Do not mine generated traffic, bare throttling, or unlabelled client history."""
-    groups: dict[str, dict[str, View]] = defaultdict(dict)
+    groups: dict[str, dict[str, tuple[str, View, str]]] = defaultdict(dict)
     trusted = {}
+    active = [rule for rule in engine.rules if rule.applies_to("server") and rule.state == "active"
+              and rule.action == "deny" and rule.origin in LEARNED_ORIGINS] if uncovered else []
     for row in engine.store.events(surface="server", flagged=True, drill=False, limit=400):
         who = row["principal"]
         if who not in trusted:
@@ -98,29 +105,35 @@ def _observed(engine: Engine) -> list[Case]:
         if not trusted[who]:
             continue
         view = upgrade_view(json.loads(row["payload"])["view"])
-        if view.get("route") and view.get("args"):
-            groups[view["route"]][row["id"]] = view
+        if view.get("route") and view.get("args") and not view.get("unreadable"):
+            # Once a pattern has its own defence, repetitions should not fill the
+            # 40 training slots or count as support for an unrelated new pattern.
+            if any(rule.matches(view) for rule in active):
+                continue
+            groups[view["route"]].setdefault(_identity(view), (row["id"], view, who))
     if not groups:
         return []
-    normal: dict[str, list[View]] = defaultdict(list)
-    people: dict[str, set[str]] = defaultdict(set)
+    normal: dict[str, dict[str, tuple[View, str]]] = defaultdict(dict)
     for row in engine.store.corpus_samples("server"):
-        if not row["vouched"]:
+        if not row["vouched"] or not row["principal"]:
             continue
         view = upgrade_view(json.loads(row["payload"])["view"])
         route = view.get("route")
-        if route in groups:
-            normal[route].append(view)
-            people[route].add(row["principal"])
+        if route in groups and not view.get("unreadable"):
+            normal[route].setdefault(_identity(view), (view, row["principal"]))
     result = []
     for route, group in groups.items():
         # The store returns newest first. Keep the newest records for the exam.
-        ids = list(reversed(list(group)[:40]))
-        good = list(reversed(_distinct(normal[route])[:40]))
-        bad = [group[key] for key in ids]
-        if (len(people[route]) >= 2 and len(good) >= 3 and
-                len(_distinct(bad)) >= max(3, int(engine.config["learning"]["min_support"]))):
-            result.append(Case("server", route, bad, good, ids))
+        if group.keys() & normal[route].keys():
+            continue
+        samples = list(reversed(list(normal[route].values())[:40]))
+        examples = list(reversed(list(group.values())[:40]))
+        if (len({who for _, who in samples}) >= 2 and len(samples) >= 3 and
+                len(examples) >= max(3, int(engine.config["learning"]["min_support"]))):
+            ids, bad, owners = zip(*examples)
+            if not set(owners).intersection(who for _, who in samples):
+                result.append(Case("server", route, list(bad), [v for v, _ in samples],
+                                   list(ids), owners=list(owners)))
     return result
 
 
@@ -138,6 +151,22 @@ def _features(view: View, surface: str) -> set[Atom]:
             continue
         atoms.add(("args", pair))
     return atoms
+
+
+def _contrasts(engine: Engine, cases: list[Case]) -> dict[str, list[View]]:
+    """Only operator-confirmed examples can extend training on a known route."""
+    wanted = {case.anchor for case in cases if case.surface == "server" and len(case.allow) < 40}
+    extra: dict[str, list[View]] = defaultdict(list)
+    if wanted:
+        for item in reversed(engine.store.keeps("server")):
+            if item["source"] != "operator":
+                continue
+            built = example_view("server", item["example"])
+            if built and not built[1].get("unreadable"):
+                route = capability(built[1])
+                if route in wanted and len(extra[route]) < 40:
+                    extra[route].append(built[1])
+    return extra
 
 
 def _recipe(atoms: tuple[Atom, ...]) -> str:
@@ -213,12 +242,40 @@ def _rule(case: Case, atoms: tuple[Atom, ...]) -> dict[str, Any]:
             "match": {"all": predicates}, "action": "deny", "danger": 30}
 
 
+def _certified(case: Case, policy: induction.Policy) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    def facts(view: View) -> induction.Facts:
+        return frozenset(_features(view, case.surface) | {("method", view["method"])})
+
+    proof = induction.infer([facts(v) for v in case.deny[:-1]], [facts(v) for v in case.allow[:-1]],
+                            policy, case.owners[:-1] if case.owners is not None else None)
+    if not proof:
+        return None
+    data = _rule(case, proof.clauses[0])
+    if len(proof.clauses) > 1:
+        branches = [{"all": _rule(case, clause)["match"]["all"][1:]} for clause in proof.clauses]
+        data["match"]["all"][1:] = [{"any": branches}]
+        data["title"] = "Verified defensive alternatives " + signature(data)[:10]
+    rule = Rule.from_dict(dict(data, id="trial"))
+    row = {"family": "witness", "operators": list(proof.used), "support": list(proof.support),
+           "width": sum(map(len, proof.clauses)), "signature": signature(data),
+           "hits": sum(rule.matches(v) for v in case.deny[:-1]),
+           "conflicts": sum(rule.matches(v) for v in case.allow[:-1])}
+    return data, row
+
+
 def evaluate(case: Case, memory: list[str], *, budget: int = MAX_TRIALS,
-             strategy: str = "contrast4", abstain: bool = True) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+             strategy: str = "contrast4", abstain: bool = True,
+             policy: induction.Policy = (), context: str = "adaptive") -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Compare candidates with a fixed split. One final exam, no tuning on holdout failures."""
     trials = []
     ranked = []
-    candidates = _candidates(case, memory, budget, strategy)
+    proof = _certified(case, policy) if policy and budget > 0 and case.surface == "server" else None
+    candidates = [] if proof else _candidates(case, memory, budget, strategy)
+    if proof:
+        data, row = proof
+        trials.append(row)
+        if not row["conflicts"] and row["hits"] == len(case.deny) - 1:
+            ranked.append((row["width"], 0, data, Rule.from_dict(dict(data, id="trial"))))
     for index, (atoms, family) in enumerate(candidates):
         data = _rule(case, atoms)
         rule = Rule.from_dict(dict(data, id="trial"))
@@ -238,7 +295,7 @@ def evaluate(case: Case, memory: list[str], *, budget: int = MAX_TRIALS,
     record["selected"] = trials[index]
     # A coincidental field can look perfect. If a different, disjoint set of
     # predicates explains the same observations, wait for better examples.
-    if abstain:
+    if abstain and not proof:
         best = set(candidates[index][0])
         def facts(view: View) -> set[Atom]:
             values = _features(view, case.surface)
@@ -246,13 +303,13 @@ def evaluate(case: Case, memory: list[str], *, budget: int = MAX_TRIALS,
                 values.add(("method", view["method"]))
             return values
 
-        # Check the whole remaining conjunction, not just the sampled trials.
-        # If even one normal row contains all remaining features then no
-        # subset of them could be a disjoint explanation.
-        rest = set.intersection(*(facts(v) for v in case.deny[:-1])) - best
-        if (any(k != "method" for k, _ in rest)
-                and not any(rest.issubset(facts(v)) for v in case.allow[:-1])):
+        denied = [frozenset(facts(v)) for v in case.deny[:-1]]
+        normal = [frozenset(facts(v)) for v in case.allow[:-1]]
+        if induction.alternative([row - best for row in denied], normal):
             record["result"] = "ambiguous"
+            return None, record
+        if case.surface == "server" and not induction.context_supported(denied, normal, frozenset(best), context):
+            record.update(result="ambiguous", cause="limited_context")
             return None, record
     record["holdout"] = [rule.matches(case.deny[-1]), not rule.matches(case.allow[-1])]
     if not all(record["holdout"]):
@@ -348,37 +405,94 @@ def _profile_round(engine: Engine, state: dict[str, Any]) -> dict[str, Any]:
             "normal_shapes": len(history), "new_shapes": len(set(history) - previous), "recheck": state["recheck"]}
 
 
-def run(engine: Engine, *, outbox: Any = None, preview: bool = False) -> dict[str, Any]:
-    if not engine.config["learning"].get("enabled", True):
+def _search(engine: Engine, state: dict[str, Any], reactive: bool) -> tuple[dict[str, Any], dict[str, Any]]:
+    from . import research
+
+    saved = state.get("research", {})
+    generation = state.get("classroom", 0)
+    summary = {"generation": generation, "active": research.BASE, "result": "disabled"}
+    if not engine.config["learning"].get("strategy_search", True):
+        return summary, {}
+    revoked = engine.store.get("evolution_revoked", [])
+    if reactive:
+        if research.valid(saved) and research.allowed(saved["active"], revoked):
+            summary.update(active=saved["active"], result="reused")
+        else:
+            summary["result"] = "baseline"
+        return summary, {}
+    generation += 1
+    saved, log = research.step(saved, generation, revoked)
+    state.update(research=saved, classroom=generation)
+    audit = log["audit"]
+    summary.update(generation=generation, active=log["active"], result=log["result"],
+                   reason=log["reason"], attempts=len(log["attempts"]), positive=audit["positive"],
+                   before=audit["incumbent"]["hits"], finalist=audit["finalist"]["hits"],
+                   normal=audit["normal"], conflicts=audit["finalist"]["harm"], controls=audit["controls"])
+    return summary, log
+
+
+def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: bool = False) -> dict[str, Any]:
+    from . import research
+
+    learning = engine.config["learning"]
+    if not learning.get("enabled", True):
         return {"skipped": "learning disabled"}
-    cases = contracts(engine)
-    cases.extend(_observed(engine))
+    adaptive = learning.get("strategy_search", True)
+    if reactive and not adaptive:
+        return {"skipped": "strategy search disabled"}
+    cases = [] if reactive else contracts(engine)
+    cases.extend(_observed(engine, uncovered=adaptive))
+    if reactive and not cases:
+        return {"skipped": "insufficient evidence"}
     state = engine.store.get("evolution", {})
+    search, study = _search(engine, state, reactive)
+    policy = research.PLANS[search["active"]]
     generation = state.get("generation", 0) + 1
-    memory = [r["recipe"] for r in state.get("recipes", [])
-              if (record := engine.store.antibody(r["rule"])) and record["state"] in ("observing", "active")]
-    recipes = [r for r in state.get("recipes", []) if r["recipe"] in memory]
+    recipes = [r for r in state.get("recipes", [])
+               if (record := engine.store.antibody(r["rule"])) and record["state"] in ("observing", "active")]
+    memory = [r["recipe"] for r in recipes]
     failed = state.get("failed", {})
-    summary = _profile_round(engine, state)
+    summary = ({"profiles": len(state.get("profiles", [])), "conflicts": []}
+               if reactive else _profile_round(engine, state))
     proposals, records = [], []
     # Rotate across routes if there are more cases than the per-round limit.
     offset = ((generation - 1) * MAX_CASES) % max(1, len(cases))
-    for case in (cases[offset:] + cases[:offset])[:MAX_CASES]:
+    batch = (cases[offset:] + cases[:offset])[:MAX_CASES]
+    extra = _contrasts(engine, batch) if adaptive else {}
+    for case in batch:
         if len(proposals) >= MAX_PROPOSALS:
             break
-        fingerprint = digest([case.contract, case.evidence, case.deny, case.allow])
-        if fingerprint in failed:
+        # Replaying an event under a new ID or reordering arguments is not new evidence.
+        principals = case.owners or [""] * len(case.deny)
+        original = digest([case.surface, case.anchor,
+                           sorted((_identity(v), who) for v, who in zip(case.deny, principals)),
+                           sorted(_identity(v) for v in case.allow)])
+        additions = []
+        if case.surface == "server" and case.anchor in extra:
+            seen = {_identity(v) for v in case.deny + case.allow}
+            additions = [v for v in _distinct(extra[case.anchor]) if _identity(v) not in seen][:40 - len(case.allow)]
+            # Leave the final example of each class untouched.
+            case.allow[-1:-1] = additions
+        fingerprint = digest([original, sorted(map(_identity, additions))]) if additions else original
+        attempt = digest([fingerprint, search["active"]])
+        exam_failed = failed.get(original) == "failed_holdout"
+        if exam_failed or fingerprint in failed or attempt in failed:
             records.append({"dataset": fingerprint, "trials": [], "result": "unchanged_failure",
-                            "previous": failed[fingerprint]})
+                            "previous": "failed_holdout" if exam_failed else failed.get(fingerprint, failed.get(attempt))})
             continue
-        data, record = evaluate(case, memory)
+        data, record = evaluate(case, memory, policy=policy)
         record["dataset"] = fingerprint
+        record["extra_normals"] = len(additions)
         if record.get("selected", {}).get("family") == "reuse":
             record["parent"] = next(r["rule"] for r in recipes if r["recipe"] == record["selected"]["recipe"])
         records.append(record)
         if not data:
-            # Do not adapt to the exam. Reopen the search only when the input snapshot changes.
-            failed[fingerprint] = record["result"]
+            # A different policy may retry a training miss. Never retry a
+            # failed exam or resolve ambiguity just because a new policy won.
+            key = attempt if record["result"] == "no_winner" else fingerprint
+            if record["result"] == "failed_holdout":
+                key = original
+            failed[key] = record["result"]
             failed = dict(list(failed.items())[-64:])
             continue
         existing = engine.store.antibody_by_signature(signature(data))
@@ -391,8 +505,9 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False) -> dict[st
                   and rule.applies_to(case.surface)]
         covered = sum(any(rule.matches(view) for rule in active) for view in case.deny)
         record["before"] = covered
-        record["after"] = len(case.deny)
-        if covered == len(case.deny):
+        candidate = Rule.from_dict(dict(data, id="trial"))
+        record["after"] = sum(candidate.matches(view) or any(r.matches(view) for r in active) for view in case.deny)
+        if covered >= record["after"]:
             record["result"] = "no_gain"
             continue
         if preview:
@@ -400,17 +515,21 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False) -> dict[st
             continue
         outcome = lifecycle.propose(engine, data, origin="learned", evidence=case.evidence,
                                     preventive=bool(case.contract), contract=case.contract,
+                                    operators=tuple(record["selected"].get("operators", [])),
                                     note=f"Defense experiment {generation}, case {record['case'][:12]}")
         record["result"] = outcome["state"]
         if outcome["accepted"]:
             record["rule"] = outcome["id"]
             proposals.append(outcome["id"])
             # Only lifecycle-accepted recipes can influence future scheduling.
-            recipe = record["selected"]["recipe"]
+            recipe = record["selected"].get("recipe")
+            if not recipe:
+                continue
             memory = [recipe] + [r for r in memory if r != recipe][:15]
             recipes = [{"recipe": recipe, "rule": outcome["id"]}] + [r for r in recipes if r["recipe"] != recipe][:15]
     ambiguous = [r["dataset"][:12] for r in records if r["result"] == "ambiguous"]
     summary.update(generation=generation, ts=engine.clock(), preview=preview, ambiguous=ambiguous,
+                   trigger="incident" if reactive else "scheduled_or_manual", search=search,
                    cases=len(records), trials=sum(len(r["trials"]) for r in records),
                    proposed=proposals, outcomes=[r["result"] for r in records])
     if not preview:
@@ -418,14 +537,41 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False) -> dict[st
         with engine.store.atomic():
             engine.store.put("evolution", state)
             engine.store.put("evolution_last", summary)
-            engine.store.put(f"evolution_run_{generation % 16}", {"summary": summary, "cases": records})
-        if proposals or summary["conflicts"] or ambiguous:
+            engine.store.put(f"evolution_run_{generation % 16}", {"summary": summary, "cases": records, "study": study})
+            if study:
+                engine.store.put("research_last", study)
+        rollback = search["result"] == "rollback"
+        if proposals or summary["conflicts"] or ambiguous or rollback:
             notify.emit(engine.home, "evolution", summary)
             if outbox is not None:
                 outbox.notify("evolution", f"Defense experiment {generation}",
                               f"{len(proposals)} new rules observing. "
                               f"{len(summary['conflicts'])} possible conflicts with approved normal traffic. "
-                              f"{len(ambiguous)} ambiguous cases need contrasting normal examples.",
-                              severity="warning" if summary["conflicts"] or ambiguous else "info",
-                              dedupe="evolution:" + digest([proposals, summary["conflicts"], ambiguous]))
+                              f"{len(ambiguous)} ambiguous cases need contrasting normal examples."
+                              + (" Search reverted to the baseline." if rollback else ""),
+                              severity="warning" if summary["conflicts"] or ambiguous or rollback else "info",
+                              dedupe="evolution:" + digest([proposals, summary["conflicts"], ambiguous, rollback]))
     return summary
+
+
+class Practice:
+    """Evaluate the last published strategy inside the arena's disposable engine."""
+
+    def __init__(self, saved: dict[str, Any], revoked: list[str]) -> None:
+        from . import research
+
+        self.saved = saved if research.valid(saved) and research.allowed(saved["active"], revoked) else {}
+        self.active = self.saved.get("active", research.BASE)
+        self.eligible = self.proposed = 0
+
+    def __call__(self, private: Engine) -> list[Any]:
+        from . import synthesize
+
+        prior = synthesize.synthesize(private)
+        if private.store.get("evolution") is None:
+            private.store.put("evolution", {"research": self.saved, "classroom": self.saved.get("generation", 0)})
+        report = run(private, reactive=True)
+        self.eligible += report.get("cases", 0)
+        extra = report.get("proposed", [])
+        self.proposed += len(extra)
+        return prior + extra

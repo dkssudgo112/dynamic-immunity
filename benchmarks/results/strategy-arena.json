@@ -1,0 +1,157 @@
+{
+  "adaptive_policy": "fields+depth+branches+consensus",
+  "generations": 8,
+  "paired": {
+    "lenient": {
+      "adaptive": {
+        "archive_uncovered": [
+          0,
+          144
+        ],
+        "eligible": 5,
+        "exam": [
+          920,
+          920
+        ],
+        "extra_proposals": 0,
+        "final_uncovered": [
+          10,
+          75
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      },
+      "fixed": {
+        "archive_uncovered": [
+          0,
+          144
+        ],
+        "eligible": null,
+        "exam": [
+          920,
+          920
+        ],
+        "extra_proposals": null,
+        "final_uncovered": [
+          10,
+          75
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      }
+    },
+    "strict": {
+      "adaptive": {
+        "archive_uncovered": [
+          0,
+          35
+        ],
+        "eligible": 5,
+        "exam": [
+          100,
+          100
+        ],
+        "extra_proposals": 0,
+        "final_uncovered": [
+          0,
+          72
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      },
+      "fixed": {
+        "archive_uncovered": [
+          0,
+          35
+        ],
+        "eligible": null,
+        "exam": [
+          100,
+          100
+        ],
+        "extra_proposals": null,
+        "final_uncovered": [
+          0,
+          72
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      }
+    },
+    "typical": {
+      "adaptive": {
+        "archive_uncovered": [
+          0,
+          60
+        ],
+        "eligible": 5,
+        "exam": [
+          325,
+          325
+        ],
+        "extra_proposals": 0,
+        "final_uncovered": [
+          0,
+          76
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      },
+      "fixed": {
+        "archive_uncovered": [
+          0,
+          60
+        ],
+        "eligible": null,
+        "exam": [
+          325,
+          325
+        ],
+        "extra_proposals": null,
+        "final_uncovered": [
+          0,
+          76
+        ],
+        "legit": [
+          200,
+          200
+        ],
+        "newcomers": [
+          200,
+          200
+        ]
+      }
+    }
+  },
+  "seeds": 5
+}
