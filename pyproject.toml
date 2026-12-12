@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dynamic-immunity"
-version = "0.0.1"
+version = "0.0.2"
 description = "Runtime defense for running servers and AI agents: an AI defender that blocks attacks as they happen, learns from them, and shares what it learned."
 readme = "README.md"
 requires-python = ">=3.10"

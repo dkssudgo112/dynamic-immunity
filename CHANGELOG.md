@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.2 (pre-release)
 
 The learning loop was measured against the attack described in "Poisoning Self-Evolving Security Policies in LLM Agents" ([arXiv:2611.33385](https://arxiv.org/abs/2611.33385)) and hardened. [docs/evaluation.md](docs/evaluation.md) has the cases and the numbers before and after.
 
@@ -67,6 +67,7 @@ What the guard costs a request was measured for the first time, and three things
 - Fixed: on Python 3.14 the MCP proxy forwarded a line nested 100,000 levels deep, because that version parses it where earlier ones gave up. The guard now refuses what is nested more than 512 levels deep, on every version.
 - New: the engine's request path in Rust. `immunity-edge check` is the authorization endpoint judged by the edge itself: it reads a request (`edge/src/reader.rs`), evaluates the rules (`exact.rs`, with its own reading of Python's regular expressions) and decides and records (`engine.rs`) as the Python engine does, on the same store, on every core. The Python side stays what writes and checks rules, and is the reference: the three parts were compared with it on 3 million whole requests, 6 million pattern and text pairs, 2.4 million rule and view pairs, and some 800,000 steps of scripted traffic after which the two stores are the same row for row. 145 of the 151 tests the Python engine already had pass with the edge judging. [docs/edge.md](docs/edge.md) says how the two are kept alike and where they differ on purpose.
 - Under load the edge's engine does what the Python engine cannot: a request it has no time for is still refused if a rule refuses it, and a store that has no time does not change what is decided, only what is recorded. With 1,024 connections and every request an attack from a new address, every one is refused.
+- `immunity authz` has the edge judge when `immunity-edge` is installed or built, and judges itself when it is not (`--engine auto`, the default; `--engine python` and `--engine edge` say which). With the edge judging, the command writes the policy, starts the edge on the port it was given, stays beside it for the defender, the rules and the comparison of what the edge wrote down, shows the edge's counters on the dashboard, and takes the edge down with it when it is stopped. Both engines work on the same store, so going back is that one option.
 - New: `edge.verify`. An edge that judges writes down one request in a thousand (never one with a body or a credential); the defender's worker reads the same request with the Python reader, tries the same rules, and raises `edge-diverged` if the two differ.
 - New: `tests/test_nginx.py` puts the endpoint, Python's and the edge's, behind a real nginx with the configuration the documentation gives. CI runs it, and every comparison of the edge with the engine, on Python 3.10 to 3.14.
 - New: `benchmarks/loadgen` and `benchmarks/edge_engine.py`: load for an authorization endpoint, and the edge's engine beside the Python endpoint under it.
