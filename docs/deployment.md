@@ -240,6 +240,14 @@ The following example uses placeholder paths. Supply an operator-owned response 
 - Explicit event handlers receive a JSON object on standard input with `event`, `ecosystem`, `package`, `version`, `ids` and `signals`. Treat every value as data. Arguments stay fixed and no advisory description is passed to the process. A generic handler must map coordinates to a trusted inventory of its own. A matching version in a release file cannot tell you whether a host has executed it.
 - This is advisory matching. Newly compromised releases without a corresponding record can be missed. Batch queries follow up to ten pages per group. At most 25 regular advisories are enriched per scan, so a malicious alias without a direct identifier may be missed. Incomplete checks are reported. Investigate historical deployments, runners and potential secret exposure separately using an [incident response procedure](https://docs.github.com/en/code-security/tutorials/secure-your-organization/supply-chain-compromise).
 
+### Known exploitation notices
+
+To enable notification-only correlation, add `"kev": true` to the existing `feeds` object and restart the defender. It defaults to false. The worker downloads the [CISA KEV JSON catalog](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) over HTTPS. No package inventory or CVE query is submitted to CISA. The separate [OSV query](https://google.github.io/osv.dev/post-v1-querybatch/) still submits package coordinates.
+
+The catalog is restricted to a fixed URL, with no redirects, a size limit and structural validation. Only CVE identifiers and cache metadata are retained. The worker rechecks current inventory matches each scan, including previously notified advisories. A newly matched identifier queues a critical notice. The catalog never supplies a tool call, model prompt, rule or execution approval. Existing OSV policy and approval flows remain separate.
+
+The cache refreshes after an hour. Upon refresh failure a cache younger than 24 hours is labelled stale. With no usable cache the match count is unknown. A zero applies only to identified CVEs in this scan. An incomplete inventory, a missing alias or an unreported incident can still be missed. A catalog match is evidence of exploitation elsewhere and does not prove a local breach.
+
 ## Code fixes
 
 ```json

@@ -143,6 +143,14 @@ PYTHONPATH=src python3 benchmarks/defense_evolution.py
 
 한계도 있다. 인벤토리에 없는 자산과 아직 공개되지 않은 사고는 놓칠 수 있다. 상세 조회는 회차당 일반 권고 25건까지다. 식별자 자체가 악성 신고인 경우는 이 한도보다 먼저 처리한다. 명세서의 일치만으로 실제 설치·실행 여부나 과거 노출을 증명하지 못한다. [GitHub의 공급망 사고 대응 가이드](https://docs.github.com/en/code-security/tutorials/secure-your-organization/supply-chain-compromise)를 참고해 실제 배포 이력, 영향받은 실행 환경과 자격 증명을 별도로 확인한다.
 
+## CVE와 실제 악용 정보
+
+기본 경로는 [OSV의 패키지 버전별 조회](https://google.github.io/osv.dev/post-v1-querybatch/)와 설정한 공급업체 권고다. OSV에서 직접 받은 CVE 번호와 상세 정보의 별칭을 정규화하고 nginx 공식 목록에서도 해당 버전의 번호를 읽는다. [CVE 전체 목록](https://github.com/CVEProject/cvelistV5)과 [NVD의 추가 분석](https://nvd.nist.gov/vuln/vulnerability-status)은 별도로 동기화하지 않는다. 제품명만 같은 경우나 CVE가 부여되지 않은 악성 패키지는 CVE 번호만으로 판정할 수 없다.
+
+기존 `feeds` 객체에 `"kev": true`를 추가하고 Defender를 다시 시작하면 [CISA의 실제 악용 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)을 내려받는다. 기본은 꺼져 있다. CISA에는 자산 목록을 보내지 않으며 패키지 정보를 제출하는 OSV 질의와 별도다. 고정된 HTTPS 주소, 리디렉션 금지, 크기 제한과 형식 검사를 적용한다. 카탈로그의 CVE 번호와 캐시 정보만 보존하고 권고문 본문이나 지시를 가져와 실행하지 않는다.
+
+이미 일치한 권고도 다음 점검에서 다시 대조한다. 새로 일치하면 `security.kev` 긴급 알림을 추가한다. 이 경로는 모델 호출, 차단 규칙 생성, 승인 요청을 하지 않는다. 기존의 OSV 조사와 승인 경로는 독립적으로 동작한다. 캐시는 1시간 후 갱신한다. 갱신 실패 시 24시간 미만의 캐시는 `stale`, 쓸 수 있는 캐시가 없으면 `unavailable`과 `matches: null`로 표시한다. `immunity status --json`의 `defender.last_feed`에서 오류와 함께 확인할 수 있다. 일치한 CVE가 있어도 내 시스템의 침해가 확인된 것은 아니다.
+
 ## 보안 권고와 자동 업데이트
 
 [nginx 공식 권고](https://nginx.org/en/security_advisories.html)는 공개 목록을 내려받아 설치 버전과 로컬에서 대조한다. OSV는 기존 프로젝트의 고정 버전 인벤토리를 사용한다. 외부 보안 뉴스의 자연어 본문을 명령으로 실행하지 않는다. 프로젝트 경로, SBOM, nginx 중 하나를 명시하면 기본 피드 주기는 5분, 그 외에는 1시간이다. `defender.timers.feed`로 변경할 수 있다. 실행 대기 중인 승인과 피드를 먼저 처리하지만 이미 실행 중인 작업이 길어지면 늦어질 수 있다.

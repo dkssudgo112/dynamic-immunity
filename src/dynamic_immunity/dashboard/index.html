@@ -171,6 +171,7 @@ function renderOverview(o) {
   return o.now;
 }
 function describeAlert(a) {
+  if (a.kind === "security.kev") return "Known exploitation · " + a.cve + " · " + a.package + " " + a.version;
   if (a.kind === "security.advisory" && a.event === "malicious-package") return "Malicious package · " +
     a.ecosystem + " · " + a.package + " " + a.version + " · " + a.signals.join(", ") + " · " + (a.approval || "review required");
   if (a.kind === "security.advisory") return a.package + " " + a.version + " · " + a.ids.length + " advisories · " + (a.approval || "review required");

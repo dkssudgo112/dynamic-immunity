@@ -96,6 +96,9 @@ def cmd_status(args: argparse.Namespace) -> int:
               f"{len(study['proposed'])} proposed · {len(study['conflicts'])} possible conflicts")
     if defender.get("last_feed") and defender["last_feed"]["errors"]:
         print("Incomplete feed check · " + ", ".join(defender["last_feed"]["errors"]))
+    priority = (defender.get("last_feed") or {}).get("kev")
+    if priority:
+        print(f"CISA KEV · {priority['status']} · inventory matches: {priority['matches'] if priority['matches'] is not None else 'unknown'}")
     if defender.get("last_update"):
         update = defender["last_update"]
         print(f"Last update · {update['name']} · {update['state']} · {update['approval']}")

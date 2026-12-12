@@ -10,7 +10,7 @@ from typing import Any, Callable
 from .. import notify
 from ..engine import Engine
 from ..ops import update
-from . import nginx, osv
+from . import kev, nginx, osv
 
 
 def _id(value: Any) -> str:
@@ -72,6 +72,7 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
             str(a.get("severity", "")).upper() in ("CRITICAL", "HIGH", "IMPORTANT") for a in fresh)
         report = {"source": source, "event": category, "ecosystem": eco, "package": package,
                   "version": version, "ids": ids, "fixed": fixed,
+                  "cves": kev.cve_ids(fresh) if not incident else [],
                   "severity": "critical" if urgent else "warning", "url": uri}
         reason = (f"{package} {version} · {len(ids)} new advisory IDs: {', '.join(ids[:10])}. "
                   f"Published fixes: {', '.join(fixed)[:240] or 'not specified'}. {uri}")
@@ -96,6 +97,8 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
                 subject = "Malicious package match"
                 status += (" Check deployments and CI history. If run, isolate affected systems and rotate exposed "
                            "credentials from a clean environment. An upgrade alone cannot resolve exposure.")
+            if report["cves"] and source == "osv":
+                status += " CVE references: " + ", ".join(report["cves"][:6])
             outbox.notify("security.supply-chain" if incident else "security.advisory",
                           f"{subject} for {package} {version}", status,
                           severity=report["severity"], untrusted=reason,
@@ -111,12 +114,14 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
     groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     settings = engine.config.get("feeds", {}).get("nginx")
     notices = []
+    applicable = []
     if settings:
         try:
             matches = nginx.check(settings, nginx_fetch)
         except (ValueError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as exc:
             errors.append(f"nginx check failed ({type(exc).__name__})")
         else:
+            applicable.extend(matches)
             for actionable in (True, False):
                 batch = [item for item in matches if bool(item["fixed"]) == actionable]
                 if not batch:
@@ -126,6 +131,7 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                     notices.append(notice)
                     if flush:
                         flush()
+
     def early_incident(rows: list[dict[str, Any]]) -> None:
         notice = _route(engine, outbox, "osv", rows, None)
         if notice:
@@ -140,9 +146,14 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
     except (TypeError, AttributeError, KeyError, ValueError, OSError) as exc:
         errors.append(f"OSV check failed ({type(exc).__name__})")
     for key, group in sorted(groups.items(), key=lambda item: not any(osv.malicious_id(r) for r in item[1])):
+        applicable.extend(group)
         item = _route(engine, outbox, key[0], group, enqueue)
         if item:
             notices.append(item)
+    # Recheck existing advisories, including those that became urgent since their original alert.
+    priority = {}
+    if engine.config.get("feeds", {}).get("kev") is True:
+        priority = kev.correlate(engine, outbox, applicable, errors)
     errors = sorted(set(errors))
     if errors:
         notify.emit(engine.home, "feed.failure", {"errors": errors})
@@ -150,7 +161,7 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
             outbox.notify("feed.failure", "Security advisory check incomplete", ", ".join(errors),
                           severity="warning", dedupe="feed.failure")
     summary = {"ts": engine.clock(), "new_advisories": sum(len(n["ids"]) for n in notices),
-               "notices": notices, "errors": errors}
+               "notices": notices, "errors": errors, "kev": priority}
     engine.store.put("feed_last", summary)
     if notices:
         engine.store.put("security_last", notices[:12])
