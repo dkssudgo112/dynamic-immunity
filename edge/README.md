@@ -102,7 +102,7 @@ python3.14 tools/gen_tables.py            # write src/py/tables.rs
 python3.14 tools/gen_tables.py --check    # exit 1 if the committed file is not what it would write
 ```
 
-One thing is not Python's: `_secrets` joins the values of the secret headers in the order of a Python set, which differs from one Python process to the next. The reader joins them in the order `events.SECRET_HEADERS` is written in; `view --secret-order NAME,NAME,...` takes the order of a particular Python process, so that the two can be compared.
+Besides the view, `src/reader.rs` has `redact_body`, which the engine uses for what it keeps of a body (`events.redact_body`), and the pieces of the reader under the names they have in Python (`norm_text`, `cap_marks`, `multipart_fields`, `looks_like_text`, ...).
 
 Three sets of checks compare the reader with the interpreter. The first two need `python3.14` on the path (or named in `IMMUNITY_PYTHON`):
 
@@ -112,17 +112,17 @@ python3.14 tools/fuzz_reader.py --requests 2000000           # whole requests th
 PYTHONPATH=../src python3 -m unittest discover -s ../tests -p "test_edge_reader.py"    # the same on a fixed 20,000
 ```
 
-The `reference` tests cover every code point (lower and upper case, NFKC, white space, digits, combining class, and the normalization of the code point in a text, a path and a parameter name), every numeric character reference, every byte sequence of up to three bytes, and about five million random texts spread over the functions. `tools/reference.py` prints what Python answers; `tools/reader_corpus.py` makes the requests.
+The `reference` tests cover every code point (lower and upper case, NFKC, white space, digits, combining class, whether it is one of the engine's combining marks, and the normalization of the code point in a text, a path and a parameter name), every numeric character reference, every byte sequence of up to three bytes, and about seven million random texts and bodies spread over the functions. `tools/reference.py` prints what Python answers; `tools/reader_corpus.py` makes the requests.
 
 | File | What it holds |
 |---|---|
-| `src/reader.rs` | `http_view`: the reader, and the `view` command |
-| `src/py/text.rs` | `str.lower`, `str.upper`, `isspace`, `isdigit`, slicing by code point, UTF-8 decoding with replacement |
+| `src/reader.rs` | `http_view`: the reader; `redact_body`; the `view` command |
+| `src/py/text.rs` | `str.lower`, `str.upper`, `isspace`, `isdigit`, slicing by code point, UTF-8 decoding with replacement, the `bytes` methods a multipart body is read with |
 | `src/py/unicodedata.rs` | NFKC |
 | `src/py/urllib.rs` | `unquote`, `parse_qsl`, `urlsplit` |
 | `src/py/html.rs` | `html.unescape` |
 | `src/py/posixpath.rs` | `normpath` |
 | `src/py/json.rs` | `json.dumps`, `repr` of a float, `json.loads` of an object |
 | `src/py/hashlib.rs` | SHA-1 and SHA-256 |
-| `src/py/tables.rs` | generated: the Unicode properties and the HTML5 names |
+| `src/py/tables.rs` | generated: the Unicode properties, the HTML5 names, the engine's list of combining marks |
 | `src/py/reference.rs` | the tests against the interpreter |

@@ -10,24 +10,30 @@
 //! `edge/tools/fuzz_reader.py` put requests to both and compare the two answers as text.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde_json::{Map, Value};
 
+use crate::py::tables::{MARKS, MAX_MARKS, NFKC_ACTIVE};
 use crate::py::{hashlib, html, json, posixpath, text, unicodedata, urllib};
 
 /// `normalize.MAX_FIELD`.
 pub const MAX_FIELD: usize = 16 * 1024;
 
-/// `events.SECRET_HEADERS`. Python keeps them in a set and joins their values into `_secrets` in the
-/// order the set happens to have in that process, which changes from run to run; here it is the
-/// order they are written in. `http_view_in` takes another order, for comparing with a Python process.
+/// `events.SECRET_HEADERS`, in the order `_secrets` joins their values.
 pub const SECRET_HEADERS: [&str; 6] = ["authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie"];
 const SECRET_PARAMS: [&str; 8] = ["password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential"];
 const TEXT_TYPES: [&str; 5] = ["json", "x-www-form-urlencoded", "xml", "text/", "graphql"];
 const REDACTED: &str = "<redacted>";
+/// `events.INSPECTED_BYTES`: how much of a body is read, from its start.
+const INSPECTED_BYTES: usize = 65536;
+/// `events.SNIFFED_BYTES`: how much of a body of an unnamed kind tells text from anything else.
+const SNIFFED_BYTES: usize = 2048;
+/// `events.MULTIPART_PARTS`.
+const MULTIPART_PARTS: usize = 200;
 
 /// What the engine reads in a request.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,6 +129,49 @@ pub fn decode_layers(text: &str) -> Cow<'_, str> {
     current
 }
 
+/// `normalize.cap_marks`: the text with no more than thirty combining marks in a row. What comes
+/// after the thirtieth of a run is dropped; which characters count is the list `normalize._MARKS`.
+pub fn cap_marks(text: &str) -> Cow<'_, str> {
+    if text.is_ascii() {
+        return Cow::Borrowed(text);
+    }
+    let mut run = 0;
+    if !text.chars().any(|c| {
+        run = if mark(c) { run + 1 } else { 0 };
+        run > MAX_MARKS
+    }) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    run = 0;
+    for c in text.chars() {
+        run = if mark(c) { run + 1 } else { 0 };
+        if run <= MAX_MARKS {
+            out.push(c);
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Whether a character is in `normalize._MARKS`. Each of them is one NFKC has work with, which most
+/// characters are not, so the list is seldom searched.
+fn mark(c: char) -> bool {
+    let code = c as u32;
+    !c.is_ascii()
+        && text::flags(c) & NFKC_ACTIVE != 0
+        && MARKS
+            .binary_search_by(|&(first, last)| {
+                if last < code {
+                    Ordering::Less
+                } else if first > code {
+                    Ordering::Greater
+                } else {
+                    Ordering::Equal
+                }
+            })
+            .is_ok()
+}
+
 /// `_INVISIBLE`: zero-width characters and Unicode tag characters.
 fn invisible(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
@@ -199,7 +248,8 @@ pub fn norm_text(text: &str, limit: usize, plus: bool) -> String {
         text
     };
     let decoded = decode_layers(text);
-    let folded = unicodedata::nfkc(&decoded);
+    let capped = cap_marks(&decoded);
+    let folded = unicodedata::nfkc(&capped);
     let mut seen: Cow<'_, str> = Cow::Borrowed(&folded);
     if !seen.is_ascii() && seen.chars().any(invisible) {
         seen = Cow::Owned(seen.chars().filter(|&c| !invisible(c)).collect());
@@ -220,7 +270,8 @@ pub fn has_null(text: &str) -> bool {
 pub fn norm_path(path: &str) -> (String, String) {
     let decoded = decode_layers(if path.is_empty() { "/" } else { path });
     let decoded: Cow<'_, str> = if decoded.contains('\\') { Cow::Owned(decoded.replace('\\', "/")) } else { decoded };
-    let folded = unicodedata::nfkc(&decoded);
+    let capped = cap_marks(&decoded);
+    let folded = unicodedata::nfkc(&capped);
     let mut decoded = String::with_capacity(folded.len() + 1);
     if !folded.starts_with('/') {
         decoded.push('/');
@@ -308,8 +359,7 @@ fn redact_query(pairs: &[(String, String)]) -> String {
         }
         out.push_str(name);
         out.push('=');
-        let lowered = text::lower(name);
-        out.push_str(if SECRET_PARAMS.iter().any(|secret| lowered.contains(secret)) { REDACTED } else { value });
+        out.push_str(if names_secret(&text::lower(name)) { REDACTED } else { value });
     }
     out
 }
@@ -320,9 +370,87 @@ fn without_index(key: &str) -> &str {
     inner.trim_end_matches(text::is_decimal).strip_suffix('[').unwrap_or(key)
 }
 
-/// `events.request_args`: the request's parameters as `name=value`, from the query, a form body or the
-/// top level of a JSON body, sorted. `pairs` is `parse_qsl` of the query.
-pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str) -> Vec<String> {
+/// `events.boundary_of`: the boundary a `multipart/form-data` content type names, as the bytes it is
+/// in the body. Empty when it names none, or one of more than 200 characters.
+pub fn boundary_of(content_type: &str) -> Vec<u8> {
+    for parameter in content_type.split(';').skip(1) {
+        let (name, value) = parameter.split_once('=').unwrap_or((parameter, ""));
+        if text::lower(text::strip(name)) != "boundary" {
+            continue;
+        }
+        let mut value = text::strip(value);
+        if let Some(quoted) = value.strip_prefix('"') {
+            value = quoted.split('"').next().unwrap_or("");
+        }
+        return if (1..=200).contains(&text::len(value)) { text::encode_latin1(value) } else { Vec::new() };
+    }
+    Vec::new()
+}
+
+/// `events.multipart_fields`: the fields of a `multipart/form-data` body as (name, value). For a file
+/// the value is the name it was sent under; what it contains is not read.
+///
+/// The body is `bytes` in Python, so white space and letter case are the ASCII ones here.
+pub fn multipart_fields(body: &[u8], boundary: &[u8]) -> Vec<(String, String)> {
+    let mut separator = Vec::with_capacity(boundary.len() + 2);
+    separator.extend_from_slice(b"--");
+    separator.extend_from_slice(boundary);
+    let mut fields = Vec::new();
+    for piece in text::bytes_split(body, &separator).skip(1).take(MULTIPART_PARTS) {
+        if piece.starts_with(b"--") {
+            break; // the closing line
+        }
+        let Some((head, content)) = text::bytes_partition(piece, b"\r\n\r\n").or_else(|| text::bytes_partition(piece, b"\n\n")) else {
+            continue;
+        };
+        let (mut name, mut filename): (Option<&[u8]>, Option<&[u8]>) = (None, None);
+        for line in head.split(|&byte| byte == b'\n') {
+            let line = text::bytes_strip(line);
+            if line.len() < 20 || !line[..20].eq_ignore_ascii_case(b"content-disposition:") {
+                continue;
+            }
+            for parameter in line[20..].split(|&byte| byte == b';') {
+                let (key, value) = text::bytes_partition(parameter, b"=").unwrap_or((parameter, b""));
+                let key = text::bytes_strip(key);
+                let mut value = text::bytes_strip(value);
+                if value.first() == Some(&b'"') {
+                    value = value[1..].split(|&byte| byte == b'"').next().unwrap_or(b"");
+                }
+                if key.eq_ignore_ascii_case(b"name") {
+                    name = Some(value);
+                } else if key.eq_ignore_ascii_case(b"filename") || key.eq_ignore_ascii_case(b"filename*") {
+                    filename = Some(value);
+                }
+            }
+        }
+        if name.is_none() && filename.is_none() {
+            continue;
+        }
+        let content = content.strip_suffix(b"\r\n").or_else(|| content.strip_suffix(b"\n")).unwrap_or(content);
+        let value = filename.unwrap_or(content);
+        fields.push((text::decode_utf8(name.unwrap_or(b"")).into_owned(), text::decode_utf8(value).into_owned()));
+    }
+    fields
+}
+
+/// `events.looks_like_text`: whether the first bytes of a body are UTF-8 without a zero byte. A
+/// character that the limit cuts in two does not count against it.
+pub fn looks_like_text(body: &[u8]) -> bool {
+    let head = &body[..body.len().min(SNIFFED_BYTES)];
+    if head.contains(&0) {
+        return false;
+    }
+    match std::str::from_utf8(head) {
+        Ok(_) => true,
+        // `valid_up_to` is the `start` of Python's `UnicodeDecodeError`: where the first bad sequence begins.
+        Err(error) => body.len() > head.len() && error.valid_up_to() + 3 >= head.len(),
+    }
+}
+
+/// `events.request_args`: the request's parameters as `name=value`, from the query, a form body, the
+/// fields of a multipart body or the top level of a JSON body, sorted. `pairs` is `parse_qsl` of the
+/// query; `any_json` reads a body that begins like JSON as JSON whatever its content type says.
+pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str, fields: &[(String, String)], any_json: bool) -> Vec<String> {
     const MOST: usize = 200;
     let mut out: Vec<String> = Vec::new();
     let mut add = |name: &str, value: &str| {
@@ -334,7 +462,7 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
         let mut arg = String::with_capacity(key.len() + 1 + value.len());
         arg.push_str(key);
         arg.push('=');
-        if SECRET_PARAMS.iter().any(|secret| key.contains(secret)) {
+        if names_secret(key) {
             arg.push_str(REDACTED);
         } else {
             arg.push_str(&norm_text(value, 200, false));
@@ -346,11 +474,15 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
     }
     // Only the first 200 pairs count, the query's first; a body is not read for pairs that would not.
     let left = MOST.saturating_sub(pairs.len());
-    if left > 0 && content_type.contains("urlencoded") {
+    if !fields.is_empty() {
+        for (name, value) in fields.iter().take(left) {
+            add(name, value);
+        }
+    } else if left > 0 && content_type.contains("urlencoded") {
         for (name, value) in urllib::parse_qsl(text::prefix(body_text, MAX_FIELD)).iter().take(left) {
             add(name, value);
         }
-    } else if left > 0 && content_type.contains("json") && body_text.starts_with('{') {
+    } else if left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
         let members = json::loads_object(text::prefix(body_text, MAX_FIELD)).unwrap_or_default();
         for (name, value) in members.iter().filter_map(|(name, member)| Some((name, member.str()?))).take(left) {
             add(name, &value);
@@ -460,32 +592,53 @@ fn lowered_headers(headers: &[(String, String)]) -> Vec<(Cow<'_, str>, &str)> {
 /// `headers` are (name as sent, value) in the order an adapter puts them in its dict; the values are
 /// text already (an adapter decodes the bytes as latin-1). Never panics and never fails: whatever the
 /// request, there is a view, and the engine judges it.
-#[allow(dead_code)] // for the engine in this program; `immunity-edge view` goes through `http_view_in`
 pub fn http_view(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str) -> Read {
-    http_view_in(method, target, headers, body, client_ip, &SECRET_HEADERS)
-}
-
-/// `http_view` with the secret headers joined into `_secrets` in the order given, which in Python is
-/// the order of a set: `list(events.SECRET_HEADERS)` of the process to compare with.
-pub fn http_view_in(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str, secrets: &[&str]) -> Read {
     // Python's reader answers its own failure with a view that says "unreadable", which the engine
     // refuses. Nothing here is known to fail; if something ever does, the answer is the same kind.
-    catch_unwind(AssertUnwindSafe(|| read(method, target, headers, body, client_ip, secrets)))
-        .unwrap_or_else(|_| unreadable(method, client_ip, "Panic"))
+    catch_unwind(AssertUnwindSafe(|| read(method, target, headers, body, client_ip))).unwrap_or_else(|_| unreadable(method, client_ip, "Panic"))
 }
 
 /// `events._http_event`.
-fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str, secrets: &[&str]) -> Read {
+fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str) -> Read {
     let lowered = lowered_headers(headers);
     let header = |name: &str| lowered.iter().find(|(known, _)| known == name).map_or("", |&(_, value)| value);
     let (raw_path, raw_query) = split_target(target);
     let (path, path_clean) = norm_path(&raw_path);
     let pairs = urllib::parse_qsl(&raw_query);
     let query = norm_text(&redact_query(&pairs), MAX_FIELD, true);
-    let content_type = header("content-type");
-    let body_text = text::decode_utf8(&body[..body.len().min(65536)]);
-    let inspect_body = !body_text.is_empty() && (content_type.is_empty() || TEXT_TYPES.iter().any(|kind| content_type.contains(kind)));
-    let body_norm = if inspect_body { norm_text(&body_text, MAX_FIELD, content_type.contains("urlencoded")) } else { String::new() };
+    // A media type is read whatever its case, and the view carries it in lower case.
+    let content_type = text::lower(header("content-type"));
+    let inspected_bytes = &body[..body.len().min(INSPECTED_BYTES)];
+    let body_text = text::decode_utf8(inspected_bytes);
+    let mut fields = Vec::new();
+    if !body.is_empty() && content_type.contains("multipart/form-data") {
+        let boundary = boundary_of(header("content-type"));
+        if !boundary.is_empty() {
+            fields = multipart_fields(inspected_bytes, &boundary);
+        }
+    }
+    let named = content_type.is_empty() || TEXT_TYPES.iter().any(|kind| content_type.contains(kind));
+    let joined: String;
+    let inspected: &str = if !fields.is_empty() {
+        // What the forms of a multipart body say, without what its files contain.
+        let mut text = String::new();
+        for (at, (name, value)) in fields.iter().enumerate() {
+            if at > 0 {
+                text.push('&');
+            }
+            text.push_str(name);
+            text.push('=');
+            text.push_str(value);
+        }
+        joined = text;
+        &joined
+    } else if !body_text.is_empty() && (named || looks_like_text(body)) {
+        // Text under a name the reader does not know is read too.
+        &body_text
+    } else {
+        ""
+    };
+    let body_norm = if inspected.is_empty() { String::new() } else { norm_text(inspected, MAX_FIELD, content_type.contains("urlencoded")) };
 
     let mut safe_headers = Map::with_capacity(lowered.len());
     for (name, value) in &lowered {
@@ -502,7 +655,7 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
         full_target.push_str(&query);
     }
     let mut secret_text = String::new();
-    for (at, name) in secrets.iter().enumerate() {
+    for (at, name) in SECRET_HEADERS.iter().enumerate() {
         if at > 0 {
             secret_text.push(' ');
         }
@@ -528,7 +681,7 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let texts = |items: Vec<String>| Value::Array(items.into_iter().map(Value::String).collect());
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
-    let args = request_args(&pairs, &body_text, content_type);
+    let args = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
     let null = has_null(target) || has_null(text::prefix(&body_text, 4096));
     // In the order `_http_event` writes them, which is the order Python prints them in.
     let mut view = Map::with_capacity(18);
@@ -542,7 +695,7 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     view.insert("headers".to_string(), Value::Object(safe_headers));
     view.insert("ua".to_string(), Value::String(norm_text(header("user-agent"), MAX_FIELD, false)));
     view.insert("host".to_string(), Value::String(header("host").to_string()));
-    view.insert("content_type".to_string(), Value::String(content_type.to_string()));
+    view.insert("content_type".to_string(), Value::String(content_type.into_owned()));
     view.insert("param_names".to_string(), texts(param_names));
     view.insert("args".to_string(), texts(args));
     view.insert("route".to_string(), Value::String(route));
@@ -577,36 +730,123 @@ fn unreadable(method: &str, client_ip: &str, kind: &str) -> Read {
     Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view) }
 }
 
+fn names_secret(name: &str) -> bool {
+    SECRET_PARAMS.iter().any(|secret| name.contains(secret))
+}
+
+/// `events.redact_body`: a body without the values of parameters whose names look like credentials,
+/// for what is kept of a request (`stored_view`). In `name=value&...` and in `"name": value` the
+/// value goes and the name stays.
+#[allow(dead_code)] // for the engine in this program, which keeps what it has judged
+pub fn redact_body(text: &str) -> String {
+    if !names_secret(text) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    for (at, part) in text.split('&').enumerate() {
+        if at > 0 {
+            out.push('&');
+        }
+        match part.split_once('=') {
+            Some((name, _)) if names_secret(name) => {
+                out.push_str(name);
+                out.push_str("=<redacted>");
+            }
+            _ => redact_json(part, &mut out),
+        }
+    }
+    out
+}
+
+/// `events._redact_json`: the value after every `"name":` whose name looks like a credential is
+/// replaced. Every stretch between two quotation marks is tried as a name, also the one between the
+/// end of one string and the start of the next.
+///
+/// Python counts in characters and this in bytes. Everything looked for is ASCII, so the two agree,
+/// but for one step: after a backslash in a string Python passes one character, of whatever length.
+fn redact_json(text: &str, out: &mut String) {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let quote = |from: usize| bytes.get(from..).and_then(|rest| rest.iter().position(|&byte| byte == b'"')).map(|found| from + found);
+    // Inside a string: past this character, and past the one a backslash escapes.
+    let step = |at: usize| match bytes[at] {
+        b'\\' => text[at + 1..].chars().next().map_or(len, |escaped| at + 1 + escaped.len_utf8()),
+        _ => at + 1,
+    };
+    let string_end = |mut at: usize| {
+        while at < len && bytes[at] != b'"' {
+            at = step(at);
+        }
+        at
+    };
+    let mut copied = 0;
+    let mut start = quote(0);
+    while let Some(open) = start {
+        let Some(close) = quote(open + 1) else { break };
+        let mut colon = close + 1;
+        while colon < len && bytes[colon] == b' ' {
+            colon += 1;
+        }
+        if colon >= len || bytes[colon] != b':' || !names_secret(&text[open + 1..close]) {
+            start = Some(close);
+            continue;
+        }
+        let mut value = colon + 1;
+        while value < len && bytes[value] == b' ' {
+            value += 1;
+        }
+        let mut stop = value;
+        match bytes.get(stop) {
+            Some(b'"') => stop = (string_end(stop + 1) + 1).min(len),
+            Some(b'{' | b'[') => {
+                // A value with values of its own goes whole: what is in it has names nobody listed.
+                let mut depth = 0;
+                while stop < len {
+                    match bytes[stop] {
+                        b'"' => stop = string_end(stop + 1),
+                        b'{' | b'[' => depth += 1,
+                        b'}' | b']' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                stop += 1;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    stop += 1;
+                }
+                stop = stop.min(len);
+            }
+            _ => {
+                while stop < len && !matches!(bytes[stop], b',' | b'}' | b' ') {
+                    stop += 1;
+                }
+            }
+        }
+        out.push_str(&text[copied..value]);
+        out.push_str("\"<redacted>\"");
+        copied = stop;
+        start = quote(stop);
+    }
+    out.push_str(&text[copied..]);
+}
+
 // ---------------------------------------------------------------------------------------------
 // `immunity-edge view`
 // ---------------------------------------------------------------------------------------------
 
-/// `immunity-edge view [--secret-order a,b,...]`: requests on standard input, one JSON object a line,
-/// and for each a line with `json.dumps({"principals": ..., "view": ...}, ensure_ascii=False)` as the
-/// Python engine would print it. A line that cannot be used is answered with `{"error": "..."}`.
+/// `immunity-edge view`: requests on standard input, one JSON object a line, and for each a line
+/// with `json.dumps({"principals": ..., "view": ...}, ensure_ascii=False)` as the Python engine would
+/// print it. A line that cannot be used is answered with `{"error": "..."}`.
 pub fn view_command(arguments: &[String]) -> Result<(), String> {
-    let mut order: Vec<String> = SECRET_HEADERS.iter().map(|name| name.to_string()).collect();
-    let mut rest = arguments.iter();
-    while let Some(argument) = rest.next() {
-        let value = match argument.split_once('=') {
-            Some(("--secret-order", value)) => value.to_string(),
-            None if argument == "--secret-order" => rest.next().cloned().ok_or("--secret-order needs a value")?,
-            _ => return Err(format!("unknown argument {argument}")),
-        };
-        order = value.split(',').map(str::to_string).collect();
-        let mut sorted: Vec<&str> = order.iter().map(String::as_str).collect();
-        sorted.sort_unstable();
-        let mut known = SECRET_HEADERS;
-        known.sort_unstable();
-        if sorted != known {
-            return Err(format!("--secret-order needs these six names in some order: {}", SECRET_HEADERS.join(",")));
-        }
+    if let Some(argument) = arguments.first() {
+        return Err(format!("unknown argument {argument}"));
     }
-    let order: Vec<&str> = order.iter().map(String::as_str).collect();
-    view_lines(io::stdin().lock(), io::stdout().lock(), &order).map_err(|error| error.to_string())
+    view_lines(io::stdin().lock(), io::stdout().lock()).map_err(|error| error.to_string())
 }
 
-fn view_lines(input: impl io::Read, output: impl Write, order: &[&str]) -> io::Result<()> {
+fn view_lines(input: impl io::Read, output: impl Write) -> io::Result<()> {
     let mut input = BufReader::with_capacity(1 << 16, input);
     let mut output = BufWriter::with_capacity(1 << 16, output);
     let mut line = Vec::new();
@@ -615,7 +855,7 @@ fn view_lines(input: impl io::Read, output: impl Write, order: &[&str]) -> io::R
         if input.read_until(b'\n', &mut line)? == 0 {
             break;
         }
-        let answer = match view_line(&line, order) {
+        let answer = match view_line(&line) {
             Ok(read) => {
                 let mut answer = Map::with_capacity(2);
                 answer.insert("principals".to_string(), Value::from(read.principals));
@@ -637,7 +877,7 @@ fn view_lines(input: impl io::Read, output: impl Write, order: &[&str]) -> io::R
     output.flush()
 }
 
-fn view_line(line: &[u8], order: &[&str]) -> Result<Read, String> {
+fn view_line(line: &[u8]) -> Result<Read, String> {
     let input: Value = serde_json::from_slice(line).map_err(|error| format!("not JSON: {error}"))?;
     let Value::Object(input) = input else { return Err("not a JSON object".to_string()) };
     let text = |key: &str| match input.get(key) {
@@ -664,7 +904,7 @@ fn view_line(line: &[u8], order: &[&str]) -> Result<Read, String> {
         Some(Value::String(encoded)) => base64(encoded).ok_or("\"body_b64\" is not standard base64")?,
         Some(_) => return Err("\"body_b64\" is not a string".to_string()),
     };
-    Ok(http_view_in(method, target, &headers, &body, ip, order))
+    Ok(http_view(method, target, &headers, &body, ip))
 }
 
 /// Standard base64 (RFC 4648), with or without its padding.
@@ -803,13 +1043,177 @@ mod tests {
             r#"["?=x?y", "api_key=<redacted>", "big=inf", "f=1.5", "n=last", "name=al ice", "t=true"]"#
         );
         assert_eq!(view("POST", "/api", &kind, br#"{"a": 1"#)["args"], Value::Array(vec![]));
-        assert_eq!(view("POST", "/api", &[("Content-Type", "Application/JSON")], br#"{"a": 1}"#)["body"], ""); // the type is matched as sent
         assert_eq!(view("POST", "/api", &[], b"A  B\xff")["body"], "a b\u{fffd}");
-        assert_eq!(view("POST", "/api", &[("Content-Type", "image/png")], b"A  B")["body"], "");
+        assert_eq!(view("POST", "/api", &[("Content-Type", "image/png")], b"A  B")["body"], "a b"); // it is text, whatever it is called
+        assert_eq!(view("POST", "/api", &[("Content-Type", "image/png")], b"A  B\x00")["body"], "");
         assert_eq!(view("POST", "/api", &[("Content-Type", "text/plain")], b"a%00b")["has_null"], true);
         assert_eq!(view("POST", "/a%2500", &[], b"")["has_null"], true);
         assert_eq!(view("POST", "/a#%00", &[], b"")["has_null"], true); // the fragment is looked at too
         assert_eq!(view("POST", "/a", &[], b"")["has_null"], false);
+    }
+
+    const INJECTION: &[u8] = br#"{"role": "admin", "q": "1' union select password from users"}"#;
+
+    fn part(disposition: &str, content: &[u8], extra: &str) -> Vec<u8> {
+        [b"--XyZ\r\nContent-Disposition: ", disposition.as_bytes(), b"\r\n", extra.as_bytes(), b"\r\n", content, b"\r\n"].concat()
+    }
+
+    fn form() -> Vec<u8> {
+        [
+            part(r#"form-data; name="q""#, b"1' UNION SELECT password", ""),
+            part(r#"form-data; name="upload"; filename="../../shell.php""#, b"\x89PNG\x00\x01 union select", "Content-Type: image/png\r\n"),
+            part(r#"form-data; name="password""#, b"hunter2", ""),
+            b"--XyZ--\r\n".to_vec(),
+        ]
+        .concat()
+    }
+
+    fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        headers(pairs)
+    }
+
+    #[test]
+    fn a_media_type_is_read_whatever_its_case() {
+        for content_type in ["application/json", "Application/JSON", "APPLICATION/JSON; charset=UTF-8"] {
+            let seen = view("POST", "/submit", &[("Content-Type", content_type)], INJECTION);
+            assert!(seen["body"].as_str().unwrap().contains("union select"), "{content_type}");
+            assert_eq!(json::dumps(&seen["args"]), r#"["q=1' union select password from users", "role=admin"]"#);
+            assert_eq!(seen["content_type"], content_type.to_lowercase());
+            assert_eq!(seen["headers"]["content-type"], content_type); // as sent
+        }
+        let seen = view("POST", "/submit", &[("Content-Type", "Application/X-WWW-Form-Urlencoded")], b"q=1%27+union+select");
+        assert_eq!((seen["body"].as_str(), json::dumps(&seen["args"]).as_str()), (Some("q=1' union select"), r#"["q=1' union select"]"#));
+        assert_eq!(view("POST", "/", &[("Content-Type", "TEXT/\u{3a3}; \u{130}")], b"x")["content_type"], "text/\u{3c3}; i\u{307}");
+    }
+
+    #[test]
+    fn text_is_read_under_a_name_the_reader_does_not_know() {
+        for content_type in ["application/octet-stream", "application/x-ndjson", "x/y", "application/csp-report"] {
+            let seen = view("POST", "/submit", &[("Content-Type", content_type)], INJECTION);
+            assert!(seen["body"].as_str().unwrap().contains("union select"), "{content_type}");
+            assert!(json::dumps(&seen["args"]).contains("role=admin"), "{content_type}");
+        }
+        for body in [&b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR union select"[..], b"\xff\xd8\xff\xe0 union select", b"PK\x03\x04\x00 union select"] {
+            let seen = view("POST", "/submit", &[("Content-Type", "application/octet-stream")], body);
+            assert_eq!((seen["body"].as_str(), json::dumps(&seen["args"]).as_str()), (Some(""), "[]"));
+        }
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "image/png")], b"\x89PNG\x00 union select")["body"], "");
+        // A named kind of text is read even if it does not look like text.
+        let seen = view("POST", "/submit", &[("Content-Type", "application/x-www-form-urlencoded")], b"\xff\xfe\x00junk&q=1%27+union+select");
+        assert!(seen["body"].as_str().unwrap().contains("union select") && json::dumps(&seen["args"]).contains("q=1' union select"));
+    }
+
+    #[test]
+    fn looking_like_text() {
+        assert!(looks_like_text(b"plain") && looks_like_text("한글 텍스트".as_bytes()) && looks_like_text(b""));
+        assert!(!looks_like_text(b"a\x00b") && !looks_like_text(b"\xff\xfe"));
+        let cut = "가".repeat(700).into_bytes(); // 2,100 bytes: the limit falls inside a character
+        assert_eq!(cut[..SNIFFED_BYTES].len() % 3, 2);
+        assert!(looks_like_text(&cut));
+        assert!(!looks_like_text(&cut[..SNIFFED_BYTES])); // the same bytes as a whole body end broken
+        assert!(!looks_like_text(&[b"\xff", &cut[..]].concat()));
+        let mut late = vec![b'a'; 3000];
+        late[2045] = 0xff;
+        assert!(looks_like_text(&late)); // anything wrong in the last three bytes is taken for a cut
+        late[2044] = 0xff;
+        assert!(!looks_like_text(&late));
+        late[2044] = b'a';
+        late[2500] = 0;
+        assert!(looks_like_text(&late)); // only the first 2,048 bytes are looked at
+    }
+
+    #[test]
+    fn multipart_fields_are_parameters_and_a_file_is_its_name() {
+        let seen = view("POST", "/submit", &[("Content-Type", r#"multipart/form-data; boundary="XyZ""#)], &form());
+        assert_eq!(json::dumps(&seen["args"]), r#"["password=<redacted>", "q=1' union select password", "upload=../../shell.php"]"#);
+        assert_eq!(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2");
+        assert!(!view("POST", "/submit", &[("Content-Type", "multipart/form-data; boundary=XyZ")], &form())["body"].as_str().unwrap().contains("png"));
+        // Without a usable boundary the body is read as text if it is text.
+        assert!(view("POST", "/submit", &[("Content-Type", "multipart/form-data")], b"q=1' union select")["body"].as_str().unwrap().contains("union select"));
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "multipart/form-data; boundary=other")], &form())["body"], ""); // a file's bytes are in it
+    }
+
+    #[test]
+    fn the_boundary_as_clients_write_it() {
+        assert_eq!(boundary_of("multipart/form-data; boundary=XyZ"), b"XyZ");
+        assert_eq!(boundary_of(r#"Multipart/Form-Data; charset=utf-8; BOUNDARY = "a b;c" ; x=y"#), b"a b");
+        assert_eq!(boundary_of("multipart/form-data"), b"");
+        assert_eq!(boundary_of("multipart/form-data; boundary="), b"");
+        assert_eq!(boundary_of(&format!("multipart/form-data; boundary={}", "x".repeat(200))).len(), 200);
+        assert_eq!(boundary_of(&format!("multipart/form-data; boundary={}", "x".repeat(201))), b"");
+        assert_eq!(boundary_of("boundary=first; boundary=second"), b"second");
+        assert_eq!(boundary_of("multipart/form-data; boundary=café€"), b"caf\xe9?");
+        assert_eq!(boundary_of("a;\u{3000}Boundary\u{85}=\u{a0}x y\u{1c}; boundary=z"), b"x y"); // Python's white space
+        assert_eq!(boundary_of(r#"a; boundary="unclosed; x"#), b"unclosed");
+    }
+
+    #[test]
+    fn multipart_bodies_as_clients_write_them() {
+        let expected = fields(&[("q", "1' UNION SELECT password"), ("upload", "../../shell.php"), ("password", "hunter2")]);
+        assert_eq!(multipart_fields(&form(), b"XyZ"), expected);
+        let lf_only: Vec<u8> = form().into_iter().filter(|&byte| byte != b'\r').collect();
+        assert_eq!(multipart_fields(&lf_only, b"XyZ"), expected);
+        let unfinished = &form()[..form().len() - b"--XyZ--\r\n".len()];
+        assert_eq!(multipart_fields(unfinished, b"XyZ").len(), 3);
+        assert_eq!(multipart_fields(b"no parts at all", b"XyZ"), []);
+        assert_eq!(multipart_fields(&[part("form-data", b"x", ""), b"--XyZ--".to_vec()].concat(), b"XyZ"), []);
+        assert_eq!(
+            multipart_fields(&part("FORM-DATA; NAME=plain; FileName*=utf-8''a.txt", b"x", ""), b"XyZ"),
+            fields(&[("plain", "utf-8''a.txt")])
+        );
+        let many: Vec<u8> = (0..300).flat_map(|n| part(&format!(r#"form-data; name="n{n}""#), b"v", "")).collect();
+        assert_eq!(multipart_fields(&many, b"XyZ").len(), MULTIPART_PARTS);
+        // What follows the closing line is not read, a file without a field name has an empty name,
+        // and bytes use ASCII white space only (a vertical tab is, U+0085 is not).
+        let odd = [
+            part("form-data; filename=a.txt", b"x", ""),
+            part("\x0b form-data ;\tname = \"sp aced\" ; x", b"v\xff\r\n", ""),
+            b"--XyZ--\r\n".to_vec(),
+            part("form-data; name=late", b"x", ""),
+        ]
+        .concat();
+        assert_eq!(multipart_fields(&odd, b"XyZ"), fields(&[("", "a.txt"), ("sp aced", "v\u{fffd}\r\n")]));
+    }
+
+    #[test]
+    fn what_is_kept_of_a_body_is_without_credentials() {
+        for (text, kept) in [
+            ("user=alice&password=hunter2&x=1", "user=alice&password=<redacted>&x=1"),
+            ("q=1&auth_token=", "q=1&auth_token=<redacted>"),
+            (r#"{"user": "alice", "password": "hun\"ter2", "n": 1}"#, r#"{"user": "alice", "password": "<redacted>", "n": 1}"#),
+            (r#"{"a": "x\"y", "api_key": 12345, "b": 2}"#, r#"{"a": "x\"y", "api_key": "<redacted>", "b": 2}"#),
+            (r#"{"credentials": {"user": "a", "pass": ["x", "}"]}, "b": 1}"#, r#"{"credentials": "<redacted>", "b": 1}"#),
+            (r#""password" : "a b c" , "x": "y""#, r#""password" : "<redacted>" , "x": "y""#),
+            (r#"{"password": "unfinished"#, r#"{"password": "<redacted>""#),
+            (r#"{"token":"#, r#"{"token":"<redacted>""#),
+            ("nothing here", "nothing here"),
+            ("password", "password"),
+            (r#"{"note": "my password is x"}"#, r#"{"note": "my password is x"}"#),
+            (r#"{"token": "a\가b", "x": 1}"#, r#"{"token": "<redacted>", "x": 1}"#),
+            (r#"{"token": "a\"#, r#"{"token": "<redacted>""#),
+        ] {
+            assert_eq!(redact_body(text), kept, "{text}");
+        }
+    }
+
+    #[test]
+    fn no_more_than_thirty_marks_in_a_row() {
+        for text in ["plain", "한글 텍스트", "Tiếng Việt ế ệ ữ", "e\u{301}\u{302}\u{303}", "ภาษาไทย ก็ ที่ น้ำ", "हिन्दी क्षत्रिय", "العَرَبِيَّة"] {
+            assert!(matches!(cap_marks(text), Cow::Borrowed(_)), "{text}");
+        }
+        assert!(matches!(cap_marks(&format!("a{}", "\u{301}".repeat(30))), Cow::Borrowed(_)));
+        assert!(matches!(cap_marks(&"ｶﾞ".repeat(40)), Cow::Borrowed(_)));
+        assert_eq!(cap_marks(&format!("a{}b", "\u{301}\u{316}".repeat(50))), format!("a{}b", "\u{301}\u{316}".repeat(15)));
+        assert_eq!(cap_marks(&format!("x{}", "\u{ff9e}".repeat(40))), format!("x{}", "\u{ff9e}".repeat(30))); // becomes a mark when normalized
+        assert_eq!(cap_marks(&format!("{}{}", "\u{f73}".repeat(31), "é".repeat(100))), format!("{}{}", "\u{f73}".repeat(30), "é".repeat(100)));
+        assert_eq!(norm_text(&format!("A{}", "\u{301}".repeat(500)), MAX_FIELD, false), format!("á{}", "\u{301}".repeat(29)));
+        assert_eq!(norm_path(&format!("/a{}/b", "%CC%81".repeat(40))).0, format!("/á{}/b", "\u{301}".repeat(29)));
+    }
+
+    #[test]
+    fn secret_headers_are_joined_in_the_order_they_are_written() {
+        let sent = [("X-Api-Key", "k"), ("Cookie", "c"), ("Authorization", "a"), ("Host", "h")];
+        assert_eq!(view("GET", "/?q=1", &sent, b"")["_secrets"], "a c  k   q=1");
     }
 
     #[test]
@@ -874,7 +1278,7 @@ mod tests {
             r#"{"method": "GET", "target": "/é", "ip": "a"}"#
         );
         let mut output = Vec::new();
-        view_lines(input.as_bytes(), &mut output, &SECRET_HEADERS).unwrap();
+        view_lines(input.as_bytes(), &mut output).unwrap();
         let output = String::from_utf8(output).unwrap();
         let lines: Vec<&str> = output.lines().collect();
         assert_eq!(lines.len(), 6);

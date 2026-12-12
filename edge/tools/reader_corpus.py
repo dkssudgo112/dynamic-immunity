@@ -18,7 +18,8 @@ import random
 import sys
 import unicodedata
 
-from reference import JSON_PIECES, NORMALIZE_PIECES, QUOTING, URL_PIECES, bracketed, json_document, pieces_text, pools, random_text
+from reference import (JSON_PIECES, MIXED_CASE_TYPES, NORMALIZE_PIECES, QUOTING, UNKNOWN_TYPES, URL_PIECES, bracketed, json_document, multipart,
+                       pieces_text, pools, random_text, sniffed)
 
 BROWSERS = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
@@ -53,6 +54,10 @@ HOSTILE = NORMALIZE_PIECES + QUOTING + (
     "%0d%0a", "%09", "%20", "%e3%80%80", "%c2%85", "%e2%80%a8", "%ef%bb%bf", "%f3%a0%80%81", "%ce%a3", "%c4%b0", "%e2%84%aa", "%ef%bc%85",
     "%ef%bc%8f", "%ef%bc%bc", "%5c", "%2e%2e", "%252e%252e", "%2f", "%252f", "%3f", "%23", "%3b", "%26%2337%3b", "%26amp%3b", "%26lt",
     "\u00e9" * 3, "\uac00" * 3, "\U0001f600", "<", ">", "'", '"', "`", "|", "$", "{{", "}}", "(", ")", "!", "~", "^", "*", ",",
+    # Runs of combining marks, at the thirty the reader keeps and beyond, as they are and as they are spelled.
+    "\u0301" * 29, "\u0301" * 30, "\u0301" * 31, "\u0301\u0316" * 20, "\u0301\u0316" * 2000, "%CC%81" * 31, "%CC%81%CC%96" * 40, "&#769;" * 31,
+    "&#x301;" * 40, "\uff9e" * 31, "\u0f73" * 31, "\u0f75\u0f81" * 16, "\uff9f" * 30, "\u0344" * 31, "\u3099" * 35, "\u05b0\u0591\u0301\u0316\u1dce" * 8,
+    "\u0301" * 15, "\u0316" * 16, "%25CC%2581" * 31,
 )
 TYPES = ("", "", "application/json", "application/json; charset=utf-8", "application/x-www-form-urlencoded", "text/plain", "text/xml",
          "application/xml", "application/graphql", "multipart/form-data; boundary=x", "image/png", "application/octet-stream",
@@ -146,6 +151,8 @@ def headers_for(rng, pool, content_type, realistic):
             rng.shuffle(out)
         return [pair for pair in out if pair[1] != "" or rng.random() < 0.5]
     out = rng.sample(out, rng.randint(0, len(out)))
+    if content_type is not None and rng.random() < 0.8 and not any(name.lower() == "content-type" for name, _ in out):
+        out.insert(rng.randint(0, len(out)), ["Content-Type", content_type])     # most requests with a body say what it is
     for _ in range(rng.choice((0, 0, 1, 2, 3, 6))):
         name = rng.choice(NAMES + ODD_NAMES) if rng.random() < 0.8 else hostile(rng, 3)
         roll = rng.random()
@@ -171,7 +178,7 @@ def headers_for(rng, pool, content_type, realistic):
 
 
 def body_for(rng, pool, content_type):
-    kind = content_type or ""
+    kind = (content_type or "").lower()
     roll = rng.random()
     if roll < 0.08:
         return b""
@@ -245,19 +252,31 @@ def one(rng, pool):
     if roll < 0.4:                                                       # attacks, respelled
         return {"method": rng.choice(("GET", "POST")), "target": spellings(rng.choice(ATTACKS), rng), "headers": headers_for(rng, pool, None, True),
                 "body": b"", "ip": "198.51.100.%d" % rng.randrange(1, 250)}
+    body = None
     roll = rng.random()
-    if roll < 0.3:
+    if roll < 0.22:
         content_type = rng.choice(("application/json", "application/json", "application/json; charset=utf-8", "text/json", "json", "application/vnd.api+json"))
-    elif roll < 0.5:
+    elif roll < 0.36:
         content_type = rng.choice(("application/x-www-form-urlencoded", "application/x-www-form-urlencoded; charset=UTF-8", "urlencoded"))
-    elif roll < 0.93:
+    elif roll < 0.5:
+        content_type, body, _ = multipart(rng, hostile)
+    elif roll < 0.62:                                                    # a type that says nothing about the body
+        content_type = rng.choice(UNKNOWN_TYPES)
+        body = sniffed(rng, hostile) if rng.random() < 0.7 else None
+    elif roll < 0.7:
+        content_type = rng.choice(MIXED_CASE_TYPES)
+    elif roll < 0.94:
         content_type = rng.choice(TYPES)
     else:
         content_type = hostile(rng, 3)
     target = hostile_target(rng, pool) if rng.random() < 0.8 else rng.choice((ordinary_target(rng), spellings(rng.choice(ATTACKS), rng)))
-    with_type = None if rng.random() < 0.15 else content_type
+    with_type = None if rng.random() < 0.12 else content_type
+    if body is None or rng.random() < 0.08:
+        # Most often the kind of body the type names; now and then another kind under that name.
+        other = rng.choice(("application/json", "application/json", "application/x-www-form-urlencoded", "text/plain", None))
+        body = body_for(rng, pool, with_type if rng.random() < 0.8 else other)
     return {"method": rng.choice(METHODS), "target": target, "headers": headers_for(rng, pool, with_type, False),
-            "body": body_for(rng, pool, with_type), "ip": rng.choice(ADDRESSES) if rng.random() < 0.3 else "203.0.113.%d" % rng.randrange(1, 250)}
+            "body": body, "ip": rng.choice(ADDRESSES) if rng.random() < 0.3 else "203.0.113.%d" % rng.randrange(1, 250)}
 
 
 _POOL = None

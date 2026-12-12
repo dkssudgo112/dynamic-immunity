@@ -298,14 +298,65 @@ fn reference_every_code_point_normalized() {
         same("norm_path decoded", &decoded, &fields[3][0])?;
         same("norm_path cleaned", &cleaned, &fields[3][1])?;
         same("path_template", &reader::path_template(&format!("/{c}/{c}{c}")), &fields[4])?;
-        let args = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "");
+        let args = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "", &[], false);
         if Value::from(args.clone()) != fields[5] {
             return Err(format!("request_args: Rust {args:?}"));
         }
         if reader::has_null(&c.to_string()) != fields[6].as_bool().expect("a bool") {
             return Err("has_null".to_string());
         }
-        Ok(())
+        // In the engine's list of marks or not: thirty-one in a row lose one, or none.
+        same("cap_marks", &reader::cap_marks(&format!("a{}", c.to_string().repeat(31))), &fields[7])
     });
     assert_eq!(seen, 0x110000 - 0x800, "every code point but the surrogates");
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_marks() {
+    compare("marks", 400_000, |fields| {
+        let input = string(&fields[0]);
+        same("cap_marks", &reader::cap_marks(input), &fields[1])?;
+        same("norm_text", &reader::norm_text(input, reader::MAX_FIELD, false), &fields[2])?;
+        let (decoded, cleaned) = reader::norm_path(input);
+        same("norm_path decoded", &decoded, &fields[3][0])?;
+        same("norm_path cleaned", &cleaned, &fields[3][1])
+    });
+}
+
+fn hex(data: &[u8]) -> String {
+    data.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn pairs(fields: Vec<(String, String)>) -> Value {
+    Value::Array(fields.into_iter().map(|(name, value)| Value::from(vec![name, value])).collect())
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_bodies() {
+    compare("bodies", 400_000, |fields| {
+        let named = reader::boundary_of(string(&fields[0]));
+        same("boundary_of", &hex(&named), &fields[1])?;
+        let body = unhex(string(&fields[2]));
+        let used = unhex(string(&fields[3]));
+        let ours = if used.is_empty() { Value::Null } else { pairs(reader::multipart_fields(&body, &used)) };
+        if ours != fields[4] {
+            return Err(format!("multipart_fields with the boundary of the body: Rust {ours}"));
+        }
+        let ours = if named.is_empty() { Value::Null } else { pairs(reader::multipart_fields(&body[..body.len().min(65536)], &named)) };
+        if ours != fields[5] {
+            return Err(format!("multipart_fields with the boundary of the content type: Rust {ours}"));
+        }
+        if reader::looks_like_text(&body) != fields[6].as_bool().expect("a bool") {
+            return Err(format!("looks_like_text: Rust {}", reader::looks_like_text(&body)));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_redact() {
+    compare("redact", 600_000, |fields| same("redact_body", &reader::redact_body(string(&fields[0])), &fields[1]));
 }

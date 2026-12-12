@@ -5,8 +5,9 @@ same view, for any request at all. This test puts twenty thousand requests to bo
 attacks in several spellings, and requests made of what two readers are most likely to read
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
 folds, combines or changes case in odd ways, every kind of white space, absolute and broken
-addresses, bodies of every content type, JSON that only Python accepts, headers sent twice). The two
-answers are compared as text, one line a request, and must be identical.
+addresses, bodies of every content type and of none the reader knows, multipart forms, runs of
+combining marks, JSON that only Python accepts, headers sent twice). The two answers are compared as
+text, one line a request, and must be identical.
 
 The corpus is ``edge/tools/reader_corpus.py`` with a fixed seed; ``edge/tools/fuzz_reader.py`` runs the
 same comparison over millions of requests.
@@ -73,9 +74,7 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
                 cls.expected.append(line)
             else:
                 cls.left_out += 1
-        # Python joins the secret headers in the order of a set, which differs from process to process.
-        cls.order = ",".join(events.SECRET_HEADERS)
-        cls.answers = view([corpus.rust_input(request) for request in cls.requests], "--secret-order", cls.order)
+        cls.answers = view([corpus.rust_input(request) for request in cls.requests])
 
     def test_one_answer_for_every_request(self):
         self.assertEqual(len(self.answers), len(self.requests))
@@ -109,15 +108,21 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(share(lambda request, seen: "json" in seen["content_type"] and len(seen["args"]) > len(seen["param_names"])), 0.02)
         self.assertGreater(share(lambda request, seen: len({name.lower() for name, _ in request["headers"]}) < len(request["headers"])), 0.1)
         self.assertGreater(share(lambda request, seen: len(request["body"]) > 65536), 0.005)
+        typed = lambda request: next((value for name, value in request["headers"] if name.lower() == "content-type"), "")
+        known = lambda kind: not kind or any(name in kind for name in events.TEXT_TYPES)
+        self.assertGreater(share(lambda request, seen: "multipart/form-data" in seen["content_type"] and "=" in seen["body"]), 0.03)
+        self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
+        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and seen["body"]), 0.03)              # read as text all the same
+        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and request["body"] and not seen["body"]), 0.02)
+        self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)
 
-    def test_the_secret_headers_are_joined_in_the_order_given(self):
+    def test_the_secret_headers_are_joined_in_the_order_they_are_written(self):
         sent = [["Cookie", "c"], ["X-Auth-Token", "t"], ["Authorization", "a"], ["Set-Cookie", "s"], ["X-Api-Key", "k"],
                 ["Proxy-Authorization", "p"]]
         line = json.dumps({"method": "GET", "target": "/?q=1", "headers": sent, "ip": "203.0.113.7"})
         written = json.loads(view([line])[0])["view"]["_secrets"]
-        self.assertEqual(written, "a c p k t s q=1")                  # as events.SECRET_HEADERS is written
-        ordered = json.loads(view([line], "--secret-order", self.order)[0])["view"]["_secrets"]
-        self.assertEqual(ordered, events.http_event("GET", "/?q=1", dict(map(tuple, sent)), b"", "203.0.113.7").view["_secrets"])
+        self.assertEqual(written, "a c p k t s q=1")
+        self.assertEqual(written, events.http_event("GET", "/?q=1", dict(map(tuple, sent)), b"", "203.0.113.7").view["_secrets"])
 
     def test_a_line_that_cannot_be_used_is_answered_with_an_error(self):
         answers = view(["", "[]", "{", '{"method": "GET", "target": "/"}', '{"method": "GET", "target": "/", "ip": "a", "headers": {}}',

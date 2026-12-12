@@ -34,7 +34,7 @@ usage:
       Read requests from standard input, one JSON object a line
       ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
       and say for each what the edge would do and how it reads the request.
-  immunity-edge view [--secret-order NAME,NAME,...]
+  immunity-edge view
       Read requests from standard input, one JSON object a line (as for explain, with \"body_b64\" for a body),
       and print for each the principals and the view the engine's http_event gives, as Python prints them.
 ";

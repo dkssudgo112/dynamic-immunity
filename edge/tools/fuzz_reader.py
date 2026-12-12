@@ -50,9 +50,8 @@ def compare(job):
                 examples.append("Python could not read %r\n  %s" % (request, line[:300]))
         expected.append(line)
         kept.append(request)
-    order = ",".join(events.SECRET_HEADERS)          # the order this process's set happens to have
     sent = "".join(reader_corpus.rust_input(request) + "\n" for request in kept).encode("ascii")
-    run = subprocess.run([binary, "view", "--secret-order", order], input=sent, capture_output=True)
+    run = subprocess.run([binary, "view"], input=sent, capture_output=True)
     answers = run.stdout.decode("utf-8", "replace").split("\n")
     if run.returncode != 0 or run.stderr or len(answers) != len(kept) + 1 or answers[-1] != "":
         return (len(kept), len(kept), unreadable, skipped,

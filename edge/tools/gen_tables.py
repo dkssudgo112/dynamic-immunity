@@ -11,6 +11,9 @@ Everything in the tables is asked of the running interpreter, which must be the 
 * ``unicodedata.combining``, the full compatibility decomposition, and the pairs NFC composes;
 * ``html.entities.html5`` and the two tables of ``html.unescape`` for numeric references.
 
+One table is not Unicode's but the engine's: ``normalize._MARKS``, the characters of which
+``cap_marks`` lets no more than ``MAX_MARKS`` stand in a row. It is read from the Python source.
+
     python3.14 edge/tools/gen_tables.py            # write the file
     python3.14 edge/tools/gen_tables.py --check    # exit 1 if the committed file is not what it would write
 
@@ -29,6 +32,7 @@ from pathlib import Path
 PYTHON = (3, 14)
 UNICODE = "16.0.0"
 TARGET = Path(__file__).resolve().parents[1] / "src" / "py" / "tables.rs"
+SOURCE = Path(__file__).resolve().parents[2] / "src"         # the Python engine, for its own list of marks
 
 LAST = 0x10FFFF
 SIGMA = 0x3A3
@@ -151,6 +155,22 @@ def collect():
                 assert unicodedata.normalize("NFKC", around) == around, hex(code)
     assert not any(flags[code] & NFKC_ACTIVE for code in range(128))
 
+    # The engine's list of combining marks, as it is written in normalize.py.
+    sys.path.insert(0, str(SOURCE))
+    from dynamic_immunity import normalize
+    marks = []
+    for first, last in sorted(tuple(int(end, 16) for end in (item.split("-") * 2)[:2]) for item in normalize._MARKS.split(",")):
+        assert first <= last, hex(first)
+        if marks and first <= marks[-1][1] + 1:
+            marks[-1] = (marks[-1][0], max(last, marks[-1][1]))        # ranges that touch are one range
+        else:
+            marks.append((first, last))
+    listed = {code for first, last in marks for code in range(first, last + 1)}
+    assert listed == {code for item in normalize._MARKS.split(",") for ends in [[int(end, 16) for end in item.split("-")]]
+                      for code in range(ends[0], ends[-1] + 1)}
+    # What the Rust `cap_marks` relies on to look at few characters: each of them is one NFKC is busy with.
+    assert all(flags[code] & NFKC_ACTIVE for code in listed) and not any(0xD800 <= code <= 0xDFFF for code in listed)
+
     entities = sorted(html.entities.html5.items(), key=lambda item: item[0].encode())
     # What the Rust lookup relies on: a name is letters and digits after a letter, with or without a ";".
     assert all(re.fullmatch(r"[A-Za-z][A-Za-z0-9]{1,30};?", name) for name, _ in entities)
@@ -162,6 +182,7 @@ def collect():
         "flags": flags, "combining": combining, "lower_one": lower_one, "lower_many": lower_many,
         "upper_one": upper_one, "upper_many": upper_many, "decompositions": decompositions, "compose": compose,
         "entities": entities, "bare": bare, "charrefs": charrefs, "codepoints": codepoints,
+        "marks": marks, "max_marks": normalize.MAX_MARKS,
     }
 
 
@@ -270,6 +291,11 @@ def render(data) -> str:
               "`html._invalid_charrefs`: numeric references that stand for another character."),
         array("INVALID_CODEPOINTS", "u32", (str(a) for a in data["codepoints"]),
               "`html._invalid_codepoints`: numeric references that stand for nothing."),
+        array("MARKS", "(u32, u32)", (f"({a},{b})" for a, b in data["marks"]),
+              "`normalize._MARKS` of the engine: (first, last) of each range of combining marks, sorted."),
+        "/// `normalize.MAX_MARKS`: how many of them may stand in a row.",
+        f"pub const MAX_MARKS: usize = {data['max_marks']};",
+        "",
     ]
     return "\n".join(parts)
 
