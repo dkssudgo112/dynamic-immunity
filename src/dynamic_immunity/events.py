@@ -71,6 +71,16 @@ _INDEX = re.compile(r"\[\d*\]$")
 _PATH_PARAMS = re.compile(r";[^/]*")
 
 
+def _whole(text: str) -> str:
+    """``text`` without lone surrogates. JSON can spell one (``"\\ud800"``) and Python reads it, but such
+    text cannot be written to the store, and an error there would let the request pass."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-8", "replace").decode("utf-8")
+    return text
+
+
 def request_args(raw_query: str, body_text: str, content_type: str) -> list[str]:
     """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
 
@@ -85,10 +95,11 @@ def request_args(raw_query: str, body_text: str, content_type: str) -> list[str]
     elif "json" in content_type and body_text[:1] == "{":
         try:
             data = json.loads(body_text[:16384])
-        except ValueError:
+        except (ValueError, RecursionError):    # before Python 3.14 deep nesting ends in RecursionError
             data = None
         if isinstance(data, dict):
-            pairs += [(k, v) for k, v in data.items() if isinstance(v, (str, int, float, bool))]
+            pairs += [(_whole(k), _whole(v) if isinstance(v, str) else v) for k, v in data.items()
+                      if isinstance(v, (str, int, float, bool))]
     out: set[str] = set()
     for name, value in pairs[:200]:
         key = _INDEX.sub("", norm_text(str(name), limit=128))
@@ -122,8 +133,14 @@ def split_target(target: str) -> tuple[str, str]:
     """
     target = target.split("#", 1)[0]
     if target.lower().startswith(("http://", "https://")):
-        parts = urlsplit(target)
-        return parts.path or "/", parts.query
+        try:
+            parts = urlsplit(target)
+        except ValueError:
+            # ``http://[`` is not an address ``urlsplit`` accepts. Read as a path it is still a request
+            # that can be judged; left to raise, it would be one the guard lets pass unjudged.
+            parts = None
+        if parts is not None:
+            return parts.path or "/", parts.query
     path, _, query = target.partition("?")
     return path or "/", query
 
@@ -138,7 +155,33 @@ def http_event(
     dry_run: bool = False,
     ts: float | None = None,
 ) -> Event:
-    """Build an event for an incoming HTTP request, before it reaches the application."""
+    """Build an event for an incoming HTTP request, before it reaches the application.
+
+    Never raises. The adapters forward a request when the guard fails, so that an outage of the guard
+    is not an outage of the service; a request that made the reader fail would be forwarded as well.
+    A request that cannot be read comes back as an event that says so, and the engine refuses it.
+    """
+    try:
+        return _http_event(method, target, headers, body, client_ip, dry_run=dry_run, ts=ts)
+    except Exception as exc:
+        view = {"method": str(method).upper()[:32], "path": "/", "path_clean": "/", "path_template": "/",
+                "query": "", "target": "/", "body": "", "headers": {}, "ua": "", "host": "", "content_type": "",
+                "param_names": [], "args": [], "route": "/", "length": 0, "has_null": False, "ip": str(client_ip),
+                "unreadable": type(exc).__name__, "_secrets": ""}
+        return Event("server", "http.request", [f"ip:{client_ip}", "fp:unreadable"], view,
+                     ts=ts or time.time(), dry_run=dry_run)
+
+
+def _http_event(
+    method: str,
+    target: str,
+    headers: Mapping[str, str],
+    body: bytes | str = b"",
+    client_ip: str = "0.0.0.0",
+    *,
+    dry_run: bool = False,
+    ts: float | None = None,
+) -> Event:
     lowered = {str(k).lower(): truncate(str(v), 2048) for k, v in headers.items()}
     raw_path, raw_query = split_target(target)
     path, path_clean = norm_path(raw_path)

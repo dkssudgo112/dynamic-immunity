@@ -357,7 +357,11 @@ def classify_tool_call(
         if _external(hosts, egress_allow) or not hosts:
             labels.update({"net_fetch", "untrusted_input"})
             url = str(tool_input.get("url", ""))
-            if len(urlsplit(url).query) > 200 or TOKEN_SHAPES.search(url):
+            try:
+                query = urlsplit(url).query
+            except ValueError:      # not an address ``urlsplit`` accepts, such as ``http://[``
+                query = url.partition("?")[2]
+            if len(query) > 200 or TOKEN_SHAPES.search(url):
                 labels.add("external_send")
     elif lowered == "websearch":
         labels.add("untrusted_input")

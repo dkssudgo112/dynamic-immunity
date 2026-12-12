@@ -655,6 +655,10 @@ class Engine:
             burst = server["burst"]
             # An edge in front of the engine passes most requests without asking, so the engine counts
             # too few. The edge counts all of them and says how many when it does ask.
+        if view.get("unreadable"):
+            reasons.append(Reason("reflex.unreadable", "A request the guard could not read", "deny", 30.0,
+                                  "reflex", ["CWE-20"]))
+
             told = view.get("_rate", 0)
             if max(self.behavior.hit(key, now, burst["seconds"]), told if isinstance(told, int) else 0) > \
                     burst["requests"]:
@@ -865,8 +869,14 @@ class Engine:
     @staticmethod
     def _payload(parts: tuple[str, str, list[str], dict[str, Any]]) -> str:
         surface, kind, principals, view = parts
-        return json.dumps({"surface": surface, "kind": kind, "principals": principals, "view": view},
-                          ensure_ascii=False)
+        record = {"surface": surface, "kind": kind, "principals": principals, "view": view}
+        text = json.dumps(record, ensure_ascii=False)
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            # A lone surrogate, from a tool input or a body. The store cannot take it as it is.
+            text = json.dumps(record)
+        return text
 
     # ── after the action ran ──────────────────────────────
     def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None) -> None:

@@ -692,11 +692,18 @@ def _fetches(script: Script) -> bool:
     return False
 
 
+def _url_path(url: str) -> str:
+    try:
+        return urlsplit(url).path
+    except ValueError:      # not an address ``urlsplit`` accepts, such as ``http://[``
+        return url.partition("?")[0]
+
+
 def download_targets(info: Info) -> list[str]:  # noqa: C901
     """File names a download command writes, as far as the command line says."""
     args = [a.text for a in info.args]
     low = [a.lower() for a in args]
-    remote = [posixpath.basename(urlsplit(a).path) or "index.html" for a in args if _URL.match(a)]
+    remote = [posixpath.basename(_url_path(a)) or "index.html" for a in args if _URL.match(a)]
     out: list[str] = []
     program = info.program
     if program == "curl":

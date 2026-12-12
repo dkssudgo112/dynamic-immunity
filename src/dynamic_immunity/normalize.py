@@ -27,11 +27,27 @@ def truncate(text: str, limit: int = MAX_FIELD) -> str:
     return text if len(text) <= limit else text[:limit]
 
 
+# ``html.unescape`` turns the digits of ``&#...;`` into a number first, and Python refuses to convert
+# more than 4,300 digits: one long reference in a request and the reader raised, which the adapters
+# take for a failure of the guard and let the request pass. A reference stands for the same character
+# with or without leading zeros, and any number of eight digits or more is beyond the last code
+# point, for which ``html.unescape`` gives U+FFFD. So both are settled before it sees them.
+_ZEROS = re.compile(r"&#0+(?=[0-9])")
+_BEYOND = re.compile(r"&#[1-9][0-9]{7,};?")
+
+
+def unescape(text: str) -> str:
+    """``html.unescape`` for text of any shape."""
+    if "&#" in text:
+        text = _BEYOND.sub("\ufffd", _ZEROS.sub("&#", text))
+    return html.unescape(text)
+
+
 def decode_layers(text: str, rounds: int = 3) -> str:
     """Undo percent-encoding and HTML entities until the text stops changing."""
     current = text
     for _ in range(rounds):
-        decoded = html.unescape(unquote(current))
+        decoded = unescape(unquote(current))
         if decoded == current:
             break
         current = decoded
