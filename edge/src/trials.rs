@@ -523,6 +523,41 @@ fn a_client_that_waits_too_long_is_not_judged() {
 }
 
 #[test]
+fn a_store_with_no_time_does_not_change_what_is_decided() {
+    let Some(home) = Home::prepare(json!({"server": {"max_wait_ms": 5}}), json!([])) else { return };
+    let engine = Engine::open(&home.dir(), Moved::new()).unwrap();
+    let known = engine.evaluate(&ordinary("k1".to_string(), "198.51.100.20", "000000000001", 1));
+    assert!(!known.shed);
+    let events = count(&home.db(), "SELECT COUNT(*) FROM events");
+
+    // Somebody is writing, and takes his time.
+    let writing = engine.hold_writer();
+    let started = Instant::now();
+    let refused = engine.evaluate(&attack("a1".to_string(), "198.51.100.21", "000000000001"));
+    let waited = started.elapsed();
+    assert!(waited >= Duration::from_millis(5) && waited < Duration::from_secs(2), "{waited:?}");
+    // The attack is refused all the same, by the rule that refuses it. It is not recorded.
+    assert_eq!((refused.action.as_str(), refused.shed, refused.incident.as_str()), ("deny", true, ""));
+    assert!(refused.reasons.iter().any(|reason| reason.rule == "innate.srv.sqli"), "{:?}", refused.reasons);
+    // A request nothing objects to is let through, from an address nobody has seen as well.
+    let passed = engine.evaluate(&ordinary("o1".to_string(), "198.51.100.22", "000000000001", 1));
+    assert_eq!((passed.action.as_str(), passed.shed), ("allow", true));
+    engine.feedback("o1", Some(200), None); // and what would be written about it afterwards is left out
+    drop(writing);
+
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events);
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM principals WHERE key IN ('ip:198.51.100.21', 'ip:198.51.100.22')"), 0);
+    let counters = engine.counters();
+    assert_eq!((counters.not_recorded, counters.not_judged, counters.failed), (2, 0, 0));
+    assert_eq!(home.kinds().iter().filter(|kind| *kind == "guard-overload").count(), 1);
+    // With time to write again, the same attack is recorded as any other.
+    let recorded = engine.evaluate(&attack("a2".to_string(), "198.51.100.21", "000000000001"));
+    assert_eq!((recorded.action.as_str(), recorded.shed), ("deny", false));
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events + 1);
+    assert!(engine.kept_wrongly().is_empty());
+}
+
+#[test]
 fn an_event_of_another_shape_is_judged_alone() {
     let Some(home) = Home::prepare(json!({}), json!([])) else { return };
     let engine = Engine::open(&home.dir(), Moved::new()).unwrap();

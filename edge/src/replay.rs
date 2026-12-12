@@ -127,6 +127,7 @@ fn answer(engine: &Engine, request: &Json) -> Result<Value, String> {
                 ("refused", counters.refused),
                 ("refused_from_memory", counters.refused_from_memory),
                 ("not_judged", counters.not_judged),
+                ("not_recorded", counters.not_recorded),
                 ("failed", counters.failed),
                 ("rules_not_portable", counters.rules_not_portable),
                 ("records_read", counters.records_read),

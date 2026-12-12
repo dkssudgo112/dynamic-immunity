@@ -196,6 +196,9 @@ impl Decision {
 /// Since the engine was opened. `refused` is the part of `judged` that was refused.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counters {
+    /// Requests that were answered by what was decided about them while the store had no time to
+    /// record it.
+    pub not_recorded: u64,
     pub judged: u64,
     pub refused: u64,
     pub refused_from_memory: u64,
@@ -533,6 +536,9 @@ pub struct Engine {
     generation: AtomicU64,
     seats: Vec<Mutex<Seat>>,
     writer: Mutex<Db>,
+    /// Whose turn it is to write. A decision takes it before the writer, and waits for it no longer
+    /// than a request may wait at all: see `Work::begin`.
+    turn: Stripes,
     gate: Gate,
     stripes: Stripes,
     records: Records,
@@ -568,12 +574,20 @@ pub struct Engine {
     refused: Count,
     refused_from_memory: Count,
     not_judged: AtomicU64,
+    not_recorded: AtomicU64,
     failed: AtomicU64,
     records_read: Count,
     records_kept: Count,
     /// The rules an alert was written for, and the version of the rules they belong to.
     not_portable: Mutex<(String, HashSet<String>)>,
     alerts: Mutex<()>,
+}
+
+/// What `Work::begin` answers when the store's writer is not free in time.
+const STORE_BUSY: &str = "the store is busy";
+
+fn store_busy(fault: &Fault) -> bool {
+    fault.0 == STORE_BUSY
 }
 
 fn float_of(bits: &AtomicU64) -> f64 {
@@ -781,6 +795,7 @@ impl Engine {
             generation: AtomicU64::new(0),
             seats,
             writer: Mutex::new(writer),
+            turn: Stripes::new(1),
             gate: Gate::new(threads.clamp(4, 64)),
             stripes: Stripes::new(16384),
             records: Records::new(1024),
@@ -804,6 +819,7 @@ impl Engine {
             refused: Count::new(),
             refused_from_memory: Count::new(),
             not_judged: AtomicU64::new(0),
+            not_recorded: AtomicU64::new(0),
             failed: AtomicU64::new(0),
             records_read: Count::new(),
             records_kept: Count::new(),
@@ -818,6 +834,12 @@ impl Engine {
     /// `replay`, which stand for a busy engine by holding it.
     pub fn hold_client(&self, key: &str) -> locks::Held<'_> {
         self.stripes.hold(key, None).expect("without a deadline the lock is had in the end")
+    }
+
+    /// The turn at the store's writer, as a decision holds it while it writes. For tests.
+    #[cfg(test)]
+    pub fn hold_writer(&self) -> locks::Held<'_> {
+        self.turn.hold("", None).expect("without a deadline the turn is had in the end")
     }
 
     /// The clients whose record as kept in memory is not the record in the store. With nothing in
@@ -867,6 +889,7 @@ impl Engine {
 
     pub fn counters(&self) -> Counters {
         Counters {
+            not_recorded: self.not_recorded.load(Ordering::Relaxed),
             judged: self.judged.total(),
             refused: self.refused.total(),
             refused_from_memory: self.refused_from_memory.total(),
@@ -1370,14 +1393,24 @@ impl Engine {
         for state in &mut states {
             self.decay(&published.config, state, now);
         }
-        let mut work = Work::new(self, published, reader, watch, now, alone, versions);
+        let mut work = Work::new(self, published, reader, watch, now, alone, versions, deadline);
         let decision = work.decide(event, &mut states)?;
+        if decision.shed {
+            drop(work);
+            self.unrecorded(published, now);
+            return Ok(decision);
+        }
         if self.uncounted.len() > 0 {
             let counted = self.counted.load(Ordering::Acquire);
             if now - f64::from_bits(counted) >= 60.0
                 && self.counted.compare_exchange(counted, now.to_bits(), Ordering::AcqRel, Ordering::Acquire).is_ok()
             {
-                work.write_counts()?;
+                match work.begin() {
+                    Ok(()) => work.write_counts()?,
+                    // The counts stay in memory until there is time to write them.
+                    Err(fault) if store_busy(&fault) => self.counted.store(counted, Ordering::Release),
+                    Err(fault) => return Err(fault),
+                }
             }
         }
         work.commit()?;
@@ -1495,6 +1528,18 @@ impl Engine {
     }
 
     /// The answer when the engine itself failed. See the head of this file.
+    /// A request was answered and nothing about it was written down, because the store was busy
+    /// for longer than a request may wait.
+    fn unrecorded(&self, published: &Published, now: f64) {
+        let count = self.not_recorded.fetch_add(1, Ordering::Relaxed) + 1;
+        if self.behavior.once("guard-overload-store", now, 60.0) {
+            self.alert(
+                "guard-overload",
+                vec![("waited_ms", Json::Float(published.config.max_wait * 1000.0)), ("not_recorded", Json::Int(count as i64)), ("action", Json::text("judged, not recorded"))],
+            );
+        }
+    }
+
     fn failure(&self, event: &Event, now: f64, what: &str) -> Decision {
         self.note_failure(now, what);
         let published = self.in_force();
@@ -1525,6 +1570,7 @@ impl Engine {
         let now = self.world.now();
         match catch_unwind(AssertUnwindSafe(|| self.feedback_at(event_id, status, ok, now))) {
             Ok(Ok(())) => {}
+            Ok(Err(fault)) if store_busy(&fault) => self.unrecorded(&self.in_force(), now),
             Ok(Err(fault)) => self.note_failure(now, &fault.0),
             Err(_) => self.note_failure(now, "panic"),
         }
@@ -1551,7 +1597,9 @@ impl Engine {
             }
         };
         let good = ok.unwrap_or(status.is_some_and(|status| status < 400));
-        let mut work = Work::new(self, published, reader, seat.watch.as_ref(), now, false, Vec::new());
+        let wait = config.max_wait;
+        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
+        let mut work = Work::new(self, published, reader, seat.watch.as_ref(), now, false, Vec::new(), deadline);
         if let Some(status) = status {
             // Most requests leave no event behind to write the outcome to.
             if waiting.stored {
@@ -1597,6 +1645,9 @@ struct Work<'e> {
     /// True when every other decision is locked out.
     alone: bool,
     writer: Option<MutexGuard<'e, Db>>,
+    /// The turn at the writer, held as long as the writer is; and until when to wait for it.
+    turn: Option<locks::Held<'e>>,
+    deadline: Option<Instant>,
     /// The locks of the fingerprints' records this decision rewrites, and their stripes.
     held: Vec<MutexGuard<'e, ()>>,
     stripes: Vec<usize>,
@@ -1622,7 +1673,8 @@ impl Drop for Work<'_> {
 }
 
 impl<'e> Work<'e> {
-    fn new(engine: &'e Engine, published: &'e Published, reader: &'e Db, watch: Option<&'e Watch>, now: f64, alone: bool, versions: Vec<u64>) -> Work<'e> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(engine: &'e Engine, published: &'e Published, reader: &'e Db, watch: Option<&'e Watch>, now: f64, alone: bool, versions: Vec<u64>, deadline: Option<Instant>) -> Work<'e> {
         Work {
             engine,
             published,
@@ -1630,6 +1682,8 @@ impl<'e> Work<'e> {
             now,
             alone,
             writer: None,
+            turn: None,
+            deadline,
             held: Vec::new(),
             stripes: Vec::new(),
             versions,
@@ -1644,8 +1698,13 @@ impl<'e> Work<'e> {
     /// Start the transaction of this decision if it has none yet.
     fn begin(&mut self) -> Outcome<()> {
         if self.writer.is_none() {
+            // Everything that is written goes through one connection, one decision at a time. A
+            // request that would wait for it longer than it may wait at all gives up, and its
+            // caller decides what stands without a record (`decide`).
+            let turn = self.engine.turn.hold("", self.deadline).ok_or_else(|| Fault(STORE_BUSY.to_string()))?;
             let writer = locked(&self.engine.writer);
             writer.begin()?;
+            self.turn = Some(turn);
             // From here on nobody else can commit. If somebody did since this engine last knew
             // where the store stood, what is kept in memory is void.
             self.before = self.watch.and_then(Watch::read);
@@ -1780,8 +1839,13 @@ impl<'e> Work<'e> {
                 // A dispute rewrites the rule, and a decision with a dispute rewrites every record.
                 let rest: Vec<usize> = (1..states.len()).collect();
                 self.hold_records(event, states, &rest)?;
-                self.begin()?;
-                for rule_id in doubted.clone() {
+                let writing = match self.begin() {
+                    Ok(()) => true,
+                    // No time to write the dispute down: the rule applies as it stands.
+                    Err(fault) if store_busy(&fault) => false,
+                    Err(fault) => return Err(fault),
+                };
+                for rule_id in doubted.clone().into_iter().filter(|_| writing) {
                     let key = states[0].key.clone();
                     if engine.dispute(published, self.db()?, &rule_id, &key, now)? && Engine::take_pass(config, &mut states[0], &rule_id, now)? {
                         reasons.retain(|reason| reason.rule != rule_id);
@@ -1838,8 +1902,19 @@ impl<'e> Work<'e> {
             enforced: !config.observe,
             shed: false,
         };
-        self.apply(event, states, &mut decision, stage_before)?;
-        Ok(decision)
+        match self.apply(event, states, &mut decision, stage_before) {
+            Ok(()) => Ok(decision),
+            Err(fault) if store_busy(&fault) => {
+                // The store had no time for this request. What was decided about it stands: a rule
+                // that refuses it refuses it. What would have been recorded is not, and the
+                // client's record stays as it was.
+                decision.shed = true;
+                decision.incident.clear();
+                decision.stage = STAGES[stage_before].to_string();
+                Ok(decision)
+            }
+            Err(fault) => Err(fault),
+        }
     }
 
     /// Stage across the principals of one event. Danger collected on a fingerprint is kept for the
@@ -2015,6 +2090,14 @@ impl<'e> Work<'e> {
                 continue;
             }
             let waiting = if engine.uncounted.len() > 0 { engine.uncounted.take(&state.key) } else { 0 };
+            if self.writer.is_none() {
+                if let Err(fault) = self.begin() {
+                    for _ in 0..waiting {
+                        engine.uncounted.add(&state.key);
+                    }
+                    return Err(fault);
+                }
+            }
             state.hits += waiting;
             self.begin()?;
             // With everything else locked out the record is written as Python writes it.

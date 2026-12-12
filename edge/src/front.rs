@@ -281,6 +281,7 @@ impl Front {
             "refused": counters.refused,
             "refused_from_memory": counters.refused_from_memory,
             "not_judged": counters.not_judged,
+            "not_recorded": counters.not_recorded,
             "failed": counters.failed,
             "rules": published.rules.len(),
             "rules_not_portable": published.rules.iter().filter(|rule| rule.not_portable.is_some()).count(),
