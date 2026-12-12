@@ -328,8 +328,14 @@ fn hex(data: &[u8]) -> String {
     data.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn pairs(fields: Vec<(String, String)>) -> Value {
-    Value::Array(fields.into_iter().map(|(name, value)| Value::from(vec![name, value])).collect())
+/// A form as `reference.py` prints it: the fields, what the form says, what its files contain.
+fn form(read: reader::Form) -> Value {
+    let fields: Vec<Value> = read.fields.into_iter().map(|(name, value)| Value::from(vec![name, value])).collect();
+    Value::Array(vec![Value::Array(fields), Value::from(read.said), Value::from(read.contained)])
+}
+
+fn hexes(pieces: &[&[u8]]) -> Value {
+    Value::Array(pieces.iter().map(|piece| Value::from(hex(piece))).collect())
 }
 
 #[test]
@@ -340,18 +346,50 @@ fn reference_bodies() {
         same("boundary_of", &hex(&named), &fields[1])?;
         let body = unhex(string(&fields[2]));
         let used = unhex(string(&fields[3]));
-        let ours = if used.is_empty() { Value::Null } else { pairs(reader::multipart_fields(&body, &used)) };
+        let ours = if used.is_empty() { Value::Null } else { hexes(&reader::multipart_parts(&body, &used)) };
         if ours != fields[4] {
-            return Err(format!("multipart_fields with the boundary of the body: Rust {ours}"));
+            return Err(format!("multipart_parts: Rust {ours}"));
         }
-        let ours = if named.is_empty() { Value::Null } else { pairs(reader::multipart_fields(&body[..body.len().min(65536)], &named)) };
+        let ours = if used.is_empty() { Value::Null } else { form(reader::multipart_form(&body, &used)) };
         if ours != fields[5] {
-            return Err(format!("multipart_fields with the boundary of the content type: Rust {ours}"));
+            return Err(format!("multipart_form with the boundary of the body: Rust {ours}"));
         }
-        if reader::looks_like_text(&body) != fields[6].as_bool().expect("a bool") {
+        let ours = if named.is_empty() { Value::Null } else { form(reader::multipart_form(&body[..body.len().min(65536)], &named)) };
+        if ours != fields[6] {
+            return Err(format!("multipart_form with the boundary of the content type: Rust {ours}"));
+        }
+        if reader::looks_like_text(&body) != fields[7].as_bool().expect("a bool") {
             return Err(format!("looks_like_text: Rust {}", reader::looks_like_text(&body)));
         }
         Ok(())
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_dispositions() {
+    compare("dispositions", 600_000, |fields| {
+        let head = unhex(string(&fields[0]));
+        let (name, filename) = reader::disposition(&head);
+        let shown = |value: reader::Parameter<'_>| value.map_or(Value::Null, |value| Value::from(hex(&value)));
+        if (shown(name.clone()), shown(filename.clone())) != (fields[1].clone(), fields[2].clone()) {
+            return Err(format!("_disposition: Rust {} and {}", shown(name), shown(filename)));
+        }
+        let ours = hexes(&reader::parameters(&head));
+        if ours != fields[3] {
+            return Err(format!("_parameters: Rust {ours}"));
+        }
+        same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[4])
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_targets() {
+    compare("targets", 300_000, |fields| {
+        let (path, query) = reader::split_target(string(&fields[0]));
+        same("split_target path", &path, &fields[1][0])?;
+        same("split_target query", &query, &fields[1][1])
     });
 }
 

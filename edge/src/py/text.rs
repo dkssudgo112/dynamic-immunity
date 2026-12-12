@@ -65,7 +65,7 @@ pub fn bytes_strip(data: &[u8]) -> &[u8] {
 }
 
 /// `data.find(separator)` of `bytes`, for a separator that is not empty.
-fn bytes_find(data: &[u8], separator: &[u8]) -> Option<usize> {
+pub fn bytes_find(data: &[u8], separator: &[u8]) -> Option<usize> {
     let first = *separator.first()?;
     let last = data.len().checked_sub(separator.len())?;
     let mut at = 0;
@@ -84,24 +84,6 @@ fn bytes_find(data: &[u8], separator: &[u8]) -> Option<usize> {
 pub fn bytes_partition<'a>(data: &'a [u8], separator: &[u8]) -> Option<(&'a [u8], &'a [u8])> {
     let at = bytes_find(data, separator)?;
     Some((&data[..at], &data[at + separator.len()..]))
-}
-
-/// `data.split(separator)` of `bytes`.
-pub fn bytes_split<'a>(data: &'a [u8], separator: &'a [u8]) -> impl Iterator<Item = &'a [u8]> {
-    let mut rest = Some(data);
-    std::iter::from_fn(move || {
-        let data = rest?;
-        match bytes_partition(data, separator) {
-            Some((before, after)) => {
-                rest = Some(after);
-                Some(before)
-            }
-            None => {
-                rest = None;
-                Some(data)
-            }
-        }
-    })
 }
 
 /// `text.encode("latin-1", "replace")`: a `?` for what Latin-1 does not have.
@@ -269,19 +251,15 @@ mod tests {
     }
 
     #[test]
-    fn bytes_are_stripped_and_split_as_python_does() {
+    fn bytes_are_stripped_and_searched_as_python_does() {
         assert_eq!(bytes_strip(b" \t\n\x0b\x0c\r a b \r\n"), b"a b");
         assert_eq!(bytes_strip(b"\x1c a\x85\xa0"), b"\x1c a\x85\xa0"); // white space for bytes is the ASCII kind
         assert_eq!(bytes_strip(b" \t "), b"");
         assert_eq!(bytes_strip(b""), b"");
         assert_eq!(strip("\u{85}\x1c a b \u{3000}\n"), "a b");
-        let pieces = |data: &'static [u8], separator: &'static [u8]| bytes_split(data, separator).collect::<Vec<_>>();
-        assert_eq!(pieces(b"a--b----c", b"--"), [&b"a"[..], b"b", b"", b"c"]);
-        assert_eq!(pieces(b"--a--", b"--"), [&b""[..], b"a", b""]);
-        assert_eq!(pieces(b"abc", b"--"), [&b"abc"[..]]);
-        assert_eq!(pieces(b"", b"--"), [&b""[..]]);
-        assert_eq!(pieces(b"aaa", b"aa"), [&b""[..], b"a"]); // the next piece starts after the separator
-        assert_eq!(pieces(b"-", b"--x"), [&b"-"[..]]);
+        assert_eq!(bytes_find(b"a--b----c", b"--"), Some(1));
+        assert_eq!(bytes_find(b"aab", b"ab"), Some(1));
+        assert_eq!((bytes_find(b"-", b"--x"), bytes_find(b"", b"-"), bytes_find(b"abc", b"")), (None, None, None));
         assert_eq!(bytes_partition(b"k=v=w", b"="), Some((&b"k"[..], &b"v=w"[..])));
         assert_eq!(bytes_partition(b"kv", b"="), None);
         assert_eq!(bytes_partition(b"a\r\n\r\nb", b"\r\n\r\n"), Some((&b"a"[..], &b"b"[..])));

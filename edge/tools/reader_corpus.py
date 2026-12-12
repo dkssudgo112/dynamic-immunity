@@ -58,6 +58,8 @@ HOSTILE = NORMALIZE_PIECES + QUOTING + (
     "\u0301" * 29, "\u0301" * 30, "\u0301" * 31, "\u0301\u0316" * 20, "\u0301\u0316" * 2000, "%CC%81" * 31, "%CC%81%CC%96" * 40, "&#769;" * 31,
     "&#x301;" * 40, "\uff9e" * 31, "\u0f73" * 31, "\u0f75\u0f81" * 16, "\uff9f" * 30, "\u0344" * 31, "\u3099" * 35, "\u05b0\u0591\u0301\u0316\u1dce" * 8,
     "\u0301" * 15, "\u0316" * 16, "%25CC%2581" * 31,
+    # What a multipart form is taken apart at, where it does not belong.
+    "--XyZ", "--XyZ--", "\r\n--XyZ\r\n", "\n--XyZ--\n", "x--XyZ--", 'Content-Disposition: form-data; name="q"', "\r\n\r\n",
 )
 TYPES = ("", "", "application/json", "application/json; charset=utf-8", "application/x-www-form-urlencoded", "text/plain", "text/xml",
          "application/xml", "application/graphql", "multipart/form-data; boundary=x", "image/png", "application/octet-stream",
@@ -122,9 +124,14 @@ def hostile_target(rng, pool):
         return rng.choice(("/", "/", "/", "", "?", "/a?", "/?q=")) + hostile(rng, 14)
     if roll < 0.65:
         return rng.choice(("http://", "https://", "HTTP://", "hTTps://", "http://[", "http:/", "http:")) + pieces_text(rng, URL_PIECES + HOSTILE[:60], 10)
-    if roll < 0.72:
+    if roll < 0.7:
         return (rng.choice(("http://", "https://", "http://u@", "HTTP://u:p@")) + "[" + bracketed(rng) + "]"
                 + rng.choice(("", "/", ":80", "x", ":80/a/../b?c=%27&d#e", "/a?x=1")) + hostile(rng, 4))
+    if roll < 0.73:                                                     # a host longer than any host, or just not
+        length = rng.choice((254, 255, 256, 257, 300, 3000))
+        host = (rng.choice(("\u00e9", "a" * 99 + "\u00e9", "\u0301\u0316", "\uac00.", "a", "\uff0f" + "a" * 300, "caf\u00e9.test:80")) * length)[:length]
+        return (rng.choice(("http://", "https://", "HTTP://", "http://u@", "//", "http:/")) + host
+                + rng.choice(("", "/", "/a/../b?c=%27", "?q=%00", "#f", "/x?y=1#" + "\u00e9" * 300, "\\x")))
     if roll < 0.8:
         return "/" + random_text(rng, pool) + rng.choice(("", "?", "?a=", "/", "#")) + random_text(rng, pool)
     if roll < 0.86:

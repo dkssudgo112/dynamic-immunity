@@ -349,6 +349,10 @@ fn digest(value: &str) -> String {
     out
 }
 
+fn names_secret(name: &str) -> bool {
+    SECRET_PARAMS.iter().any(|secret| name.contains(secret))
+}
+
 /// `events._redact_query`: the query as its pairs put together again, the values of secret
 /// parameters replaced.
 fn redact_query(pairs: &[(String, String)]) -> String {
@@ -387,50 +391,180 @@ pub fn boundary_of(content_type: &str) -> Vec<u8> {
     Vec::new()
 }
 
-/// `events.multipart_fields`: the fields of a `multipart/form-data` body as (name, value). For a file
-/// the value is the name it was sent under; what it contains is not read.
+/// `events.multipart_parts`: a multipart body taken apart at its delimiter lines: what stands before
+/// the first one, then each part. Empty when the body has no delimiter line.
 ///
-/// The body is `bytes` in Python, so white space and letter case are the ASCII ones here.
-pub fn multipart_fields(body: &[u8], boundary: &[u8]) -> Vec<(String, String)> {
-    let mut separator = Vec::with_capacity(boundary.len() + 2);
-    separator.extend_from_slice(b"--");
-    separator.extend_from_slice(boundary);
-    let mut fields = Vec::new();
-    for piece in text::bytes_split(body, &separator).skip(1).take(MULTIPART_PARTS) {
-        if piece.starts_with(b"--") {
-            break; // the closing line
-        }
-        let Some((head, content)) = text::bytes_partition(piece, b"\r\n\r\n").or_else(|| text::bytes_partition(piece, b"\n\n")) else {
-            continue;
-        };
-        let (mut name, mut filename): (Option<&[u8]>, Option<&[u8]>) = (None, None);
-        for line in head.split(|&byte| byte == b'\n') {
-            let line = text::bytes_strip(line);
-            if line.len() < 20 || !line[..20].eq_ignore_ascii_case(b"content-disposition:") {
-                continue;
-            }
-            for parameter in line[20..].split(|&byte| byte == b';') {
-                let (key, value) = text::bytes_partition(parameter, b"=").unwrap_or((parameter, b""));
-                let key = text::bytes_strip(key);
-                let mut value = text::bytes_strip(value);
-                if value.first() == Some(&b'"') {
-                    value = value[1..].split(|&byte| byte == b'"').next().unwrap_or(b"");
-                }
-                if key.eq_ignore_ascii_case(b"name") {
-                    name = Some(value);
-                } else if key.eq_ignore_ascii_case(b"filename") || key.eq_ignore_ascii_case(b"filename*") {
-                    filename = Some(value);
-                }
-            }
-        }
-        if name.is_none() && filename.is_none() {
+/// A delimiter is a line of its own: at the start of the body or after a line feed, `--boundary`,
+/// perhaps `--`, perhaps spaces and tabs, then the end of the line or of the body. The same bytes in
+/// the middle of a line belong to a value. From the last part allowed on, the rest of the body is
+/// that part, whatever lines it has.
+pub fn multipart_parts<'a>(body: &'a [u8], boundary: &[u8]) -> Vec<&'a [u8]> {
+    let marker = [b"--", boundary].concat();
+    let mut parts = Vec::new();
+    let (mut start, mut search) = (0, 0);
+    while parts.len() < MULTIPART_PARTS {
+        let Some(found) = text::bytes_find(&body[search..], &marker) else { break };
+        let at = search + found;
+        search = at + marker.len();
+        if at > 0 && body[at - 1] != b'\n' {
             continue;
         }
-        let content = content.strip_suffix(b"\r\n").or_else(|| content.strip_suffix(b"\n")).unwrap_or(content);
-        let value = filename.unwrap_or(content);
-        fields.push((text::decode_utf8(name.unwrap_or(b"")).into_owned(), text::decode_utf8(value).into_owned()));
+        let mut end = search;
+        if body[end..].starts_with(b"--") {
+            end += 2;
+        }
+        while matches!(body.get(end), Some(b' ' | b'\t')) {
+            end += 1;
+        }
+        if body[end..].starts_with(b"\r\n") {
+            end += 2;
+        } else if body.get(end) == Some(&b'\n') {
+            end += 1;
+        } else if end < body.len() {
+            continue;
+        }
+        parts.push(&body[start..at]);
+        start = end;
+        search = end;
     }
-    fields
+    if !parts.is_empty() {
+        parts.push(&body[start..]);
+    }
+    parts
+}
+
+/// `events._parameters`: the text split at the semicolons that are not inside a quoted string. Inside
+/// one, a backslash takes the byte after it along.
+pub(crate) fn parameters(text: &[u8]) -> Vec<&[u8]> {
+    let mut parts = Vec::new();
+    let (mut start, mut at) = (0, 0);
+    let mut quoted = false;
+    while at < text.len() {
+        match text[at] {
+            b'\\' if quoted => at += 1,
+            b'"' => quoted = !quoted,
+            b';' if !quoted => {
+                parts.push(&text[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+/// `events._unquoted`: what the quoted string that begins `value` says: up to its closing quotation
+/// mark, a backslash standing for the byte after it.
+pub(crate) fn unquoted(value: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(value.len());
+    let mut at = 1;
+    while at < value.len() {
+        match value[at] {
+            b'\\' if at + 1 < value.len() => {
+                out.push(value[at + 1]);
+                at += 2;
+            }
+            b'"' => break,
+            byte => {
+                out.push(byte);
+                at += 1;
+            }
+        }
+    }
+    out
+}
+
+/// What a parameter of a Content-Disposition says, if it is there: the bytes as sent, or a quoted string read.
+pub(crate) type Parameter<'a> = Option<Cow<'a, [u8]>>;
+
+/// `events._disposition`: the `name` and the `filename` a part's Content-Disposition gives it.
+pub(crate) fn disposition(head: &[u8]) -> (Parameter<'_>, Parameter<'_>) {
+    let (mut name, mut filename) = (None, None);
+    for line in head.split(|&byte| byte == b'\n') {
+        let line = text::bytes_strip(line);
+        if line.len() < 20 || !line[..20].eq_ignore_ascii_case(b"content-disposition:") {
+            continue;
+        }
+        for parameter in parameters(&line[20..]) {
+            let (key, value) = text::bytes_partition(parameter, b"=").unwrap_or((parameter, b""));
+            let key = text::bytes_strip(key);
+            let value = text::bytes_strip(value);
+            let value = if value.first() == Some(&b'"') { Cow::Owned(unquoted(value)) } else { Cow::Borrowed(value) };
+            if key.eq_ignore_ascii_case(b"name") {
+                name = Some(value);
+            } else if key.eq_ignore_ascii_case(b"filename") || key.eq_ignore_ascii_case(b"filename*") {
+                filename = Some(value);
+            }
+        }
+    }
+    (name, filename)
+}
+
+/// What `events.multipart_form` reads in a `multipart/form-data` body.
+#[derive(Debug, Default, PartialEq)]
+pub struct Form {
+    /// The fields as (name, value); for a file the value is the name it was sent under.
+    pub fields: Vec<(String, String)>,
+    /// What the form says: the fields as `name=value&...`, then whatever in the body is no part a
+    /// form would have (text before the first delimiter, parts without a name).
+    pub said: String,
+    /// What its files contain.
+    pub contained: String,
+}
+
+/// `events.multipart_form`. Nothing of the body is left out of the two texts: what this reading
+/// takes for a file, or for no part at all, an application may take for a field.
+pub fn multipart_form(body: &[u8], boundary: &[u8]) -> Form {
+    let parts = multipart_parts(body, boundary);
+    let blank = |part: &[u8]| text::bytes_strip(part).is_empty();
+    let mut form = Form::default();
+    let mut loose: Vec<&[u8]> = parts.first().copied().filter(|part| !blank(part)).into_iter().collect();
+    let mut files: Vec<&[u8]> = Vec::new();
+    for &part in parts.iter().skip(1) {
+        let split = text::bytes_partition(part, b"\r\n\r\n").or_else(|| text::bytes_partition(part, b"\n\n"));
+        let (name, filename) = split.map_or((None, None), |(head, _)| disposition(head));
+        if name.is_none() && filename.is_none() {
+            if !blank(part) {
+                loose.push(part);
+            }
+            continue;
+        }
+        let content = split.map_or(&b""[..], |(_, content)| content);
+        let content = content.strip_suffix(b"\r\n").or_else(|| content.strip_suffix(b"\n")).unwrap_or(content);
+        let value = match &filename {
+            None => content,
+            Some(filename) => {
+                if !content.is_empty() {
+                    files.push(content);
+                }
+                filename.as_ref()
+            }
+        };
+        form.fields.push((text::decode_utf8(name.as_deref().unwrap_or(b"")).into_owned(), text::decode_utf8(value).into_owned()));
+    }
+    for (name, value) in &form.fields {
+        if !form.said.is_empty() {
+            form.said.push('&');
+        }
+        form.said.push_str(name);
+        form.said.push('=');
+        form.said.push_str(value);
+    }
+    for (at, piece) in loose.iter().enumerate() {
+        if at > 0 || !form.fields.is_empty() {
+            form.said.push('&');
+        }
+        form.said.push_str(&text::decode_utf8(piece));
+    }
+    for (at, piece) in files.iter().enumerate() {
+        if at > 0 {
+            form.contained.push('&');
+        }
+        form.contained.push_str(&text::decode_utf8(piece));
+    }
+    form
 }
 
 /// `events.looks_like_text`: whether the first bytes of a body are UTF-8 without a zero byte. A
@@ -522,7 +656,7 @@ pub fn route_of(path_clean: &str) -> String {
 /// splits it. An absolute `http://` target is split by `urlsplit`, and as a path where that refuses it.
 pub fn split_target(target: &str) -> (Cow<'_, str>, Cow<'_, str>) {
     let target = target.split('#').next().unwrap_or("");
-    let (path, query) = match absolute(target).then(|| urllib::urlsplit(target)).flatten() {
+    let (path, query) = match (absolute(target) && !overlong_authority(target)).then(|| urllib::urlsplit(target)).flatten() {
         Some((path, query)) => (Cow::Owned(path), Cow::Owned(query)),
         None => {
             let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -530,6 +664,17 @@ pub fn split_target(target: &str) -> (Cow<'_, str>, Cow<'_, str>) {
         }
     };
     (if path.is_empty() { Cow::Borrowed("/") } else { path }, query)
+}
+
+/// Whether the authority of an absolute target is one `split_target` does not hand to `urlsplit`:
+/// longer than 255 characters and not ASCII. `urlsplit` normalizes such a host, which is slow in
+/// Python when it is a long run of combining marks; no host is that long, and the target is read
+/// as a path. The authority is `re.split("[/?]", target[target.index("//") + 2:], maxsplit=1)[0]`.
+fn overlong_authority(target: &str) -> bool {
+    let Some(slashes) = target.find("//") else { return false };
+    let rest = &target[slashes + 2..];
+    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
+    !authority.is_ascii() && text::len(authority) > 255
 }
 
 /// `target.lower().startswith(("http://", "https://"))`. Eight code points decide it: lower-casing
@@ -610,28 +755,27 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let content_type = text::lower(header("content-type"));
     let inspected_bytes = &body[..body.len().min(INSPECTED_BYTES)];
     let body_text = text::decode_utf8(inspected_bytes);
-    let mut fields = Vec::new();
+    let mut form = Form::default();
     if !body.is_empty() && content_type.contains("multipart/form-data") {
         let boundary = boundary_of(header("content-type"));
         if !boundary.is_empty() {
-            fields = multipart_fields(inspected_bytes, &boundary);
+            form = multipart_form(inspected_bytes, &boundary);
         }
     }
+    let Form { fields, said, contained } = form;
+    let multipart = !said.is_empty() || !contained.is_empty();
     let named = content_type.is_empty() || TEXT_TYPES.iter().any(|kind| content_type.contains(kind));
     let joined: String;
-    let inspected: &str = if !fields.is_empty() {
-        // What the forms of a multipart body say, without what its files contain.
-        let mut text = String::new();
-        for (at, (name, value)) in fields.iter().enumerate() {
-            if at > 0 {
-                text.push('&');
-            }
-            text.push_str(name);
-            text.push('=');
-            text.push_str(value);
+    let inspected: &str = if multipart {
+        // What the form says, then what its files contain.
+        if said.is_empty() {
+            &contained
+        } else if contained.is_empty() {
+            &said
+        } else {
+            joined = [said.as_str(), "&", contained.as_str()].concat();
+            &joined
         }
-        joined = text;
-        &joined
     } else if !body_text.is_empty() && (named || looks_like_text(body)) {
         // Text under a name the reader does not know is read too.
         &body_text
@@ -682,7 +826,8 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
     let args = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
-    let null = has_null(target) || has_null(text::prefix(&body_text, 4096));
+    // A zero byte counts in what a request says, not in a file or in a body that is no text at all.
+    let null = has_null(target) || has_null(text::prefix(if multipart { &said } else { inspected }, 4096));
     // In the order `_http_event` writes them, which is the order Python prints them in.
     let mut view = Map::with_capacity(18);
     view.insert("method".to_string(), Value::String(text::upper(method).into_owned()));
@@ -730,106 +875,56 @@ fn unreadable(method: &str, client_ip: &str, kind: &str) -> Read {
     Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view) }
 }
 
-fn names_secret(name: &str) -> bool {
-    SECRET_PARAMS.iter().any(|secret| name.contains(secret))
-}
-
-/// `events.redact_body`: a body without the values of parameters whose names look like credentials,
-/// for what is kept of a request (`stored_view`). In `name=value&...` and in `"name": value` the
-/// value goes and the name stays.
+/// `events.redact_body`: a body up to the first value of a parameter whose name looks like a
+/// credential, for what is kept of a request (`stored_view`). Nothing is kept from where that value
+/// begins, in `name=value&...` or after `"name":`: by the time a body is kept it has been decoded,
+/// and a decoded value can contain the very characters that would mark its end.
 #[allow(dead_code)] // for the engine in this program, which keeps what it has judged
 pub fn redact_body(text: &str) -> String {
     if !names_secret(text) {
         return text.to_string();
     }
-    let mut out = String::with_capacity(text.len());
-    for (at, part) in text.split('&').enumerate() {
-        if at > 0 {
-            out.push('&');
+    let mut cut = None;
+    let mut offset = 0;
+    for part in text.split('&') {
+        if let Some((name, _)) = part.split_once('=').filter(|(name, _)| names_secret(name)) {
+            cut = Some(offset + name.len() + 1);
+            break;
         }
-        match part.split_once('=') {
-            Some((name, _)) if names_secret(name) => {
-                out.push_str(name);
-                out.push_str("=<redacted>");
-            }
-            _ => redact_json(part, &mut out),
+        offset += part.len() + 1;
+    }
+    if let Some(member) = json_secret(text) {
+        if cut.is_none_or(|cut| member < cut) {
+            cut = Some(member);
         }
     }
-    out
+    match cut {
+        Some(cut) => [&text[..cut], REDACTED].concat(),
+        None => text.to_string(),
+    }
 }
 
-/// `events._redact_json`: the value after every `"name":` whose name looks like a credential is
-/// replaced. Every stretch between two quotation marks is tried as a name, also the one between the
-/// end of one string and the start of the next.
-///
-/// Python counts in characters and this in bytes. Everything looked for is ASCII, so the two agree,
-/// but for one step: after a backslash in a string Python passes one character, of whatever length.
-fn redact_json(text: &str, out: &mut String) {
+/// `events._json_secret`: where the value begins after the first `"name":` whose name looks like a
+/// credential. Every stretch between two quotation marks is tried as a name, also the one between
+/// the end of one string and the start of the next.
+fn json_secret(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
-    let len = bytes.len();
     let quote = |from: usize| bytes.get(from..).and_then(|rest| rest.iter().position(|&byte| byte == b'"')).map(|found| from + found);
-    // Inside a string: past this character, and past the one a backslash escapes.
-    let step = |at: usize| match bytes[at] {
-        b'\\' => text[at + 1..].chars().next().map_or(len, |escaped| at + 1 + escaped.len_utf8()),
-        _ => at + 1,
-    };
-    let string_end = |mut at: usize| {
-        while at < len && bytes[at] != b'"' {
-            at = step(at);
+    let blanks = |mut at: usize| {
+        while bytes.get(at) == Some(&b' ') {
+            at += 1;
         }
         at
     };
-    let mut copied = 0;
-    let mut start = quote(0);
-    while let Some(open) = start {
-        let Some(close) = quote(open + 1) else { break };
-        let mut colon = close + 1;
-        while colon < len && bytes[colon] == b' ' {
-            colon += 1;
+    let mut open = quote(0)?;
+    loop {
+        let close = quote(open + 1)?;
+        let colon = blanks(close + 1);
+        if bytes.get(colon) == Some(&b':') && names_secret(&text[open + 1..close]) {
+            return Some(blanks(colon + 1));
         }
-        if colon >= len || bytes[colon] != b':' || !names_secret(&text[open + 1..close]) {
-            start = Some(close);
-            continue;
-        }
-        let mut value = colon + 1;
-        while value < len && bytes[value] == b' ' {
-            value += 1;
-        }
-        let mut stop = value;
-        match bytes.get(stop) {
-            Some(b'"') => stop = (string_end(stop + 1) + 1).min(len),
-            Some(b'{' | b'[') => {
-                // A value with values of its own goes whole: what is in it has names nobody listed.
-                let mut depth = 0;
-                while stop < len {
-                    match bytes[stop] {
-                        b'"' => stop = string_end(stop + 1),
-                        b'{' | b'[' => depth += 1,
-                        b'}' | b']' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                stop += 1;
-                                break;
-                            }
-                        }
-                        _ => {}
-                    }
-                    stop += 1;
-                }
-                stop = stop.min(len);
-            }
-            _ => {
-                while stop < len && !matches!(bytes[stop], b',' | b'}' | b' ') {
-                    stop += 1;
-                }
-            }
-        }
-        out.push_str(&text[copied..value]);
-        out.push_str("\"<redacted>\"");
-        copied = stop;
-        start = quote(stop);
+        open = close;
     }
-    out.push_str(&text[copied..]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1122,15 +1217,145 @@ mod tests {
         assert!(looks_like_text(&late)); // only the first 2,048 bytes are looked at
     }
 
+    const MULTIPART: &[(&str, &str)] = &[("Content-Type", "multipart/form-data; boundary=XyZ")];
+
     #[test]
     fn multipart_fields_are_parameters_and_a_file_is_its_name() {
         let seen = view("POST", "/submit", &[("Content-Type", r#"multipart/form-data; boundary="XyZ""#)], &form());
         assert_eq!(json::dumps(&seen["args"]), r#"["password=<redacted>", "q=1' union select password", "upload=../../shell.php"]"#);
-        assert_eq!(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2");
-        assert!(!view("POST", "/submit", &[("Content-Type", "multipart/form-data; boundary=XyZ")], &form())["body"].as_str().unwrap().contains("png"));
+        // What the form says comes first, what the file contains after it.
+        assert_eq!(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2&\u{fffd}png \u{1} union select");
+        let read = multipart_form(&form(), b"XyZ");
+        assert_eq!(read.said, "q=1' UNION SELECT password&upload=../../shell.php&password=hunter2");
+        assert_eq!(read.contained, "\u{fffd}PNG\0\u{1} union select");
         // Without a usable boundary the body is read as text if it is text.
         assert!(view("POST", "/submit", &[("Content-Type", "multipart/form-data")], b"q=1' union select")["body"].as_str().unwrap().contains("union select"));
         assert_eq!(view("POST", "/submit", &[("Content-Type", "multipart/form-data; boundary=other")], &form())["body"], ""); // a file's bytes are in it
+    }
+
+    #[test]
+    fn a_zero_byte_counts_in_what_a_request_says_and_not_in_a_file() {
+        assert_eq!(view("POST", "/submit", MULTIPART, &form())["has_null"], false);
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "image/png")], b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")["has_null"], false);
+        let field = [part(r#"form-data; name="file""#, b"report.pdf%00.php", ""), b"--XyZ--\r\n".to_vec()].concat();
+        assert_eq!(view("POST", "/submit", MULTIPART, &field)["has_null"], true);
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "application/json")], br#"{"name": "a%00b"}"#)["has_null"], true);
+        let loose = [b"a\x00b\r\n".to_vec(), part(r#"form-data; name="q""#, b"v", "")].concat(); // before the first delimiter
+        assert_eq!(view("POST", "/submit", MULTIPART, &loose)["has_null"], true);
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "application/octet-stream")], b"text\x00")["has_null"], false);
+        assert_eq!(view("POST", "/submit", &[("Content-Type", "text/plain")], b"text\x00")["has_null"], true);
+    }
+
+    #[test]
+    fn multipart_bodies_as_clients_write_them() {
+        let expected = fields(&[("q", "1' UNION SELECT password"), ("upload", "../../shell.php"), ("password", "hunter2")]);
+        assert_eq!(multipart_form(&form(), b"XyZ").fields, expected);
+        let lf_only: Vec<u8> = form().into_iter().filter(|&byte| byte != b'\r').collect();
+        assert_eq!(multipart_form(&lf_only, b"XyZ").fields, expected);
+        assert_eq!(multipart_form(&form()[..form().len() - b"--XyZ--\r\n".len()], b"XyZ").fields, expected); // no closing line
+        assert_eq!(multipart_form(&[b"preamble\r\n".to_vec(), form(), b"epilogue".to_vec()].concat(), b"XyZ").fields, expected);
+        assert_eq!(multipart_form(b"no parts at all", b"XyZ"), Form::default());
+        assert_eq!(multipart_form(&part("FORM-DATA; NAME=plain; FileName*=utf-8''a.txt", b"x", ""), b"XyZ").fields, fields(&[("plain", "utf-8''a.txt")]));
+        // A file without a field name has an empty name, and bytes use ASCII white space only.
+        let odd = [part("form-data; filename=a.txt", b"x", ""), part("\x0b form-data ;\tname = \"sp aced\" ; x", b"v\xff\r\n", "")].concat();
+        assert_eq!(multipart_form(&odd, b"XyZ").fields, fields(&[("", "a.txt"), ("sp aced", "v\u{fffd}\r\n")]));
+    }
+
+    #[test]
+    fn a_delimiter_is_a_line_of_its_own() {
+        let args = |body: &[u8]| json::dumps(&view("POST", "/submit", MULTIPART, body)["args"]);
+        // The same bytes inside a value are part of the value.
+        let hidden = [part(r#"form-data; name="a""#, b"x--XyZ--", ""), part(r#"form-data; name="q""#, b"1' union select", ""), b"--XyZ--\r\n".to_vec()].concat();
+        assert_eq!(args(&hidden), r#"["a=x--xyz--", "q=1' union select"]"#);
+        let crowded = [part(r#"form-data; name="a""#, &b"x--XyZ".repeat(200), ""), part(r#"form-data; name="q""#, b"1' union select", ""), b"--XyZ--\r\n".to_vec()].concat();
+        assert!(args(&crowded).contains("q=1' union select"));
+
+        let parts = |body: &'static [u8]| multipart_parts(body, b"B").into_iter().map(|part| String::from_utf8_lossy(part).into_owned()).collect::<Vec<_>>();
+        assert_eq!(parts(b"--B\r\na\r\n--B--\r\n"), ["", "a\r\n", ""]);
+        assert_eq!(parts(b"pre\n--B \t\nx\n--B--  \ny"), ["pre\n", "x\n", "y"]); // blanks after it, and what follows the closing line
+        assert_eq!(parts(b"--B"), ["", ""]); // the end of the body ends the line
+        assert_eq!(parts(b"--B--"), ["", ""]);
+        assert_eq!(parts(b"a--B\r\n"), Vec::<String>::new()); // not at the start of a line
+        assert_eq!(parts(b"--B x\r\n--Bx\r\n--B--x\r\n--B-\r\n--B\r"), Vec::<String>::new()); // nearly delimiters
+        assert_eq!(parts(b"--B x\n--B\nv"), ["--B x\n", "v"]);
+        assert_eq!(parts(b"\r--B\n"), Vec::<String>::new()); // a carriage return alone does not begin a line
+        assert_eq!(multipart_parts(&b"--B\n".repeat(300), b"B").len(), MULTIPART_PARTS + 1);
+        assert_eq!(multipart_parts(&b"--B\n".repeat(300), b"B").last().map(|rest| rest.len()), Some(4 * 100)); // the rest is the last part
+    }
+
+    #[test]
+    fn nothing_in_a_multipart_body_is_left_unread() {
+        let body_of = |body: &[u8]| view("POST", "/submit", MULTIPART, body)["body"].as_str().unwrap().to_string();
+        // More parts than are taken apart: the rest is read as text.
+        let many: Vec<u8> = (0..250).flat_map(|n| part(&format!(r#"form-data; name="n{n}""#), b"v", "")).collect();
+        let seen = view("POST", "/submit", MULTIPART, &[many, part(r#"form-data; name="q""#, b"1' union select", ""), b"--XyZ--\r\n".to_vec()].concat());
+        assert_eq!(seen["args"].as_array().map(Vec::len), Some(MULTIPART_PARTS));
+        assert!(seen["body"].as_str().unwrap().contains("union select"));
+        // A part without a name, text before the first line, a line that is nearly a delimiter.
+        assert!(body_of(&[part("form-data", b"1' union select", ""), b"--XyZ--\r\n".to_vec()].concat()).contains("union select"));
+        assert!(body_of(&[b"1' union select\r\n".to_vec(), part(r#"form-data; name="a""#, b"b", ""), b"--XyZ--\r\n".to_vec()].concat()).contains("union select"));
+        assert!(body_of(b"--XyZ junk\r\nContent-Disposition: form-data; name=\"q\"\r\n\r\n1' union select\r\n--XyZ--\r\n").contains("union select"));
+        assert_eq!(body_of(b"only a preamble\r\n--XyZ--\r\n"), "only a preamble");
+        assert_eq!(body_of(b"--XyZ\r\n\r\n--XyZ--\r\n \r\n"), "--xyz --xyz--"); // nothing but blank pieces: read as the text it is
+    }
+
+    #[test]
+    fn a_quoted_parameter_does_not_turn_a_field_into_a_file() {
+        let trick = [part(r#"form-data; name="q"; x="\"; filename="a""#, b"1' or 1=1--", ""), b"--XyZ--\r\n".to_vec()].concat();
+        assert_eq!(json::dumps(&view("POST", "/submit", MULTIPART, &trick)["args"]), r#"["q=1' or 1=1--"]"#);
+        let named = [part(r#"form-data; name="a;b\"c"; filename="x;y.php""#, b"<?php", ""), b"--XyZ--\r\n".to_vec()].concat();
+        assert_eq!(multipart_form(&named, b"XyZ").fields, fields(&[("a;b\"c", "x;y.php")]));
+        let texts = |parts: Vec<&[u8]>| parts.into_iter().map(|part| String::from_utf8_lossy(part).into_owned()).collect::<Vec<_>>();
+        assert_eq!(texts(parameters(br#" a; b="x;y"; c="\";"; d"#)), [" a", r#" b="x;y""#, r#" c="\";""#, " d"]);
+        assert_eq!(texts(parameters(br#"a="x;y"#)), [r#"a="x;y"#]); // a quotation mark that is never closed
+        assert_eq!(texts(parameters(br#"a="x\"#)), [r#"a="x\"#]);
+        assert_eq!(texts(parameters(b"")), [""]);
+        assert_eq!(texts(parameters(b";;")), ["", "", ""]);
+        assert_eq!(unquoted(br#""a\"b\\c" rest"#), br#"a"b\c"#);
+        assert_eq!(unquoted(br#""unclosed\"#), br#"unclosed\"#);
+        assert_eq!(unquoted(b"\""), b"");
+    }
+
+    #[test]
+    fn what_is_kept_of_a_body_ends_where_a_credential_begins() {
+        for (text, kept) in [
+            ("user=alice&password=hunter2&x=1", "user=alice&password=<redacted>"),
+            ("q=1&auth_token=", "q=1&auth_token=<redacted>"),
+            // A decoded value may hold the characters that would end it: nothing after its start is kept.
+            ("user=alice&password=correct&horse&battery", "user=alice&password=<redacted>"),
+            (r#"{"user": "alice", "password": "correct&horse\"battery", "n": 1}"#, r#"{"user": "alice", "password": <redacted>"#),
+            (r#"{"a": "x\"y", "api_key": 12345, "b": 2}"#, r#"{"a": "x\"y", "api_key": <redacted>"#),
+            (r#"{"credentials": {"user": "a", "pass": "x"}, "b": 1}"#, r#"{"credentials": <redacted>"#),
+            (r#""password" : "a b c" , "x": "y""#, r#""password" : <redacted>"#),
+            (r#"q=1&x={"token": 5}&y=2"#, r#"q=1&x={"token": <redacted>"#),
+            (r#"{"token":"#, r#"{"token":<redacted>"#),
+            ("nothing here", "nothing here"),
+            ("password", "password"),
+            (r#"{"note": "my password is x"}"#, r#"{"note": "my password is x"}"#),
+            ("가=1&비밀token=x&y", "가=1&비밀token=<redacted>"),
+            (r#"{"가": 1, "token"  :   "x"}&password=y"#, r#"{"가": 1, "token"  :   <redacted>"#), // whichever comes first
+            (r#"password=x&{"token": 1}"#, "password=<redacted>"),
+        ] {
+            assert_eq!(redact_body(text), kept, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_host_longer_than_any_host_is_read_as_a_path() {
+        let split = |target: &str| {
+            let (path, query) = split_target(target);
+            (path.into_owned(), query.into_owned())
+        };
+        let long = format!("http://a{}/x?y=1", "\u{301}\u{316}".repeat(15000));
+        assert_eq!(split(&long), (long[..long.len() - 4].to_string(), "y=1".to_string()));
+        assert_eq!(split("http://caf\u{e9}.test/x?y=1"), ("/x".to_string(), "y=1".to_string()));
+        assert_eq!(split("https://shop.test/a/b?c=d"), ("/a/b".to_string(), "c=d".to_string()));
+        let host = |length: usize| format!("http://{}\u{e9}/x", "a".repeat(length - 1));
+        assert_eq!(split(&host(255)).0, "/x"); // 255 characters are a host still
+        assert_eq!(split(&host(256)).0, host(256));
+        assert_eq!(split(&format!("http://{}/x", "a".repeat(300))).0, "/x"); // and ASCII of any length
+        assert_eq!(split(&format!("http://h/{}", "\u{e9}".repeat(300))).0, format!("/{}", "\u{e9}".repeat(300))); // the path does not count
+        assert_eq!(split(&format!("http://h?{}", "\u{e9}".repeat(300))), ("/".to_string(), "\u{e9}".repeat(300)));
     }
 
     #[test]
@@ -1145,55 +1370,6 @@ mod tests {
         assert_eq!(boundary_of("multipart/form-data; boundary=café€"), b"caf\xe9?");
         assert_eq!(boundary_of("a;\u{3000}Boundary\u{85}=\u{a0}x y\u{1c}; boundary=z"), b"x y"); // Python's white space
         assert_eq!(boundary_of(r#"a; boundary="unclosed; x"#), b"unclosed");
-    }
-
-    #[test]
-    fn multipart_bodies_as_clients_write_them() {
-        let expected = fields(&[("q", "1' UNION SELECT password"), ("upload", "../../shell.php"), ("password", "hunter2")]);
-        assert_eq!(multipart_fields(&form(), b"XyZ"), expected);
-        let lf_only: Vec<u8> = form().into_iter().filter(|&byte| byte != b'\r').collect();
-        assert_eq!(multipart_fields(&lf_only, b"XyZ"), expected);
-        let unfinished = &form()[..form().len() - b"--XyZ--\r\n".len()];
-        assert_eq!(multipart_fields(unfinished, b"XyZ").len(), 3);
-        assert_eq!(multipart_fields(b"no parts at all", b"XyZ"), []);
-        assert_eq!(multipart_fields(&[part("form-data", b"x", ""), b"--XyZ--".to_vec()].concat(), b"XyZ"), []);
-        assert_eq!(
-            multipart_fields(&part("FORM-DATA; NAME=plain; FileName*=utf-8''a.txt", b"x", ""), b"XyZ"),
-            fields(&[("plain", "utf-8''a.txt")])
-        );
-        let many: Vec<u8> = (0..300).flat_map(|n| part(&format!(r#"form-data; name="n{n}""#), b"v", "")).collect();
-        assert_eq!(multipart_fields(&many, b"XyZ").len(), MULTIPART_PARTS);
-        // What follows the closing line is not read, a file without a field name has an empty name,
-        // and bytes use ASCII white space only (a vertical tab is, U+0085 is not).
-        let odd = [
-            part("form-data; filename=a.txt", b"x", ""),
-            part("\x0b form-data ;\tname = \"sp aced\" ; x", b"v\xff\r\n", ""),
-            b"--XyZ--\r\n".to_vec(),
-            part("form-data; name=late", b"x", ""),
-        ]
-        .concat();
-        assert_eq!(multipart_fields(&odd, b"XyZ"), fields(&[("", "a.txt"), ("sp aced", "v\u{fffd}\r\n")]));
-    }
-
-    #[test]
-    fn what_is_kept_of_a_body_is_without_credentials() {
-        for (text, kept) in [
-            ("user=alice&password=hunter2&x=1", "user=alice&password=<redacted>&x=1"),
-            ("q=1&auth_token=", "q=1&auth_token=<redacted>"),
-            (r#"{"user": "alice", "password": "hun\"ter2", "n": 1}"#, r#"{"user": "alice", "password": "<redacted>", "n": 1}"#),
-            (r#"{"a": "x\"y", "api_key": 12345, "b": 2}"#, r#"{"a": "x\"y", "api_key": "<redacted>", "b": 2}"#),
-            (r#"{"credentials": {"user": "a", "pass": ["x", "}"]}, "b": 1}"#, r#"{"credentials": "<redacted>", "b": 1}"#),
-            (r#""password" : "a b c" , "x": "y""#, r#""password" : "<redacted>" , "x": "y""#),
-            (r#"{"password": "unfinished"#, r#"{"password": "<redacted>""#),
-            (r#"{"token":"#, r#"{"token":"<redacted>""#),
-            ("nothing here", "nothing here"),
-            ("password", "password"),
-            (r#"{"note": "my password is x"}"#, r#"{"note": "my password is x"}"#),
-            (r#"{"token": "a\가b", "x": 1}"#, r#"{"token": "<redacted>", "x": 1}"#),
-            (r#"{"token": "a\"#, r#"{"token": "<redacted>""#),
-        ] {
-            assert_eq!(redact_body(text), kept, "{text}");
-        }
     }
 
     #[test]
