@@ -5,11 +5,12 @@ same view, for any request at all. This test puts twenty thousand requests to bo
 attacks in several spellings, and requests made of what two readers are most likely to read
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
 folds, combines or changes case in odd ways, every kind of white space, absolute and broken
-addresses, bodies of every content type and of none the reader knows, bodies that are text for the
-most part and bodies that are not, the messages of binary protocols with their zero bytes, zero bytes
-that are written out, multipart forms whose parts can be read in more than one way or
-whose headers end in more than one way, runs of combining marks, JSON that only Python accepts,
-headers sent twice). The two answers are compared as text, one line a request, and must be identical.
+addresses, bodies of every content type and of none the reader knows, uploads and the messages of
+binary protocols with their zero bytes, bodies that are compressed or in two bytes a character, zero
+bytes that are written out, multipart forms whose boundary or whose parts can be read in more than
+one way, parts that name an encoding, files written as clients write them and not, runs of combining
+marks, JSON that only Python accepts, headers sent twice). The two answers are compared as text, one
+line a request, and must be identical.
 
 The corpus is ``edge/tools/reader_corpus.py`` with a fixed seed; ``edge/tools/fuzz_reader.py`` runs the
 same comparison over millions of requests.
@@ -112,26 +113,42 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(share(lambda request, seen: len({name.lower() for name, _ in request["headers"]}) < len(request["headers"])), 0.1)
         self.assertGreater(share(lambda request, seen: len(request["body"]) > 65536), 0.005)
         typed = lambda request: next((value for name, value in request["headers"] if name.lower() == "content-type"), "")
-        known = lambda kind: not kind or any(name in kind for name in ("json", "x-www-form-urlencoded", "xml", "text/", "graphql"))
-        self.assertGreater(share(lambda request, seen: "multipart/form-data" in seen["content_type"] and "=" in seen["body"]), 0.03)
+        text_name = lambda kind: any(name in kind for name in ("json", "x-www-form-urlencoded", "xml", "text/", "graphql"))
         self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
-        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and seen["body"]), 0.03)              # read as text all the same
-        # A zero byte counts in a body that is text and is called text, or called nothing. Under another
-        # name (the messages of binary protocols) only one that was written out counts.
-        zero = lambda request: b"\x00" in request["body"][:2048]
-        text = lambda request: events.looks_like_text(request["body"])
+        self.assertGreater(share(lambda request, seen: seen["content_type"] and not text_name(seen["content_type"]) and seen["body"]), 0.03)     # read as text all the same
+        # Forms. One whose boundary every reader takes alike is taken apart; a part that is written
+        # the plain way and is a file is left unread; any other part is read, and its header too.
+        boundary = lambda request, seen: events.boundary_of(seen["headers"].get("content-type", "")) if request["body"] else b""
+        parts = lambda request, seen: events.multipart_parts(request["body"][:65536], boundary(request, seen)) if boundary(request, seen) else []
+        plain = lambda request, seen: [events._plain(part) for part in parts(request, seen)[1:]]
+        unread = lambda request, seen: [part for part in plain(request, seen)
+                                        if part is not None and events._is_a_file(part[0]) and b"--" + boundary(request, seen) not in part[2]]
         form = lambda seen: "multipart/form-data" in seen["content_type"]
-        called = lambda seen: "form" if form(seen) else "text" if known(seen["content_type"]) else "other"
-        for name, is_text, null, least in (("text", True, True, 0.009), ("text", False, False, 0.009), ("other", True, False, 0.005),
-                                           ("other", True, True, 0.0014), ("other", False, False, 0.004)):
-            self.assertGreater(share(lambda request, seen: called(seen) == name and zero(request) and text(request) == is_text
-                                     and seen["has_null"] == null), least, (name, is_text, null))
-        strange = lambda request: sum(1 for c in request["body"][:2048].decode("utf-8", "replace") if c in "\ufffd\x0b\x0c" or c < "\t" or "\r" < c < " ")
-        self.assertGreater(share(lambda request, seen: 0 < strange(request) * 10 - len(request["body"][:2048].decode("utf-8", "replace")) <= 10), 0.007)
-        self.assertGreater(share(lambda request, seen: strange(request) and 0 <= len(request["body"][:2048].decode("utf-8", "replace")) - strange(request) * 10 < 10), 0.007)
+        self.assertGreater(share(lambda request, seen: parts(request, seen) and "=" in seen["body"]), 0.02)
+        self.assertGreater(share(lambda request, seen: form(seen) and request["body"] and not boundary(request, seen)), 0.01)
+        self.assertGreater(share(lambda request, seen: any(part is None for part in plain(request, seen))), 0.018)
+        self.assertGreater(share(lambda request, seen: unread(request, seen)), 0.008)
+        self.assertGreater(share(lambda request, seen: any(b"\x00" in part[2] for part in unread(request, seen)) and not seen["has_null"]), 0.005)
+        self.assertGreater(share(lambda request, seen: any(part is not None and events._is_a_file(part[0]) for part in plain(request, seen))
+                                 and len(unread(request, seen)) < sum(1 for part in plain(request, seen) if part is not None and events._is_a_file(part[0]))), 0.0005)
+        self.assertGreater(share(lambda request, seen: parts(request, seen) and b"content-transfer-encoding:" in request["body"].lower()), 0.004)
+        self.assertGreater(share(lambda request, seen: len(parts(request, seen)) > 200), 0.0003)
         # A file name that says nothing, and a header that ends in a line feed and an empty line.
-        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"filename[ \t]*(=[ \t]*)?(;[^\r\n]*)?\r?\n", request["body"])), 0.004)
-        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"Content-Disposition[^\n]*\n\n", request["body"])), 0.005)
+        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"filename[ \t]*(=[ \t]*)?(;[^\r\n]*)?\r?\n", request["body"])), 0.002)
+        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"Content-Disposition[^\n]*\n\n", request["body"])), 0.002)
+        # A zero byte counts in what a form says and in a body that is called text or a form and is
+        # sent as it is. Under another name, under none and in a body that is encoded, only one that
+        # was written out counts, the way JSON writes it included.
+        zero = lambda request: b"\x00" in request["body"][:2048]
+        packed = lambda seen: seen["headers"].get("content-encoding", "").strip(" \t").lower() not in ("", "identity")
+        loose = lambda request, seen: bool(request["body"]) and not boundary(request, seen)
+        self.assertGreater(share(lambda request, seen: loose(request, seen) and text_name(seen["content_type"]) and not packed(seen) and zero(request) and seen["has_null"]), 0.01)
+        self.assertGreater(share(lambda request, seen: loose(request, seen) and not text_name(seen["content_type"]) and zero(request) and not seen["has_null"]), 0.02)
+        self.assertGreater(share(lambda request, seen: loose(request, seen) and not text_name(seen["content_type"]) and seen["has_null"]), 0.025)
+        self.assertGreater(share(lambda request, seen: loose(request, seen) and text_name(seen["content_type"]) and packed(seen) and zero(request) and not seen["has_null"]), 0.0004)
+        self.assertGreater(share(lambda request, seen: text_name(seen["content_type"]) and zero(request) and not seen["has_null"]
+                                 and seen["content_type"].split(";")[0].strip(" \t").startswith(("application/grpc", "application/connect+"))), 0.001)
+        self.assertGreater(share(lambda request, seen: b"\\u0000" in request["body"][:4096] and seen["has_null"]), 0.003)
         self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)
 
     def test_the_secret_headers_are_joined_in_the_order_they_are_written(self):

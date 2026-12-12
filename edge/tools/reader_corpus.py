@@ -18,8 +18,8 @@ import random
 import sys
 import unicodedata
 
-from reference import (JSON_PIECES, MIXED_CASE_TYPES, NORMALIZE_PIECES, QUOTING, UNKNOWN_TYPES, URL_PIECES, bracketed, json_document, multipart,
-                       pieces_text, pools, random_text, sniffed)
+from reference import (CONTENT_ENCODINGS, JSON_PIECES, MIXED_CASE_TYPES, NORMALIZE_PIECES, QUOTING, UNKNOWN_TYPES, URL_PIECES, bracketed, json_document,
+                       multipart, pieces_text, pools, random_text, sniffed)
 
 BROWSERS = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
@@ -64,7 +64,8 @@ HOSTILE = NORMALIZE_PIECES + QUOTING + (
 TYPES = ("", "", "application/json", "application/json; charset=utf-8", "application/x-www-form-urlencoded", "text/plain", "text/xml",
          "application/xml", "application/graphql", "multipart/form-data; boundary=x", "image/png", "application/octet-stream",
          "Application/JSON", "application/x-www-form-urlencoded; json", "text/json", "urlencoded", "json", "application/vnd.api+json",
-         "text/plain\u00e9", " ", "application/x-www-form-URLENCODED")
+         "text/plain\u00e9", " ", "application/x-www-form-URLENCODED", "application/grpc+json", "application/connect+json", "application/json; charset=utf-16",
+         "text/xml; charset=UTF-16LE", "application/grpc-web+json")
 SECRET = ("Authorization", "Cookie", "Proxy-Authorization", "X-Api-Key", "X-Auth-Token", "Set-Cookie")
 NAMES = SECRET + ("Host", "User-Agent", "Accept", "Accept-Language", "Accept-Encoding", "Content-Type", "Referer", "X-Forwarded-For",
                   "Connection", "Origin", "X-Requested-With", "If-None-Match")
@@ -252,6 +253,11 @@ def one(rng, pool):
                                    "note": None, "tags": ["a"]}).encode()
             elif "urlencoded" in content_type:
                 body = ("user=%s&password=%s&next=%%2Fhome" % (rng.choice(WORDS), rng.choice(WORDS))).encode()
+            elif "multipart" in content_type:                         # a form with a field and an upload, as a browser writes it
+                body = (b'------x\r\nContent-Disposition: form-data; name="title"\r\n\r\n' + rng.choice(WORDS).encode() + b"\r\n"
+                        + b'------x\r\nContent-Disposition: form-data; name="photo"; filename="' + rng.choice(("a.png", "IMG 0042.jpg", "\uc0ac\uc9c4.png")).encode()
+                        + b'"\r\nContent-Type: image/png\r\n\r\n\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + bytes(rng.randrange(256) for _ in range(rng.randint(0, 80)))
+                        + b"\r\n------x--\r\n")
             else:
                 body = bytes(rng.randrange(256) for _ in range(rng.randint(0, 80)))
         return {"method": method, "target": ordinary_target(rng), "headers": headers_for(rng, pool, content_type, True), "body": body,
@@ -284,7 +290,16 @@ def one(rng, pool):
         body = body_for(rng, pool, with_type if rng.random() < 0.8 else other)
     if rng.random() < 0.12:                                              # under whatever type: text for the most part or not, with and without zero bytes
         body = sniffed(rng, hostile)
-    return {"method": rng.choice(METHODS), "target": target, "headers": headers_for(rng, pool, with_type, False),
+    if rng.random() < 0.02:                                              # JSON in the frame of a protocol: a flag and a length, which is zero bytes
+        with_type = rng.choice(("application/grpc+json", "application/grpc-web+json", "application/connect+json", "Application/Connect+JSON; charset=utf-8",
+                                " application/grpc+json", "application/json; x=application/grpc"))
+        message = json.dumps({"user": rng.choice(WORDS), "note": hostile(rng, 4)}).encode()
+        body = bytes([rng.choice((0, 0, 1, 2))]) + len(message).to_bytes(4, "big") + message
+    headers = headers_for(rng, pool, with_type, False)
+    if rng.random() < 0.12:                                              # a body that is not sent as it is, or says it is
+        headers.insert(rng.randint(0, len(headers)), [rng.choice(("Content-Encoding", "content-encoding", "CONTENT-ENCODING")),
+                                                     rng.choice([encoding for encoding in CONTENT_ENCODINGS if encoding is not None])])
+    return {"method": rng.choice(METHODS), "target": target, "headers": headers,
             "body": body, "ip": rng.choice(ADDRESSES) if rng.random() < 0.3 else "203.0.113.%d" % rng.randrange(1, 250)}
 
 

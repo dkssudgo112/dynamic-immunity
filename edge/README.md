@@ -161,7 +161,7 @@ python3.14 tools/gen_tables.py            # write src/py/tables.rs
 python3.14 tools/gen_tables.py --check    # exit 1 if the committed file is not what it would write
 ```
 
-Besides the view, `src/reader.rs` has `redact_body`, which the engine uses for what it keeps of a body (`events.redact_body`), and the pieces of the reader under the names they have in Python (`norm_text`, `cap_marks`, `multipart_form`, `looks_like_text`, ...).
+Besides the view, `src/reader.rs` has `redact_body`, which the engine uses for what it keeps of a body (`events.redact_body`), and the pieces of the reader under the names they have in Python (`norm_text`, `cap_marks`, `boundary_of`, `multipart_form`, ...).
 
 Three sets of checks compare the reader with the interpreter. The first two need `python3.14` on the path (or named in `IMMUNITY_PYTHON`):
 

@@ -358,8 +358,50 @@ fn reference_bodies() {
         if ours != fields[6] {
             return Err(format!("multipart_form with the boundary of the content type: Rust {ours}"));
         }
-        if reader::looks_like_text(&body) != fields[7].as_bool().expect("a bool") {
-            return Err(format!("looks_like_text: Rust {}", reader::looks_like_text(&body)));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_boundaries() {
+    compare("boundaries", 400_000, |fields| same("boundary_of", &hex(&reader::boundary_of(string(&fields[0]))), &fields[1]));
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_parts() {
+    compare("parts", 400_000, |fields| {
+        let part = unhex(string(&fields[0]));
+        let plain = reader::plain(&part);
+        let shown = |value: Option<&[u8]>| value.map_or(Value::Null, |value| Value::from(hex(value)));
+        let ours = plain.as_ref().map_or(Value::Null, |plain| {
+            Value::Array(vec![Value::from(hex(plain.name)), shown(plain.filename), shown(plain.extended), Value::from(hex(plain.head)), Value::from(hex(plain.content))])
+        });
+        if ours != fields[1] {
+            return Err(format!("_plain: Rust {ours}"));
+        }
+        let ours = plain.as_ref().map_or(Value::Null, |plain| Value::Bool(reader::is_a_file(plain.filename, plain.extended)));
+        if ours != fields[2] {
+            return Err(format!("_is_a_file: Rust {ours}"));
+        }
+        // The part between the lines the reference put around it, which end the way it says.
+        let eol = unhex(string(&fields[4]));
+        let ours = form(reader::multipart_form(&[b"--XyZ", &eol[..], &part[..], b"--XyZ--", &eol[..]].concat(), b"XyZ"));
+        if ours != fields[3] {
+            return Err(format!("multipart_form: Rust {ours}"));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_encodings() {
+    compare("encodings", 400_000, |fields| {
+        let ours = Value::Array(reader::decoded(&unhex(string(&fields[0])), &unhex(string(&fields[1]))).iter().map(|bytes| Value::from(hex(bytes))).collect());
+        if ours != fields[2] {
+            return Err(format!("_decoded: Rust {ours}"));
         }
         Ok(())
     });
@@ -369,14 +411,11 @@ fn reference_bodies() {
 #[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
 fn reference_nulls() {
     compare("nulls", 400_000, |fields| {
-        let headers: Vec<(String, String)> = fields[0].as_str().map(|kind| ("Content-Type".to_string(), kind.to_string())).into_iter().collect();
-        let body = unhex(string(&fields[1]));
-        let ours = reader::http_view("POST", "/x", &headers, &body, "203.0.113.7").view["has_null"].clone();
-        if ours != fields[2] {
+        let mut headers: Vec<(String, String)> = fields[0].as_str().map(|kind| ("Content-Type".to_string(), kind.to_string())).into_iter().collect();
+        headers.extend(fields[1].as_str().map(|encoding| ("Content-Encoding".to_string(), encoding.to_string())));
+        let ours = reader::http_view("POST", "/x", &headers, &unhex(string(&fields[2])), "203.0.113.7").view["has_null"].clone();
+        if ours != fields[3] {
             return Err(format!("has_null: Rust {ours}"));
-        }
-        if reader::looks_like_text(&body) != fields[3].as_bool().expect("a bool") {
-            return Err(format!("looks_like_text: Rust {}", reader::looks_like_text(&body)));
         }
         Ok(())
     });
@@ -387,19 +426,16 @@ fn reference_nulls() {
 fn reference_dispositions() {
     compare("dispositions", 300_000, |fields| {
         let head = unhex(string(&fields[0]));
-        let (name, filename, certain) = reader::disposition(&head);
-        let shown = |value: reader::Parameter<'_>| value.map_or(Value::Null, |value| Value::from(hex(&value)));
-        if (shown(name.clone()), shown(filename.clone()), Value::Bool(certain)) != (fields[1].clone(), fields[2].clone(), fields[3].clone()) {
-            return Err(format!("_disposition: Rust {}, {} and {certain}", shown(name), shown(filename)));
+        let (name, filenames) = reader::disposition(&head);
+        let ours = (name.map_or(Value::Null, |name| Value::from(hex(&name))), Value::Array(filenames.iter().map(|filename| Value::from(hex(filename))).collect()));
+        if ours != (fields[1].clone(), fields[2].clone()) {
+            return Err(format!("_disposition: Rust {} and {}", ours.0, ours.1));
         }
-        // The three ways of reading the line: every semicolon, those outside quoted strings, and with backslashes.
-        for (at, (quotes, escapes)) in [(false, false), (true, false), (true, true)].into_iter().enumerate() {
-            let ours = hexes(&reader::parameters(&head, quotes, escapes));
-            if ours != fields[4][at] {
-                return Err(format!("_parameters({quotes}, {escapes}): Rust {ours}"));
-            }
+        let ours = hexes(&reader::parameters(&head));
+        if ours != fields[3] {
+            return Err(format!("_parameters: Rust {ours}"));
         }
-        same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[5])
+        same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[4])
     });
 }
 

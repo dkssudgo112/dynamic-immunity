@@ -86,11 +86,6 @@ pub fn bytes_partition<'a>(data: &'a [u8], separator: &[u8]) -> Option<(&'a [u8]
     Some((&data[..at], &data[at + separator.len()..]))
 }
 
-/// `text.encode("latin-1", "replace")`: a `?` for what Latin-1 does not have.
-pub fn encode_latin1(text: &str) -> Vec<u8> {
-    text.chars().map(|c| u8::try_from(c as u32).unwrap_or(b'?')).collect()
-}
-
 /// `text[:limit]`: the first `limit` code points.
 pub fn prefix(text: &str, limit: usize) -> &str {
     if text.len() <= limit {
@@ -263,7 +258,6 @@ mod tests {
         assert_eq!(bytes_partition(b"k=v=w", b"="), Some((&b"k"[..], &b"v=w"[..])));
         assert_eq!(bytes_partition(b"kv", b"="), None);
         assert_eq!(bytes_partition(b"a\r\n\r\nb", b"\r\n\r\n"), Some((&b"a"[..], &b"b"[..])));
-        assert_eq!(encode_latin1("caf\u{e9}\u{20ac}\u{ff}\u{100}\u{1f600}"), b"caf\xe9?\xff??");
     }
 
     #[test]

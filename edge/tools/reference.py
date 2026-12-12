@@ -23,7 +23,12 @@ writes JSON lines to standard output, each an input and what Python makes of it.
                  path segment, as the index of a parameter name, and 31 times in a row (needs PYTHONPATH=src)
     marks        cap_marks, norm_text and norm_path on runs of combining marks: every character of the list
                  at the limit, the starters in it, runs of thousands, runs spelled with % and &# (PYTHONPATH=src)
-    bodies       random bodies: boundary_of, multipart_parts, multipart_form, looks_like_text (needs PYTHONPATH=src)
+    bodies       random bodies: boundary_of, multipart_parts, multipart_form (needs PYTHONPATH=src)
+    boundaries   content types in every spelling: boundary_of (needs PYTHONPATH=src)
+    parts        one part of a form, plain as clients write it or not: _plain, _is_a_file, and multipart_form
+                 of the form that has it as its only part (needs PYTHONPATH=src)
+    encodings    a header and a content in base64 or quoted-printable, whole or broken: _decoded (PYTHONPATH=src)
+    nulls        a content type, a Content-Encoding and a body: has_null of the request (needs PYTHONPATH=src)
     dispositions random header blocks of a part: _disposition, _parameters, _unquoted (needs PYTHONPATH=src)
     targets      absolute targets with authorities around 255 characters: split_target (needs PYTHONPATH=src)
     redact       random text: redact_body (needs PYTHONPATH=src)
@@ -32,6 +37,8 @@ The random ones take a count and a seed and are the same lines for the same two 
 """
 
 from __future__ import annotations
+
+import base64
 
 import hashlib
 import html
@@ -482,15 +489,58 @@ def normalize(count, seed):
 # Bodies: multipart forms, bodies of an unnamed kind, what is kept of a body, runs of marks
 # ----------------------------------------------------------------------------------------------
 
-BOUNDARIES = ("XyZ", "XyZ", "----WebKitFormBoundary7MA4YWxkTrZu0gW", "a b", "b\u00e9", "\u20ac", "caf\u00e9\u20ac", "x" * 200, "x" * 201, "-", "--", "0",
-              "a;b", "A=B", "\u0130", "\u00a0", "b\x0c", "\U0001f600", "abc", "'", "(", "\\")
+BOUNDARIES = ("XyZ", "XyZ", "XyZ", "----WebKitFormBoundary7MA4YWxkTrZu0gW", "---------------------------735323031399963166993862150", "0f2b9c6c-2c1d-4c7e-9d5a-7a4f8f6f1a11",
+              "a'b+c_d-e.f", "abc", "-", "--", "0", "x" * 200, "A", "B")
+# Boundaries that only a quoted string can say, and ones that nothing can say any more.
+QUOTED_BOUNDARIES = ("a b", "==============7330845974216740156==", "a(b),c/d:e=f?g", "A=B", "(", " x", "a  b")
+ODD_BOUNDARIES = ("x" * 201, "b\u00e9", "\u20ac", "caf\u00e9\u20ac", "a;b", "\u0130", "\u00a0", "b\x0c", "\U0001f600", "\\", "a ", "a\tb", 'a"b', "a\\\"b", "", "a\x00b", "a%b", "a*b", "a@b")
 MULTIPART_TYPES = ("multipart/form-data; boundary=%s", "multipart/form-data; boundary=%s", "multipart/form-data; boundary=%s",
-                   "Multipart/Form-Data; charset=utf-8; BOUNDARY = %s ; x=y", "multipart/form-data;boundary=%s", "MULTIPART/FORM-DATA; Boundary=%s",
-                   "multipart/form-data; x=1; boundary=%s; boundary=other", "multipart/mixed; boundary=%s", "multipart/form-data; \u3000boundary\u0085=\u00a0%s",
-                   "boundary=first; boundary=%s", "multipart/form-data; bound=%s", "multipart/form-data", "multipart/form-data; boundary=",
-                   "text/plain; multipart/form-data; boundary=%s", "application/x-www-form-urlencoded; multipart/form-data; boundary=%s",
-                   "application/json; multipart/form-data;boundary=%s", "multipart/form-data; boundary=%s; boundary", "multipart/form-data; =%s; boundary=%s",
-                   "multipart/form-data; BOUNDAR\u0130=%s", "multipart/form-data; boundary\x1c=%s", "multipart/form-data\x00; boundary=%s")
+                   "Multipart/Form-Data ; charset=utf-8; BOUNDARY=%s ; x=y", "multipart/form-data;boundary=%s", "MULTIPART/FORM-DATA; Boundary=%s",
+                   "\tmultipart/form-data\t;\tboundary=%s\t", " multipart/form-data ; x=1 ; boundary=%s", "multipart/form-data; boundary=%s; xboundary=y",
+                   "multipart/form-data; boundary=%s;", "multipart/form-data; boundary =%s", "multipart/form-data; charset=utf-8; boundary=%s",
+                   # a boundary that can be read in two ways, or in none
+                   "Multipart/Form-Data; charset=utf-8; BOUNDARY = %s ; x=y", "multipart/form-data; boundary= %s", "multipart/form-data; boundary = %s",
+                   "multipart/form-data; x=1; boundary=%s; boundary=other", "multipart/form-data; boundary=other; boundary=%s", "multipart/form-data; boundary=%s; BOUNDARY=%s",
+                   "multipart/form-data; boundary=%s; boundary*=utf-8''B", "multipart/form-data; boundary*=utf-8''%s", "multipart/form-data; boundary=%s; boundary",
+                   "multipart/form-data; boundaryx=1; boundary=%s", "multipart/form-data; boundary=%s; Boundary2=y", "multipart/form-data; boundary=%s A",
+                   "multipart/form-data; boundary=%s=y", "multipart/form-data; charset=\"x; boundary=B\"; boundary=%s", "multipart/form-data; =%s; boundary=%s",
+                   "multipart/mixed; boundary=%s", "multipart/form-data, x; boundary=%s", "multipart/form-data\u00a0; boundary=%s", "multipart/form-data; boundary=%s\u00a0",
+                   "multipart/form-data; \u3000boundary\u0085=\u00a0%s", "boundary=first; boundary=%s", "multipart/form-data; bound=%s", "multipart/form-data",
+                   "multipart/form-data; boundary=", "text/plain; multipart/form-data; boundary=%s", "application/x-www-form-urlencoded; x=multipart/form-data; boundary=%s",
+                   "application/json; multipart/form-data;boundary=%s", "application/xml; x=multipart/form-data; boundary=%s", "multipart/form-data; BOUNDAR\u0130=%s",
+                   "multipart/form-data; BOUND\u0130ARY=%s", "multipart/form-data; \u212aboundary=%s", "MULT\u0130PART/form-data; boundary=%s",
+                   "multipart/form-data; boundary\x1c=%s", "multipart/form-data\x00; boundary=%s", ";boundary=%s", "multipart/form-data;;boundary=%s;;")
+
+
+def boundary_spelling(rng):
+    """A boundary and the way a content type writes it: most often one that every reader takes
+    alike, now and then one that is quoted wrongly, too long, or of characters no boundary has."""
+    roll = rng.random()
+    if roll < 0.6:
+        boundary = rng.choice(BOUNDARIES)
+        return boundary, boundary if rng.random() < 0.6 else '"%s"' % boundary
+    if roll < 0.75:
+        boundary = rng.choice(QUOTED_BOUNDARIES)
+        return boundary, '"%s"' % boundary if rng.random() < 0.8 else boundary
+    boundary = rng.choice(BOUNDARIES + QUOTED_BOUNDARIES + ODD_BOUNDARIES)
+    return boundary, rng.choice(("%s", '"%s"', '"%s', '%s"', " %s ", '"%s "', '" %s"', '"%s" y', "'%s'", '"%s";x=1', "%s ; charset=utf-8", "%s\u3000", "%s\x1c", "%s\t", '""%s""')) % boundary
+
+
+def boundaries(count, seed):
+    """Content types and the boundary each names (``boundary_of``)."""
+    from dynamic_immunity import events
+    rng = random.Random(seed)
+    for at in range(count):
+        if at % 3 == 0:                 # made of the pieces of such a header
+            written = "".join(rng.choice(("multipart/form-data", "multipart/form-data", "Multipart/Form-Data", ";", ";", "; ", " ; ", "boundary", "boundary", "BOUNDARY", "=", "=", " = ",
+                                          '"', '"', "XyZ", "a b", "x", " ", "\t", "boundary=XyZ", '; boundary="a b"', "boundary*", "charset=utf-8", "\u0130", "\u00a0", "\\", "'", "(",
+                                          "x" * 100, "/", ",", "multipart/mixed", "text/plain", "=="))
+                              for _ in range(rng.randint(0, 9)))
+        else:
+            written = rng.choice(MULTIPART_TYPES).replace("%s", boundary_spelling(rng)[1])
+        emit(written, events.boundary_of(written).hex())
+
+
 DISPOSITIONS = ('form-data; name="{n}"', 'form-data; name="{n}"', 'form-data; name="{n}"', "form-data; name={n}", 'form-data; name="{n}"; filename="{f}"',
                 "form-data; name=\"{n}\"; filename*=utf-8''{f}", 'FORM-DATA; NAME={n}; FileName="{f}"', "form-data", 'form-data; filename="{f}"',
                 'form-data; name=""', 'form-data; name="{n}"; name="other"', 'form-data ; name = "{n}" ; x', ' form-data;name="{n}', "attachment; filename={f}",
@@ -511,6 +561,20 @@ DISPOSITIONS = ('form-data; name="{n}"', 'form-data; name="{n}"', 'form-data; na
                 'form-data; name="{n}"; filename; filename={f}', 'form-data; name="{n}"; filename=\x00', 'form-data; name="{n}"; filename=\x0b', "form-data; name=\"{n}\"; filename=''",
                 'form-data; name="{n}"; filename=;', 'form-data; name="{n}"; filename==', 'form-data; name="{n}"; FILENAME= ; filename={f}',
                 "form-data; name=\"{n}\"; filename*=utf-8''{f}; filename={f}", 'form-data; name="{n}"; file name="{f}"', 'form-data; name="{n}"; xfilename="{f}"',
+                # as clients write a file, in the spellings they use
+                'form-data; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"', "form-data; name={n}; filename={f}",
+                "form-data; name={n}; filename={f}; filename*=utf-8''{f}", 'Form-Data;name="{n}";FileName="{f}"', 'form-data; filename="{f}"; name="{n}"',
+                "form-data; name=\"{n}\"; filename=\"{f}\"; filename*=utf-8'en'{f}", 'form-data;\tname="{n}"\t;\tfilename="{f}"\t', 'form-data; name="f"; filename="a.png"',
+                "form-data; name=f; filename=a.png", 'form-data; name="f"; filename="photo 1.png"', "form-data; name=f; filename=a.png; filename*=utf-8''a.png",
+                # a file to one application, a field to another
+                'form-data; name="{n}"; filename=/x', 'form-data; name="{n}"; filename=(x)', 'form-data; name="{n}"; filename="x"; filename=""',
+                'form-data; name="{n}"; filename=x; filename=', "form-data; name=\"{n}\"; filename=\"x\"; filename*=utf-8''", 'form-data; name="{n}"; filename="a;b"',
+                'form-data; name="{n}"; filename="x"; size=3', 'attachment; name="{n}"; filename="{f}"', "form-data; name=\"{n}\"; filename=x; filename*=''{f}",
+                "form-data; name=\"{n}\"; filename=x; filename*=\"utf-8''x\"", "form-data; name=\"{n}\"; filename=x; filename*=a'b'c'd",
+                'form-data; name="{n}"; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}";',
+                'form-data; name="{n}"; filename="{f}" ', 'form-data;; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x', 'form-data; name="{n}"; filename=a.b;c',
+                'form-data; NAME="{n}"; FILENAME="{f}"; FILENAME*=UTF-8\'\'x', 'form-data; name="{n}"; filename="' + "a" * 2000 + '"',
+                'form-data; name="{n}"; filename="' + "a" * 2020 + '"', 'form-data; name=""; filename="{f}"', "form-data; name=a b; filename=x",
                 # lines longer than the 2,048 bytes that are read
                 'form-data; x="' + "a" * 2100 + '"; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x=' + "a" * 2100,
                 'form-data; name="{n}"; y=' + "a" * 1985 + '; filename="{f}"', 'form-data; name="{n}"; filename="' + "a" * 2100 + '"',
@@ -526,77 +590,183 @@ BINARY = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", b"\xff\xd8\xff\xe0\x00\x10JFIF
           b"\xff", b"\xfe\xff\x00a", b"\x1f\x8b\x08", b"\xc3", b"\xe2\x82", b"\xf0\x9f\x98")
 
 
+PLAIN_DISPOSITIONS = ('form-data; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"', "form-data; name={n}; filename={f}",
+                      "form-data; name={n}; filename={f}; filename*=utf-8''{f}", 'Form-Data;name="{n}";FileName="{f}"', 'form-data; filename="{f}"; name="{n}"',
+                      "form-data; name=\"{n}\"; filename=\"{f}\"; filename*=utf-8'en'{f}", 'form-data; name="f"; filename="a.png"', "form-data; name=f; filename=a.png",
+                      "form-data; name=f; filename=a.png; filename*=utf-8''a.png", "form-data; name=f; filename=a.png; filename*=utf-8''",
+                      'form-data; name="f"; filename=""', "form-data; name=f; filename*=utf-8''a.png")
+HEADER_LINES = (b"Content-Type: image/png", b"Content-Type: image/png", b"Content-Type: application/octet-stream", b"Content-Length: 3", b"X-A: \tb\xff", b"X-A:",
+                b"Content-Type: text/plain; charset=utf-8", b"X: y", b"X-Note: 1' union select", b"content-disposition: form-data; name=second",
+                b"Content-Disposition: attachment; filename=second.txt", b": ", b"\t", b"no colon here", b"X A: b", b"X-A: b\x7f", b"X-A: \tb\xff", b"X-A: b\x01", b" folded: line",
+                b"X-A: b\rX-B: c", b"X-A:", b"Content-Length: 3", b"X-\xc3\xa9: y", b"Content-Transfer-Encoding: binary")
+ENCODING_LINES = (b"Content-Transfer-Encoding: base64", b"Content-Transfer-Encoding: base64", b"Content-Transfer-Encoding: quoted-printable", b"Content-Transfer-Encoding: quoted-printable",
+                  b"content-transfer-encoding:BASE64", b"Content-Transfer-Encoding: Quoted-Printable ", b"CONTENT-TRANSFER-ENCODING:\tbase64\t", b"Content-Transfer-Encoding : base64",
+                  b"Content-Transfer-Encoding: base64; x", b"Content-Transfer-Encoding: 8bit", b"Content-Transfer-Encoding: 7bit", b"Content-Transfer-Encoding: binary",
+                  b"Content-Transfer-Encoding: base64\r\nContent-Transfer-Encoding: quoted-printable", b"Content-Transfer-Encoding: quoted-printable\nContent-Transfer-Encoding: base64",
+                  b"Content-Transfer-Encoding: base64\r\nContent-Transfer-Encoding: BASE64", b" Content-Transfer-Encoding: base64", b"Content-Transfer-Encoding:base64\x0b",
+                  b"Content-Transfer-Encoding: x-uuencode", b"Content-Transfer-Encoding:", b"X-Content-Transfer-Encoding: base64")
+ATTACKS_SENT = (b"1' union select password from users--", b"<script>alert(1)</script>", b"../../etc/passwd", b"x%00", b"report.pdf\x00.php", b"a=1&b=2")
+
+
+def encoded_content(rng):
+    """What a part that names base64 or quoted-printable may hold: a text in that encoding, whole or
+    broken, and what is no such encoding at all."""
+    text = rng.choice(ATTACKS_SENT + (b"", b"a", b"ab", b"abc", "\uac00\u00e9".encode(), bytes(range(256))))
+    roll = rng.random()
+    if roll < 0.45:
+        out = base64.b64encode(text)
+        change = rng.random()
+        if change < 0.2:
+            out = base64.encodebytes(text * 4)                                  # lines of 76 characters
+        elif change < 0.35:
+            out = out.rstrip(b"=")
+        elif change < 0.5:
+            at = rng.randrange(len(out) + 1)
+            out = out[:at] + rng.choice((b"\r\n", b" ", b"=", b"==", b"!", b"-", b"_", b"\x00", b"\xff", b"%", b"\n\n")) + out[at:]
+        elif change < 0.6:
+            out = out[:rng.randrange(len(out) + 1)]                             # cut anywhere: one, two or three digits left over
+        elif change < 0.7:
+            out = out.replace(b"+", b"-").replace(b"/", b"_")                   # the alphabet of URLs
+        return out
+    if roll < 0.9:
+        out = bytearray()
+        for byte in text:
+            form = rng.random()
+            if form < 0.3 or byte in b"=\r\n":
+                out += b"=%02X" % byte if rng.random() < 0.7 else b"=%02x" % byte
+            else:
+                out.append(byte)
+            if rng.random() < 0.08:
+                out += rng.choice((b"=\r\n", b"=\n", b"=\r", b"=", b"==", b"=4", b"=4g", b"=G0", b"=\r\n=\r\n", b"= \r\n", b"=\t"))
+        return bytes(out) + rng.choice((b"", b"", b"=", b"=\r\n", b"=4", b"=0"))
+    return rng.choice((b"=", b"==", b"=\n", b"A", b"AA", b"AAA", b"AAAA", b"AAAAA", b"====", b"=41", b"=4", b"\xff\xfe", b"!!!", b"YQ", b"YR==", b"YWK", b"/+/+ -_ \xff\x00 AA"))
+
+
+def part_of(rng, hostile, marker, eol, n):
+    """One part of a multipart body, from after its delimiter line on: a header in one of many
+    spellings (plain as clients write it, or not), the line that ends it, the content."""
+    end = eol if rng.random() < 0.9 else rng.choice((b"\r\n", b"\n", b"\r", b"\n\r", b""))
+    if rng.random() < 0.05:                                     # a part without a header block, or with nothing but one
+        return rng.choice((hostile(rng, 4).encode("utf-8", "replace") + end, b"a\x00b" + end, b"Content-Disposition: form-data; name=q" + end,
+                           end + hostile(rng, 3).encode("utf-8", "replace") + end, b" \t" + end, b""))
+    name = rng.choice(FIELD_NAMES) if rng.random() < 0.5 else "n%d" % n
+    file = rng.choice(FILE_NAMES) if rng.random() < 0.5 else rng.choice(("a.png", "photo 1.png", "report.pdf", "\uc0ac\uc9c4.jpg"))
+    roll = rng.random()
+    written = rng.choice(DISPOSITIONS) if roll < 0.5 else rng.choice(PLAIN_DISPOSITIONS) if roll < 0.75 else 'form-data; name="{n}"'
+    disposition = written.replace("{n}", name).replace("{f}", file).encode("utf-8")
+    if rng.random() < 0.04:
+        disposition = disposition.replace(b"n", b"\xff", 1)
+    head = (rng.choice(DISPOSITION_HEADS) if rng.random() < 0.2 else b"Content-Disposition: ") + disposition + end
+    encoded = rng.random() < 0.18                               # the part names an encoding
+    if encoded:
+        line = rng.choice(ENCODING_LINES) + end
+        head = head + line if rng.random() < 0.7 else line + head
+    if rng.random() < 0.3:
+        line = rng.choice(HEADER_LINES) + end
+        head = head + line if rng.random() < 0.7 else line + head
+    roll = rng.random()
+    if encoded and roll < 0.8:
+        content = encoded_content(rng)
+    elif roll < 0.4:
+        content = hostile(rng, 6).encode("utf-8", "replace")
+    elif roll < 0.55:
+        content = rng.choice(BINARY) + hostile(rng, 3).encode("utf-8", "replace")
+    elif roll < 0.62:
+        content = b""
+    elif roll < 0.68:                                           # the boundary at the start of a line inside a part: a delimiter, or nearly
+        content = b"line\r\n" + marker + rng.choice((b"x", b"--", b"\r\n", b"", b" \r\n", b"--x\r\n", b"\t\n")) + b"more"
+    elif roll < 0.74:                                           # the boundary in the middle of a line: part of the value
+        content = rng.choice((b"x" + marker + b"--", b"x" + marker, (b"x" + marker) * rng.choice((3, 200, 210)), b"x" + marker + b"--\r", b" " + marker + eol + b"y"))
+    elif roll < 0.84:                                           # what some application takes for a delimiter, and a field after it
+        hidden = b'Content-Disposition: form-data; name="q"\r\n\r\n' + rng.choice(ATTACKS_SENT) + b"\r\n"
+        content = rng.choice(BINARY) + rng.choice((b"\r" + marker + b"\r\n", b"\r\n" + marker + b"\x0b\r\n", b"\r\n" + marker + b"\x0c\r\n", b"\r\n" + marker + b"\r",
+                                                   b" " + marker + b"\r\n", b"\r\n" + marker + b";\r\n", b"\r\n" + marker[:-1] + b"\r\n", b"\r\n" + marker.lower() + b"\r\n",
+                                                   b"\r\n" + marker[1:] + b"\r\n", b"\n\r" + marker + b"\r\n")) + hidden
+    elif roll < 0.9:
+        content = rng.choice((b"v\r\n", b"v\n", b"v\r", b"\r\n", b"\n", b"\n\n", b"\r\n\r\n", b"v\r\n\r\n", b"a\x00b", b"report.pdf%00.php", b"\x00"))
+    elif roll < 0.96:
+        content = rng.choice(ATTACKS_SENT)
+    else:
+        content = rng.choice((b"a", "\uac00".encode(), b"%41", b"\x00")) * rng.choice((300, 4096, 30000, 66000))    # the reader stops inside it
+    blank = end if rng.random() < 0.85 else rng.choice((b"", b"\n", b"\r\n", b"\r", b" " + end, b"\n", b"\r\n", b"\n\n", b"\r\n\r\n", b"\r\r"))
+    if rng.random() < 0.06:                                     # empty lines in the value, of one kind and the other
+        content = rng.choice((b"attack\r\n\r\nx", b"attack\n\nx", b"\r\n\r\n", b"\n\n", b"\n\r\nx", b"a\r\n\nb")) + content
+    if rng.random() < 0.05:                                     # the part begins with an empty line, or with a line end
+        head = rng.choice((b"\r\n", b"\n", b"\n\n", b"\r\n\r\n", b"\r", b" \r\n")) + head
+    if rng.random() < 0.08:                                     # the lines of the header end in another way than the rest
+        head = head.replace(b"\r\n", b"\n") if b"\r\n" in head else head.replace(b"\n", b"\r\n")
+    return head + blank + content + (end if rng.random() < 0.9 else b"")
+
+
 def multipart(rng, hostile):
     """A content type and a multipart body, and the boundary the body uses (most often the one the type names)."""
-    boundary = rng.choice(BOUNDARIES)
-    roll = rng.random()
-    spelled = (boundary if roll < 0.45 else '"%s"' % boundary if roll < 0.8 else '"%s' % boundary if roll < 0.85 else " %s " % boundary if roll < 0.9
-               else boundary + rng.choice((";x=1", " ; charset=utf-8", "\u3000", "\x1c", '"', "\t")))
-    kind = rng.choice(MULTIPART_TYPES) if rng.random() < 0.5 else "multipart/form-data; boundary=%s"
+    boundary, spelled = boundary_spelling(rng)
+    kind = rng.choice(MULTIPART_TYPES) if rng.random() < 0.3 else "multipart/form-data; boundary=%s"
     content_type = kind.replace("%s", spelled)
-    used = boundary.encode("latin-1", "replace") if rng.random() < 0.9 else rng.choice((b"XyZ", b"other", boundary.encode("utf-8"), b""))
-    eol = rng.choice((b"\r\n", b"\r\n", b"\r\n", b"\n"))
+    used = boundary.encode("latin-1", "replace") if rng.random() < 0.92 else rng.choice((b"XyZ", b"other", boundary.encode("utf-8"), b""))
+    eol = rng.choice((b"\r\n", b"\r\n", b"\r\n", b"\r\n", b"\r\n", b"\n"))
     marker = b"--" + used
 
     def delimiter(end):
         """The line that starts a part: as it should be, or nearly."""
-        if rng.random() < 0.85:
+        if rng.random() < 0.9:
             return marker + end
         return marker + rng.choice((b" ", b"\t\t", b" \t ", b"--", b"-- \t", b" x", b"x", b"--x", b"-", b"\r", b"\x0b", b"--\r")) + end
 
     parts = []
     count = rng.choice((199, 200, 201, 260)) if rng.random() < 0.04 else rng.choice((0, 1, 2, 3, 3, 4, 5, 12))
-    plain = count > 100 and rng.random() < 0.7                  # two hundred ordinary fields, and the ones after them
+    many = count > 100 and rng.random() < 0.7                   # two hundred ordinary fields, and what comes with and after the last that is taken apart
     for n in range(count):
-        if plain:
+        if many and n < count - 2:
             parts.append(marker + eol + b'Content-Disposition: form-data; name="n%d"' % n + eol + eol + b"v%d" % n + eol)
-            continue
-        end = eol if rng.random() < 0.9 else rng.choice((b"\r\n", b"\n", b"\r", b"\n\r", b""))
-        if rng.random() < 0.06:                                 # a part without a header block, or with nothing but one
-            parts.append(delimiter(end) + rng.choice((hostile(rng, 4).encode("utf-8", "replace") + end, b"a\x00b" + end, b"Content-Disposition: form-data; name=q" + end,
-                                                      end + hostile(rng, 3).encode("utf-8", "replace") + end, b" \t" + end, b"")))
-            continue
-        name, file = rng.choice(FIELD_NAMES) if rng.random() < 0.8 else "n%d" % n, rng.choice(FILE_NAMES)
-        disposition = (rng.choice(DISPOSITIONS) if rng.random() < 0.6 else 'form-data; name="{n}"').replace("{n}", name).replace("{f}", file).encode("utf-8")
-        if rng.random() < 0.05:
-            disposition = disposition.replace(b"n", b"\xff", 1)
-        head = (rng.choice(DISPOSITION_HEADS) if rng.random() < 0.4 else b"Content-Disposition: ") + disposition + end
-        if rng.random() < 0.3:
-            head += rng.choice((b"Content-Type: image/png", b"Content-Transfer-Encoding: binary", b"X: y", b"content-disposition: form-data; name=second",
-                                b"Content-Disposition: attachment; filename=second.txt", b": ", b"\t")) + end
-        roll = rng.random()
-        if roll < 0.45:
-            content = hostile(rng, 6).encode("utf-8", "replace")
-        elif roll < 0.6:
-            content = rng.choice(BINARY) + hostile(rng, 3).encode("utf-8", "replace")
-        elif roll < 0.68:
-            content = b""
-        elif roll < 0.76:                                       # the boundary at the start of a line inside a part: a delimiter, or nearly
-            content = b"line\r\n" + marker + rng.choice((b"x", b"--", b"\r\n", b"", b" \r\n", b"--x\r\n", b"\t\n")) + b"more"
-        elif roll < 0.84:                                       # the boundary in the middle of a line: part of the value
-            content = rng.choice((b"x" + marker + b"--", b"x" + marker, (b"x" + marker) * rng.choice((3, 200, 210)), b"x" + marker + b"--\r", b" " + marker + eol + b"y"))
-        elif roll < 0.9:
-            content = rng.choice((b"v\r\n", b"v\n", b"v\r", b"\r\n", b"\n", b"\n\n", b"\r\n\r\n", b"v\r\n\r\n", b"a\x00b", b"report.pdf%00.php", b"\x00"))
-        elif roll < 0.96:
-            content = rng.choice((b"1' union select password from users--", b"<script>alert(1)</script>", b"../../etc/passwd", b"x%00"))
+        elif many and n == count - 2:
+            parts.append(marker + eol + b'Content-Disposition: form-data; name="f"; filename="a.png"' + eol + eol + rng.choice(BINARY) + eol)
+        elif many:
+            parts.append(marker + eol + b'Content-Disposition: form-data; name="q"' + eol + eol + rng.choice(ATTACKS_SENT) + eol)
         else:
-            content = rng.choice((b"a", "\uac00".encode(), b"%41", b"\x00")) * rng.choice((300, 4096, 30000, 66000))    # the reader stops inside it
-        blank = end if rng.random() < 0.8 else rng.choice((b"", b"\n", b"\r\n", b"\r", b" " + end, b"\n", b"\r\n", b"\n\n", b"\r\n\r\n", b"\r\r"))
-        if rng.random() < 0.08:                                 # empty lines in the value, of one kind and the other
-            content = rng.choice((b"attack\r\n\r\nx", b"attack\n\nx", b"\r\n\r\n", b"\n\n", b"\n\r\nx", b"a\r\n\nb")) + content
-        if rng.random() < 0.06:                                 # the part begins with an empty line, or with a line end
-            head = rng.choice((b"\r\n", b"\n", b"\n\n", b"\r\n\r\n", b"\r", b" \r\n")) + head
-        if rng.random() < 0.1:                                  # the lines of the header end in another way than the rest
-            head = head.replace(b"\r\n", b"\n") if b"\r\n" in head else head.replace(b"\n", b"\r\n")
-        parts.append(delimiter(end) + head + blank + content + (end if rng.random() < 0.9 else b""))
-    closing = rng.choice((marker + b"--" + eol, marker + b"--" + eol, b"", marker + b"--", marker, marker + b"-- \t" + eol + b"epilogue\x00",
+            end = eol if rng.random() < 0.92 else rng.choice((b"\r\n", b"\n", b"\r", b"\n\r", b""))
+            parts.append(delimiter(end) + part_of(rng, hostile, marker, eol, n))
+    closing = rng.choice((marker + b"--" + eol, marker + b"--" + eol, marker + b"--" + eol, b"", marker + b"--", marker, marker + b"-- \t" + eol + b"epilogue\x00",
                           marker + b"--" + eol + marker + eol + b'Content-Disposition: form-data; name="late"' + eol + eol + b"x%00" + eol,
                           marker + eol + b'Content-Disposition: form-data; name="q"' + eol + eol + b"1' union select" + eol + marker + b"--" + eol))
     if parts and rng.random() < 0.05:
         parts.insert(rng.randrange(len(parts)), marker + b"--" + eol)                             # a closing line in the middle
-    preamble = rng.choice((b"", b"", b"", b"", b"preamble" + eol, eol, b"--", b"x" + marker + eol, b"a\x00b" + eol, hostile(rng, 3).encode("utf-8", "replace") + eol,
+    preamble = rng.choice((b"", b"", b"", b"", b"", b"", b"preamble" + eol, eol, b"--", b"x" + marker + eol, b"a\x00b" + eol, hostile(rng, 3).encode("utf-8", "replace") + eol,
                            b" \t" + eol, marker[:-1] + eol))
     return content_type, preamble + b"".join(parts) + closing, used
+
+
+def parts(count, seed):
+    """One part of a multipart body: whether it is written the plain way (``_plain``), whether that
+    makes it a file (``_is_a_file``), and what the form says that has it as its only part."""
+    from dynamic_immunity import events
+    rng = random.Random(seed)
+    hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
+    form = lambda read: [[list(field) for field in read[0]], read[1]]
+    for at in range(count):
+        eol = rng.choice((b"\r\n", b"\r\n", b"\r\n", b"\n"))
+        part = part_of(rng, hostile, b"--XyZ", eol, at)
+        if len(part) > 6000 and at % 16:
+            part = part[:rng.choice((2000, 3000, 6000))]             # few long ones: each is printed in full
+        plain = events._plain(part)
+        said = None if plain is None else [plain[0][b"name"].hex(), *(plain[0][key].hex() if key in plain[0] else None for key in (b"filename", b"filename*")),
+                                           plain[1].hex(), plain[2].hex()]
+        emit(part.hex(), said, None if plain is None else events._is_a_file(plain[0]), form(events.multipart_form(b"--XyZ" + eol + part + b"--XyZ--" + eol, b"XyZ")),
+             eol.hex())
+
+
+def encodings(count, seed):
+    """A header and a content: what the content is when decoded the way the header says (``_decoded``)."""
+    from dynamic_immunity import events
+    rng = random.Random(seed)
+    pieces = (b"A", b"Z", b"a", b"z", b"0", b"9", b"+", b"/", b"=", b"=", b"==", b"-", b"_", b" ", b"\r\n", b"\n", b"\r", b"\t", b"\x00", b"\xff", b"\xc3\xa9", b"!", b"%",
+              b"=41", b"=4a", b"=4A", b"=4", b"=4g", b"=G0", b"=\r\n", b"=\n", b"=\r", b"= ", b"=00", b"=ff", b"=FF", b"=3D", b"=3d", b"MScg", b"YQ", b"YWJj", b"1=27 union",
+              b"=\r\n=\r\n", b"===", b"=0D=0A", b"=\x00")
+    for at in range(count):
+        lines = [rng.choice(ENCODING_LINES + HEADER_LINES[:6]) for _ in range(rng.randint(0, 4))]
+        head = rng.choice((b"\n", b"\r\n", b"\r\n", b"\r")).join(lines)
+        content = encoded_content(rng) if at % 2 else b"".join(rng.choice(pieces) for _ in range(rng.randint(0, 24)))
+        emit(head.hex(), content.hex(), [text.hex() for text in events._decoded(head, content)])
 
 
 UNKNOWN_TYPES = ("application/octet-stream", "application/octet-stream", "application/x-ndjson", "x/y", "application/csp-report", "image/png",
@@ -647,7 +817,15 @@ def message(rng):
 def sniffed(rng, hostile):
     """A body of the kind sent under a content type that says nothing: text, not text, or cut at the limit of what is looked at."""
     roll = rng.random()
-    if roll < 0.18:
+    if roll < 0.06:                     # text in two or four bytes a character, with and without the mark that says so
+        text = rng.choice(('<?xml version="1.0"?><a>b</a>', "id=1&file=a.php", '{"a": "b"}', "\uac00 text"))
+        return rng.choice((b"", b"", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00", b"\xef\xbb\xbf", b"\xff", b"\x00\x00\xfe")) + text.encode(
+            rng.choice(("utf-16-le", "utf-16-be", "utf-32-le", "utf-8", "utf-8"))) + rng.choice((b"", b"", b"%00", b"\x00"))
+    if roll < 0.12:                     # a zero byte the way JSON writes it, in what begins like JSON and in what does not
+        return (rng.choice((b"", b"", b" ", b"\t\r\n ", b"\x0b", b"\x00", b"x", b"\xef\xbb\xbf", b"\xc2\xa0")) + rng.choice((b"{", b"{", b"[", b"[{", b"(", b'"'))
+                + rng.choice((b'"file": "a.php\\u0000.jpg"', b'"a": "\\\\u0000"', b'"a": "\\U0000"', b'"a": "\\u000"', b'"a": "\\u00000"', b'"a": 1', b"\\u0000", b'"\\u0000'))
+                + rng.choice((b"}", b"]", b"", b"}]", b"\x00}")))
+    if roll < 0.24:
         return message(rng)
     if roll < 0.3:
         return hostile(rng, 10).encode("utf-8", "replace")
@@ -687,56 +865,65 @@ def bodies(count, seed):
     hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
     form = lambda read: [[list(field) for field in read[0]], read[1]]
     for at in range(count):
-        if at % 2 == 0:
+        if at % 4:
             content_type, body, used = multipart(rng, hostile)
         else:
-            content_type, body, used = rng.choice(UNKNOWN_TYPES + MIXED_CASE_TYPES + MULTIPART_TYPES).replace("%s", rng.choice(BOUNDARIES)), sniffed(rng, hostile), b"XyZ"
+            content_type, body, used = rng.choice(UNKNOWN_TYPES + MIXED_CASE_TYPES + MULTIPART_TYPES).replace("%s", boundary_spelling(rng)[1]), sniffed(rng, hostile), b"XyZ"
         if len(body) > 6000 and at % 16:
             body = body[:rng.choice((2000, 2048, 3000, 6000))]      # few long ones: each is printed in full
         named = events.boundary_of(content_type)
         emit(content_type, named.hex(), body.hex(), used.hex(), [part.hex() for part in events.multipart_parts(body, used)] if used else None,
              form(events.multipart_form(body, used)) if used else None,
-             form(events.multipart_form(body[:events.INSPECTED_BYTES], named)) if named else None, events.looks_like_text(body))
+             form(events.multipart_form(body[:events.INSPECTED_BYTES], named)) if named else None)
 
 
 NULL_TYPES = (None, None, "", "text/plain", "application/json", "application/x-www-form-urlencoded", "application/xml", "text/xml; charset=utf-8", "application/graphql",
               "Text/Plain", "APPLICATION/JSON", "application/vnd.api+json", "application/x-ndjson", "json", "text/", "application/grpc", "application/grpc-web+proto",
               "application/x-protobuf", "application/msgpack", "application/cbor", "application/octet-stream", "application/octet-stream", "x/y", "image/png", "text",
-              "application/grpc+json", "application/grpc; x=text/plain", "TEXT/\u03a3", "\u212aml/XML", "multipart/form-data; boundary=XyZ", "multipart/form-data",
-              "application/grpc; x=multipart/form-data; boundary=XyZ", "text/plain; x=multipart/form-data; boundary=XyZ")
+              "application/grpc+json", "application/grpc-web+json", "application/connect+json", "application/connect+proto", " application/grpc+json", "\tapplication/connect+json ;x",
+              "Application/GRPC+JSON", "application/connect", "application/connectjson", "application/json; x=application/grpc", "x/application/grpc+json",
+              "application/grpc; x=text/plain", "application/json; charset=utf-16", "text/xml; charset=UTF-16LE", "application/json; charset=utf-32", "text/plain; charset=ucs-2",
+              "text/plain; charset=UCS-4", "text/plain; charset=utf-8", "text/plain; x=utf16", "application/json;charset=UTF-16", "TEXT/\u03a3", "\u212aml/XML",
+              "multipart/form-data; boundary=XyZ", "multipart/form-data; boundary=XyZ", "multipart/form-data", "application/grpc; x=multipart/form-data; boundary=XyZ",
+              "text/plain; x=multipart/form-data; boundary=XyZ", "multipart/form-data; boundary=XyZ; charset=utf-16")
+CONTENT_ENCODINGS = (None,) * 24 + ("", "identity", "Identity", " IDENTITY\t", "gzip", "gzip", "br", "deflate", "identity, gzip", "x-gzip", "zstd",
+                     "\u0130dentity", "identity\u00a0", "\tidentity ", "none", "IDENT\u0130TY")
 
 
 def nulls(count, seed):
-    """``has_null`` of a request with this content type and this body: what is looked at for a zero
-    byte depends on what the body is (text or not, a form) and on what it is called."""
+    """``has_null`` of a request with this content type, this Content-Encoding and this body: what is
+    looked at for a zero byte depends on what the body is called and on whether it is sent as it is."""
     from dynamic_immunity import events
     rng = random.Random(seed)
     hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
     for at in range(count):
         content_type = rng.choice(NULL_TYPES)
+        encoding = rng.choice(CONTENT_ENCODINGS)
         roll = rng.random()
-        if roll < 0.45:
+        if roll < 0.3:
             body = message(rng)
-        elif roll < 0.6:
+        elif roll < 0.55:
             body = sniffed(rng, hostile)
-        elif roll < 0.7:
+        elif roll < 0.68:
             body = multipart(rng, hostile)[1]
             body = body if len(body) < 3000 else body[:rng.choice((300, 3000))]
-            if rng.random() < 0.5:
+            if rng.random() < 0.6:
                 content_type = "multipart/form-data; boundary=XyZ"
         elif roll < 0.85:                   # text of a length around the 4,096 characters that are looked at, zero bytes before, in and after them
             unit = rng.choice(("a", "a", "\u00e9", "\uac00", "a=1&"))
-            text = (unit * 4200)[:rng.choice((10, 100, 2000, 4090, 4093, 4094, 4095, 4096, 4097, 4100))]
-            body = (b"\x00" * rng.choice((0, 0, 1, 3, 100, 400)) + text.encode() + rng.choice(WRITTEN_ZEROS) + rng.choice((b"", b".php", b"\x00")))
-        else:                               # short texts: a share of zero bytes on either side of a tenth, and a zero byte written out or not
+            text = (unit * 4200)[:rng.choice((10, 100, 2000, 4084, 4085, 4089, 4090, 4091, 4093, 4094, 4095, 4096, 4097, 4100))]
+            body = (rng.choice((b"", b"", b"{", b" [", b"\n{")) + b"\x00" * rng.choice((0, 0, 1, 3, 100, 400)) + text.encode() + rng.choice(WRITTEN_ZEROS)
+                    + rng.choice((b"", b".php", b"\x00")))
+        else:                               # short texts with stray bytes in front, and a zero byte written out or not
             letters = rng.choice((5, 8, 9, 10, 11, 18, 19, 20, 21, 28, 29, 30, 31, 40))
             body = bytearray(b"a" * letters)
             for _ in range(rng.choice((0, 1, 1, 2, 3, 4))):
                 body.insert(rng.randrange(len(body) + 1), rng.choice((0x00, 0x00, 0x01, 0xFF)))
-            body = bytes(body) + rng.choice((b"", b"", b"%00", b"%2500", b"\x00", b"%0\x000"))
+            body = bytes(body) + rng.choice((b"", b"", b"%00", b"%2500", b"\x00", b"%0\x000", b"\\u0000"))
         headers = {} if content_type is None else {"Content-Type": content_type}
-        seen = events.http_event("POST", "/x", headers, body, "203.0.113.7").view
-        emit(content_type, body.hex(), seen["has_null"], events.looks_like_text(body))
+        if encoding is not None:
+            headers["Content-Encoding"] = encoding
+        emit(content_type, encoding, body.hex(), events.http_event("POST", "/x", headers, body, "203.0.113.7").view["has_null"])
 
 
 DISPOSITION_PIECES = (b"Content-Disposition:", b"content-disposition: ", b"CONTENT-DISPOSITION:", b"Content-Disposition :", b"form-data", b"; ", b";", b";",
@@ -748,17 +935,16 @@ DISPOSITION_PIECES = (b"Content-Disposition:", b"content-disposition: ", b"CONTE
 
 
 def dispositions(count, seed):
-    """Header blocks of a part: ``_disposition``, ``_parameters`` and ``_unquoted``."""
+    """Header blocks of a part, read the forgiving way: ``_disposition``, ``_parameters`` and ``_unquoted``."""
     from dynamic_immunity import events
     rng = random.Random(seed)
     for at in range(count):
         head = b"".join(rng.choice(DISPOSITION_PIECES) for _ in range(rng.randint(0, 14)))
         if at % 2:
             head = rng.choice((b"Content-Disposition: form-data", b"Content-Type: x\r\ncontent-disposition:", b" \tCONTENT-DISPOSITION:attachment")) + head
-        name, filename, certain = events._disposition(head)
-        emit(head.hex(), None if name is None else name.hex(), None if filename is None else filename.hex(), certain,
-             [[parameter.hex() for parameter in events._parameters(head, quotes, escapes)] for quotes, escapes in ((False, False), (True, False), (True, True))],
-             events._unquoted(b'"' + head).hex())
+        name, filenames = events._disposition(head)
+        emit(head.hex(), None if name is None else name.hex(), [filename.hex() for filename in filenames],
+             [parameter.hex() for parameter in events._parameters(head)], events._unquoted(b'"' + head).hex())
 
 
 def targets(count, seed):
@@ -844,6 +1030,8 @@ def redact_text(rng, kind):
         return rng.choice(("&", "&", ", ", " ")).join(pairs)
     if kind in (8, 9):      # elements: with and without attributes, their ends, tags that are long, names that are no credential's
         tags = ("password", "password", "token", "user", "user_password", "apikey", "secret-key", "ns:password", "wsse:password", "csrf_token", "_token",
+                "ns1:password", "m:token", "soap:apikey", "a:b:password", ":password", " :password", "ns:csrf_token", "ns:_token", "a" * 63 + ":password", "a" * 64 + ":token",
+                "a" * 65 + ":token", "\u00e9:password", "ns:user_password", "x.y:secret", "ns:\u00e9token",
                 "x-xsrf-token", "authenticity_token", "note", "a.credential", "Password", "p\u00e4ssword", "\u00e9token", "tokens", "passwd[]", "[token]", "")
         attributes = ("", "", "", ' type="text"', " a", ' xsi:type="xsd:string"', " password='x'", ' token="t" id="1"', "/", " /", ' a="b>c"', "\u00e9", " \u00e9=\uac00",
                       " a" * 250, " a" * 255, " a" * 256, " a" * 300, " " + "\u00e9" * 509, " " + "\u00e9" * 510, " " + "\u00e9" * 511, " " + "\u00e9" * 600, " " + "\U0001f600" * 510,
@@ -873,7 +1061,8 @@ def redact_text(rng, kind):
     if kind == 7:           # a name, then a quotation mark or none, blanks or none, and what gives it a value, or something else
         secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "_token"))
         return (rng.choice(("", "", "user=alice&", '{"user": "alice", "', "<login><", "title=my ", "'")) + rng.choice(("", "", "user_", "x-", "new[", "a.")) + secret
-                + rng.choice(("", "", "", "s", "_confirmation", "[]", " confirmation", " recipe", "]")) + rng.choice(("", "", '"', '"', "'", "'", '""', "'\"", "\"'"))
+                + rng.choice(("", "", "", "s", "_confirmation", "[]", " confirmation", " recipe", "]", " again and again", "  twice", ", please", " a" * 30, " a" * 31, " a" * 32,
+                              " " * 62, " " * 63, " " * 64, " and \u00e9", " a\"b", " (again)")) + rng.choice(("", "", '"', '"', "'", "'", '""', "'\"", "\"'"))
                 + " " * rng.choice((0, 0, 0, 1, 1, 2, 5)) + rng.choice(("=", "=", ":", ":", ">", ">", "", "\t=", ";", "\u00a0=")) + rng.choice(("", "", " ", "  "))
                 + word() + rng.choice(("", "", "&password=late", '", "token" : "late"')))
     # (kind 10) names that go on for about 64 characters before or after the word that makes them a credential's
@@ -953,7 +1142,7 @@ def everychar(count, seed):
              events.request_args("a[" + ch + "]=" + ch, "", ""), n.has_null(ch), n.cap_marks("a" + ch * (n.MAX_MARKS + 1)))
 
 
-KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "nulls": nulls, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
+KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "nulls": nulls, "boundaries": boundaries, "parts": parts, "encodings": encodings, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
          "paths": paths, "json": json_texts, "floats": floats, "dumps": dumps, "hashes": hashes, "normalize": normalize}
 
 
