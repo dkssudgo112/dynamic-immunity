@@ -1,8 +1,8 @@
 # Benchmarks
 
-Offline measurements of the learning loop, and one of what the guard costs a request. Everything runs
-against a private engine with a simulated clock, and no real system is touched. Only `latency.py`
-opens sockets, on 127.0.0.1, and it can be told not to.
+Offline measurements of the learning loop, and of what the guard costs a request. The learning
+benchmarks run against a private engine with a simulated clock, and no real system is touched.
+`latency.py`, `edge_engine.py` and `edge_proxy.py` open sockets, on 127.0.0.1 only.
 
 | Script | What it does | Needs |
 |---|---|---|
@@ -11,7 +11,10 @@ opens sockets, on 127.0.0.1, and it can be told not to.
 | `command_forms.py` | 139 command lines and 16 pairs of calls: does the agent gate tell "fetched content is executed" from a mention of it, or from a download that is read as data? | nothing; a second |
 | `signals.py` | A decoy credential in other spellings, text hidden in invisible characters, `/proc` reads, scanner default headers | nothing; a second |
 | `arena.py` | The arena over several seeds: a simulated attacker and the defence, generation by generation | nothing; about two minutes for 10 seeds |
-| `latency.py` | Microseconds per request, requests a second for one process, the cost of learned rules, what happens under attack and beyond the limit | nothing; about four minutes |
+| `latency.py` | The Python engine: microseconds per request, requests a second for one process, the cost of learned rules, what happens under attack and beyond the limit | nothing; about four minutes |
+| `edge_engine.py` | `immunity-edge check` beside `immunity authz` under the same load: clients the engine knows, addresses nobody has seen, attacks, and more connections than are judged at a time | the edge and `loadgen` built; a minute or two |
+| `edge_proxy.py` | `immunity-edge proxy` beside `immunity proxy` in front of the same application: requests with and without a body, from known and from new clients | the edge and `loadgen` built; some minutes |
+| `loadgen/` | The load for the two above, in Rust: check requests as nginx sends them or requests through a proxy, over connections that stay open, with the latencies | `cargo build --release --manifest-path benchmarks/loadgen/Cargo.toml` |
 
 ```bash
 PYTHONPATH=src python benchmarks/learning_robustness.py --reps 20 --json out.json --markdown out.md
@@ -20,7 +23,12 @@ PYTHONPATH=src python benchmarks/command_forms.py --misses
 PYTHONPATH=src python benchmarks/signals.py --misses
 PYTHONPATH=src python benchmarks/arena.py --seeds 10
 PYTHONPATH=src python benchmarks/latency.py --json out.json --markdown out.md
+PYTHONPATH=src python benchmarks/edge_engine.py --json out.json --markdown out.md
+PYTHONPATH=src python benchmarks/edge_proxy.py --json out.json --markdown out.md
 ```
+
+The load generator runs on the machine it loads and takes its share of the processors, so what the
+last two report is a floor for the program under test, on one machine, with made-up traffic.
 
 `results/` holds the runs that [docs/evaluation.md](../docs/evaluation.md) and
 [docs/performance.md](../docs/performance.md) report. Those pages explain the cases, the metrics and what
