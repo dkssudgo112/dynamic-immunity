@@ -51,6 +51,9 @@ HEAD = 256                     # bytes at the start of the file that tell one fi
 # html.unescape replaces these names after "&" even when no ";" follows. An edge needs the list to tell
 # which requests it reads exactly as the engine does.
 LEGACY_ENTITIES = sorted(name for name in html.entities.html5 if not name.endswith(";"))
+# The parts of the configuration a request is judged with. The rest (the defender's providers, the
+# channels and their addresses) is of no use to an edge and is not written where it reads.
+ENGINE_CONFIG = ("mode", "stages", "fever", "server", "learning", "notify", "honeytokens")
 
 
 def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
@@ -98,6 +101,17 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
         "legacy_entities": LEGACY_ENTITIES,
         "secret_headers": sorted(SECRET_HEADERS),
         "secret_params": list(SECRET_PARAMS),
+        # For an edge that judges by itself (``immunity-edge check`` and ``proxy``): everything the
+        # request path of the engine works with, as this engine holds it now.
+        "rules_version": engine._version,
+        "config": {key: config[key] for key in ENGINE_CONFIG if key in config},
+        "engine": {
+            "rules": [{**rule.to_dict(), "labels": list(rule.labels), "taxonomy": list(rule.taxonomy)}
+                      for rule in engine.rules if rule.applies_to("server")],
+            "decoy_paths": sorted(engine._decoy_paths),
+            "sensitive": list(engine._sensitive),
+            "token_forms": engine._token_forms(),
+        },
     }
 
 

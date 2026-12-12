@@ -230,6 +230,23 @@ class Engine:
         """Tell every process sharing this store that rules changed."""
         self.store.put("rules_version", time.time())
         self.reload()
+        self._publish()
+
+    def _publish(self) -> None:
+        """Rewrite the policy an edge reads, if this installation has one.
+
+        An edge that judges by itself takes its rules from that file, not from the store: what a rule
+        is, and whether it may be loaded, is decided here and nowhere else. The file exists once
+        somebody wrote it (``immunity edge policy --write``); from then on it follows the rules.
+        """
+        path = self.home / "edge" / "policy.json"
+        if not path.is_file():
+            return
+        from . import edge
+        try:
+            edge.write(edge.snapshot(self), path)
+        except OSError as exc:
+            notify.emit(self.home, "guard-failure", {"where": "edge policy", "error": type(exc).__name__})
 
     def _refresh(self, now: float) -> None:
         if now - self._checked < 2.0:
@@ -638,6 +655,10 @@ class Engine:
         key = primary["key"]
         decoy = None
 
+        if view.get("unreadable"):
+            reasons.append(Reason("reflex.unreadable", "A request the guard could not read", "deny", 30.0,
+                                  "reflex", ["CWE-20"]))
+
         tokens = self.config.get("honeytokens") or []
         haystack = " ".join((view.get("_secrets", ""), view.get("target", ""), view.get("body", ""))).lower()
         if any(form in haystack for form in self._token_forms()):
@@ -655,10 +676,6 @@ class Engine:
             burst = server["burst"]
             # An edge in front of the engine passes most requests without asking, so the engine counts
             # too few. The edge counts all of them and says how many when it does ask.
-        if view.get("unreadable"):
-            reasons.append(Reason("reflex.unreadable", "A request the guard could not read", "deny", 30.0,
-                                  "reflex", ["CWE-20"]))
-
             told = view.get("_rate", 0)
             if max(self.behavior.hit(key, now, burst["seconds"]), told if isinstance(told, int) else 0) > \
                     burst["requests"]:

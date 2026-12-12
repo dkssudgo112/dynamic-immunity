@@ -224,9 +224,10 @@ def cmd_edge(args: argparse.Namespace) -> int:
     from . import edge
     engine = _engine(args)
     policy = edge.snapshot(engine)
-    if args.out:
-        edge.write(policy, Path(args.out))
-        print(f"Wrote {args.out}: {len(policy['rules'])} rules, {len(policy['blocked'])} blocked, "
+    out = args.out or (str(engine.home / edge.DIR_NAME / edge.POLICY_NAME) if args.write else "")
+    if out:
+        edge.write(policy, Path(out))
+        print(f"Wrote {out}: {len(policy['rules'])} rules, {len(policy['blocked'])} blocked, "
               f"{len(policy['suspect'])} under suspicion")
     else:
         _print(policy)
@@ -584,6 +585,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("edge", cmd_edge, "print the policy an edge in front of the engine enforces (see docs/edge.md)")
     p.add_argument("action", choices=["policy"])
     p.add_argument("--out", help="write it to this file instead")
+    p.add_argument("--write", action="store_true",
+                   help="write it where an edge of this installation reads it; it then follows the rules")
 
     p = add("install-hooks", cmd_install_hooks, "show or install the Claude Code hook")
     p.add_argument("--write", action="store_true")
