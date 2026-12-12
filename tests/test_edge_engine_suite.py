@@ -6,9 +6,10 @@ store the test looks into afterwards. A test that passes with either engine says
 alike in what that test cares about; together they are a description of the engine that nobody wrote
 with the port in mind.
 
-Tests that are about how the Python engine is built, not about what an engine does, cannot pass
-this way. They are listed with the reason. A test in that list that does pass is reported too, so
-that the list stays true.
+A test that wants a busy engine holds the Python engine's lock; here the request then finds its
+client's lock held in the edge, which is what busy means there. Tests that are about how the Python
+engine is built, not about what an engine does, cannot pass this way. They are listed with the
+reason. A test in that list that does pass is reported too, so that the list stays true.
 """
 
 import importlib
@@ -23,22 +24,16 @@ MODULES = ("test_engine", "test_hot_path", "test_immune", "test_poisoning", "tes
            "test_cycle_extras", "test_reader_total", "test_fleet")
 
 # test id -> why it is about the Python engine and not about an engine
-LOCK = "holds the Python engine's lock to stand for a busy engine; the edge has no such lock"
 WRITES = "counts what the Python engine writes by wrapping its store; the edge writes to the store itself"
 OUTSIDE = ("blocks or releases the client from the Python process and expects the judging engine to know at once; "
            "an engine in another process learns of it from the store, one request or two seconds later")
 PYTHON_ONLY: dict[str, str] = {
-    "test_hot_path.Overload.test_a_blocked_client_is_refused_even_then": LOCK,
-    "test_hot_path.Overload.test_a_request_that_would_wait_too_long_is_not_judged": LOCK,
-    "test_hot_path.Overload.test_agent_calls_wait_and_zero_means_wait_as_long_as_it_takes": LOCK,
-    "test_hot_path.Overload.test_it_can_be_set_to_refuse_instead": LOCK,
-    "test_hot_path.Overload.test_whoever_floods_the_guard_is_the_one_turned_away": LOCK,
-    "test_hot_path.Metrics.test_the_counters_can_be_scraped": LOCK,
     "test_hot_path.QuietRequests.test_a_request_something_is_noted_about_is_always_written": WRITES,
     "test_hot_path.QuietRequests.test_an_established_clients_record_is_not_rewritten_for_every_request": WRITES,
     "test_hot_path.QuietRequests.test_zero_writes_every_request": WRITES,
     "test_hot_path.BlockedClients.test_a_blocked_client_that_keeps_sending_is_refused_from_memory": OUTSIDE,
     "test_hot_path.BlockedClients.test_a_release_takes_effect_at_once_here_and_soon_everywhere_else": OUTSIDE,
+    "test_hot_path.Overload.test_a_blocked_client_is_refused_even_then": OUTSIDE,
 }
 
 

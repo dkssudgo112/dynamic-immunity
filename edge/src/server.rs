@@ -22,8 +22,8 @@ use crate::spool::{json, Spool};
 const MAX_HEAD: usize = 64 * 1024;
 const MAX_BODY: usize = 1024 * 1024;
 const MAX_ANSWER_BODY: usize = 16 * 1024 * 1024;
-const IDLE: Duration = Duration::from_secs(30);
-const WRITE: Duration = Duration::from_secs(10);
+pub(crate) const IDLE: Duration = Duration::from_secs(30);
+pub(crate) const WRITE: Duration = Duration::from_secs(10);
 const CONNECT: Duration = Duration::from_millis(200);
 const ANSWER: Duration = Duration::from_millis(6500);
 /// Addresses whose recent requests are remembered for the burst count.
@@ -112,10 +112,10 @@ pub fn serve(options: Options) -> io::Result<()> {
 }
 
 /// One of the connections that may be open at a time.
-struct Slot(Arc<AtomicUsize>);
+pub(crate) struct Slot(Arc<AtomicUsize>);
 
 impl Slot {
-    fn take(open: &Arc<AtomicUsize>) -> Slot {
+    pub(crate) fn take(open: &Arc<AtomicUsize>) -> Slot {
         open.fetch_add(1, Ordering::Relaxed);
         Slot(Arc::clone(open))
     }
@@ -149,7 +149,7 @@ fn head_end(buffer: &[u8], from: usize) -> Option<usize> {
 }
 
 /// Read once from the peer. False if it sent nothing more, in time.
-fn fill(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> bool {
+pub(crate) fn fill(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> bool {
     let mut chunk = [0u8; 8192];
     match stream.read(&mut chunk) {
         Ok(0) | Err(_) => false,
@@ -161,7 +161,7 @@ fn fill(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> bool {
 }
 
 /// Read until `buffer` starts with a whole request head, and return its length.
-fn read_head(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> Option<usize> {
+pub(crate) fn read_head(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> Option<usize> {
     let mut searched = 0;
     loop {
         // Python closes the connection on an empty request line, without an answer.
@@ -182,20 +182,20 @@ fn read_head(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> Option<usize> {
     }
 }
 
-struct Head<'a> {
+pub(crate) struct Head<'a> {
     /// The three words of the request line; all empty if it is not three words of visible ASCII
     /// with one space between, which is the only request line read alike everywhere.
-    method: &'a [u8],
-    path: &'a [u8],
-    version: &'a [u8],
+    pub(crate) method: &'a [u8],
+    pub(crate) path: &'a [u8],
+    pub(crate) version: &'a [u8],
     /// Name and value as Python's `email` parser gives them: the name is what stands before the
     /// first colon, the value what follows it without leading spaces and tabs.
-    headers: Vec<(&'a [u8], &'a [u8])>,
+    pub(crate) headers: Vec<(&'a [u8], &'a [u8])>,
     /// A line without a colon, or one that continues the line before it.
-    irregular: bool,
+    pub(crate) irregular: bool,
 }
 
-fn parse_head(head: &[u8]) -> Head<'_> {
+pub(crate) fn parse_head(head: &[u8]) -> Head<'_> {
     let mut lines = head.split(|byte| *byte == b'\n').map(|line| line.strip_suffix(b"\r").unwrap_or(line));
     let mut words = lines.next().unwrap_or(b"").split(|byte| *byte == b' ');
     let visible = |word: &&[u8]| !word.is_empty() && word.iter().all(|byte| (0x21..=0x7e).contains(byte));
@@ -224,7 +224,7 @@ impl<'a> Head<'a> {
     }
 
     /// How many bytes of body follow, or None if that cannot be said.
-    fn body_length(&self) -> Option<usize> {
+    pub(crate) fn body_length(&self) -> Option<usize> {
         if self.header("transfer-encoding").is_some() {
             return None;
         }
@@ -241,7 +241,7 @@ impl<'a> Head<'a> {
 
     /// May the connection be used for another request after this one? Not after a head that two
     /// readers could take apart differently.
-    fn lasting(&self) -> bool {
+    pub(crate) fn lasting(&self) -> bool {
         let connection = self.header("connection").unwrap_or(b"");
         let says = |word: &[u8]| connection.split(|byte| *byte == b',').any(|token| token.trim_ascii().eq_ignore_ascii_case(word));
         match self.version {
@@ -252,7 +252,7 @@ impl<'a> Head<'a> {
     }
 
     /// What the edge's own answers say about the connection: nothing, where the caller knows.
-    fn connection_line(&self) -> &'static str {
+    pub(crate) fn connection_line(&self) -> &'static str {
         match (self.lasting(), self.version) {
             (false, _) => "Connection: close\r\n",
             (true, b"HTTP/1.0") => "Connection: keep-alive\r\n",

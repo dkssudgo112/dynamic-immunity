@@ -87,7 +87,21 @@ fn told(key: &str, value: Value) -> Value {
 
 fn answer(engine: &Engine, request: &Json) -> Result<Value, String> {
     match request.get("op").and_then(Json::as_str) {
-        Some("evaluate") => Ok(told("decision", decision(&engine.evaluate(&event(request)?)))),
+        Some("evaluate") => {
+            let event = event(request)?;
+            // "busy": the request finds its client's lock held, as it would while another request
+            // of that client is being judged, and waits for it as long as the configuration allows.
+            let _held = match (request.get("busy"), event.principals.first()) {
+                (Some(Json::Bool(true)), Some(client)) => {
+                    if engine.published().config.max_wait <= 0.0 {
+                        return Err("a busy engine and no limit to the wait: this would wait for ever".to_string());
+                    }
+                    Some(engine.hold_client(client))
+                }
+                _ => None,
+            };
+            Ok(told("decision", decision(&engine.evaluate(&event))))
+        }
         Some("not_judged") => Ok(told("decision", decision(&engine.not_judged(&event(request)?)))),
         Some("feedback") => {
             let id = request.get("id").and_then(Json::as_str).ok_or("'id' is not text")?;

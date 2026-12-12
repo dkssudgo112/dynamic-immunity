@@ -1,0 +1,438 @@
+//! `immunity-edge check`: the authorization endpoint, with the edge's own judgement.
+//!
+//! The exchange is the one `immunity authz` has with a front proxy (`adapters/authz.py`): the proxy
+//! sends the method, the original address and the headers of a request, and gets back 204 (forward
+//! it) or 403 (refuse it). The difference is who judges. `serve` asks the Python engine about every
+//! request it cannot settle; `check` judges every request here, with the engine in `engine.rs`, on
+//! the store the Python side works on.
+//!
+//! Understood header sets, as in the Python endpoint:
+//!
+//! ```text
+//! nginx auth_request   X-Original-URI, X-Original-Method, X-Real-IP
+//! Traefik forwardAuth  X-Forwarded-Uri, X-Forwarded-Method, X-Forwarded-For
+//! Envoy ext_authz      the method and path of the check request itself
+//! ```
+//!
+//! A check that cannot be read is refused, as there. Here that also covers what Python's `http.server`
+//! reads in a way of its own: a header line without a colon, a line that continues the one before.
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+use std::net::{TcpListener, TcpStream};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{json, Map, Value};
+
+use crate::decoy;
+use crate::engine::{redact_body, Decision, Engine, Event};
+use crate::py;
+use crate::reader::{self, SECRET_HEADERS};
+use crate::server::{fill, parse_head, read_head, Head, Slot, IDLE, WRITE};
+use crate::world::{Real, World};
+
+/// `authz.PASS_THROUGH`: what the proxy adds to say which request it is asking about.
+const PASS_THROUGH: [&str; 10] = [
+    "x-original-uri",
+    "x-original-method",
+    "x-real-ip",
+    "x-forwarded-uri",
+    "x-forwarded-method",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "content-length",
+    "x-immunity-rate",
+];
+/// Python's `http.server` answers a head with this many header lines with an error.
+const MAX_HEADERS: usize = 100;
+const MAX_BODY: usize = 1024 * 1024;
+const MAX_TARPITS: usize = 32;
+const MAX_SHADOW: u64 = 8 * 1024 * 1024;
+/// Lines written for `edge.verify` in one second, at most: the Python side reads each of them.
+const SHADOW_A_SECOND: u64 = 50;
+
+pub struct Options {
+    pub listen: String,
+    pub home: PathBuf,
+    pub max_connections: usize,
+    /// One judged request in this many is written down for the Python engine to check; 0 for none.
+    pub shadow: u64,
+}
+
+struct Front {
+    engine: Engine,
+    world: Arc<Real>,
+    tarpits: AtomicUsize,
+    unreadable: AtomicU64,
+    faults: AtomicU64,
+    shadow: Shadow,
+}
+
+pub fn check(options: Options) -> io::Result<()> {
+    let world = Arc::new(Real::new());
+    let engine = Engine::open(&options.home, Arc::clone(&world) as Arc<dyn World>).map_err(io::Error::other)?;
+    let listener = TcpListener::bind(&options.listen)?;
+    let published = engine.published();
+    eprintln!(
+        "immunity-edge: checking on {}, home {}, {} rules ({} of them cannot be evaluated here)",
+        listener.local_addr()?,
+        options.home.display(),
+        published.rules.len(),
+        published.rules.iter().filter(|rule| rule.not_portable.is_some()).count(),
+    );
+    let front = Arc::new(Front {
+        engine,
+        world,
+        tarpits: AtomicUsize::new(0),
+        unreadable: AtomicU64::new(0),
+        faults: AtomicU64::new(0),
+        shadow: Shadow::new(options.home.join("edge").join("shadow.jsonl"), options.shadow),
+    });
+    let open = Arc::new(AtomicUsize::new(0));
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else {
+            std::thread::sleep(Duration::from_millis(20));
+            continue;
+        };
+        if open.load(Ordering::Relaxed) >= options.max_connections {
+            continue; // closed by being dropped
+        }
+        let slot = Slot::take(&open);
+        let front = Arc::clone(&front);
+        let _ = std::thread::Builder::new().name("check".to_string()).stack_size(512 * 1024).spawn(move || {
+            let _slot = slot;
+            let _ = catch_unwind(AssertUnwindSafe(|| front.connection(stream)));
+        });
+    }
+    Ok(())
+}
+
+/// A header's bytes as the text Python's `http.server` makes of them.
+fn latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| char::from(*byte)).collect()
+}
+
+fn answer(status: &str, headers: &[(&str, &str)], connection: &str, body: &[u8]) -> Vec<u8> {
+    let mut out = format!("HTTP/1.1 {status}\r\n");
+    for (name, value) in headers {
+        out.push_str(name);
+        out.push_str(": ");
+        out.push_str(value);
+        out.push_str("\r\n");
+    }
+    out.push_str(connection);
+    out.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+    let mut bytes = out.into_bytes();
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+/// The request a check is about, as `AuthzHandler._original` works it out.
+struct Original {
+    method: String,
+    target: String,
+    ip: String,
+    headers: Vec<(String, String)>,
+    rate: Option<i64>,
+}
+
+fn original(head: &Head, peer: &str) -> Original {
+    // `self.headers.get(name)`: the first header of that name; an empty one counts as none.
+    let first = |name: &str| {
+        head.headers.iter().find(|(other, _)| other.eq_ignore_ascii_case(name.as_bytes())).map(|(_, value)| latin1(value))
+    };
+    let given = |name: &str| first(name).filter(|value| !value.is_empty());
+    let method = given("x-original-method").or_else(|| given("x-forwarded-method")).unwrap_or_else(|| latin1(head.method));
+    let target = given("x-original-uri").or_else(|| given("x-forwarded-uri")).unwrap_or_else(|| latin1(head.path));
+    let forwarded = first("x-forwarded-for").unwrap_or_default();
+    let forwarded = py::text::strip(forwarded.split(',').next().unwrap_or("")).to_string();
+    let ip = given("x-real-ip").or(Some(forwarded).filter(|ip| !ip.is_empty())).unwrap_or_else(|| peer.to_string());
+    let mut headers: Vec<(String, String)> = head
+        .headers
+        .iter()
+        .filter(|(name, _)| !PASS_THROUGH.iter().any(|skipped| name.eq_ignore_ascii_case(skipped.as_bytes())))
+        .map(|(name, value)| (latin1(name), latin1(value)))
+        .collect();
+    if let Some(host) = given("x-forwarded-host") {
+        // `headers["Host"] = ...`: the reader takes the last value under a name, at its first place.
+        headers.push(("Host".to_string(), host));
+    }
+    // From an edge in front that passes most requests itself: how many this client sent in the
+    // rate window.
+    let rate = first("x-immunity-rate")
+        .filter(|rate| !rate.is_empty() && rate.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|rate| rate[..rate.len().min(9)].parse().ok());
+    Original { method, target, ip, headers, rate }
+}
+
+impl Front {
+    fn connection(&self, mut stream: TcpStream) {
+        if stream.set_read_timeout(Some(IDLE)).is_err() || stream.set_write_timeout(Some(WRITE)).is_err() {
+            return;
+        }
+        let _ = stream.set_nodelay(true);
+        let peer = stream.peer_addr().map_or_else(|_| "0.0.0.0".to_string(), |address| address.ip().to_string());
+        let mut buffer: Vec<u8> = Vec::with_capacity(4096);
+        let mut raw_head: Vec<u8> = Vec::with_capacity(2048);
+        loop {
+            let Some(head_len) = read_head(&mut stream, &mut buffer) else {
+                // A head that is too long, or none within the time: what was sent cannot be read.
+                if !buffer.is_empty() {
+                    let _ = stream.write_all(&self.refuse_unreadable());
+                }
+                return;
+            };
+            raw_head.clear();
+            raw_head.extend(buffer.drain(..head_len));
+            let head = parse_head(&raw_head);
+            let body_len = match head.body_length() {
+                Some(length) if length <= MAX_BODY => length,
+                _ => {
+                    let _ = stream.write_all(&self.refuse_unreadable());
+                    return;
+                }
+            };
+            while buffer.len() < body_len {
+                if !fill(&mut stream, &mut buffer) {
+                    return;
+                }
+            }
+            buffer.drain(..body_len); // a check carries no body the endpoint looks at
+            let (bytes, lasting) = self.answer(&head, &peer);
+            if stream.write_all(&bytes).is_err() || !lasting {
+                return;
+            }
+        }
+    }
+
+    fn refuse_unreadable(&self) -> Vec<u8> {
+        self.unreadable.fetch_add(1, Ordering::Relaxed);
+        answer("403 Forbidden", &[("X-Immunity-Action", "deny"), ("X-Immunity-Reference", "unreadable")], "Connection: close\r\n", b"")
+    }
+
+    /// The answer to one check, and whether the connection it came on may be used again.
+    fn answer(&self, head: &Head, peer: &str) -> (Vec<u8>, bool) {
+        if head.method.is_empty() || !matches!(head.version, b"HTTP/1.1" | b"HTTP/1.0") || head.irregular || head.headers.len() >= MAX_HEADERS {
+            return (self.refuse_unreadable(), false);
+        }
+        let lasting = head.lasting();
+        let connection = head.connection_line();
+        if head.path.starts_with(b"/immunity/health") {
+            return (answer("200 OK", &[("Content-Type", "text/plain")], connection, b"ok\n"), lasting);
+        }
+        if head.method == b"GET" && head.path.split(|byte| *byte == b'?').next() == Some(b"/immunity/edge") {
+            return (answer("200 OK", &[("Content-Type", "application/json")], connection, self.report().as_bytes()), lasting);
+        }
+        let request = original(head, peer);
+        if head.path.starts_with(b"/immunity/decoy") {
+            // Served by the front proxy as the error page for a refused decoy path.
+            let published = self.engine.published();
+            let bait = decoy::render(request.target.split('?').next().unwrap_or(""), &published.config.honeytokens);
+            let status = bait.get("status").and_then(Value::as_u64).unwrap_or(200);
+            let content_type = bait.pointer("/headers/Content-Type").and_then(Value::as_str).unwrap_or("text/plain; charset=utf-8");
+            let body = bait.get("body").and_then(Value::as_str).unwrap_or("");
+            return (answer(&format!("{status} OK"), &[("Content-Type", content_type)], connection, body.as_bytes()), lasting);
+        }
+        let judged = catch_unwind(AssertUnwindSafe(|| self.judge(&request)));
+        let Ok((decision, event)) = judged else {
+            // As the Python endpoint does when the guard itself fails: the service stays up.
+            self.faults.fetch_add(1, Ordering::Relaxed);
+            return (answer("204 No Content", &[("X-Immunity-Action", "allow")], connection, b""), lasting);
+        };
+        if decision.enforced && decision.delay_ms > 0 && self.tarpits.fetch_update(Ordering::AcqRel, Ordering::Acquire, |held| (held < MAX_TARPITS).then_some(held + 1)).is_ok() {
+            std::thread::sleep(Duration::from_millis(decision.delay_ms.clamp(0, 5000) as u64));
+            self.tarpits.fetch_sub(1, Ordering::AcqRel);
+        }
+        if decision.blocked() {
+            let reference: String = event.id.chars().take(12).collect();
+            return (answer("403 Forbidden", &[("X-Immunity-Action", &decision.action), ("X-Immunity-Reference", &reference)], connection, b""), lasting);
+        }
+        // The response status is not visible from here, so an allowed, unflagged request is taken as normal.
+        if decision.reasons.is_empty() && decision.stage == "normal" && !decision.shed {
+            self.engine.feedback(&event.id, None, Some(true));
+        }
+        (answer("204 No Content", &[("X-Immunity-Action", "allow")], connection, b""), lasting)
+    }
+
+    fn judge(&self, request: &Original) -> (Decision, Event) {
+        let read = reader::http_view(&request.method, &request.target, &request.headers, b"", &request.ip);
+        let mut view = read.view;
+        if let (Some(rate), Some(members)) = (request.rate, view.as_object_mut()) {
+            members.insert("_rate".to_string(), json!(rate));
+        }
+        let event = Event::new(self.world.uuid_hex(), read.principals, view);
+        let decision = self.engine.evaluate(&event);
+        if !decision.shed {
+            self.shadow.note(&self.engine, self.world.now(), request, &event.view);
+        }
+        (decision, event)
+    }
+
+    fn report(&self) -> String {
+        let counters = self.engine.counters();
+        let published = self.engine.published();
+        json!({
+            "judged": counters.judged,
+            "refused": counters.refused,
+            "refused_from_memory": counters.refused_from_memory,
+            "not_judged": counters.not_judged,
+            "failed": counters.failed,
+            "rules": published.rules.len(),
+            "rules_not_portable": published.rules.iter().filter(|rule| rule.not_portable.is_some()).count(),
+            "unreadable": self.unreadable.load(Ordering::Relaxed),
+            "faults": self.faults.load(Ordering::Relaxed),
+            "shadow_lines": self.shadow.written.load(Ordering::Relaxed),
+        })
+        .to_string()
+    }
+}
+
+/// `events.stored_view`: the part of a view that is kept, which is what two readers must agree on.
+fn stored_view(view: &Value) -> Value {
+    let mut kept = Map::new();
+    let Some(members) = view.as_object() else { return Value::Object(kept) };
+    let request = members.contains_key("method");
+    for (key, value) in members {
+        if key.starts_with('_') {
+            continue;
+        }
+        let value = match (key.as_str(), value.as_str()) {
+            ("body" | "input" | "command", Some(text)) => {
+                let cut: String = text.chars().take(4096).collect();
+                Value::String(if key == "body" && request { redact_body(&cut).into_owned() } else { cut })
+            }
+            _ => value.clone(),
+        };
+        kept.insert(key.clone(), value);
+    }
+    Value::Object(kept)
+}
+
+/// What `edge.verify` on the Python side reads: one judged request in so many, with a digest of the
+/// view the edge read and the rules that matched, so that the engine can read the same request and
+/// say whether it agrees.
+struct Shadow {
+    path: PathBuf,
+    every: u64,
+    seen: AtomicU64,
+    written: AtomicU64,
+    file: Mutex<(Option<File>, u64, u64)>, // the file, the second being counted, lines in it
+}
+
+impl Shadow {
+    fn new(path: PathBuf, every: u64) -> Shadow {
+        Shadow { path, every, seen: AtomicU64::new(0), written: AtomicU64::new(0), file: Mutex::new((None, 0, 0)) }
+    }
+
+    fn note(&self, engine: &Engine, now: f64, request: &Original, view: &Value) {
+        if self.every == 0 || self.seen.fetch_add(1, Ordering::Relaxed) % self.every != 0 {
+            return;
+        }
+        // Nothing with a credential in it is written down: none in the query, and a header that
+        // carries one goes as the digest the store keeps of it.
+        let text = |key: &str| view.get(key).and_then(Value::as_str).unwrap_or("");
+        let args_redacted = view.get("args").and_then(Value::as_array).is_some_and(|args| args.iter().any(|arg| arg.as_str().is_some_and(|arg| arg.contains("<redacted>"))));
+        if text("query").contains("<redacted>") || args_redacted {
+            return;
+        }
+        let secret = |name: &str| SECRET_HEADERS.iter().any(|known| name.eq_ignore_ascii_case(known));
+        let headers: Vec<Value> =
+            request.headers.iter().map(|(name, value)| json!([name, if secret(name) { "" } else { value.as_str() }])).collect();
+        let mut digests = Map::new();
+        if let Some(seen) = view.get("headers").and_then(Value::as_object) {
+            for (name, value) in seen {
+                if secret(name) {
+                    digests.insert(name.clone(), value.clone());
+                }
+            }
+        }
+        let published = engine.published();
+        let matched: Vec<&str> =
+            published.rules.iter().filter(|rule| matches!(rule.matcher.matches(view), Ok(true))).map(|rule| rule.id.as_str()).collect();
+        let line = json!({
+            "t": now,
+            "method": request.method,
+            "target": request.target,
+            "headers": headers,
+            "digests": digests,
+            "ip": request.ip,
+            "rules_version": published.version.to_serde(),
+            "view": py::hashlib::sha256(py::json::dumps(&stored_view(view)).as_bytes()),
+            "matched": matched,
+        });
+        let mut held = self.file.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let second = now as u64;
+        if held.1 != second {
+            (held.1, held.2) = (second, 0);
+        }
+        if held.2 >= SHADOW_A_SECOND {
+            return;
+        }
+        held.2 += 1;
+        if held.0.is_none() {
+            if let Some(directory) = self.path.parent() {
+                let _ = std::fs::create_dir_all(directory);
+            }
+            held.0 = OpenOptions::new().create(true).append(true).open(&self.path).ok();
+        }
+        let Some(file) = held.0.as_mut() else { return };
+        // The reader on the other side starts again when the file is shorter than where it stopped.
+        if file.metadata().map(|data| data.len()).unwrap_or(0) > MAX_SHADOW {
+            let _ = file.set_len(0);
+        }
+        let mut bytes = line.to_string().into_bytes();
+        bytes.push(b'\n');
+        if file.write_all(&bytes).is_ok() {
+            self.written.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked(lines: &[&str]) -> Original {
+        let raw = format!("GET /check HTTP/1.1\r\n{}\r\n\r\n", lines.join("\r\n"));
+        let head = parse_head(raw.as_bytes());
+        original(&head, "192.0.2.1")
+    }
+
+    #[test]
+    fn the_request_a_check_is_about() {
+        let nginx = asked(&["Host: shop.test", "X-Original-URI: /a?b=1", "X-Original-Method: POST", "X-Real-IP: 203.0.113.7", "User-Agent: x"]);
+        assert_eq!((nginx.method.as_str(), nginx.target.as_str(), nginx.ip.as_str()), ("POST", "/a?b=1", "203.0.113.7"));
+        assert_eq!(nginx.headers, vec![("Host".to_string(), "shop.test".to_string()), ("User-Agent".to_string(), "x".to_string())]);
+
+        let traefik = asked(&["X-Forwarded-Method: PUT", "X-Forwarded-Uri: /t", "X-Forwarded-For:  198.51.100.4 , 10.0.0.1", "X-Forwarded-Host: real.test", "Host: guard"]);
+        assert_eq!((traefik.method.as_str(), traefik.target.as_str(), traefik.ip.as_str()), ("PUT", "/t", "198.51.100.4"));
+        assert_eq!(traefik.headers.last(), Some(&("Host".to_string(), "real.test".to_string())));
+
+        let envoy = asked(&["Host: shop.test"]);
+        assert_eq!((envoy.method.as_str(), envoy.target.as_str(), envoy.ip.as_str()), ("GET", "/check", "192.0.2.1"));
+
+        // An empty value counts as none; the first header of a name is the one that is read.
+        let odd = asked(&["X-Original-Method:", "X-Forwarded-Method: DELETE", "X-Real-IP: 203.0.113.1", "X-Real-IP: 203.0.113.2"]);
+        assert_eq!((odd.method.as_str(), odd.ip.as_str()), ("DELETE", "203.0.113.1"));
+    }
+
+    #[test]
+    fn the_rate_an_edge_in_front_reports() {
+        assert_eq!(asked(&["X-Immunity-Rate: 17"]).rate, Some(17));
+        assert_eq!(asked(&["X-Immunity-Rate: 12345678901234"]).rate, Some(123_456_789));
+        assert_eq!(asked(&["X-Immunity-Rate: 1e3"]).rate, None);
+        assert_eq!(asked(&["X-Immunity-Rate:"]).rate, None);
+        assert!(asked(&["X-Immunity-Rate: 5"]).headers.is_empty());
+    }
+
+    #[test]
+    fn what_is_kept_of_a_view() {
+        let view = json!({"method": "POST", "body": "user=a&password=x&y=1", "_secrets": "s", "length": 3});
+        assert_eq!(stored_view(&view), json!({"method": "POST", "body": redact_body("user=a&password=x&y=1"), "length": 3}));
+    }
+}

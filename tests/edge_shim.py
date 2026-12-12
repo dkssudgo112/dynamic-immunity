@@ -101,8 +101,15 @@ class Judge:
     def evaluate(self, event: Event) -> Decision:
         now = self.engine.clock()
         self._before(now)
+        # A test that wants a busy engine holds the Python engine's lock from another thread. The edge
+        # has a lock for each client instead; "busy" has the request find its client's lock held, and
+        # it then waits and answers as it would beside another request of that client.
+        wait = float(self.engine.config["server"].get("max_wait_ms", 0) or 0) / 1000.0
+        free = self.engine._lock.acquire(timeout=wait) if wait > 0 else self.engine._lock.acquire()
+        if free:
+            self.engine._lock.release()
         reply = self._ask({"op": "evaluate", "t": now, "id": event.id, "principals": event.principals,
-                           "view": event.view})["decision"]
+                           "view": event.view, "busy": not free})["decision"]
         self.judged.add(event.id)
         self._after(now)
         return Decision(reasons=[Reason(**reason) for reason in reply["reasons"]],

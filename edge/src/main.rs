@@ -9,6 +9,7 @@ mod decoy;
 mod engine;
 mod exact;
 mod exact_lines;
+mod front;
 mod locks;
 mod plain;
 mod policy;
@@ -49,6 +50,11 @@ usage:
   immunity-edge serve --listen ADDR:PORT --engine ADDR:PORT --dir DIR [--sample 50] [--max-connections 512]
       Answer the front proxy's check requests. DIR is the engine's edge directory: policy.json is
       read from it, passed.jsonl is written to it.
+  immunity-edge check --listen ADDR:PORT --home DIR [--max-connections 2048] [--shadow 1000]
+      Answer the front proxy's check requests by judging them here: the engine itself, on every
+      core, working on the store in DIR (the home of the installation) with the rules of
+      DIR/edge/policy.json (written by: immunity edge policy --write). One judged request in
+      --shadow is written to DIR/edge/shadow.jsonl for the Python engine to check; 0 writes none.
   immunity-edge explain --policy FILE
       Read requests from standard input, one JSON object a line
       ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
@@ -70,6 +76,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let outcome = match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments[1..]),
+        Some("check") => check(&arguments[1..]),
         Some("explain") => explain(&arguments[1..]),
         Some("replay") => replay::run(&arguments[1..]),
         Some("view") => reader::view_command(&arguments[1..]),
@@ -109,6 +116,22 @@ fn options(arguments: &[String], known: &[&str]) -> Result<HashMap<String, Strin
         found.insert(name.to_string(), value);
     }
     Ok(found)
+}
+
+fn check(arguments: &[String]) -> Result<(), String> {
+    let given = options(arguments, &["--listen", "--home", "--max-connections", "--shadow"])?;
+    let required = |name: &str| given.get(name).cloned().ok_or(format!("{name} is required"));
+    let number = |name: &str, default: u64| match given.get(name) {
+        None => Ok(default),
+        Some(text) => text.parse::<u64>().map_err(|_| format!("{name} needs a number")),
+    };
+    let options = front::Options {
+        listen: required("--listen")?,
+        home: PathBuf::from(required("--home")?),
+        max_connections: number("--max-connections", 2048)? as usize,
+        shadow: number("--shadow", 1000)?,
+    };
+    front::check(options).map_err(|error| error.to_string())
 }
 
 fn serve(arguments: &[String]) -> Result<(), String> {

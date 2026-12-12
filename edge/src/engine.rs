@@ -814,8 +814,8 @@ impl Engine {
         Ok(engine)
     }
 
-    /// A client's lock, as a request of that client holds it while it is judged.
-    #[cfg(test)]
+    /// A client's lock, as a request of that client holds it while it is judged. For tests and for
+    /// `replay`, which stand for a busy engine by holding it.
     pub fn hold_client(&self, key: &str) -> locks::Held<'_> {
         self.stripes.hold(key, None).expect("without a deadline the lock is had in the end")
     }
@@ -858,6 +858,11 @@ impl Engine {
     pub fn checking_records(mut self) -> Engine {
         self.check = true;
         self
+    }
+
+    /// The policy in force: the rules and the configuration as Python published them.
+    pub fn published(&self) -> Arc<Published> {
+        Arc::clone(&self.current.read().unwrap_or_else(|poisoned| poisoned.into_inner()))
     }
 
     pub fn counters(&self) -> Counters {
