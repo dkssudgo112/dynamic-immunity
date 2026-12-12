@@ -64,7 +64,27 @@ client -> immunity-edge proxy -> application
 - **The counters** are asked for with a target that is no path, from the same machine: `curl --request-target immunity:edge http://127.0.0.1:8080`. Every path belongs to the application, and the port is the one clients reach.
 - **Plain HTTP on both sides.** Put whatever ends TLS in front (and set `server.trust_forwarded_for`), and name an `http://` upstream. With `--cert` and `--key`, or an `https://` upstream, `immunity proxy` is the proxy itself, in Python.
 
-Both proxies were sent the same 491 requests, bodies and chunked uploads among them: the same answers, the same requests at the application, the same stores afterwards ([`tests/test_edge_proxy.py`](../tests/test_edge_proxy.py)). The cases of [`tests/test_proxy_strict.py`](../tests/test_proxy_strict.py), each of which was a way past the Python proxy before 0.0.2, run against both. The edge was sent 120,000 malformed and random requests, in front of an application that answers with some forty kinds of broken response, without one left hanging or one panic.
+Both proxies were sent the same 504 requests, bodies and chunked uploads among them, and some fifty that read in two ways: the same answers, the same requests at the application, the same stores afterwards ([`tests/test_edge_proxy.py`](../tests/test_edge_proxy.py)). The cases of [`tests/test_proxy_strict.py`](../tests/test_proxy_strict.py), each of which was a way past the Python proxy before 0.0.2, run against both. The edge was sent 120,000 malformed and random requests at a time, some of them stalling in the middle, in front of an application that answers with some forty kinds of broken response: none was left hanging, and there was no panic. A second reader went over the proxy and the endpoint looking for requests that reach the application unjudged; what it found (the endpoint read only the last line of a header that came twice, and a request could take as long as its sender liked) is fixed, and its cases are [`tests/test_edge_proxy_review.py`](../tests/test_edge_proxy_review.py).
+
+What the proxy allows:
+
+| | Limit | Beyond it |
+|---|---|---|
+| Connections at a time | `--max-connections` (2048) | a new one is closed at once |
+| The head of a request | 64 KB, 100 header lines | 431 |
+| A body | 8 MB (or `server.max_inspect_bytes` if that is more); the first `server.max_inspect_bytes` (1 MB) are judged | 413 |
+| The head, from its first byte to the empty line | 15 seconds | 408 |
+| The body | 30 seconds, and one more for every 16 KB that has arrived (8 MB: at most 542 seconds) | 408 |
+| One read from a client; a connection with no request on it | 30 seconds | 408 in the middle of a request, else closed |
+| One write to a client | 10 seconds | closed |
+| Connecting to the application | 10 seconds | 502 |
+| One read from or write to the application | 60 seconds | 502, or the answer ends there |
+| An idle connection to the application | 1 second, at most `--idle-upstream` (64) of them | closed |
+| A tunnel nothing passes through | 300 seconds | closed |
+| Slowing a client down | `tarpit_ms`, at most 5 seconds, 32 clients at a time | the others are not slowed |
+| A lock on the store held by another process | what is left of `server.max_wait_ms` (50 ms) | the request is decided and not recorded |
+
+Where the Python proxy still differs: it speaks TLS and reaches an `https://` upstream; it opens a connection to the application for every request; it knows ten methods and answers 501 to others, where the edge passes any method that is a token; it limits each read to 30 seconds and has no limit for a request as a whole; its own answers are the HTML of the standard library where the edge's are JSON.
 
 ### How it is kept the same as the Python engine
 
@@ -80,9 +100,9 @@ A second implementation differs from the first somewhere unless something stops 
 
 The reader does not use Rust's Unicode data or a crate's: its tables are generated from the Python it is compared with. The rules do not hand a pattern to a Rust library: Python's syntax is parsed as Python parses it and its character classes are Python's.
 
-**The engine's own tests.** 151 tests that were written for the Python engine run again with the edge judging ([`tests/test_edge_engine_suite.py`](../tests/test_edge_engine_suite.py)). 145 pass. The other six are listed there with the reason: three count the Python engine's writes, two block or release a client from the Python process and expect the engine to know at once, and one expects an attack that arrives while the engine is busy to pass, which the edge does not let happen.
+**The engine's own tests.** 151 tests that were written for the Python engine run again with the edge judging ([`tests/test_edge_engine_suite.py`](../tests/test_edge_engine_suite.py)). 144 pass. The other seven are listed there with the reason: three count the Python engine's writes, three block or release a client from the Python process and expect the engine to know at once, and one expects an attack that arrives while the engine is busy to pass, which the edge does not let happen.
 
-**The two endpoints side by side.** The same 9,244 checks are sent to `immunity authz` and to `immunity-edge check`: every answer is the same, and so is what the two stores hold afterwards ([`tests/test_edge_check.py`](../tests/test_edge_check.py)). [`tests/test_nginx.py`](../tests/test_nginx.py) puts both behind a real nginx.
+**The two endpoints side by side.** The same 9,260 checks are sent to `immunity authz` and to `immunity-edge check`, headers that come twice and `X-Forwarded-For` in several shapes among them: every answer is the same, and so is what the two stores hold afterwards ([`tests/test_edge_check.py`](../tests/test_edge_check.py)). A second pair of installations does the same with two proxies in front (`server.forwarded_hops`). [`tests/test_nginx.py`](../tests/test_nginx.py) puts both behind a real nginx.
 
 **On the requests that really arrive.** Tests compare the two on requests somebody thought of. In production the edge writes down one judged request in a thousand (`--shadow`): what was sent, a digest of the view it read, the rules that matched. The defender's worker reads the same request with the Python reader, tries the same rules, and raises an `edge-diverged` alert with the request in it if the two differ. A request with a body or with a credential in its query is never written down, and a header that carries a credential is written as the digest the store keeps of it.
 
@@ -92,7 +112,7 @@ This is strong evidence, and it is evidence. What would turn a difference into a
 
 ### Where it differs from the Python engine on purpose
 
-- **Under load.** The Python engine judges one request at a time, and a request that would wait longer than `server.max_wait_ms` is not judged. The edge judges about twice as many at a time as there are processors, the others wait at the door for at most that time, and a request there is no time for is still asked of the rules, which are in memory: one that a rule refuses is refused, with nothing recorded. If the store has no time, what was decided stands and only the record is left out (`not_recorded` in the counters, a `guard-overload` alert).
+- **Under load.** The Python engine judges one request at a time, and a request that would wait longer than `server.max_wait_ms` is not judged. A lock that another process holds on the store counts as load too: the edge waits for it no longer than that. The edge judges about twice as many at a time as there are processors, the others wait at the door for at most that time, and a request there is no time for is still asked of the rules, which are in memory: one that a rule refuses is refused, with nothing recorded. If the store has no time, what was decided stands and only the record is left out (`not_recorded` in the counters, a `guard-overload` alert).
 - **What another process decides.** A block or a release by the defender, an operator or another machine of a [fleet](fleet.md) reaches the edge through the store: at the client's next request that is judged in full, or within two seconds. Between two Python processes it is the same.
 - **Errors.** Where the Python engine raises, the edge rolls back what it was writing and answers what `server.overload` says, with a `guard-failure` alert. A client known to be blocked is refused all the same.
 - **A rule it cannot evaluate.** `rule-not-portable` is raised once, and the rule does not match. The check every rule passes before it is loaded now refuses what only Python's matcher can decide (backreferences, conditional groups, atomic groups, possessive quantifiers, `\N{...}`), so no rule that Python loads should be one.
@@ -111,8 +131,7 @@ This is strong evidence, and it is evidence. What would turn a difference into a
 - **What it writes goes through one connection.** Requests that have to be written down (a new address, an attack) are judged at some tens of thousands a second; beyond that they are judged and not recorded. [performance.md](performance.md) has the numbers.
 - **It notices what other processes wrote by reading the head of the store's write-ahead log.** That is how it can keep clients' records in memory. Until it has seen its own writes appear there, it reads every record from the store; on a file system where that never happens it stays that way, slower and correct.
 - **No TLS.** `check` listens for the front proxy on the same machine; `proxy` stands behind whatever ends TLS.
-- **A lock on the store held by another process** is waited for briefly and then given up on: the request is decided and not recorded.
-- **`proxy` has not stood behind a real front proxy** in a test, and was not run under many slow clients or many large bodies at once (a body is held in memory, up to 8 MB a connection).
+- **`proxy` has not stood behind a real front proxy** in a test, and was not run under many large bodies at once (a body is held in memory, up to 8 MB a connection). How many connections one client may hold is for whatever stands in front to limit. `check` and `serve` limit each read to 30 seconds and have no limit for a request as a whole; they listen to a front proxy, not to clients.
 - **What no reader here decodes**: a body in another character set than UTF-8, a compressed body. Of a body the first 64 KB are read and the first 16,384 characters looked into; of the parameters the first 200.
 
 ## The edge that asks
