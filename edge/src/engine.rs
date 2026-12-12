@@ -56,7 +56,7 @@ use std::io::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -539,6 +539,12 @@ pub struct Engine {
     /// Whose turn it is to write. A decision takes it before the writer, and waits for it no longer
     /// than a request may wait at all: see `Work::begin`.
     turn: Stripes,
+    door: Door,
+    /// How many requests are waiting for a seat, and how many for their turn to write. They are
+    /// counted apart: a request that is waiting to write keeps its seat, and those that wait for
+    /// a seat must not take the places of those that wait to write.
+    waiting_for_a_seat: AtomicUsize,
+    waiting_to_write: AtomicUsize,
     gate: Gate,
     stripes: Stripes,
     records: Records,
@@ -585,6 +591,71 @@ pub struct Engine {
 
 /// What `Work::begin` answers when the store's writer is not free in time.
 const STORE_BUSY: &str = "the store is busy";
+/// How many requests may be waiting at a time, for a connection or for their turn to write. With
+/// that many already waiting, the next one would wait for nothing: it gets its answer at once.
+const MAY_WAIT: usize = 64;
+
+/// How many requests are judged at a time: about as many as there are processors to judge them.
+///
+/// A server gives every connection a thread, and there may be a thousand connections. If all of
+/// them were let in at once, most would hold a seat or a lock while their thread waits for a
+/// processor, and the others would find nothing free. So a request waits at the door, where it
+/// costs nothing, and those inside get on with it.
+struct Door {
+    inside: Mutex<usize>,
+    left: Condvar,
+    room: usize,
+    waiting: AtomicUsize,
+}
+
+/// A request that is inside.
+struct Inside<'a>(&'a Door);
+
+impl Door {
+    fn new(room: usize) -> Door {
+        Door { inside: Mutex::new(0), left: Condvar::new(), room, waiting: AtomicUsize::new(0) }
+    }
+
+    /// Come in, by `deadline` at the latest. None if there is no room by then.
+    ///
+    /// Whoever waits here is asleep and in nobody's way, so everybody may wait. Turning requests
+    /// away at once when many are waiting was tried: answering them cost the processors that the
+    /// requests inside needed, and fewer were judged, not more.
+    fn enter(&self, deadline: Option<Instant>) -> Option<Inside<'_>> {
+        let mut inside = locked(&self.inside);
+        if *inside >= self.room {
+            self.waiting.fetch_add(1, Ordering::Relaxed);
+            let _waiting = InLine(&self.waiting);
+            while *inside >= self.room {
+                inside = match deadline {
+                    None => self.left.wait(inside).unwrap_or_else(|poisoned| poisoned.into_inner()),
+                    Some(deadline) => {
+                        let left = deadline.checked_duration_since(Instant::now()).filter(|left| !left.is_zero())?;
+                        self.left.wait_timeout(inside, left).unwrap_or_else(|poisoned| poisoned.into_inner()).0
+                    }
+                };
+            }
+        }
+        *inside += 1;
+        Some(Inside(self))
+    }
+}
+
+impl Drop for Inside<'_> {
+    fn drop(&mut self) {
+        *locked(&self.0.inside) -= 1;
+        self.0.left.notify_one();
+    }
+}
+
+/// One of the requests that are waiting.
+struct InLine<'a>(&'a AtomicUsize);
+
+impl Drop for InLine<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 fn store_busy(fault: &Fault) -> bool {
     fault.0 == STORE_BUSY
@@ -783,7 +854,9 @@ impl Engine {
         let fever = Engine::stored_fever(&writer).map_err(|fault| format!("{}: {}", db_path.display(), fault.0))?;
         let threads = std::thread::available_parallelism().map_or(8, usize::from);
         let seats: Vec<Mutex<Seat>> =
-            (0..(4 * threads).clamp(16, 256)).map(|_| Mutex::new(Seat { db: None, watch: None, looked: None, published: Arc::clone(&published), generation: 0 })).collect();
+            // More seats than requests may be waiting for their turn to write, each of which keeps its
+            // seat: a request that writes nothing must still find one.
+            (0..(8 * threads).clamp(2 * MAY_WAIT, 512)).map(|_| Mutex::new(Seat { db: None, watch: None, looked: None, published: Arc::clone(&published), generation: 0 })).collect();
         let known = Watch::open(&db_path).and_then(|watch| watch.read()).map_or(0, |tide| tide.mark);
         let lanes = seats.len();
         let engine = Engine {
@@ -796,6 +869,9 @@ impl Engine {
             seats,
             writer: Mutex::new(writer),
             turn: Stripes::new(1),
+            door: Door::new((2 * threads).clamp(4, MAY_WAIT)),
+            waiting_for_a_seat: AtomicUsize::new(0),
+            waiting_to_write: AtomicUsize::new(0),
             gate: Gate::new(threads.clamp(4, 64)),
             stripes: Stripes::new(16384),
             records: Records::new(1024),
@@ -940,17 +1016,45 @@ impl Engine {
     }
 
     // ── the policy and what other processes did ───────────
+    /// Join the requests that are waiting for the same thing, unless there are too many already.
+    fn wait_with_the_others(waiting: &AtomicUsize) -> Option<InLine<'_>> {
+        if waiting.fetch_add(1, Ordering::AcqRel) >= MAY_WAIT {
+            waiting.fetch_sub(1, Ordering::AcqRel);
+            return None;
+        }
+        Some(InLine(waiting))
+    }
+
     fn seat(&self) -> MutexGuard<'_, Seat> {
+        self.seat_by(None).unwrap_or_else(|| locked(&self.seats[locks::seat() % self.seats.len()]))
+    }
+
+    /// A seat: a connection to the store and the policy in force, for the time of one request.
+    /// There are fewer of them than there may be requests at a time. None if no seat is free by
+    /// `deadline`; without a deadline the wait is as long as it takes.
+    fn seat_by(&self, deadline: Option<Instant>) -> Option<MutexGuard<'_, Seat>> {
         let count = self.seats.len();
         let mine = locks::seat() % count;
-        for step in 0..count {
-            match self.seats[(mine + step) % count].try_lock() {
-                Ok(seat) => return seat,
-                Err(std::sync::TryLockError::Poisoned(poisoned)) => return poisoned.into_inner(),
-                Err(std::sync::TryLockError::WouldBlock) => {}
+        let mut waiting = None;
+        loop {
+            for step in 0..count {
+                match self.seats[(mine + step) % count].try_lock() {
+                    Ok(seat) => return Some(seat),
+                    Err(std::sync::TryLockError::Poisoned(poisoned)) => return Some(poisoned.into_inner()),
+                    Err(std::sync::TryLockError::WouldBlock) => {}
+                }
+            }
+            match deadline {
+                None => return Some(locked(&self.seats[mine])),
+                Some(deadline) if Instant::now() >= deadline => return None,
+                Some(_) => {
+                    if waiting.is_none() {
+                        waiting = Some(Engine::wait_with_the_others(&self.waiting_for_a_seat)?);
+                    }
+                    std::thread::sleep(Duration::from_micros(200));
+                }
             }
         }
-        locked(&self.seats[mine])
     }
 
     /// Give the seat its connection and the policy in force.
@@ -1357,7 +1461,17 @@ impl Engine {
     }
 
     fn evaluate_at(&self, event: &Event, now: f64) -> Outcome<Decision> {
-        let mut seat = self.seat();
+        // A guard that makes every request wait is an outage of its own. A request waits at most
+        // `server.max_wait_ms` in all: for a connection to the store, for its client's lock, for
+        // its turn to write. One that would wait longer gets what stands without the store.
+        let wait = self.in_force().config.max_wait;
+        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
+        let Some(_inside) = self.door.enter(deadline) else {
+            return Ok(self.no_time(&self.in_force(), event, now));
+        };
+        let Some(mut seat) = self.seat_by(deadline) else {
+            return Ok(self.no_time(&self.in_force(), event, now));
+        };
         self.ready(&mut seat)?;
         self.refresh(&mut seat, now)?;
         let Seat { db, watch, looked, published, .. } = &mut *seat;
@@ -1366,15 +1480,11 @@ impl Engine {
         if let Some(refused) = self.still_blocked(published, event, now, false) {
             return Ok(refused);
         }
-        // A guard that makes every request wait is an outage of its own. A request waits for its
-        // client's lock at most `server.max_wait_ms`; one that would wait longer is not judged.
-        let wait = published.config.max_wait;
-        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
         let (alone, _passage, _held) = if usual(&event.principals) {
             let passage = self.gate.shared();
             match self.stripes.hold(&event.principals[0], deadline) {
                 Some(held) => (false, passage, Some(held)),
-                None => return Ok(self.unjudged(published, event, now)),
+                None => return Ok(self.no_time(published, event, now)),
             }
         } else {
             (true, self.gate.alone(), None)
@@ -1528,6 +1638,108 @@ impl Engine {
     }
 
     /// The answer when the engine itself failed. See the head of this file.
+    /// The reflexes that need nothing but the request: one that could not be read, a decoy
+    /// credential, a decoy path. Returns what a decoy path is answered with.
+    fn reflexes_of_the_request(published: &Published, view: &Value, reasons: &mut Vec<Reason>) -> Outcome<Option<Value>> {
+        let config = &published.config;
+        let mut decoy = None;
+        if pyjson::truthy(view.get("unreadable")) {
+            reasons.push(Reason::reflex("reflex.unreadable", "A request the guard could not read", "deny", 30.0, "CWE-20"));
+        }
+
+        let (secrets, target, body) = (text_of(view, "_secrets")?, text_of(view, "target")?, text_of(view, "body")?);
+        let mut haystack = String::with_capacity(secrets.len() + target.len() + body.len() + 2);
+        haystack.push_str(secrets);
+        haystack.push(' ');
+        haystack.push_str(target);
+        haystack.push(' ');
+        haystack.push_str(body);
+        if published.tokens.occur_in(&py::text::lower(&haystack)) {
+            reasons.push(Reason::reflex("reflex.honeytoken", "A decoy credential was used", "deny", 100.0, "T1078"));
+        }
+
+        if config.decoys_enabled {
+            let path = decoy::normalize_path(path_of(view)?.unwrap_or(""));
+            if published.decoy_paths.contains(&path) {
+                reasons.push(Reason::reflex("reflex.decoy", "Request for a decoy path", "decoy", 60.0, "T1595.003"));
+                decoy = Some(decoy::render(&path, &config.honeytokens));
+            }
+        }
+        Ok(decoy)
+    }
+
+    /// What stands for a request there is no time for: no time to wait for a connection to the
+    /// store, or for the request of the same client that is being judged.
+    ///
+    /// The Python engine does not judge such a request at all. Here the rules are in memory and
+    /// cost a microsecond, so they are asked: a request that a rule refuses is refused by that
+    /// rule, with nothing known of the client and nothing recorded. Whoever floods the guard does
+    /// not get an attack through by it. Any other request gets what `unjudged` gives it.
+    fn no_time(&self, published: &Published, event: &Event, now: f64) -> Decision {
+        if let Some(refused) = self.still_blocked(published, event, now, true) {
+            return refused;
+        }
+        match self.by_rules_alone(published, event, now) {
+            Ok(Some(decision)) => {
+                self.unrecorded(published, now);
+                decision
+            }
+            _ => self.unjudged(published, event, now),
+        }
+    }
+
+    /// The decision the rules and the reflexes of the request give by themselves, if it is a
+    /// refusal. The client is taken for one without standing, which is what an unknown client is.
+    fn by_rules_alone(&self, published: &Published, event: &Event, now: f64) -> Outcome<Option<Decision>> {
+        let config = &published.config;
+        let view = &event.view;
+        if !view.is_object() {
+            return Ok(None);
+        }
+        let mut reasons: Vec<Reason> = Vec::new();
+        let mut decoy = Engine::reflexes_of_the_request(published, view, &mut reasons)?;
+        for position in published.index.candidates(view) {
+            let Some(rule) = published.rules.get(position) else { continue };
+            if rule.not_portable.is_some() || !matches!(rule.matcher.matches(view), Ok(true)) {
+                continue;
+            }
+            if rule.observing && !(rule.proven && config.contain_while_observing) {
+                continue;
+            }
+            reasons.push(Reason {
+                rule: rule.id.clone(),
+                title: rule.title.clone(),
+                action: rule.action.clone(),
+                danger: rule.danger,
+                origin: rule.origin.clone(),
+                taxonomy: rule.taxonomy.clone(),
+            });
+        }
+        let mut action = "allow";
+        for reason in &reasons {
+            if reason.rank() > rank(action).unwrap_or(0) {
+                action = if reason.action == "decoy" { "decoy" } else { reason.action.as_str() };
+            }
+        }
+        if action == "ask" {
+            action = "deny";
+        }
+        if rank(action).unwrap_or(0) < 2 {
+            return Ok(None);
+        }
+        if action != "decoy" {
+            decoy = None;
+        }
+        let mut decision = Decision::plain(action, "normal", event);
+        decision.danger = pyjson::sum(reasons.iter().map(|reason| reason.danger)).map_or(0.0, |total| if total < 100.0 { total } else { 100.0 });
+        decision.reasons = reasons;
+        decision.decoy = decoy;
+        decision.fever = self.fever(now);
+        decision.enforced = !config.observe;
+        decision.shed = true;
+        Ok(Some(decision))
+    }
+
     /// A request was answered and nothing about it was written down, because the store was busy
     /// for longer than a request may wait.
     fn unrecorded(&self, published: &Published, now: f64) {
@@ -1701,7 +1913,17 @@ impl<'e> Work<'e> {
             // Everything that is written goes through one connection, one decision at a time. A
             // request that would wait for it longer than it may wait at all gives up, and its
             // caller decides what stands without a record (`decide`).
-            let turn = self.engine.turn.hold("", self.deadline).ok_or_else(|| Fault(STORE_BUSY.to_string()))?;
+            let busy = || Fault(STORE_BUSY.to_string());
+            let turn = match self.deadline {
+                None => self.engine.turn.hold("", None).ok_or_else(busy)?,
+                Some(deadline) => match self.engine.turn.hold("", Some(Instant::now())) {
+                    Some(turn) => turn,
+                    None => {
+                        let _waiting = Engine::wait_with_the_others(&self.engine.waiting_to_write).ok_or_else(busy)?;
+                        self.engine.turn.hold("", Some(deadline)).ok_or_else(busy)?
+                    }
+                },
+            };
             let writer = locked(&self.engine.writer);
             writer.begin()?;
             self.turn = Some(turn);
@@ -1935,30 +2157,7 @@ impl<'e> Work<'e> {
         let (engine, published, now) = (self.engine, self.published, self.now);
         let config = &published.config;
         let view = &event.view;
-        let mut decoy = None;
-
-        if pyjson::truthy(view.get("unreadable")) {
-            reasons.push(Reason::reflex("reflex.unreadable", "A request the guard could not read", "deny", 30.0, "CWE-20"));
-        }
-
-        let (secrets, target, body) = (text_of(view, "_secrets")?, text_of(view, "target")?, text_of(view, "body")?);
-        let mut haystack = String::with_capacity(secrets.len() + target.len() + body.len() + 2);
-        haystack.push_str(secrets);
-        haystack.push(' ');
-        haystack.push_str(target);
-        haystack.push(' ');
-        haystack.push_str(body);
-        if published.tokens.occur_in(&py::text::lower(&haystack)) {
-            reasons.push(Reason::reflex("reflex.honeytoken", "A decoy credential was used", "deny", 100.0, "T1078"));
-        }
-
-        if config.decoys_enabled {
-            let path = decoy::normalize_path(path_of(view)?.unwrap_or(""));
-            if published.decoy_paths.contains(&path) {
-                reasons.push(Reason::reflex("reflex.decoy", "Request for a decoy path", "decoy", 60.0, "T1595.003"));
-                decoy = Some(decoy::render(&path, &config.honeytokens));
-            }
-        }
+        let decoy = Engine::reflexes_of_the_request(published, view, reasons)?;
 
         // An edge in front of the engine passes most requests without asking, so the engine counts
         // too few. The edge counts all of them and says how many when it does ask.

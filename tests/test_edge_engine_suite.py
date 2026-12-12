@@ -27,7 +27,10 @@ MODULES = ("test_engine", "test_hot_path", "test_immune", "test_poisoning", "tes
 WRITES = "counts what the Python engine writes by wrapping its store; the edge writes to the store itself"
 OUTSIDE = ("blocks or releases the client from the Python process and expects the judging engine to know at once; "
            "an engine in another process learns of it from the store, one request or two seconds later")
+STRICTER = ("sends an attack while the engine is busy and expects it to pass unjudged, as it does with the Python "
+            "engine; the edge has its rules in memory, asks them even then, and refuses it")
 PYTHON_ONLY: dict[str, str] = {
+    "test_hot_path.Overload.test_a_request_that_would_wait_too_long_is_not_judged": STRICTER,
     "test_hot_path.QuietRequests.test_a_request_something_is_noted_about_is_always_written": WRITES,
     "test_hot_path.QuietRequests.test_an_established_clients_record_is_not_rewritten_for_every_request": WRITES,
     "test_hot_path.QuietRequests.test_zero_writes_every_request": WRITES,
