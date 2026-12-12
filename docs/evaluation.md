@@ -357,7 +357,7 @@ A rule that only observes for its first day does nothing against an attacker tha
 
 One run with a connected model as the defender (`--writer model`, lenient application, four days, two investigations a day, about eight minutes): no rule was in force during the first three days and everything got through (20, 16 and 16 working spellings). On the fourth day six rules were in force; at the end none of the 39 spellings that had ever got through still passed, and the exam refused 183 of 184, against 98% for the built-in synthesizer. Legitimate requests all passed. This is one run, and why the first three days ended without a rule in force was not looked into.
 
-The arena's attacker is a fixed set of operators over a model application that we wrote. A defence tuned against a fixed attacker tends to fall to one that adapts; the exam and the separate judge are there to limit that, and do not remove it.
+The attackers these tables were measured with are scripted: a fixed set of operators over a model application that we wrote. A defence tuned against a fixed attacker tends to fall to one that adapts; the exam and the separate judge are there to limit that, and do not remove it. The arena also has an attacker that adapts, a language model that invents its own rewrites from what got through and what was refused (`immunity arena --attacker model`, [arena.md](arena.md#a-model-as-the-attacker)). A run with it is not repeatable, and no figures for it are reported here yet.
 
 ## A real model as the writer
 

@@ -168,7 +168,7 @@ The agent gate now reads a command line the way a shell does, so `echo 'curl ...
 
 ### The arena: the defence against a simulated attacker
 
-`immunity arena` runs a simulated attacker against the defence, in memory, for several simulated days. The attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence learns through the same lifecycle as in production. No request leaves the process, and the live database and rules are not touched.
+`immunity arena` runs a simulated attacker against the defence, in memory, for several simulated days. By default the attacker is a scripted search: it rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. It can also be a model that invents its own rewrites (`--attacker model`, below). The defence learns through the same lifecycle as in production. No request leaves the process, and the live database and rules are not touched.
 
 | Ten runs of eight days | Before | Now |
 |---|---|---|
@@ -193,7 +193,7 @@ The attacker can also be one of two kinds of autonomous testing agent, modelled 
 
 An agent that reads the source asks for no decoy path, so the defence has nothing to learn from. A decoy credential planted in the application's tree (`immunity canary plant`) is what gives it away. The last row follows public descriptions of ARTEX; on its first day everything gets through, because a new rule only observes for a day. With `learning.contain_while_observing` that drops to 216 of 593.
 
-The defender in the arena can be the connected model (`immunity arena --writer model`); the attacker is always the scripted search. The defender loop also runs the arena once a day on a private copy of the rules and reports what they do not cover.
+Either side can be a model. `immunity arena --writer model` has the connected AI defender write the rules. `immunity arena --attacker model` has a model attack: each simulated day it devises new spellings from what got through and what was refused, drops a kind of trick that is blocked, changes its approach altogether when nothing new has got through for two days, and tries again everything that ever worked. A spelling counts only when the model application confirms it; the attacker is shown what came back, never the defence's rules. The attackers in the tables above (`search`, `scanner`, `reader`, `swarm`) are scripted, which is why those tables can be run again and give the same figures. No figures are reported for the model attacker yet. The defender loop also runs the arena once a day on a private copy of the rules, with the scripted search, and reports what they do not cover.
 
 ## What it protects, and how you attach it
 
@@ -351,7 +351,7 @@ Known limits:
 | [Performance](docs/performance.md) | What the guard costs a request, how much each engine judges, what happens beyond that |
 | [The edge](docs/edge.md) | The request path in Rust: the endpoint that judges, the proxy, and how it is kept the same as the Python engine |
 | [Several machines](docs/fleet.md) | A hub and its nodes: shared verdicts, one set of rules, evidence from every machine |
-| [The arena](docs/arena.md) | A simulated attacker against the defence, in memory, generation by generation |
+| [The arena](docs/arena.md) | A simulated attacker, scripted or a model, against the defence, in memory, generation by generation |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
 | [Safety](docs/safety.md) | What it never does, what it stores |
 | [Threat model](docs/threat-model.md) | Attack classes and the taxonomies rules are tagged with |

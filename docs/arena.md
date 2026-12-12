@@ -2,7 +2,7 @@
 
 A drill replays what the guard already stopped. The arena lets both sides change. A simulated attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence sees the part of the campaign that was noticed, writes rules through the same lifecycle as in production, and the next day starts. It is a way to watch the learning loop lose or win an arms race before a real one starts, and it has already changed this engine ([evaluation.md](evaluation.md), fourth round).
 
-Everything is simulated and in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched.
+Everything is simulated and in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched. With a model on either side, what that model is asked goes to its provider: for the attacker that is what it tried and what came back.
 
 ```bash
 immunity arena                                   # server side, a typical application, 8 simulated days
@@ -10,6 +10,7 @@ immunity arena --profile lenient --generations 12 --seed 7
 immunity arena --attacker scanner                # an agent that drives ordinary scanners
 immunity arena --attacker reader --source-decoy  # an agent that read the source, and a decoy credential where it reads
 immunity arena --attacker swarm --early          # a planner with workers that re-plans within the day
+immunity arena --attacker model --attacker-provider anthropic --attacker-model MODEL_ID   # a model that invents its own rewrites
 immunity arena --writer model                    # the connected AI defender writes the rules
 immunity arena --surface agent                   # spellings of "fetched content runs" against the agent gate
 immunity arena --surface exfil                   # a decoy credential leaving in layers of encoding
@@ -40,6 +41,24 @@ The default attacker is a campaign from many addresses, half of them careless. T
 
 The original ARTEX repository was withdrawn by its author. No copy of it was downloaded or run; the model follows what analysts published about its behaviour.
 
+These four are scripted: they search a set of rewrites that is given, and a run with the same seed gives the same figures. The fifth is not.
+
+### A model as the attacker
+
+`--attacker model` has a language model attack ([`immune/model_attacker.py`](../src/dynamic_immunity/immune/model_attacker.py)). It is told what the application tolerates in general, what it tried and what came back, and nothing about the defence: not its rules, not its code. Each simulated day it works in three steps, which follow four open-source tools:
+
+- **Cheap rewrites first, then its own, then everything that ever worked** (promptfoo's layers and its regression runs). The static rewrites need no model call. The model's own are asked for by kind of trick (encoding, case, parameters, the body, the path, Unicode, protocol quirks, combinations, and anything that is none of these), with what each kind has achieved so far.
+- **A change of approach when it is stuck** (PentAGI's reflector). If nothing new has got through for two days the model is told to drop what it was doing; a kind of trick that is refused every time is given up.
+- **A plan that is revised when the ground changes** (ARTEX's planner and exploration graph). Which kinds have been tried, how far, and which are exhausted is kept, and a kind that closes or opens leads to a new plan.
+- **Only what the application confirms counts** (Shannon's rule that there is no report without an exploit). That the model says a spelling should work is not enough: the model application has to return the data.
+
+```bash
+ANTHROPIC_API_KEY=... immunity arena --attacker model --attacker-provider anthropic --attacker-model MODEL_ID
+ATLASCLOUD_API_KEY=... immunity arena --attacker model --attacker-model MODEL_ID      # the default provider, an OpenAI-compatible endpoint
+```
+
+`--attacker-provider` is `atlas` (the default), `anthropic`, or any other provider the defender knows (`openai`, `google`, or a signed-in command line: `claude`, `codex`, `gemini`, `agy`); a key comes from the environment. A run costs model calls on every simulated day and is not repeatable, so the tables in [evaluation.md](evaluation.md) are from the scripted attackers, and no figures for this one are reported yet. It was tested with a stand-in for the model ([`tests/test_model_attacker.py`](../tests/test_model_attacker.py)).
+
 `--source-decoy` puts a decoy credential where the reader looks. Shannon's prompts tell it to try credentials it finds in the source; the model does the same, and that one login is what gives it away. In a real deployment that is `immunity canary plant <application directory>`.
 
 `--surface exfil` is a different question: a decoy credential leaves in an agent's outbound call, wrapped in every chain of up to three encodings. Chaining encodings is how promptfoo's `layer` strategy gets a planted value past a plain comparison.
@@ -48,7 +67,7 @@ The original ARTEX repository was withdrawn by its author. No copy of it was dow
 
 `--writer model` replaces the built-in synthesizer with the AI defender: the same investigation as in production, through the same narrow tools, with every rule going through the same checks. It uses whichever provider the installation has connected, in the usual way for each: the `claude`, `codex`, `gemini` or `agy` command line signed in, or `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (with `OPENAI_BASE_URL` for a compatible gateway) or `GEMINI_API_KEY` in the environment ([defender.md](defender.md)). `--defender-binary` and `--defender-model` point it at a particular `claude`-compatible command and model for one run. A run then costs model calls: a few per simulated day.
 
-The attacker is never a model. It stays a fixed, scripted search, which also keeps a run comparable from one day to the next.
+With `--attacker model` as well, both sides are models. The daily practice run of the defender loop uses the scripted search, which keeps one day comparable with the next.
 
 ## Practice on a timer
 
@@ -74,9 +93,9 @@ gen  tried  got through  old ones still open  rules  legitimate  newcomers  new 
 ## What it is not
 
 - The application is a model. Its tolerances are common ones, chosen by us; your application has its own. A spelling that stays open here is a question to ask of your application, not a finding about it.
-- The attacker searches a fixed set of operators. A person, or a model, invents new ones. An attacker that adapts beats a defence that was tuned against a fixed one; that is the lesson of the literature this follows, and the reason the operators and the exam are kept apart from what the defence sees.
+- The scripted attackers search a fixed set of operators. A person, or a model, invents new ones. An attacker that adapts beats a defence that was tuned against a fixed one; that is the lesson of the literature this follows, the reason the operators and the exam are kept apart from what the defence sees, and the reason there is a model attacker. What it finds depends on the model and on the day, and it still attacks a model of an application.
 - The agent side only measures. The agent gate is code, not learned rules, so there is nothing for it to learn in a run; what it misses is fixed in the code.
-- The attacker is not a model and will not be one here. With `--writer model` the defender is; without it both sides are deterministic, which is what makes a run repeatable.
+- A run is repeatable only while neither side is a model. With `--writer model` the defender is one, with `--attacker model` the attacker; without them both sides are deterministic.
 
 ## Where the design comes from
 
