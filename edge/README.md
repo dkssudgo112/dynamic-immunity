@@ -126,3 +126,41 @@ The `reference` tests cover every code point (lower and upper case, NFKC, white 
 | `src/py/hashlib.rs` | SHA-1 and SHA-256 |
 | `src/py/tables.rs` | generated: the Unicode properties, the HTML5 names, the engine's list of combining marks |
 | `src/py/reference.rs` | the tests against the interpreter |
+## The exact rule evaluator
+
+`src/exact.rs` evaluates a rule's match tree on a view exactly as `rules.py` does, for the engine that is being ported to Rust. Unlike `src/rules.rs` it has no "unknown": `Matcher::matches` returns what `rules._eval` returns, or `Unportable` with the reason (Python raises there; a regular expression uses a backreference, a conditional group or `\N{name}`; a text cannot be known from a JSON value, see `src/pyrepr.rs`). `Index` is `rules.RuleIndex`.
+
+It adds two dependencies, `regex-automata` and `regex-syntax`, which are the crates `regex` is made of, and turns on serde_json's `float_roundtrip`, without which a float of 16 or 17 digits can be read one unit in the last place off.
+
+Everything that depends on Python is taken from Python: `src/rule_tables.rs` is written by `tools/gen_rule_tables.py` from the interpreter itself (`\w`, `\d`, `\s`, the case tables of `re`, `str.isprintable`, the digits `float()` reads). The file in the repository is the one for Python 3.14 (Unicode 16.0.0); the evaluator answers as that version does.
+
+```bash
+echo '{"match": {"field": "target", "op": "regex", "value": "\\bunion\\s+select\\b"}, "view": {"target": "/q?a=1 union select 2"}}' \
+  | ./target/release/immunity-edge match
+```
+
+```json
+{"result":true}
+```
+
+`match` reads one JSON object a line (the forms are listed at the top of `src/exact_lines.rs`) and exists so that the evaluator can be compared with Python:
+
+```bash
+PYTHONPATH=../src python3.14 -m unittest ../tests/test_edge_rules.py              # a fixed set of cases, a few seconds
+PYTHONPATH=../src python3.14 tools/fuzz_regex.py --comparisons 5000000              # regular expressions; --focus atomic|case|boundary|prefix
+PYTHONPATH=../src python3.14 tools/fuzz_rules.py --part trees --comparisons 2000000 # match trees; --part index|dicts|str|float|glob
+python3.14 tools/repo_regexes.py                                                    # every pattern a rule in this repository uses
+PYTHONPATH=../src python3.14 tools/bench_rules.py                                   # the time for the shipped server rules
+```
+
+| File | What it holds |
+|---|---|
+| `src/exact.rs` | match trees on JSON views (`Matcher`), the rules that can match a view (`Index`) |
+| `src/pyregex.rs` | `re.search` for a str pattern: which way a text is evaluated, the automata, the framing of texts |
+| `src/pyre_parse.rs` | Python's `re` syntax (a port of `re/_parser.py`) and what the flags make of it |
+| `src/pyre_vm.rs` | the slow evaluator, for look-arounds and the texts the automata have no exact form for |
+| `src/pyre_set.rs` | sets of code points, and Python's classes and case mappings |
+| `src/pyglob.rs` | `fnmatch.fnmatchcase` |
+| `src/pyrepr.rs` | `str()`, `repr()`, `float()` and `bool()` of a JSON value |
+| `src/rule_tables.rs` | generated: what Python says about every code point |
+| `src/exact_lines.rs` | the `match` subcommand |

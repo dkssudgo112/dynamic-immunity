@@ -12,7 +12,15 @@ path = "src/main.rs"
 
 [dependencies]
 regex = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
+# The exact rule evaluator builds automata from syntax trees of its own: the two crates the
+# `regex` crate itself is made of, in the versions it already brings in.
+regex-automata = "0.4"
+regex-syntax = "0.8"
+# float_roundtrip: a float is read as the nearest float to what is written, as Python reads it.
+# Without it serde_json is one unit in the last place off for some numbers of 16 or 17 digits.
+# preserve_order: the keys of an object stay in the order they were given, which is the order
+# Python prints a dict in.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 
 [profile.release]
 opt-level = 3

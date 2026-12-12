@@ -5,10 +5,19 @@
 
 #![forbid(unsafe_code)]
 
+mod exact;
+mod exact_lines;
 mod plain;
 mod policy;
 mod py;
+mod pyglob;
+mod pyre_parse;
+mod pyre_set;
+mod pyre_vm;
+mod pyregex;
+mod pyrepr;
 mod reader;
+mod rule_tables;
 mod rules;
 mod server;
 mod spool;
@@ -37,6 +46,11 @@ usage:
   immunity-edge view
       Read requests from standard input, one JSON object a line (as for explain, with \"body_b64\" for a body),
       and print for each the principals and the view the engine's http_event gives, as Python prints them.
+  immunity-edge match
+      Evaluate rules exactly as the engine does. Standard input, one JSON object a line:
+      {\"match\": tree, \"view\": {...}} gives {\"result\": true} or {\"unportable\": \"why\"};
+      {\"pattern\": \"a+\", \"text\": \"caab\"} the same for a regular expression;
+      {\"candidates\": [tree, ...], \"view\": {...}} gives the positions of the rules that can match.
 ";
 
 fn main() -> ExitCode {
@@ -45,6 +59,7 @@ fn main() -> ExitCode {
         Some("serve") => serve(&arguments[1..]),
         Some("explain") => explain(&arguments[1..]),
         Some("view") => reader::view_command(&arguments[1..]),
+        Some("match") if arguments.len() == 1 => exact_lines::answer_lines().map_err(|error| error.to_string()),
         Some("--help" | "-h" | "help") => {
             print!("{USAGE}");
             return ExitCode::SUCCESS;
