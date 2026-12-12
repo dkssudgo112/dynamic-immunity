@@ -500,7 +500,8 @@ ODD_BOUNDARIES = ("x" * 201, "b\u00e9", "\u20ac", "caf\u00e9\u20ac", "a;b", "\u0
 MULTIPART_TYPES = ("multipart/form-data; boundary=%s", "multipart/form-data; boundary=%s", "multipart/form-data; boundary=%s",
                    "Multipart/Form-Data ; charset=utf-8; BOUNDARY=%s ; x=y", "multipart/form-data;boundary=%s", "MULTIPART/FORM-DATA; Boundary=%s",
                    "\tmultipart/form-data\t;\tboundary=%s\t", " multipart/form-data ; x=1 ; boundary=%s", "multipart/form-data; boundary=%s; xboundary=y",
-                   "multipart/form-data; boundary=%s;", "multipart/form-data; boundary =%s", "multipart/form-data; charset=utf-8; boundary=%s",
+                   "multipart/form-data; boundary=%s;", "multipart/form-data; x =1; boundary=%s", "multipart/form-data; charset=utf-8; boundary=%s",
+                   "multipart/form-data; boundary =%s", "multipart/form-data; boundary\t=%s", "multipart/form-data; BOUNDARY \t =%s", "multipart/form-data; boundary\u00a0=%s",
                    # a boundary that can be read in two ways, or in none
                    "Multipart/Form-Data; charset=utf-8; BOUNDARY = %s ; x=y", "multipart/form-data; boundary= %s", "multipart/form-data; boundary = %s",
                    "multipart/form-data; x=1; boundary=%s; boundary=other", "multipart/form-data; boundary=other; boundary=%s", "multipart/form-data; boundary=%s; BOUNDARY=%s",
@@ -701,12 +702,52 @@ def part_of(rng, hostile, marker, eol, n):
     return head + blank + content + (end if rng.random() < 0.9 else b"")
 
 
+def plain_form(rng, hostile, marker):
+    """A form as clients write one: fields and files, every part plain, lines that end in CR LF, a
+    closing line. Then, half of the time, one thing that is not so: something before the first
+    delimiter or after the last part, a part that is not plain before, between or after the others,
+    what could be a delimiter to somebody in a field or in a file, a closing line in the middle."""
+    def plain_part(n):
+        roll = rng.random()
+        if roll < 0.45:
+            content = rng.choice(ATTACKS_SENT + (b"v", b"", b"a b", "\uac00".encode(), b"a\x00b"))
+            return b'Content-Disposition: form-data; name="n%d"\r\n\r\n' % n + content + b"\r\n"
+        name = rng.choice((b'"a.png"', b'"photo 1.png"', b"a.png", b'"\xec\x82\xac\xec\xa7\x84.jpg"', b'""', b"a.png; filename*=utf-8''a.png", b"a.png; filename*=utf-8''"))
+        extra = rng.choice((b"", b"Content-Type: image/png\r\n", b"Content-Type: application/octet-stream\r\nContent-Length: 3\r\n", b"Content-Transfer-Encoding: base64\r\n"))
+        return b'Content-Disposition: form-data; name="f%d"; filename=' % n + name + b"\r\n" + extra + b"\r\n" + rng.choice(BINARY + ATTACKS_SENT) + b"\r\n"
+
+    pieces = [marker + b"\r\n" + plain_part(n) for n in range(rng.randint(1, 5))]
+    before, after = b"", marker + b"--" + rng.choice((b"\r\n", b"\r\n", b""))
+    roll = rng.random()
+    if roll < 0.5:
+        pass
+    elif roll < 0.58:                   # before the first delimiter: something, or nothing but blanks
+        before = rng.choice((b"preamble\r\n", b"x", b"\r\n", b" \t\r\n", b"\n", b"\x00\r\n", hostile(rng, 3).encode("utf-8", "replace") + b"\r\n"))
+    elif roll < 0.66:                   # after the last part: something, or nothing but blanks
+        after = marker + b"--\r\n" + rng.choice((b"epilogue", b"not empty\r\n", b" \t\r\n", b"\r\n", b"\n\n", b"\x00", b"x"))
+    elif roll < 0.8:                    # a part that is not plain, before, between or after the others
+        odd = rng.choice((b'Content-Disposition: form-data; name="q"\r\nno empty line\r\n', b'Content-Disposition: form-data; name="q"\r\n \r\nx\r\n',
+                          b'no colon here\r\nContent-Disposition: form-data; name="q"\r\n\rx\r\n', b'Content-Disposition: form-data; name="q"\n\nx\n', b"",
+                          b'Content-Disposition: form-data; name="q"; filename= x\r\n\r\nx\r\n', b"\r\n", b'Content-Disposition : form-data; name="q"\r\n\r\nx\r\n',
+                          b'Content-Disposition: form-data; name="q"\r\n\r\n', b"x\r\n"))
+        pieces.insert(rng.randint(0, len(pieces)), marker + rng.choice((b"", b"", b"", b"\x0b", b" ")) + b"\r\n" + odd)
+    elif roll < 0.92:                   # what could be a delimiter to somebody, in a field or in a file; or something like it
+        like = rng.choice((marker, marker, marker + b"--", b"\r" + marker + b"\r\n", marker[:-1], marker.lower() if marker.lower() != marker else marker.upper(), marker[1:], b"-" + marker))
+        at = rng.randrange(len(pieces))
+        pieces[at] = pieces[at][:-2] + b" " + like + b" y\r\n"
+    else:                               # a closing line in the middle
+        pieces.insert(rng.randint(0, len(pieces)), marker + b"--\r\n")
+    return before + b"".join(pieces) + after
+
+
 def multipart(rng, hostile):
     """A content type and a multipart body, and the boundary the body uses (most often the one the type names)."""
     boundary, spelled = boundary_spelling(rng)
     kind = rng.choice(MULTIPART_TYPES) if rng.random() < 0.3 else "multipart/form-data; boundary=%s"
     content_type = kind.replace("%s", spelled)
     used = boundary.encode("latin-1", "replace") if rng.random() < 0.92 else rng.choice((b"XyZ", b"other", boundary.encode("utf-8"), b""))
+    if rng.random() < 0.35:
+        return content_type, plain_form(rng, hostile, b"--" + used), used
     eol = rng.choice((b"\r\n", b"\r\n", b"\r\n", b"\r\n", b"\r\n", b"\n"))
     marker = b"--" + used
 
@@ -825,8 +866,12 @@ def sniffed(rng, hostile):
         return rng.choice((b"", b"", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00", b"\xef\xbb\xbf", b"\xff", b"\x00\x00\xfe")) + text.encode(
             rng.choice(("utf-16-le", "utf-16-be", "utf-32-le", "utf-8", "utf-8"))) + rng.choice((b"", b"", b"%00", b"\x00"))
     if roll < 0.12:                     # a zero byte the way JSON writes it, in what begins like JSON and in what does not
-        return (rng.choice((b"", b"", b" ", b"\t\r\n ", b"\x0b", b"\x00", b"x", b"\xef\xbb\xbf", b"\xc2\xa0")) + rng.choice((b"{", b"{", b"[", b"[{", b"(", b'"'))
-                + rng.choice((b'"file": "a.php\\u0000.jpg"', b'"a": "\\\\u0000"', b'"a": "\\U0000"', b'"a": "\\u000"', b'"a": "\\u00000"', b'"a": 1', b"\\u0000", b'"\\u0000'))
+        escape = b"\\" * rng.choice((0, 1, 1, 1, 2, 2, 3, 4, 5, 6, 7, 400, 401)) + rng.choice((b"u0000", b"u0000", b"u0000", b"U0000", b"u000", b"u00000", b"x00", b"u0001"))
+        return (rng.choice((b"", b"", b" ", b"\t\r\n ", b"\x0b", b"\x00", b"x", b"\xef\xbb\xbf", b"\xef\xbb\xbf", b"\xef\xbb\xbf\xef\xbb\xbf \t", b" \xef\xbb\xbf", b"\xc2\xa0",
+                            b"\xff\xfe", b"\xef\xbb"))
+                + rng.choice((b"{", b"{", b"[", b"[{", b"(", b'"'))
+                + rng.choice((b'"file": "a.php' + escape + b'.jpg"', b'"a": "' + escape + b'"', b'"a": "x' + escape + b" and " + escape + b'"', b'"a": 1', escape, b'"' + escape,
+                              b'"\\\\": "' + escape + b'"'))
                 + rng.choice((b"}", b"]", b"", b"}]", b"\x00}")))
     if roll < 0.24:
         return message(rng)
@@ -953,7 +998,9 @@ def dispositions(count, seed):
 CREDENTIAL_NAMES = ("password", "password", "Password", "PASSWORD", "pass%77ord", "user[password]", "password[]", "api_key", "apiKey", "API_KEY", "access_token", "csrf_token",
                     "authenticity_token", "secret", "client_secret", "Authorization", "credential_id", "token", "token", "token[]", "token[3]", "tok%65n", "to\u212aen",
                     "\uff54\uff4f\uff4b\uff45\uff4e", "pass+word", "passw", "token+", "+token", "reset_token", "x-secret-y", "apikey", "passwd", "TOKEN", "\u0130token", "token\u00e9",
-                    "pass%2577ord", "api%5Fkey", "to&#107;en", "secret%00", "PASSWD[]", "my.token.value")
+                    "pass%2577ord", "api%5Fkey", "to&#107;en", "secret%00", "PASSWD[]", "my.token.value", "tok%2565n", "tok%252565n", "tok%25252565n", "pass%E2%80%8Bword",
+                    "PASS%57ORD", "pass%00word", "pass/**/word", "to\u0301ken", "x" * 123 + "token", "x" * 124 + "token", "x" * 125 + "token", "x" * 130 + "token", "%74oken[]",
+                    "TOKEN\u0130", "\uff30\uff21\uff33\uff33\uff37\uff2f\uff32\uff24", "pass%C2%ADword", "pa%73sword%20", "to%EF%BD%8Ben", "&#x74;oken")
 ORDINARY_NAMES = ("q", "id", "page", "next", "user", "username", "name", "tab", "sort", "", " ", "a[]", "k%65y", "pass", "word", "tok", "en")
 ATTACK_VALUES = ("1'+union+select+password+from+users--", "../../../etc/passwd", "'+or+1=1--", "x%00.php", "${jndi:ldap://203.0.113.1/a}", "%3Cscript%3Ealert(1)%3C/script%3E",
                  "1;select+pg_sleep(5)", "..%2f..%2fetc%2fpasswd", "un/**/ion+sel/**/ect", "{{7*7}}", "http://169.254.169.254/latest/meta-data/")
@@ -1133,6 +1180,7 @@ def redact_text(rng, kind):
         secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "_token"))
         return (rng.choice(("", "", "user=alice&", '{"user": "alice", "', "<login><", "title=my ", "'")) + rng.choice(("", "", "user_", "x-", "new[", "a.")) + secret
                 + rng.choice(("", "", "", "s", "_confirmation", "[]", " confirmation", " recipe", "]", " again and again", "  twice", ", please", " a" * 30, " a" * 31, " a" * 32,
+                              " (again)", "(s)", " ((x)) ", " ) (", " [again]", " {again}", "()", " (a)" * 15, " (a)" * 16, "(",
                               " " * 62, " " * 63, " " * 64, " and \u00e9", " a\"b", " (again)")) + rng.choice(("", "", '"', '"', "'", "'", '""', "'\"", "\"'"))
                 + " " * rng.choice((0, 0, 0, 1, 1, 2, 5)) + rng.choice(("=", "=", ":", ":", ">", ">", "", "\t=", ";", "\u00a0=")) + rng.choice(("", "", " ", "  "))
                 + word() + rng.choice(("", "", "&password=late", '", "token" : "late"')))

@@ -117,23 +117,37 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         text_name = lambda kind: any(name in kind for name in ("json", "x-www-form-urlencoded", "xml", "text/", "graphql"))
         self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
         self.assertGreater(share(lambda request, seen: seen["content_type"] and not text_name(seen["content_type"]) and seen["body"]), 0.03)     # read as text all the same
-        # Forms. One whose boundary every reader takes alike is taken apart; a part that is written
-        # the plain way and is a file is left unread; any other part is read, and its header too.
-        boundary = lambda request, seen: events.boundary_of(seen["headers"].get("content-type", "")) if request["body"] else b""
-        parts = lambda request, seen: events.multipart_parts(request["body"][:65536], boundary(request, seen)) if boundary(request, seen) else []
-        plain = lambda request, seen: [events._plain(part) for part in parts(request, seen)[1:]]
-        unread = lambda request, seen: [part for part in plain(request, seen)
-                                        if part is not None and events._is_a_file(part[0]) and b"--" + boundary(request, seen) not in part[2]]
+        # Forms. One whose boundary every reader takes alike is taken apart. A file is left unread only
+        # in a form that is plain all through: nothing before the first delimiter, every part plain
+        # and without the marker in its content, nothing after the last part. In any other form
+        # every part is read, a file without its zero bytes, and the header of a part that is not plain.
+        def taken_apart(request, seen):
+            """(the boundary, the parts, each as `_plain` reads it, the plain ones that are files, whether the form is plain all through)"""
+            named = events.boundary_of(seen["headers"].get("content-type", "")) if request["body"] else b""
+            parts = events.multipart_parts(request["body"][:65536], named) if named else []
+            read = [events._plain(part) for part in parts[1:]]
+            whole = bool(parts) and not parts[0].strip() and all(
+                (part is not None and b"--" + named not in part[2]) or (at == len(read) - 1 and not parts[-1].strip()) for at, part in enumerate(read))
+            return named, parts, read, [part for part in read if part is not None and events._is_a_file(part[0])], whole
+
+        forms = [taken_apart(request, seen) for request, seen in zip(self.requests, views)]
+        of_forms = lambda test: sum(1 for request, seen, taken in zip(self.requests, views, forms) if test(request, seen, *taken)) / len(views)
         form = lambda seen: "multipart/form-data" in seen["content_type"]
-        self.assertGreater(share(lambda request, seen: parts(request, seen) and "=" in seen["body"]), 0.02)
-        self.assertGreater(share(lambda request, seen: form(seen) and request["body"] and not boundary(request, seen)), 0.01)
-        self.assertGreater(share(lambda request, seen: any(part is None for part in plain(request, seen))), 0.018)
-        self.assertGreater(share(lambda request, seen: unread(request, seen)), 0.008)
-        self.assertGreater(share(lambda request, seen: any(b"\x00" in part[2] for part in unread(request, seen)) and not seen["has_null"]), 0.005)
-        self.assertGreater(share(lambda request, seen: any(part is not None and events._is_a_file(part[0]) for part in plain(request, seen))
-                                 and len(unread(request, seen)) < sum(1 for part in plain(request, seen) if part is not None and events._is_a_file(part[0]))), 0.0005)
-        self.assertGreater(share(lambda request, seen: parts(request, seen) and b"content-transfer-encoding:" in request["body"].lower()), 0.004)
-        self.assertGreater(share(lambda request, seen: len(parts(request, seen)) > 200), 0.0003)
+        boundary = lambda request, seen: events.boundary_of(seen["headers"].get("content-type", "")) if request["body"] else b""
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: parts and "=" in seen["body"]), 0.02)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: form(seen) and request["body"] and not named), 0.01)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: any(part is None for part in read)), 0.018)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: whole and files), 0.008)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: whole and any(b"\x00" in part[2] for part in files) and not seen["has_null"]), 0.004)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole), 0.004)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole and parts[0].strip()), 0.0008)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole and any(part is None for part in read[:-1])), 0.001)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole
+                                    and any(part is not None and b"--" + named in part[2] for part in read)), 0.0008)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: parts and not whole and not seen["has_null"] and any(
+            part is not None and b"\x00" in part[2] and (b"filename" in part[0] or b"filename*" in part[0]) for part in read)), 0.0005)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: parts and b"content-transfer-encoding:" in request["body"].lower()), 0.004)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: len(parts) > 200), 0.0003)
         # A file name that says nothing, and a header that ends in a line feed and an empty line.
         self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"filename[ \t]*(=[ \t]*)?(;[^\r\n]*)?\r?\n", request["body"])), 0.002)
         self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"Content-Disposition[^\n]*\n\n", request["body"])), 0.002)
