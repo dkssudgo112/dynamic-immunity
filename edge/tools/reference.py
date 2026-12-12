@@ -30,7 +30,9 @@ writes JSON lines to standard output, each an input and what Python makes of it.
     encodings    a header and a content in base64 or quoted-printable, whole or broken: _decoded (PYTHONPATH=src)
     nulls        a content type, a Content-Encoding and a body: has_null of the request (needs PYTHONPATH=src)
     dispositions random header blocks of a part: _disposition, _parameters, _unquoted (needs PYTHONPATH=src)
-    targets      absolute targets with authorities around 255 characters: split_target (needs PYTHONPATH=src)
+    targets      targets with a scheme, any scheme, and authorities around 255 characters: split_target (PYTHONPATH=src)
+    kept         requests with parameters named like credentials: the query, the target and the parameters as rules
+                 see them, `_kept`, stored_view and the text an event is stored as (needs PYTHONPATH=src)
     redact       random text: redact_body (needs PYTHONPATH=src)
 
 The random ones take a count and a seed and are the same lines for the same two numbers.
@@ -240,6 +242,7 @@ def entities(count, seed):
 
 
 URL_PIECES = ("http://", "https://", "HTTP://", "hTtP:", "http:/", "http:", "ftp://", "a:", "//", "/", "/", "?", "?", "#", "@", "@", ":", ":",
+              "ws://", "WSS://", "h2c+x-1.0://", "file://", "x://", "a.b-c+d://", "1x://", "x_y://", "://", "ws:/", "a+b:", "X-1.0+z", "+", ".", "-", "9",
               "[", "]", "[", "]", "[::1]", "[::]", "[1:2:3:4:5:6:7:8]", "[::ffff:1.2.3.4]", "[fe80::1%eth0]", "[v1.x]", "[v1]", "[1.2.3.4]",
               "::", "1", "12345", "ffff", "g", "v", "va.b", "V1.x", "%", "%25", ".", "1.2.3.4", "256", "01", "0", "example.test", "a", "b", "x=1",
               "\t", "\n", "\r", " ", "\x00", "\x1f", "\u00e9", "\uff0f", "\uff1a", "\u2100", "\uff03", "\uff1f", "\uff20", "\u212a", "\ufe55",
@@ -947,12 +950,80 @@ def dispositions(count, seed):
              [parameter.hex() for parameter in events._parameters(head)], events._unquoted(b'"' + head).hex())
 
 
+CREDENTIAL_NAMES = ("password", "password", "Password", "PASSWORD", "pass%77ord", "user[password]", "password[]", "api_key", "apiKey", "API_KEY", "access_token", "csrf_token",
+                    "authenticity_token", "secret", "client_secret", "Authorization", "credential_id", "token", "token", "token[]", "token[3]", "tok%65n", "to\u212aen",
+                    "\uff54\uff4f\uff4b\uff45\uff4e", "pass+word", "passw", "token+", "+token", "reset_token", "x-secret-y", "apikey", "passwd", "TOKEN", "\u0130token", "token\u00e9",
+                    "pass%2577ord", "api%5Fkey", "to&#107;en", "secret%00", "PASSWD[]", "my.token.value")
+ORDINARY_NAMES = ("q", "id", "page", "next", "user", "username", "name", "tab", "sort", "", " ", "a[]", "k%65y", "pass", "word", "tok", "en")
+ATTACK_VALUES = ("1'+union+select+password+from+users--", "../../../etc/passwd", "'+or+1=1--", "x%00.php", "${jndi:ldap://203.0.113.1/a}", "%3Cscript%3Ealert(1)%3C/script%3E",
+                 "1;select+pg_sleep(5)", "..%2f..%2fetc%2fpasswd", "un/**/ion+sel/**/ect", "{{7*7}}", "http://169.254.169.254/latest/meta-data/")
+TOKEN_VALUES = ("P%40ss+w0rd%21", "9f8e7d6c5b4a39281706", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl", "aGVsbG8rd29ybGQvPT0%3D", "", "hunter2", "<redacted>", "%3Credacted%3E",
+                "%3CREDACTED%3E", "a%26b", "x" * 300, "\uac00\u00e9", "1", "true", "s3cr3t+Value", "+spaced++out+", "&lt;redacted&gt;")
+SCHEMES = ("ws://", "WSS://", "h2c+x-1.0://", "file://", "x://", "a.b-c+d://", "ftp://", "HTTP://", "https://", "1x://", "x_y://", "\u00e9x://", "://", "ws:/", "a+b:", "X-1.0+z://",
+           " ws://", "ws\t://", "w\u212a://", "data:", "javascript://", "//")
+
+
+def credential_pair(rng, hostile):
+    name = rng.choice(CREDENTIAL_NAMES) if rng.random() < 0.55 else rng.choice(ORDINARY_NAMES)
+    roll = rng.random()
+    value = rng.choice(ATTACK_VALUES) if roll < 0.3 else rng.choice(TOKEN_VALUES) if roll < 0.8 else hostile(rng, 3)
+    return name, value
+
+
+def credential_request(rng, hostile):
+    """A request with parameters that are named like credentials, in several spellings, with attacks
+    and with ordinary tokens for values: in the query, in a form, in JSON, in the fields of a
+    multipart form, or in two of these places. (target, content type or None, body)"""
+    pairs = lambda most: [credential_pair(rng, hostile) for _ in range(rng.randint(1, most))]
+    written = lambda pairs: rng.choice(("&", "&", "&", "&&", ";")).join(name + rng.choice(("=", "=", "=", "", "==")) + value for name, value in pairs)
+    path = rng.choice(("/login", "/search", "/api/items", "/files", "/a/b/", "/", "/Reset", "/callback"))
+    target = path + ("?" + written(pairs(4)) if rng.random() < 0.6 else "")
+    if rng.random() < 0.05:
+        target = rng.choice(SCHEMES) + "shop.example" + target
+    roll = rng.random()
+    if roll < 0.3:
+        return target, None, b""
+    if roll < 0.55:
+        return target, rng.choice(("application/x-www-form-urlencoded", "application/x-www-form-urlencoded; charset=UTF-8", "Application/X-WWW-Form-Urlencoded")), written(
+            pairs(5)).encode("utf-8", "replace")
+    if roll < 0.8:
+        members = {}
+        for name, value in pairs(5):
+            members[name] = rng.choice((value, value, value, rng.randrange(10 ** 6), True, None, 1.5, [value], {"token": value}))
+        text = json.dumps(members, ensure_ascii=rng.random() < 0.5)
+        return target, rng.choice(("application/json", "application/json; charset=utf-8", "text/plain", "application/vnd.api+json", None)), text.encode("utf-8", "replace")
+    body = b""
+    for name, value in pairs(4):
+        extra = b"" if rng.random() < 0.85 else rng.choice((b'; filename="a.txt"', b"; filename=", b'; x="y"'))
+        body += b'--XyZ\r\nContent-Disposition: form-data; name="' + name.encode("utf-8", "replace") + b'"' + extra + b"\r\n\r\n" + value.encode("utf-8", "replace") + b"\r\n"
+    return target, "multipart/form-data; boundary=XyZ", body + b"--XyZ--\r\n"
+
+
+def kept(count, seed):
+    """Requests with parameters that are named like credentials: what rules see of the query, the
+    target and the parameters, what is kept in their place (``_kept``), and the view as it is written
+    down (``stored_view``, and the text an event is stored as)."""
+    from dynamic_immunity import events
+    from dynamic_immunity.engine import Engine
+    rng = random.Random(seed)
+    hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
+    for at in range(count):
+        target, content_type, body = credential_request(rng, hostile)
+        headers = {} if content_type is None else {"Content-Type": content_type}
+        event = events.http_event("POST", target, headers, body, "203.0.113.7")
+        view = event.view
+        stored = events.stored_view(view)
+        emit(target, content_type, body.hex(), view["query"], view["target"], view["args"], view.get("_kept"), json.dumps(stored, ensure_ascii=False),
+             Engine._payload(("server", "http.request", event.principals, stored)))
+
+
 def targets(count, seed):
     """Absolute targets with authorities around the 255 characters a host may have: ``split_target``."""
     from dynamic_immunity import events
     rng = random.Random(seed)
     for _ in range(count):
-        scheme = rng.choice(("http://", "http://", "https://", "HTTP://", "hTTps://", "http:/", "//", "", "http://u@", "ftp://", "http://[", "https://x/"))
+        scheme = rng.choice(("http://", "http://", "https://", "HTTP://", "hTTps://", "http:/", "//", "", "http://u@", "ftp://", "http://[", "https://x/") + SCHEMES
+                            + ("ws://u@", "x://[", "ws://x/", "a.b-c+d://[::1]:1", "x" * 300 + "://", "x://x://"))
         length = rng.choice((0, 1, 200, 254, 255, 256, 257, 300, 1000, 5000))
         roll = rng.random()
         if roll < 0.25:
@@ -1142,7 +1213,7 @@ def everychar(count, seed):
              events.request_args("a[" + ch + "]=" + ch, "", ""), n.has_null(ch), n.cap_marks("a" + ch * (n.MAX_MARKS + 1)))
 
 
-KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "nulls": nulls, "boundaries": boundaries, "parts": parts, "encodings": encodings, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
+KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "nulls": nulls, "boundaries": boundaries, "parts": parts, "encodings": encodings, "kept": kept, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
          "paths": paths, "json": json_texts, "floats": floats, "dumps": dumps, "hashes": hashes, "normalize": normalize}
 
 

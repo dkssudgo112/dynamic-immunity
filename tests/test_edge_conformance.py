@@ -8,6 +8,11 @@ several spellings, and text made to be read differently by two parsers. For ever
 * if the edge calls it plain, every field it worked out must be the engine's field, character for
   character.
 
+The engine's reading is the endpoint's (``adapters/authz.py``): the header lines without the ones the
+front proxy sets, and one value a name, the lines of a header that comes more than once joined
+(``adapters.common.combined``). A dict of the lines keeps the last of them, which is not what the
+engine is given; a request with such a header is never settled at the edge.
+
 It needs the edge to be built (``cd edge && cargo build --release``) and is skipped otherwise.
 """
 
@@ -21,6 +26,8 @@ import unittest
 from pathlib import Path
 
 from dynamic_immunity import edge, rules
+from dynamic_immunity.adapters import authz
+from dynamic_immunity.adapters.common import combined
 from dynamic_immunity.events import http_event
 from dynamic_immunity.rules import signature
 
@@ -102,8 +109,27 @@ def hostile(rng):
     return text[:300]
 
 
-def requests(seed=20261212):
-    """The requests and, for each, what kind it is: ordinary, attack, hostile, agent, header, blocked, suspect."""
+def as_the_endpoint_reads(request, dry=False):
+    """The event the engine is given for this check: ``AuthzHandler._original``, without the socket."""
+    lines = [(name, value) for name, value in request["headers"]]
+    headers = combined((name, value) for name, value in lines if name.lower() not in authz.PASS_THROUGH)
+    forwarded = next((value for name, value in lines if name.lower() == "x-forwarded-host"), "")
+    if forwarded:
+        headers = {name: value for name, value in headers.items() if name.lower() != "host"}
+        headers["Host"] = forwarded
+    return http_event(request["method"], request["target"], headers, b"", request["ip"], dry_run=dry)
+
+
+# A header name that comes a second time, in the same letters or in others: the scanner that also
+# says it is a browser, a second cookie, a second host.
+REPEATED = (("User-Agent", "sqlmap/1.8"), ("user-agent", "sqlmap/1.8"), ("USER-AGENT", "Nikto/2.5"), ("User-agent", BROWSERS[0]), ("Accept", "*/*"),
+            ("ACCEPT", "*/*"), ("Cookie", "session=1"), ("cookie", "a=b"), ("Host", "other.example"), ("host", "other.example"),
+            ("Accept-Language", "de"), ("accept-language", "de"), ("X-Api-Key", "k" * 20), ("x-custom", "1"))
+
+
+def requests(seed=20261212, repeated=False):
+    """The requests and, for each, what kind it is: ordinary, attack, hostile, agent, header, blocked, suspect;
+    and with ``repeated``, after all of those, requests in which a header name comes twice."""
     rng = random.Random(seed)
     out, kinds = [], []
 
@@ -138,6 +164,12 @@ def requests(seed=20261212):
     for _ in range(60):
         add("blocked", ordinary(rng), ip=BLOCKED)
         add("suspect", ordinary(rng), ip=SUSPECT)
+    for _ in range(400 if repeated else 0):
+        name, value = rng.choice(REPEATED)
+        again = (name, value) if name.lower() != "x-custom" else (rng.choice(("X-Custom", "x-custom", "X-CUSTOM")), "2")
+        add("repeated", ordinary(rng), extra=((name, value), again) if name.lower() in ("x-custom", "x-api-key") else ((name, value),))
+        if rng.random() < 0.5:                      # the line that came with the request second, the other one first
+            out[-1]["headers"].insert(0, out[-1]["headers"].pop())
     return out, kinds
 
 
@@ -177,7 +209,7 @@ class EdgeReadsRequestsAsTheEngineDoes(unittest.TestCase):
         cls.engine.escalate(f"ip:{BLOCKED}", stage="blocked", seconds=3600)
         cls.engine.escalate(f"ip:{SUSPECT}", stage="quarantine")
         cls.policy = edge.snapshot(cls.engine)
-        cls.requests, cls.kinds = requests()
+        cls.requests, cls.kinds = requests(repeated=True)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "policy.json"
             edge.write(cls.policy, path)
@@ -188,8 +220,7 @@ class EdgeReadsRequestsAsTheEngineDoes(unittest.TestCase):
         cls.answers = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
 
     def reference(self, request, dry=True):
-        return http_event(request["method"], request["target"], dict(map(tuple, request["headers"])), b"",
-                          request["ip"], dry_run=dry)
+        return as_the_endpoint_reads(request, dry)
 
     def test_one_answer_for_every_request(self):
         self.assertEqual(len(self.answers), len(self.requests))
@@ -246,6 +277,28 @@ class EdgeReadsRequestsAsTheEngineDoes(unittest.TestCase):
             if odd:
                 self.assertFalse(answer.get("plain"), request)
                 self.assertNotEqual(answer["decision"], "pass", request)
+
+    def test_a_header_name_that_comes_twice_is_never_settled_at_the_edge(self):
+        """The engine is given the lines joined. Read as a dict, which keeps the last line, a scanner that
+        names a browser after itself would be a browser, and the edge would pass what the engine refuses."""
+        repeated = [(request, answer) for request, kind, answer in zip(self.requests, self.kinds, self.answers) if kind == "repeated"]
+        self.assertGreater(len(repeated), 300)
+        only_joined = spellings = for_that = 0
+        for request, answer in repeated:
+            names = [name for name, _ in request["headers"]]
+            self.assertLess(len({name.lower() for name in names}), len(names), request)
+            spellings += len(set(names)) == len(names)                  # the same name in other letters
+            self.assertFalse(answer.get("plain"), request)
+            self.assertEqual(answer["decision"], "ask", request)
+            for_that += "header twice" in answer["why"]                 # or for something in its target, which is looked at first
+            joined = self.engine.evaluate(self.reference(request)).reasons
+            last = self.engine.evaluate(http_event(request["method"], request["target"], dict(map(tuple, request["headers"])), b"",
+                                                   request["ip"], dry_run=True)).reasons
+            only_joined += bool(joined) and not last
+        self.assertGreater(spellings, 100)
+        self.assertGreater(for_that, 300)
+        # The oracle matters: some of these the engine refuses only for what the joined value shows.
+        self.assertGreater(only_joined, 20)
 
     def test_a_rule_the_edge_cannot_evaluate_costs_only_its_route(self):
         unsure = {"/category/sale": 0, "/category/red": 0, "/category/copy": 0}
@@ -318,7 +371,7 @@ class EdgeEvaluatesRulesAsTheEngineDoes(unittest.TestCase):
         policy = edge.snapshot(engine)
         made = [{"id": f"r{index}", "match": random_rule(rng)} for index in range(600)]
         policy.update(rules=made, blocked={}, suspect=[], decoys=[], tokens=[])
-        sent = [request for request, kind in zip(*requests(seed=99)) if kind in ("ordinary", "agent", "header")][:1500]
+        sent = [request for request, kind in zip(*requests(seed=99, repeated=True)) if kind in ("ordinary", "agent", "header", "repeated")][:1700]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "policy.json"
             edge.write(policy, path)
@@ -332,8 +385,7 @@ class EdgeEvaluatesRulesAsTheEngineDoes(unittest.TestCase):
         for request, answer in zip(sent, answers):
             if not answer.get("plain"):
                 continue
-            view = http_event(request["method"], request["target"], dict(map(tuple, request["headers"])), b"",
-                              request["ip"]).view
+            view = as_the_endpoint_reads(request).view
             wanted = [rule["id"] for rule in made if rules._eval(rule["match"], view)]
             self.assertEqual(answer["rules"], wanted, request)
             compared += 1

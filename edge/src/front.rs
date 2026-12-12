@@ -302,22 +302,26 @@ impl Front {
 }
 
 /// `events.stored_view`: the part of a view that is kept, which is what two readers must agree on.
-fn stored_view(view: &Value) -> Value {
+///
+/// Without the fields that begin with an underscore, and with what `_kept` holds in the place of
+/// the query, the target and the parameters: rules saw the values of parameters that are named
+/// like credentials, and what is written down does not have them.
+pub(crate) fn stored_view(view: &Value) -> Value {
     let mut kept = Map::new();
     let Some(members) = view.as_object() else { return Value::Object(kept) };
-    let request = members.contains_key("method");
-    for (key, value) in members {
-        if key.starts_with('_') {
-            continue;
+    for (key, value) in members.iter().filter(|(key, _)| !key.starts_with('_')) {
+        kept.insert(key.clone(), value.clone());
+    }
+    // `kept.update(view.get("_kept") or {})`: a field the view has keeps its place.
+    for (key, value) in members.get("_kept").and_then(Value::as_object).into_iter().flatten() {
+        kept.insert(key.clone(), value.clone());
+    }
+    let request = kept.contains_key("method");
+    for key in ["body", "input", "command"] {
+        if let Some(Value::String(text)) = kept.get_mut(key) {
+            let cut: String = text.chars().take(4096).collect();
+            *text = if key == "body" && request { redact_body(&cut).into_owned() } else { cut };
         }
-        let value = match (key.as_str(), value.as_str()) {
-            ("body" | "input" | "command", Some(text)) => {
-                let cut: String = text.chars().take(4096).collect();
-                Value::String(if key == "body" && request { redact_body(&cut).into_owned() } else { cut })
-            }
-            _ => value.clone(),
-        };
-        kept.insert(key.clone(), value);
     }
     Value::Object(kept)
 }
@@ -342,11 +346,11 @@ impl Shadow {
         if self.every == 0 || !self.seen.fetch_add(1, Ordering::Relaxed).is_multiple_of(self.every) {
             return;
         }
-        // Nothing with a credential in it is written down: none in the query, and a header that
-        // carries one goes as the digest the store keeps of it.
-        let text = |key: &str| view.get(key).and_then(Value::as_str).unwrap_or("");
-        let args_redacted = view.get("args").and_then(Value::as_array).is_some_and(|args| args.iter().any(|arg| arg.as_str().is_some_and(|arg| arg.contains("<redacted>"))));
-        if text("query").contains("<redacted>") || args_redacted {
+        // Nothing with a credential in it is written down. A request that has one among its
+        // parameters is not written at all: the line would carry the target as it was sent, and the
+        // view says with `_kept` that something of it is not to be kept. A header that carries one
+        // goes as the digest the store keeps of it.
+        if view.get("_kept").is_some() {
             return;
         }
         let secret = |name: &str| SECRET_HEADERS.iter().any(|known| name.eq_ignore_ascii_case(known));
@@ -443,5 +447,21 @@ mod tests {
     fn what_is_kept_of_a_view() {
         let view = json!({"method": "POST", "body": "user=a&password=x&y=1", "_secrets": "s", "length": 3});
         assert_eq!(stored_view(&view), json!({"method": "POST", "body": redact_body("user=a&password=x&y=1"), "length": 3}));
+        // What `_kept` holds stands in the place of what rules saw, each field where the view has it.
+        let view = json!({"method": "GET", "path": "/login", "query": "user=a&token=s3", "target": "/login?user=a&token=s3", "body": "", "args": ["token=s3", "user=a"],
+            "length": 0, "_secrets": "s3",
+            "_kept": {"query": "user=a&token=<redacted>", "target": "/login?user=a&token=<redacted>", "args": ["token=<redacted>", "user=a"]}});
+        assert_eq!(
+            py::json::dumps(&stored_view(&view)),
+            r#"{"method": "GET", "path": "/login", "query": "user=a&token=<redacted>", "target": "/login?user=a&token=<redacted>", "body": "", "args": ["token=<redacted>", "user=a"], "length": 0}"#
+        );
+        let odd = json!({"method": "POST", "body": "user=a&password=x&y=1", "args": ["a=1"], "_secrets": "s", "length": 3,
+            "_kept": {"extra": 1, "_x": 2, "args": ["a=<redacted>"], "body": "q=1&token=t&z=2", "method": "PUT"}});
+        assert_eq!(py::json::dumps(&stored_view(&odd)), r#"{"method": "PUT", "body": "q=1&token=<redacted>", "args": ["a=<redacted>"], "length": 3, "extra": 1, "_x": 2}"#);
+        let tool = json!({"tool": "Write", "body": "password=x", "_kept": {"body": "password=y"}});
+        assert_eq!(py::json::dumps(&stored_view(&tool)), r#"{"tool": "Write", "body": "password=y"}"#);
+        for nothing in [json!({}), Value::Null] {
+            assert_eq!(py::json::dumps(&stored_view(&json!({"method": "GET", "target": "/a", "_kept": nothing}))), r#"{"method": "GET", "target": "/a"}"#);
+        }
     }
 }

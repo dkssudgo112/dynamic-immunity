@@ -356,19 +356,25 @@ fn names_secret(name: &str) -> bool {
     SECRET_PARAMS.iter().any(|secret| name.contains(secret))
 }
 
-/// `events._redact_query`: the query as its pairs put together again, the values of secret
-/// parameters replaced.
-fn redact_query(pairs: &[(String, String)]) -> String {
-    let mut out = String::new();
-    for (at, (name, value)) in pairs.iter().enumerate() {
-        if at > 0 {
-            out.push('&');
+/// `events._query`: the query as its pairs put together again, twice: as rules see it, and as it is
+/// kept, where the value of a parameter whose name looks like a credential is replaced. The second
+/// is None when it is the first.
+fn query_of(pairs: &[(String, String)]) -> (String, Option<String>) {
+    let join = |kept: bool| {
+        let mut out = String::new();
+        for (at, (name, value)) in pairs.iter().enumerate() {
+            if at > 0 {
+                out.push('&');
+            }
+            out.push_str(name);
+            out.push('=');
+            out.push_str(if kept && names_secret(&text::lower(name)) { REDACTED } else { value });
         }
-        out.push_str(name);
-        out.push('=');
-        out.push_str(if names_secret(&text::lower(name)) { REDACTED } else { value });
-    }
-    out
+        out
+    };
+    let seen = join(false);
+    let kept = pairs.iter().any(|(name, _)| names_secret(&text::lower(name))).then(|| join(true)).filter(|kept| *kept != seen);
+    (seen, kept)
 }
 
 /// `_INDEX.sub("", key)`: a name without the `[]` or `[3]` it ends in.
@@ -810,27 +816,32 @@ fn says_null(text: &str) -> bool {
     has_null(text) || (matches!(text.trim_start_matches([' ', '\t', '\r', '\n']).as_bytes().first(), Some(b'{' | b'[')) && text.contains("\\u0000"))
 }
 
-/// `events.request_args`: the request's parameters as `name=value`, from the query, a form body, the
-/// fields of a multipart body or the top level of a JSON body, sorted. `pairs` is `parse_qsl` of the
-/// query; `any_json` reads a body that begins like JSON as JSON whatever its content type says.
-pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str, fields: &[(String, String)], any_json: bool) -> Vec<String> {
+/// `events._request_args`: the request's parameters as `name=value`, from the query, a form body,
+/// the fields of a multipart body or the top level of a JSON body, sorted. `pairs` is `parse_qsl` of
+/// the query; `any_json` reads a body that begins like JSON as JSON whatever its content type says.
+///
+/// Twice: whole, for rules, and for keeping, with the value of a parameter whose name looks like a
+/// credential replaced. An attack is sent in whichever parameter is weak, and that may well be one
+/// called `token`; what is written down still has `<redacted>` there. The second is None when it
+/// is the first.
+pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str, fields: &[(String, String)], any_json: bool) -> (Vec<String>, Option<Vec<String>>) {
     const MOST: usize = 200;
-    let mut out: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut kept: Option<Vec<String>> = None;
     let mut add = |name: &str, value: &str| {
         let key = norm_text(name, 128, false);
         let key = without_index(&key);
         if key.is_empty() {
             return;
         }
-        let mut arg = String::with_capacity(key.len() + 1 + value.len());
-        arg.push_str(key);
-        arg.push('=');
+        let said = [key, "=", &norm_text(value, 200, false)].concat();
         if names_secret(key) {
-            arg.push_str(REDACTED);
-        } else {
-            arg.push_str(&norm_text(value, 200, false));
+            // From here on what is kept is another list than what is seen.
+            kept.get_or_insert_with(|| seen.clone()).push([key, "=", REDACTED].concat());
+        } else if let Some(kept) = kept.as_mut() {
+            kept.push(said.clone());
         }
-        out.push(arg);
+        seen.push(said);
     };
     for (name, value) in pairs.iter().take(MOST) {
         add(name, value);
@@ -851,9 +862,14 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
             add(name, &value);
         }
     }
-    out.sort_unstable();
-    out.dedup();
-    out
+    let sorted = |mut args: Vec<String>| {
+        args.sort_unstable();
+        args.dedup();
+        args
+    };
+    let seen = sorted(seen);
+    let kept = kept.map(sorted).filter(|kept| *kept != seen);
+    (seen, kept)
 }
 
 /// `events.route_of`: the route a path names, without path parameters (`;v=1`) and without a
@@ -882,7 +898,7 @@ pub fn route_of(path_clean: &str) -> String {
 }
 
 /// `events.split_target`: the path and the query of a request target, the way an origin server
-/// splits it. An absolute `http://` target is split by `urlsplit`, and as a path where that refuses it.
+/// splits it. A target with a scheme is split by `urlsplit`, and as a path where that refuses it.
 pub fn split_target(target: &str) -> (Cow<'_, str>, Cow<'_, str>) {
     let target = target.split('#').next().unwrap_or("");
     let (path, query) = match (absolute(target) && !overlong_authority(target)).then(|| urllib::urlsplit(target)).flatten() {
@@ -906,11 +922,12 @@ fn overlong_authority(target: &str) -> bool {
     !authority.is_ascii() && text::len(authority) > 255
 }
 
-/// `target.lower().startswith(("http://", "https://"))`. Eight code points decide it: lower-casing
-/// never drops one, and what it makes of a sigma is in neither prefix.
+/// `_ABSOLUTE.match(target)`: a scheme of ASCII letters, digits, `+`, `.` and `-` that begins with a
+/// letter, then `://`. Any scheme: a server that takes `ws://host/admin` takes `/admin` for the path.
 fn absolute(target: &str) -> bool {
-    let start = text::lower(text::prefix(target, 8));
-    start.starts_with("http://") || start.starts_with("https://")
+    let bytes = target.as_bytes();
+    let scheme = bytes.iter().take_while(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'.' | b'-')).count();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes[scheme..].starts_with(b"://")
 }
 
 /// `{str(k).lower(): truncate(str(v), 2048) for k, v in dict(headers).items()}`: a name that comes
@@ -979,7 +996,9 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let (raw_path, raw_query) = split_target(target);
     let (path, path_clean) = norm_path(&raw_path);
     let pairs = urllib::parse_qsl(&raw_query);
-    let query = norm_text(&redact_query(&pairs), MAX_FIELD, true);
+    // Rules see the query whole. What is kept of it is another matter, as with a body.
+    let (query_sent, query_kept) = query_of(&pairs);
+    let query = norm_text(&query_sent, MAX_FIELD, true);
     // A media type is read whatever its case, and the view carries it in lower case.
     let content_type = text::lower(header("content-type"));
     let inspected_bytes = &body[..body.len().min(INSPECTED_BYTES)];
@@ -1038,7 +1057,18 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let texts = |items: Vec<String>| Value::Array(items.into_iter().map(Value::String).collect());
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
-    let args = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
+    let (args, args_kept) = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
+    // What `stored_view` puts in the place of the query, the target and the parameters: the same
+    // without the values of parameters whose names look like credentials.
+    let kept = (query_kept.is_some() || args_kept.is_some()).then(|| {
+        let query = norm_text(query_kept.as_deref().unwrap_or(&query_sent), MAX_FIELD, true);
+        let target = if query.is_empty() { path.clone() } else { [&path, "?", &query].concat() };
+        let mut kept = Map::with_capacity(3);
+        kept.insert("query".to_string(), Value::String(query));
+        kept.insert("target".to_string(), Value::String(target));
+        kept.insert("args".to_string(), Value::Array(args_kept.as_ref().unwrap_or(&args).iter().cloned().map(Value::String).collect()));
+        Value::Object(kept)
+    });
     // Whether a zero byte in the body means anything. It does in what a form says, and in a body
     // the client calls text or a form and sends as it is: what the body looks like does not decide.
     // Under any other name, and under none, a zero byte itself means nothing: an upload is made of
@@ -1064,7 +1094,7 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
         }
     };
     // In the order `_http_event` writes them, which is the order Python prints them in.
-    let mut view = Map::with_capacity(18);
+    let mut view = Map::with_capacity(19);
     view.insert("method".to_string(), Value::String(text::upper(method).into_owned()));
     view.insert("path".to_string(), Value::String(path));
     view.insert("path_clean".to_string(), Value::String(path_clean));
@@ -1083,6 +1113,9 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     view.insert("has_null".to_string(), Value::Bool(null));
     view.insert("ip".to_string(), Value::String(client_ip.to_string()));
     view.insert("_secrets".to_string(), Value::String(secret_text));
+    if let Some(kept) = kept {
+        view.insert("_kept".to_string(), kept);
+    }
     Read { principals, view: Value::Object(view) }
 }
 
@@ -1426,7 +1459,11 @@ mod tests {
         let form = [("Content-Type", "application/x-www-form-urlencoded")];
         let view_form = view("POST", "/login?next=%2Fhome", &form, b"User=Al+Ice&Password=Hunter2&tags[]=a&tags[0]=B&x=%26amp%3B");
         assert_eq!(view_form["body"], "user=al ice&password=hunter2&tags[]=a&tags[0]=b&x=&");
-        assert_eq!(json::dumps(&view_form["args"]), r#"["next=/home", "password=<redacted>", "tags=a", "tags=b", "user=al ice", "x=&"]"#);
+        assert_eq!(json::dumps(&view_form["args"]), r#"["next=/home", "password=hunter2", "tags=a", "tags=b", "user=al ice", "x=&"]"#);
+        assert_eq!(
+            json::dumps(&view_form["_kept"]),
+            r#"{"query": "next=/home", "target": "/login?next=/home", "args": ["next=/home", "password=<redacted>", "tags=a", "tags=b", "user=al ice", "x=&"]}"#
+        );
         assert_eq!(view_form["length"], 59);
 
         let kind = [("Content-Type", "application/json; charset=utf-8")];
@@ -1434,7 +1471,7 @@ mod tests {
         let view_json = view("POST", "/api", &kind, body);
         assert_eq!(
             json::dumps(&view_json["args"]),
-            r#"["?=x?y", "api_key=<redacted>", "big=inf", "f=1.5", "n=last", "name=al ice", "t=true"]"#
+            r#"["?=x?y", "api_key=k", "big=inf", "f=1.5", "n=last", "name=al ice", "t=true"]"#
         );
         assert_eq!(view("POST", "/api", &kind, br#"{"a": 1"#)["args"], Value::Array(vec![]));
         assert_eq!(view("POST", "/api", &[], b"A  B\xff")["body"], "a b\u{fffd}");
@@ -1612,7 +1649,8 @@ mod tests {
     #[test]
     fn multipart_fields_are_parameters_and_a_file_is_its_name() {
         let seen = seen(&form(), "multipart/form-data; boundary=\"XyZ\"");
-        assert_eq!(json::dumps(&seen["args"]), r#"["password=<redacted>", "q=1' union select password", "upload=../../shell.php"]"#);
+        assert_eq!(json::dumps(&seen["args"]), r#"["password=hunter2", "q=1' union select password", "upload=../../shell.php"]"#);
+        assert_eq!(json::dumps(&seen["_kept"]["args"]), r#"["password=<redacted>", "q=1' union select password", "upload=../../shell.php"]"#);
         assert_eq!(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2");
         // What a file contains is not read, and its zero bytes are not counted.
         assert_eq!(multipart_form(&form(), b"XyZ").said, "q=1' UNION SELECT password&upload=../../shell.php&password=hunter2");
@@ -2097,6 +2135,93 @@ mod tests {
         ] {
             assert_eq!(redact_body(&text), kept, "{text}");
         }
+    }
+
+    #[test]
+    fn a_parameter_named_like_a_credential_is_seen_and_not_kept() {
+        let host = [("Host", "shop.test")];
+        let parts = |view: &Value| (view["query"].as_str().unwrap().to_string(), view["target"].as_str().unwrap().to_string(), json::dumps(&view["args"]));
+        let seen = view("GET", "/login?user=alice&password=zqxj9k&next=/home", &host, b"");
+        assert_eq!(
+            parts(&seen),
+            ("user=alice&password=zqxj9k&next=/home".to_string(), "/login?user=alice&password=zqxj9k&next=/home".to_string(), r#"["next=/home", "password=zqxj9k", "user=alice"]"#.to_string())
+        );
+        assert_eq!(
+            json::dumps(&seen["_kept"]),
+            r#"{"query": "user=alice&password=<redacted>&next=/home", "target": "/login?user=alice&password=<redacted>&next=/home", "args": ["next=/home", "password=<redacted>", "user=alice"]}"#
+        );
+        // `_kept` is the last field of the view, after `_secrets`.
+        assert_eq!(seen.as_object().unwrap().keys().rev().take(2).collect::<Vec<_>>(), ["_kept", "_secrets"]);
+        // A request with nothing to hide has no such field.
+        let plain = view("GET", "/search?q=red+shoes&page=2", &host, b"");
+        assert_eq!(plain["target"], "/search?q=red shoes&page=2");
+        assert!(plain.get("_kept").is_none() && plain.as_object().unwrap().keys().next_back().map(String::as_str) == Some("_secrets"));
+        // Wherever the parameter is sent.
+        let form = view("POST", "/login", &[("Content-Type", "application/x-www-form-urlencoded")], b"user=alice&password=zqxj9k");
+        assert_eq!(json::dumps(&form["args"]), r#"["password=zqxj9k", "user=alice"]"#);
+        assert_eq!(json::dumps(&form["_kept"]), r#"{"query": "", "target": "/login", "args": ["password=<redacted>", "user=alice"]}"#);
+        let told = view("POST", "/login", &[("Content-Type", "application/json")], br#"{"user": "alice", "api_key": "zqxj9k"}"#);
+        assert_eq!(json::dumps(&told["args"]), r#"["api_key=zqxj9k", "user=alice"]"#);
+        assert_eq!(json::dumps(&told["_kept"]), r#"{"query": "", "target": "/login", "args": ["api_key=<redacted>", "user=alice"]}"#);
+        // Names in several spellings; the name is judged as it is sent for the query and as it is read for the parameters.
+        let spelled = view("GET", "/a?TOKEN[]=%20Abc&csrf_token=1&Pass%77ord=%3Cx%3E&q=1&api%5Fkey=K+K&x-secret-y=&token=<redacted>", &host, b"");
+        assert_eq!(spelled["query"], "token[]= abc&csrf_token=1&password=<x>&q=1&api_key=k k&x-secret-y=&token=<redacted>");
+        assert_eq!(json::dumps(&spelled["args"]), r#"["api_key=k k", "csrf_token=1", "password=<x>", "q=1", "token=<redacted>", "token=abc", "x-secret-y="]"#);
+        assert_eq!(spelled["_kept"]["query"], "token[]=<redacted>&csrf_token=<redacted>&password=<redacted>&q=1&api_key=<redacted>&x-secret-y=<redacted>&token=<redacted>");
+        assert_eq!(json::dumps(&spelled["_kept"]["args"]), r#"["api_key=<redacted>", "csrf_token=<redacted>", "password=<redacted>", "q=1", "token=<redacted>", "x-secret-y=<redacted>"]"#);
+        let twice = view("GET", "/a?token=a&token=a&TOKEN=b&q=token", &host, b"");
+        assert_eq!(json::dumps(&twice["args"]), r#"["q=token", "token=a", "token=b"]"#);
+        assert_eq!(json::dumps(&twice["_kept"]), r#"{"query": "token=<redacted>&token=<redacted>&token=<redacted>&q=token", "target": "/a?token=<redacted>&token=<redacted>&token=<redacted>&q=token", "args": ["q=token", "token=<redacted>"]}"#);
+        assert_eq!(json::dumps(&view("GET", "/a?token=", &host, b"")["_kept"]), r#"{"query": "token=<redacted>", "target": "/a?token=<redacted>", "args": ["token=<redacted>"]}"#);
+        // What is kept is what is seen: the value is the word itself, or the name is no name.
+        for target in ["/a?token=<redacted>&q=1", "/a?Token=<redacted>", "/a?=token&%20=x"] {
+            assert!(view("GET", target, &host, b"").get("_kept").is_none(), "{target}");
+        }
+        // `request_args`, either way.
+        let args = |query: &str| request_args(&urllib::parse_qsl(query), "", "", &[], false);
+        assert_eq!(args("token=abc123&q=1"), (vec!["q=1".to_string(), "token=abc123".to_string()], Some(vec!["q=1".to_string(), "token=<redacted>".to_string()])));
+        assert_eq!(args("TOKEN[]=%20Abc&csrf_token=1").1, Some(vec!["csrf_token=<redacted>".to_string(), "token=<redacted>".to_string()]));
+        assert_eq!(args("q=1").1, None);
+    }
+
+    #[test]
+    fn a_target_with_any_scheme_is_read_for_its_path() {
+        for (target, path, query) in [
+            ("ws://x/admin/config.json?a=1", "/admin/config.json", "a=1"),
+            ("WSS://x:8443/.env", "/.env", ""),
+            ("h2c+x-1.0://host", "/", ""),
+            ("/a?u=ws://x/y", "/a", "u=ws://x/y"),
+            ("foo:bar", "foo:bar", ""),
+            ("x://[", "x://[", ""),
+            ("x://[::1]/a?b", "/a", "b"),
+            ("1x://h/a", "1x://h/a", ""),
+            ("x+://h/a", "/a", ""),
+            ("x-.+9://h/a?q", "/a", "q"),
+            ("\u{e9}://h/a", "\u{e9}://h/a", ""),
+            ("x_y://h/a", "x_y://h/a", ""),
+            ("http://h", "/", ""),
+            ("HtTp://h/A?B", "/A", "B"),
+            ("file:///etc/passwd", "/etc/passwd", ""),
+            ("a://", "/", ""),
+            ("a:///", "/", ""),
+            ("a://h?q", "/", "q"),
+            ("a://h#f", "/", ""),
+            ("ws:/x//y", "ws:/x//y", ""),
+            ("://x/y", "://x/y", ""),
+            (" ws://x/y", " ws://x/y", ""),
+            ("ws://x/y z\t\n", "/y z", ""),
+            ("x://user:pw@h:1/p;v=1?q=1", "/p;v=1", "q=1"),
+            ("x://h\\a/b", "/b", ""),
+            ("x://[v1.a]/p", "/p", ""),
+            ("x://h/%2e%2e/a", "/%2e%2e/a", ""),
+        ] {
+            let (ours_path, ours_query) = split_target(target);
+            assert_eq!((ours_path.as_ref(), ours_query.as_ref()), (path, query), "{target:?}");
+        }
+        assert_eq!(split_target(&format!("X://{}/p", "a".repeat(300))).0, "/p");
+        assert_eq!(split_target(&format!("x://{}/p?q", "\u{301}".repeat(255))).0, "/p");
+        assert!(split_target(&format!("x://{}/p?q", "\u{301}".repeat(256))).0.starts_with("x://"));
+        assert_eq!(view("GET", "ws://x/admin/config.json", &[], b"")["path_clean"], "/admin/config.json");
     }
 
     #[test]

@@ -732,7 +732,7 @@ fn path_of(view: &Value) -> Outcome<Option<&str>> {
 ///
 /// The fields come in the order the view has them, which is the order `http_event` gave them:
 /// `serde_json` is built here with "preserve_order", and the stored text depends on it.
-fn payload(event: &Event) -> String {
+pub(crate) fn payload(event: &Event) -> String {
     let mut out = String::with_capacity(768);
     out.push_str("{\"surface\": \"server\", \"kind\": \"http.request\", \"principals\": [");
     for (index, principal) in event.principals.iter().enumerate() {
@@ -744,10 +744,17 @@ fn payload(event: &Event) -> String {
     out.push_str("], \"view\": {");
     if let Some(members) = event.view.as_object() {
         // `stored_view`: the part of a view that is safe to keep on disk.
-        let request = members.contains_key("method");
         let mut first = true;
-        // Fields that start with an underscore hold what must not be kept: the raw secrets.
-        for (key, value) in members.iter().filter(|(key, _)| !key.starts_with('_')) {
+        // Fields that start with an underscore hold what must not be kept: the raw secrets. One of
+        // them, `_kept`, holds what is kept in the place of other fields: the query, the target and
+        // the parameters without the values of those that are named like credentials. Rules saw
+        // the values; what is written down does not have them. As `dict.update` does it: a field
+        // the view has keeps its place, any other comes last.
+        let replaced = members.get("_kept").and_then(Value::as_object);
+        let request = members.contains_key("method") || replaced.is_some_and(|replaced| replaced.contains_key("method"));
+        let shown = members.iter().filter(|(key, _)| !key.starts_with('_')).map(|(key, value)| (key, replaced.and_then(|replaced| replaced.get(key)).unwrap_or(value)));
+        let added = replaced.into_iter().flatten().filter(|(key, _)| key.starts_with('_') || !members.contains_key(key.as_str()));
+        for (key, value) in shown.chain(added) {
             if !first {
                 out.push_str(", ");
             }
@@ -2467,6 +2474,30 @@ mod tests {
         let stored = payload(&tool);
         assert!(stored.contains(r#""body": "password=x""#) && stored.contains("ip:é"));
         assert_eq!(stored.matches('é').count(), 1 + 4096 + 5000);
+    }
+
+    #[test]
+    fn what_is_kept_stands_in_the_place_of_what_was_seen() {
+        let stored = |view: Value| payload(&Event::new("e1".to_string(), vec!["ip:203.0.113.7".to_string()], view));
+        let before = r#"{"surface": "server", "kind": "http.request", "principals": ["ip:203.0.113.7"], "view": "#;
+        // The view of a request with a parameter that is named like a credential, as the reader gives it.
+        let view = json!({"method": "GET", "path": "/login", "query": "user=a&token=s3", "target": "/login?user=a&token=s3", "body": "", "args": ["token=s3", "user=a"],
+            "length": 0, "_secrets": "s3",
+            "_kept": {"query": "user=a&token=<redacted>", "target": "/login?user=a&token=<redacted>", "args": ["token=<redacted>", "user=a"]}});
+        assert_eq!(
+            stored(view),
+            format!(r#"{before}{{"method": "GET", "path": "/login", "query": "user=a&token=<redacted>", "target": "/login?user=a&token=<redacted>", "body": "", "args": ["token=<redacted>", "user=a"], "length": 0}}}}"#)
+        );
+        // As `dict.update` does it: a field the view has keeps its place, any other comes last; what
+        // is kept of a body is cut and cleared like any body.
+        let odd = json!({"method": "POST", "body": "user=a&password=x&y=1", "args": ["a=1"], "_secrets": "s", "length": 3,
+            "_kept": {"extra": 1, "_x": 2, "args": ["a=<redacted>"], "body": "q=1&token=t&z=2", "method": "PUT"}});
+        assert_eq!(stored(odd), format!(r#"{before}{{"method": "PUT", "body": "q=1&token=<redacted>", "args": ["a=<redacted>"], "length": 3, "extra": 1, "_x": 2}}}}"#));
+        let tool = stored(json!({"tool": "Write", "body": "password=x", "input": "y".repeat(5000), "_kept": {"body": "password=y", "input": "z".repeat(5000)}}));
+        assert!(tool.starts_with(&format!(r#"{before}{{"tool": "Write", "body": "password=y", "input": "zzzz"#)) && tool.matches('z').count() == 4096 && !tool.contains("yy"));
+        for nothing in [json!({}), Value::Null] {
+            assert_eq!(stored(json!({"method": "GET", "target": "/a", "_kept": nothing})), format!(r#"{before}{{"method": "GET", "target": "/a"}}}}"#));
+        }
     }
 
     #[test]

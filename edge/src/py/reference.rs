@@ -298,7 +298,7 @@ fn reference_every_code_point_normalized() {
         same("norm_path decoded", &decoded, &fields[3][0])?;
         same("norm_path cleaned", &cleaned, &fields[3][1])?;
         same("path_template", &reader::path_template(&format!("/{c}/{c}{c}")), &fields[4])?;
-        let args = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "", &[], false);
+        let (args, _) = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "", &[], false);
         if Value::from(args.clone()) != fields[5] {
             return Err(format!("request_args: Rust {args:?}"));
         }
@@ -436,6 +436,26 @@ fn reference_dispositions() {
             return Err(format!("_parameters: Rust {ours}"));
         }
         same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[4])
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_kept() {
+    compare("kept", 400_000, |fields| {
+        let headers: Vec<(String, String)> = fields[1].as_str().map(|kind| ("Content-Type".to_string(), kind.to_string())).into_iter().collect();
+        let read = reader::http_view("POST", string(&fields[0]), &headers, &unhex(string(&fields[2])), "203.0.113.7");
+        same("query", string(&read.view["query"]), &fields[3])?;
+        same("target", string(&read.view["target"]), &fields[4])?;
+        if read.view["args"] != fields[5] {
+            return Err(format!("args: Rust {}", read.view["args"]));
+        }
+        let kept = read.view.get("_kept").cloned().unwrap_or(Value::Null);
+        if kept != fields[6] {
+            return Err(format!("_kept: Rust {kept}"));
+        }
+        same("stored_view", &json::dumps(&crate::front::stored_view(&read.view)), &fields[7])?;
+        same("the text an event is stored as", &crate::engine::payload(&crate::engine::Event::new("e".to_string(), read.principals, read.view)), &fields[8])
     });
 }
 

@@ -4,8 +4,9 @@
 same view, for any request at all. This test puts twenty thousand requests to both: ordinary traffic,
 attacks in several spellings, and requests made of what two readers are most likely to read
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
-folds, combines or changes case in odd ways, every kind of white space, absolute and broken
-addresses, bodies of every content type and of none the reader knows, uploads and the messages of
+folds, combines or changes case in odd ways, every kind of white space, targets with a scheme and
+broken addresses, parameters that are named like credentials in every place a parameter is sent,
+bodies of every content type and of none the reader knows, uploads and the messages of
 binary protocols with their zero bytes, bodies that are compressed or in two bytes a character, zero
 bytes that are written out, multipart forms whose boundary or whose parts can be read in more than
 one way, parts that name an encoding, files written as clients write them and not, runs of combining
@@ -23,7 +24,7 @@ one those requests are left out (``reader_corpus.portable``):
   case, decomposition, combining class or digit value for it (Unicode 16.0.0 assigned 5,185), and
   three older characters that 16.0.0 changed: U+019B and U+0264 got an upper case, and U+1171E is no
   longer skipped by the final-sigma rule of ``str.lower()``;
-* an absolute ``http://`` or ``https://`` target, because ``urlsplit`` has checked the host
+* a target with a scheme (``http://``, ``ws://``, any), because ``urlsplit`` has checked the host
   differently from release to release;
 * a JSON body nested more than a few hundred levels deep, which ends in ``RecursionError`` before
   Python 3.14 and is read to the end by 3.14 and by the Rust reader.
@@ -150,6 +151,19 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
                                  and seen["content_type"].split(";")[0].strip(" \t").startswith(("application/grpc", "application/connect+"))), 0.001)
         self.assertGreater(share(lambda request, seen: b"\\u0000" in request["body"][:4096] and seen["has_null"]), 0.003)
         self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)
+        # A parameter that is named like a credential: rules see its value, and `_kept` has what is
+        # written down in the place of the query, the target and the parameters.
+        kept = lambda seen: seen.get("_kept") or {}
+        self.assertGreater(share(lambda request, seen: kept(seen)), 0.05)
+        self.assertGreater(share(lambda request, seen: kept(seen) and kept(seen)["query"] != seen["query"]), 0.02)
+        self.assertGreater(share(lambda request, seen: kept(seen) and kept(seen)["query"] == seen["query"] and request["body"]), 0.02)
+        self.assertGreater(share(lambda request, seen: any(told != written and ("'" in told or ".." in told)
+                                                           for told, written in zip(seen["args"], kept(seen).get("args", [])))), 0.006)
+        self.assertEqual(share(lambda request, seen: kept(seen) and (list(kept(seen)) != ["query", "target", "args"] or list(seen)[-1] != "_kept")), 0)
+        if REFERENCE:
+            scheme = tools().ABSOLUTE
+            self.assertGreater(share(lambda request, seen: scheme.match(request["target"]) and not request["target"].lower().startswith("http")
+                                     and seen["path"].startswith("/")), 0.003)
 
     def test_the_secret_headers_are_joined_in_the_order_they_are_written(self):
         sent = [["Cookie", "c"], ["X-Auth-Token", "t"], ["Authorization", "a"], ["Set-Cookie", "s"], ["X-Api-Key", "k"],

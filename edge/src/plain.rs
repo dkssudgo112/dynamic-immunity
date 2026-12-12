@@ -19,7 +19,6 @@ const MAX_VALUE: usize = 200;
 /// Python's `http.server` answers 431 from the hundredth header line on, and the front proxy adds
 /// three of its own to the ones counted here.
 const MAX_HEADERS: usize = 96;
-const REDACTED: &str = "<redacted>";
 
 /// Headers the engine drops before it builds its view (`PASS_THROUGH` in `adapters/authz.py`).
 const PASS_THROUGH: [&str; 10] = [
@@ -264,7 +263,10 @@ pub fn read<'a>(request: &Request<'a>, reading: &Reading) -> Result<View<'a>, &'
         }
         let name = std::str::from_utf8(name).map_err(|_| "header name")?;
         let value = header_value(value)?;
-        // The engine keeps one value for a name, and which one depends on how it was spelled.
+        // The engine is given one value for a name: the lines of a header that comes more than once,
+        // in the same letters or in others, joined (`adapters.common.combined`). "User-Agent:
+        // sqlmap/1.8" and then "User-Agent: Mozilla/5.0" is `sqlmap/1.8, mozilla/5.0` to it. Any one
+        // line is another request than the one the engine judges, so such a request is not plain.
         let repeated = CHECK_HEADERS.iter().any(|check| name.eq_ignore_ascii_case(check))
             || request.headers[..index].iter().any(|(earlier, _)| earlier.eq_ignore_ascii_case(name.as_bytes()));
         if repeated {
@@ -324,21 +326,20 @@ pub fn read<'a>(request: &Request<'a>, reading: &Reading) -> Result<View<'a>, &'
         let value = value.replace('+', " ");
         let lower_name = name.to_ascii_lowercase();
         let key = collapse_lower(&name);
-        // The engine decides twice whether a value is secret, once by each spelling of the name.
-        // They agree unless a secret word has a space in it.
-        let secret = contains_any(&lower_name, &reading.secret_params);
-        if secret != contains_any(&key, &reading.secret_params) {
-            return Err("secret parameter name");
+        // The engine judges the value of a parameter that is named like a credential and keeps
+        // something else in its place (`_kept` in the view). A view here has one form only, so such
+        // a request is the engine's. It looks at the name twice, once in each spelling.
+        if contains_any(&lower_name, &reading.secret_params) || contains_any(&key, &reading.secret_params) {
+            return Err("parameter named like a credential");
         }
         if index > 0 {
             rewritten.push('&');
         }
         rewritten.push_str(&name);
         rewritten.push('=');
-        rewritten.push_str(if secret { REDACTED } else { &value });
+        rewritten.push_str(&value);
         if !key.is_empty() {
-            let value = if secret { REDACTED.to_string() } else { collapse_lower(&value) };
-            args.push(format!("{key}={value}"));
+            args.push(format!("{key}={}", collapse_lower(&value)));
         }
         param_names.push(lower_name);
     }
@@ -524,8 +525,14 @@ pub mod tests {
             ("/a?x=/*&y=*/", Some("comment in query")),
             ("/a?x=1/**/or", Some("comment in query")),
             ("/a?x=*/1/+*", None),
-            // The value never reaches the query the engine reads.
-            ("/a?token=/*", None),
+            // A parameter that is named like a credential is the engine's: it judges the value and
+            // keeps something else in its place.
+            ("/a?token=/*", Some("parameter named like a credential")),
+            ("/a?token=abc", Some("parameter named like a credential")),
+            ("/a?x=1&Reset_Token=abc", Some("parameter named like a credential")),
+            ("/a?API_KEY", Some("parameter named like a credential")),
+            ("/a?pass+word=1&tokens=2", Some("parameter named like a credential")),
+            ("/a?q=token&pass+word=1", None),
         ] {
             assert_eq!(why_not(target, &[]), why, "{target}");
         }
@@ -544,6 +551,14 @@ pub mod tests {
             (vec![("Accept", "a\rb")], Some("header value byte")),
             (vec![("Accept", "a ")], Some("header value ends in a space")),
             (vec![("Accept", "a"), ("accept", "b")], Some("header twice")),
+            (vec![("User-Agent", "sqlmap/1.8"), ("User-Agent", "Mozilla/5.0")], Some("header twice")),
+            (vec![("User-Agent", "sqlmap/1.8"), ("Host", "a"), ("USER-AGENT", "Mozilla/5.0")], Some("header twice")),
+            (vec![("user-agent", "Mozilla/5.0"), ("User-agent", "Mozilla/5.0")], Some("header twice")),
+            (vec![("Cookie", "a=1"), ("Cookie", "a=1")], Some("header twice")),
+            (vec![("Host", "a"), ("host", "b")], Some("header twice")),
+            // Also one the endpoint drops before the engine sees it: the edge does not settle more than it has to.
+            (vec![("X-Forwarded-For", "198.51.100.1"), ("x-forwarded-for", "198.51.100.2")], Some("header twice")),
+            (vec![("Content-Length", "0"), ("Content-Length", "0")], Some("header twice")),
             (vec![("X-A", "1"), ("X-B", "2"), ("x-a", "1")], Some("header twice")),
             (vec![("X-Real-IP", "198.51.100.1")], Some("header twice")),
             (vec![("x-original-uri", "/")], Some("header twice")),
@@ -588,15 +603,15 @@ pub mod tests {
             ("Cookie", "sid=1"),
             ("X-Forwarded-For", "198.51.100.1"),
         ];
-        view_of("get", "/Shop/Items/42/?Tab=Reviews&q=Red++Shoes+&Q=x&tab=Reviews&Password=Hunter2&empty&+=1&=2", &headers, |view| {
+        view_of("get", "/Shop/Items/42/?Tab=Reviews&q=Red++Shoes+&Q=x&tab=Reviews&Colour=Blue&empty&+=1&=2", &headers, |view| {
             assert_eq!(view.method, "GET");
             assert_eq!(view.path, "/shop/items/42/");
             assert_eq!(view.path_template, "/shop/items/{n}/");
             assert_eq!(view.route, "/shop/items/{n}");
-            assert_eq!(view.query, "tab=reviews&q=red shoes &q=x&tab=reviews&password=<redacted>&empty=& =1&=2");
+            assert_eq!(view.query, "tab=reviews&q=red shoes &q=x&tab=reviews&colour=blue&empty=& =1&=2");
             assert_eq!(view.target, format!("{}?{}", view.path, view.query));
-            assert_eq!(view.param_names, ["", " ", "empty", "password", "q", "tab"]);
-            assert_eq!(view.args, ["empty=", "password=<redacted>", "q=red shoes", "q=x", "tab=reviews"]);
+            assert_eq!(view.param_names, ["", " ", "colour", "empty", "q", "tab"]);
+            assert_eq!(view.args, ["colour=blue", "empty=", "q=red shoes", "q=x", "tab=reviews"]);
             assert_eq!(view.ua, "mozilla/5.0 (x11; linux) firefox/128.0");
             assert_eq!(view.host, "Shop.Example");
             assert_eq!(view.content_type, "Text/Plain");
@@ -605,7 +620,7 @@ pub mod tests {
             assert_eq!(view.header("cookie"), Some("sid=1"));
             assert_eq!(view.header("x-forwarded-for"), None);
             assert_eq!(view.header("accept"), None);
-            assert_eq!(view.raw_query, "Tab=Reviews&q=Red++Shoes+&Q=x&tab=Reviews&Password=Hunter2&empty&+=1&=2");
+            assert_eq!(view.raw_query, "Tab=Reviews&q=Red++Shoes+&Q=x&tab=Reviews&Colour=Blue&empty&+=1&=2");
         });
         view_of("POST", "/", &[], |view| {
             assert_eq!((view.path.as_str(), view.route.as_str(), view.path_template.as_str()), ("/", "/", "/"));

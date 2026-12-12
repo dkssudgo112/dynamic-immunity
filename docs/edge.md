@@ -169,10 +169,11 @@ So the edge does not implement it. It evaluates rules only on requests for which
 
 - The target is at most 8,192 bytes, starts with `/`, and contains only bytes `0x21`–`0x7E`, none of them `%`, `\` or `#`.
 - The path has no `//`, no `;`, and no segment that is `.` or `..`.
-- Every header line is `name: value` with a name of bytes `0x21`–`0x7E`, and there are at most 96 of them. No header name occurs twice (in any letter case). There is no `X-Forwarded-Host` and no `X-Immunity-Rate`.
+- Every header line is `name: value` with a name of bytes `0x21`–`0x7E`, and there are at most 96 of them. No header name occurs twice (in any letter case): the engine is given the lines of such a header joined into one value, and any one line is another request. There is no `X-Forwarded-Host` and no `X-Immunity-Rate`.
 - Every header value is at most 2,048 bytes, contains only bytes `0x20`–`0x7E`, and does not end in a space.
 - The `User-Agent` contains no `%`: it is the one header the engine decodes.
 - In the query, after `+` is read as a space: at most 200 parameters, no name longer than 128 or value longer than 200 characters, no name containing `[`.
+- No parameter has a name that contains one of `secret_params` (in any letter case, also after runs of spaces in it are collapsed). The engine judges the value of such a parameter and keeps `<redacted>` in its place, so its view has two forms of the query, the target and the parameters (`_kept`); the edge has one.
 - *Entities:* in the target as it was sent, in the query as the engine rewrites it (`name=value` joined by `&`, see below) and in the `User-Agent`, no `&` is followed by `#`, and no `&` starts a character reference. The engine uses Python's `html.unescape`: after `&` it takes up to 32 characters that are none of tab, newline, form feed, space, `<`, `&`, `#`, `;`, then an optional `;`. The text is a reference if a `;` follows that run, or if the run or any prefix of it of two or more characters is in `legacy_entities` (`&copy=1` is: `copy`).
 - *Comments:* neither the rewritten query nor the `User-Agent` contains `/*`.
 
@@ -186,10 +187,10 @@ For a plain request the fields are:
 | `path`, `path_clean` | the part of the target before the first `?`, in lower case |
 | `path_template` | `path_clean` with each segment that is all digits replaced by `{n}` and each segment that is eight or more of `0-9a-f`, or a UUID in lower case, replaced by `{id}` |
 | `route` | the same replacement on `path_clean` without trailing slashes (`/` if nothing is left) |
-| `query` | the parameters in order, each as `name=value` (`name=` without a value), joined by `&`. Empty parameters are dropped, `+` is a space, a value whose name contains one of `secret_params` (in any letter case) is `<redacted>`. Then: runs of spaces become one, leading and trailing spaces go, lower case |
+| `query` | the parameters in order, each as `name=value` (`name=` without a value), joined by `&`. Empty parameters are dropped, `+` is a space. Then: runs of spaces become one, leading and trailing spaces go, lower case |
 | `target` | `path`, and `?` and `query` if the query is not empty |
 | `param_names` | the names in lower case, each once, sorted |
-| `args` | for each parameter `name=value`, each once, sorted: the name with runs of spaces collapsed, trimmed, in lower case (a parameter whose name is then empty is left out); the value likewise, or `<redacted>` if the name contains one of `secret_params` |
+| `args` | for each parameter `name=value`, each once, sorted: the name with runs of spaces collapsed, trimmed, in lower case (a parameter whose name is then empty is left out); the value likewise |
 | `ua` | `User-Agent` with runs of spaces collapsed, trimmed, in lower case; empty if there is none |
 | `host`, `content_type` | the `Host` and `Content-Type` values as sent; empty if there is none |
 | `headers.<name>` | the value as sent, by name in lower case. The headers in `secret_headers` are not known to the edge |

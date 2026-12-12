@@ -15,11 +15,12 @@ from __future__ import annotations
 import base64
 import json
 import random
+import re
 import sys
 import unicodedata
 
-from reference import (CONTENT_ENCODINGS, JSON_PIECES, MIXED_CASE_TYPES, NORMALIZE_PIECES, QUOTING, UNKNOWN_TYPES, URL_PIECES, bracketed, json_document,
-                       multipart, pieces_text, pools, random_text, sniffed)
+from reference import (CONTENT_ENCODINGS, JSON_PIECES, MIXED_CASE_TYPES, NORMALIZE_PIECES, QUOTING, SCHEMES, UNKNOWN_TYPES, URL_PIECES, bracketed,
+                       credential_request, json_document, multipart, pieces_text, pools, random_text, sniffed)
 
 BROWSERS = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
@@ -123,8 +124,10 @@ def hostile_target(rng, pool):
     roll = rng.random()
     if roll < 0.55:
         return rng.choice(("/", "/", "/", "", "?", "/a?", "/?q=")) + hostile(rng, 14)
-    if roll < 0.65:
+    if roll < 0.62:
         return rng.choice(("http://", "https://", "HTTP://", "hTTps://", "http://[", "http:/", "http:")) + pieces_text(rng, URL_PIECES + HOSTILE[:60], 10)
+    if roll < 0.65:                                                     # any scheme: a server takes the path of such a target
+        return rng.choice(SCHEMES) + rng.choice(("shop.example", "x:8443", "u:p@h", "[::1]", "[", "")) + rng.choice(("", "/", "/admin/config.json", "/.env?a=1", "?q=%27", "/a/../b"))
     if roll < 0.7:
         return (rng.choice(("http://", "https://", "http://u@", "HTTP://u:p@")) + "[" + bracketed(rng) + "]"
                 + rng.choice(("", "/", ":80", "x", ":80/a/../b?c=%27&d#e", "/a?x=1")) + hostile(rng, 4))
@@ -265,6 +268,10 @@ def one(rng, pool):
     if roll < 0.4:                                                       # attacks, respelled
         return {"method": rng.choice(("GET", "POST")), "target": spellings(rng.choice(ATTACKS), rng), "headers": headers_for(rng, pool, None, True),
                 "body": b"", "ip": "198.51.100.%d" % rng.randrange(1, 250)}
+    if roll < 0.46:                                                      # parameters that are named like credentials, wherever they are sent
+        target, content_type, body = credential_request(rng, hostile)
+        return {"method": rng.choice(("GET", "POST", "POST", "PUT")), "target": target, "headers": headers_for(rng, pool, content_type, rng.random() < 0.5),
+                "body": body, "ip": "203.0.113.%d" % rng.randrange(1, 250)}
     body = None
     roll = rng.random()
     if roll < 0.22:
@@ -339,13 +346,15 @@ REFERENCE = (3, 14)
 CHANGED_IN_16 = "\u019b\u0264\U0001171e"
 
 
+ABSOLUTE = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://")
+
+
 def portable(request, line):
     """Whether an interpreter older than the reference one reads this request as the reference does.
 
     It does not when a character of the request is unassigned in its Unicode data (it knows no case, no
     decomposition and no digit value for it) or is one of the three that Unicode 16.0.0 changed; when the
-    target is an absolute ``http://`` address (``urlsplit`` checks the host differently from release to
-    release); and when a JSON body is nested deeper than a few hundred levels (``RecursionError`` before
+    target has a scheme (``urlsplit`` checks the host differently from release to release); and when a JSON body is nested deeper than a few hundred levels (``RecursionError`` before
     3.14). ``line`` is ``python_line`` of the request under the running interpreter: a character the
     request spells with ``%`` or ``&#`` is in it decoded.
     """
@@ -356,7 +365,7 @@ def portable(request, line):
     for text in texts:
         if not text.isascii() and any(unicodedata.category(c) == "Cn" or c in CHANGED_IN_16 for c in text):
             return False
-    if request["target"].split("#", 1)[0].lower().startswith(("http://", "https://")):
+    if ABSOLUTE.match(request["target"]):
         return False
     depth = deepest = 0
     for byte in request["body"][:65536]:
