@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Enterprise validation and local enforcement",
+    "locale": "en",
+    "output": "enterprise.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "8033dc85bf74fcdf4ece1e81183dc0d20ff22b09"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "collector",
+      "type": "messagebus",
+      "label": "Collectors",
+      "sublabel": "VDI · Network · Host",
+      "explanation": "Collectors map approved signals, pseudonymize identities and authenticate each destination separately. Use a different secret for each source and audience.",
+      "pos": [298, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 71, "end_line": 94},
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 114, "end_line": 148},
+        {"path": "src/dynamic_immunity/control/cli.py", "line": 94, "end_line": 109}
+      ]
+    },
+    {
+      "id": "central",
+      "type": "backend",
+      "label": "Central worker",
+      "sublabel": "Link and review cases",
+      "explanation": "Evidence from independent trust zones and domains is correlated within five minutes. An operator labels each reviewed case as normal or an incident.",
+      "pos": [32, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/service.py", "line": 74, "end_line": 119},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 112, "end_line": 157},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 182, "end_line": 199}
+      ]
+    },
+    {
+      "id": "candidate",
+      "type": "backend",
+      "label": "Policy learner",
+      "sublabel": "Compare cases",
+      "explanation": "Only labelled cases train the learner. It reserves recent cases for a final check. A candidate cannot authorize its own deployment.",
+      "pos": [32, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 84, "end_line": 117},
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 150, "end_line": 178}
+      ]
+    },
+    {
+      "id": "review",
+      "type": "security",
+      "label": "Policy review",
+      "sublabel": "Test and sign",
+      "explanation": "An independent reviewer checks disjoint examples for regressions. A separate approver signs the reviewed policy after checking the approved ticket.",
+      "pos": [32, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 119, "end_line": 147},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 75, "end_line": 100},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 103, "end_line": 140}
+      ]
+    },
+    {
+      "id": "pilot",
+      "type": "security",
+      "icon": "clock",
+      "label": "Canary site",
+      "sublabel": "Probe and attest",
+      "explanation": "Install the signed pilot on its designated site. Successful probes, the configured soak interval and a signed witness statement are required before broader deployment.",
+      "pos": [298, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/node.py", "line": 110, "end_line": 143},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 245, "end_line": 296},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 143, "end_line": 162}
+      ]
+    },
+    {
+      "id": "publish",
+      "type": "security",
+      "icon": "success",
+      "label": "Publisher",
+      "sublabel": "Verify pilot evidence",
+      "explanation": "The publisher verifies that the witness statement is fresh and bound to the approved version. Operators distribute the signed fleet artifact through a trusted channel.",
+      "pos": [564, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/release.py", "line": 143, "end_line": 175},
+        {"path": "src/dynamic_immunity/control/service.py", "line": 161, "end_line": 178}
+      ]
+    },
+    {
+      "id": "receiver",
+      "type": "messagebus",
+      "label": "Site receiver",
+      "sublabel": "Verify evidence",
+      "explanation": "Each site checks its own authenticated feed and rejects stale data and messages bound to a different audience.",
+      "pos": [564, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 132, "end_line": 148},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 41, "end_line": 58},
+        {"path": "src/dynamic_immunity/control/service.py", "line": 26, "end_line": 68}
+      ]
+    },
+    {
+      "id": "site",
+      "type": "security",
+      "label": "Site engine",
+      "sublabel": "Expiring restrictions",
+      "explanation": "Matching site evidence creates scoped, expiring restrictions. Local checks can continue with the last verified policy while the central service is offline. A failed probe can restore the prior release.",
+      "pos": [564, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/node.py", "line": 48, "end_line": 69},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 154, "end_line": 224},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 245, "end_line": 285}
+      ]
+    },
+    {
+      "id": "product",
+      "type": "frontend",
+      "label": "Product hooks",
+      "sublabel": "SQL · Git push",
+      "explanation": "The guarded SQLite connection and server-side Git hooks ask for a decision before acting. A pass continues the product’s own authorization checks.",
+      "pos": [298, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/gates.py", "line": 48, "end_line": 83},
+        {"path": "src/dynamic_immunity/control/gates.py", "line": 110, "end_line": 139},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 186, "end_line": 224}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "collector-to-central", "from": "collector", "to": "central", "label": "Central feed", "variant": "dashed"},
+    {"id": "central-to-candidate", "from": "central", "to": "candidate", "label": "Labels", "variant": "emphasis"},
+    {"id": "candidate-to-review", "from": "candidate", "to": "review", "label": "Candidate", "variant": "emphasis"},
+    {"id": "review-to-pilot", "from": "review", "to": "pilot", "label": "Signed pilot", "variant": "security"},
+    {"id": "pilot-to-publish", "from": "pilot", "to": "publish", "label": "Attestation", "variant": "security"},
+    {"id": "publish-to-site", "from": "publish", "to": "site", "label": "Signed policy", "variant": "security"},
+    {"id": "collector-to-receiver", "from": "collector", "to": "receiver", "label": "Site feed", "variant": "dashed"},
+    {"id": "receiver-to-site", "from": "receiver", "to": "site", "label": "Evidence", "variant": "emphasis"},
+    {"id": "product-to-site", "from": "product", "to": "site", "label": "Check", "variant": "emphasis"},
+    {"id": "site-to-product", "from": "site", "to": "product", "label": "Pass or deny", "variant": "default"}
+  ]
+}

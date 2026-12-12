@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How the Python guard learns from incidents",
+    "locale": "en",
+    "output": "runtime.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "8033dc85bf74fcdf4ece1e81183dc0d20ff22b09"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Web services",
+      "sublabel": "HTTP proxy · Authz",
+      "explanation": "The Python proxy and authorization endpoint turn a request into an event. An enforced denial stops the proxy from forwarding it upstream.",
+      "pos": [40, 38],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/adapters/http_proxy.py", "line": 309, "end_line": 343},
+        {"path": "src/dynamic_immunity/adapters/authz.py", "line": 83, "end_line": 109},
+        {"path": "src/dynamic_immunity/cli.py", "line": 214, "end_line": 244}
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "frontend",
+      "label": "AI agents",
+      "sublabel": "Tool hooks · MCP",
+      "explanation": "Claude Code hooks and the MCP proxy evaluate calls before execution. The proxy refuses calls that would need a person to confirm.",
+      "pos": [40, 158],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/adapters/claude_code.py", "line": 50, "end_line": 73},
+        {"path": "src/dynamic_immunity/adapters/mcp_proxy.py", "line": 369, "end_line": 405}
+      ]
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "Local engine",
+      "sublabel": "Rules · Session state",
+      "explanation": "The Python engine applies active rules and session state without calling a model on each request. The worker handles model calls separately.",
+      "pos": [282, 38],
+      "size": [156, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 448, "end_line": 495},
+        {"path": "src/dynamic_immunity/engine.py", "line": 588, "end_line": 622},
+        {"path": "src/dynamic_immunity/engine.py", "line": 188, "end_line": 216}
+      ]
+    },
+    {
+      "id": "verdict",
+      "type": "security",
+      "icon": "decision",
+      "label": "Decision",
+      "sublabel": "Allow · Ask · Deny",
+      "explanation": "Adapters apply the verdict. Observe mode records rule decisions without enforcing them. Native application permissions still apply.",
+      "pos": [536, 38],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 648, "end_line": 666},
+        {"path": "src/dynamic_immunity/adapters/http_proxy.py", "line": 321, "end_line": 343},
+        {"path": "src/dynamic_immunity/adapters/claude_code.py", "line": 61, "end_line": 75}
+      ]
+    },
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "Local memory",
+      "sublabel": "Cases · Normal use",
+      "explanation": "SQLite stores selected incident evidence and samples of ordinary work. Replay uses the latter to detect overly broad rules.",
+      "pos": [536, 158],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 882, "end_line": 919},
+        {"path": "src/dynamic_immunity/engine.py", "line": 932, "end_line": 991},
+        {"path": "src/dynamic_immunity/store.py", "line": 348, "end_line": 374}
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Defender",
+      "sublabel": "Review incidents",
+      "explanation": "A background worker investigates cases and proposes defenses. Local synthesis can produce candidates when a model is unavailable.",
+      "pos": [536, 284],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 404, "end_line": 434},
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 481, "end_line": 489},
+        {"path": "src/dynamic_immunity/defender/tools.py", "line": 279, "end_line": 311}
+      ]
+    },
+    {
+      "id": "trial",
+      "type": "backend",
+      "icon": "clock",
+      "label": "Experiments",
+      "sublabel": "Compare learners",
+      "explanation": "Scheduled experiments search for conditions using the current learner. An explicitly configured research model can write and compare new learners and research procedures.",
+      "pos": [282, 284],
+      "size": [156, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 299, "end_line": 325},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 533, "end_line": 562},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 611, "end_line": 637}
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "security",
+      "icon": "success",
+      "label": "Rule review",
+      "sublabel": "Replay · Observe",
+      "explanation": "Candidates face recorded incidents and normal examples. Observation can reject a candidate or narrow its scope. Accepted rules become active for future requests.",
+      "pos": [40, 284],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 95, "end_line": 155},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 186, "end_line": 249},
+        {"path": "src/dynamic_immunity/engine.py", "line": 253, "end_line": 280}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "web-to-guard", "from": "web", "to": "guard", "label": "Request", "variant": "emphasis"},
+    {"id": "tools-to-guard", "from": "tools", "to": "guard", "label": "Tool call", "variant": "emphasis"},
+    {"id": "guard-to-verdict", "from": "guard", "to": "verdict", "label": "Verdict", "variant": "emphasis"},
+    {"id": "guard-to-memory", "from": "guard", "to": "memory", "label": "Record"},
+    {"id": "memory-to-worker", "from": "memory", "to": "worker", "label": "Evidence", "variant": "dashed"},
+    {"id": "worker-to-verify", "from": "worker", "to": "verify", "label": "Proposal"},
+    {"id": "worker-to-trial", "from": "worker", "to": "trial", "label": "Timer", "variant": "dashed"},
+    {"id": "trial-to-verify", "from": "trial", "to": "verify", "label": "Candidate"},
+    {"id": "verify-to-guard", "from": "verify", "to": "guard", "label": "If accepted", "variant": "security"}
+  ]
+}

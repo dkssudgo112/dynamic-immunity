@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "기업용 정책의 검증과 현장 적용",
+    "locale": "ko",
+    "output": "enterprise.ko.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "8033dc85bf74fcdf4ece1e81183dc0d20ff22b09"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "collector",
+      "type": "messagebus",
+      "label": "현장 수집기",
+      "sublabel": "VDI · 네트워크 · 호스트",
+      "explanation": "허용한 신호만 골라 주체를 가명 처리합니다. 각 출처와 수신자 조합에 별도 키를 할당하고 중앙과 현장에 보낼 메시지를 따로 인증합니다.",
+      "pos": [298, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 71, "end_line": 94},
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 114, "end_line": 148},
+        {"path": "src/dynamic_immunity/control/cli.py", "line": 94, "end_line": 109}
+      ]
+    },
+    {
+      "id": "central",
+      "type": "backend",
+      "label": "중앙 분석기",
+      "sublabel": "사건 연결 · 검토",
+      "explanation": "서로 다른 신뢰 구역과 영역의 신호를 5분 안에서 연결합니다. 담당자가 각 사건을 정상 업무 또는 사고로 분류합니다.",
+      "pos": [32, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/service.py", "line": 74, "end_line": 119},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 112, "end_line": 157},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 182, "end_line": 199}
+      ]
+    },
+    {
+      "id": "candidate",
+      "type": "backend",
+      "label": "정책 학습기",
+      "sublabel": "정상 업무와 사고 비교",
+      "explanation": "담당자가 판정한 사례에서 규칙을 찾고 마지막 사례는 시험에 남겨 둡니다. 후보가 만들어져도 현장에 곧바로 적용할 수 없습니다.",
+      "pos": [32, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 84, "end_line": 117},
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 150, "end_line": 178}
+      ]
+    },
+    {
+      "id": "review",
+      "type": "security",
+      "label": "독립 심사",
+      "sublabel": "검증 · 승인 서명",
+      "explanation": "검증자는 학습에 쓰지 않은 독립 사례를 검사합니다. 승인 담당자가 승인 기록과 제안 내용의 일치를 확인하고 별도의 키로 서명합니다.",
+      "pos": [32, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/policy.py", "line": 119, "end_line": 147},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 75, "end_line": 100},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 103, "end_line": 140}
+      ]
+    },
+    {
+      "id": "pilot",
+      "type": "security",
+      "icon": "clock",
+      "label": "시범 노드",
+      "sublabel": "상태 점검 · 증명",
+      "explanation": "시범 노드 전용 배포물을 설치하고 정상 사례와 사고 사례를 다시 검사합니다. 최소 두 번의 정상 결과와 관찰 시간 조건을 만족하면 관찰 담당자가 서명합니다.",
+      "pos": [298, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/node.py", "line": 110, "end_line": 143},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 245, "end_line": 296},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 143, "end_line": 162}
+      ]
+    },
+    {
+      "id": "publish",
+      "type": "security",
+      "icon": "success",
+      "label": "배포 서명자",
+      "sublabel": "시범 결과 확인",
+      "explanation": "서명된 시범 결과가 같은 정책에 대한 것인지 검사하고 일반 노드용 배포물에 서명합니다. 파일을 현장까지 전달하는 경로는 운영자가 관리합니다.",
+      "pos": [564, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/release.py", "line": 143, "end_line": 175},
+        {"path": "src/dynamic_immunity/control/service.py", "line": 161, "end_line": 178}
+      ]
+    },
+    {
+      "id": "receiver",
+      "type": "messagebus",
+      "label": "현장 수신기",
+      "sublabel": "출처 · 시간 · 서명",
+      "explanation": "중앙 스트림과 구분된 현장용 메시지를 검증합니다. 다른 수신자를 위한 메시지와 오래된 증거를 거부합니다.",
+      "pos": [564, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/adapters.py", "line": 132, "end_line": 148},
+        {"path": "src/dynamic_immunity/control/stream.py", "line": 41, "end_line": 58},
+        {"path": "src/dynamic_immunity/control/service.py", "line": 26, "end_line": 68}
+      ]
+    },
+    {
+      "id": "site",
+      "type": "security",
+      "label": "현장 정책 엔진",
+      "sublabel": "대상별 한시 제한",
+      "explanation": "현장 증거가 정책과 일치하면 연결된 작업만 한시적으로 제한합니다. 중앙 서비스가 꺼져도 현장 수집이 지속되면 마지막으로 검증한 정책을 실행합니다. 점검 실패 시 직전 정상 상태로 복구합니다.",
+      "pos": [564, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/node.py", "line": 48, "end_line": 69},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 154, "end_line": 224},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 245, "end_line": 285}
+      ]
+    },
+    {
+      "id": "product",
+      "type": "frontend",
+      "label": "제품별 검사 지점",
+      "sublabel": "DB 연결 · Git 푸시",
+      "explanation": "보호한 SQLite 연결이나 Git 서버 훅에서 실행 전에 판정을 요청합니다. 거부하지 않은 작업도 원래 제품의 권한 검사를 거쳐야 합니다.",
+      "pos": [298, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/gates.py", "line": 48, "end_line": 83},
+        {"path": "src/dynamic_immunity/control/gates.py", "line": 110, "end_line": 139},
+        {"path": "src/dynamic_immunity/control/node.py", "line": 186, "end_line": 224}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "collector-to-central", "from": "collector", "to": "central", "label": "중앙 전용", "variant": "dashed"},
+    {"id": "central-to-candidate", "from": "central", "to": "candidate", "label": "확정 사례", "variant": "emphasis"},
+    {"id": "candidate-to-review", "from": "candidate", "to": "review", "label": "정책 후보", "variant": "emphasis"},
+    {"id": "review-to-pilot", "from": "review", "to": "pilot", "label": "승인 후 배포", "variant": "security"},
+    {"id": "pilot-to-publish", "from": "pilot", "to": "publish", "label": "검증 통과", "variant": "security"},
+    {"id": "publish-to-site", "from": "publish", "to": "site", "label": "서명된 정책", "variant": "security"},
+    {"id": "collector-to-receiver", "from": "collector", "to": "receiver", "label": "현장 전용", "variant": "dashed"},
+    {"id": "receiver-to-site", "from": "receiver", "to": "site", "label": "현장 증거", "variant": "emphasis"},
+    {"id": "product-to-site", "from": "product", "to": "site", "label": "작업 요청", "variant": "emphasis"},
+    {"id": "site-to-product", "from": "site", "to": "product", "label": "진행 · 거부", "variant": "default"}
+  ]
+}

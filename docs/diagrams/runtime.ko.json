@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "웹 요청과 AI 도구 호출을 방어하는 과정",
+    "locale": "ko",
+    "output": "runtime.ko.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "8033dc85bf74fcdf4ece1e81183dc0d20ff22b09"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "웹 서비스",
+      "sublabel": "HTTP 프록시 · 인가",
+      "explanation": "Python 프록시와 인가 엔드포인트는 요청을 이벤트로 변환해 판정을 구합니다. 프록시는 거부된 요청을 업스트림에 전달하지 않습니다.",
+      "pos": [40, 38],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/adapters/http_proxy.py", "line": 309, "end_line": 343},
+        {"path": "src/dynamic_immunity/adapters/authz.py", "line": 83, "end_line": 109},
+        {"path": "src/dynamic_immunity/cli.py", "line": 214, "end_line": 244}
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "frontend",
+      "label": "AI 에이전트",
+      "sublabel": "도구 훅 · MCP",
+      "explanation": "Claude Code 훅과 MCP 프록시는 실행 전에 도구 호출을 검사합니다. MCP에서는 사람에게 확인을 요청할 수 없는 호출도 보류합니다.",
+      "pos": [40, 158],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/adapters/claude_code.py", "line": 50, "end_line": 73},
+        {"path": "src/dynamic_immunity/adapters/mcp_proxy.py", "line": 369, "end_line": 405}
+      ]
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "현장 규칙 엔진",
+      "sublabel": "규칙 · 세션 상태",
+      "explanation": "현재 정책과 세션 상태를 바탕으로 요청을 판정합니다. 모델 호출은 백그라운드 작업자가 담당합니다. 이 그림은 Python 경로를 보여줍니다.",
+      "pos": [282, 38],
+      "size": [156, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 448, "end_line": 495},
+        {"path": "src/dynamic_immunity/engine.py", "line": 588, "end_line": 622},
+        {"path": "src/dynamic_immunity/engine.py", "line": 188, "end_line": 216}
+      ]
+    },
+    {
+      "id": "verdict",
+      "type": "security",
+      "icon": "decision",
+      "label": "실행 전 판정",
+      "sublabel": "진행 · 확인 · 차단",
+      "explanation": "어댑터가 판정을 적용합니다. 관찰 모드에서는 규칙에 의한 차단을 기록만 합니다. 기존 앱의 권한 검사는 그대로 유지됩니다.",
+      "pos": [536, 38],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 648, "end_line": 666},
+        {"path": "src/dynamic_immunity/adapters/http_proxy.py", "line": 321, "end_line": 343},
+        {"path": "src/dynamic_immunity/adapters/claude_code.py", "line": 61, "end_line": 75}
+      ]
+    },
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "면역 기억",
+      "sublabel": "사건 · 정상 사례",
+      "explanation": "SQLite에 선별한 사건 기록과 정상 사례를 저장합니다. 정상 사용 기록은 지나치게 넓은 차단 규칙을 찾는 데 쓰입니다.",
+      "pos": [536, 158],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/engine.py", "line": 882, "end_line": 919},
+        {"path": "src/dynamic_immunity/engine.py", "line": 932, "end_line": 991},
+        {"path": "src/dynamic_immunity/store.py", "line": 348, "end_line": 374}
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "AI 방어자",
+      "sublabel": "사건 분석 · 규칙 제안",
+      "explanation": "작업자는 사건을 분석하고 차단 규칙을 제안합니다. 연결된 모델을 사용할 수 없으면 내장 합성기를 사용합니다.",
+      "pos": [536, 284],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 404, "end_line": 434},
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 481, "end_line": 489},
+        {"path": "src/dynamic_immunity/defender/tools.py", "line": 279, "end_line": 311}
+      ]
+    },
+    {
+      "id": "trial",
+      "type": "backend",
+      "icon": "clock",
+      "label": "정기 실험",
+      "sublabel": "학습 알고리즘 비교",
+      "explanation": "작업자가 예약한 실험은 현재 학습기로 방어 조건을 찾습니다. 연구 모델을 따로 지정하면 새 학습기와 다음 연구 절차의 코드를 작성하고 비교할 수 있습니다.",
+      "pos": [282, 284],
+      "size": [156, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 299, "end_line": 325},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 533, "end_line": 562},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 611, "end_line": 637}
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "security",
+      "icon": "success",
+      "label": "규칙 검증",
+      "sublabel": "재현 시험 · 관찰",
+      "explanation": "기존 사건과 정상 요청에 규칙을 대입합니다. 관찰 후 정상 업무와의 충돌 여부에 따라 규칙을 기각하거나 범위를 좁히고, 통과한 규칙만 활성화합니다.",
+      "pos": [40, 284],
+      "size": [146, 64],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 95, "end_line": 155},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 186, "end_line": 249},
+        {"path": "src/dynamic_immunity/engine.py", "line": 253, "end_line": 280}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "web-to-guard", "from": "web", "to": "guard", "label": "요청", "variant": "emphasis"},
+    {"id": "tools-to-guard", "from": "tools", "to": "guard", "label": "도구 호출", "variant": "emphasis"},
+    {"id": "guard-to-verdict", "from": "guard", "to": "verdict", "label": "판정", "variant": "emphasis"},
+    {"id": "guard-to-memory", "from": "guard", "to": "memory", "label": "기록"},
+    {"id": "memory-to-worker", "from": "memory", "to": "worker", "label": "사건", "variant": "dashed"},
+    {"id": "worker-to-verify", "from": "worker", "to": "verify", "label": "규칙 후보"},
+    {"id": "worker-to-trial", "from": "worker", "to": "trial", "label": "주기 실행", "variant": "dashed"},
+    {"id": "trial-to-verify", "from": "trial", "to": "verify", "label": "후보"},
+    {"id": "verify-to-guard", "from": "verify", "to": "guard", "label": "통과 후 적용", "variant": "security"}
+  ]
+}

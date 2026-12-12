@@ -1,75 +1,35 @@
 # Architecture
 
-## One sentence
+Dynamic Immunity checks an action locally and improves its rules in a background worker. A web request or agent call never waits for an LLM. A separate, optional control plane extends that decision to operations in other systems.
 
-A fast rule engine enforces decisions on every request and tool call; an AI defender reads what happened and changes those decisions while the system runs.
+[Runtime](#reflex-layer) · [Defender](#ai-defender) · [Rule lifecycle](#immune-cycle) · [Learning algorithms](#learning-algorithms) · [Enterprise](#enterprise-control-plane) · [Storage](#what-is-stored) · [Interactive diagrams](#interactive-diagrams)
 
 ## The pieces
 
-```mermaid
-flowchart TB
-  subgraph Adapters["Adapters: where events come from"]
-    P["reverse proxy"]
-    Z["authz endpoint<br/>(nginx, Envoy, Traefik)"]
-    W["WSGI / ASGI middleware"]
-    H["Claude Code hook"]
-    X["MCP proxy"]
-    L["log tail, canary files"]
-  end
-  subgraph Reflex["Reflex layer"]
-    E["engine.evaluate(event)<br/>→ allow · ask · deny · decoy"]
-    I["innate rules"]
-    AB["antibodies<br/>active · observing"]
-    ST["client and session state<br/>normal → watch → quarantine → blocked"]
-  end
-  subgraph Defender["AI defender"]
-    IN["inbox + timers"]
-    LO["bounded run:<br/>one JSON tool call per step"]
-    TB["tools: look · test · tighten · ask a person"]
-    PR["providers: claude, codex, agy, gemini, API keys"]
-  end
-  subgraph Cycle["Immune cycle"]
-    V["replay verification"]
-    O["observe → promote → expire"]
-    DR["drill"]
-    VP["vaccine packs"]
-    F["OSV feed"]
-  end
-  subgraph People
-    OB["outbox: Slack, Discord, Telegram, webhook"]
-    DB["dashboard, CLI"]
-  end
-  DBF[("immunity.db<br/>one SQLite file")]
+<p align="center">
+  <a href="assets/runtime.svg"><img src="assets/runtime.svg" alt="The local engine checks requests and tool calls. The defender proposes rules from cases and experiments. Replay and observation determine which rules return to the engine." width="100%"></a>
+</p>
+<p align="center"><sub>The Python guard decides at the top. The lower path tests candidate rules before they can affect future requests.</sub></p>
 
-  Adapters --> E
-  E --- I & AB & ST
-  E -- "flagged events grouped into incidents" --> IN --> LO --> TB
-  LO --- PR
-  TB -- "escalate, decoy, fever" --> ST
-  TB -- "propose rule" --> V --> O --> AB
-  DR --> V
-  F --> IN
-  O --> VP
-  TB -- "request approval" --> OB
-  OB -- "decision" --> IN
-  Reflex --- DBF
-  Defender --- DBF
-  Cycle --- DBF
-  People --- DBF
-```
+| Component | Responsibility | Implementation |
+|---|---|---|
+| Local enforcement | Evaluate the request or tool call with the current policy. Keep the application's own permission checks in force. | [Python](../src/dynamic_immunity/engine.py) · [Rust edge](edge.md) |
+| Evidence | Record selected events and outcomes. The Python companion imports records from the Rust path and publishes policy snapshots. | [Store](../src/dynamic_immunity/store.py) · [Edge companion](../src/dynamic_immunity/edge.py) |
+| Background work | Correlate incidents, investigate them and test defenses. Queue decisions that need a person. | [Defender](defender.md) · [Channels](channels.md) |
+| Enterprise integration | Authenticate evidence independently at each site. Apply signed policies at registered operations. | [Control plane](enterprise.md) |
+
+The overview follows the Python path. A single process can run the engine and the background worker. When an HTTP deployment uses the [Rust edge](edge.md), Rust judges requests from a policy snapshot and a Python companion exchanges policy and event data with it. A [Fleet hub](fleet.md) shares rules across servers. Enterprise nodes have separate trust boundaries and data directories.
 
 ## Reflex layer
 
-`engine.evaluate(event)` runs before the action. It:
+The Python adapters call `engine.evaluate(event)` before passing an operation to its destination.
 
-1. loads the state of whoever is acting (a client address, a browser fingerprint, an agent session) and applies time decay,
-2. refuses immediately if that principal is blocked,
-3. runs the built-in reflexes: decoy paths, decoy credentials, request bursts, probing, the agent exfiltration check, pinned-tool checks,
-4. matches innate rules, operator rules and active antibodies; observing antibodies are matched too, but only recorded,
-5. adds the matched danger to the principal, which may move it to the next stage,
-6. records the event if anything objected or if the principal was already under suspicion.
+1. Load the client or session state and apply time decay. Check existing restrictions.
+2. Apply built-in checks, including decoys, burst detection and tool definition checks. Match operator rules and learned policies.
+3. Calculate risk and a verdict. Track observing rules separately from active rules.
+4. Record evidence for selected events. The adapter applies the verdict according to its mode.
 
-`engine.feedback(event_id, status=...)` runs after the action. It is how the engine learns what normal looks like (a sample of allowed, unflagged, successful requests is kept as "self") and how it notices probing (many 404s).
+After the action, `engine.feedback(event_id, status=...)` helps the engine sample ordinary requests and notice patterns such as repeated 404 responses. Applications can supply a trusted business outcome when an HTTP status is insufficient.
 
 ### Stages
 
@@ -90,16 +50,13 @@ For each agent session the engine remembers three things: has untrusted content 
 
 ## AI defender
 
-The defender is not a process that thinks continuously. It is a series of short runs.
+[Defender](defender.md) processes one job at a time. Incidents, timers, advisories and approval decisions enter a durable inbox. Recurring jobs include rule review, patrols, sensors, feed checks, drills, Arena exercises and defensive experiments. When enabled, the enterprise collector runs on its own timer.
 
-- **Inbox.** Every source writes to one durable table: incidents that need a look, timers that came due, a person's answer to an approval request, new advisories. Source ids de-duplicate. One worker reads it.
-- **Timers.** Recurring (cycle, patrol, sensors, drill, feed) and one-off follow-ups. A timer never starts a run; it puts an event in the inbox.
-- **A run.** The worker takes one event and works on it for a bounded number of steps. At each step the model is shown the tools and what happened so far and replies with one JSON object naming a tool. The loop executes it and shows the result. The same loop works with every provider because it does not rely on any provider's own tool-calling format.
-- **Limits.** Ten steps, ten minutes, eight tightening actions per run, 400 model-backed runs per day by default. The same call three times ends the run. Three unreadable replies end the run. A provider that fails is rested for ten minutes.
-- **Second opinions.** Large actions (blocking a fingerprint shared by several addresses, raising engine-wide sensitivity, promoting a rule to blocking) go to a second, different provider when one is connected. With a single provider they require evidence the engine recorded itself.
-- **Fallback.** With no provider, the worker runs model-free synthesis: tokens that recur in hostile events and never in normal traffic become a candidate rule. It goes through the same verification.
+A model-backed investigation uses a fixed set of tools. The default limits are ten steps, ten minutes and eight tightening actions per run, with a daily budget of 400 model-backed runs. A second provider can review high-impact decisions. Without a usable model the worker can still synthesize candidates from locally recorded evidence.
 
 ## Immune cycle
+
+These stages apply to web and agent rules. [Enterprise releases](#enterprise-control-plane) have a separate approval and signing process.
 
 | Step | What happens | Who can do it |
 |---|---|---|
@@ -114,9 +71,64 @@ The defender is not a process that thinks continuously. It is a series of short 
 
 "Good standing" on a server means at least five requests over at least ten minutes, a normal stage and nothing held against the client in the last week; for an agent it means a session that has read nothing from outside. A first-time visitor's match proves nothing either way: it may be the next address of the same campaign. Why a learned rule has a scope, and what disputes do, is in [rules.md](rules.md#scope-whom-a-learned-rule-may-refuse); what was measured is in [evaluation.md](evaluation.md).
 
+## Learning algorithms
+
+A rule determines what to refuse. A learner determines how to discover rules. The research procedure determines which change to the learner to try next.
+
+1. [Defensive experiments](../src/dynamic_immunity/immune/evolution.py) compare candidate rules with recorded evidence and operator-defined workflows. The default worker schedules a round every six hours. The [Arena](arena.md) and synthetic exercises can run when there is no live traffic.
+2. With [model-authored research](defender.md#model-authored-research) enabled, a research model can propose code for `learn` and `revise`. A [bounded interpreter](../src/dynamic_immunity/immune/program.py) evaluates the programs on data. They cannot access the network, filesystem, shell or signing keys.
+3. [Paired evaluation](../src/dynamic_immunity/immune/hyper.py) compares the incumbent and challengers on the same tasks, then checks a separate panel. A new research procedure has to produce a better learner in a later generation. An accepted learner may propose rules. Each rule still has to pass its own checks.
+
+Use `immunity evolve --lineage` to read the current code and its evaluation history. The [experiments and caveats](hyperagents.ko.md) include sparse cases where the learner misses most withheld examples.
+
+## Enterprise control plane
+
+For a site connected through `immunity control`, evidence has two destinations. The central worker needs reviewed cases to learn. The site needs fresh, independently authenticated signals to decide when to apply an installed policy.
+
+<p align="center">
+  <a href="assets/enterprise.svg"><img src="assets/enterprise.svg" alt="Collectors send separate feeds to the central worker and the site. After review and a pilot, the local engine uses the signed policy to check product operations." width="100%"></a>
+</p>
+<p align="center"><sub>From the collector at the top, follow the left branch to see how a policy is approved and the right branch to see how a site enforces it.</sub></p>
+
+- **Evidence.** Provision a separate HMAC secret for every source and destination. [Collectors](../src/dynamic_immunity/control/adapters.py) keep unrelated fields local. [Correlation](../src/dynamic_immunity/control/stream.py) requires separate trust zones and domains within five minutes. A shared device alone cannot link two known users.
+- **Proposal.** Only adjudicated cases enter [policy learning](../src/dynamic_immunity/control/policy.py). The policy language names positive conditions, scoped operations and a time limit. The learning worker has no authority to sign a release.
+- **Release.** The [release protocol](../src/dynamic_immunity/control/release.py) binds an independently evaluated policy to an approval request, a separate approval signature and a signed pilot. A fleet release also needs signed pilot observations. The operator supplies the transport.
+- **Enforcement.** A [site node](../src/dynamic_immunity/control/node.py) can keep applying its last verified policy if the central service is offline and the local evidence feed remains available. A pass continues native authorization. A denial applies only at a connected control point. [Site monitoring](../src/dynamic_immunity/control/service.py) can restore the prior healthy release on regression.
+- **Recovery.** Deletion and retention vetoes at connected backup gates are fixed. Recovery needs a separate, single-use authorization. Storage immutability, independent credentials and restore testing remain the responsibility of the storage system and its operators.
+
+See the [integration contract](enterprise.md) and [Korean operations guide](enterprise.ko.md) for site configuration, supported field maps and the distinction between a logged signal and a product action.
+
+## Interactive diagrams
+
+The README embeds static SVG exports from [Archify 3.3.5](https://github.com/tt-a1i/archify/tree/e49d268e89f10970039b2e14975a2da39720fa73). The editable inputs include explanations and links to the implementation at the source revision used for these diagrams. Each viewer can be opened locally to explore the connections and follow a component to its source. Archify is only needed to rebuild the diagrams.
+
+| View | English | 한국어 |
+|---|---|---|
+| Web and agent defense | [Diagram](assets/runtime.svg) · [Archify source](diagrams/runtime.json) | [그림](assets/runtime.ko.svg) · [원본](diagrams/runtime.ko.json) |
+| Enterprise policy and execution | [Diagram](assets/enterprise.svg) · [Archify source](diagrams/enterprise.json) | [그림](assets/enterprise.ko.svg) · [원본](diagrams/enterprise.ko.json) |
+
+From the repository root, set `ARCHIFY_DIR` to the absolute path of the Archify package directory containing `bin/archify.mjs`. Use Node.js 18+ and Chrome or Chromium. The source commit must be available in the local Git history. The following example creates a private viewer in a fresh build directory. Use `runtime.ko`, `enterprise` or `enterprise.ko` for the other views.
+
+```bash
+root="$PWD"
+name=runtime
+mkdir -p build
+out="$(mktemp -d "$root/build/archify.XXXXXX")"
+(
+  cd "$out" || exit 1
+  export ARCHIFY_UPDATE_CHECK_DISABLED=1
+  node "$ARCHIFY_DIR/bin/archify.mjs" finalize architecture \
+    "$root/docs/diagrams/$name.json" "$name.html" --repo-root "$root" --quality showcase --json &&
+  node "$ARCHIFY_DIR/bin/export-svg.mjs" "$name.html" "$name.svg" auto
+)
+echo "$out/$name.html"
+```
+
+Open the HTML in a browser. Keep the SVG and its input in sync when the architecture changes. Update the pinned source revision and line ranges after inspecting the new code, then verify both language versions at README width before replacing the SVGs. The checked-in exports retain the embedded license notices. Trailing whitespace has been removed.
+
 ## What is stored
 
-Everything lives in one directory (`.immunity/`): `config.json`, `immunity.db`, `alerts.jsonl`, operator rules, imported packs.
+Each home has its own `config.json`, SQLite database (`immunity.db`), alerts and operator-managed files. The default directory name is `.immunity/`. Keep the central and site homes separate. Secure and rotate any external evidence spools independently.
 
 | Table | Contents | Bound |
 |---|---|---|
@@ -128,5 +140,9 @@ Everything lives in one directory (`.immunity/`): `config.json`, `immunity.db`, 
 | pins | approved MCP tool definitions | |
 | inbox, timers | the defender's queue | trimmed |
 | approvals, outbox messages | requests to people and their outcomes | 14 days |
+| control_events | authenticated, pseudonymous signals | 10 minutes |
+| control_cases, control_audit | correlated cases and site action records | 90 days |
+| control_leases | local restrictions | until their deadlines |
+| defense_outcomes | labelled measurements separated by source | 366 days with periodic pruning |
 
-Secret-bearing headers are stored as short hashes. Parameters whose names look like credentials are redacted in the query and in `args` when a request is written down, not before: rules see them whole. A body is kept up to the first such parameter's value. A body is kept with a flagged request and with a sample of normal traffic, cut to 4 KB.
+The HTTP store can contain request excerpts and the agent store can contain tool arguments. Selected credentials are hashed or redacted, but arbitrary secrets may still appear. Protect these directories and review [what the model sees](safety.md#what-the-model-sees) before connecting a provider.
