@@ -16,13 +16,14 @@ from dynamic_immunity.control.model import canonical, require
 
 def run(root):
     runtime = {k: v for k, v in os.environ.items() if k in (
-        "PATH", "SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PYTHONPATH")}
+        "PATH", "SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PYTHONPATH",
+        "PROGRAMFILES", "PROGRAMDATA", "USERPROFILE", "USERNAME", "COMSPEC", "SYSTEMDRIVE", "HOMEDRIVE", "HOMEPATH")}
     runtime["PYTHONDONTWRITEBYTECODE"] = "1"
     runtime["LAB_IDENTITY"] = secrets.token_hex(32)
     trust = {"tenant": "example", "canary": "pilot", "keys": {}, "soak_seconds": 30}
     for role in release.ROLES:
         key = root / role
-        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "lab", "-f", str(key)],
+        subprocess.run([release.signing_tool(), "-q", "-t", "ed25519", "-N", "", "-C", "lab", "-f", key.as_posix()],
                        check=True, env=runtime, capture_output=True)
         trust["keys"][role] = " ".join(key.with_suffix(".pub").read_text(encoding="ascii").split()[:2])
 

@@ -15,12 +15,43 @@ from .model import HEX, IMMUTABLE, RECOVERY, SUBJECTS, canonical, digest, mac, p
 from .node import claims, scope
 
 
+class _GuardedCursor(sqlite3.Cursor):
+    """Invalidate old prepares before *each* call, including connections opened on CPython 3.10."""
+    def execute(self, *args, **kwargs):
+        self.connection.set_authorizer(self.connection.guard)
+        return super().execute(*args, **kwargs)
+
+    def executemany(self, *args, **kwargs):
+        self.connection.set_authorizer(self.connection.guard)
+        return super().executemany(*args, **kwargs)
+
+    def executescript(self, *args, **kwargs):
+        self.connection.set_authorizer(self.connection.guard)
+        return super().executescript(*args, **kwargs)
+
+
+class _GuardedConnection(sqlite3.Connection):
+    # A connection shortcut can otherwise construct a plain cursor internally.
+    def cursor(self):
+        return super().cursor(factory=_GuardedCursor)
+
+    def execute(self, *args, **kwargs):
+        return self.cursor().execute(*args, **kwargs)
+
+    def executemany(self, *args, **kwargs):
+        return self.cursor().executemany(*args, **kwargs)
+
+    def executescript(self, *args, **kwargs):
+        return self.cursor().executescript(*args, **kwargs)
+
+
 def guarded_database(site, path, actor):
     """Open a new application connection; reauthorize even repeated statements at prepare time."""
     require({"database.read", "database.write", "database.admin"} <= set(site.cfg["targets"]),
             "all database authorizer operations must be registered")
     require(claims(site.cfg, {"actor": actor})["actor"], "trusted database actor required")
-    connection = sqlite3.connect(path, cached_statements=0)
+    # 3.10 enforces a minimum cache size even when zero was requested.
+    connection = sqlite3.connect(path, cached_statements=0, factory=_GuardedConnection)
 
     def authorize(code, _table, _column, _database, _trigger):
         if code in (sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_SAVEPOINT, getattr(sqlite3, "SQLITE_RECURSIVE", 33)):
@@ -39,6 +70,7 @@ def guarded_database(site, path, actor):
             pass
         return sqlite3.SQLITE_DENY
 
+    connection.guard = authorize
     connection.set_authorizer(authorize)
     return connection
 

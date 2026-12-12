@@ -31,21 +31,34 @@ def pins(trust):
     return keys
 
 
+def signing_tool():
+    """Use one installed OpenSSH distribution for key generation, signing and verification."""
+    if os.name == "nt" and os.environ.get("ProgramFiles"):
+        # Windows inbox OpenSSH versions vary in support for -Y. Git for Windows
+        # ships a current portable build in its administrator-owned directory.
+        portable = Path(os.environ["ProgramFiles"]) / "Git" / "usr" / "bin" / "ssh-keygen.exe"
+        if portable.is_absolute() and portable.is_file():
+            return str(portable)
+    return shutil.which("ssh-keygen")
+
+
 def _ssh(role, body, flags):
-    tool = shutil.which("ssh-keygen")
+    tool = signing_tool()
     require(tool and role in ROLES, "OpenSSH signing tools required")
     data = canonical(body)
     require(len(data) <= 131072, "oversized statement")
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP")}
+    allowed = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "TMPDIR", "PROGRAMDATA",
+               "PROGRAMFILES", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "COMSPEC")
+    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
     proc = subprocess.run([tool, "-q", "-Y", flags[0], "-n", "dynamic-immunity.control." + role,
                            *flags[1:]], input=data, capture_output=True, timeout=10, env=env)
-    require(proc.returncode == 0, "signature operation rejected")
+    require(proc.returncode == 0, f"OpenSSH {flags[0]} rejected (exit {proc.returncode})")
     return proc.stdout
 
 
 def sign(role, body, key_path):
     key = Path(key_path).resolve(strict=True)
-    return _ssh(role, body, ["sign", "-f", str(key), "-"]).decode("ascii")
+    return _ssh(role, body, ["sign", "-f", key.as_posix()]).decode("ascii").replace("\r\n", "\n")
 
 
 def verify(role, body, signature, trust):
@@ -56,7 +69,7 @@ def verify(role, body, signature, trust):
         allowed, proof = Path(path) / "pinned", Path(path) / "signature"
         allowed.write_bytes(f"{role} {pub}\n".encode("ascii"))
         proof.write_bytes(signature.encode("ascii"))
-        _ssh(role, body, ["verify", "-f", str(allowed), "-I", role, "-s", str(proof)])
+        _ssh(role, body, ["verify", "-f", allowed.as_posix(), "-I", role, "-s", proof.as_posix()])
 
 
 def validate(candidate, evidence, trust, key, now, prior=None):

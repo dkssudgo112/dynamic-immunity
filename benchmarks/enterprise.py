@@ -53,7 +53,7 @@ def field(root, stack, calls):
     keys, pins = {}, {}
     for role in release.ROLES:
         path = root / role
-        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "benchmark", "-f", str(path)],
+        subprocess.run([release.signing_tool(), "-q", "-t", "ed25519", "-N", "", "-C", "benchmark", "-f", path.as_posix()],
                        check=True, capture_output=True)
         keys[role] = path
         pins[role] = " ".join(path.with_suffix(".pub").read_text(encoding="ascii").split()[:2])

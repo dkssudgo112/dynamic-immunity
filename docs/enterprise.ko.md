@@ -8,7 +8,7 @@ VDI의 계정 위험 신호, 같은 사용자의 이례적인 네트워크 접�
 
 ## 바로 재현하기
 
-저장소 루트에서 Python 3.10 이상으로 실행한다. 첫 명령은 외부 통신, 계정, 운영 DB가 필요 없다. 뒤의 두 명령에는 Ed25519와 `ssh-keygen -Y sign/verify`를 지원하는 OpenSSH가 필요하다.
+저장소 루트에서 Python 3.10 이상으로 실행한다. 첫 명령은 외부 통신, 계정, 운영 DB가 필요 없다. 뒤의 두 명령에는 Ed25519와 `ssh-keygen -Y sign/verify`를 지원하는 OpenSSH가 필요하다. Windows에서는 Program Files 아래 Git for Windows에 포함된 OpenSSH를 먼저 찾는다.
 
 ```bash
 PYTHONPATH=src python -m dynamic_immunity arena --surface enterprise --seed 1
@@ -162,7 +162,7 @@ def open_reporting_db(site, path, authenticated_user):
     return guarded_database(site, path, authenticated_user)
 ```
 
-`guarded_database`는 [SQLite authorizer](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.set_authorizer)를 등록하고 준비된 문장 캐시를 끈 새 연결이다. `database.read/write/admin`을 모두 등록해야 한다. 이미 실행 중인 쿼리나 다른 연결을 취소하지 않는다. 원본 DB 파일과 보호되지 않은 연결에 대한 접근은 운영체제에서 관리한다.
+`guarded_database`는 [SQLite authorizer](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.set_authorizer)를 등록한 전용 연결이다. [CPython 3.10의 문장 캐시](https://github.com/python/cpython/blob/3.10/Modules/_sqlite/cache.c#L83-L85)는 크기를 0으로 설정해도 최소 5개를 유지한다. 그래서 연결과 커서의 각 실행 호출 전에 검사 함수를 다시 등록해 이전 판정을 재사용하지 않도록 한다. `database.read/write/admin`을 모두 등록해야 한다. 이미 실행 중인 쿼리·일괄 작업이나 다른 연결을 취소하지 않는다. 원본 DB 파일과 보호되지 않은 연결에 대한 접근은 운영체제에서 관리한다.
 
 5. **도구와 MCP**는 기존 엔진의 `agent.control_client`에 `{"port":9192,"key_env":"DI_AGENT_KEY","actor":"service-id"}`를 설정한다. 사이트 `clients`에서 그 키에 `agent.tool`과 `mcp.call`을 등록한다. 계정별 프로세스를 분리하고 키를 도구의 자식 프로세스에 넘기지 않는다. 기존 Python 에이전트의 `observe` 모드는 차단하지 않는다. 독립 사이트 서비스에 직접 연결한 다른 제품에는 그 설정이 적용되지 않는다.
 6. **프록시**는 `/check`로 본문 없이 인증 서브요청을 보낸다. 인증이 끝난 프록시가 `X-DI-Key`, `X-DI-Target`, `X-DI-Actor` 및 필요한 경우 `X-DI-Session`, `X-DI-Asset`을 설정한다. 클라이언트가 보낸 동일 이름의 헤더는 폐기하고 비밀 헤더를 업스트림이나 로그로 복사하지 않는다. 코드 204에서만 원래 인가를 진행한다. 프록시와 현장 서비스가 신뢰하는 로컬 경계 안에서만 고정 키를 사용한다. HTTP를 지원하지 않는 제품은 자체 인가 훅이나 드라이버가 필요하다.

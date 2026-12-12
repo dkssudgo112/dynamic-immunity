@@ -8,6 +8,8 @@ The opt-in control plane correlates pseudonymous evidence from independently con
 
 From the repository root with Python 3.10 or later, run these commands. The second and third require OpenSSH with Ed25519 and `ssh-keygen -Y`. No cloud provider, live account or API key is needed.
 
+On Windows the signer prefers the OpenSSH installation bundled with Git for Windows under Program Files. The SQLite adapter re-registers authorization before each execution, including repeated statements on [CPython 3.10](https://github.com/python/cpython/blob/3.10/Modules/_sqlite/cache.c#L83-L85).
+
 ```bash
 PYTHONPATH=src python -m dynamic_immunity arena --surface enterprise
 PYTHONPATH=src python scripts/enterprise_lab.py

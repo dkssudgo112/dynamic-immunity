@@ -125,7 +125,7 @@ class Ingestion(Isolated):
                 model.check_policy(dict(learned["policy"], targets=[t]))
 
 
-@unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH signing support required")
+@unittest.skipUnless(release.signing_tool(), "OpenSSH signing support required")
 class Signed(Isolated):
     @classmethod
     def setUpClass(cls):
@@ -133,7 +133,7 @@ class Signed(Isolated):
         cls.addClassCleanup(temp.cleanup)
         cls.keys = {role: Path(temp.name) / role for role in release.ROLES}
         for key in cls.keys.values():
-            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+            subprocess.run([release.signing_tool(), "-q", "-t", "ed25519", "-N", "", "-C", "lab", "-f", key.as_posix()],
                            check=True, capture_output=True)
         cls.trust = {"tenant": "example", "canary": "pilot", "soak_seconds": 30, "keys": {
             role: " ".join(key.with_suffix(".pub").read_text().split()[:2]) for role, key in cls.keys.items()}}
@@ -264,11 +264,20 @@ class Signed(Isolated):
         db.execute("CREATE TABLE work(n INTEGER)")
         db.execute("INSERT INTO work VALUES (1)")
         self.assertEqual(db.execute("SELECT n FROM work").fetchone()[0], 1)
+        cursor = db.cursor()
+        cursor.executemany("INSERT INTO work VALUES (?)", [(2,), (3,)])
+        self.assertEqual(cursor.execute("SELECT count(*) FROM work").fetchone()[0], 3)
         self.deploy()
         with self.assertRaises(sqlite3.DatabaseError):
             db.execute("SELECT n FROM work").fetchall()
         with self.assertRaises(sqlite3.DatabaseError):
             db.execute("INSERT INTO work VALUES (2)")
+        with self.assertRaises(sqlite3.DatabaseError):
+            cursor.execute("SELECT count(*) FROM work")
+        with self.assertRaises(sqlite3.DatabaseError):
+            cursor.executemany("INSERT INTO work VALUES (?)", [(4,)])
+        with self.assertRaises(sqlite3.DatabaseError):
+            db.executescript("SELECT * FROM work;")
         for target in model.TARGETS:
             request = dict(actor="alex", target=target, session="one", asset="work")
             expected = "pass" if target in ("iam.session", "pam.session") else "deny"
@@ -277,7 +286,7 @@ class Signed(Isolated):
                          "deny")
         self.assertEqual(gates.gerrit(self.live, ["--uploader-username", "bob"])["decision"], "pass")
         self.clock.now += 121
-        self.assertEqual(db.execute("SELECT n FROM work").fetchall(), [(1,)])
+        self.assertEqual(db.execute("SELECT n FROM work ORDER BY n").fetchall(), [(1,), (2,), (3,)])
 
     @unittest.skipUnless(os.environ.get("IMMUNITY_OPA") or shutil.which("opa"), "needs OPA v1")
     def test_local_opa_matches_live_python(self):
@@ -356,11 +365,19 @@ class Signed(Isolated):
         root = self.engine.home
         port, auth = free_port(), self.proxy()
         (root / "logs").mkdir(exist_ok=True)
+        (root / "tmp").mkdir(exist_ok=True)
         (root / "ok").write_text("ordinary", encoding="ascii")
         config = """
+        error_log logs/error.log;
+        pid nginx.pid;
         events {}
         http {
           access_log off;
+          client_body_temp_path tmp/body;
+          proxy_temp_path tmp/proxy;
+          fastcgi_temp_path tmp/fastcgi;
+          uwsgi_temp_path tmp/uwsgi;
+          scgi_temp_path tmp/scgi;
           server {
             listen 127.0.0.1:PORT;
             location = /ok { root "ROOT"; auth_request /guard; }
@@ -380,10 +397,16 @@ class Signed(Isolated):
         (root / "nginx.conf").write_text(config.replace("KEY", os.environ["DI_GATE"]), encoding="utf-8")
         proc = subprocess.Popen([os.environ.get("IMMUNITY_NGINX") or "nginx", "-p", str(root),
                                  "-c", "nginx.conf", "-g", "daemon off;"],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(proc.stderr.close)
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
-        wait_for(port)
+        try:
+            wait_for(port)
+        except RuntimeError:
+            proc.terminate()
+            detail = proc.communicate(timeout=5)[1].decode("utf-8", "replace")
+            self.fail(detail.replace(os.environ["DI_GATE"], "[redacted]")[:400])
         def status():
             conn = HTTPConnection("127.0.0.1", port, timeout=3)
             try:
