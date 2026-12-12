@@ -17,25 +17,25 @@
 //! A proxy that takes a request apart in one way while the server behind it takes it apart in
 //! another is itself a way past the guard: what was judged is then not what arrives. So a request
 //! that two readers could split differently is answered `400` and its connection is closed
-//! (`vet`, `Chunks`), and nothing of a request's head reaches the application in the client's
-//! bytes: the head is written anew from what was parsed, with one `Content-Length` and no
-//! `Transfer-Encoding` (`upstream_request`).
+//! (`one_line_end`, `vet`, `Chunks`), and nothing of a request's head reaches the application in
+//! the client's bytes: the head is written anew from what was parsed, with one `Content-Length`
+//! and no `Transfer-Encoding` (`upstream_request`).
 //!
-//! The same holds for a header that comes more than once. The reader takes the last value under
-//! a name, a server may take the first, or all of them: a credential or a media type could be
-//! shown to one and not to the other. Here the lines of one name become one line with every
-//! value (`fields`), and that line is what is judged and what is sent on.
+//! The same holds for a header that comes more than once. A reader that kept the last value
+//! under a name, before a server that takes the first, or all of them, would be shown one
+//! credential or media type and the server another. The lines of one name become one line with
+//! every value (`fields`), and that line is what is judged and what is sent on.
 //!
-//! # Where it is not the Python proxy
+//! # Beside the Python proxy
 //!
-//! Stricter, as said. And: connections to the application are kept and used again
-//! (`--idle-upstream`); a request to switch protocols is only passed on for WebSocket, and bytes
-//! only flow unread once the application has answered `101`; an answer the application cut short
-//! ends the client's connection; the proxy's counters are asked for with a request target that
-//! is no path (`STATUS`), from the machine it runs on. What `http.server` and `http.client` do by
-//! themselves in the Python proxy is not done: no `Server` and `Date` of the proxy's own, no
-//! `Accept-Encoding: identity` for the application, no list of known methods, and a path keeps
-//! the slashes it came with.
+//! The Python proxy reads a request by the same rules (`_read_head`, `_read_body`, `combined`,
+//! `client_address`), and `tests/test_edge_proxy.py` holds the two against each other. What this
+//! one does of its own: connections to the application are kept and used again
+//! (`--idle-upstream`); an answer of the application is read as strictly as a request is; the
+//! proxy's counters are asked for with a request target that is no path (`STATUS`), from the
+//! machine it runs on. What `http.server` and `http.client` do by themselves in the Python proxy
+//! is not done: no `Server` and `Date` of the proxy's own, no `Accept-Encoding: identity` for the
+//! application, no list of known methods.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream, ToSocketAddrs};
@@ -48,24 +48,23 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::engine::{Decision, Engine, Event};
-use crate::front::{answer, latin1, Original, Shadow};
+use crate::front::{answer, client_address, latin1, Original, Shadow};
 use crate::py;
 use crate::reader;
 use crate::server::{parse_head, read_head, Head, Slot, IDLE, MAX_HEAD, WRITE};
 use crate::world::{Real, World};
 
-/// `http_proxy.HOP_BY_HOP`, and `trailer`: what follows a chunked body is not passed on, so
-/// neither is the header that announces it.
-const HOP_BY_HOP: [&str; 10] =
-    ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "trailer", "transfer-encoding", "upgrade", "proxy-connection"];
-/// Python's `http.server` answers a head with this many header lines with an error.
+/// `http_proxy.HOP_BY_HOP`.
+const HOP_BY_HOP: [&str; 9] = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade", "proxy-connection"];
+/// `http_proxy.MAX_HEADERS`: the header lines a request may have, and the lines after its last chunk.
 const MAX_HEADERS: usize = 100;
 /// `http_proxy.MAX_CHUNKED`: the most a chunked body may hold, and the least a body with a length may.
 const MAX_CHUNKED: usize = 8 * 1024 * 1024;
 const MAX_TARPITS: usize = 32;
-/// A line of chunked framing, and everything that follows the last chunk, at most.
-const MAX_CHUNK_LINE: usize = 256;
-const MAX_TRAILERS: usize = 16 * 1024;
+/// A line of chunked framing with its line end (`readline(1026)`), and a line after the last chunk
+/// (`readline(MAX_HEAD + 1)`), at most.
+const MAX_CHUNK_LINE: usize = 1026;
+const MAX_TRAILER_LINE: usize = MAX_HEAD + 1;
 const CONNECT: Duration = Duration::from_secs(10);
 /// `upstream_timeout` of the Python proxy: how long the application may stay silent.
 const ANSWER: Duration = Duration::from_secs(60);
@@ -244,6 +243,8 @@ enum Refusal {
     /// 400: two readers could take this request apart differently. What was wrong is for the
     /// tests and for whoever reads this; the client is not told.
     Bad(&'static str),
+    /// 400: the body is not what its head says it is.
+    Unreadable,
     /// 431: more header lines, or a longer head, than is read.
     TooMany,
     /// 413: a body larger than is read.
@@ -282,7 +283,7 @@ fn vet(head: &Head) -> Result<Framing, Refusal> {
     if head.irregular {
         return Err(Bad("a header line without a colon, or one that continues the line before"));
     }
-    if head.headers.len() >= MAX_HEADERS {
+    if head.headers.len() > MAX_HEADERS {
         return Err(Refusal::TooMany);
     }
     for (name, value) in &head.headers {
@@ -329,12 +330,21 @@ fn vet(head: &Head) -> Result<Framing, Refusal> {
     }
 }
 
-/// The headers of a request with one line for every name: a name that comes more than once
-/// keeps its first place and spelling and gets every value, joined as RFC 9110 joins them (`, `;
-/// `; ` for cookies).
+/// True when every line of a head ends in CR LF. `X-A: 1\nX-B: 2` is one header to a reader that
+/// takes only CR LF for the end of a line and two to one that takes LF alone, and the proxy in
+/// front of this one may be the first kind.
+fn one_line_end(raw_head: &[u8]) -> bool {
+    raw_head.iter().enumerate().all(|(at, byte)| *byte != b'\n' || (at > 0 && raw_head[at - 1] == b'\r'))
+}
+
+/// `adapters.common.combined` of the headers as `_read_head` keeps them: a value without the
+/// blanks around it, and one line for every name. A name that comes more than once keeps its
+/// first place and spelling and gets every value, joined as HTTP joins them (`, `; `; ` for
+/// cookies).
 fn fields<'a>(head: &Head<'a>) -> Vec<(&'a [u8], Vec<u8>)> {
     let mut fields: Vec<(&'a [u8], Vec<u8>)> = Vec::with_capacity(head.headers.len());
     for (name, value) in &head.headers {
+        let value = value.trim_ascii_end();
         match fields.iter_mut().find(|(known, _)| known.eq_ignore_ascii_case(name)) {
             Some((known, all)) => {
                 all.extend_from_slice(if known.eq_ignore_ascii_case(b"cookie") { b"; " } else { b", " });
@@ -344,6 +354,32 @@ fn fields<'a>(head: &Head<'a>) -> Vec<(&'a [u8], Vec<u8>)> {
         }
     }
     fields
+}
+
+/// The value under a name among the headers `fields` made.
+fn field<'f>(fields: &'f [(&[u8], Vec<u8>)], name: &str) -> Option<&'f [u8]> {
+    fields.iter().find(|(other, _)| other.eq_ignore_ascii_case(name.as_bytes())).map(|(_, value)| value.as_slice())
+}
+
+/// Whose request it is: `client_address` with every `X-Forwarded-For` line there was.
+fn sender(fields: &[(&[u8], Vec<u8>)], peer: &str, trusted: bool, hops: usize) -> String {
+    client_address(peer, &field(fields, "x-forwarded-for").map(latin1).unwrap_or_default(), trusted, hops)
+}
+
+/// `parse_request`: whether the connection takes another request after this one. Every
+/// `Connection` line counts.
+fn stays(head: &Head) -> bool {
+    let says = |word: &str| values(head, "connection").any(|value| latin1(value).split(',').any(|token| py::text::strip(token).eq_ignore_ascii_case(word)));
+    !says("close") && (head.version == b"HTTP/1.1" || says("keep-alive"))
+}
+
+/// What the proxy's own answers say about the connection: nothing, where the client knows.
+fn connection_line(head: &Head) -> &'static str {
+    match (stays(head), head.version) {
+        (false, _) => "Connection: close\r\n",
+        (true, b"HTTP/1.0") => "Connection: keep-alive\r\n",
+        (true, _) => "",
+    }
 }
 
 /// A target that names something of the application: a path, or `*` for OPTIONS. A whole URL
@@ -387,10 +423,9 @@ enum Chunk {
     Done,
 }
 
-/// Chunked framing, read as RFC 9112 writes it and in no other way: a size in hexadecimal digits,
-/// optionally an extension after `;`, CR LF, that many bytes, CR LF; after a size of nothing,
-/// lines up to an empty one. Python's proxy takes the size with `int(text, 16)`, which also
-/// reads `+5`, `0x5`, `1_0` and a size among blanks, and takes any line end.
+/// Chunked framing, read as RFC 9112 writes it and in no other way (`_read_body`): a size of one
+/// to sixteen hexadecimal digits, optionally an extension after `;`, CR LF, that many bytes, CR
+/// LF; after a size of nothing, at most a hundred lines up to an empty one.
 #[derive(Debug)]
 struct Chunks {
     at: Chunk,
@@ -424,10 +459,9 @@ impl Chunks {
         if digits == 0 || digits > 16 {
             return Err(Broken);
         }
-        // An extension: `;` and what follows, after blanks at most. It says nothing here.
+        // An extension: `;` and what follows. It says nothing here, and has to be one line.
         let rest = &line[digits..];
-        let extension = &rest[rest.iter().position(|byte| !matches!(byte, b' ' | b'\t')).unwrap_or(rest.len())..];
-        if !(rest.is_empty() || extension.starts_with(b";")) || !is_one_line(rest) {
+        if !(rest.is_empty() || rest.starts_with(b";")) || !is_one_line(rest) {
             return Err(Broken);
         }
         Ok(line[..digits].iter().fold(0u64, |sum, digit| (sum << 4) | u64::from((*digit as char).to_digit(16).unwrap_or(0))))
@@ -458,16 +492,17 @@ impl Chunks {
                 _ => Err(Broken),
             },
             Chunk::Trailers(seen) => {
-                let Some(length) = Chunks::line(input, MAX_TRAILERS - seen)? else { return Ok(Step::More) };
+                let Some(length) = Chunks::line(input, MAX_TRAILER_LINE)? else { return Ok(Step::More) };
                 if length == 2 {
                     self.at = Chunk::Done;
                     return Ok(Step::End(2));
                 }
-                // What a client says after its body is not passed on; it only has to be lines.
-                if !is_one_line(&input[..length - 2]) {
+                // What a client says after its body is not passed on; it only has to be lines,
+                // and no more of them than a head may have.
+                if seen == MAX_HEADERS || !is_one_line(&input[..length - 2]) {
                     return Err(Broken);
                 }
-                self.at = Chunk::Trailers(seen + length);
+                self.at = Chunk::Trailers(seen + 1);
                 Ok(Step::Framing(length))
             }
             Chunk::Done => Ok(Step::End(0)),
@@ -489,7 +524,7 @@ fn read_chunked<R: Read>(reader: &mut R, buffer: &mut Vec<u8>, most: usize) -> R
     let mut body = Vec::new();
     let mut at = 0;
     loop {
-        match chunks.step(&buffer[at..]).map_err(|_| Unread::Refused(Refusal::Bad("chunked framing that is broken")))? {
+        match chunks.step(&buffer[at..]).map_err(|_| Unread::Refused(Refusal::Unreadable))? {
             Step::Framing(length) => {
                 at += length;
                 // As Python: refused when the sizes add up to too much, before the bytes are read.
@@ -516,30 +551,18 @@ fn read_chunked<R: Read>(reader: &mut R, buffer: &mut Vec<u8>, most: usize) -> R
     }
 }
 
-/// `http_proxy.client_ip`: the peer, or the first address of `X-Forwarded-For` where that is trusted.
-fn client_ip(head: &Head, peer: &str, trust_forwarded: bool) -> String {
-    if trust_forwarded {
-        // `handler.headers.get(...)`: the first header of that name; an empty one counts as none.
-        if let Some(forwarded) = head.header("x-forwarded-for").filter(|value| !value.is_empty()) {
-            let forwarded = latin1(forwarded);
-            return py::text::strip(forwarded.split(',').next().unwrap_or("")).to_string();
-        }
-    }
-    peer.to_string()
-}
-
-/// The protocol a request asks to switch to, if it is the one that is passed through. Only
-/// WebSocket is: behind a switch to anything else (HTTP/2 in clear text, for one) come requests
-/// that nobody here would read.
-fn switch<'a>(head: &Head<'a>) -> Option<&'a [u8]> {
-    let asks = values(head, "connection").flat_map(|value| value.split(|byte| *byte == b',')).any(|token| token.trim_ascii().eq_ignore_ascii_case(b"upgrade"));
-    let protocol = head.header("upgrade")?.trim_ascii();
-    (asks && protocol.eq_ignore_ascii_case(b"websocket")).then_some(protocol)
+/// True when a request asks to switch to the one protocol that is passed through: WebSocket.
+/// Behind a switch to anything else (HTTP/2 in clear text, for one) come requests that nobody
+/// here would read, so such a request goes on as an ordinary one, without the headers that ask.
+fn switches(head: &Head) -> bool {
+    let word = |value: &[u8], word: &str| latin1(value).split(',').any(|token| py::text::strip(token).eq_ignore_ascii_case(word));
+    head.header("connection").is_some_and(|value| word(value, "upgrade"))
+        && head.header("upgrade").is_some_and(|value| py::text::strip(&latin1(value)).eq_ignore_ascii_case("websocket"))
 }
 
 /// True when the client waits to be told to send its body.
 fn waits_for_continue(head: &Head) -> bool {
-    head.version == b"HTTP/1.1" && values(head, "expect").any(|value| value.eq_ignore_ascii_case(b"100-continue"))
+    head.version == b"HTTP/1.1" && head.header("expect").is_some_and(|value| value.trim_ascii_end().eq_ignore_ascii_case(b"100-continue"))
 }
 
 // ── writing it for the application ────────────────────────
@@ -553,33 +576,31 @@ fn header_line(out: &mut Vec<u8>, name: &[u8], value: &[u8]) {
 
 /// The head of the request as the application gets it: `_upstream_headers` and what `http.client`
 /// makes of them, written from what was parsed. The request line as it came, `Host` kept or set,
-/// the client's headers without the hop-by-hop ones, the peer added to `X-Forwarded-For`,
-/// `X-Forwarded-Proto: http`, and one `Content-Length` where there is a body (or where the client
-/// named a length, or the method is one that carries a body, as `http.client` does it). `ends`
-/// says what becomes of the connection after the answer: `Some(protocol)` asks the application to
-/// switch to it, `Some(b"")` tells it that no further request will come.
-fn upstream_request(head: &Head, fields: &[(&[u8], Vec<u8>)], body_length: usize, peer: &str, netloc: &str, ends: Option<&[u8]>) -> Vec<u8> {
+/// the client's headers without the hop-by-hop ones, the peer added to `X-Forwarded-For`, the
+/// scheme the proxy in front named if the configuration says there is one (`trusted`) and `http`
+/// otherwise, and one `Content-Length` where there is a body (or where the client named a
+/// length, or the method is one that carries a body, as `http.client` does it). `ends` says what
+/// becomes of the connection after the answer: `Some(protocol)` asks the application to switch to
+/// it, `Some(b"")` tells it that no further request will come.
+fn upstream_request(head: &Head, fields: &[(&[u8], Vec<u8>)], body_length: usize, peer: &str, netloc: &str, trusted: bool, ends: Option<&[u8]>) -> Vec<u8> {
     let named = |name: &[u8], known: &str| name.eq_ignore_ascii_case(known.as_bytes());
-    let value_of = |known: &str| fields.iter().find(|(name, _)| named(name, known)).map(|(_, value)| value.as_slice());
     let mut out = Vec::with_capacity(512);
     out.extend_from_slice(head.method);
     out.push(b' ');
     out.extend_from_slice(head.path);
     out.extend_from_slice(b" HTTP/1.1\r\n");
-    header_line(&mut out, b"Host", value_of("host").filter(|host| !host.is_empty()).unwrap_or(netloc.as_bytes()));
+    header_line(&mut out, b"Host", field(fields, "host").filter(|host| !host.is_empty()).unwrap_or(netloc.as_bytes()));
     for (name, value) in fields {
         let apart = ["host", "content-length", "x-forwarded-for", "x-forwarded-proto"].iter().any(|known| named(name, known));
-        // The body is sent with the head: there is nothing for the application to wait with.
-        let waits = named(name, "expect") && value.trim_ascii_end().eq_ignore_ascii_case(b"100-continue");
-        if !(apart || waits || HOP_BY_HOP.iter().any(|hop| named(name, hop))) {
+        if !(apart || HOP_BY_HOP.iter().any(|hop| named(name, hop))) {
             header_line(&mut out, name, value);
         }
     }
-    let mut forwarded = value_of("x-forwarded-for").filter(|prior| !prior.is_empty()).map_or_else(Vec::new, |prior| [prior, b", "].concat());
+    let mut forwarded = field(fields, "x-forwarded-for").filter(|prior| !prior.is_empty()).map_or_else(Vec::new, |prior| [prior, b", "].concat());
     forwarded.extend_from_slice(peer.as_bytes());
     header_line(&mut out, b"X-Forwarded-For", &forwarded);
-    header_line(&mut out, b"X-Forwarded-Proto", b"http");
-    if body_length > 0 || value_of("content-length").is_some() || matches!(head.method, b"POST" | b"PUT" | b"PATCH") {
+    header_line(&mut out, b"X-Forwarded-Proto", field(fields, "x-forwarded-proto").filter(|said| trusted && !said.is_empty()).unwrap_or(b"http"));
+    if body_length > 0 || field(fields, "content-length").is_some() || matches!(head.method, b"POST" | b"PUT" | b"PATCH") {
         header_line(&mut out, b"Content-Length", body_length.to_string().as_bytes());
     }
     match ends {
@@ -877,6 +898,16 @@ fn close_after(client: &mut TcpStream, last: &[u8]) {
     }
 }
 
+/// A request that was read and judged, as it is sent on.
+struct Sent<'a> {
+    head: &'a Head<'a>,
+    fields: &'a [(&'a [u8], Vec<u8>)],
+    body: &'a [u8],
+    peer: &'a str,
+    /// `server.trust_forwarded_for`: a proxy stands in front, and what it says of the client is passed on.
+    trusted: bool,
+}
+
 /// What became of a request that was let through.
 struct Outcome {
     /// The status the application answered with, if it answered.
@@ -976,20 +1007,9 @@ impl Proxy {
         let mut buffer: Vec<u8> = Vec::with_capacity(8192);
         let mut raw_head: Vec<u8> = Vec::with_capacity(2048);
         loop {
-            let mut empty_line = false;
-            let head_len = loop {
-                if let Some(head_len) = read_head(&mut client, &mut buffer) {
-                    break head_len;
-                }
-                // One empty line before a request is passed over (RFC 9112, 2.2): some clients
-                // end a body with one. Nothing of it goes anywhere.
-                if !empty_line && buffer.starts_with(b"\r\n") {
-                    buffer.drain(..2);
-                    empty_line = true;
-                    continue;
-                }
-                // A head that is too long, or not whole within the time, or more empty lines where
-                // a request should begin. A connection on which nothing came is just closed.
+            let Some(head_len) = read_head(&mut client, &mut buffer) else {
+                // A head that is too long, or not whole within the time, or an empty line where a
+                // request should begin. A connection on which nothing came is just closed.
                 if !buffer.is_empty() {
                     self.refuse(&mut client, if buffer.len() > MAX_HEAD { Refusal::TooMany } else { Refusal::Bad("a head that is not whole") }, false);
                 }
@@ -1006,6 +1026,7 @@ impl Proxy {
     fn refuse(&self, client: &mut TcpStream, refusal: Refusal, head_only: bool) {
         let (status, body, count) = match refusal {
             Refusal::Bad(_) => (400, &br#"{"error": "bad request"}"#[..], &self.counts.unreadable),
+            Refusal::Unreadable => (400, &br#"{"error": "request body unreadable"}"#[..], &self.counts.unreadable),
             Refusal::TooMany => (431, &br#"{"error": "request head too large"}"#[..], &self.counts.unreadable),
             Refusal::TooLarge => (413, &br#"{"error": "request body too large"}"#[..], &self.counts.too_large),
         };
@@ -1017,15 +1038,16 @@ impl Proxy {
     fn request(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, raw_head: &[u8], peer: &str, local: bool) -> bool {
         let head = parse_head(raw_head);
         let head_only = head.method == b"HEAD";
-        let framing = match vet(&head) {
+        let vetted = if one_line_end(raw_head) { vet(&head) } else { Err(Refusal::Bad("a line of the head that does not end in CR LF")) };
+        let framing = match vetted {
             Ok(framing) => framing,
             Err(refusal) => {
                 self.refuse(client, refusal, head_only);
                 return false;
             }
         };
-        let lasting = head.lasting();
-        let connection = head.connection_line();
+        let lasting = stays(&head);
+        let connection = connection_line(&head);
         if local && head.method == b"GET" && head.path == STATUS && framing == Framing::Length(0) {
             return client.write_all(&reply(200, &JSON, connection, self.report().as_bytes(), false)).is_ok() && lasting;
         }
@@ -1038,7 +1060,7 @@ impl Proxy {
         let body = match self.body(client, buffer, &head, framing, limit) {
             Ok(body) => body,
             Err(Unread::Closed) => {
-                self.refuse(client, Refusal::Bad("a body that is not whole"), head_only);
+                self.refuse(client, Refusal::Unreadable, head_only);
                 return false;
             }
             Err(Unread::Refused(refusal)) => {
@@ -1048,10 +1070,11 @@ impl Proxy {
         };
 
         let fields = fields(&head);
+        let trusted = published.config.trust_forwarded_for;
         let request = Original {
             method: latin1(head.method),
             target: latin1(head.path),
-            ip: client_ip(&head, peer, published.config.trust_forwarded_for),
+            ip: sender(&fields, peer, trusted, published.config.forwarded_hops),
             headers: fields.iter().map(|(name, value)| (latin1(name), latin1(value))).collect(),
             rate: None,
         };
@@ -1084,10 +1107,8 @@ impl Proxy {
             }
         }
 
-        let outcome = match switch(&head) {
-            Some(protocol) => self.tunnel(client, buffer, &head, &fields, &body, peer, protocol),
-            None => self.forward(client, &head, &fields, &body, peer),
-        };
+        let sent = Sent { head: &head, fields: &fields, body: &body, peer, trusted };
+        let outcome = if switches(&head) { self.tunnel(client, buffer, &sent) } else { self.forward(client, &sent) };
         if let (Some(status), Some((decision, event))) = (outcome.status, &judged) {
             if !decision.shed {
                 self.engine.feedback(&event.id, Some(status), None);
@@ -1106,13 +1127,12 @@ impl Proxy {
         };
         match framing {
             Framing::Length(length) => {
+                // Refused by the length it names: the client is not asked for a body nobody will read.
                 if length > limit.max(MAX_CHUNKED) as u64 {
                     return Err(Unread::Refused(Refusal::TooLarge));
                 }
                 let length = length as usize;
-                if buffer.len() < length {
-                    go_on(client);
-                }
+                go_on(client);
                 while buffer.len() < length {
                     if !more(client, buffer) {
                         return Err(Unread::Closed);
@@ -1122,9 +1142,7 @@ impl Proxy {
                 Ok(std::mem::replace(buffer, rest))
             }
             Framing::Chunked => {
-                if buffer.is_empty() {
-                    go_on(client);
-                }
+                go_on(client);
                 read_chunked(client, buffer, MAX_CHUNKED)
             }
         }
@@ -1143,9 +1161,10 @@ impl Proxy {
     }
 
     /// `_forward`: the request to the application, its answer to the client.
-    fn forward(&self, client: &mut TcpStream, head: &Head, fields: &[(&[u8], Vec<u8>)], body: &[u8], peer: &str) -> Outcome {
+    fn forward(&self, client: &mut TcpStream, sent: &Sent) -> Outcome {
+        let (head, body) = (sent.head, sent.body);
         // Where no connection is kept, the application is told, so that it does not keep one either.
-        let request = upstream_request(head, fields, body.len(), peer, &self.target.netloc, (self.kept.most == 0).then_some(b""));
+        let request = upstream_request(head, sent.fields, body.len(), sent.peer, &self.target.netloc, sent.trusted, (self.kept.most == 0).then_some(b""));
         // A connection that was kept may have been closed by the application since. A request
         // that changes nothing is then sent again on a new one; another is not, because nobody
         // can say that it was not received.
@@ -1171,8 +1190,8 @@ impl Proxy {
 
     fn unavailable(&self, client: &mut TcpStream, head: &Head) -> Outcome {
         self.counts.upstream_failed.fetch_add(1, Ordering::Relaxed);
-        let sent = client.write_all(&reply(502, &JSON, head.connection_line(), br#"{"error": "upstream unavailable"}"#, head.method == b"HEAD"));
-        Outcome { status: None, lasting: sent.is_ok() && head.lasting() }
+        let sent = client.write_all(&reply(502, &JSON, connection_line(head), br#"{"error": "upstream unavailable"}"#, head.method == b"HEAD"));
+        Outcome { status: None, lasting: sent.is_ok() && stays(head) }
     }
 
     /// Pass the application's answer on to the client: the status, the headers without the
@@ -1187,7 +1206,7 @@ impl Proxy {
             (false, false, None) => Extent::UntilClose,
         };
         // A body without a length ends, for a client that knows no chunks, where the connection does.
-        let lasting = head.lasting() && answer.status != 101 && (chunks || !matches!(extent, Extent::Chunked | Extent::UntilClose));
+        let lasting = stays(head) && answer.status != 101 && (chunks || !matches!(extent, Extent::Chunked | Extent::UntilClose));
         let mut out = Vec::with_capacity(1024);
         out.extend_from_slice(format!("HTTP/1.1 {} ", answer.status).as_bytes());
         out.extend_from_slice(&answer.reason);
@@ -1196,9 +1215,9 @@ impl Proxy {
             header_line(&mut out, name, value);
         }
         match extent {
-            // A length that describes what a GET would have got; none where there may be none.
+            // The length the application named, which describes what a GET would have got.
             Extent::None => {
-                if let Some(length) = answer.length.filter(|_| answer.status >= 200 && answer.status != 204) {
+                if let Some(length) = answer.length {
                     header_line(&mut out, b"Content-Length", length.to_string().as_bytes());
                 }
             }
@@ -1242,9 +1261,9 @@ impl Proxy {
     /// has switched (`101`) bytes pass both ways as they come. An application that answers
     /// anything else has not switched: that is an answer like any other, and the next request on
     /// the connection is read and judged like any other.
-    #[allow(clippy::too_many_arguments)]
-    fn tunnel(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, head: &Head, fields: &[(&[u8], Vec<u8>)], body: &[u8], peer: &str, protocol: &[u8]) -> Outcome {
-        let request = upstream_request(head, fields, body.len(), peer, &self.target.netloc, Some(protocol));
+    fn tunnel(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, sent: &Sent) -> Outcome {
+        let (head, body) = (sent.head, sent.body);
+        let request = upstream_request(head, sent.fields, body.len(), sent.peer, &self.target.netloc, sent.trusted, Some(b"websocket"));
         let Ok(mut upstream) = self.target.connect() else { return self.unavailable(client, head) };
         let mut pending = Vec::new();
         let Ok(answer) = ask(&mut upstream, &request, body, &mut pending) else { return self.unavailable(client, head) };
@@ -1399,10 +1418,39 @@ mod tests {
         }
         assert_eq!(vetted("G(ET / HTTP/1.1\r\n\r\n"), Err(Refusal::Bad("a method that is not a token")));
         // Too many lines is not a matter of reading.
-        let many = format!("GET / HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(MAX_HEADERS));
+        let many = format!("GET / HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(MAX_HEADERS + 1));
         assert_eq!(vetted(&many), Err(Refusal::TooMany));
-        let few = format!("GET / HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(MAX_HEADERS - 1));
+        let few = format!("GET / HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(MAX_HEADERS));
         assert_eq!(vetted(&few), Ok(Framing::Length(0)));
+    }
+
+    #[test]
+    fn lines_of_a_head_end_in_cr_lf() {
+        assert!(one_line_end(b"GET / HTTP/1.1\r\nHost: a\r\nX-A: b\r\n\r\n"));
+        assert!(one_line_end(b"GET / HTTP/1.1\r\n\r\n"));
+        // One header to a reader that takes only CR LF for a line end, two to one that takes LF.
+        for head in [&b"GET / HTTP/1.1\r\nX-A: 1\nX-B: 2\r\n\r\n"[..], b"GET / HTTP/1.1\nHost: a\n\n", b"GET / HTTP/1.1\nHost: a\r\n\r\n", b"GET / HTTP/1.1\r\nHost: a\r\n\n", b"\nGET / HTTP/1.1\r\n\r\n", b"\n"] {
+            assert!(!one_line_end(head), "{:?}", String::from_utf8_lossy(head));
+        }
+    }
+
+    #[test]
+    fn which_connections_stay() {
+        let after = |lines: &str, version: &str| {
+            let raw = format!("GET / {version}\r\n{lines}\r\n");
+            let head = parse_head(raw.as_bytes());
+            (stays(&head), connection_line(&head))
+        };
+        assert_eq!(after("", "HTTP/1.1"), (true, ""));
+        assert_eq!(after("Connection: keep-alive\r\n", "HTTP/1.1"), (true, ""));
+        assert_eq!(after("Connection: Close\r\n", "HTTP/1.1"), (false, "Connection: close\r\n"));
+        assert_eq!(after("Connection: te ,\tclose \r\n", "HTTP/1.1"), (false, "Connection: close\r\n"));
+        assert_eq!(after("", "HTTP/1.0"), (false, "Connection: close\r\n"));
+        assert_eq!(after("Connection: Keep-Alive\r\n", "HTTP/1.0"), (true, "Connection: keep-alive\r\n"));
+        // Every line of it counts, not the first alone.
+        assert_eq!(after("Connection: keep-alive\r\nConnection: close\r\n", "HTTP/1.1"), (false, "Connection: close\r\n"));
+        assert_eq!(after("Connection: x\r\nconnection: keep-alive\r\n", "HTTP/1.0"), (true, "Connection: keep-alive\r\n"));
+        assert_eq!(after("Connection: keep-alive\r\nConnection: close\r\n", "HTTP/1.0"), (false, "Connection: close\r\n"));
     }
 
     #[test]
@@ -1435,7 +1483,7 @@ mod tests {
 
     #[test]
     fn chunks_as_they_are_written() {
-        let sent = b"5\r\nhello\r\n1;name=value\r\n \r\n00A \t; x\r\n0123456789\r\n0\r\nX-After: 1\r\n\r\nGET /next";
+        let sent = b"5\r\nhello\r\n1;name=value\r\n \r\n00A; x\t=\"y\"\r\n0123456789\r\n0\r\nX-After: 1\r\n\r\nGET /next";
         for at_a_time in [1, 2, 3, 7, 1000] {
             let (body, rest) = unchunked(sent, at_a_time, 1000).unwrap();
             assert_eq!(body, b"hello 0123456789", "{at_a_time}");
@@ -1458,8 +1506,8 @@ mod tests {
 
     #[test]
     fn chunks_written_any_other_way() {
-        let broken = Err(Unread::Refused(Refusal::Bad("chunked framing that is broken")));
-        let cases: [&[u8]; 24] = [
+        let broken = Err(Unread::Refused(Refusal::Unreadable));
+        let cases: [&[u8]; 26] = [
             b"5\nhello\r\n0\r\n\r\n",           // a line that ends without CR
             b"5\r\nhello\n0\r\n\r\n",
             b"5\r\nhello\r\n0\n\r\n",
@@ -1471,6 +1519,8 @@ mod tests {
             b"-0\r\n\r\n",
             b" 5\r\nhello\r\n0\r\n\r\n",
             b"5 \r\nhello\r\n0\r\n\r\n",
+            b"5 ;a\r\nhello\r\n0\r\n\r\n",       // a blank before the extension
+            b"5\t;a\r\nhello\r\n0\r\n\r\n",
             b"1_0\r\n0123456789abcdef\r\n0\r\n\r\n",
             b"5g\r\nhello\r\n0\r\n\r\n",
             b"5 5\r\nhello\r\n0\r\n\r\n",
@@ -1490,49 +1540,62 @@ mod tests {
                 assert_eq!(unchunked(sent, at_a_time, 1000), broken, "{:?}", String::from_utf8_lossy(sent));
             }
         }
-        // A size line, or what follows the last chunk, without an end.
-        let long = [b"5;".to_vec(), vec![b'a'; MAX_CHUNK_LINE], b"\r\nhello\r\n0\r\n\r\n".to_vec()].concat();
-        assert_eq!(unchunked(&long, 50, 1000), broken);
-        let long = [b"0\r\n".to_vec(), b"X: y\r\n".repeat(MAX_TRAILERS / 6 + 1), b"\r\n".to_vec()].concat();
-        assert_eq!(unchunked(&long, 500, 1000), broken);
-        let fits = [b"0\r\n".to_vec(), b"X: y\r\n".repeat(MAX_TRAILERS / 6 - 1), b"\r\n".to_vec()].concat();
-        assert_eq!(unchunked(&fits, 500, 1000).unwrap(), (Vec::new(), Vec::new()));
+        // A size line as long as one may be with its line end, and one byte longer.
+        let sized = |extension: usize| [b"5;".to_vec(), vec![b'a'; extension], b"\r\nhello\r\n0\r\n\r\n".to_vec()].concat();
+        assert_eq!(unchunked(&sized(MAX_CHUNK_LINE - 4), 50, 1000).unwrap().0, b"hello");
+        assert_eq!(unchunked(&sized(MAX_CHUNK_LINE - 3), 50, 1000), broken);
+        // After the last chunk: a hundred lines and no more, each as long as a line may be and no longer.
+        let after = |lines: usize| [b"0\r\n".to_vec(), b"X: y\r\n".repeat(lines), b"\r\nrest".to_vec()].concat();
+        assert_eq!(unchunked(&after(MAX_HEADERS), 500, 1000).unwrap(), (Vec::new(), b"rest".to_vec()));
+        assert_eq!(unchunked(&after(MAX_HEADERS + 1), 500, 1000), broken);
+        let after = |length: usize| [b"0\r\nX: ".to_vec(), vec![b'y'; length - 5], b"\r\n\r\n".to_vec()].concat();
+        assert_eq!(unchunked(&after(MAX_TRAILER_LINE), 5000, 1000).unwrap(), (Vec::new(), Vec::new()));
+        assert_eq!(unchunked(&after(MAX_TRAILER_LINE + 1), 5000, 1000), broken);
     }
 
-    fn written(request: &str, body_length: usize, ends: Option<&[u8]>) -> String {
+    fn written(request: &str, body_length: usize, trusted: bool, ends: Option<&[u8]>) -> String {
         let head = parse_head(request.as_bytes());
-        assert!(vet(&head).is_ok(), "{request}");
-        String::from_utf8(upstream_request(&head, &fields(&head), body_length, "192.0.2.9", "app.internal:8000", ends)).unwrap()
+        assert!(one_line_end(request.as_bytes()) && vet(&head).is_ok(), "{request}");
+        String::from_utf8(upstream_request(&head, &fields(&head), body_length, "192.0.2.9", "app.internal:8000", trusted, ends)).unwrap()
     }
 
     #[test]
     fn the_head_the_application_gets_is_written_anew() {
-        // A chunked upload arrives with a length; what only concerns this hop does not arrive.
+        // A chunked upload arrives with a length; what only concerns this hop does not arrive; a
+        // value arrives without the blanks around it.
         let sent = "POST /a//b?c=%20d HTTP/1.1\r\nhost: shop.test\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive, X-Gone\r\nKeep-Alive: 5\r\n\
                     TE: trailers\r\nTrailer: X-After\r\nProxy-Authorization: Basic eA==\r\nProxy-Connection: keep-alive\r\nUpgrade: h2c\r\nExpect: 100-Continue\r\n\
-                    X-Kept:   spaced  \r\nCookie: a=1\r\nCookie: b=2\r\n\r\n";
+                    X-Kept: \t spaced \t \r\nCookie: a=1\r\nCookie: b=2\r\n\r\n";
         assert_eq!(
-            written(sent, 11, None),
-            "POST /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nX-Kept: spaced  \r\nCookie: a=1; b=2\r\n\
+            written(sent, 11, false, None),
+            "POST /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nTrailer: X-After\r\nExpect: 100-Continue\r\nX-Kept: spaced\r\nCookie: a=1; b=2\r\n\
              X-Forwarded-For: 192.0.2.9\r\nX-Forwarded-Proto: http\r\nContent-Length: 11\r\n\r\n"
         );
-        // The line ends of the client are not the ones sent, and an HTTP/1.0 request goes on as HTTP/1.1.
+        // An HTTP/1.0 request goes on as HTTP/1.1, to the application's own name where the client
+        // named no host. Every address that came with it stands before the peer's.
+        let behind = "GET /x HTTP/1.0\r\nAccept: a\r\nX-Forwarded-For: 203.0.113.5\r\nx-forwarded-for: 198.51.100.1, 10.0.0.1\r\nX-Forwarded-Proto: https\r\n\r\n";
         assert_eq!(
-            written("GET /x HTTP/1.0\nAccept: a\nX-Forwarded-For: 203.0.113.5\nx-forwarded-for: 198.51.100.1, 10.0.0.1\nX-Forwarded-Proto: https\n\n", 0, None),
+            written(behind, 0, false, None),
             "GET /x HTTP/1.1\r\nHost: app.internal:8000\r\nAccept: a\r\nX-Forwarded-For: 203.0.113.5, 198.51.100.1, 10.0.0.1, 192.0.2.9\r\nX-Forwarded-Proto: http\r\n\r\n"
         );
+        // The scheme the proxy in front names is passed on where the configuration says there is one.
+        assert!(written(behind, 0, true, None).ends_with("10.0.0.1, 192.0.2.9\r\nX-Forwarded-Proto: https\r\n\r\n"));
+        assert!(written("GET /x HTTP/1.1\r\nX-Forwarded-Proto:\r\n\r\n", 0, true, None).ends_with("X-Forwarded-Proto: http\r\n\r\n"));
+        assert!(written("GET /x HTTP/1.1\r\nHost: a\r\n\r\n", 0, true, None).ends_with("X-Forwarded-Proto: http\r\n\r\n"));
+        let twice = written("GET /x HTTP/1.1\r\nx-forwarded-proto: https\r\nX-Forwarded-Proto: http\r\n\r\n", 0, true, None);
+        assert!(twice.ends_with("X-Forwarded-Proto: https, http\r\n\r\n") && twice.to_ascii_lowercase().matches("x-forwarded-proto").count() == 1, "{twice}");
         // One length, whatever the client called it; none where there is no body and none was named.
-        assert!(written("PUT /x HTTP/1.1\r\ncontent-LENGTH: 5\r\n\r\n", 5, None).ends_with("X-Forwarded-Proto: http\r\nContent-Length: 5\r\n\r\n"));
-        assert_eq!(written("PUT /x HTTP/1.1\r\ncontent-LENGTH: 5\r\n\r\n", 5, None).to_ascii_lowercase().matches("content-length").count(), 1);
-        assert!(written("GET /x HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 0, None).contains("Content-Length: 0\r\n"));
-        assert!(written("POST /x HTTP/1.1\r\n\r\n", 0, None).contains("Content-Length: 0\r\n"));
-        assert!(!written("DELETE /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n", 0, None).contains("Content-Length"));
-        assert!(!written("GET /x HTTP/1.1\r\nHost:\r\n\r\n", 0, None).contains("Host: \r\n"));
+        assert!(written("PUT /x HTTP/1.1\r\ncontent-LENGTH: 5\r\n\r\n", 5, false, None).ends_with("X-Forwarded-Proto: http\r\nContent-Length: 5\r\n\r\n"));
+        assert_eq!(written("PUT /x HTTP/1.1\r\ncontent-LENGTH: 5\r\n\r\n", 5, false, None).to_ascii_lowercase().matches("content-length").count(), 1);
+        assert!(written("GET /x HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 0, false, None).contains("Content-Length: 0\r\n"));
+        assert!(written("POST /x HTTP/1.1\r\n\r\n", 0, false, None).contains("Content-Length: 0\r\n"));
+        assert!(!written("DELETE /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n", 0, false, None).contains("Content-Length"));
+        assert!(!written("GET /x HTTP/1.1\r\nHost:\r\n\r\n", 0, false, None).contains("Host: \r\n"));
         // Where no connection to the application is kept, it is told.
-        assert!(written("GET /x HTTP/1.1\r\nConnection: keep-alive\r\n\r\n", 0, Some(b"")).ends_with("X-Forwarded-Proto: http\r\nConnection: close\r\n\r\n"));
+        assert!(written("GET /x HTTP/1.1\r\nConnection: keep-alive\r\n\r\n", 0, false, Some(b"")).ends_with("X-Forwarded-Proto: http\r\nConnection: close\r\n\r\n"));
         // A handshake names the protocol again.
-        let handshake = written("GET /cable HTTP/1.1\r\nHost: a\r\nConnection: keep-alive, Upgrade\r\nUpgrade: WebSocket\r\nSec-WebSocket-Key: k\r\n\r\n", 0, Some(b"WebSocket"));
-        assert!(handshake.ends_with("Sec-WebSocket-Key: k\r\nX-Forwarded-For: 192.0.2.9\r\nX-Forwarded-Proto: http\r\nConnection: Upgrade\r\nUpgrade: WebSocket\r\n\r\n"), "{handshake}");
+        let handshake = written("GET /cable HTTP/1.1\r\nHost: a\r\nConnection: keep-alive, Upgrade\r\nUpgrade: WebSocket\r\nSec-WebSocket-Key: k\r\n\r\n", 0, false, Some(b"websocket"));
+        assert!(handshake.ends_with("Sec-WebSocket-Key: k\r\nX-Forwarded-For: 192.0.2.9\r\nX-Forwarded-Proto: http\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"), "{handshake}");
     }
 
     #[test]
@@ -1542,36 +1605,48 @@ mod tests {
         let expected = [("Authorization", "Bearer one, Bearer two"), ("Accept", "a, b, "), ("cookie", "x=1; y=2")];
         assert_eq!(lines, expected.map(|(name, value)| (name.to_string(), value.to_string())));
         // What the application gets is what was judged: the same lines.
-        let sent = String::from_utf8(upstream_request(&head, &fields(&head), 0, "192.0.2.9", "app:80", None)).unwrap();
+        let sent = String::from_utf8(upstream_request(&head, &fields(&head), 0, "192.0.2.9", "app:80", false, None)).unwrap();
         assert!(sent.contains("\r\nAuthorization: Bearer one, Bearer two\r\nAccept: a, b, \r\ncookie: x=1; y=2\r\n"), "{sent}");
         assert_eq!(sent.to_ascii_lowercase().matches("authorization").count(), 1);
     }
 
     #[test]
     fn which_requests_switch_protocols() {
-        let asked = |lines: &str| switch(&parse_head(format!("GET /cable HTTP/1.1\r\n{lines}\r\n\r\n").as_bytes())).map(<[u8]>::to_vec);
-        assert_eq!(asked("Connection: Upgrade\r\nUpgrade: websocket"), Some(b"websocket".to_vec()));
-        assert_eq!(asked("Connection: keep-alive, upgrade\r\nUpgrade: WebSocket "), Some(b"WebSocket".to_vec()));
-        assert_eq!(asked("Connection: keep-alive\r\nConnection: Upgrade\r\nUpgrade: websocket"), Some(b"websocket".to_vec()));
-        // Not asked for on this connection, or for something that is not passed through.
-        assert_eq!(asked("Upgrade: websocket"), None);
-        assert_eq!(asked("Connection: Upgrade"), None);
-        assert_eq!(asked("Connection: upgraded\r\nUpgrade: websocket"), None);
-        assert_eq!(asked("Connection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQCAAAAAAIAAAAA"), None);
-        assert_eq!(asked("Connection: Upgrade\r\nUpgrade: websocket, h2c"), None);
-        assert_eq!(asked("Connection: Upgrade\r\nUpgrade: TLS/1.0"), None);
+        let asked = |lines: &str| switches(&parse_head(format!("GET /cable HTTP/1.1\r\n{lines}\r\n\r\n").as_bytes()));
+        assert!(asked("Connection: Upgrade\r\nUpgrade: websocket"));
+        assert!(asked("Connection: keep-alive, upgrade\r\nUpgrade: WebSocket "));
+        // Not asked for on this connection (the first line of it says), or for something that is not passed through.
+        assert!(!asked("Connection: keep-alive\r\nConnection: Upgrade\r\nUpgrade: websocket"));
+        assert!(!asked("Upgrade: websocket"));
+        assert!(!asked("Connection: Upgrade"));
+        assert!(!asked("Connection: upgraded\r\nUpgrade: websocket"));
+        assert!(!asked("Connection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQCAAAAAAIAAAAA"));
+        assert!(!asked("Connection: Upgrade\r\nUpgrade: websocket, h2c"));
+        assert!(!asked("Connection: Upgrade\r\nUpgrade: h2c\r\nUpgrade: websocket"));
+        assert!(!asked("Connection: Upgrade\r\nUpgrade: TLS/1.0"));
     }
 
     #[test]
     fn who_the_client_is() {
-        let from = |lines: &str, trusted: bool| client_ip(&parse_head(format!("GET / HTTP/1.1\r\n{lines}\r\n\r\n").as_bytes()), "192.0.2.1", trusted);
-        assert_eq!(from("X-Forwarded-For: 203.0.113.7", false), "192.0.2.1");
-        assert_eq!(from("Host: a", true), "192.0.2.1");
-        assert_eq!(from("X-Forwarded-For:  203.0.113.7 , 10.0.0.1", true), "203.0.113.7");
-        assert_eq!(from("x-forwarded-for: 203.0.113.7\r\nX-Forwarded-For: 198.51.100.1", true), "203.0.113.7");
-        assert_eq!(from("X-Forwarded-For:", true), "192.0.2.1");
-        // As in Python: a list that begins with nothing names nobody.
-        assert_eq!(from("X-Forwarded-For: , 203.0.113.7", true), "");
+        let from = |lines: &str, trusted: bool, hops: usize| {
+            let raw = format!("GET / HTTP/1.1\r\n{lines}\r\n\r\n");
+            sender(&fields(&parse_head(raw.as_bytes())), "192.0.2.1", trusted, hops)
+        };
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7", false, 1), "192.0.2.1");
+        assert_eq!(from("Host: a", true, 1), "192.0.2.1");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7", true, 1), "203.0.113.7");
+        // The last address is the one the proxy in front added. What stands before it the client wrote.
+        assert_eq!(from("X-Forwarded-For:  198.51.100.1 , 203.0.113.7 ", true, 1), "203.0.113.7");
+        assert_eq!(from("x-forwarded-for: 198.51.100.1\r\nAccept: a\r\nX-Forwarded-For: 198.51.100.2, 203.0.113.7", true, 1), "203.0.113.7");
+        // Nothing where it should stand: the peer.
+        assert_eq!(from("X-Forwarded-For:", true, 1), "192.0.2.1");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7, ", true, 1), "192.0.2.1");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7\r\nX-Forwarded-For:", true, 1), "192.0.2.1");
+        // Two proxies in front that each add one.
+        assert_eq!(from("X-Forwarded-For: 198.51.100.1, 203.0.113.7, 10.0.0.2", true, 2), "203.0.113.7");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7\r\nX-Forwarded-For: 10.0.0.2", true, 2), "203.0.113.7");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7", true, 2), "203.0.113.7");
+        assert_eq!(from("X-Forwarded-For: 203.0.113.7, 10.0.0.2", false, 2), "192.0.2.1");
     }
 
     fn answered(text: &str) -> Option<Answer> {

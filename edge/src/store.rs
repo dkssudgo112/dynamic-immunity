@@ -21,9 +21,19 @@ use crate::world::World;
 #[derive(Debug)]
 pub struct Fault(pub String);
 
+/// What a statement ends with when another connection, of this process or of another, holds the
+/// lock it needs for longer than it may wait (`Db::wait_at_most`). The engine takes that for a
+/// store that has no time, not for one that is broken.
+pub const BUSY: &str = "the store is busy";
+/// How long a statement waits for a lock where nothing says how long it may.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 impl From<rusqlite::Error> for Fault {
     fn from(error: rusqlite::Error) -> Fault {
-        Fault(format!("store: {error}"))
+        match error.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::DatabaseBusy) => Fault(BUSY.to_string()),
+            _ => Fault(format!("store: {error}")),
+        }
     }
 }
 
@@ -217,7 +227,7 @@ impl Db {
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX)
             .map_err(|error| format!("{}: {error} (the store is created by `immunity`, not by the edge)", path.display()))?;
         let setup = |conn: &Connection| -> rusqlite::Result<()> {
-            conn.busy_timeout(Duration::from_secs(10))?;
+            conn.busy_timeout(PATIENCE)?;
             conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))?;
             conn.execute_batch("PRAGMA synchronous=NORMAL")?;
             conn.set_prepared_statement_cache_capacity(64);
@@ -254,6 +264,18 @@ impl Db {
             }
         }
         Ok(())
+    }
+
+    /// How long a statement on this connection waits for a lock that another connection holds,
+    /// from now on: `wait`, or what a connection waits by itself where a request may wait as long
+    /// as it takes. A statement that waited that long in vain ends with `BUSY`.
+    ///
+    /// Another process (the Python side, a person with `sqlite3`) can hold the store's write lock
+    /// for seconds. Without this a request that has something to write waited for it as long as
+    /// SQLite's own patience lasts, whatever `server.max_wait_ms` said.
+    pub fn wait_at_most(&self, wait: Option<Duration>) {
+        // In whole milliseconds; with none left the statement does not wait at all.
+        let _ = self.conn.busy_timeout(wait.unwrap_or(PATIENCE).min(Duration::from_secs(3600)));
     }
 
     // ── transactions ──────────────────────────────────────

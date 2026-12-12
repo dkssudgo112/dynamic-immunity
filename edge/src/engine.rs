@@ -590,8 +590,9 @@ pub struct Engine {
     alerts: Mutex<()>,
 }
 
-/// What `Work::begin` answers when the store's writer is not free in time.
-const STORE_BUSY: &str = "the store is busy";
+/// What `Work::begin` answers when the store's writer is not free in time, and what a statement
+/// ends with that waited in vain for a lock another process holds.
+const STORE_BUSY: &str = crate::store::BUSY;
 /// How many requests may be waiting at a time, for a connection or for their turn to write. With
 /// that many already waiting, the next one would wait for nothing: it gets its answer at once.
 const MAY_WAIT: usize = 64;
@@ -1393,9 +1394,17 @@ impl Engine {
         let now = self.world.now();
         match catch_unwind(AssertUnwindSafe(|| self.evaluate_at(event, now))) {
             Ok(Ok(decision)) => decision,
+            // Another process held the store for longer than a request may wait, where it had to
+            // be read: as for a request there was no time for.
+            Ok(Err(fault)) if store_busy(&fault) => self.no_time(&self.in_force(), event, now),
             Ok(Err(fault)) => self.failure(event, now, &fault.0),
             Err(_) => self.failure(event, now, "panic"),
         }
+    }
+
+    /// How long a statement may still wait for a lock on the store: what is left of the request's time.
+    fn left(deadline: Option<Instant>) -> Option<Duration> {
+        deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()))
     }
 
     fn evaluate_at(&self, event: &Event, now: f64) -> Outcome<Decision> {
@@ -1411,6 +1420,10 @@ impl Engine {
             return Ok(self.no_time(&self.in_force(), event, now));
         };
         self.ready(&mut seat)?;
+        // What another process holds of the store is waited for within the same time.
+        if let Some(db) = &seat.db {
+            db.wait_at_most(Engine::left(deadline));
+        }
         self.refresh(&mut seat, now)?;
         let Seat { db, watch, looked, published, .. } = &mut *seat;
         let (published, watch): (&Published, Option<&Watch>) = (published, watch.as_ref());
@@ -1734,6 +1747,9 @@ impl Engine {
         let published: &Published = &seat.published;
         let config = &published.config;
         let Some(reader) = &seat.db else { return Err(Fault("no connection to the store".to_string())) };
+        let wait = config.max_wait;
+        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
+        reader.wait_at_most(Engine::left(deadline));
         let waiting = self.pending.take(event_id);
         let waiting = match waiting {
             Some(waiting) => waiting,
@@ -1749,8 +1765,6 @@ impl Engine {
             }
         };
         let good = ok.unwrap_or(status.is_some_and(|status| status < 400));
-        let wait = config.max_wait;
-        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
         let mut work = Work::new(self, published, reader, seat.watch.as_ref(), now, false, Vec::new(), deadline);
         if let Some(status) = status {
             // Most requests leave no event behind to write the outcome to.
@@ -1873,6 +1887,10 @@ impl<'e> Work<'e> {
                 },
             };
             let writer = locked(&self.engine.writer);
+            // The turn is this engine's own. The store's lock may be held by another process, and
+            // waiting for that counts towards the same time: with none left, the request is one
+            // the store has no time for.
+            writer.wait_at_most(Engine::left(self.deadline));
             writer.begin()?;
             self.turn = Some(turn);
             // From here on nobody else can commit. If somebody did since this engine last knew

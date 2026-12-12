@@ -558,6 +558,65 @@ fn a_store_with_no_time_does_not_change_what_is_decided() {
 }
 
 #[test]
+fn another_process_that_holds_the_store_does_not_hold_a_request() {
+    let Some(home) = Home::prepare(json!({"server": {"max_wait_ms": 50}}), json!([])) else { return };
+    let engine = Arc::new(Engine::open(&home.dir(), Moved::new()).unwrap());
+    // A client with a history: what it sends next is counted in memory, and nothing is written.
+    for number in 0..8 {
+        assert!(!engine.evaluate(&ordinary(format!("k{number}"), "198.51.100.40", "000000000001", number)).shed);
+    }
+    let events = count(&home.db(), "SELECT COUNT(*) FROM events");
+
+    // Another process is in the middle of writing: the Python side, or a person with sqlite3.
+    let other = home.db();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let timed = |event: Event| {
+        let started = Instant::now();
+        let decision = engine.evaluate(&event);
+        (decision, started.elapsed())
+    };
+    // A request that has something to write waits about as long as a request may wait, and then
+    // goes on: decided, not recorded.
+    let (passed, waited) = timed(ordinary("n1".to_string(), "198.51.100.41", "000000000002", 1));
+    assert!(waited >= Duration::from_millis(30) && waited < Duration::from_millis(1500), "{waited:?}");
+    assert_eq!((passed.action.as_str(), passed.shed, passed.incident.as_str()), ("allow", true, ""));
+    let (refused, waited) = timed(attack("a1".to_string(), "198.51.100.42", "000000000003"));
+    assert!(waited < Duration::from_millis(1500), "{waited:?}");
+    assert_eq!((refused.action.as_str(), refused.shed), ("deny", true));
+    assert!(refused.reasons.iter().any(|reason| reason.rule == "innate.srv.sqli"), "{:?}", refused.reasons);
+    // What only has to be read does not wait at all, on a connection that was open and on one that is opened now.
+    let (known, waited) = timed(ordinary("k9".to_string(), "198.51.100.40", "000000000001", 9));
+    assert!(!known.shed && waited < Duration::from_millis(40), "{known:?} {waited:?}");
+    let elsewhere = Arc::clone(&engine);
+    let (known, waited) = std::thread::spawn(move || {
+        let started = Instant::now();
+        (elsewhere.evaluate(&ordinary("k10".to_string(), "198.51.100.40", "000000000001", 10)), started.elapsed())
+    })
+    .join()
+    .unwrap();
+    assert!(!known.shed && waited < Duration::from_millis(500), "{known:?} {waited:?}");
+    // The outcome of a request is left out as well, without a wait to speak of.
+    let started = Instant::now();
+    engine.feedback("n1", Some(200), None);
+    engine.feedback("k9", Some(404), None);
+    assert!(started.elapsed() < Duration::from_millis(1500), "{:?}", started.elapsed());
+    other.execute_batch("ROLLBACK").unwrap();
+
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events);
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM principals WHERE key IN ('ip:198.51.100.41', 'ip:198.51.100.42')"), 0);
+    let counters = engine.counters();
+    assert_eq!((counters.not_recorded, counters.not_judged, counters.failed), (2, 0, 0), "{counters:?}");
+    let alerts = home.kinds();
+    assert_eq!((alerts.iter().filter(|kind| *kind == "guard-overload").count(), alerts.iter().filter(|kind| *kind == "guard-failure").count()), (1, 0));
+    // With the store free again, the same attack is recorded as any other.
+    let (recorded, waited) = timed(attack("a2".to_string(), "198.51.100.42", "000000000003"));
+    assert_eq!((recorded.action.as_str(), recorded.shed), ("deny", false));
+    assert!(waited < Duration::from_millis(500), "{waited:?}");
+    assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events + 1);
+    assert!(engine.kept_wrongly().is_empty());
+}
+
+#[test]
 fn an_event_of_another_shape_is_judged_alone() {
     let Some(home) = Home::prepare(json!({}), json!([])) else { return };
     let engine = Engine::open(&home.dir(), Moved::new()).unwrap();

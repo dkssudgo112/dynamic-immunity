@@ -149,7 +149,44 @@ pub(crate) struct Original {
     pub(crate) rate: Option<i64>,
 }
 
-fn original(head: &Head, peer: &str) -> Original {
+/// `adapters.common.combined`: the headers of a request with one value a name, whatever its case
+/// and however often it came. The application gets every line of a header that comes twice; a
+/// reader that kept the last would be shown one media type or credential and the application
+/// another. The first spelling of a name is kept, the values are joined as HTTP joins them
+/// (`, `; `; ` for cookies).
+pub(crate) fn combined(pairs: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    for (name, value) in pairs {
+        let key = py::text::lower(&name).into_owned();
+        match keys.iter().position(|known| *known == key) {
+            Some(at) => {
+                out[at].1.push_str(if key == "cookie" { "; " } else { ", " });
+                out[at].1.push_str(&value);
+            }
+            None => {
+                keys.push(key);
+                out.push((name, value));
+            }
+        }
+    }
+    out
+}
+
+/// `adapters.common.client_address`: whose request this is. The peer, unless a proxy stands in
+/// front; then the address that proxy added to `X-Forwarded-For`, which is the last one (with
+/// several proxies that each add one, that many from the end). What stands before it came with
+/// the request: the client wrote it. `forwarded` is every `X-Forwarded-For` line, joined with `, `.
+pub(crate) fn client_address(peer: &str, forwarded: &str, trusted: bool, hops: usize) -> String {
+    if !trusted || forwarded.is_empty() {
+        return peer.to_string();
+    }
+    let addresses: Vec<&str> = forwarded.split(',').map(py::text::strip).collect();
+    let address = addresses[addresses.len().saturating_sub(hops.max(1))];
+    if address.is_empty() { peer } else { address }.to_string()
+}
+
+fn original(head: &Head, peer: &str, hops: usize) -> Original {
     // `self.headers.get(name)`: the first header of that name; an empty one counts as none.
     let first = |name: &str| {
         head.headers.iter().find(|(other, _)| other.eq_ignore_ascii_case(name.as_bytes())).map(|(_, value)| latin1(value))
@@ -157,17 +194,16 @@ fn original(head: &Head, peer: &str) -> Original {
     let given = |name: &str| first(name).filter(|value| !value.is_empty());
     let method = given("x-original-method").or_else(|| given("x-forwarded-method")).unwrap_or_else(|| latin1(head.method));
     let target = given("x-original-uri").or_else(|| given("x-forwarded-uri")).unwrap_or_else(|| latin1(head.path));
-    let forwarded = first("x-forwarded-for").unwrap_or_default();
-    let forwarded = py::text::strip(forwarded.split(',').next().unwrap_or("")).to_string();
-    let ip = given("x-real-ip").or(Some(forwarded).filter(|ip| !ip.is_empty())).unwrap_or_else(|| peer.to_string());
-    let mut headers: Vec<(String, String)> = head
-        .headers
-        .iter()
-        .filter(|(name, _)| !PASS_THROUGH.iter().any(|skipped| name.eq_ignore_ascii_case(skipped.as_bytes())))
-        .map(|(name, value)| (latin1(name), latin1(value)))
-        .collect();
+    // The address the front proxy vouches for: the one it set, or the last one it added.
+    let forwarded: Vec<String> = head.headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case(b"x-forwarded-for")).map(|(_, value)| latin1(value)).collect();
+    let ip = given("x-real-ip")
+        .or_else(|| Some(client_address("", &forwarded.join(", "), true, hops)).filter(|ip| !ip.is_empty()))
+        .unwrap_or_else(|| peer.to_string());
+    let passed_on = |name: &[u8]| !PASS_THROUGH.iter().any(|skipped| name.eq_ignore_ascii_case(skipped.as_bytes()));
+    let mut headers = combined(head.headers.iter().filter(|(name, _)| passed_on(name)).map(|(name, value)| (latin1(name), latin1(value))));
     if let Some(host) = given("x-forwarded-host") {
-        // `headers["Host"] = ...`: the reader takes the last value under a name, at its first place.
+        // The host the client asked for, under one name whatever spelling the check's own had.
+        headers.retain(|(name, _)| py::text::lower(name) != "host");
         headers.push(("Host".to_string(), host));
     }
     // From an edge in front that passes most requests itself: how many this client sent in the
@@ -236,10 +272,10 @@ impl Front {
         if head.method == b"GET" && head.path.split(|byte| *byte == b'?').next() == Some(b"/immunity/edge") {
             return (answer("200 OK", &[("Content-Type", "application/json")], connection, self.report().as_bytes()), lasting);
         }
-        let request = original(head, peer);
+        let published = self.engine.published();
+        let request = original(head, peer, published.config.forwarded_hops);
         if head.path.starts_with(b"/immunity/decoy") {
             // Served by the front proxy as the error page for a refused decoy path.
-            let published = self.engine.published();
             let bait = decoy::render(request.target.split('?').next().unwrap_or(""), &published.config.honeytokens);
             let status = bait.get("status").and_then(Value::as_u64).unwrap_or(200);
             let content_type = bait.pointer("/headers/Content-Type").and_then(Value::as_str).unwrap_or("text/plain; charset=utf-8");
@@ -411,9 +447,18 @@ mod tests {
     use super::*;
 
     fn asked(lines: &[&str]) -> Original {
+        asked_behind(1, lines)
+    }
+
+    /// The request a check is about, with so many proxies in front that each add an address.
+    fn asked_behind(hops: usize, lines: &[&str]) -> Original {
         let raw = format!("GET /check HTTP/1.1\r\n{}\r\n\r\n", lines.join("\r\n"));
         let head = parse_head(raw.as_bytes());
-        original(&head, "192.0.2.1")
+        original(&head, "192.0.2.1", hops)
+    }
+
+    fn pairs(headers: &[(&str, &str)]) -> Vec<(String, String)> {
+        headers.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect()
     }
 
     #[test]
@@ -422,9 +467,10 @@ mod tests {
         assert_eq!((nginx.method.as_str(), nginx.target.as_str(), nginx.ip.as_str()), ("POST", "/a?b=1", "203.0.113.7"));
         assert_eq!(nginx.headers, vec![("Host".to_string(), "shop.test".to_string()), ("User-Agent".to_string(), "x".to_string())]);
 
-        let traefik = asked(&["X-Forwarded-Method: PUT", "X-Forwarded-Uri: /t", "X-Forwarded-For:  198.51.100.4 , 10.0.0.1", "X-Forwarded-Host: real.test", "Host: guard"]);
-        assert_eq!((traefik.method.as_str(), traefik.target.as_str(), traefik.ip.as_str()), ("PUT", "/t", "198.51.100.4"));
-        assert_eq!(traefik.headers.last(), Some(&("Host".to_string(), "real.test".to_string())));
+        // The address is the last one of X-Forwarded-For: the one the proxy added. What stands before it came with the request.
+        let traefik = asked(&["X-Forwarded-Method: PUT", "X-Forwarded-Uri: /t", "X-Forwarded-For:  198.51.100.4 , 10.0.0.1 ", "X-Forwarded-Host: real.test", "Host: guard"]);
+        assert_eq!((traefik.method.as_str(), traefik.target.as_str(), traefik.ip.as_str()), ("PUT", "/t", "10.0.0.1"));
+        assert_eq!(traefik.headers, pairs(&[("Host", "real.test")]));
 
         let envoy = asked(&["Host: shop.test"]);
         assert_eq!((envoy.method.as_str(), envoy.target.as_str(), envoy.ip.as_str()), ("GET", "/check", "192.0.2.1"));
@@ -432,6 +478,49 @@ mod tests {
         // An empty value counts as none; the first header of a name is the one that is read.
         let odd = asked(&["X-Original-Method:", "X-Forwarded-Method: DELETE", "X-Real-IP: 203.0.113.1", "X-Real-IP: 203.0.113.2"]);
         assert_eq!((odd.method.as_str(), odd.ip.as_str()), ("DELETE", "203.0.113.1"));
+    }
+
+    #[test]
+    fn whose_request_it_is() {
+        let from = |lines: &[&str]| asked(lines).ip;
+        assert_eq!(from(&["X-Forwarded-For: 203.0.113.9"]), "203.0.113.9");
+        assert_eq!(from(&["X-Forwarded-For: 198.51.100.1, 203.0.113.9"]), "203.0.113.9");
+        assert_eq!(from(&["X-Forwarded-For: a, b,  203.0.113.9 "]), "203.0.113.9");
+        // Every line of it, in the order they came.
+        assert_eq!(from(&["X-Forwarded-For: 198.51.100.1", "User-Agent: x", "x-forwarded-for: 198.51.100.2, 203.0.113.9"]), "203.0.113.9");
+        assert_eq!(from(&["X-Forwarded-For: 203.0.113.9", "X-Forwarded-For:"]), "192.0.2.1");
+        // Nothing where the proxy's address should stand: the peer. And the address the proxy set comes first.
+        assert_eq!(from(&["X-Forwarded-For: 203.0.113.9, "]), "192.0.2.1");
+        assert_eq!(from(&["X-Forwarded-For: ,"]), "192.0.2.1");
+        assert_eq!(from(&["X-Forwarded-For:"]), "192.0.2.1");
+        assert_eq!(from(&["X-Forwarded-For: 198.51.100.1", "X-Real-IP: 203.0.113.7"]), "203.0.113.7");
+        assert_eq!(from(&["X-Real-IP:", "X-Forwarded-For: 198.51.100.1"]), "198.51.100.1");
+        // Two proxies in front that each add one: the second from the end, or the first there is.
+        let behind_two = |lines: &[&str]| asked_behind(2, lines).ip;
+        assert_eq!(behind_two(&["X-Forwarded-For: 198.51.100.1, 203.0.113.9, 10.0.0.2"]), "203.0.113.9");
+        assert_eq!(behind_two(&["X-Forwarded-For: 203.0.113.9, 10.0.0.2"]), "203.0.113.9");
+        assert_eq!(behind_two(&["X-Forwarded-For: 203.0.113.9"]), "203.0.113.9");
+        assert_eq!(behind_two(&["X-Forwarded-For: , 10.0.0.2"]), "192.0.2.1");
+        assert_eq!(asked_behind(usize::MAX, &["X-Forwarded-For: 198.51.100.1, 203.0.113.9"]).ip, "198.51.100.1");
+
+        assert_eq!(client_address("10.0.0.1", "203.0.113.9", false, 1), "10.0.0.1");
+        assert_eq!(client_address("10.0.0.1", "", true, 1), "10.0.0.1");
+        assert_eq!(client_address("10.0.0.1", "198.51.100.1,\u{a0}203.0.113.9\u{85}", true, 0), "203.0.113.9");
+    }
+
+    #[test]
+    fn a_header_that_comes_twice_is_one_value() {
+        let twice = asked(&["Authorization: Bearer one", "Accept: a", "cookie: x=1", "authorization: Bearer two", "COOKIE: y=2", "Accept: b", "Accept:", "X-Real-IP: 203.0.113.7"]);
+        assert_eq!(twice.headers, pairs(&[("Authorization", "Bearer one, Bearer two"), ("Accept", "a, b, "), ("cookie", "x=1; y=2")]));
+        // The first spelling of a name is kept, in other letters as well.
+        let other = original(&parse_head(b"GET /check HTTP/1.1\r\nX-\xc9t\xe9: 1\r\nx-\xe9T\xc9: 2\r\n\r\n"), "192.0.2.1", 1);
+        assert_eq!(other.headers, pairs(&[("X-\u{c9}t\u{e9}", "1, 2")]));
+        // With a host the proxy forwards, every spelling of the check's own is dropped, and it stands last.
+        let hosted = asked(&["host: guard", "User-Agent: x", "HOST: other", "X-Forwarded-Host: shop.test", "X-Forwarded-Host: later.test"]);
+        assert_eq!(hosted.headers, pairs(&[("User-Agent", "x"), ("Host", "shop.test")]));
+        let plain = asked(&["host: guard", "User-Agent: x", "HOST: other", "X-Forwarded-Host:"]);
+        assert_eq!(plain.headers, pairs(&[("host", "guard, other"), ("User-Agent", "x")]));
+        assert_eq!(combined(pairs(&[("A", "1"), ("b", "2"), ("a", "3"), ("Cookie", "x"), ("COOKIE", "y")]).into_iter()), pairs(&[("A", "1, 3"), ("b", "2"), ("Cookie", "x; y")]));
     }
 
     #[test]

@@ -4,16 +4,20 @@ Each proxy has a home of its own, prepared alike, and an application of its own 
 server that remembers what reached it and answers according to the path. The requests are ordinary
 traffic with every kind of body, attacks in the query and in each kind of body, a decoy path, bodies
 with a zero byte, binary uploads, a client that probes, a client that gets blocked, bodies over the
-limit, and a few hundred put together by chance from ordinary words and the shapes of attacks. For
-every request the client must get the same status and the same body from both, the
-application must have seen the same thing (method, path, headers, body) behind both, and afterwards
-the two stores must tell the same story.
+limit, headers that come twice, X-Forwarded-For in every shape, and a few hundred put together by
+chance from ordinary words and the shapes of attacks. For every request the client must get the
+same status and the same body from both, the application must have seen the same thing (method,
+path, headers, body) behind both, and afterwards the two stores must tell the same story.
 
-All of it comes from one machine, so a client is named by ``X-Forwarded-For`` and both homes trust
-that header; requests without it are the machine itself.
+All of it comes from one machine, so both homes say that a proxy stands in front
+(``server.trust_forwarded_for``) and a client is the address that proxy would have added to
+``X-Forwarded-For``; requests without the header are the machine itself. A second pair of homes
+says that two proxies stand in front (``server.forwarded_hops``).
 
-Where the edge is stricter than the Python proxy on purpose (a request that two servers could read
-differently is answered 400), it is tested alone, in the second class.
+Both proxies take a request apart in one way only, and what reads two ways gets 400 from both: that
+is compared too. What is left to the edge alone is in the last class: what it reads more strictly
+still, what it does that the Python proxy has no part in (connections that are kept, its
+counters), and the bytes it sends on.
 
 The two run by the clock, like tests/test_edge_check.py, so danger is compared to within what it
 loses in a second.
@@ -24,6 +28,7 @@ import json
 import random
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -122,6 +127,12 @@ class Application(BaseHTTPRequestHandler):
             if self.command != "HEAD":
                 for piece in (b"no ", b"length " * 3000, b"given"):
                     self.wfile.write(piece)
+            self.close_connection = True
+            return None
+        if path == "/short":
+            # Fifty bytes are promised and nine are sent.
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nnine byte")
+            self.wfile.flush()
             self.close_connection = True
             return None
         if path == "/cable" and self.headers.get("Upgrade"):
@@ -272,9 +283,9 @@ def requests(tokens):
         request("GET", "/files?name=../../etc/passwd", "203.0.113.32"),
         request("GET", "/files/..%2f..%2fetc/passwd", "203.0.113.33"),
         request("GET", "/login?username=admin&pass='+or+1=1--", "203.0.113.30"))
-    # The value of a parameter named like a credential is taken out of the query before the rules
-    # read it, by both engines: this one is let through, by both.
-    add("unseen", request("GET", "/login?username=admin&password='+or+1=1--", "203.0.113.29"))
+    # In a parameter named like a credential. (Not asserted on by itself: a reader that takes such a
+    # value out before the rules see it lets this through, one that shows it to them refuses it.)
+    add("credential in the query", request("GET", "/login?username=admin&password='+or+1=1--", "203.0.113.29"))
     add("body attack",
         form("/search", f"q={attack}", "203.0.113.34"),
         as_json("/search", {"q": SQLI}, "203.0.113.35"),
@@ -322,6 +333,30 @@ def requests(tokens):
         raw(["POST /upload/raw HTTP/1.1", "Content-Type: application/octet-stream", "Transfer-Encoding: chunked"],
             (b"100000\r\n" + b"x" * MEBIBYTE + b"\r\n") * 8 + b"100000\r\n", client="203.0.113.101"))
 
+    # A header that comes twice, in one spelling or in two, is one value: for the guard, which finds
+    # a decoy credential in whichever line it stands, and for the application.
+    add("twice",
+        request("GET", "/products/8", "203.0.113.110", extra=[("X-Tag", "one"), ("x-tag", "two"), ("Cookie", "a=1"), ("cookie", "b=2"), ("Accept-Language", "de")]),
+        request("GET", "/api/me", "203.0.113.111", extra=[("Authorization", f"Bearer {tokens[0]}"), ("authorization", "Bearer nothing")]),
+        request("GET", "/api/me", "203.0.113.112", extra=[("Authorization", "Bearer nothing"), ("Authorization", f"Bearer {tokens[0]}")]),
+        form("/search", f"q={attack}", "203.0.113.113", extra=[("X-Note", "a"), ("X-Note", ""), ("x-note", "b")]))
+
+    # Whose request it is: the address the proxy in front added, which is the last one. What stands
+    # before it came with the request. Nothing where it should stand, and it is the machine itself.
+    def behind(*lines):
+        return [("X-Forwarded-For", line) for line in lines]
+
+    add("forwarded",
+        request("GET", "/page/1", extra=behind("198.51.100.1, 203.0.113.120")),
+        request("GET", "/page/2", extra=[("X-Forwarded-For", "198.51.100.2"), ("x-forwarded-for", "203.0.113.121")]),
+        request("GET", "/page/3", extra=behind("  198.51.100.3 ,203.0.113.122  ")),
+        request("GET", "/page/4", extra=behind("203.0.113.123, ")),
+        request("GET", "/page/5", extra=behind(",")),
+        request("GET", "/page/6", extra=behind("")),
+        request("GET", "/page/7", extra=behind("203.0.113.124") + [("X-Forwarded-Proto", "https")]),
+        request("GET", "/page/8", extra=behind("unknown, 203.0.113.125") + [("X-Forwarded-Proto", "https"), ("x-forwarded-proto", "http")]),
+        request("GET", f"/search?q={attack}", extra=behind("203.0.113.126, 203.0.113.127")))
+
     # A few hundred put together by chance, from clients that come back.
     add("mixed", *mixed(random.Random(7), 400))
 
@@ -331,25 +366,62 @@ def requests(tokens):
     return [kind for kind, _ in out], [item for _, item in out]
 
 
+def behind_two(tokens):
+    """Requests for a guard with two proxies in front that each add an address: the client's is the
+    second from the end."""
+    attack = SQLI.replace(" ", "+")
+
+    def through(target, *lines, method="GET", also=(), **more):
+        return request(method, target, extra=[("X-Forwarded-For", line) for line in lines] + list(also), **more)
+
+    items = [
+        through("/a/1", "198.51.100.1, 203.0.113.131, 10.0.0.2"),
+        through("/a/2", "203.0.113.132, 10.0.0.2"),
+        through("/a/3", "203.0.113.133"),                           # fewer than there should be: the first there is
+        through("/a/4", "203.0.113.134", "10.0.0.2"),               # in two lines
+        through("/a/5", ", 10.0.0.2"),                              # nothing where it should stand: the machine itself
+        through("/a/6"),
+        through("/a/7", "198.51.100.1, 203.0.113.131, 10.0.0.2", method="POST", body=b'{"text": "hello"}', content_type="application/json"),
+        *(through(f"/search?q={attack}&n={index}", f"198.51.100.{index}, 203.0.113.135, 10.0.0.2") for index in range(4)),
+        through("/a/8", "198.51.100.9, 203.0.113.135, 10.0.0.2"),   # blocked by then, whatever it says came before it
+        through("/a/9", "203.0.113.135, 10.0.0.3, 10.0.0.2"),       # and another client, which named the blocked one
+        through("/api/me", "203.0.113.136, 10.0.0.2", also=[("Authorization", f"Bearer {tokens[0]}")]),
+    ]
+    return ["behind two"] * len(items), items
+
+
 # ── a client ──────────────────────────────────────────────
 
 SHOWN = ("content-type", "content-length", "transfer-encoding", "location", "x-app")
 
 
-def by_hand(port, sent, seconds=30):
+def by_hand(port, sent, seconds=30, done=False):
     """Send bytes on a new connection and read to its end. The proxy closes after everything it does
-    with a request, so when this returns nothing of that request is still in progress."""
+    with a request, so when this returns nothing of that request is still in progress. With ``done``
+    the client says that it has nothing more to send, as one does that sent all it had."""
     with socket.create_connection(("127.0.0.1", port), timeout=seconds) as connection:
-        connection.sendall(sent)
+        try:
+            connection.sendall(sent)
+            if done:
+                connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass                    # answered and closed before everything was sent
         received = b""
         while True:
             try:
                 piece = connection.recv(65536)
             except socket.timeout:
                 return received + b"<still open>"
+            except OSError:
+                return received     # closed while this side was still sending
             if not piece:
                 return received
             received += piece
+
+
+def statuses(received):
+    """The status of every answer in what a connection carried. A body may be followed by the next status line at once."""
+    return [int(status) for status in re.findall(rb"HTTP/1\.1 (\d{3}) ", received)]
 
 
 def taken_apart(received):
@@ -442,8 +514,80 @@ def stop(process):
         process.stderr.close()
 
 
-@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
-class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
+
+
+# ── what reads two ways ───────────────────────────────────
+
+BEHIND = "GET /behind HTTP/1.1\r\nHost: shop.test\r\n\r\n"         # what a second reader would take for the next request
+TWO_WAYS = {
+    "a length and chunks": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+    "chunks and a length": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\nContent-Length: 4\r\n\r\n0\r\n\r\n",
+    "two lengths": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5\r\nContent-Length: 0\r\n\r\nhello",
+    "two lengths that agree": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5\r\ncontent-length: 5\r\n\r\nhello",
+    "a length with a sign": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: +5\r\n\r\nhello",
+    "a length below nothing": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: -1\r\n\r\nhello",
+    "a length with an underscore": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 0_5\r\n\r\nhello",
+    "a list of lengths": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5, 5\r\n\r\nhello",
+    "a length in words": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: five\r\n\r\nhello",
+    "an empty length": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length:\r\n\r\nhello",
+    "a coding before chunked": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: gzip, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+    "a coding like chunked": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: xchunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+    "chunked said twice": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+    "chunks in HTTP/1.0": "POST /a HTTP/1.0\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+    "a line without a colon": "GET /a HTTP/1.1\r\nHost: shop.test\r\nno colon here\r\nX-After: 1\r\n\r\n",
+    "a line that continues": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\r\n Transfer-Encoding: chunked\r\n\r\n",
+    "a space before the colon": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length : 5\r\n\r\nhello",
+    "a line inside a value": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\rTransfer-Encoding: chunked\r\n\r\n",
+    "a zero byte in a value": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\x00\r\n\r\n",
+    "a name in other letters": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-\xc9t\xe9: 1\r\n\r\n",
+    "lines that end in LF": "GET /a HTTP/1.1\nHost: shop.test\n\n",
+    "one line that ends in LF": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\nX-B: 2\r\n\r\n",
+    "a request line that ends in LF": "GET /a HTTP/1.1\nHost: shop.test\r\n\r\n",
+    "a head that ends in LF": "GET /a HTTP/1.1\r\nHost: shop.test\r\n\n",
+    "an empty line first": "\r\nGET /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "two hosts": "GET /a HTTP/1.1\r\nHost: shop.test\r\nHost: admin.internal\r\n\r\n",
+    "two kinds of body": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Type: application/x-www-form-urlencoded\r\ncontent-type: text/plain\r\n"
+                         "Content-Length: 5\r\n\r\nhello",
+    "two words": "GET /a\r\n\r\n",
+    "tabs between the words": "GET\t/a\tHTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "two spaces": "GET  /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "a space in the target": "GET /a b HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "a method that is no token": "G(ET /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "HTTP/1.2": "GET /a HTTP/1.2\r\nHost: shop.test\r\n\r\n",
+    "HTTP/2.0": "GET /a HTTP/2.0\r\nHost: shop.test\r\n\r\n",
+    "HTTP/0.9": "GET /a HTTP/0.9\r\nHost: shop.test\r\n\r\n",
+    "a whole URL": "GET http://admin.internal/a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "a URL of another scheme": "GET ws://admin.internal/a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "an authority": "CONNECT admin.internal:22 HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+    "no slash": "GET a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+}
+# The head is in order and the body is not what it says: 400 with words of its own.
+BODIES_THAT_ARE_NOT = {
+    "a chunk size with 0x": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n0x5\r\nhello\r\n0\r\n\r\n",
+    "a chunk size with a sign": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n+5\r\nhello\r\n0\r\n\r\n",
+    "a chunk size among blanks": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n 5 \r\nhello\r\n0\r\n\r\n",
+    "a blank before the extension": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5 ;a=b\r\nhello\r\n0\r\n\r\n",
+    "a chunk size that is none": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nhello\r\n0\r\n\r\n",
+    "a chunk size of seventeen digits": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n00000000000000005\r\nhello\r\n0\r\n\r\n",
+    "a chunk longer than it says": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhelloXX\r\n0\r\n\r\n",
+    "a chunk size line without CR": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\nhello\r\n0\r\n\r\n",
+    "a chunk without its line end": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello0\r\n\r\n",
+    "a line inside what follows the last chunk": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-After: a\rb\r\n\r\n",
+    "too many lines after the last chunk": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n" + "X-After: 1\r\n" * 101 + "\r\n",
+}
+TOO_MUCH_HEAD = {
+    "more lines than a head may have": "GET /a HTTP/1.1\r\n" + "X-A: b\r\n" * 101 + "\r\n",
+    "a line longer than a head may be": "GET /a HTTP/1.1\r\nX-A: " + "b" * 70000 + "\r\n\r\n",
+}
+
+
+class Beside:
+    """Both proxies, each on a home of its own with an application of its own behind it, and what
+    became of the same requests through each."""
+
+    settings = SETTINGS
+    events_at_least = 20
+
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
@@ -452,7 +596,7 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
         cls.homes = {"python": root / "python", "edge": root / "edge"}
         tokens = None
         for home in cls.homes.values():
-            config = cfg.init_home(home, {**SETTINGS, **({"honeytokens": tokens} if tokens else {})})
+            config = cfg.init_home(home, {**cls.settings, **({"honeytokens": tokens} if tokens else {})})
             tokens = config["honeytokens"]         # the same decoy credentials in both
         cls.tokens = tokens
         cls.applications = {name: start_application() for name in cls.homes}
@@ -477,7 +621,7 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
         cls.addClassCleanup(stop, cls.process)
         wait_for(port, cls.process)
         cls.ports = {"python": cls.server.server_address[1], "edge": port}
-        cls.kinds, cls.requests = requests(tokens)
+        cls.kinds, cls.requests = cls.traffic(tokens)
         cls.answers = {name: cls.ask(name) for name in cls.homes}
 
     @classmethod
@@ -491,6 +635,10 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
         client.close()
         return answers
 
+    def of(self, kind, name="edge"):
+        """The requests of one kind, with what the client got and what the application saw."""
+        return [(self.requests[index], answer, seen) for index, (answer, seen) in enumerate(self.answers[name]) if self.kinds[index] == kind]
+
     def test_the_client_gets_the_same_and_the_application_sees_the_same(self):
         self.assertEqual(len(self.answers["python"]), len(self.requests))
         for index, (ours, theirs) in enumerate(zip(self.answers["python"], self.answers["edge"])):
@@ -501,13 +649,39 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
             self.assertEqual(ours[0]["headers"], theirs[0]["headers"], what)
             self.assertEqual(ours[1], theirs[1], what)
 
+    def test_the_two_stores_tell_the_same_story(self):
+        time.sleep(0.2)
+        there = Engine(self.homes["edge"])
+        try:
+            now = time.time()
+            for store in (self.engine.store, there.store):
+                self.assertGreater(store.count_events(), self.events_at_least)
+            self.assertEqual(self.engine.store.count_events(), there.store.count_events())
+            self.assertEqual(self.engine.store.count_events(flagged=1), there.store.count_events(flagged=1))
+            self.assertEqual(len(self.engine.store.incidents(limit=100000)), len(there.store.incidents(limit=100000)))
+            ours = {state["key"]: state for state in self.engine.store.principals(limit=100000)}
+            theirs = {state["key"]: state for state in there.store.principals(limit=100000)}
+            self.assertEqual(sorted(ours), sorted(theirs))
+            for key, state in ours.items():
+                other = theirs[key]
+                self.assertEqual((state["blocked_until"] > now, state["offenses"]), (other["blocked_until"] > now, other["offenses"]), key)
+                self.assertAlmostEqual(state["danger"], other["danger"], delta=0.5, msg=key)
+            self.assertEqual(len(self.engine.store.corpus("server")), len(there.store.corpus("server")))
+            self.told_by_the_stores(there)
+        finally:
+            there.store.close()
+
+    def told_by_the_stores(self, there):
+        """What the stores of this class's homes must say, each by itself."""
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeProxyDoesWhatThePythonProxyDoes(Beside, unittest.TestCase):
+    traffic = staticmethod(requests)
+
     def test_the_requests_were_of_every_kind(self):
-        """What the edge answered and passed on, by itself: the comparison above compares something."""
-        answers = self.answers["edge"]
-
-        def of(kind):
-            return [(self.requests[index], answer, seen) for index, (answer, seen) in enumerate(answers) if self.kinds[index] == kind]
-
+        """What the edge answered and passed on, by itself: the comparison compares something."""
+        of = self.of
         for item, answer, seen in of("ordinary") + of("binary"):
             self.assertEqual(answer["status"], 200, item)
             self.assertEqual(len(seen), 1, item)
@@ -528,7 +702,6 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
             self.assertEqual(json.loads(answer["body"]), {"error": "request blocked", "reference": "-"})
         # Noted, not refused: the first such body from a client still arrives. (What was noted shows in the stores.)
         self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in of("body attack")], [(200, 1)] * 10)
-        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in of("unseen")], [(200, 1)])
         decoys = of("decoy")
         self.assertEqual([answer["status"] for _, answer, _ in decoys], [200, 403, 200, 403])
         self.assertIn(self.tokens[0].encode(), decoys[0][1]["body"])
@@ -553,49 +726,101 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
         self.assertEqual((kinds["/empty"]["status"], kinds["/boom"]["status"], kinds["/moved"]["status"]), (204, 500, 302))
         self.assertEqual(kinds["/cookies"]["headers"]["set-cookie"], ["a=1; Path=/", "b=2; HttpOnly"])
 
-    def test_the_two_stores_tell_the_same_story(self):
-        time.sleep(0.2)
-        there = Engine(self.homes["edge"])
-        try:
-            now = time.time()
-            for store in (self.engine.store, there.store):
-                self.assertGreater(store.count_events(), 20)
-            self.assertEqual(self.engine.store.count_events(), there.store.count_events())
-            self.assertEqual(self.engine.store.count_events(flagged=1), there.store.count_events(flagged=1))
-            self.assertEqual(len(self.engine.store.incidents(limit=100000)), len(there.store.incidents(limit=100000)))
-            ours = {state["key"]: state for state in self.engine.store.principals(limit=100000)}
-            theirs = {state["key"]: state for state in there.store.principals(limit=100000)}
-            self.assertEqual(sorted(ours), sorted(theirs))
-            for key, state in ours.items():
-                other = theirs[key]
-                self.assertEqual((state["blocked_until"] > now, state["offenses"]), (other["blocked_until"] > now, other["offenses"]), key)
-                self.assertAlmostEqual(state["danger"], other["danger"], delta=0.5, msg=key)
+    def test_a_header_that_comes_twice_is_one_value(self):
+        twice = self.of("twice")
+        # A decoy credential is found in whichever line it stands.
+        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in twice], [(200, 1), (403, 0), (403, 0), (200, 1)])
+        lines = twice[0][2][0]["headers"]
+        headers = dict(lines)
+        self.assertEqual(len(lines), len(headers))                       # one line a name is what the application gets
+        self.assertEqual((headers["x-tag"], headers["cookie"], headers["accept-language"]), ("one, two", "a=1; b=2", "en-US,en;q=0.9, de"))
+        self.assertEqual(dict(twice[3][2][0]["headers"])["x-note"], "a, , b")
+
+    def test_the_client_is_who_the_proxy_in_front_says(self):
+        forwarded = self.of("forwarded")
+        self.assertEqual([answer["status"] for _, answer, _ in forwarded], [200] * 8 + [403])
+        sent_on = [dict(seen[0]["headers"]) for _, _, seen in forwarded[:8]]
+        # Every address that came with the request stands before the one this proxy adds.
+        self.assertEqual([headers["x-forwarded-for"] for headers in sent_on], [
+            "198.51.100.1, 203.0.113.120, 127.0.0.1", "198.51.100.2, 203.0.113.121, 127.0.0.1", "198.51.100.3 ,203.0.113.122, 127.0.0.1",
+            "203.0.113.123,, 127.0.0.1", ",, 127.0.0.1", "127.0.0.1", "203.0.113.124, 127.0.0.1", "unknown, 203.0.113.125, 127.0.0.1"])
+        # The scheme the proxy in front names is passed on, since the configuration says there is one.
+        self.assertEqual([headers["x-forwarded-proto"] for headers in sent_on], ["http"] * 6 + ["https", "https, http"])
+
+    def told_by_the_stores(self, there):
+        for engine in (self.engine, there):
             # What a body said was read, in each kind of body: it is held against the client that sent it,
             # and nothing is held against the ones that sent bytes that say nothing.
             for index, kind in enumerate(self.kinds):
                 if kind in ("body attack", "binary"):
                     client = dict(self.requests[index]["headers"])["X-Forwarded-For"]
-                    for engine in (self.engine, there):
-                        stage = engine.stage_of(engine.store.principal(f"ip:{client}"))
-                        self.assertEqual(stage == "normal", kind == "binary", (client, stage))
-            # The client that asked for what is not there was noticed, by both; the two that attacked are blocked.
-            for engine in (self.engine, there):
-                self.assertNotEqual(engine.stage_of(engine.store.principal("ip:203.0.113.80")), "normal")
-                self.assertEqual(engine.stage_of(engine.store.principal("ip:203.0.113.90")), "blocked")
-                self.assertEqual(engine.stage_of(engine.store.principal("ip:127.0.0.1")), "blocked")
-            self.assertEqual(len(self.engine.store.corpus("server")), len(there.store.corpus("server")))
-        finally:
-            there.store.close()
+                    stage = engine.stage_of(engine.store.principal(f"ip:{client}"))
+                    self.assertEqual(stage == "normal", kind == "binary", (client, stage))
+            # The client that asked for what is not there was noticed; the two that attacked are blocked.
+            self.assertNotEqual(engine.stage_of(engine.store.principal("ip:203.0.113.80")), "normal")
+            self.assertEqual(engine.stage_of(engine.store.principal("ip:203.0.113.90")), "blocked")
+            self.assertEqual(engine.stage_of(engine.store.principal("ip:127.0.0.1")), "blocked")
+            # A client is the last address of X-Forwarded-For. The ones before it, which it wrote itself, are nobody.
+            for known in ("203.0.113.120", "203.0.113.121", "203.0.113.122", "203.0.113.124", "203.0.113.125", "203.0.113.127"):
+                self.assertGreater(engine.store.principal(f"ip:{known}")["hits"], 0, known)
+            for nobody in ("198.51.100.1", "198.51.100.2", "198.51.100.3", "203.0.113.123", "203.0.113.126", "unknown", ""):
+                self.assertEqual(engine.store.principal(f"ip:{nobody}")["hits"], 0, nobody)
+            self.assertGreater(engine.store.principal("ip:203.0.113.127")["danger"], 0)
+
+    def test_what_reads_two_ways_is_refused_by_both(self):
+        for name, port in self.ports.items():
+            application = self.applications[name]
+            before = len(application.seen)
+            for what, shape in {**TWO_WAYS, **BODIES_THAT_ARE_NOT}.items():
+                answer = by_hand(port, (shape + BEHIND).encode("latin-1"), seconds=5, done=True)
+                # One answer, and then the end of the connection: what stood behind is never read as a request.
+                self.assertEqual(statuses(answer), [400], (name, what, answer[:160]))
+                self.assertFalse(answer.endswith(b"<still open>"), (name, what))
+                if what in BODIES_THAT_ARE_NOT:
+                    self.assertTrue(answer.endswith(b'\r\n\r\n{"error": "request body unreadable"}'), (name, what, answer[-80:]))
+            for what, shape in TOO_MUCH_HEAD.items():
+                answer = by_hand(port, shape.encode("latin-1"), seconds=5, done=True)
+                self.assertEqual(statuses(answer), [431], (name, what, answer[:160]))
+            self.assertEqual(len(application.seen), before, name)
+            # As many lines as a head may have, and no more than that, pass.
+            answer = by_hand(port, (f"GET /hundred HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.160\r\n" + "X-A: b\r\n" * 97
+                                    + "Connection: close\r\n\r\n").encode())
+            self.assertEqual(statuses(answer), [200], name)
+            self.assertEqual(dict(application.seen[-1]["headers"])["x-a"], ", ".join(["b"] * 97), name)
+
+    def test_bytes_pass_unread_only_once_the_application_has_switched(self):
+        attack = SQLI.replace(" ", "+")
+        for number, upgrade in enumerate(("websocket", "h2c", "x")):
+            for name, port in self.ports.items():
+                application = self.applications[name]
+                before = len(application.seen)
+                client = f"X-Forwarded-For: 203.0.113.14{number}\r\n"
+                # The application answers 200 to this path: it has not switched, and what follows is a request like any other.
+                answer = by_hand(port, (f"GET /plain/{number} HTTP/1.1\r\nHost: {HOST}\r\n{client}Connection: Upgrade\r\nUpgrade: {upgrade}\r\n\r\n"
+                                        f"GET /search?q={attack} HTTP/1.1\r\nHost: {HOST}\r\n{client}Connection: close\r\n\r\n").encode())
+                self.assertEqual(statuses(answer), [200, 403], (name, upgrade))
+                seen = application.seen[before:]
+                self.assertEqual([record["path"] for record in seen], [f"/plain/{number}"], (name, upgrade))
+                # Only a WebSocket is asked of the application at all.
+                asked = dict(seen[0]["headers"])
+                self.assertEqual((asked.get("upgrade"), asked.get("connection")), ("websocket", "Upgrade") if upgrade == "websocket" else (None, None), (name, upgrade))
+
+    def test_an_answer_cut_short_ends_the_connection(self):
+        for name, port in self.ports.items():
+            answer = by_hand(port, f"GET /short HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.150\r\n\r\n".encode(), seconds=5)
+            # The client is not left waiting for bytes that will not come.
+            self.assertEqual(statuses(answer), [200], name)
+            self.assertTrue(answer.endswith(b"\r\n\r\nnine byte"), (name, answer[-60:]))
 
     def test_a_handshake_that_was_allowed_becomes_a_tunnel(self):
         for name, port in self.ports.items():
             with socket.create_connection(("127.0.0.1", port), timeout=10) as client:
-                client.sendall(f"GET /cable HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.110\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                client.sendall(f"GET /cable HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.170\r\nConnection: keep-alive, Upgrade\r\nUpgrade: WebSocket\r\n"
                                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
                 handshake = b""
                 while not handshake.endswith(b"\r\n\r\n"):
                     handshake += client.recv(4096)
-                self.assertTrue(handshake.startswith(b"HTTP/1.1 101 "), (name, handshake))
+                self.assertEqual(handshake, b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", name)
                 for sent in (b"ping", b"\x81\x05hello", b"\x00\xff" * 500):
                     client.sendall(sent)
                     got = b""
@@ -605,12 +830,12 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
             seen = self.applications[name].seen[-1]
             headers = dict(seen["headers"])
             self.assertEqual((seen["path"], headers["upgrade"], headers["connection"], headers["x-forwarded-for"]),
-                             ("/cable", "websocket", "Upgrade", "203.0.113.110, 127.0.0.1"), name)
+                             ("/cable", "websocket", "Upgrade", "203.0.113.170, 127.0.0.1"), name)
             # And one that was not allowed never reaches the application.
             before = len(self.applications[name].seen)
-            refused = by_hand(port, f"GET /cable?q={SQLI.replace(' ', '+')} HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.111\r\n"
-                                    "Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n".encode(), seconds=1)
-            self.assertTrue(refused.startswith(b"HTTP/1.1 403 "), (name, refused))
+            refused = by_hand(port, f"GET /cable?q={SQLI.replace(' ', '+')} HTTP/1.1\r\nHost: {HOST}\r\nX-Forwarded-For: 203.0.113.171\r\n"
+                                    "Connection: Upgrade, close\r\nUpgrade: websocket\r\n\r\n".encode(), seconds=5)
+            self.assertEqual(statuses(refused), [403], (name, refused))
             self.assertEqual(len(self.applications[name].seen), before, name)
 
     def test_the_engine_reads_what_the_edge_wrote_down_and_agrees(self):
@@ -627,9 +852,10 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
             self.assertNotIn(secret, written)
         without_body = {(item["method"], item["target"]) for item in self.requests if "raw" not in item and not item["body"]}
         without_body.add(("GET", "/products/7"))                                       # written by hand
+        by_hand_as_well = ("/cable", "/plain/", "/search?q=", "/short", "/hundred")    # and by the other tests of this class
         for line in written.splitlines():
             record = json.loads(line)
-            self.assertTrue((record["method"], record["target"]) in without_body or record["target"].startswith("/cable"), record)
+            self.assertTrue((record["method"], record["target"]) in without_body or record["target"].startswith(by_hand_as_well), record)
             self.assertEqual([value for name, value in record["headers"] if name.lower() in ("authorization", "cookie")], [""] * len(record["digests"]))
 
     def test_the_proxy_says_what_it_did(self):
@@ -645,7 +871,30 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(unittest.TestCase):
         self.assertEqual((counters["too_large"], counters["faults"], counters["failed"], counters["rules_not_portable"]), (2, 0, 0, 0))
 
 
-# ── where the edge is stricter ────────────────────────────
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class BehindTwoProxies(Beside, unittest.TestCase):
+    """Two proxies stand in front and each adds an address: the client's is the second from the end."""
+
+    settings = {"server": {"tarpit_ms": 0, "trust_forwarded_for": True, "forwarded_hops": 2}}
+    events_at_least = 3
+    traffic = staticmethod(behind_two)
+
+    def test_what_the_edge_made_of_them(self):
+        answers = self.of("behind two")
+        self.assertEqual([answer["status"] for _, answer, _ in answers], [200] * 7 + [403] * 5 + [200, 403])
+        self.assertEqual(dict(answers[0][2][0]["headers"])["x-forwarded-for"], "198.51.100.1, 203.0.113.131, 10.0.0.2, 127.0.0.1")
+        self.assertEqual(dict(answers[3][2][0]["headers"])["x-forwarded-for"], "203.0.113.134, 10.0.0.2, 127.0.0.1")
+
+    def told_by_the_stores(self, there):
+        for engine in (self.engine, there):
+            known = {state["key"] for state in engine.store.principals(limit=1000) if state["key"].startswith("ip:")}
+            self.assertEqual(known, {"ip:203.0.113.131", "ip:203.0.113.132", "ip:203.0.113.133", "ip:203.0.113.134", "ip:127.0.0.1",
+                                     "ip:203.0.113.135", "ip:10.0.0.3", "ip:203.0.113.136"})
+            self.assertEqual(engine.stage_of(engine.store.principal("ip:203.0.113.135")), "blocked")
+            self.assertEqual(engine.store.principal("ip:203.0.113.131")["hits"], 2)
+
+
+# ── the edge alone ────────────────────────────────────────
 
 class Recorder:
     """An application that keeps the bytes of every request as they arrived, and answers by the path."""
@@ -656,7 +905,6 @@ class Recorder:
         b"/folded": b"HTTP/1.1 200 OK\r\nX-Folded: a\r\n b\r\nContent-Length: 2\r\n\r\nno",
         b"/split": b"HTTP/1.1 200 OK\r\nX-A: b\rSet-Cookie: admin=1\r\nContent-Length: 2\r\n\r\nno",
         b"/both": b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-        b"/short": b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nonly this",
         b"/coded": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n",
         b"/nothing": b"",
     }
@@ -703,15 +951,8 @@ class Recorder:
                 path = lines[0].split(b" ")[1].split(b"?")[0]
                 if path in self.ANSWERS:
                     connection.sendall(self.ANSWERS[path])
-                    if path in (b"/old", b"/nothing", b"/short"):
+                    if path in (b"/old", b"/nothing"):
                         return
-                elif path == b"/cable" and any(line.lower().startswith(b"upgrade:") for line in lines):
-                    connection.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-                    while True:
-                        more = connection.recv(4096)
-                        if not more:
-                            return
-                        connection.sendall(b"echo:" + more)
                 else:
                     body = b"application: " + lines[0]
                     connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body))
@@ -722,8 +963,9 @@ class Recorder:
 
 
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
-class WhereTheEdgeProxyIsStricter(unittest.TestCase):
-    """The edge alone. The Python proxy takes most of these requests and passes them on."""
+class TheEdgeProxyAlone(unittest.TestCase):
+    """What the edge reads more strictly than the Python proxy still, what it does that the Python
+    proxy has no part in, and the bytes it sends on."""
 
     @classmethod
     def setUpClass(cls):
@@ -749,78 +991,38 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
         type(self).clients += 1
         self.client = f"198.51.100.{self.clients}"     # a client nothing is held against yet
 
-    def send(self, text, seconds=3):
+    def send(self, text, seconds=3, done=False):
         if isinstance(text, str):
             text = text.encode("latin-1")
-        return by_hand(self.port, text.replace(b"CLIENT", self.client.encode()), seconds)
+        return by_hand(self.port, text.replace(b"CLIENT", self.client.encode()), seconds, done)
 
     def counters(self):
         return json.loads(taken_apart(by_hand(self.port, b"GET immunity:edge HTTP/1.1\r\nConnection: close\r\n\r\n"))[2])
 
-    def test_a_request_two_servers_could_read_differently_is_answered_400(self):
-        after = "GET /behind HTTP/1.1\r\nHost: shop.test\r\n\r\n"         # what a second reader would take for the next request
+    def test_what_the_edge_reads_more_strictly_still(self):
+        """The Python proxy takes each of these and passes it on."""
         shapes = {
-            "a length and chunks": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
-            "chunks and a length": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\nContent-Length: 4\r\n\r\n0\r\n\r\n",
-            "two lengths": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5\r\nContent-Length: 0\r\n\r\nhello",
-            "two lengths that agree": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5\r\ncontent-length: 5\r\n\r\nhello",
-            "a length with a sign": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: +5\r\n\r\nhello",
-            "a length below nothing": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: -1\r\n\r\nhello",
-            "a length with an underscore": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 0_5\r\n\r\nhello",
-            "a list of lengths": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: 5, 5\r\n\r\nhello",
-            "a length in words": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length: five\r\n\r\nhello",
-            "an empty length": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length:\r\n\r\nhello",
-            "a coding before chunked": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: gzip, chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-            "a coding like chunked": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: xchunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-            "chunked said twice": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-            "chunks in HTTP/1.0": "POST /a HTTP/1.0\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-            "a line without a colon": "GET /a HTTP/1.1\r\nHost: shop.test\r\nno colon here\r\nX-After: 1\r\n\r\n",
-            "a line that continues": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\r\n Transfer-Encoding: chunked\r\n\r\n",
-            "a space before the colon": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Length : 5\r\n\r\nhello",
-            "a line inside a value": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\rTransfer-Encoding: chunked\r\n\r\n",
-            "a zero byte in a value": "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\x00\r\n\r\n",
-            "two hosts": "GET /a HTTP/1.1\r\nHost: shop.test\r\nHost: admin.internal\r\n\r\n",
-            "two kinds of body": "POST /a HTTP/1.1\r\nHost: shop.test\r\nContent-Type: application/x-www-form-urlencoded\r\ncontent-type: text/plain\r\n"
-                                 "Content-Length: 5\r\n\r\nhello",
-            "a chunk size with 0x": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n0x5\r\nhello\r\n0\r\n\r\n",
-            "a chunk size with a sign": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n+5\r\nhello\r\n0\r\n\r\n",
-            "a chunk size among blanks": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n 5 \r\nhello\r\n0\r\n\r\n",
-            "a chunk size that is none": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nhello\r\n0\r\n\r\n",
-            "a chunk longer than it says": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhelloXX\r\n0\r\n\r\n",
-            "a chunk size line without CR": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\nhello\r\n0\r\n\r\n",
-            "a chunk without its line end": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello0\r\n\r\n",
-            "two words": "GET /a\r\n\r\n",
-            "tabs between the words": "GET\t/a\tHTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "two spaces": "GET  /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "a space in the target": "GET /a b HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "a byte beyond ASCII": "GET /caf\xe9 HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "HTTP/1.2": "GET /a HTTP/1.2\r\nHost: shop.test\r\n\r\n",
-            "HTTP/2.0": "GET /a HTTP/2.0\r\nHost: shop.test\r\n\r\n",
-            "HTTP/0.9": "GET /a HTTP/0.9\r\nHost: shop.test\r\n\r\n",
-            "a whole URL": "GET http://admin.internal/a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "an authority": "CONNECT admin.internal:22 HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-            "no slash": "GET a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+            # A request line is visible ASCII: what a byte beyond it is, readers do not agree on.
+            "a byte beyond ASCII in the target": "GET /caf\xe9 HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+            # A carriage return in the extension of a chunk is the end of a line to some readers.
+            "a line inside the extension of a chunk": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5;a\rb\r\nhello\r\n0\r\n\r\n",
+            "a zero byte in the extension of a chunk": "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5;\x00\r\nhello\r\n0\r\n\r\n",
         }
-        refused_before = self.counters()["unreadable"]
         for name, shape in shapes.items():
-            answer = self.send(shape + after)
-            self.assertTrue(answer.startswith(b"HTTP/1.1 400 Bad Request\r\n"), (name, answer))
+            answer = self.send(shape + BEHIND, done=True)
+            self.assertEqual(statuses(answer), [400], (name, answer))
             self.assertIn(b"\r\nConnection: close\r\n", answer, name)
-            self.assertTrue(answer.endswith(b'\r\n\r\n{"error": "bad request"}'), (name, answer))      # one answer, and then the end
-            self.assertEqual(self.application.seen, [], name)
-        self.assertEqual(self.counters()["unreadable"], refused_before + len(shapes))
-        # A head with too many lines, or one that does not end.
-        for shape in ("GET /a HTTP/1.1\r\n" + "X-A: b\r\n" * 100 + "\r\n", "GET /a HTTP/1.1\r\nX-A: " + "b" * 70000):
-            answer = self.send(shape)
-            self.assertTrue(answer.startswith(b"HTTP/1.1 431 "), answer[:80])
+        # A head of more than 64 KiB in all, the request line included, is too much head (the Python proxy: 414 for the line).
+        answer = self.send("GET /" + "a" * 70000 + " HTTP/1.1\r\nHost: shop.test\r\n\r\n", done=True)
+        self.assertEqual(statuses(answer), [431], answer[:80])
         self.assertEqual(self.application.seen, [])
 
     def test_what_reaches_the_application_is_written_anew(self):
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as client:
-            # Line ends without CR, a coding in other letters, and everything that concerns one hop only.
-            client.sendall(f"POST /a//b?c=%20d HTTP/1.1\nhost: shop.test\nX-Forwarded-For: {self.client}\nTransfer-Encoding:\tChunked \n"
-                           "Connection: keep-alive\nKeep-Alive: 5\nTE: trailers\nTrailer: X-After\nUpgrade: h2c\nExpect: 100-continue\n"
-                           "X-Forwarded-Proto: https\nAccept: a\nAccept: b\n\n".encode())
+            # A coding in other letters, blanks around a value, and everything that concerns one hop only.
+            client.sendall(f"POST /a//b?c=%20d HTTP/1.1\r\nhost: shop.test\r\nX-Forwarded-For: {self.client}\r\nTransfer-Encoding:\tChunked \r\n"
+                           "Connection: keep-alive\r\nKeep-Alive: 5\r\nTE: trailers\r\nProxy-Authorization: Basic eA==\r\nUpgrade: h2c\r\n"
+                           "Expect: 100-continue\r\nX-Forwarded-Proto: https\r\nAccept: a\r\nX-Kept: \t as it is \t \r\nAccept: b\r\n\r\n".encode())
             answer = client.recv(65536)                        # the client is told to go on before its body is read
             client.sendall(b"5;name=value\r\nhello\r\n00006\r\n world\r\n0\r\nX-After: 1\r\n\r\n"
                            + f"GET /second HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: {self.client}\r\nConnection: close\r\n\r\n".encode())
@@ -830,27 +1032,21 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
                     break
                 answer += more
         self.assertEqual(self.application.seen, [
-            f"POST /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nAccept: a, b\r\nX-Forwarded-For: {self.client}, 127.0.0.1\r\nX-Forwarded-Proto: http\r\n"
-            "Content-Length: 11\r\n\r\nhello world".encode(),
+            f"POST /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nExpect: 100-continue\r\nAccept: a, b\r\nX-Kept: as it is\r\n"
+            f"X-Forwarded-For: {self.client}, 127.0.0.1\r\nX-Forwarded-Proto: https\r\nContent-Length: 11\r\n\r\nhello world".encode(),
             f"GET /second HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: {self.client}, 127.0.0.1\r\nX-Forwarded-Proto: http\r\n\r\n".encode()])
         # Each request got its answer.
-        self.assertTrue(answer.startswith(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"), answer)
+        self.assertEqual(statuses(answer), [100, 200, 200])
         self.assertEqual(answer.count(b"application: "), 2)
-        # Nothing of the Python proxy's own: no Accept-Encoding for the application, no Server and Date for the client.
+        # Nothing that the Python proxy's libraries add: no Accept-Encoding for the application (above), no Server and Date for the client.
         self.assertNotIn(b"Server:", answer)
         self.assertNotIn(b"Date:", answer)
 
-    def test_a_name_that_comes_twice_is_one_line_for_the_guard_and_for_the_application(self):
-        # The reader takes the last value under a name, a server may take the first.
-        answer = self.send(f"GET /api/me HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nAuthorization: Bearer {self.tokens[0]}\r\n"
-                           "Authorization: Bearer nothing\r\nConnection: close\r\n\r\n")
-        self.assertTrue(answer.startswith(b"HTTP/1.1 403 "), answer)
+    def test_a_body_that_would_be_refused_is_not_asked_for(self):
+        # The Python proxy tells the client to go on, and then refuses what it sent for its length.
+        answer = self.send("POST /upload HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nExpect: 100-continue\r\nContent-Length: 9000000\r\n\r\n")
+        self.assertEqual(statuses(answer), [413])
         self.assertEqual(self.application.seen, [])
-        self.client = "198.51.100.200"
-        self.send("GET /api/me HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nCookie: a=1\r\ncookie: b=2\r\nX-Tag: one\r\nX-Tag: two\r\n"
-                  "Connection: close\r\n\r\n")
-        self.assertEqual(len(self.application.seen), 1)
-        self.assertIn(b"\r\nCookie: a=1; b=2\r\nX-Tag: one, two\r\n", self.application.seen[0])
 
     def test_requests_that_come_together_are_judged_one_by_one(self):
         attack = SQLI.replace(" ", "+")
@@ -858,54 +1054,21 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
                            f"POST /search?q={attack} HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nContent-Type: application/json\r\n"
                            "Content-Length: 12\r\n\r\n{\"page\": 2}\n"
                            "GET /third HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
-        self.assertEqual(re.findall(rb"HTTP/1\.1 (\d{3}) ", answer), [b"200", b"403", b"200"])
+        self.assertEqual(statuses(answer), [200, 403, 200])
         self.assertEqual([seen.split(b" ")[1] for seen in self.application.seen], [b"/first", b"/third"])
 
-    def test_bytes_pass_unread_only_once_the_application_has_switched(self):
-        attack = SQLI.replace(" ", "+")
-        # An application that does not switch has answered a request like any other: the next one on
-        # the connection is read and judged. (Through the Python proxy it reaches the application unread.)
-        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as client:
-            client.sendall(f"GET /plain HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: {self.client}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n".encode())
-            first = client.recv(65536)
-            self.assertTrue(first.startswith(b"HTTP/1.1 200 OK\r\n"), first)
-            client.sendall(f"GET /search?q={attack} HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: {self.client}\r\n\r\n".encode())
-            second = client.recv(65536)
-            self.assertTrue(second.startswith(b"HTTP/1.1 403 "), second)
-        self.assertEqual(len(self.application.seen), 1)
-        self.assertIn(b"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n", self.application.seen[0])
-        # One that does switch gets a tunnel.
-        tunnels = self.counters()["tunnels"]
-        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as client:
-            client.sendall(f"GET /cable HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: {self.client}\r\nConnection: keep-alive, Upgrade\r\nUpgrade: WebSocket\r\n\r\n".encode())
-            self.assertEqual(client.recv(65536), b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-            client.sendall(b"ping")
-            self.assertEqual(client.recv(65536), b"echo:ping")
-        self.assertEqual(self.counters()["tunnels"], tunnels + 1)
-        # A switch to anything else is not asked of the application: behind HTTP/2 in clear text
-        # come requests nobody here would read.
-        self.application.seen.clear()
-        answer = self.send("GET /cable HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\n"
-                           "HTTP2-Settings: AAMAAABkAAQCAAAAAAIAAAAA\r\n\r\nPRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")
-        self.assertTrue(answer.startswith(b"HTTP/1.1 200 OK\r\n"), answer)
-        self.assertIn(b"HTTP/1.1 400 ", answer)                              # what followed is no request
-        self.assertEqual(len(self.application.seen), 1)
-        self.assertNotIn(b"pgrade", self.application.seen[0])
-
     def test_answers_of_the_application_that_cannot_be_passed_on_with_certainty(self):
+        """The Python proxy passes on what `http.client` makes of them."""
         failed = self.counters()["upstream_failed"]
         for path in ("/folded", "/split", "/coded", "/nothing"):
             answer = self.send(f"GET {path} HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
             self.assertTrue(answer.startswith(b"HTTP/1.1 502 Bad Gateway\r\n"), (path, answer))
             self.assertTrue(answer.endswith(b'{"error": "upstream unavailable"}'), (path, answer))
             self.assertNotIn(b"admin=1", answer)
+        self.assertEqual(self.counters()["upstream_failed"], failed + 4)
         # Chunks and a length: the chunks are read, the length is not passed on.
         status, headers, body = taken_apart(self.send("GET /both HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n"))
         self.assertEqual((status, body, "content-length" in headers), (200, b"hello", False))
-        # Fewer bytes than promised: the client sees the connection end, and is not left waiting on one that stays open.
-        answer = self.send("GET /short HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n\r\n")
-        self.assertTrue(answer.endswith(b"Content-Length: 50\r\n\r\nonly this"), answer)
-        self.assertEqual(self.counters()["upstream_failed"], failed + 5)
         # What comes before the answer is not the answer.
         status, _, body = taken_apart(self.send("GET /hints HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n"))
         self.assertEqual((status, body), (200, b"hints"))
@@ -918,8 +1081,7 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
         self.assertEqual(taken_apart(answer)[1]["transfer-encoding"], ["chunked"])
         self.assertEqual(taken_apart(answer)[2], b"as an old server answers")
 
-    def test_the_request_line_goes_on_as_it_came(self):
-        # Python's http.server makes one slash of several at the start of a path, and knows ten methods.
+    def test_a_method_the_python_proxy_has_no_name_for_goes_on(self):
         self.send("GET //admin//x?a=1 HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n\r\n"
                   "REPORT /calendar HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
         self.assertEqual([seen.split(b"\r\n")[0] for seen in self.application.seen], [b"GET //admin//x?a=1 HTTP/1.1", b"REPORT /calendar HTTP/1.1"])
@@ -928,7 +1090,7 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
         connections, reused = self.application.connections, self.counters()["upstream_reused"]
         answer = self.send("".join(f"GET /again/{index} HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n\r\n" for index in range(20))
                            + "GET /last HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
-        self.assertEqual(answer.count(b"HTTP/1.1 200 OK"), 21)
+        self.assertEqual(statuses(answer), [200] * 21)
         # One connection for all of them, unless the machine stood still for longer than one is kept.
         opened = self.application.connections - connections
         self.assertLessEqual(opened, 3)
@@ -942,6 +1104,29 @@ class WhereTheEdgeProxyIsStricter(unittest.TestCase):
         answer = self.send("GET /immunity/edge HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
         self.assertTrue(answer.endswith(b"application: GET /immunity/edge HTTP/1.1"), answer)
         self.assertEqual(len(self.application.seen), 1)
+
+    def test_a_store_that_another_process_holds_does_not_hold_a_request(self):
+        """Somebody else is in the middle of writing to the store: a request waits about as long as
+        ``server.max_wait_ms`` says (50 here), and is then answered by what was decided about it."""
+        before = self.counters()["not_recorded"]
+        other = sqlite3.connect(self.home / "immunity.db", isolation_level=None, timeout=1)
+        other.execute("BEGIN IMMEDIATE")
+        try:
+            started = time.time()
+            passed = self.send("GET /while/held HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n", seconds=20)
+            refused = self.send(f"GET /search?q={SQLI.replace(' ', '+')} HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n", seconds=20)
+            waited = time.time() - started
+        finally:
+            other.execute("ROLLBACK")
+            other.close()
+        self.assertEqual((statuses(passed), statuses(refused)), ([200], [403]))
+        self.assertLess(waited, 2.0)
+        self.assertEqual(self.counters()["not_recorded"], before + 2)
+        self.assertEqual(self.beside.store.principal(f"ip:{self.client}")["hits"], 0)       # nothing was written about it
+        # With the store free again the client is recorded like any other.
+        self.assertEqual(statuses(self.send("GET /afterwards HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")), [200])
+        self.assertEqual(self.beside.store.principal(f"ip:{self.client}")["hits"], 1)
+        self.assertEqual(self.counters()["not_recorded"], before + 2)
 
     def test_an_upstream_that_is_not_plain_http_is_refused_at_start(self):
         for upstream, said in (("https://127.0.0.1:8443", "does not do TLS"), ("127.0.0.1:8000", "must look like http://host:port"),

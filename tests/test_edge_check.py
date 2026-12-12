@@ -6,6 +6,11 @@ the shape nginx's ``auth_request`` gives them, sent in the same order to both ov
 each. Every answer must be the same, and afterwards the two stores must tell the same story: the
 same clients blocked, the same number of recorded events and incidents.
 
+After them come checks those requests do not have: a header that comes twice, in one spelling and
+in two, and the client's address in every shape a front proxy sends it in (``X-Real-IP``, one
+``X-Forwarded-For`` or several, with addresses before the proxy's own that the client wrote). A
+second pair of homes says that two proxies stand in front (``server.forwarded_hops``).
+
 The two run by the clock, a few microseconds apart, so danger is compared to within what it loses
 in a second, not to the last digit; tests/test_edge_engine.py compares the engines to the digit,
 with a scripted clock.
@@ -34,6 +39,62 @@ from dynamic_immunity.engine import Engine  # noqa: E402
 
 BINARY = conformance.BINARY
 SETTINGS = {"server": {"tarpit_ms": 0}}        # a quarantined client is answered at once: the test is not about waiting
+AGENT = ("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:144.0) Gecko/20100101 Firefox/144.0")
+ATTACK = "/search?q=1'+union+select+username,password+from+users--"
+
+
+def as_nginx(target, ip, *more):
+    """A check as nginx's ``auth_request`` sends it, with every header line as it is given here."""
+    return {"target": target, "method": "GET", "ip": ip, "headers": [],
+            "lines": [("X-Original-URI", target), ("X-Original-Method", "GET"), ("X-Real-IP", ip), AGENT, *more]}
+
+
+def as_traefik(target, *forwarded, more=()):
+    """A check as Traefik's forwardAuth sends it: the address is what ``X-Forwarded-For`` says."""
+    return {"target": target, "method": "GET", "ip": "", "headers": [],
+            "lines": [("X-Forwarded-Uri", target), ("X-Forwarded-Method", "GET"), *(("X-Forwarded-For", line) for line in forwarded), AGENT, *more]}
+
+
+def more_checks(tokens):
+    """A header that comes twice, and the address of the client in every shape."""
+    return [
+        # A decoy credential is found in whichever line it stands.
+        as_nginx("/api/me", "192.0.2.201", ("Authorization", f"Bearer {tokens[0]}"), ("Authorization", "Bearer nothing")),
+        as_nginx("/api/me", "192.0.2.202", ("Authorization", "Bearer nothing"), ("authorization", f"Bearer {tokens[0]}")),
+        as_nginx("/products/1", "192.0.2.203", ("Cookie", "a=1"), ("Cookie", "b=2"), ("X-Tag", "one"), ("x-tag", "two"), ("Accept", "a"), ("Accept", "")),
+        # The host the proxy forwards, whatever spellings the check's own has; and two spellings of it without one.
+        as_nginx("/products/2", "192.0.2.204", ("Host", "shop.test"), ("host", "other.test"), ("X-Forwarded-Host", "real.test")),
+        as_nginx("/products/3", "192.0.2.205", ("Host", "shop.test"), ("HOST", "other.test")),
+        # The last address of X-Forwarded-For is the one the proxy added. What stands before it came with the request.
+        as_traefik("/products/4", "192.0.2.206"),
+        as_traefik("/products/5", "198.18.0.1, 192.0.2.207"),
+        as_traefik("/products/6", "198.18.0.2", "192.0.2.208"),
+        as_traefik("/products/7", "  198.18.0.3 ,192.0.2.209  "),
+        as_traefik("/products/8", "192.0.2.210, "),          # nothing where it should stand: whoever sent the check
+        as_traefik("/products/9", ","),
+        as_traefik("/products/10", ""),
+        as_traefik("/products/11"),
+        as_traefik(ATTACK, "192.0.2.211, 192.0.2.212"),       # held against the last, not against the one it names
+        as_nginx("/products/12", "", ("X-Forwarded-For", "198.18.0.4, 192.0.2.213")),      # an empty X-Real-IP counts as none
+        as_nginx("/products/13", "192.0.2.214", ("X-Forwarded-For", "198.18.0.5")),        # the address the proxy set comes first
+    ]
+
+
+def behind_two(tokens):
+    """Checks to a guard with two proxies in front that each add an address: the client's is the second from the end."""
+    return [
+        as_traefik("/a/1", "198.18.0.1, 192.0.2.231, 10.0.0.2"),
+        as_traefik("/a/2", "192.0.2.232, 10.0.0.2"),
+        as_traefik("/a/3", "192.0.2.233"),                    # fewer than there should be: the first there is
+        as_traefik("/a/4", "192.0.2.234", "10.0.0.2"),        # in two lines
+        as_traefik("/a/5", ", 10.0.0.2"),                     # nothing where it should stand: whoever sent the check
+        as_traefik("/a/6"),
+        *(as_traefik(f"{ATTACK}&n={index}", f"198.18.0.{index}, 192.0.2.235, 10.0.0.2") for index in range(4)),
+        as_traefik("/a/7", "198.18.0.9, 192.0.2.235, 10.0.0.2"),          # blocked by then, whatever it says came before it
+        as_traefik("/a/8", "192.0.2.235, 10.0.0.3, 10.0.0.2"),            # another client, which named the blocked one
+        as_nginx("/a/9", "192.0.2.236", ("X-Forwarded-For", "198.18.0.7, 198.18.0.8, 10.0.0.2")),        # the address the proxy set comes first
+        as_traefik("/api/me", "192.0.2.237, 10.0.0.2", more=[("Authorization", f"Bearer {tokens[0]}"), ("authorization", "Bearer x")]),
+    ]
 
 
 def free_port():
@@ -44,6 +105,16 @@ def free_port():
 
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
 class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
+    settings = SETTINGS
+    events_at_least, shadow_lines_at_least = 1000, 40
+
+    @classmethod
+    def checks(cls, tokens):
+        """The checks, in order, and what each is there for."""
+        requests, kinds = conformance.requests()
+        more = more_checks(tokens)
+        return requests + more, kinds + ["more"] * len(more)
+
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
@@ -52,8 +123,9 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         cls.homes = {"python": root / "python", "edge": root / "edge"}
         tokens = None
         for home in cls.homes.values():
-            config = cfg.init_home(home, {**SETTINGS, **({"honeytokens": tokens} if tokens else {})})
+            config = cfg.init_home(home, {**cls.settings, **({"honeytokens": tokens} if tokens else {})})
             tokens = config["honeytokens"]         # the same decoy credentials in both
+        cls.tokens = tokens
         cls.engine = Engine(cls.homes["python"])
         cls.addClassCleanup(cls.engine.store.close)
         cls.server = authz.make_server(cls.engine, ("127.0.0.1", 0))
@@ -75,7 +147,7 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
                 break
             except OSError:
                 time.sleep(0.05)
-        cls.requests, cls.kinds = conformance.requests()
+        cls.requests, cls.kinds = cls.checks(tokens)
         cls.answers = {"python": cls.ask(cls.server.server_address[1]), "edge": cls.ask(cls.port)}
 
     @classmethod
@@ -97,7 +169,8 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
                 headers[name] = value
             try:
                 connection.putrequest("GET", "/check", skip_host=True, skip_accept_encoding=True)
-                for name, value in headers.items():
+                # Every line as it is given, where a check says which lines it has: a name may come twice.
+                for name, value in request.get("lines") or headers.items():
                     connection.putheader(name, value.encode("latin-1"))
                 connection.endheaders()
                 response = connection.getresponse()
@@ -122,13 +195,35 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         self.assertGreater(sum(1 for answer in answers if answer == (403, "deny")), 1000)
         self.assertGreater(sum(1 for answer in answers if answer == (403, "decoy")), 0)
 
+    def test_a_header_that_comes_twice_and_the_address_in_every_shape(self):
+        """What the edge made of the checks that came after the others, by itself."""
+        answers = [answer for answer, kind in zip(self.answers["edge"], self.kinds) if kind == "more"]
+        allowed, denied = (204, "allow"), (403, "deny")
+        self.assertEqual(answers, [denied, denied, allowed, allowed, allowed] + [allowed] * 8 + [denied, allowed, allowed])
+        time.sleep(0.2)
+        there = Engine(self.homes["edge"])
+        try:
+            for engine in (self.engine, there):
+                # The client is the last address of X-Forwarded-For, or the one the proxy set.
+                for known in ("192.0.2.206", "192.0.2.207", "192.0.2.208", "192.0.2.209", "192.0.2.212", "192.0.2.213", "192.0.2.214", "127.0.0.1"):
+                    self.assertGreater(engine.store.principal(f"ip:{known}")["hits"], 0, known)
+                # What the client wrote before it is nobody, and so is nothing at all.
+                for nobody in ("198.18.0.1", "198.18.0.2", "198.18.0.3", "198.18.0.4", "198.18.0.5", "192.0.2.210", "192.0.2.211", ""):
+                    self.assertEqual(engine.store.principal(f"ip:{nobody}")["hits"], 0, nobody)
+                self.assertEqual(engine.store.principal("ip:127.0.0.1")["hits"], 4)        # the four checks that named no address
+                self.assertGreater(engine.store.principal("ip:192.0.2.212")["danger"], 0)
+                self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.201")), "blocked")
+                self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.202")), "blocked")
+        finally:
+            there.store.close()
+
     def test_the_two_stores_tell_the_same_story(self):
         time.sleep(0.2)
         there = Engine(self.homes["edge"])
         try:
             now = time.time()
             for store in (self.engine.store, there.store):
-                self.assertGreater(store.count_events(), 1000)
+                self.assertGreater(store.count_events(), self.events_at_least)
             self.assertEqual(self.engine.store.count_events(), there.store.count_events())
             self.assertEqual(self.engine.store.count_events(flagged=1), there.store.count_events(flagged=1))
             self.assertEqual(len(self.engine.store.incidents(limit=100000)), len(there.store.incidents(limit=100000)))
@@ -146,9 +241,39 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         """Every judged request went to shadow.jsonl; the Python engine reads each and compares."""
         time.sleep(0.2)
         result = edge.verify(self.beside, self.homes["edge"] / "edge" / "shadow.jsonl")
-        self.assertGreater(result["checked"], 40)
+        self.assertGreater(result["checked"], self.shadow_lines_at_least)
         self.assertEqual((result["view"], result["rules"]), (0, 0), notify.recent(self.homes["edge"])[-1:])
         self.assertEqual(result["lines"], result["checked"])
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
+    """Two proxies stand in front of the guard and each adds an address: the client's is the second from the end."""
+
+    settings = {"server": {"tarpit_ms": 0, "forwarded_hops": 2}}
+    events_at_least, shadow_lines_at_least = 3, 5
+
+    @classmethod
+    def checks(cls, tokens):
+        checks = behind_two(tokens)
+        return checks, ["behind two"] * len(checks)
+
+    def test_the_checks_were_of_every_kind(self):
+        allowed, denied = (204, "allow"), (403, "deny")
+        self.assertEqual(self.answers["edge"], [allowed] * 6 + [denied] * 5 + [allowed, allowed, denied])
+
+    def test_a_header_that_comes_twice_and_the_address_in_every_shape(self):
+        time.sleep(0.2)
+        there = Engine(self.homes["edge"])
+        try:
+            for engine in (self.engine, there):
+                known = {state["key"] for state in engine.store.principals(limit=1000) if state["key"].startswith("ip:")}
+                self.assertEqual(known, {"ip:192.0.2.231", "ip:192.0.2.232", "ip:192.0.2.233", "ip:192.0.2.234", "ip:127.0.0.1", "ip:192.0.2.235",
+                                         "ip:10.0.0.3", "ip:192.0.2.236", "ip:192.0.2.237"})
+                self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.235")), "blocked")
+                self.assertEqual(engine.store.principal("ip:127.0.0.1")["hits"], 2)
+        finally:
+            there.store.close()
 
 
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")

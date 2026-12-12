@@ -66,8 +66,12 @@ pub struct Config {
     pub tarpit_ms: i64,
     /// `server.max_inspect_bytes`: how much of a body an adapter that sees bodies hands to the reader.
     pub max_inspect_bytes: usize,
-    /// `server.trust_forwarded_for`: the client is the first address of `X-Forwarded-For`.
+    /// `server.trust_forwarded_for`: a proxy stands in front, and the client is the address it
+    /// added to `X-Forwarded-For`.
     pub trust_forwarded_for: bool,
+    /// `server.forwarded_hops`: how many proxies in front each add an address; the client's is that
+    /// many from the end. One, unless the configuration names a number of one or more.
+    pub forwarded_hops: usize,
     pub burst_requests: f64,
     pub burst_seconds: f64,
     pub probe_misses: f64,
@@ -229,6 +233,12 @@ fn config(policy: &Json) -> Result<Config, String> {
             None => 1_048_576,
         },
         trust_forwarded_for: at.truthy("server.trust_forwarded_for"),
+        // `max(1, int(value or 1))`, and 1 where `int` raises.
+        forwarded_hops: match at.find("server.forwarded_hops") {
+            Some(Json::Big(digits)) if !digits.starts_with('-') => usize::MAX,
+            Some(value) if value.truthy() => value.int().map_or(1, |hops| usize::try_from(hops.max(1)).unwrap_or(usize::MAX)),
+            _ => 1,
+        },
         burst_requests: at.number("server.burst.requests")?,
         burst_seconds: at.number("server.burst.seconds")?,
         probe_misses: at.number("server.probe.misses")?,
@@ -384,6 +394,12 @@ pub mod tests {
         let said = POLICY.replace(r#""tarpit_ms": 1500"#, r#""tarpit_ms": 1500, "max_inspect_bytes": 4096, "trust_forwarded_for": true"#);
         let other = Published::parse(&said).unwrap().config;
         assert_eq!((other.max_inspect_bytes, other.trust_forwarded_for), (4096, true));
+        // How many proxies stand in front: one, unless a number of one or more is named.
+        assert_eq!(config.forwarded_hops, 1);
+        for (said, hops) in [("2", 2), ("3.9", 3), ("\"2\"", 2), ("true", 1), ("0", 1), ("-3", 1), ("null", 1), ("\"x\"", 1), ("[2]", 1), ("\"\"", 1), ("0.5", 1)] {
+            let policy = POLICY.replace(r#""tarpit_ms": 1500"#, &format!(r#""tarpit_ms": 1500, "forwarded_hops": {said}"#));
+            assert_eq!(Published::parse(&policy).unwrap().config.forwarded_hops, hops, "{said}");
+        }
         assert_eq!(pyjson::dumps(&config.max_wait_said, true), "50");
         assert!(!config.overload_deny);
         assert_eq!(config.notify_from, 2);

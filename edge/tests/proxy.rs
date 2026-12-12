@@ -165,6 +165,11 @@ impl Proxy {
 
     /// In front of the application, or of a port that was named instead, with further arguments.
     fn start_with(port_named: Option<u16>, further: &[&str]) -> Option<Proxy> {
+        Proxy::start_in(SETTINGS, port_named, further)
+    }
+
+    /// The same on a home with other settings.
+    fn start_in(settings: &str, port_named: Option<u16>, further: &[&str]) -> Option<Proxy> {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let Some(python) = python() else {
             eprintln!("skipped: no Python that can prepare a data directory (set IMMUNITY_PYTHON)");
@@ -175,7 +180,7 @@ impl Proxy {
         let done = Command::new(python)
             .args(["-c", PREPARE])
             .arg(&home)
-            .arg(SETTINGS)
+            .arg(settings)
             .env("PYTHONPATH", Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("src"))
             .output()
             .expect("python runs");
@@ -318,21 +323,27 @@ fn a_request_two_readers_could_take_apart_differently_is_refused_and_the_connect
         "GET http://admin.internal/a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
         "CONNECT admin.internal:22 HTTP/1.1\r\nHost: shop.test\r\n\r\n",
         "GET * HTTP/1.1\r\nHost: shop.test\r\n\r\n",
-        "\r\n\r\nGET /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+        "\r\nGET /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
         "\nGET /a HTTP/1.1\r\nHost: shop.test\r\n\r\n",
+        // Lines that end in LF alone: one header to a reader that takes only CR LF, two to one that takes LF.
+        "GET /a HTTP/1.1\nHost: shop.test\n\n",
+        "GET /a HTTP/1.1\r\nHost: shop.test\r\nX-A: 1\nX-B: 2\r\n\r\n",
+        "GET /a HTTP/1.1\nHost: shop.test\r\n\r\n",
+        "GET /a HTTP/1.1\r\nHost: shop.test\r\n\n",
+        "POST /a HTTP/1.1\r\nHost: shop.test\r\nTransfer-Encoding: chunked\r\n\r\n5 ;a=b\r\nhello\r\n0\r\n\r\n",
     ];
     for shape in shapes {
         let answer = proxy.send(format!("{shape}{behind}").as_bytes());
         assert!(answer.starts_with("HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n"), "{shape:?}: {answer:?}");
-        // One answer, and then the end of the connection.
-        assert!(answer.ends_with("\r\n\r\n{\"error\": \"bad request\"}"), "{shape:?}: {answer:?}");
+        // One answer, and then the end of the connection: about the head, or about a body that is not what the head says.
+        assert!(answer.ends_with("\r\n\r\n{\"error\": \"bad request\"}") || answer.ends_with("\r\n\r\n{\"error\": \"request body unreadable\"}"), "{shape:?}: {answer:?}");
         assert_eq!(answer.matches("HTTP/1.1 ").count(), 1, "{shape:?}: {answer:?}");
     }
     // A request line with bytes beyond ASCII, which no text can carry here.
     let answer = proxy.send(b"GET /caf\xe9 HTTP/1.1\r\nHost: shop.test\r\n\r\nGET /behind HTTP/1.1\r\nHost: shop.test\r\n\r\n");
     assert!(answer.starts_with("HTTP/1.1 400 ") && answer.matches("HTTP/1.1 ").count() == 1, "{answer:?}");
     // Too much head is refused as well, with a status of its own.
-    for long in [format!("GET /a HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(100)), format!("GET /a HTTP/1.1\r\nX-A: {}", "b".repeat(70_000))] {
+    for long in [format!("GET /a HTTP/1.1\r\n{}\r\n", "X-A: b\r\n".repeat(101)), format!("GET /a HTTP/1.1\r\nX-A: {}", "b".repeat(70_000))] {
         let answer = proxy.send(long.as_bytes());
         assert!(answer.starts_with("HTTP/1.1 431 Request Header Fields Too Large\r\n") && answer.contains("\r\nConnection: close\r\n"), "{answer:?}");
     }
@@ -358,12 +369,13 @@ fn a_request_two_readers_could_take_apart_differently_is_refused_and_the_connect
 #[test]
 fn what_the_application_gets_is_written_from_what_was_read() {
     let Some(proxy) = Proxy::start() else { return };
-    // Line ends without CR, a coding in other letters, an extension and leading zeros in the
-    // chunk sizes, lines after the last chunk, and everything that concerns one hop only.
+    // A coding in other letters, an extension and leading zeros in the chunk sizes, lines after
+    // the last chunk, blanks around a value, and everything that concerns one hop only. The scheme
+    // is the one the proxy in front named: this home says there is one.
     let answer = proxy.send(
-        b"PUT /a//b?c=%20d HTTP/1.1\nhost: shop.test\nX-Forwarded-For: 203.0.113.1\nTransfer-Encoding:\tChunked \nConnection: keep-alive\nKeep-Alive: 5\n\
-          TE: trailers\nTrailer: X-After\nProxy-Authorization: Basic eA==\nProxy-Connection: keep-alive\nUpgrade: h2c\nX-Forwarded-Proto: https\n\
-          Accept: a\nX-Kept:   as it is  \nAccept: b\n\n\
+        b"PUT /a//b?c=%20d HTTP/1.1\r\nhost: shop.test\r\nX-Forwarded-For: 203.0.113.1\r\nTransfer-Encoding:\tChunked \r\nConnection: keep-alive\r\nKeep-Alive: 5\r\n\
+          TE: trailers\r\nTrailer: X-After\r\nProxy-Authorization: Basic eA==\r\nProxy-Connection: keep-alive\r\nUpgrade: h2c\r\nX-Forwarded-Proto: https\r\n\
+          Accept: a\r\nX-Kept: \t as it is \t \r\nAccept: b\r\n\r\n\
           5;name=value\r\nhello\r\n00006\r\n world\r\n0\r\nX-After: 1\r\n\r\n\
           POST /second HTTP/1.0\r\nContent-Length: 3\r\nX-Forwarded-For: 203.0.113.1\r\n\r\nabc",
     );
@@ -372,8 +384,8 @@ fn what_the_application_gets_is_written_from_what_was_read() {
     assert_eq!(
         proxy.application.seen(),
         [
-            "PUT /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nAccept: a, b\r\nX-Kept: as it is  \r\nX-Forwarded-For: 203.0.113.1, 127.0.0.1\r\nX-Forwarded-Proto: http\r\n\
-             Content-Length: 11\r\n\r\nhello world",
+            "PUT /a//b?c=%20d HTTP/1.1\r\nHost: shop.test\r\nTrailer: X-After\r\nAccept: a, b\r\nX-Kept: as it is\r\nX-Forwarded-For: 203.0.113.1, 127.0.0.1\r\n\
+             X-Forwarded-Proto: https\r\nContent-Length: 11\r\n\r\nhello world",
             second.as_str(),
         ]
     );
@@ -381,13 +393,20 @@ fn what_the_application_gets_is_written_from_what_was_read() {
     // The second request was HTTP/1.0 and did not ask to keep the connection: it ended.
     assert!(answer.ends_with("seen: POST /second HTTP/1.1"), "{answer:?}");
 
-    // One empty line before a request, as some clients leave behind a body, is passed over.
-    let answer = proxy.send(
-        b"POST /form HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.2\r\nContent-Length: 3\r\n\r\na=1\r\n\
-          GET /next HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.2\r\nConnection: close\r\n\r\n",
-    );
-    assert!(answer.matches("HTTP/1.1 200 OK\r\n").count() == 2 && answer.ends_with("seen: GET /next HTTP/1.1"), "{answer:?}");
-    assert!(proxy.application.seen()[2].ends_with("Content-Length: 3\r\n\r\na=1") && proxy.application.seen()[3].starts_with("GET /next HTTP/1.1\r\n"));
+    // A client that waits to be told is told to go on, and what it expected goes on with the request.
+    let mut stream = proxy.connect();
+    stream.write_all(b"POST /form HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.2\r\nExpect: 100-continue\r\nContent-Length: 3\r\nConnection: close\r\n\r\n").unwrap();
+    let mut told = [0u8; 25];
+    stream.read_exact(&mut told).unwrap();
+    assert_eq!(&told, b"HTTP/1.1 100 Continue\r\n\r\n");
+    stream.write_all(b"a=1").unwrap();
+    let mut rest = String::new();
+    stream.read_to_string(&mut rest).unwrap();
+    assert!(rest.starts_with("HTTP/1.1 200 OK\r\n") && rest.ends_with("seen: POST /form HTTP/1.1"), "{rest:?}");
+    assert!(proxy.application.seen()[2].contains("\r\nExpect: 100-continue\r\n") && proxy.application.seen()[2].ends_with("Content-Length: 3\r\n\r\na=1"));
+    // One whose body would be refused for its length is not asked for it.
+    let refused = proxy.send(b"POST /form HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.2\r\nExpect: 100-continue\r\nContent-Length: 9000000\r\n\r\n");
+    assert!(refused.starts_with("HTTP/1.1 413 "), "{refused:?}");
 
     // A body is sent on whole, with its length: more than is read at once, and bytes that are no text.
     let body: Vec<u8> = (0..300_000u32).map(|at| (at % 251) as u8).collect();
@@ -485,6 +504,72 @@ fn connections_to_the_application_are_used_again_and_one_that_ended_is_not() {
     assert_eq!(proxy.application.connections.load(Ordering::SeqCst), opened + 2);
 }
 
+/// The clients the store of a home knows, by reading it the way anybody may.
+fn clients(home: &Path) -> Vec<String> {
+    let done = Command::new("sqlite3").arg(home.join("immunity.db")).arg("SELECT key FROM principals WHERE key LIKE 'ip:%' ORDER BY key").output();
+    match done {
+        Ok(done) if done.status.success() => String::from_utf8_lossy(&done.stdout).lines().map(str::to_string).collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn the_client_is_who_the_nearest_proxy_says() {
+    let Some(proxy) = Proxy::start() else { return };
+    let ask = |lines: &str| proxy.send(format!("GET /page HTTP/1.1\r\nHost: shop.test\r\n{lines}Connection: close\r\n\r\n").as_bytes());
+    // The last address is the one the proxy in front added. What stands before it the client wrote.
+    for lines in [
+        "X-Forwarded-For: 203.0.113.21\r\n",
+        "X-Forwarded-For: 198.51.100.1, 203.0.113.22\r\n",
+        "X-Forwarded-For: 198.51.100.2\r\nx-forwarded-for:  203.0.113.23 \r\n",
+        "X-Forwarded-For: 198.51.100.3, \r\n",
+        "X-Forwarded-For:\r\n",
+        "",
+    ] {
+        assert!(ask(lines).starts_with("HTTP/1.1 200 OK\r\n"), "{lines:?}");
+    }
+    let seen = proxy.application.seen();
+    let forwarded: Vec<&str> = seen.iter().map(|request| request.lines().find(|line| line.starts_with("X-Forwarded-For: ")).unwrap()).collect();
+    assert_eq!(
+        forwarded,
+        [
+            "X-Forwarded-For: 203.0.113.21, 127.0.0.1",
+            "X-Forwarded-For: 198.51.100.1, 203.0.113.22, 127.0.0.1",
+            "X-Forwarded-For: 198.51.100.2, 203.0.113.23, 127.0.0.1",
+            "X-Forwarded-For: 198.51.100.3,, 127.0.0.1", // as it came, without the blank at its end
+            "X-Forwarded-For: 127.0.0.1",
+            "X-Forwarded-For: 127.0.0.1",
+        ]
+    );
+    let known = clients(&proxy.home);
+    if !known.is_empty() {
+        assert_eq!(known, ["ip:127.0.0.1", "ip:203.0.113.21", "ip:203.0.113.22", "ip:203.0.113.23"]);
+    }
+
+    // Two proxies in front that each add one: the second from the end, or the first there is.
+    let settings = SETTINGS.replace(r#""trust_forwarded_for": true"#, r#""trust_forwarded_for": true, "forwarded_hops": 2"#);
+    let Some(behind_two) = Proxy::start_in(&settings, None, &[]) else { return };
+    for lines in ["X-Forwarded-For: 198.51.100.1, 203.0.113.31, 10.0.0.2\r\n", "X-Forwarded-For: 203.0.113.32\r\nX-Forwarded-For: 10.0.0.2\r\n", "X-Forwarded-For: 203.0.113.33\r\n"] {
+        let answer = behind_two.send(format!("GET /page HTTP/1.1\r\nHost: shop.test\r\n{lines}Connection: close\r\n\r\n").as_bytes());
+        assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{lines:?}");
+    }
+    let known = clients(&behind_two.home);
+    if !known.is_empty() {
+        assert_eq!(known, ["ip:203.0.113.31", "ip:203.0.113.32", "ip:203.0.113.33"]);
+    }
+
+    // With nobody in front the client is the peer, whatever the request says, and the scheme is the proxy's own.
+    let settings = SETTINGS.replace(r#""trust_forwarded_for": true"#, r#""trust_forwarded_for": false"#);
+    let Some(alone) = Proxy::start_in(&settings, None, &[]) else { return };
+    let answer = alone.send(b"GET /page HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.41\r\nX-Forwarded-Proto: https\r\nConnection: close\r\n\r\n");
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(alone.application.seen()[0].contains("\r\nX-Forwarded-For: 203.0.113.41, 127.0.0.1\r\nX-Forwarded-Proto: http\r\n"), "{}", alone.application.seen()[0]);
+    let known = clients(&alone.home);
+    if !known.is_empty() {
+        assert_eq!(known, ["ip:127.0.0.1"]);
+    }
+}
+
 #[test]
 fn a_connection_for_every_request_where_none_is_kept() {
     let Some(proxy) = Proxy::start_with(None, &["--idle-upstream", "0"]) else { return };
@@ -515,7 +600,7 @@ fn bytes_pass_unread_only_after_the_application_switched() {
         assert_eq!(&chunk[..count], [b"echo:", sent].concat());
     }
     drop(stream);
-    assert!(proxy.application.seen()[0].ends_with("Sec-WebSocket-Key: k\r\nX-Forwarded-For: 203.0.113.6, 127.0.0.1\r\nX-Forwarded-Proto: http\r\nConnection: Upgrade\r\nUpgrade: WebSocket\r\n\r\n"));
+    assert!(proxy.application.seen()[0].ends_with("Sec-WebSocket-Key: k\r\nX-Forwarded-For: 203.0.113.6, 127.0.0.1\r\nX-Forwarded-Proto: http\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"));
     assert_eq!(proxy.counters()["tunnels"].as_u64(), Some(1));
 
     // The application does not take it: an answer like any other, and the next request is judged.
