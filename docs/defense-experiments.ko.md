@@ -132,9 +132,20 @@ PYTHONPATH=src python3 benchmarks/defense_evolution.py
 
 모델 모드에서 스크립트의 빈 기록으로 과거 사례를 채점하던 항목은 `null`과 `not measured`로 표시한다. 실제 회귀 측정이 없는 값을 0으로 해석하지 않는다. 모델이 발급한 규칙은 작성 제공자 이름을 엔진이 직접 기록하고 승격 검토에서 해당 제공자를 제외한다. 서로 다른 제공자가 내부적으로 같은 모델을 쓰는 경우까지 식별하지는 못한다.
 
+## 공급망 사고 대응
+
+한 제품마다 별도 대응 코드를 작성할 필요는 없다. [공통 설정 예시](deployment.md#supply-chain-response)처럼 `feeds.paths`에 프로젝트 루트를, `feeds.sboms`에 CycloneDX 또는 SPDX 2.x JSON 파일 경로를 등록한다. [OSV](https://google.github.io/osv.dev/post-v1-querybatch/)로는 생태계와 패키지명, 버전이 전송된다. 비공개 패키지 정보를 외부에 제공해도 되는지 먼저 확인한다. SBOM의 저장 위치나 다운로드 주소는 질의에 포함하지 않는다.
+
+1. 일반 취약점은 수정 버전과 대응 작업이 확인되면 승인 요청을 만든다. `watch`에 `{"source":"osv","event":"vulnerability"}`를 등록하면 여러 의존성에 공통 작업을 쓸 수 있다.
+2. [OpenSSF 악성 패키지 신고](https://github.com/ossf/malicious-packages)에 해당하는 `MAL-` 식별자나 별칭이 확인되면 수정 버전과 무관하게 긴급 사건으로 분류한다. 같은 버전에 다른 취약점의 수정 정보가 있어도 일반 업데이트를 선택하지 않는다. 이전 일반 승인도 실행 시점에 차단한다.
+3. `{"source":"osv","event":"malicious-package"}`를 명시한 대응 작업은 패키지 공통으로 적용된다. 필요하면 생태계 또는 생태계와 패키지명을 지정한다. 더 구체적인 설정을 우선하고 동순위가 여러 개면 승인 요청 없이 알린다. 등록된 작업이 없어도 설정된 채널로 경고한다.
+4. 사람이 승인하면 해당 작업과 검증 프로그램에 미리 고정한 인자와 JSON 표준 입력을 전달한다. 배포 범위, 격리 방법, 업무 복구 확인은 해당 환경의 대응 도구가 맡는다. 작업 성공만으로 사고를 종결하지 않는다.
+
+한계도 있다. 인벤토리에 없는 자산과 아직 공개되지 않은 사고는 놓칠 수 있다. 상세 조회는 회차당 일반 권고 25건까지다. 식별자 자체가 악성 신고인 경우는 이 한도보다 먼저 처리한다. 명세서의 일치만으로 실제 설치·실행 여부나 과거 노출을 증명하지 못한다. [GitHub의 공급망 사고 대응 가이드](https://docs.github.com/en/code-security/tutorials/secure-your-organization/supply-chain-compromise)를 참고해 실제 배포 이력, 영향받은 실행 환경과 자격 증명을 별도로 확인한다.
+
 ## 보안 권고와 자동 업데이트
 
-[nginx 공식 권고](https://nginx.org/en/security_advisories.html)는 공개 목록을 내려받아 설치 버전과 로컬에서 대조한다. OSV는 기존 프로젝트의 고정 버전 인벤토리를 사용한다. 외부 보안 뉴스의 자연어 본문을 명령으로 실행하지 않는다. nginx 설정이 있으면 기본 피드 주기는 5분, 그 외에는 1시간이다. `defender.timers.feed`로 변경할 수 있다. 실행 대기 중인 승인과 피드를 먼저 처리하지만 이미 실행 중인 작업이 길어지면 늦어질 수 있다.
+[nginx 공식 권고](https://nginx.org/en/security_advisories.html)는 공개 목록을 내려받아 설치 버전과 로컬에서 대조한다. OSV는 기존 프로젝트의 고정 버전 인벤토리를 사용한다. 외부 보안 뉴스의 자연어 본문을 명령으로 실행하지 않는다. 프로젝트 경로, SBOM, nginx 중 하나를 명시하면 기본 피드 주기는 5분, 그 외에는 1시간이다. `defender.timers.feed`로 변경할 수 있다. 실행 대기 중인 승인과 피드를 먼저 처리하지만 이미 실행 중인 작업이 길어지면 늦어질 수 있다.
 
 ```mermaid
 flowchart TD

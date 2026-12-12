@@ -293,6 +293,8 @@ Defender는 기본 6시간마다 이전 사건과 정상 이력, 운영자가 �
 
 ### 보안 권고문, 업데이트, 패치
 
+프로젝트 경로나 소프트웨어 구성 명세서(SBOM)를 등록하면 의존성의 버전을 OSV와 대조합니다. 악성 패키지로 보고된 버전은 수정 버전이 없어도 긴급 알림을 보냅니다. 여러 생태계에 공통 대응 절차를 한 번 등록할 수 있으며 실행에는 사람의 승인이 필요합니다. [자동 대응 범위와 조건](docs/defense-experiments.ko.md#공급망-사고-대응)
+
 <p align="center">
   <img src="docs/assets/demo-cve.svg" alt="immunity demo cve 출력" width="92%">
 </p>

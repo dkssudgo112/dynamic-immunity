@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Route OSV malicious-package matches to a distinct critical incident workflow, even without a published fix. Added optional CycloneDX and SPDX JSON inputs and package-independent response bindings.
 - Added scheduled defensive experiments, optional example contracts, a normal client regression suite and bounded history. See [the experiment report](docs/defense-experiments.ko.md).
 - Added optional nginx advisory monitoring, OSV update bindings, verification and rollback reporting across notification channels. Approval handoff is transactional.
 - Recorded the rule writer for independent promotion reviews, checked distinct relevant normal examples and corrected the timing of Arena measurements.

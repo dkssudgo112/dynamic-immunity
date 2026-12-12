@@ -276,6 +276,8 @@ More: [docs/defender.md](docs/defender.md).
 
 ### Advisories, updates and patches
 
+Register inventory directories or JSON SBOMs once. The defender checks dependency versions against OSV. Known malicious-package matches trigger critical notices even without a fixed version. One explicitly registered incident handler can cover many ecosystems. It requires approval and verification. An inventory match does not establish execution or containment. See [supply-chain response](docs/deployment.md#supply-chain-response).
+
 <p align="center">
   <img src="docs/assets/demo-cve.svg" alt="Output of 'immunity demo cve': an advisory arrives, the defender writes a temporary rule, the upgrade waits for a person's approval and then runs." width="92%">
 </p>

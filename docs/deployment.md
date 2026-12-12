@@ -210,6 +210,36 @@ For approval requests, set the registered update's `watch` to `{"source":"nginx"
 
 Inspect the plan with `immunity approvals show ID`. Deciding via Slack, Discord, Telegram, the local dashboard or CLI resolves the same approval. Webhooks are outbound only. The worker claims an approved update before running it, checks the plan, verifies the result and reports any rollback. Investigate interrupted deployments manually. A started command is never retried automatically for the same approval ID.
 
+### Supply-chain response
+
+With explicit inventory paths, SBOM files or an nginx monitor, the default feed interval is five minutes. Keep one defender running. The interval is configurable and does not guarantee publication or notification latency.
+
+The following example uses placeholder paths. Supply an operator-owned response tool that validates its input, handles a specific deployment and checks the result. No incident action runs until a person approves it.
+
+```json
+{
+  "feeds": {
+    "paths": ["/srv/service"],
+    "sboms": ["/srv/inventory/release.cdx.json", "/srv/inventory/workers.spdx.json"]
+  },
+  "updates": {
+    "review-release": {
+      "watch": {"source":"osv", "event":"malicious-package"},
+      "command": ["/opt/ops/incident", "contain"],
+      "verify": ["/opt/ops/incident", "check"],
+      "timeout": 300
+    }
+  }
+}
+```
+
+- Directory inputs include pinned requirements, Poetry and uv locks, package.json, npm package-lock entries and explicit `immunity.inventory.json` coordinates. With no directory argument, `immunity feed --no-rules` uses the configured inventory and can send notifications. An explicit directory replaces that OSV inventory for the invocation.
+- Optional [CycloneDX](https://cyclonedx.org/specification/overview/) and [SPDX 2.x](https://spdx.github.io/spdx-spec/v2.3/) JSON files are read locally. The reader maps versioned package URLs for Cargo, Composer, RubyGems, Go, Hex, Maven, npm, NuGet, Pub and PyPI. It reports unmapped entries. Private package names and versions may be sensitive. Enable only inventories you can disclose to [OSV](https://google.github.io/osv.dev/post-v1-querybatch/). The query includes the ecosystem, name and version, without SBOM source paths or PURL qualifiers.
+- A direct [OpenSSF malicious package](https://github.com/ossf/malicious-packages) identifier or a matching OSV alias selects `malicious-package`. It takes precedence over other fixes for that version. The monitor remembers this decision and refuses an earlier ordinary approval for those coordinates. A notice persists in local history. A subsequent scan without a match does not prove incident closure.
+- Set `event` to `vulnerability` in a separate binding for ordinary fixes. Optionally add `ecosystem`, then `package` to narrow either binding. More specific plans take precedence. Ties at the best specificity disable execution. Legacy exact OSV update bindings handle ordinary vulnerabilities only. A notice without a matching plan is still delivered.
+- Explicit event handlers receive a JSON object on standard input with `event`, `ecosystem`, `package`, `version`, `ids` and `signals`. Treat every value as data. Arguments stay fixed and no advisory description is passed to the process. A generic handler must map coordinates to a trusted inventory of its own. A matching version in a release file cannot tell you whether a host has executed it.
+- This is advisory matching. Newly compromised releases without a corresponding record can be missed. Batch queries follow up to ten pages per group. At most 25 regular advisories are enriched per scan, so a malicious alias without a direct identifier may be missed. Incomplete checks are reported. Investigate historical deployments, runners and potential secret exposure separately using an [incident response procedure](https://docs.github.com/en/code-security/tutorials/secure-your-organization/supply-chain-compromise).
+
 ## Code fixes
 
 ```json

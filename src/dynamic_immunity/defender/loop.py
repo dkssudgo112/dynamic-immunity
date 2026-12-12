@@ -85,7 +85,7 @@ class Defender:
         self.inbox = Inbox(engine.store, engine.clock)
         self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
         timers = dict(DEFAULTS["timers"])
-        if (engine.config.get("feeds") or {}).get("nginx"):
+        if any((engine.config.get("feeds") or {}).get(field) for field in ("nginx", "paths", "sboms")):
             timers["feed"] = 300
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"

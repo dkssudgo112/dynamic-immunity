@@ -83,7 +83,7 @@ DEFAULTS: dict[str, Any] = {
         "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
     },
     "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
-    "feeds": {"paths": [], "nginx": {}},  # optional upstream nginx binary or explicit version
+    "feeds": {"paths": [], "sboms": [], "nginx": {}},  # opt-in inventories and upstream nginx
     "updates": {},               # named commands that may run after a person approves; see docs/deployment.md
     "patch": {},                 # test_command, deploy_command for AI-drafted fixes
     "learning": {

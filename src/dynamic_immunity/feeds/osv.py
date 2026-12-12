@@ -7,6 +7,7 @@ drafts a temporary rule. Only package names and versions leave the machine.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import urllib.error
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..engine import Engine
+from . import sbom
 
 API = "https://api.osv.dev"
 SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity"}
@@ -71,9 +73,10 @@ def _http(url: str, body: dict[str, Any] | None = None, timeout: float = 15.0) -
         return json.loads(response.read().decode("utf-8"))
 
 
-def _fixed(vuln: dict[str, Any], name: str) -> str:
+def _fixed(vuln: dict[str, Any], name: str, ecosystem: str = "") -> str:
     for affected in vuln.get("affected", []):
-        if (affected.get("package") or {}).get("name", "").lower() != name.lower():
+        package = affected.get("package") or {}
+        if package.get("name", "").lower() != name.lower() or (ecosystem and package.get("ecosystem", ecosystem) != ecosystem):
             continue
         for rng in affected.get("ranges", []):
             for event in rng.get("events", []):
@@ -90,50 +93,121 @@ def _severity(vuln: dict[str, Any]) -> str:
     return str(scores[0].get("score", "")) if scores else ""
 
 
+def malicious_id(row: dict[str, Any]) -> str:
+    """Only an explicit malicious-package identifier or alias can trigger the incident route."""
+    return next((key for key in [row["id"], *row.get("aliases", [])]
+                 if isinstance(key, str) and re.fullmatch(r"MAL-[0-9]{4}-[0-9]+", key)), "")
+
+
+def incident_key(ecosystem: str, name: str, version: str) -> str:
+    data = json.dumps([ecosystem, name, version]).encode()
+    return "supply-chain:" + hashlib.sha256(data).hexdigest()
+
+
 def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_details: int = 25,
-          errors: list[str] | None = None) -> list[dict[str, Any]]:
+          errors: list[str] | None = None,
+          on_incident: Callable[[list[dict[str, Any]]], None] | None = None) -> list[dict[str, Any]]:
     """Ask OSV which of the given package versions have known vulnerabilities."""
     fetch = fetch or (lambda url, body=None: _http(url, body))
+    unique = {}
+    seen = set()
     advisories: list[dict[str, Any]] = []
+    for package in packages:
+        unique[(package["ecosystem"], package["name"], package["version"])] = package
+    packages = list(unique.values())
     for start in range(0, len(packages), 500):
         chunk = packages[start:start + 500]
-        queries = [{"package": {"name": p["name"], "ecosystem": p["ecosystem"]}, "version": p["version"]}
-                   for p in chunk]
-        try:
-            results = fetch(f"{API}/v1/querybatch", {"queries": queries}).get("results", [])
-            if errors is not None and len(results) != len(chunk):
-                errors.append("OSV incomplete response")
-        except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        pending = [(p, "") for p in chunk]
+        for _ in range(10):
+            queries = [{"package": {"name": p["name"], "ecosystem": p["ecosystem"]}, "version": p["version"],
+                        **({"page_token": token} if token else {})} for p, token in pending]
+            try:
+                results = fetch(f"{API}/v1/querybatch", {"queries": queries}).get("results", [])
+                if errors is not None and len(results) != len(pending):
+                    errors.append("OSV incomplete response")
+            except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+                if errors is not None:
+                    errors.append("OSV unavailable")
+                break
+            page = []
+            for (package, _token), result in zip(pending, results):
+                for vuln in (result or {}).get("vulns", []):
+                    identifier = vuln.get("id")
+                    if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", identifier):
+                        if errors is not None:
+                            errors.append("OSV invalid identifier")
+                        continue
+                    key = (package["ecosystem"], package["name"], package["version"], identifier)
+                    if key not in seen:
+                        seen.add(key)
+                        advisories.append({"id": identifier, "package": package["name"],
+                                           "ecosystem": package["ecosystem"], "version": package["version"]})
+                token = (result or {}).get("next_page_token")
+                if token:
+                    page.append((package, token))
+            if not page:
+                break
+            pending = page
+        else:
             if errors is not None:
-                errors.append("OSV unavailable")
-            continue
-        for package, result in zip(chunk, results):
-            for vuln in (result or {}).get("vulns", []):
-                advisories.append({"id": vuln["id"], "package": package["name"], "ecosystem": package["ecosystem"],
-                                   "version": package["version"]})
-    detailed = 0
-    for advisory in advisories:
-        if detailed >= max_details:
-            break
+                errors.append("OSV page limit reached")
+    # A direct MAL match is actionable even when other records exhaust the detail
+    # budget. Never mix an unrelated vulnerability's fix into a compromise notice.
+    def coordinate(row: dict[str, Any]) -> tuple[str, str, str]:
+        return row["ecosystem"], row["package"], row["version"]
+
+    compromised = {coordinate(row) for row in advisories if malicious_id(row)}
+    if on_incident and compromised:
+        # Publish direct matches before slow or failing per-advisory enrichment.
+        by_package: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        for row in advisories:
+            if coordinate(row) in compromised:
+                by_package.setdefault(coordinate(row), []).append(row)
+        for batch in by_package.values():
+            on_incident(batch)
+        advisories = [row for row in advisories if coordinate(row) not in compromised]
+    details = [row for row in advisories if coordinate(row) not in compromised]
+    for advisory in details[:max_details]:
         try:
             vuln = fetch(f"{API}/v1/vulns/{advisory['id']}", None)
         except (urllib.error.URLError, TimeoutError, ValueError, OSError):
             if errors is not None:
                 errors.append("OSV details unavailable")
             continue
-        detailed += 1
+        if vuln.get("id", advisory["id"]) != advisory["id"] or vuln.get("withdrawn"):
+            if errors is not None:
+                errors.append("OSV stale or mismatched advisory")
+            continue
         advisory.update(summary=str(vuln.get("summary", ""))[:400], details=str(vuln.get("details", ""))[:6000],
-                        fixed=_fixed(vuln, advisory["package"]), severity=_severity(vuln),
-                        aliases=[a for a in vuln.get("aliases", []) if isinstance(a, str)][:5])
+                        fixed=_fixed(vuln, advisory["package"], advisory["ecosystem"]), severity=_severity(vuln),
+                        aliases=[a for a in vuln.get("aliases", []) if isinstance(a, str)])
+    if errors is not None and len(details) > max_details:
+        errors.append("OSV detail limit reached; additional IDs reported without enrichment")
     return advisories
 
 
-def configured(engine: Engine) -> list[dict[str, str]]:
-    roots = [Path(p) for p in (engine.config.get("feeds") or {}).get("paths", [])]
+def configured(engine: Engine, *, errors: list[str] | None = None) -> list[dict[str, str]]:
+    settings = engine.config.get("feeds") or {}
+    roots = [Path(p) for p in settings.get("paths", [])]
     profile = engine.store.get("self_profile") or {}
     if profile.get("root"):
         roots.append(Path(profile["root"]))
-    return [p for root in dict.fromkeys(roots) if root.is_dir() for p in inventory(root)]
+    packages = []
+    for root in dict.fromkeys(roots):
+        if root.is_dir():
+            packages.extend(inventory(root))
+        elif errors is not None:
+            errors.append("configured inventory directory unavailable")
+    for index, filename in enumerate(settings.get("sboms", [])):
+        try:
+            entries, skipped = sbom.read(Path(filename))
+            packages.extend(entries)
+            if skipped and errors is not None:
+                errors.append(f"SBOM {index}: {skipped} unmapped components")
+        except (OSError, ValueError, TypeError, RecursionError):
+            if errors is not None:
+                errors.append(f"SBOM {index}: unreadable or invalid input")
+    return packages
 
 
 def sync(engine: Engine, packages: list[dict[str, str]] | None = None,

@@ -27,7 +27,7 @@ from typing import Any
 
 from .. import notify
 from ..engine import Engine
-from ..feeds import nginx
+from ..feeds import nginx, osv
 
 
 def registered(engine: Engine) -> dict[str, Any]:
@@ -73,8 +73,6 @@ def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
     for key in ("verify", "rollback", "cwd", "timeout"):
         if key in entry:
             body += f"\n{key} = {json.dumps(entry[key], ensure_ascii=False)}"
-    if len(body) > 1450:
-        return {"ok": False, "error": "the registered plan is too long to display safely"}
     try:
         payload = {"action": "update", "name": name, "command_sha256": _digest(entry),
                    "disk_sha256": _disk_digest(engine, name)}
@@ -86,14 +84,20 @@ def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
         payload["advisory"] = advisory
         payload["feeds_sha256"] = _digest(engine.config.get("feeds", {}))
     title = f"Run the registered update '{name}'?"
+    if advisory and advisory.get("event") == "malicious-package":
+        title = f"Run incident response '{name}' for a malicious package match?"
+    if advisory and entry.get("watch", {}).get("event"):
+        body += "\nReceives the approved package coordinates and advisory IDs on standard input."
+    if len(body) > 1500:
+        return {"ok": False, "error": "the registered plan is too long to display safely"}
     approval = outbox.request_approval("update", title, body, payload,
                                        untrusted=reason[:800])
     return {"ok": True, "approval": approval, "state": "waiting for a person"}
 
 
-def _run(argv: list[str], cwd: str | None, timeout: float) -> tuple[int, str]:
+def _run(argv: list[str], cwd: str | None, timeout: float, context: str = "") -> tuple[int, str]:
     try:
-        done = subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+        done = subprocess.run([str(a) for a in argv], input=context, capture_output=True,
                               text=True, errors="replace",
                               cwd=cwd or None, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -120,6 +124,10 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
         notify.emit(engine.home, "update-refused", {"name": name, "why": "command changed after approval"})
         return {"done": False, "error": "the registered command changed after it was approved; ask again"}
     evidence = payload.get("advisory") or {}
+    if evidence.get("source") == "https://osv.dev/":
+        signals = engine.store.get(osv.incident_key(evidence["ecosystem"], evidence["package"], evidence["version"]), [])
+        if signals != evidence.get("signals", []):
+            return {"done": False, "error": "supply-chain status changed; review the current incident"}
     probe = engine.config.get("feeds", {}).get("nginx") if evidence.get("source") == nginx.URL else None
     if evidence.get("source") == nginx.URL:
         try:
@@ -127,12 +135,21 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
                 return {"done": False, "error": "nginx version changed since the advisory"}
         except (ValueError, OSError, subprocess.SubprocessError):
             return {"done": False, "error": "nginx version check failed"}
+    context = ""
+    if evidence and entry.get("watch", {}).get("event"):
+        # No interpolated argv, environment, or shell. Feed prose never enters the process.
+        context = json.dumps({k: evidence[k] for k in ("event", "ecosystem", "package", "version", "ids", "signals")},
+                             sort_keys=True, ensure_ascii=True) + "\n"
+
+    def invoke(key: str) -> tuple[int, str]:
+        return _run(entry[key], entry.get("cwd"), float(entry.get("timeout", 3600)), context)
+
     started = time.time()
-    code, tail = _run(entry["command"], entry.get("cwd"), float(entry.get("timeout", 3600)))
+    code, tail = invoke("command")
     result: dict[str, Any] = {"done": code == 0, "name": name, "exit_code": code,
                               "seconds": round(time.time() - started, 1), "output_tail": tail}
     if code == 0 and entry.get("verify"):
-        verification, _ = _run(entry["verify"], entry.get("cwd"), float(entry.get("timeout", 3600)))
+        verification, _ = invoke("verify")
         result.update(verified=verification == 0, done=verification == 0, verification_exit_code=verification)
         if result["done"] and probe and probe.get("binary"):
             try:
@@ -143,7 +160,7 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
             except (ValueError, OSError, subprocess.SubprocessError):
                 result.update(verified=False, done=False)
     if not result["done"] and entry.get("rollback"):
-        rollback_code, rollback_tail = _run(entry["rollback"], entry.get("cwd"), float(entry.get("timeout", 3600)))
+        rollback_code, rollback_tail = invoke("rollback")
         result.update(rolled_back=rollback_code == 0, rollback_tail=rollback_tail[-800:])
     notify.emit(engine.home, "update", {"name": name, "ok": result["done"], "exit_code": code})
     return result
@@ -174,7 +191,11 @@ def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[
         body = f"Approval {identifier}. Verification: {public.get('verified', 'not run')}."
         if "rolled_back" in public:
             body += f" Rollback command successful: {public['rolled_back']}."
-        outbox.notify("update.result", f"Update {payload['name']} {public['state']}", body,
-                      severity="warning" if result["done"] else "critical", fields=public)
+        incident = payload.get("advisory", {}).get("event") == "malicious-package"
+        subject = "Incident response step" if incident else "Update"
+        if incident:
+            body += " Confirm containment and credential exposure separately."
+        outbox.notify("update.result", f"{subject} {payload['name']} {public['state']}", body,
+                      severity="warning" if result["done"] and not incident else "critical", fields=public)
     notify.emit(engine.home, "update.result", public)
     return public
