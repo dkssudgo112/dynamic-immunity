@@ -586,7 +586,9 @@ class Beside:
     """Both proxies, each on a home of its own with an application of its own behind it, and what
     became of the same requests through each."""
 
-    settings = SETTINGS
+    # A record is waited for however slow the machine: this is about what the two decide and write
+    # down, not about what either leaves out for want of time.
+    settings = {"server": {**SETTINGS["server"], "max_wait_ms": 5000}}
     events_at_least = 20
 
     @classmethod
@@ -654,6 +656,10 @@ class Beside:
         time.sleep(0.2)
         there = Engine(self.homes["edge"])
         try:
+            # What is recorded about a request may be written just after it was answered.
+            deadline = time.time() + 10
+            while time.time() < deadline and self.engine.store.count_events() != there.store.count_events():
+                time.sleep(0.05)
             now = time.time()
             for store in (self.engine.store, there.store):
                 self.assertGreater(store.count_events(), self.events_at_least)
@@ -876,7 +882,7 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(Beside, unittest.TestCase):
 class BehindTwoProxies(Beside, unittest.TestCase):
     """Two proxies stand in front and each adds an address: the client's is the second from the end."""
 
-    settings = {"server": {"tarpit_ms": 0, "trust_forwarded_for": True, "forwarded_hops": 2}}
+    settings = {"server": {"tarpit_ms": 0, "trust_forwarded_for": True, "max_wait_ms": 5000, "forwarded_hops": 2}}
     events_at_least = 3
     traffic = staticmethod(behind_two)
 

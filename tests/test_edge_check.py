@@ -38,7 +38,9 @@ from dynamic_immunity.adapters import authz  # noqa: E402
 from dynamic_immunity.engine import Engine  # noqa: E402
 
 BINARY = conformance.BINARY
-SETTINGS = {"server": {"tarpit_ms": 0}}        # a quarantined client is answered at once: the test is not about waiting
+# A quarantined client is answered at once, and a record is waited for however slow the machine: the
+# test is about what the two decide and write down, not about what either leaves out for want of time.
+SETTINGS = {"server": {"tarpit_ms": 0, "max_wait_ms": 5000}}
 AGENT = ("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:144.0) Gecko/20100101 Firefox/144.0")
 ATTACK = "/search?q=1'+union+select+username,password+from+users--"
 
@@ -101,6 +103,15 @@ def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+def settle(ours, theirs, seconds=10.0):
+    """Give both stores a moment: what is recorded about a request may be written just after it was
+    answered, and on a slow machine a fixed wait is too short. Returns when the two hold as many
+    events, or when the time is up and the comparison is left to say what differs."""
+    deadline = time.time() + seconds
+    while time.time() < deadline and ours.count_events() != theirs.count_events():
+        time.sleep(0.05)
 
 
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
@@ -221,6 +232,7 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         time.sleep(0.2)
         there = Engine(self.homes["edge"])
         try:
+            settle(self.engine.store, there.store)
             now = time.time()
             for store in (self.engine.store, there.store):
                 self.assertGreater(store.count_events(), self.events_at_least)
@@ -250,7 +262,7 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
 class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
     """Two proxies stand in front of the guard and each adds an address: the client's is the second from the end."""
 
-    settings = {"server": {"tarpit_ms": 0, "forwarded_hops": 2}}
+    settings = {"server": {"tarpit_ms": 0, "max_wait_ms": 5000, "forwarded_hops": 2}}
     events_at_least, shadow_lines_at_least = 3, 5
 
     @classmethod
