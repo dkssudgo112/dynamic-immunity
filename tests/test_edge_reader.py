@@ -6,7 +6,8 @@ attacks in several spellings, and requests made of what two readers are most lik
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
 folds, combines or changes case in odd ways, every kind of white space, absolute and broken
 addresses, bodies of every content type and of none the reader knows, bodies that are text for the
-most part and bodies that are not, multipart forms whose parts can be read in more than one way or
+most part and bodies that are not, the messages of binary protocols with their zero bytes, zero bytes
+that are written out, multipart forms whose parts can be read in more than one way or
 whose headers end in more than one way, runs of combining marks, JSON that only Python accepts,
 headers sent twice). The two answers are compared as text, one line a request, and must be identical.
 
@@ -115,17 +116,20 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(share(lambda request, seen: "multipart/form-data" in seen["content_type"] and "=" in seen["body"]), 0.03)
         self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
         self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and seen["body"]), 0.03)              # read as text all the same
-        # A zero byte counts in a body that is text for the most part, whatever the body is called.
+        # A zero byte counts in a body that is text and is called text, or called nothing. Under another
+        # name (the messages of binary protocols) only one that was written out counts.
         zero = lambda request: b"\x00" in request["body"][:2048]
         text = lambda request: events.looks_like_text(request["body"])
-        for named, is_text, least in ((True, True, 0.008), (True, False, 0.008), (False, True, 0.01), (False, False, 0.005)):
-            self.assertGreater(share(lambda request, seen: known(seen["content_type"]) == named and zero(request) and text(request) == is_text
-                                     and seen["has_null"] == is_text), least, (named, is_text))
+        form = lambda seen: "multipart/form-data" in seen["content_type"]
+        called = lambda seen: "form" if form(seen) else "text" if known(seen["content_type"]) else "other"
+        for name, is_text, null, least in (("text", True, True, 0.009), ("text", False, False, 0.009), ("other", True, False, 0.005),
+                                           ("other", True, True, 0.0014), ("other", False, False, 0.004)):
+            self.assertGreater(share(lambda request, seen: called(seen) == name and zero(request) and text(request) == is_text
+                                     and seen["has_null"] == null), least, (name, is_text, null))
         strange = lambda request: sum(1 for c in request["body"][:2048].decode("utf-8", "replace") if c in "\ufffd\x0b\x0c" or c < "\t" or "\r" < c < " ")
         self.assertGreater(share(lambda request, seen: 0 < strange(request) * 10 - len(request["body"][:2048].decode("utf-8", "replace")) <= 10), 0.007)
         self.assertGreater(share(lambda request, seen: strange(request) and 0 <= len(request["body"][:2048].decode("utf-8", "replace")) - strange(request) * 10 < 10), 0.007)
         # A file name that says nothing, and a header that ends in a line feed and an empty line.
-        form = lambda seen: "multipart/form-data" in seen["content_type"]
         self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"filename[ \t]*(=[ \t]*)?(;[^\r\n]*)?\r?\n", request["body"])), 0.004)
         self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"Content-Disposition[^\n]*\n\n", request["body"])), 0.005)
         self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)

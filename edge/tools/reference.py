@@ -600,6 +600,7 @@ def multipart(rng, hostile):
 
 
 UNKNOWN_TYPES = ("application/octet-stream", "application/octet-stream", "application/x-ndjson", "x/y", "application/csp-report", "image/png",
+                 "application/grpc", "application/grpc-web+proto", "application/msgpack", "application/cbor", "Application/GRPC", "application/x-thrift",
                  "application/pdf", "application/x-protobuf", "Application/Octet-Stream", "binary", "application/vnd.ms-excel", "audio/mpeg",
                  "\u0130mage/png", "application/x-yaml", "application/zip", "*/*", "multipart/form-data", "multipart/form-data; boundary=nothere")
 MIXED_CASE_TYPES = ("Application/JSON", "APPLICATION/JSON; charset=UTF-8", "Application/X-WWW-Form-Urlencoded", "TEXT/PLAIN", "Text/Xml",
@@ -607,9 +608,47 @@ MIXED_CASE_TYPES = ("Application/JSON", "APPLICATION/JSON; charset=UTF-8", "Appl
                     "Application/Vnd.Api+Json", "URLENCODED", "Json", "TEXT/", "X-WWW-FORM-URLENCODED; Json", "A\u03a3/JSON\u03a3", "\u212aml/XML")
 
 
+MESSAGE_WORDS = (b"alice@example.com", b"The parcel arrived two days late and the box was open, please send a replacement.", b"id", b"name", b"comment", b"x",
+                 b"ok", "\uc8fc\ubb38 \ubc88\ud638".encode(), b"https://shop.example/orders/42?tab=1", b"a" * 200, b"2026-12-12T10:00:00Z", b"", b"q=1' union select", b"report.pdf")
+WRITTEN_ZEROS = (b"%00", b"%00", b"%2500", b"%252500", b"%25252500", b"&#0;", b"&#x0;", b"\\u0000", b"\\x00", b"%u0000", b"%0", b"%", b"0", b"00", b"%c0%80", b"\x00", b"\x00\x00")
+
+
+def message(rng):
+    """A message of a binary protocol: strings a reader could read, with length bytes, tags and zero
+    bytes in between. Short strings make it mostly not text, long ones mostly text; now and then a
+    zero byte is written out in it (``%00``), also across a zero byte that is there (``%0`` NUL ``0``)."""
+    style = rng.randrange(5)
+    out = bytearray()
+    for number in range(rng.randint(1, 8)):
+        word = rng.choice(MESSAGE_WORDS)
+        if rng.random() < 0.12:
+            word += rng.choice(WRITTEN_ZEROS) + rng.choice((b"", b"", b".php", b"\x00", b"0"))
+        if style == 0:                      # protobuf: a tag, a length, the bytes; now and then a number
+            out += bytes([(number + 1) << 3 | 2, len(word) & 0x7F]) + word
+            if rng.random() < 0.4:
+                out += bytes([(number + 9) << 3 & 0x7F, rng.choice((0, 0, 1, 42, 127))])
+        elif style == 1:                    # MessagePack: a marker above 0x7f before every string, numbers with zero bytes
+            out += (bytes([0xA0 | len(word)]) if len(word) < 32 else b"\xd9" + bytes([len(word) & 0xFF])) + word
+            if rng.random() < 0.4:
+                out += rng.choice((b"\x00", b"\xcb\x40\x29\x00\x00\x00\x00\x00\x00", b"\xcd\x00\x80", b"\xc0", b"\xc3"))
+        elif style == 2:                    # CBOR
+            out += (bytes([0x60 | len(word)]) if len(word) < 24 else b"\x78" + bytes([len(word) & 0xFF])) + word
+            if rng.random() < 0.4:
+                out += rng.choice((b"\x00", b"\xfb\x40\x29\x00\x00\x00\x00\x00\x00", b"\x19\x01\x00", b"\xf5"))
+        elif style == 3:                    # strings that end in a zero byte, lengths of four bytes
+            out += len(word).to_bytes(4, rng.choice(("big", "little"))) + word + b"\x00"
+        else:                               # text with a zero byte here and there
+            out += word + rng.choice((b"\x00", b"\x00", b" ", b"\n", b"&", b"=", b"\x00\x00\x00"))
+    if rng.random() < 0.5:                  # the frame of gRPC: a flag and a length
+        out[:0] = bytes([rng.choice((0, 0, 1))]) + len(out).to_bytes(4, "big")
+    return bytes(out)
+
+
 def sniffed(rng, hostile):
     """A body of the kind sent under a content type that says nothing: text, not text, or cut at the limit of what is looked at."""
     roll = rng.random()
+    if roll < 0.18:
+        return message(rng)
     if roll < 0.3:
         return hostile(rng, 10).encode("utf-8", "replace")
     if roll < 0.45:
@@ -658,6 +697,46 @@ def bodies(count, seed):
         emit(content_type, named.hex(), body.hex(), used.hex(), [part.hex() for part in events.multipart_parts(body, used)] if used else None,
              form(events.multipart_form(body, used)) if used else None,
              form(events.multipart_form(body[:events.INSPECTED_BYTES], named)) if named else None, events.looks_like_text(body))
+
+
+NULL_TYPES = (None, None, "", "text/plain", "application/json", "application/x-www-form-urlencoded", "application/xml", "text/xml; charset=utf-8", "application/graphql",
+              "Text/Plain", "APPLICATION/JSON", "application/vnd.api+json", "application/x-ndjson", "json", "text/", "application/grpc", "application/grpc-web+proto",
+              "application/x-protobuf", "application/msgpack", "application/cbor", "application/octet-stream", "application/octet-stream", "x/y", "image/png", "text",
+              "application/grpc+json", "application/grpc; x=text/plain", "TEXT/\u03a3", "\u212aml/XML", "multipart/form-data; boundary=XyZ", "multipart/form-data",
+              "application/grpc; x=multipart/form-data; boundary=XyZ", "text/plain; x=multipart/form-data; boundary=XyZ")
+
+
+def nulls(count, seed):
+    """``has_null`` of a request with this content type and this body: what is looked at for a zero
+    byte depends on what the body is (text or not, a form) and on what it is called."""
+    from dynamic_immunity import events
+    rng = random.Random(seed)
+    hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
+    for at in range(count):
+        content_type = rng.choice(NULL_TYPES)
+        roll = rng.random()
+        if roll < 0.45:
+            body = message(rng)
+        elif roll < 0.6:
+            body = sniffed(rng, hostile)
+        elif roll < 0.7:
+            body = multipart(rng, hostile)[1]
+            body = body if len(body) < 3000 else body[:rng.choice((300, 3000))]
+            if rng.random() < 0.5:
+                content_type = "multipart/form-data; boundary=XyZ"
+        elif roll < 0.85:                   # text of a length around the 4,096 characters that are looked at, zero bytes before, in and after them
+            unit = rng.choice(("a", "a", "\u00e9", "\uac00", "a=1&"))
+            text = (unit * 4200)[:rng.choice((10, 100, 2000, 4090, 4093, 4094, 4095, 4096, 4097, 4100))]
+            body = (b"\x00" * rng.choice((0, 0, 1, 3, 100, 400)) + text.encode() + rng.choice(WRITTEN_ZEROS) + rng.choice((b"", b".php", b"\x00")))
+        else:                               # short texts: a share of zero bytes on either side of a tenth, and a zero byte written out or not
+            letters = rng.choice((5, 8, 9, 10, 11, 18, 19, 20, 21, 28, 29, 30, 31, 40))
+            body = bytearray(b"a" * letters)
+            for _ in range(rng.choice((0, 1, 1, 2, 3, 4))):
+                body.insert(rng.randrange(len(body) + 1), rng.choice((0x00, 0x00, 0x01, 0xFF)))
+            body = bytes(body) + rng.choice((b"", b"", b"%00", b"%2500", b"\x00", b"%0\x000"))
+        headers = {} if content_type is None else {"Content-Type": content_type}
+        seen = events.http_event("POST", "/x", headers, body, "203.0.113.7").view
+        emit(content_type, body.hex(), seen["has_null"], events.looks_like_text(body))
 
 
 DISPOSITION_PIECES = (b"Content-Disposition:", b"content-disposition: ", b"CONTENT-DISPOSITION:", b"Content-Disposition :", b"form-data", b"; ", b";", b";",
@@ -732,7 +811,7 @@ def redact_value(rng, depth=0):
 
 def redact_text(rng, kind):
     """A body as it is kept: a form, JSON, XML, a GraphQL document, with credentials and the names of anti-forgery tokens in it."""
-    kind %= 9
+    kind %= 11
     name = lambda: rng.choice(REDACT_NAMES)
     word = lambda: rng.choice(("v", "hunter2", "", "a b", '"x"', '{"token": 1}', "\u00e9", "the token, the secret", "my secret recipe: salt", "reset password>", "x=y"))
     if kind == 0:
@@ -763,13 +842,41 @@ def redact_text(rng, kind):
         if rng.random() < 0.5:
             pairs.append(name() + rng.choice(("=", ": ", ">")) + "late")
         return rng.choice(("&", "&", ", ", " ")).join(pairs)
+    if kind in (8, 9):      # elements: with and without attributes, their ends, tags that are long, names that are no credential's
+        tags = ("password", "password", "token", "user", "user_password", "apikey", "secret-key", "ns:password", "wsse:password", "csrf_token", "_token",
+                "x-xsrf-token", "authenticity_token", "note", "a.credential", "Password", "p\u00e4ssword", "\u00e9token", "tokens", "passwd[]", "[token]", "")
+        attributes = ("", "", "", ' type="text"', " a", ' xsi:type="xsd:string"', " password='x'", ' token="t" id="1"', "/", " /", ' a="b>c"', "\u00e9", " \u00e9=\uac00",
+                      " a" * 250, " a" * 255, " a" * 256, " a" * 300, " " + "\u00e9" * 509, " " + "\u00e9" * 510, " " + "\u00e9" * 511, " " + "\u00e9" * 600, " " + "\U0001f600" * 510,
+                      "a" * 60, "a" * 64, "a" * 65, " " * 511, " " * 512)
+        if kind == 9 and rng.random() < 0.5:        # many names of anti-forgery tokens, as elements, then a credential
+            count = rng.choice((1, 3, 62, 63, 64, 65, 66, 70))
+            forged = rng.choice(("csrf%d_token", "xsrf-token%d", "authenticity%d_token", "csrf%dsecret"))
+            text = "".join("<%s%s>v%s" % (forged % n, rng.choice(("", "", " a")), rng.choice(("", "</%s>" % (forged % n)))) for n in range(count))
+            return text + rng.choice(("<password>late</password>", "<q>late</q>", "token=late", "</token>late", '<password a="1">late', "<_token>x</_token><token>y", ""))
+        out = [rng.choice(("", "", "<", "<?xml version=\"1.0\"?>", "<login>", "\u00e9", "a", "</", "/", "<<", "< ", "<\n"))]
+        for _ in range(rng.randint(0, 5)):
+            tag = rng.choice(tags)
+            before = rng.choice(("", "", "", "x", "a" * 56, "a" * 57, "a" * 63, "a" * 64, "a" * 65, "user.", "-"))
+            roll = rng.random()
+            if roll < 0.55:
+                out.append("<%s%s%s>%s</%s>" % (before, tag, rng.choice(attributes), word(), tag))
+            elif roll < 0.7:
+                out.append("</%s%s>%s" % (before, tag, rng.choice(("", "=1", ": x", ">", "x"))))
+            elif roll < 0.8:
+                out.append("<%s%s%s" % (before, tag, rng.choice(attributes)))                    # a tag that does not end
+            elif roll < 0.9:
+                out.append("%s%s%s%s" % (rng.choice(("<", "</", "< ", "<!--", "<![CDATA[", "&lt;")), tag, rng.choice(("=", ":", ">", " ", "")), word()))
+            else:
+                out.append("%s=%s&" % (tag, word()))
+        text = "".join(out)
+        return text if rng.random() < 0.85 else text[:rng.randrange(len(text) + 1)]
     if kind == 7:           # a name, then a quotation mark or none, blanks or none, and what gives it a value, or something else
         secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "_token"))
         return (rng.choice(("", "", "user=alice&", '{"user": "alice", "', "<login><", "title=my ", "'")) + rng.choice(("", "", "user_", "x-", "new[", "a.")) + secret
                 + rng.choice(("", "", "", "s", "_confirmation", "[]", " confirmation", " recipe", "]")) + rng.choice(("", "", '"', '"', "'", "'", '""', "'\"", "\"'"))
                 + " " * rng.choice((0, 0, 0, 1, 1, 2, 5)) + rng.choice(("=", "=", ":", ":", ">", ">", "", "\t=", ";", "\u00a0=")) + rng.choice(("", "", " ", "  "))
                 + word() + rng.choice(("", "", "&password=late", '", "token" : "late"')))
-    # names that go on for about 64 characters before or after the word that makes them a credential's
+    # (kind 10) names that go on for about 64 characters before or after the word that makes them a credential's
     before = rng.choice(("x", "_", "a.", "[", "csrf", "\u00e9", " ", "a b", "X")) * rng.choice((1, 20, 60, 63, 64, 65, 66, 100))
     after = rng.choice(("x", "_", "[]", "x", "_", "\u00e9", ",", "X", "")) * rng.choice((0, 0, 1, 20, 60, 61, 62, 63, 64, 65, 66, 100))
     quote = rng.choice(("", "", '"', "'", '""', "'\"", '" "', "\u201d"))
@@ -846,7 +953,7 @@ def everychar(count, seed):
              events.request_args("a[" + ch + "]=" + ch, "", ""), n.has_null(ch), n.cap_marks("a" + ch * (n.MAX_MARKS + 1)))
 
 
-KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
+KINDS = {"everychar": everychar, "marks": marks, "bodies": bodies, "nulls": nulls, "dispositions": dispositions, "targets": targets, "redact": redact, "codepoints": codepoints, "charrefs": charrefs, "utf8": utf8, "strings": strings, "quoting": quoting, "entities": entities, "urls": urls,
          "paths": paths, "json": json_texts, "floats": floats, "dumps": dumps, "hashes": hashes, "normalize": normalize}
 
 

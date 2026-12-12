@@ -29,6 +29,8 @@ const SECRET_PARAMS: [&str; 8] = ["password", "passwd", "secret", "token", "apik
 const REDACTED: &str = "<redacted>";
 /// `events.INSPECTED_BYTES`: how much of a body is read, from its start.
 const INSPECTED_BYTES: usize = 65536;
+/// `events.TEXT_TYPES`: what a content type contains when it names text.
+const TEXT_TYPES: [&str; 5] = ["json", "x-www-form-urlencoded", "xml", "text/", "graphql"];
 /// `events.SNIFFED_BYTES`: how much of a body, from its start, tells text from anything else.
 const SNIFFED_BYTES: usize = 2048;
 /// `events.MULTIPART_PARTS`.
@@ -826,10 +828,23 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
     let args = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
-    // A zero byte counts in what a request says, not in a body that is no text at all, whatever
-    // the body is called: an upload sent without a content type is still an upload.
+    // Whether a zero byte in the body means anything. In what a form says it does. In a body that
+    // is text and is called text (or is called nothing) it does; an upload sent under such a name
+    // is no text and still an upload. Under any other name the byte itself means nothing (the
+    // messages of binary protocols are mostly readable strings with a few of them in between):
+    // there only a zero byte that was written out counts (`%00`).
+    let named = content_type.is_empty() || TEXT_TYPES.iter().any(|kind| content_type.contains(kind));
     let textual = looks_like_text(body);
-    let null = has_null(target) || ((!said.is_empty() || textual) && has_null(text::prefix(inspected, 4096)));
+    let null = has_null(target) || {
+        let looked = text::prefix(inspected, 4096);
+        if !said.is_empty() || (named && textual) {
+            has_null(looked)
+        } else if textual && looked.contains('\0') {
+            has_null(&looked.replace('\0', ""))
+        } else {
+            textual && has_null(looked)
+        }
+    };
     // In the order `_http_event` writes them, which is the order Python prints them in.
     let mut view = Map::with_capacity(18);
     view.insert("method".to_string(), Value::String(text::upper(method).into_owned()));
@@ -899,10 +914,16 @@ fn not_a_credential(name: &str) -> bool {
 /// and blanks, but not by further words: "my secret recipe: salt" names no credential. The names of
 /// anti-forgery tokens are passed over, 64 of them at most.
 ///
+/// A name that stands right after `<` is that of an element: its value begins where the tag ends,
+/// after whatever attributes the tag has, and the end is looked for within 512 characters. A name
+/// after `</` ends an element and is passed over.
+///
 /// Python counts in characters and this in bytes. Every place it stops at is next to an ASCII
-/// character and every stretch it counts is ASCII, so the two agree.
+/// character and every stretch of a name it counts is ASCII, so the two agree; the reach of a tag
+/// is counted in characters here too.
 pub fn redact_body(text: &str) -> Cow<'_, str> {
     const NAME_LENGTH: usize = 64;
+    const TAG_LENGTH: usize = 512; // how far the end of a tag is looked for
     const NAMES_TRIED: usize = 64;
     let bytes = text.as_bytes();
     // `_SECRET_WORD.search(text, at)`: the first place from `at` on where one of the words stands,
@@ -918,6 +939,25 @@ pub fn redact_body(text: &str) -> Cow<'_, str> {
         while end < limit && name_start(bytes[end]) {
             end += 1;
         }
+        let mut start = at;
+        while start > at.saturating_sub(NAME_LENGTH) && name_start(bytes[start - 1]) {
+            start -= 1;
+        }
+        if start > 0 && bytes[start - 1] == b'<' {
+            // The name of an element. `text.find(">", end, end + _TAG_LENGTH)`: that many characters.
+            let close = text[end..].char_indices().take(TAG_LENGTH).find(|&(_, c)| c == '>').map(|(offset, _)| end + offset);
+            tried += 1;
+            if tried > NAMES_TRIED || !not_a_credential(&text[start..end]) {
+                // A tag that does not end within reach is cut where its name ends.
+                return Cow::Owned([&text[..close.map_or(end, |close| close + 1)], REDACTED].concat());
+            }
+            at = end;
+            continue;
+        }
+        if start > 1 && bytes[start - 2] == b'<' && bytes[start - 1] == b'/' {
+            at = end; // the end of an element: what it held came before
+            continue;
+        }
         if matches!(bytes.get(end), Some(b'"' | b'\'')) {
             end += 1;
         }
@@ -927,10 +967,6 @@ pub fn redact_body(text: &str) -> Cow<'_, str> {
         if !matches!(bytes.get(end), Some(b'=' | b':' | b'>')) {
             at += 1; // not a name that is given a value
             continue;
-        }
-        let mut start = at;
-        while start > at.saturating_sub(NAME_LENGTH) && name_start(bytes[start - 1]) {
-            start -= 1;
         }
         tried += 1;
         if tried > NAMES_TRIED || !not_a_credential(text[start..end].trim_end_matches(['"', '\'', ' '])) {
@@ -1207,12 +1243,12 @@ mod tests {
             assert!(json::dumps(&seen["args"]).contains("role=admin"), "{content_type}");
         }
         // What is not text is read as text all the same: one stray byte must not put a body out of sight.
-        // Its zero bytes count if it is text for the most part.
+        // A zero byte itself does not count under a name that is not one of text.
         for (body, read, null) in [
             (&b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR union select"[..], "\u{fffd}png \u{1a} ihdr union select", false),
             (b"\xff\xd8\xff\xe0 union select", "\u{fffd}\u{fffd}\u{fffd}\u{fffd} union select", false),
             (b"PK\x03\x04\x00 union select", "pk\u{3}\u{4} union select", false),
-            (b"a=\x00&q=1' union select", "a= &q=1' union select", true),
+            (b"a=\x00&q=1' union select", "a= &q=1' union select", false),
         ] {
             let seen = view("POST", "/submit", &[("Content-Type", "application/octet-stream")], body);
             assert_eq!((seen["body"].as_str(), json::dumps(&seen["args"]).as_str(), seen["has_null"].as_bool()), (Some(read), "[]", Some(null)));
@@ -1259,8 +1295,13 @@ mod tests {
             (b"\xffname=report.pdf%00.php", "application/octet-stream"),
             (b"name=report.pdf\x00.php&x=1", "application/x-www-form-urlencoded"),
             (b"name=a%00b", ""),
+            (b"name=report.pdf\x00.php", ""),
         ] {
             assert_eq!(seen(&typed(kind), body)["has_null"], true, "{kind}");
+        }
+        let message = b"\x0a\x12alice@example.test\x12\x1dA sentence with some words.\x18\x00\x20\x2a\x00\x00\x01hello world";
+        for kind in ["application/grpc", "application/grpc-web+proto", "application/x-protobuf", "application/msgpack", "application/cbor", "application/octet-stream"] {
+            assert_eq!(seen(&typed(kind), message)["has_null"], false, "{kind}");
         }
         // looking like text
         assert!(looks_like_text("한글 텍스트\n\ttabs and lines\r\n".as_bytes()) && looks_like_text(&"가".repeat(700).into_bytes()));
@@ -1338,7 +1379,8 @@ mod tests {
         assert!(null(MULTIPART, &[part(r#"form-data; name="file""#, b"report.pdf%00.php", ""), b"--XyZ--\r\n".to_vec()].concat()));
         assert!(null(MULTIPART, &[b"a\x00b\r\n".to_vec(), part(r#"form-data; name="q""#, b"v", "")].concat())); // before the first delimiter
         assert!(!null(MULTIPART, &[part(r#"form-data; name="q"; filename="a.png""#, b"\x89PNG\x00", ""), b"--XyZ--\r\n".to_vec()].concat()));
-        // In any other body it counts if the body is text, whatever it is called.
+        // In any other body it counts if the body is text: the byte itself under a name of text or
+        // under none, written out under any name.
         let png: Vec<u8> = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR".iter().copied().chain((0..4).flat_map(|_| 0..=255u8)).collect();
         for kind in ["image/png", "", "application/x-www-form-urlencoded", "text/plain"] {
             let sent: &[(&str, &str)] = if kind.is_empty() { &[] } else { &[("Content-Type", kind)] };
@@ -1355,6 +1397,125 @@ mod tests {
         assert!(!null(&[("Content-Type", "application/json")], b"\xff\x00"));
         assert!(!null(&[], b"\xffa=%00"));
         assert!(!null(&[("Content-Type", "application/octet-stream")], b"text\x00"));
+    }
+
+    #[test]
+    fn a_zero_byte_counts_by_what_the_body_is_and_what_it_is_called() {
+        let null = |kind: &str, body: &[u8]| {
+            let sent: Vec<(&str, &str)> = if kind.is_empty() { vec![] } else { vec![("Content-Type", kind)] };
+            view("POST", "/submit", &sent, body)["has_null"].as_bool().unwrap()
+        };
+        // A message of a binary protocol that is mostly readable strings: the byte itself counts
+        // only in text that is called text or called nothing; written out it counts under any name.
+        let message = [&b"\x00\x00\x00\x00\x7b\x0a\x11alice@example.com\x12\x65"[..], &[b'a'; 101][..], b"\x18\x2a"].concat();
+        assert!(looks_like_text(&message));
+        for kind in ["application/grpc", "application/grpc-web+proto", "application/x-protobuf", "application/msgpack", "application/cbor", "application/octet-stream", "x/y"] {
+            assert!(!null(kind, &message), "{kind}");
+            assert!(null(kind, &[&message[..], b"%00"].concat()), "{kind}");
+        }
+        for kind in ["", "text/plain", "application/json", "application/x-www-form-urlencoded", "application/xml", "application/graphql", "Text/Plain"] {
+            assert!(null(kind, &message), "{kind}");
+        }
+        // The message Python's tests use is no text at all, under any name.
+        let unreadable = b"\x0a\x12alice@example.test\x12\x1dA sentence with some words.\x18\x00\x20\x2a\x00\x00\x01hello world";
+        assert!(!looks_like_text(unreadable));
+        for kind in ["application/grpc", "application/octet-stream", "", "text/plain", "application/json"] {
+            assert!(!null(kind, unreadable) && !null(kind, &[&unreadable[..], b"%00"].concat()), "{kind}");
+        }
+        for (kind, body, expected) in [
+            ("application/octet-stream", &b"a=\x00&q=1' union select"[..], false),
+            ("application/octet-stream", b"a=%00&q=1", true),
+            ("application/octet-stream", b"\xffname=report.pdf%00.php", true),
+            ("application/octet-stream", b"a=\x00&b=%00", false), // nine characters, one of them strange: no text
+            ("application/octet-stream", b"a=%2500 and text", true),
+            ("application/octet-stream", b"a=&#0; and some text", false),
+            // As Python reads it: what stands on either side of a removed zero byte comes together.
+            ("application/octet-stream", b"a=%0\x000 and some more text", true),
+            ("application/octet-stream", b"a=%\x0000 and some more text", true),
+            ("x/y", b"{\"name\": \"a\x00b and more\"}", false),
+            ("application/json", b"{\"name\": \"a\x00b and more\"}", true),
+            ("application/json", b"{\"name\": \"a%00b\"}", true),
+            ("", b"name=report.pdf\x00.php", true),
+            ("", b"name=a%00b", true),
+            ("", b"\xffa=%00", false),
+            ("text/plain", b"some longer text\x00", true),
+            ("text/plain", b"text\x00", false),
+            ("text/plain", b"text%00", true),
+        ] {
+            assert_eq!(null(kind, body), expected, "{kind} {body:?}");
+        }
+        // The first 4,096 characters are looked at, and the zero bytes are taken out of those.
+        let long = |zeros: usize, letters: usize, end: &[u8]| [vec![0u8; zeros], vec![b'a'; letters], end.to_vec()].concat();
+        assert!(null("x/y", &long(0, 4093, b"%00")) && !null("x/y", &long(0, 4094, b"%00")));
+        assert!(null("x/y", &long(100, 3993, b"%00")) && !null("x/y", &long(100, 3994, b"%00")));
+        assert!(null("x/y", &long(3, 30, b"%00")) && !null("x/y", &long(4, 30, b"%00")));
+        assert!(null("text/plain", &long(0, 4095, b"\x00")) && !null("text/plain", &long(0, 4096, b"\x00")));
+        // What a form says counts under whatever name made the reader take it for a form.
+        let form = b"--XyZ\r\nContent-Disposition: form-data; name=\"q\"\r\n\r\na\x00b\r\n--XyZ--\r\n";
+        assert!(null("multipart/form-data; boundary=XyZ", form) && null("application/grpc; x=multipart/form-data; boundary=XyZ", form));
+        assert!(!null("application/grpc; x=multipart/form-data; boundary=XyZ", b"no delimiter here, a\x00b"));
+        assert!(!null("multipart/form-data; boundary=XyZ", b"--XyZ\r\nContent-Disposition: form-data; name=\"q\"; filename=\"a.png\"\r\n\r\na\x00b\r\n--XyZ--\r\n"));
+    }
+
+    #[test]
+    fn the_value_of_an_element_begins_where_its_tag_ends() {
+        let forged = |count: usize, tag: &dyn Fn(usize) -> String| (0..count).map(tag).collect::<String>();
+        let pairs = |n: usize| format!("<csrf{n}_token>v</csrf{n}_token>");
+        let open = |n: usize| format!("<csrf{n}_token a>");
+        for (text, kept) in [
+            // the cases of tests/test_bodies.py
+            (r#"<password type="text">hunter2</password>"#.to_string(), r#"<password type="text"><redacted>"#.to_string()),
+            ("<a>1</a></password><b>2</b>".to_string(), "<a>1</a></password><b>2</b>".to_string()),
+            (r#"<user password="x" name="y">z</user>"#.to_string(), "<user password=<redacted>".to_string()),
+            ("<csrf_token>abc</csrf_token><q>1</q>".to_string(), "<csrf_token>abc</csrf_token><q>1</q>".to_string()),
+            (format!("<password{}>hunter2", " a".repeat(300)), "<password<redacted>".to_string()),
+            // with and without attributes, at the start and at the end of the text
+            ("<password>hunter2</password>".to_string(), "<password><redacted>".to_string()),
+            ("<password".to_string(), "<password<redacted>".to_string()),
+            ("<password/>".to_string(), "<password/><redacted>".to_string()),
+            ("<password x".to_string(), "<password<redacted>".to_string()),
+            ("<token".to_string(), "<token<redacted>".to_string()),
+            ("password>x".to_string(), "password><redacted>".to_string()),
+            ("<<password>x".to_string(), "<<password><redacted>".to_string()),
+            ("a<password and b>c".to_string(), "a<password and b><redacted>".to_string()),
+            ("<user_password id='1'>x</user_password>".to_string(), "<user_password id='1'><redacted>".to_string()),
+            (r#"<password a="b>c">hunter2</password>"#.to_string(), r#"<password a="b><redacted>"#.to_string()),
+            ("<password><password>x".to_string(), "<password><redacted>".to_string()),
+            // the end of an element is passed over
+            ("</token".to_string(), "</token".to_string()),
+            ("</token>x".to_string(), "</token>x".to_string()),
+            ("x</password>=1".to_string(), "x</password>=1".to_string()),
+            ("</password=1".to_string(), "</password=1".to_string()),
+            ("/password=1".to_string(), "/password=<redacted>".to_string()),
+            ("</password><password a>x</password>".to_string(), "</password><password a><redacted>".to_string()),
+            // anti-forgery names are passed over, 64 of them at most
+            ("<_token>abc</_token><password>x".to_string(), "<_token>abc</_token><password><redacted>".to_string()),
+            ("<csrf-token a='1'>abc</csrf-token><api_key b='2'>x</api_key>".to_string(), "<csrf-token a='1'>abc</csrf-token><api_key b='2'><redacted>".to_string()),
+            (forged(64, &pairs) + "<q>late</q>", forged(64, &pairs) + "<q>late</q>"),
+            (forged(65, &pairs) + "<q>late</q>", forged(64, &pairs) + "<csrf64_token><redacted>"),
+            (forged(64, &open) + "token=1", forged(64, &open) + "token=<redacted>"),
+            (forged(63, &open) + "csrf_token=1&token=2", forged(63, &open) + "csrf_token=1&token=<redacted>"),
+            // the end of the tag is looked for 512 characters far, not 512 bytes
+            (format!("<password {}>x", "é".repeat(510)), format!("<password {}><redacted>", "é".repeat(510))),
+            (format!("<password {}>x", "é".repeat(511)), "<password<redacted>".to_string()),
+            (format!("<password {}>x", "a".repeat(510)), format!("<password {}><redacted>", "a".repeat(510))),
+            (format!("<password {}>x", "a".repeat(511)), "<password<redacted>".to_string()),
+            // a name of more than 64 characters on either side of the word
+            (format!("<password{} b>x", "a".repeat(65)), format!("<password{} b><redacted>", "a".repeat(65))),
+            (format!("<{}password b>x", "a".repeat(64)), format!("<{}password b><redacted>", "a".repeat(64))),
+            (format!("<{}password b>x", "a".repeat(65)), format!("<{}password b>x", "a".repeat(65))),
+            (format!("</{}password>x=1", "a".repeat(64)), format!("</{}password>x=1", "a".repeat(64))),
+            // what is no name character before the word
+            ("é<password>x".to_string(), "é<password><redacted>".to_string()),
+            ("<épassword>x".to_string(), "<épassword><redacted>".to_string()),
+            ("</épassword>x".to_string(), "</épassword><redacted>".to_string()),
+            ("<q>1</q><passwordé>x".to_string(), "<q>1</q><passwordé><redacted>".to_string()),
+            // As Python reads it: a prefix is no part of the name, and the value of such an element with attributes is kept.
+            ("<ns:password>hunter2</ns:password>".to_string(), "<ns:password><redacted>".to_string()),
+            ("<ns:password type='t'>hunter2</ns:password>".to_string(), "<ns:password type='t'>hunter2</ns:password><redacted>".to_string()),
+        ] {
+            assert_eq!(redact_body(&text), kept, "{text}");
+        }
     }
 
     #[test]

@@ -367,6 +367,23 @@ fn reference_bodies() {
 
 #[test]
 #[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
+fn reference_nulls() {
+    compare("nulls", 400_000, |fields| {
+        let headers: Vec<(String, String)> = fields[0].as_str().map(|kind| ("Content-Type".to_string(), kind.to_string())).into_iter().collect();
+        let body = unhex(string(&fields[1]));
+        let ours = reader::http_view("POST", "/x", &headers, &body, "203.0.113.7").view["has_null"].clone();
+        if ours != fields[2] {
+            return Err(format!("has_null: Rust {ours}"));
+        }
+        if reader::looks_like_text(&body) != fields[3].as_bool().expect("a bool") {
+            return Err(format!("looks_like_text: Rust {}", reader::looks_like_text(&body)));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
 fn reference_dispositions() {
     compare("dispositions", 300_000, |fields| {
         let head = unhex(string(&fields[0]));
