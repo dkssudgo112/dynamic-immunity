@@ -186,7 +186,9 @@ class ApprovedUpdate(unittest.TestCase):
             outbox = FakeOutbox()
             asked = update.request(engine, outbox, "app", reason="advisory OSV-TEST-1")
             self.assertTrue(asked["ok"])
-            self.assertIn(sys.executable, outbox.requests[0]["body"])
+            # JSON escapes Windows path separators. Check the entire displayed argument vector.
+            shown = next(line for line in outbox.requests[0]["body"].splitlines() if line.strip().startswith("["))
+            self.assertEqual(json.loads(shown), engine.config["updates"]["app"]["command"])
             self.assertEqual(outbox.requests[0]["untrusted"], "advisory OSV-TEST-1")
             self.assertFalse(marker.exists())
             payload = outbox.requests[0]["payload"]
