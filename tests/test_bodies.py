@@ -119,7 +119,8 @@ class WhichBodiesAreRead(unittest.TestCase):
 class MultipartForms(unittest.TestCase):
     def test_fields_are_parameters_and_a_file_is_its_name(self):
         seen = view(FORM, 'multipart/form-data; boundary="XyZ"')
-        self.assertEqual(seen["args"], ["password=<redacted>", "q=1' union select password", "upload=../../shell.php"])
+        self.assertEqual(seen["args"], ["password=hunter2", "q=1' union select password", "upload=../../shell.php"])
+        self.assertEqual(stored_view(seen)["args"], ["password=<redacted>", "q=1' union select password", "upload=../../shell.php"])
         self.assertEqual(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2")
 
     def test_what_a_file_contains_is_not_read(self):

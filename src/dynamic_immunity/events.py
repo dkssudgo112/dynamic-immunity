@@ -64,13 +64,14 @@ def fingerprint(headers: Mapping[str, str]) -> str:
     return hashlib.sha1(basis.encode("utf-8", "replace")).hexdigest()[:12]
 
 
-def _redact_query(query: str) -> str:
-    parts = []
+def _query(query: str) -> tuple[str, str]:
+    """A query string as its parameters say it, twice: as rules see it, and as it is kept, where the
+    value of a parameter whose name looks like a credential is replaced."""
+    seen, kept = [], []
     for name, value in parse_qsl(query, keep_blank_values=True):
-        if any(s in name.lower() for s in SECRET_PARAMS):
-            value = "<redacted>"
-        parts.append(f"{name}={value}")
-    return "&".join(parts)
+        seen.append(f"{name}={value}")
+        kept.append(f"{name}=<redacted>" if any(s in name.lower() for s in SECRET_PARAMS) else seen[-1])
+    return "&".join(seen), "&".join(kept)
 
 
 _INDEX = re.compile(r"\[\d*\]$")
@@ -383,7 +384,14 @@ def _says_null(text: str) -> bool:
 
 
 def request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None = None,
-                 any_json: bool = False) -> list[str]:
+                 any_json: bool = False, kept: bool = False) -> list[str]:
+    """The request's parameters as ``name=value``: as rules see them, or (``kept``) as they are kept,
+    with the value of a parameter whose name looks like a credential replaced."""
+    return _request_args(raw_query, body_text, content_type, fields, any_json)[1 if kept else 0]
+
+
+def _request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None,
+                  any_json: bool) -> tuple[list[str], list[str]]:
     """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
 
     Applications differ in where they look: many read a form body or a JSON body the same way as the
@@ -392,6 +400,10 @@ def request_args(raw_query: str, body_text: str, content_type: str, fields: list
     body (``fields``) and the top level of a JSON body are read; names lose a trailing ``[]``; names
     and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
     as JSON whatever its content type says.
+
+    Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
+    weak, and that may well be one called ``token`` or ``password``. Rules that saw ``<redacted>``
+    there saw nothing; what is written down still has it.
     """
     pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
     if fields:
@@ -406,14 +418,16 @@ def request_args(raw_query: str, body_text: str, content_type: str, fields: list
         if isinstance(data, dict):
             pairs += [(_whole(k), _whole(v) if isinstance(v, str) else v) for k, v in data.items()
                       if isinstance(v, (str, int, float, bool))]
-    out: set[str] = set()
+    seen: set[str] = set()
+    kept: set[str] = set()
     for name, value in pairs[:200]:
         key = _INDEX.sub("", norm_text(str(name), limit=128))
         if not key:
             continue
-        text = "<redacted>" if any(s in key for s in SECRET_PARAMS) else norm_text(str(value), limit=200)
-        out.add(f"{key}={text}")
-    return sorted(out)
+        said = f"{key}={norm_text(str(value), limit=200)}"
+        seen.add(said)
+        kept.add(f"{key}=<redacted>" if any(s in key for s in SECRET_PARAMS) else said)
+    return sorted(seen), (sorted(kept) if kept != seen else sorted(seen))
 
 
 def route_of(path_clean: str) -> str:
@@ -428,8 +442,11 @@ def upgrade_view(view: dict[str, Any]) -> dict[str, Any]:
         view["route"] = route_of(str(view.get("path_clean", "/")))
     if "query" in view and "args" not in view:
         view["args"] = request_args(str(view.get("query", "")), str(view.get("body", "")),
-                                    str(view.get("content_type", "")))
+                                    str(view.get("content_type", "")), kept=True)
     return view
+
+
+_ABSOLUTE = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://")
 
 
 def split_target(target: str) -> tuple[str, str]:
@@ -438,7 +455,8 @@ def split_target(target: str) -> tuple[str, str]:
     ``urlsplit`` would read ``//admin/x`` as host "admin" and path "/x"; a web server reads it as a path.
     """
     target = target.split("#", 1)[0]
-    if target.lower().startswith(("http://", "https://")):
+    # Any scheme: a server that takes ``ws://host/admin`` takes ``/admin`` for the path.
+    if _ABSOLUTE.match(target):
         authority = re.split("[/?]", target[target.index("//") + 2:], maxsplit=1)[0]
         try:
             # ``urlsplit`` normalizes a host that is not ASCII, and a long run of combining marks
@@ -496,8 +514,9 @@ def _http_event(
     lowered = {str(k).lower(): truncate(str(v), 2048) for k, v in headers.items()}
     raw_path, raw_query = split_target(target)
     path, path_clean = norm_path(raw_path)
-    query_raw = _redact_query(raw_query)
-    query = norm_text(query_raw, plus=True)
+    # Rules see the query whole. What is kept of it is another matter, as with a body.
+    query_sent, query_kept = _query(raw_query)
+    query = norm_text(query_sent, plus=True)
     # A media type is not case-sensitive. Read as written, ``Application/JSON`` named no kind of body
     # the guard looks into, and the application read the JSON all the same.
     content_type = lowered.get("content-type", "").lower()
@@ -527,7 +546,8 @@ def _http_event(
     inspected = said or body_text
     body_norm = norm_text(inspected, plus="urlencoded" in content_type) if inspected else ""
     safe_headers = {k: (_digest(v) if k in SECRET_HEADERS else v) for k, v in lowered.items()}
-    view = {
+    args, args_kept = _request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected))
+    view: dict[str, Any] = {
         "method": method.upper(),
         "path": path,
         "path_clean": path_clean,
@@ -540,7 +560,7 @@ def _http_event(
         "host": lowered.get("host", ""),
         "content_type": content_type,
         "param_names": sorted({n.lower() for n, _ in parse_qsl(raw_query, keep_blank_values=True)}),
-        "args": request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected)),
+        "args": args,
         "route": route_of(path_clean),
         "length": len(body) if body else 0,
         # A zero byte in what a request says is a way to cut a text short where one reader stops and
@@ -552,6 +572,11 @@ def _http_event(
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
     }
+    if query_kept != query_sent or args_kept != args:
+        # What ``stored_view`` puts in the place of these fields: the same without the values of
+        # parameters whose names look like credentials.
+        kept = norm_text(query_kept, plus=True)
+        view["_kept"] = {"query": kept, "target": path + ("?" + kept if kept else ""), "args": args_kept}
     principals = [f"ip:{client_ip}", f"fp:{fingerprint(lowered)}"]
     return Event("server", "http.request", principals, view, ts=ts or time.time(), dry_run=dry_run)
 
@@ -688,6 +713,7 @@ def redact_body(text: str) -> str:
 def stored_view(view: dict[str, Any]) -> dict[str, Any]:
     """The part of a view that is safe to keep on disk."""
     kept = {k: v for k, v in view.items() if not k.startswith("_")}
+    kept.update(view.get("_kept") or {})
     for key in ("body", "input", "command"):
         if isinstance(kept.get(key), str):
             kept[key] = truncate(kept[key], 4096)

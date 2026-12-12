@@ -112,7 +112,7 @@ class WhatTheArenaChanged(unittest.TestCase):
         self.assertEqual(request_args("SCOPE[]=%20ALL&fmt=raw", "", ""), want)
         self.assertEqual(request_args("", "scope=all&fmt=raw", "application/x-www-form-urlencoded"), want)
         self.assertEqual(request_args("fmt=raw", '{"scope": "all", "nested": {"a": 1}}', "application/json"), want)
-        self.assertEqual(request_args("token=abc123", "", ""), ["token=<redacted>"])
+        self.assertEqual(request_args("token=abc123", "", "", kept=True), ["token=<redacted>"])
         view = http_event("POST", "/api/export;v=1/?page=2", {"content-type": "application/json"}, b'{"scope": "all"}',
                           "203.0.113.9").view
         self.assertEqual((view["route"], view["args"]), ("/api/export", ["page=2", "scope=all"]))
