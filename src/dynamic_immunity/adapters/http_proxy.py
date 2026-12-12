@@ -339,7 +339,8 @@ class GuardHandler(BaseHTTPRequestHandler):
             return 0
         length = lengths.pop() if lengths and not response.chunked else None
         try:
-            self.send_response(response.status, response.reason)
+            # The answer is the application's: its own Server and Date, not a second pair from here.
+            self.send_response_only(response.status, response.reason)
             for name, value in response.getheaders():
                 if name.lower() not in HOP_BY_HOP and name.lower() != "content-length":
                     self.send_header(name, value)

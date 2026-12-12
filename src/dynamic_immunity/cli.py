@@ -191,7 +191,26 @@ def cmd_proxy(args: argparse.Namespace) -> int:
         print("Decoys switched off because your server serves these paths: " + ", ".join(served))
     _start_background(engine, args)
     listen = _host_port(args.listen, "0.0.0.0")
-    print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')})")
+    # The edge's proxy speaks plain HTTP on both sides. With a certificate to serve, or a server
+    # that is reached over TLS, this process is the proxy.
+    plain = not (args.cert or args.key) and args.upstream.lower().startswith("http://")
+    if args.engine == "edge" and not plain:
+        print("immunity: the edge's proxy does not speak TLS: drop --cert and --key and name an http:// upstream, "
+              "or leave --engine out", file=sys.stderr)
+        return 2
+    if args.engine != "python" and plain:
+        from . import edge
+        if args.engine == "edge" or edge.binary(engine) is not None:
+            print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')}), "
+                  f"with the edge as the proxy ({edge.binary(engine)}). --engine python has this process do it.", flush=True)
+            try:
+                return edge.judge(engine, listen, upstream=args.upstream, alone=bool(args.no_defender))
+            except FileNotFoundError as exc:
+                print(f"immunity: {exc}", file=sys.stderr)
+                return 2
+            except KeyboardInterrupt:
+                return 0
+    print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')})", flush=True)
     try:
         http_proxy.serve(engine, listen, args.upstream, certfile=args.cert or "", keyfile=args.key or "")
     except KeyboardInterrupt:
@@ -634,6 +653,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--listen", default="0.0.0.0:8080")
     p.add_argument("--cert")
     p.add_argument("--key")
+    p.add_argument("--engine", choices=["auto", "edge", "python"], default="auto",
+                   help="who is the proxy: immunity-edge, the same in Rust on every core, with this process beside it for "
+                        "the rules (edge), or this process (python). auto, the default: the edge if it is installed or "
+                        "built and neither side speaks TLS, else this process (docs/edge.md)")
     p.add_argument("--no-defender", action="store_true")
     p.add_argument("--dashboard", type=int, metavar="PORT")
 

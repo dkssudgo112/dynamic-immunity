@@ -260,13 +260,14 @@ def binary(engine: Engine) -> Path | None:
     return None
 
 
-def _take_counters(engine: Engine, listen: tuple[str, int]) -> None:
+def _take_counters(engine: Engine, listen: tuple[str, int], target: str = "/immunity/edge") -> None:
     """Make this process's counters those of the edge, so that the dashboard beside it shows what the
-    edge did. The edge reports them on its own port."""
+    edge did. The edge reports them on its own port: the endpoint under a path, the proxy, whose
+    paths all belong to the application, under a target that is no path, and only to this machine."""
     import http.client
     try:
         connection = http.client.HTTPConnection("127.0.0.1" if listen[0] in ("0.0.0.0", "") else listen[0], listen[1], timeout=2)
-        connection.request("GET", "/immunity/edge")
+        connection.request("GET", target)
         counted = json.loads(connection.getresponse().read())
         connection.close()
     except (OSError, ValueError, http.client.HTTPException):
@@ -276,10 +277,11 @@ def _take_counters(engine: Engine, listen: tuple[str, int]) -> None:
             engine.counters[name] = counted[name]
 
 
-def judge(engine: Engine, listen: tuple[str, int], *, alone: bool = True, shadow: int = 1000) -> int:
+def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone: bool = True, shadow: int = 1000) -> int:
     """Have the edge judge for this installation, and stay beside it until it ends.
 
-    Writes the policy, starts ``immunity-edge check`` on ``listen``, and does what the edge leaves to
+    Writes the policy, starts ``immunity-edge check`` on ``listen`` (or, with ``upstream``,
+    ``immunity-edge proxy`` in front of that server), and does what the edge leaves to
     the Python side: rewriting the policy when the edge narrowed a rule, and reading the requests it
     wrote down for comparison. With ``alone=False`` the defender's worker runs in this process and
     does both on every pass. Returns the edge's exit code; the edge is stopped when this function
@@ -291,7 +293,8 @@ def judge(engine: Engine, listen: tuple[str, int], *, alone: bool = True, shadow
                                 'in IMMUNITY_EDGE or in config.json ("edge": {"binary": ...})')
     directory = engine.home / DIR_NAME
     write(snapshot(engine), directory / POLICY_NAME)
-    child = subprocess.Popen([str(program), "check", "--home", str(engine.home), "--listen", f"{listen[0]}:{listen[1]}",
+    command = ["proxy", "--upstream", upstream] if upstream else ["check"]
+    child = subprocess.Popen([str(program), *command, "--home", str(engine.home), "--listen", f"{listen[0]}:{listen[1]}",
                               "--shadow", str(shadow)])
     complained = 0.0
 
@@ -309,7 +312,7 @@ def judge(engine: Engine, listen: tuple[str, int], *, alone: bool = True, shadow
                 return child.wait(timeout=1.0)
             except subprocess.TimeoutExpired:
                 pass
-            _take_counters(engine, listen)
+            _take_counters(engine, listen, "immunity:edge" if upstream else "/immunity/edge")
             if alone:
                 try:
                     engine.sync_policy()
