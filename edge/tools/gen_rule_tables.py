@@ -138,7 +138,11 @@ def main():
     lines.append("];")
     content = "\n".join(lines) + "\n"
     if "--check" in sys.argv:
-        if OUT.read_text(encoding="utf-8") != content:
+        # The file names the interpreter it was generated with, patch release included. Another
+        # patch release of the same Python gives the same tables under another name.
+        def tables(text):
+            return [line for line in text.split("\n") if not line.startswith("pub const PYTHON_VERSION")]
+        if tables(OUT.read_text(encoding="utf-8")) != tables(content):
             sys.exit(f"{OUT} is not what this interpreter gives: run edge/tools/gen_rule_tables.py and build again")
         return
     OUT.write_text(content, encoding="utf-8")

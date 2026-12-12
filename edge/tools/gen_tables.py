@@ -124,12 +124,17 @@ def collect():
     # The pairs that compose: a character with a canonical decomposition into two that NFC puts back.
     compose = []
     for code in scalars():
+        if is_syllable(code):
+            # Hangul is composed by arithmetic, not from this table. Whether ``decomposition`` says
+            # anything for a syllable depends on the patch release of the interpreter (3.14.2 says
+            # nothing, later ones give the pair), and the table must not depend on that.
+            continue
         fields = unicodedata.decomposition(chr(code)).split()
         if len(fields) != 2 or fields[0].startswith("<"):
             continue
         first, second = (int(field, 16) for field in fields)
         if unicodedata.normalize("NFC", chr(first) + chr(second)) == chr(code):
-            assert not is_syllable(code) and combining[first] == 0, hex(code)
+            assert combining[first] == 0, hex(code)
             compose.append((first, second, code))
     compose.sort()
     # What can join the character before it: the second of such a pair, and in Hangul a vowel or a final consonant.
