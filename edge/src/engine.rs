@@ -1481,7 +1481,9 @@ impl Engine {
                 if entry.until <= now {
                     return None;
                 }
-                if !whenever && (now - entry.read_at >= config.blocked_recheck || now - entry.minute >= 60.0 || entry.judged < config.blocked_recorded) {
+                if !whenever
+                    && (config.blocked_recheck <= 0.0 || now - entry.read_at >= config.blocked_recheck || now - entry.minute >= 60.0 || entry.judged < config.blocked_recorded)
+                {
                     return None;
                 }
                 found = Some((key, entry.incident.clone()));
@@ -1754,7 +1756,15 @@ impl Engine {
             }
         }
         let benign = waiting.benign && good;
-        let mut state = if waiting.observed.is_empty() { None } else { Some(reader.principal(&waiting.principal)?) };
+        // As it is now: danger decays, and a record read as it was written would put a client
+        // under watch that no longer is.
+        let mut state = if waiting.observed.is_empty() {
+            None
+        } else {
+            let mut state = reader.principal(&waiting.principal)?;
+            self.decay(config, &mut state, now);
+            Some(state)
+        };
         let mut questioned = false;
         if let Some(state) = &state {
             // An observing rule matched a request nothing else objected to. That only speaks against
@@ -2315,6 +2325,11 @@ impl<'e> Work<'e> {
         self.begin()?;
         let (engine, config, now) = (self.engine, &self.published.config, self.now);
         let db = self.db()?;
+        // Another process may have started a fever since this one last looked.
+        let stored = Engine::stored_fever(db)?;
+        if stored > float_of(&engine.fever_until) {
+            engine.fever_until.store(stored.to_bits(), Ordering::Release);
+        }
         let mut recent: Vec<Json> = match db.get("escalations")? {
             None => Vec::new(),
             Some(Json::List(times)) => times,
@@ -2358,7 +2373,9 @@ impl<'e> Work<'e> {
         let drawn = if window > 0.0 { self.draw_sample()? } else { Some((1, false)) };
         let Some((seen, chosen)) = drawn else { return Ok(()) };
         if state.is_none() {
-            *state = Some(self.reader.principal(&waiting.principal)?);
+            let mut read = self.reader.principal(&waiting.principal)?;
+            engine.decay(config, &mut read, now);
+            *state = Some(read);
         }
         let Some(state) = state.as_ref() else { return Ok(()) };
         // A sample remembers who sent it. One from a client in good standing is strong evidence;

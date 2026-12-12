@@ -134,6 +134,8 @@ class Behavior:
     def once(self, key: str, now: float, window: float) -> bool:
         """True the first time a key is seen within a window."""
         with self._lock:
+            if len(self._flagged) > 50000:
+                self._flagged.clear()
             last = self._flagged.get(key, 0.0)
             if now - last < window:
                 return False
@@ -431,6 +433,9 @@ class Engine:
 
     def _note_escalation(self, now: float) -> None:
         fever = self.config["fever"]
+        # Another process may have started a fever since this one last looked; starting it again
+        # would make it last longer and announce it twice.
+        self._fever_until = max(self._fever_until, float(self.store.get("fever_until", 0.0)))
         recent = [t for t in self.store.get("escalations", []) if t > now - fever["window_seconds"]]
         recent.append(now)
         self.store.put("escalations", recent[-200:])
@@ -512,7 +517,8 @@ class Engine:
                 continue
             if entry[0] <= now:
                 return None
-            if not whenever and (now - entry[1] >= recheck or now - entry[3] >= 60.0 or entry[4] < budget):
+            if not whenever and (recheck <= 0 or now - entry[1] >= recheck or now - entry[3] >= 60.0
+                                 or entry[4] < budget):
                 return None
             with self._memo:
                 if len(self._uncounted) > 50000:
@@ -938,7 +944,9 @@ class Engine:
                 self.behavior.miss(pending["principal"], now, probe["seconds"])
         benign = pending["benign"] and good
         learning = self.config["learning"]
-        state = self.store.principal(pending["principal"]) if pending["observed"] else None
+        # As it is now: danger decays, and a record read as it was written would put a client under
+        # watch that no longer is.
+        state = self._load(pending["principal"], now) if pending["observed"] else None
         questioned = False
         if pending["observed"]:
             # An observing rule matched a request nothing else objected to. That only speaks against the rule
@@ -947,11 +955,12 @@ class Engine:
             # normal traffic: the rule is checked against that sample once more before it starts to refuse.
             clean = benign and self.standing(state, now, pending["surface"]) == "clean"
             questioned = not clean
-            for rule_id in pending["observed"]:
-                if clean:
-                    self.dispute(rule_id, pending["principal"])
-                else:
-                    self.store.bump_antibody(rule_id, hostile=None)
+            with self._lock:        # a dispute reads a rule's record and writes it back
+                for rule_id in pending["observed"]:
+                    if clean:
+                        self.dispute(rule_id, pending["principal"])
+                    else:
+                        self.store.bump_antibody(rule_id, hostile=None)
         # A sample of normal traffic remembers who sent it. One from a client in good standing is strong
         # evidence; one from an unknown address may be the first request of an attack that nothing
         # recognises yet, so it counts for less, and it is removed if that client is later suspected.
@@ -968,7 +977,7 @@ class Engine:
         if drawn is None:
             return
         if state is None:
-            state = self.store.principal(pending["principal"])
+            state = self._load(pending["principal"], now)
         seen, full = self.store.add_corpus(
             pending["surface"], pending["payload"] or self._payload(pending["parts"]), learning["corpus_size"],
             principal=pending["principal"], event=event_id,
