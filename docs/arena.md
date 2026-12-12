@@ -79,6 +79,8 @@ A rule observes for a day before it refuses anyone. An attacker that re-plans wi
 
 ## Reading the output
 
+In scripted runs the archive is measured before the current generation is added, and each result batch advances the search once. Model runs track technique names separately. Their `archive_open` and `open_at_end` fields are null, displayed as “not measured”. The final exam still measures the fixed scripted suite.
+
 ```
 gen  tried  got through  old ones still open  rules  legitimate  newcomers  new spellings
   1     12           12                  0/0      2  5/5         5/5        browser-headers, dot-segment …

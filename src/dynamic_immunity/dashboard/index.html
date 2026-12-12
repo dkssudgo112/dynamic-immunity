@@ -93,6 +93,7 @@
     <h2>Clients and sessions</h2>
     <div class="stages" id="stages"></div>
     <p class="muted" id="counts" style="margin:12px 0 0"></p>
+    <p class="muted" id="progress"></p>
   </section>
   <section class="card span-4">
     <h2>Waiting for a person</h2>
@@ -159,6 +160,10 @@ function renderOverview(o) {
   const ab = o.engine.antibodies;
   $("counts").textContent = o.engine.rules + " rules loaded · " + (ab.active || 0) + " learned and active · " + (ab.observing || 0) + " observing · " + o.engine.flagged_events + " hostile events recorded";
   const alerts = $("alerts"); clear(alerts);
+  const study = o.evolution;
+  $("progress").textContent = study ? "Defense experiment " + study.generation + " · " + study.trials +
+    " trials · " + study.proposed.length + " proposed · " + study.conflicts.length + " possible conflicts · " +
+    (study.ambiguous || []).length + " inconclusive" : "";
   for (const a of o.alerts) {
     const line = el("div"); line.append(el("span", "muted mono", ago(a.ts, o.now) + " "), document.createTextNode(describeAlert(a))); alerts.append(line);
   }
@@ -166,6 +171,10 @@ function renderOverview(o) {
   return o.now;
 }
 function describeAlert(a) {
+  if (a.kind === "security.advisory") return a.package + " " + a.version + " · " + a.ids.length + " advisories · " + (a.approval || "review required");
+  if (a.kind === "update.result") return a.name + " · " + a.state + " · " + a.approval;
+  if (a.kind === "evolution") return "Experiment " + a.generation + " · " + a.proposed.length + " observing · " + a.conflicts.length + " conflicts";
+  if (a.kind === "feed.failure") return a.errors.join(" · ");
   if (a.kind === "stage") return a.principal + " moved to " + a.stage;
   if (a.kind === "escalate") return a.principal + " set to " + a.stage + " by " + a.by;
   if (a.kind === "antibody") return "antibody " + a.id + " is " + a.state;
@@ -226,6 +235,13 @@ function renderApprovals(a) {
   if (!a.pending.length) { box.append(el("div", "empty", "Nothing is waiting. The defender asks here when it wants to loosen something or run an update.")); return; }
   for (const p of a.pending) {
     const item = el("div", "verdict"); item.append(el("div", "", p.title), el("p", "muted mono", p.id + " · " + p.kind));
+    if (p.kind === "update") {
+      const source = p.payload && p.payload.advisory;
+      if (source) item.append(el("p", "mono", source.package + " " + source.version + " · " + source.ids.join(", ")));
+      const plan = el("p", "mono", p.body);
+      plan.style.whiteSpace = "pre-wrap"; plan.style.overflowWrap = "anywhere";
+      item.append(plan);
+    }
     const row = el("p"); const yes = el("button", "ok", "Approve"); const no = el("button", "no", "Deny");
     yes.onclick = () => decide(p.id, "approved"); no.onclick = () => decide(p.id, "denied"); row.append(yes, document.createTextNode(" "), no);
     item.append(row); box.append(item);

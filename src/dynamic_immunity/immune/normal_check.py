@@ -10,7 +10,7 @@ from typing import Any
 
 from ..defender.providers import Provider, ProviderError
 from ..normalize import norm_text
-from ..rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, lint
+from ..rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, fields_of, lint
 from ..store import Store
 from .verify import example_view
 
@@ -105,7 +105,11 @@ def model_plan(provider: Provider) -> list[dict[str, str]]:
     return additional
 
 
-def _with_profile(view: dict[str, Any], profile: dict[str, str]) -> dict[str, Any]:
+def profile_sensitive(rule: Rule) -> bool:
+    return bool(fields_of(rule.match) & {"ua", "headers"})
+
+
+def with_profile(view: dict[str, Any], profile: dict[str, str]) -> dict[str, Any]:
     headers = view["headers"].copy()
     for dimension, (header, choices) in HEADERS.items():
         value = choices[profile[dimension]]
@@ -149,7 +153,7 @@ def check(home: Path, *, provider: Provider | None = None) -> dict[str, Any]:
 
     matches = []
     for sample_id, view in samples:
-        variants = [_with_profile(view, profile) for profile in profiles]
+        variants = [with_profile(view, profile) for profile in profiles]
         for rule in rules:
             baseline = rule.matches(view)
             hits = [index for index, variant in enumerate(variants, start=1) if rule.matches(variant)]

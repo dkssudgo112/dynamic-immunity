@@ -43,6 +43,7 @@ class Api:
                              "runs_today": defender["runs_today"], "inbox": defender["inbox"]},
                 "isi": isi.compute(self.engine, models_connected=len(connected)),
                 "alerts": notify.recent(self.engine.home, 12)[::-1],
+                "evolution": defender["evolution"], "last_update": defender["last_update"],
                 "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
 
     def incidents(self) -> list[dict[str, Any]]:

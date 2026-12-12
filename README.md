@@ -270,6 +270,10 @@ The asymmetry is the point. The defender reads text that attackers wrote, and "u
 
 More: [docs/defender.md](docs/defender.md).
 
+### Defensive experiments between incidents
+
+`immunity evolve --preview` compares bounded rule candidates against historical evidence and operator-defined examples. The defender runs a round every six hours by default. Ambiguous results are held back. Accepted proposals observe before enforcement. Run `immunity evolve --last` to inspect the latest trials. See the [architecture comparison](docs/evolution-research.ko.md) and [experiments and configuration](docs/defense-experiments.ko.md) in Korean.
+
 ### Advisories, updates and patches
 
 <p align="center">
@@ -277,7 +281,7 @@ More: [docs/defender.md](docs/defender.md).
 </p>
 <p align="center"><sub>Output of <code>immunity demo cve</code> (scripted stand-in for the model).</sub></p>
 
-- `immunity feed ./my-app` checks your pinned dependencies against [OSV.dev](https://osv.dev). Only package names and versions leave the machine.
+- `immunity feed ./my-app` sends pinned package names and versions to [OSV.dev](https://osv.dev). Set `feeds.nginx` to compare a local upstream nginx version with its [published advisories](https://nginx.org/en/security_advisories.html). An exact update binding can request approval and verify the result even without a model. See [deployment](docs/deployment.md#watching-advisories).
 - For each new advisory the defender reads the text and drafts a **temporary rule** that guards the weak spot until you upgrade.
 - The **upgrade** is a command you registered in the configuration. The defender can ask for it; it runs only after a person approves, and only if the command is still the one that was approved.
 - For weak spots in your own code, a coding-agent CLI drafts a **patch** on a separate branch in a separate working copy, your tests run there, and the merge waits for approval. A failed deploy is reverted.

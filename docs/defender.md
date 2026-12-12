@@ -51,6 +51,8 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | An incident opens, or grows by ten events | investigate | verdict, summary, actions |
 | Patrol timer (15 min) | deterministic check first; a model is called only if something changed | names up to three clients for investigation |
 | A new advisory | read it against your system profile | temporary rules, upgrade note |
+| Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
+| Advisory check (1 h, 5 min with nginx) | compare configured inventory, independently of the model | notify and request approval for a matching registered plan |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
 | Cycle timer (1 min), two providers connected | review each rule before promotion | promote or hold |
 | A person answers an approval request | carry it out | release, registered update, patch merge |

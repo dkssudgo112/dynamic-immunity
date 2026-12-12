@@ -39,7 +39,8 @@ Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
 
 
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
-            preventive: bool = False, must_allow: list[Any] | None = None) -> dict[str, Any]:
+            preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
+            contract: str = "") -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
@@ -48,6 +49,12 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     together with the ones already on record.
     """
     data = dict(rule)
+    data.pop("_author", None)
+    data.pop("_contract", None)
+    if author:
+        data["_author"] = author
+    if contract:
+        data["_contract"] = contract
     data.setdefault("id", "ab-" + uuid.uuid4().hex[:10])
     data.setdefault("title", "Learned rule")
     data["origin"] = origin
@@ -81,6 +88,10 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     by_provenance_only = surface == "agent" and bool(evidence) and not preventive
     if hits and not by_provenance_only:
         return _refused(data, "it would refuse requests that must keep working: " + "; ".join(hits[:3]))
+    from .evolution import conflict
+    problem = conflict(engine, Rule.from_dict(data))
+    if problem:
+        return _refused(data, problem)
     # An event that is cited as evidence of an attack is not a sample of normal traffic, whatever the
     # engine thought of it when it happened.
     engine.store.drop_corpus(events=evidence)
@@ -168,7 +179,14 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
     wait = engine.config["learning"]["observe_seconds"]
     changed: dict[str, list[str]] = {"promoted": [], "rejected": [], "expired": [], "held": []}
     learning = engine.config["learning"]
+    from .evolution import conflict, digest
+    current = {digest(item) for item in learning.get("contracts", [])}
     for record in engine.store.antibodies(states=("observing", "active")):
+        contract = record["rule"].get("_contract")
+        if contract and contract not in current:
+            _set(engine, record, "retired", "operator contract changed or was removed")
+            changed["expired"].append(record["id"])
+            continue
         doubters = len(record["rule"].get("disputed_by", []))
         proven = bool(record["evidence"])           # written from a recorded attack, not ahead of one
         if record["state"] == "observing" and doubters and (
@@ -180,6 +198,11 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
             _set(engine, record, "retired", "expired without further matches")
             changed["expired"].append(record["id"])
         elif record["state"] == "observing" and now - record["observe_started"] >= wait:
+            problem = conflict(engine, Rule.from_dict(record["rule"]))
+            if problem:
+                _set(engine, record, "rejected", problem)
+                changed["rejected"].append(record["id"])
+                continue
             if reviewer is not None:
                 agreed, why = reviewer(record)
                 if not agreed:

@@ -1,0 +1,227 @@
+{
+  "seeds": 20,
+  "widths": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "fields": [
+    "edition",
+    "format",
+    "group",
+    "mode",
+    "region",
+    "scope"
+  ],
+  "experiments": {
+    "single": {
+      "accepted": [
+        20,
+        0,
+        0,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 560,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 480,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 20
+    },
+    "ordered": {
+      "accepted": [
+        20,
+        20,
+        5,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 200,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 1920,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 45
+    },
+    "diverse": {
+      "accepted": [
+        20,
+        15,
+        5,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 320,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 1920,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 40
+    },
+    "transferred": {
+      "accepted": [
+        20,
+        20,
+        20,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 80,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 1920,
+      "prior_trials": 3780,
+      "exam_cases": 5120,
+      "holdout_rejections": 60
+    },
+    "full": {
+      "accepted": [
+        20,
+        20,
+        20,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 80,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 3760,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 60
+    },
+    "contrast": {
+      "accepted": [
+        20,
+        20,
+        20,
+        0
+      ],
+      "false_positives": 0,
+      "missed": 80,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 1920,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 60
+    },
+    "contrast4": {
+      "accepted": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "false_positives": 0,
+      "missed": 0,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 1920,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 80
+    },
+    "contrast4_single_trial": {
+      "accepted": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "false_positives": 0,
+      "missed": 0,
+      "denies": 1200,
+      "normal": 3920,
+      "trials": 80,
+      "prior_trials": 0,
+      "exam_cases": 5120,
+      "holdout_rejections": 80
+    }
+  },
+  "confounder": {
+    "pick_first": {
+      "abstained": 0,
+      "false_positives": 960,
+      "missed": 320,
+      "normal": 1920,
+      "denies": 640
+    },
+    "abstain": {
+      "abstained": 20,
+      "false_positives": 0,
+      "missed": 640,
+      "normal": 1920,
+      "denies": 640
+    },
+    "matched_unpruned": {
+      "abstained": 0,
+      "false_positives": 0,
+      "missed": 320,
+      "normal": 1920,
+      "denies": 640
+    },
+    "matched_normal": {
+      "abstained": 0,
+      "false_positives": 0,
+      "missed": 0,
+      "normal": 1920,
+      "denies": 640
+    }
+  },
+  "normal_profile_planning": {
+    "model": "gpt-4.1-mini",
+    "runs": 3,
+    "profile_ids": [
+      [
+        45,
+        24,
+        57,
+        30,
+        55,
+        43,
+        4,
+        31,
+        38,
+        65,
+        8,
+        41
+      ],
+      [
+        24,
+        39,
+        66,
+        33,
+        1,
+        43,
+        58,
+        31,
+        52,
+        38,
+        65,
+        14
+      ],
+      [
+        21,
+        48,
+        60,
+        37,
+        22,
+        67,
+        2,
+        47,
+        62,
+        41,
+        51,
+        34
+      ]
+    ],
+    "unique": 30,
+    "round_robin_unique_same_budget": 36
+  }
+}

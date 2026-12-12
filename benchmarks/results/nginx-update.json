@@ -1,0 +1,14 @@
+{
+  "source": "https://nginx.org/en/security_advisories.html",
+  "page_sha256": "b5fcc9232054fe276b6d2744f5cf1b178836658f473a47f5bb193084cea252e2",
+  "before": "1.30.8",
+  "matched_fixable": 6,
+  "after": "1.30.9",
+  "remaining_fixable": 0,
+  "separate_manual_review": [
+    "CVE-2009-4487"
+  ],
+  "approval": "simulated local decision",
+  "verified": true,
+  "system_install": false
+}

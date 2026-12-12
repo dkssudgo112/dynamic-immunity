@@ -11,6 +11,7 @@ turning in a reduced form.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -37,7 +38,8 @@ DEFAULTS = {
     "regrowth_events": 10,      # look again after this many new events
     "daily_runs": 400,          # hard ceiling on model-backed runs per day
     # "arena": once a day the guard spars with a simulated attacker on a private copy of its rules.
-    "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600, "arena": 86400},
+    "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
+               "arena": 86400, "evolve": 21600},
 }
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity", "vendor",
              ".next", "target", ".tox", ".mypy_cache"}
@@ -82,7 +84,10 @@ class Defender:
         self.outbox = outbox
         self.inbox = Inbox(engine.store, engine.clock)
         self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
-        self.settings["timers"] = {**DEFAULTS["timers"], **(self.settings.get("timers") or {})}
+        timers = dict(DEFAULTS["timers"])
+        if (engine.config.get("feeds") or {}).get("nginx"):
+            timers["feed"] = 300
+        self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
 
@@ -94,6 +99,8 @@ class Defender:
                 # running right after start.
                 first = float(every) if name == "arena" else min(float(every), 30.0)
                 self.inbox.schedule(name, name, float(every), first_in=first)
+            else:
+                self.engine.store._run("DELETE FROM timers WHERE name = ? AND every > 0", (name,))
         self.inbox.recover()
 
     def _verify_edge(self) -> None:
@@ -114,9 +121,7 @@ class Defender:
         self.engine.sync_policy()
         self._verify_edge()
         self._forward_alerts()
-        if self.outbox is not None:
-            for resolved in self.outbox.pump():
-                self.inbox.put("approval", resolved, source=f"approval:{resolved['id']}")
+        self.pump()
         for _ in range(max_items):
             row = self.inbox.claim()
             if row is None:
@@ -129,6 +134,35 @@ class Defender:
                 self.inbox.fail(row["id"], f"{type(exc).__name__}: {exc}", row["attempts"])
                 summary["handled"].append({"kind": row["kind"], "error": f"{type(exc).__name__}: {exc}"})
         return summary
+
+    def pump(self) -> None:
+        if self.outbox is None:
+            return
+        if getattr(self.outbox, "store", None) is self.engine.store:
+            self.outbox.pump(inbox=self.inbox)
+        else:
+            for resolved in self.outbox.pump():
+                self.inbox.put("approval", resolved, source=f"approval:{resolved['id']}")
+
+    def check_feeds(self, packages: list[dict[str, str]] | None = None, *, rules: bool = True,
+                    immediate: bool = False) -> dict[str, Any]:
+        from ..feeds import monitor
+        pending = []
+
+        def enqueue(advisory: dict[str, Any]) -> None:
+            if immediate:
+                pending.append(advisory)
+                return
+            key = [advisory[k] for k in ("id", "ecosystem", "package", "version")]
+            self.inbox.put("advisory", advisory, source="advisory:" + hashlib.sha256(json.dumps(key).encode()).hexdigest())
+
+        result = monitor.scan(self.engine, self.outbox, packages=packages, enqueue=enqueue if rules else None,
+                              flush=self.pump)
+        # Deliver urgent notices before any model-backed investigation.
+        self.pump()
+        if immediate and pending:
+            result["investigations"] = [self.vaccinate(advisory) for advisory in pending]
+        return result
 
     def serve(self, interval: float = 5.0, stop: threading.Event | None = None) -> None:
         self.setup()
@@ -198,7 +232,7 @@ class Defender:
         if kind == "incident":
             return self.investigate(payload["incident"])
         if kind == "cycle":
-            reviewer = self.review_promotion if len(self.roster.usable("review")) >= 2 else None
+            reviewer = self.review_promotion if len(self.roster.providers) >= 2 else None
             changed = lifecycle.cycle(self.engine, reviewer=reviewer)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
@@ -216,12 +250,11 @@ class Defender:
             return drill.run(self.engine)
         if kind == "arena":
             return self.spar()
+        if kind == "evolve":
+            from ..immune import evolution
+            return evolution.run(self.engine, outbox=self.outbox)
         if kind == "feed":
-            from ..feeds import osv
-            fresh = osv.sync(self.engine)
-            for advisory in fresh:
-                self.inbox.put("advisory", advisory, source=f"advisory:{advisory['id']}:{advisory['package']}")
-            return {"new_advisories": len(fresh)}
+            return self.check_feeds()
         if kind == "sensors":
             from ..sensors.configured import run_configured
             return run_configured(self.engine)
@@ -288,6 +321,7 @@ class Defender:
                 ended = f"no model reply ({exc})"
                 break
             self._author = reply.provider
+            toolbox.author = reply.provider
             if reply.provider not in providers:
                 providers.append(reply.provider)
             try:
@@ -373,7 +407,7 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError:
             return False, f"{reply.provider} gave an unreadable answer"
-        return bool(answer.get("agree")), f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
+        return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
 
     def review_promotion(self, record: dict[str, Any]) -> tuple[bool, str]:
         """Second model's view before an observing antibody starts blocking."""
@@ -388,9 +422,9 @@ class Defender:
             f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
             f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
         )
-        self._author = record.get("author", "")
+        self._author = record["rule"].get("_author", "")
         agreed, why = self._cross_check(description)
-        return (True, why) if agreed is None else (agreed, why)
+        return (False, "review unavailable") if agreed is None else (agreed, why)
 
     # ── patrol ────────────────────────────────────────────
     def patrol(self) -> dict[str, Any]:
@@ -464,7 +498,7 @@ class Defender:
                 if not isinstance(rule, dict):
                     continue
                 rule["title"] = f"[{advisory.get('id')}] {str(rule.get('title', 'temporary rule'))[:100]}"
-                outcome = lifecycle.propose(self.engine, rule, origin="cve", evidence=[], preventive=True,
+                outcome = lifecycle.propose(self.engine, rule, origin="cve", evidence=[], preventive=True, author=reply.provider,
                                             note=f"temporary rule for {advisory.get('id')} until {advisory.get('package')} "
                                                  f"is upgraded")
                 if outcome["accepted"]:
@@ -529,7 +563,7 @@ class Defender:
             if not isinstance(rule, dict):
                 continue
             rule["title"] = f"[survey] {str(weakness.get('title', 'weak spot'))[:100]}"
-            outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True,
+            outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True, author=by,
                                         note=f"guards {weakness.get('file', '?')}: {str(weakness.get('why', ''))[:200]}")
             rules.append({"title": rule["title"], "accepted": outcome["accepted"], "reason": outcome["reason"]})
         self.engine.bump_rules()
@@ -553,7 +587,9 @@ class Defender:
                     "by": resolved.get("by")}
         if action == "update":
             from ..ops import update
-            return {"approval": resolved["id"], **update.run_registered(self.engine, payload)}
+            outcome = update.execute_once(self.engine, self.outbox, resolved)
+            self.pump()
+            return {"approval": resolved["id"], **outcome}
         if action == "patch":
             from ..ops import patch
             return {"approval": resolved["id"], **patch.apply(self.engine, payload)}
@@ -561,5 +597,8 @@ class Defender:
 
     def status(self) -> dict[str, Any]:
         return {"enabled": bool(self.settings.get("enabled", True)), "models": self.roster.describe(),
+                "last_feed": self.engine.store.get("feed_last"), "last_update": self.engine.store.get("update_last"),
+                "security_notices": self.engine.store.get("security_last", []),
+                "evolution": self.engine.store.get("evolution_last"),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

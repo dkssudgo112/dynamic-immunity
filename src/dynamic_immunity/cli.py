@@ -90,6 +90,15 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"mode: {status['mode']}   fever: {'yes' if status['fever'] else 'no'}   rules loaded: {status['rules']}")
     counts = status["principals"]
     print("clients: " + "  ".join(f"{ui.stage(s)} {counts[s]}" for s in ("normal", "watch", "quarantine", "blocked")))
+    if defender.get("evolution"):
+        study = defender["evolution"]
+        print(f"Defense experiment {study['generation']} · {study['trials']} trials · "
+              f"{len(study['proposed'])} proposed · {len(study['conflicts'])} possible conflicts")
+    if defender.get("last_feed") and defender["last_feed"]["errors"]:
+        print("Incomplete feed check · " + ", ".join(defender["last_feed"]["errors"]))
+    if defender.get("last_update"):
+        update = defender["last_update"]
+        print(f"Last update · {update['name']} · {update['state']} · {update['approval']}")
     ab = status["antibodies"]
     print("antibodies: " + ("  ".join(f"{k} {v}" for k, v in sorted(ab.items())) or "none yet"))
     connected = [m for m in defender["models"] if m["state"] == "connected"]
@@ -403,8 +412,24 @@ def cmd_learn(args: argparse.Namespace) -> int:
 
 
 def cmd_cycle(args: argparse.Namespace) -> int:
-    from .immune import lifecycle
-    _print(lifecycle.cycle(_engine(args)))
+    _print(_defender(_engine(args))._handle("cycle", {}))
+    return 0
+
+
+def cmd_evolve(args: argparse.Namespace) -> int:
+    from .immune import evolution
+
+    engine = _engine(args)
+    if args.last:
+        latest = engine.store.get("evolution_last", {})
+        _print(engine.store.get(f"evolution_run_{latest.get('generation', 0) % 16}", {}))
+        return 0
+    try:
+        result = evolution.run(engine, outbox=_outbox(engine), preview=args.preview)
+    except ValueError as exc:
+        _print({"error": str(exc)})
+        return 2
+    _print(result)
     return 0
 
 
@@ -499,16 +524,10 @@ def cmd_feed(args: argparse.Namespace) -> int:
     from .feeds import osv
     engine = _engine(args)
     packages = osv.inventory(Path(args.path)) if args.path else None
-    fresh = osv.sync(engine, packages=packages)
-    for advisory in fresh:
-        print(f"{advisory['id']}  {advisory['package']} {advisory['version']}  fixed in "
-              f"{advisory.get('fixed') or '?'}  {ui.clip(advisory.get('summary', ''), 70)}")
-    print(f"{len(fresh)} new advisory(ies).")
-    if fresh and not args.no_rules:
-        defender = _defender(engine)
-        for advisory in fresh:
-            _print(defender.vaccinate(advisory))
-    return 0
+    defender = _defender(engine)
+    result = defender.check_feeds(packages=packages, rules=not args.no_rules, immediate=True)
+    _print(result)
+    return 1 if result["errors"] else 0
 
 
 def cmd_vaccine(args: argparse.Namespace) -> int:
@@ -564,6 +583,10 @@ def cmd_approvals(args: argparse.Namespace) -> int:
     if outbox is None:
         print("The outbox is not available.")
         return 1
+    if args.action == "show":
+        item = outbox.get(args.id)
+        _print(item or {"error": "unknown approval"})
+        return 0 if item else 1
     if args.action in ("approve", "deny"):
         ok = outbox.decide(args.id, "approved" if args.action == "approve" else "denied", by=args.by, via="cli")
         print("Recorded." if ok else "No such pending request.")
@@ -724,6 +747,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
+    p = add("evolve", cmd_evolve, "compare defensive candidates on local evidence and operator contracts")
+    view = p.add_mutually_exclusive_group()
+    view.add_argument("--preview", action="store_true", help="evaluate candidates without submitting or remembering them")
+    view.add_argument("--last", action="store_true", help="show the latest experiment and individual trials")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
     p = add("check-normal", cmd_check_normal, "check learned rules for matches on operator-approved HTTP samples")
@@ -753,7 +780,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--notice", type=float, default=0.5, help="share of the campaign the defence gets to see")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--json", action="store_true")
-    p = add("feed", cmd_feed, "check OSV for advisories affecting your dependencies")
+    p = add("feed", cmd_feed, "check OSV and configured nginx, notify and queue eligible updates for approval")
     p.add_argument("path", nargs="?", help="project directory to read dependency files from")
     p.add_argument("--no-rules", action="store_true", help="only report; do not draft temporary rules")
     p = add("vaccine", cmd_vaccine, "share verified antibodies: export FILE, import FILE, revoke PACK-NAME")
@@ -766,7 +793,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("example", nargs="*", help='"GET /path?query", or {"tool": ..., "input": {...}} with --surface agent')
     p.add_argument("--surface", choices=["server", "agent"], default="server")
     p = add("approvals", cmd_approvals, "requests waiting for a person: list, approve ID, deny ID")
-    p.add_argument("action", nargs="?", choices=["list", "approve", "deny"], default="list")
+    p.add_argument("action", nargs="?", choices=["list", "show", "approve", "deny"], default="list")
     p.add_argument("id", nargs="?")
     p.add_argument("--by", default="operator")
     p = add("canary", cmd_canary, "decoy files: plant DIR, check")

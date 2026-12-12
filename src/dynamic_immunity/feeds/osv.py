@@ -90,7 +90,8 @@ def _severity(vuln: dict[str, Any]) -> str:
     return str(scores[0].get("score", "")) if scores else ""
 
 
-def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_details: int = 25) -> list[dict[str, Any]]:
+def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_details: int = 25,
+          errors: list[str] | None = None) -> list[dict[str, Any]]:
     """Ask OSV which of the given package versions have known vulnerabilities."""
     fetch = fetch or (lambda url, body=None: _http(url, body))
     advisories: list[dict[str, Any]] = []
@@ -100,7 +101,11 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
                    for p in chunk]
         try:
             results = fetch(f"{API}/v1/querybatch", {"queries": queries}).get("results", [])
+            if errors is not None and len(results) != len(chunk):
+                errors.append("OSV incomplete response")
         except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            if errors is not None:
+                errors.append("OSV unavailable")
             continue
         for package, result in zip(chunk, results):
             for vuln in (result or {}).get("vulns", []):
@@ -113,6 +118,8 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
         try:
             vuln = fetch(f"{API}/v1/vulns/{advisory['id']}", None)
         except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            if errors is not None:
+                errors.append("OSV details unavailable")
             continue
         detailed += 1
         advisory.update(summary=str(vuln.get("summary", ""))[:400], details=str(vuln.get("details", ""))[:6000],
@@ -121,15 +128,19 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
     return advisories
 
 
+def configured(engine: Engine) -> list[dict[str, str]]:
+    roots = [Path(p) for p in (engine.config.get("feeds") or {}).get("paths", [])]
+    profile = engine.store.get("self_profile") or {}
+    if profile.get("root"):
+        roots.append(Path(profile["root"]))
+    return [p for root in dict.fromkeys(roots) if root.is_dir() for p in inventory(root)]
+
+
 def sync(engine: Engine, packages: list[dict[str, str]] | None = None,
          fetch: Fetch | None = None) -> list[dict[str, Any]]:
     """Check the operator's dependencies and return advisories not seen before."""
     if packages is None:
-        roots = [Path(p) for p in (engine.config.get("feeds") or {}).get("paths", [])]
-        profile = engine.store.get("self_profile") or {}
-        if profile.get("root"):
-            roots.append(Path(profile["root"]))
-        packages = [p for root in roots if root.is_dir() for p in inventory(root)]
+        packages = configured(engine)
     if not packages:
         return []
     fresh = []

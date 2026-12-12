@@ -230,6 +230,19 @@ class Store:
                 if not depth:
                     self.conn.commit()
 
+    @contextmanager
+    def atomic(self) -> Iterator[None]:
+        """Keep a durable handoff and its acknowledgement together, or roll back both."""
+        with self.batch():
+            self.conn.execute("SAVEPOINT handoff")
+            try:
+                yield
+            except BaseException:
+                self.conn.execute("ROLLBACK TO handoff")
+                raise
+            finally:
+                self.conn.execute("RELEASE handoff")
+
     def _all(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
         with self._lock:
             return self.conn.execute(sql, tuple(params)).fetchall()

@@ -9,7 +9,7 @@ What this project will and will not do, and what it stores.
 - **Run a command a model wrote.** Updates run a command you registered, after a person approved it, and only if it still matches what was approved. Patches are drafted in a separate working copy and merged only after approval.
 - **Call a model on the request path.** Decisions on requests and tool calls are made by deterministic code.
 - **Answer "allow" from the Claude Code hook.** It only adds `deny` and `ask`. Your own permission prompts stay in charge of everything it does not object to.
-- **Phone home.** There is no telemetry. Network calls are limited to: your upstream server, the model provider you connected, OSV.dev when you run the advisory feed (package names and versions only), and the chat channels you configured.
+- **Phone home.** There is no telemetry. The optional nginx monitor downloads the public advisory list from nginx.org. It compares versions locally. Other connections include the upstream server, configured model providers, OSV.dev for dependency checks, enabled fleet peers and notification channels. Approved maintenance commands have the network permissions of the account running them.
 
 ## It can be wrong
 

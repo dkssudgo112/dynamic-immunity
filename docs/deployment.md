@@ -202,6 +202,14 @@ immunity approvals approve apr_1a2b3c4d5e
 
 The command runs as the user that runs Dynamic Immunity, without a shell, only after approval, and only if it is byte-for-byte the command that was approved.
 
+### Watching advisories
+
+Configure the upstream nginx binary in `feeds.nginx.binary` as an absolute path. The defender reads the published list at nginx.org and compares versions locally. Distribution packages with backported patches need a distribution-specific check. With nginx configured the feed timer defaults to five minutes. Set `defender.timers.feed` to change it.
+
+For approval requests, set the registered update's `watch` to `{"source":"nginx","ecosystem":"nginx","package":"nginx"}` or an exact OSV binding such as `{"source":"osv","ecosystem":"PyPI","package":"examplepkg"}`. Register a `verify` argument array that checks the deployed service, plus an optional `rollback` array. Never put secrets in arguments shown for approval. If no single plan matches or a fix is unavailable, the operator receives a notice for investigation.
+
+Inspect the plan with `immunity approvals show ID`. Deciding via Slack, Discord, Telegram, the local dashboard or CLI resolves the same approval. Webhooks are outbound only. The worker claims an approved update before running it, checks the plan, verifies the result and reports any rollback. Investigate interrupted deployments manually. A started command is never retried automatically for the same approval ID.
+
 ## Code fixes
 
 ```json

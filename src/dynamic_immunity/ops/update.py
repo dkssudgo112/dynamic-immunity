@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import subprocess
 import time
 from typing import Any
 
 from .. import notify
 from ..engine import Engine
+from ..feeds import nginx
 
 
 def registered(engine: Engine) -> dict[str, Any]:
@@ -33,30 +35,66 @@ def registered(engine: Engine) -> dict[str, Any]:
 
 
 def _digest(entry: dict[str, Any]) -> str:
-    material = json.dumps({"command": entry.get("command"), "rollback": entry.get("rollback"),
-                           "cwd": entry.get("cwd", "")}, sort_keys=True)
+    material = json.dumps(entry, sort_keys=True, allow_nan=False)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
-def request(engine: Engine, outbox: Any, name: str, reason: str = "") -> dict[str, Any]:
+def _valid(entry: Any) -> bool:
+    if not isinstance(entry, dict) or not entry.get("command"):
+        return False
+    for field in ("command", "verify", "rollback"):
+        if field not in entry:
+            continue
+        args = entry[field]
+        if not isinstance(args, list) or not args or not all(isinstance(x, str) and "\x00" not in x for x in args):
+            return False
+    timeout = entry.get("timeout", 3600)
+    return (isinstance(timeout, (int, float)) and math.isfinite(timeout) and timeout > 0
+            and isinstance(entry.get("cwd", ""), str))
+
+
+def _disk_digest(engine: Engine, name: str) -> str:
+    path = engine.home / "config.json"
+    config = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return _digest({"update": config.get("updates", {}).get(name), "feeds": config.get("feeds")})
+
+
+def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
+            advisory: dict[str, Any] | None = None) -> dict[str, Any]:
     entry = registered(engine).get(name)
-    if not entry or not isinstance(entry.get("command"), list) or not entry["command"]:
+    if not _valid(entry):
         return {"ok": False, "error": f"no update named '{name}' is registered",
                 "registered": sorted(registered(engine))}
     if outbox is None:
         return {"ok": False, "error": "no approval channel is available"}
-    command = " ".join(str(part) for part in entry["command"])
+    command = json.dumps(entry["command"], ensure_ascii=False)
     body = (f"{entry.get('description', name)}\nCommand, exactly as registered by the operator:\n  {command}\n"
             f"It runs on the machine where Dynamic Immunity runs, after approval.")
-    payload = {"action": "update", "name": name, "command_sha256": _digest(entry)}
-    approval = outbox.request_approval("update", f"Run the registered update '{name}'?", body, payload,
+    for key in ("verify", "rollback", "cwd", "timeout"):
+        if key in entry:
+            body += f"\n{key} = {json.dumps(entry[key], ensure_ascii=False)}"
+    if len(body) > 1450:
+        return {"ok": False, "error": "the registered plan is too long to display safely"}
+    try:
+        payload = {"action": "update", "name": name, "command_sha256": _digest(entry),
+                   "disk_sha256": _disk_digest(engine, name)}
+    except (ValueError, TypeError, AttributeError, OSError):
+        return {"ok": False, "error": "cannot bind the update to its on-disk configuration"}
+    if advisory:
+        if not entry.get("verify"):
+            return {"ok": False, "error": "an advisory update needs a registered verification command"}
+        payload["advisory"] = advisory
+        payload["feeds_sha256"] = _digest(engine.config.get("feeds", {}))
+    title = f"Run the registered update '{name}'?"
+    approval = outbox.request_approval("update", title, body, payload,
                                        untrusted=reason[:800])
     return {"ok": True, "approval": approval, "state": "waiting for a person"}
 
 
 def _run(argv: list[str], cwd: str | None, timeout: float) -> tuple[int, str]:
     try:
-        done = subprocess.run([str(a) for a in argv], capture_output=True, text=True, errors="replace",
+        done = subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, errors="replace",
                               cwd=cwd or None, timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {int(timeout)}s"
@@ -71,15 +109,72 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
     entry = registered(engine).get(name)
     if not entry:
         return {"done": False, "error": f"update '{name}' is no longer registered"}
-    if _digest(entry) != payload.get("command_sha256"):
+    try:
+        unchanged = (_valid(entry) and _digest(entry) == payload.get("command_sha256")
+                     and _disk_digest(engine, name) == payload.get("disk_sha256"))
+        if payload.get("advisory"):
+            unchanged = unchanged and _digest(engine.config.get("feeds", {})) == payload.get("feeds_sha256")
+    except (OSError, TypeError, ValueError, AttributeError):
+        unchanged = False
+    if not unchanged:
         notify.emit(engine.home, "update-refused", {"name": name, "why": "command changed after approval"})
         return {"done": False, "error": "the registered command changed after it was approved; ask again"}
+    evidence = payload.get("advisory") or {}
+    probe = engine.config.get("feeds", {}).get("nginx") if evidence.get("source") == nginx.URL else None
+    if evidence.get("source") == nginx.URL:
+        try:
+            if not probe or nginx.installed(probe) != evidence["version"]:
+                return {"done": False, "error": "nginx version changed since the advisory"}
+        except (ValueError, OSError, subprocess.SubprocessError):
+            return {"done": False, "error": "nginx version check failed"}
     started = time.time()
     code, tail = _run(entry["command"], entry.get("cwd"), float(entry.get("timeout", 3600)))
     result: dict[str, Any] = {"done": code == 0, "name": name, "exit_code": code,
                               "seconds": round(time.time() - started, 1), "output_tail": tail}
-    if code != 0 and isinstance(entry.get("rollback"), list) and entry["rollback"]:
+    if code == 0 and entry.get("verify"):
+        verification, _ = _run(entry["verify"], entry.get("cwd"), float(entry.get("timeout", 3600)))
+        result.update(verified=verification == 0, done=verification == 0, verification_exit_code=verification)
+        if result["done"] and probe and probe.get("binary"):
+            try:
+                version = nginx.installed(probe)
+                result["version"] = version
+                result["verified"] = result["done"] = all(
+                    nginx.patched(version, fixes) for fixes in evidence["fixes"])
+            except (ValueError, OSError, subprocess.SubprocessError):
+                result.update(verified=False, done=False)
+    if not result["done"] and entry.get("rollback"):
         rollback_code, rollback_tail = _run(entry["rollback"], entry.get("cwd"), float(entry.get("timeout", 3600)))
         result.update(rolled_back=rollback_code == 0, rollback_tail=rollback_tail[-800:])
-    notify.emit(engine.home, "update", {"name": name, "ok": code == 0, "exit_code": code})
+    notify.emit(engine.home, "update", {"name": name, "ok": result["done"], "exit_code": code})
     return result
+
+
+def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[str, Any]:
+    """Durably claim before invoking an external process. Never replay an uncertain side effect."""
+    identifier = approval["id"]
+    stored = outbox.get(identifier) if outbox is not None else None
+    if (not stored or stored["decision"] != "approved" or not outbox.verify(stored)
+            or stored["payload"] != approval.get("payload") or stored["kind"] != "update"):
+        return {"done": False, "error": "no matching approved update"}
+    key = "update-run:" + identifier
+    if not engine.store._run("INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)",
+                             (key, json.dumps({"state": "started"}))).rowcount:
+        return {"done": False, "duplicate": True, "previous": engine.store.get(key)}
+    payload = stored["payload"]
+    try:
+        result = run_registered(engine, payload)
+    except Exception as exc:
+        result = {"done": False, "error": type(exc).__name__}
+    # Process output can contain credentials. Publish only status, never stdout/stderr.
+    public = {k: v for k, v in result.items() if not k.endswith("_tail")}
+    public.update(approval=identifier, name=payload["name"], state="completed" if result["done"] else "failed")
+    with engine.store.atomic():
+        engine.store.put(key, public)
+        engine.store.put("update_last", public)
+        body = f"Approval {identifier}. Verification: {public.get('verified', 'not run')}."
+        if "rolled_back" in public:
+            body += f" Rollback command successful: {public['rolled_back']}."
+        outbox.notify("update.result", f"Update {payload['name']} {public['state']}", body,
+                      severity="warning" if result["done"] else "critical", fields=public)
+    notify.emit(engine.home, "update.result", public)
+    return public

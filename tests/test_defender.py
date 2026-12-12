@@ -86,11 +86,13 @@ def setup(replies_a=(), replies_b=None, outbox=None):
 class Investigation(unittest.TestCase):
     def test_reads_tests_tightens_and_reports(self):
         outbox = FakeOutbox()
+        rule = {**RULE, "match": {"all": [{"field": "route", "op": "eq", "value": "/api/v4/internal/zxqdump"},
+                                           {"field": "args", "op": "has", "value": "mode=full"}]}}
         engine, _, defender, incident, _, (model,) = setup([
-            call("replay_rule", "check a rule on the shared token", rule=RULE, incident="INCIDENT"),
-            call("propose_antibody", rule=RULE, incident="INCIDENT", reason="recurring internal dump path",
-                 must_allow=["GET /api/v4/export?format=csv", "GET /projects/7/issues?state=opened",
-                             "GET /search?q=export+settings"]),
+            call("replay_rule", "check a rule on the shared operation", rule=rule, incident="INCIDENT"),
+            call("propose_antibody", rule=rule, incident="INCIDENT", reason="recurring internal operation",
+                 must_allow=["GET /api/v4/internal/zxqdump?mode=preview", "GET /api/v4/internal/zxqdump?mode=status",
+                             "GET /api/v4/internal/zxqdump?mode=summary"]),
             call("escalate", principal="ip:203.0.113.7", stage="blocked", minutes=120, reason="decoy then probing"),
             call("finish", verdict="attack", confidence=0.9, summary="Decoy hit followed by repeated probing."),
         ], outbox=outbox)

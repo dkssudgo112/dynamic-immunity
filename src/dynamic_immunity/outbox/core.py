@@ -328,7 +328,7 @@ class Outbox:
         return listing
 
     # ── the pump ──────────────────────────────────────────
-    def pump(self) -> list[dict[str, Any]]:
+    def pump(self, *, inbox: Any = None) -> list[dict[str, Any]]:
         """Deliver queued messages, poll channels for decisions, expire old requests.
 
         Returns the approvals resolved since the last call, each exactly once,
@@ -345,7 +345,12 @@ class Outbox:
             if self._poll(now):
                 self._deliver(now)  # post the results right away
             self._prune(now)
-            return self._collect()
+            if inbox is None:
+                return self._collect()
+            with self.store.atomic():
+                for resolved in self._collect():
+                    inbox.put("approval", resolved, source=f"approval:{resolved['id']}")
+            return []
         finally:
             self._pump_lock.release()
 

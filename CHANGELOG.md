@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added scheduled defensive experiments, optional example contracts, a normal client regression suite and bounded history. See [the experiment report](docs/defense-experiments.ko.md).
+- Added optional nginx advisory monitoring, OSV update bindings, verification and rollback reporting across notification channels. Approval handoff is transactional.
+- Recorded the rule writer for independent promotion reviews, checked distinct relevant normal examples and corrected the timing of Arena measurements.
+
 ## 0.0.2 (pre-release)
 
 The learning loop was measured against the attack described in "Poisoning Self-Evolving Security Policies in LLM Agents" ([arXiv:2611.33385](https://arxiv.org/abs/2611.33385)) and hardened. [docs/evaluation.md](docs/evaluation.md) has the cases and the numbers before and after.

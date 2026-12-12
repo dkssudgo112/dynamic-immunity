@@ -83,11 +83,12 @@ DEFAULTS: dict[str, Any] = {
         "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
     },
     "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
-    "feeds": {"paths": []},      # project directories whose dependency files are checked against OSV
+    "feeds": {"paths": [], "nginx": {}},  # optional upstream nginx binary or explicit version
     "updates": {},               # named commands that may run after a person approves; see docs/deployment.md
     "patch": {},                 # test_command, deploy_command for AI-drafted fixes
     "learning": {
         "enabled": True,
+        "contracts": [],  # operator-approved allow/deny examples for offline experiments
         "min_support": 3,
         "observe_seconds": 86400,
         # A match only counts as "normal traffic" when it comes from a client with a clean history this

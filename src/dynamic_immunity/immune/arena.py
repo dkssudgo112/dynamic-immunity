@@ -523,8 +523,6 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                             method, target, headers, body = spell(genome).wire(rng.randrange(2, 900))
                             _send(engine, clock, noisy, method, target, headers, body)
                     clock.t += 30
-                red.learn(generation + 1, results)
-
             clock.t += 600
             proposed = write(engine)
             legit = [0, 0, 0, 0]                              # with history: ok, of; just arrived: ok, of
@@ -555,7 +553,9 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                     "generation": generation + 1, "tried": len(model_results),
                     "worked": len(m_worked) + day_total[1],
                     "escaped": len(m_escaped) + day_total[0],
-                    "archive": len(model_red.archive), "archive_open": len(still_open),
+                    # This archive counts technique names. It cannot be graded using the
+                    # script's empty archive of concrete test cases.
+                    "archive": len(model_red.archive), "archive_open": None,
                     "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
                     "proposed": len(proposed or []), "sent": sent, "answered": answered,
                     "legit": legit[:2], "newcomers": legit[2:],
@@ -595,7 +595,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
     result = {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
               "source_decoy": source_decoy, "early": early, "generations": rows,
               "archive": len(red.archive) if attacker != "model" else len(model_red.archive if model_red else {}),
-              "open_at_end": len(final_open), "exam": exam,
+              "open_at_end": len(final_open) if model_red is None else None, "exam": exam,
               "open_operators": dict(sorted(open_by.items(), key=lambda kv: -kv[1])),
               "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}
     if model_summary is not None:
@@ -749,11 +749,12 @@ def format_report(result: dict[str, Any]) -> str:
              "", f"{'gen':>3}  {'tried':>5}  {'got through':>11}  {'old ones still open':>19}  {'rules':>5}  "
              f"{'legitimate':>10}  {'newcomers':>9}  new spellings"]
     for row in result["generations"]:
-        old = f"{row['archive_open']}/{row['archive']}"
+        old = f"{row['archive_open']}/{row['archive']}" if row["archive_open"] is not None else "not measured"
         lines.append(f"{row['generation']:>3}  {row['worked']:>5}  {row['escaped']:>11}  {old:>19}  {row['rules']:>5}  "
                      f"{row['legit'][0]}/{row['legit'][1]:<8}  {row['newcomers'][0]}/{row['newcomers'][1]:<7}  "
                      + ", ".join(row["new_spellings"][:3]) + (" …" if len(row["new_spellings"]) > 3 else ""))
-    lines += ["", f"Spellings that ever got through: {result['archive']}. Still open at the end: {result['open_at_end']}.",
+    remaining = result["open_at_end"] if result["open_at_end"] is not None else "not measured"
+    lines += ["", f"Spellings that ever got through: {result['archive']}. Still open at the end: {remaining}.",
               f"Exam (every working spelling of one or two operators, tried or not): {result['exam'][0]} of "
               f"{result['exam'][1]} refused."]
     if result["open_operators"]:

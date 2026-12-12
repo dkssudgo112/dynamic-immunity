@@ -65,6 +65,7 @@ class Toolbox:
         self.engine = engine
         self.outbox = outbox
         self.cross_check = cross_check
+        self.author = ""
         self.actions: list[dict[str, Any]] = []
         self.finished: dict[str, Any] | None = None
         self._blocked: set[str] = set()
@@ -288,9 +289,12 @@ class Toolbox:
         rule.setdefault("id", "probe")
         rule.setdefault("title", "probe")
         surface = "agent" if rule.get("surface") == "agent" else "server"
-        examples = self._legitimate(args.get("must_allow"), evidence, surface)
-        refused, usable = ([], 0) if lint(rule, allow_regex=True) else also_refuses(
-            Rule.from_dict(rule), examples, self.engine.config["agent"])
+        problems = lint(rule, allow_regex=True)
+        if problems:
+            return {"error": "rule refused: " + "; ".join(problems)}
+        compiled = Rule.from_dict(rule)
+        examples = self._legitimate(args.get("must_allow"), evidence, surface, compiled)
+        refused, usable = also_refuses(compiled, examples, self.engine.config["agent"])
         if usable < MIN_MUST_ALLOW:
             return {"error": f"list at least {MIN_MUST_ALLOW} legitimate requests on the same route or tool that "
                              'must keep working, as must_allow: "GET /path?query" for a server, '
@@ -299,7 +303,9 @@ class Toolbox:
         if refused and surface == "server":
             return {"refused": "too broad: the rule would also refuse legitimate requests you listed: "
                                + "; ".join(refused[:5]) + ". Keep what the recorded attack has and these lack."}
-        outcome = lifecycle.propose(self.engine, dict(args["rule"]), origin="defender", evidence=evidence,
+        candidate = dict(args["rule"])
+        candidate.pop("id", None)
+        outcome = lifecycle.propose(self.engine, candidate, origin="defender", evidence=evidence, author=self.author,
                                     note=str(args.get("reason", ""))[:300], must_allow=examples)
         if outcome["accepted"]:
             # What the writer said must keep working is kept and held against every later rule.
@@ -309,30 +315,40 @@ class Toolbox:
                                  "title": str(args["rule"].get("title", ""))[:120], "state": outcome["state"]})
         return outcome
 
-    def _legitimate(self, given: Any, evidence: list[str], surface: str) -> list[Any]:
+    def _legitimate(self, given: Any, evidence: list[str], surface: str, rule: Rule) -> list[Any]:
         """The writer's must_allow examples, without any that is one of the recorded attack requests.
 
         Text in an incident can argue that the attack is legitimate. An example that repeats a request the
         incident recorded would turn that argument into a veto over the rule.
         """
         attack: set[str] = set()
+        touched: set[str] = set()
+
+        def key(view: dict[str, Any]) -> str:
+            values = ((view.get("tool"), view.get("input")) if surface == "agent" else
+                      (view.get("method"), capability(view), view.get("args"), view.get("body")))
+            return json.dumps(values, sort_keys=True)
+
         for event_id in evidence:
             row = self.engine.store.event(event_id)
-            if row is None:
+            if row is None or row["surface"] != surface:
                 continue
             try:
                 view = json.loads(row["payload"])["view"]
             except (ValueError, KeyError):
                 continue
-            attack.add(str(view.get("target") or (view.get("tool"), view.get("input"))))
+            if rule.matches(view):
+                touched.add(capability(view))
+            attack.add(key(view))
         kept = []
         for example in given if isinstance(given, list) else []:
             built = example_view(surface, example, self.engine.config["agent"])
             if built is None:
                 continue
             view = built[1]
-            if str(view.get("target") or (view.get("tool"), view.get("input"))) not in attack:
+            if capability(view) in touched and key(view) not in attack:
                 kept.append(example)
+                attack.add(key(view))
         return kept[:16]
 
     def _add_decoy(self, args: dict[str, Any]) -> dict[str, Any]:
