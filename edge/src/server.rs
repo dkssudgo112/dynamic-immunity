@@ -135,7 +135,7 @@ fn unix_now() -> f64 {
 
 /// Where the head in `buffer` ends: behind the first empty line after the request line.
 /// Python's `http.server` reads lines up to `\n` and stops at one that is `\n` or `\r\n`.
-fn head_end(buffer: &[u8], from: usize) -> Option<usize> {
+pub(crate) fn head_end(buffer: &[u8], from: usize) -> Option<usize> {
     let mut at = from;
     while let Some(offset) = buffer[at..].iter().position(|byte| *byte == b'\n') {
         at += offset + 1;

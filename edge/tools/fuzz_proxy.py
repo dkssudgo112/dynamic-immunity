@@ -1,16 +1,20 @@
 """Malformed and random requests at `immunity-edge proxy`: it must answer or close every connection, and stay up.
 
     cargo build --release                                  (in edge/)
-    PYTHONPATH=../src python3 tools/fuzz_proxy.py [--count 100000] [--threads 24] [--seed 1] [--resets 3000]
+    PYTHONPATH=../src python3 tools/fuzz_proxy.py [--count 100000] [--threads 24] [--seed 1] [--resets 3000] [--stalls 400]
 
 Starts the proxy on a home of its own, in front of an application that answers in every way an
 application can, well formed or not. Every request goes on a connection of its own; the client
 sends it, says that it has nothing more to send, and reads until the proxy ends the connection.
 What must hold for each: the proxy answers (bytes that begin like an HTTP answer) or closes without
 a word, within the time allowed. Then, for a smaller number of connections, the client goes away
-in the middle (of its request, or of the answer). At the end the proxy must still be running, must
-still serve a request, must have counted no fault of its own, and must have said nothing about a
-panic.
+in the middle (of its request, or of the answer). Then a number of clients, all at once, stop in
+the middle of a request and say nothing more, or go on with a byte a second: the proxy must end
+each of them within the time a request may take (15 s for a head, 30 s for a body that does not
+move, the two one after the other for a client that ends its head just in time; 30 s for a
+connection on which nothing is asked), and serve other clients meanwhile. At the
+end the proxy must still be running, must still serve a request, must have counted no fault of its
+own, and must have said nothing about a panic.
 
 The requests: bytes of no shape at all; lines of text; well-formed requests of every kind with a
 few changes made to them (bytes changed, removed, repeated, inserted; line ends respelled; the end
@@ -44,6 +48,7 @@ from dynamic_immunity.engine import Engine  # noqa: E402
 
 BINARY = ROOT / "edge" / "target" / "release" / "immunity-edge"
 HUNG_AFTER = 20.0          # seconds without a byte and without an end, after which a connection counts as left hanging
+ENDED_WITHIN = 50.0        # seconds within which a client that stops in the middle of a request must be let go: 15 + 30, and some
 
 # ── an application that answers in every way ──────────────
 
@@ -367,12 +372,61 @@ def gone_in_the_middle(port: int, rng: random.Random) -> None:
         connection.close()
 
 
+def stalled(port: int, rng: random.Random) -> tuple[str, float]:
+    """A client that stops in the middle of a request, or of nothing, and waits; or that goes on
+    with a byte a second. How the proxy ended it, and after how many seconds."""
+    start = b"Host: shop.test\r\n" + client(rng) + AGENT
+    body = bytes(rng.randrange(32, 127) for _ in range(rng.randrange(200, 4000)))
+    payload = rng.choice([
+        b"GET /ok HTTP/1.1\r\n" + start + b"X-A: " + b"b" * rng.randrange(1, 3000) + b"\r\n\r\n",
+        b"POST /ok HTTP/1.1\r\n" + start + b"Content-Length: %d\r\n\r\n%s" % (len(body), body),
+        b"POST /ok HTTP/1.1\r\n" + start + b"Expect: 100-continue\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body),
+        b"PUT /ok HTTP/1.1\r\n" + start + b"Transfer-Encoding: chunked\r\n\r\n" + chunked(body, rng),
+        b"GET /ok HTTP/1.1\r\n" + start + b"\r\n" + b"GET /ok HTTP/1.1\r\n" + start + b"\r\n",     # one whole request, and part of the next
+    ])
+    cut = rng.choice([0, rng.randrange(1, len(payload)), rng.randrange(1, len(payload))])
+    drips = rng.random() < 0.4
+    began = time.time()
+    try:
+        connection = socket.create_connection(("127.0.0.1", port), timeout=1.0)
+    except OSError as error:
+        return f"could not connect: {errno.errorcode.get(error.errno, error.errno)}", 0.0
+    received = b""
+    try:
+        connection.sendall(payload[:cut])
+        at = cut
+        while time.time() - began < ENDED_WITHIN + 20:
+            try:
+                piece = connection.recv(65536)
+            except socket.timeout:
+                if drips and cut and at < len(payload) - 1:        # never the last byte: the request stays unfinished
+                    try:
+                        connection.sendall(payload[at:at + 1])
+                    except OSError:
+                        pass
+                    at += 1
+                continue
+            except OSError:
+                break
+            if not piece:
+                break
+            received += piece
+        else:
+            return "left hanging", time.time() - began
+    finally:
+        connection.close()
+    taken = time.time() - began
+    answers = [received[at + 9:at + 12].decode("latin-1") for at in range(len(received)) if received.startswith(b"HTTP/1.1 ", at)]
+    return (answers[-1] if answers else "closed"), taken
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--count", type=int, default=100_000)
     parser.add_argument("--threads", type=int, default=24)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--resets", type=int, default=3000)
+    parser.add_argument("--stalls", type=int, default=400)
     parser.add_argument("--binary", default=str(BINARY))
     args = parser.parse_args()
 
@@ -444,6 +498,26 @@ def main() -> int:
             for worker in workers:
                 worker.join()
 
+            # Clients that stop in the middle, all at once; and another one that is served meanwhile.
+            ends: Counter = Counter()
+            times: list = []
+
+            def stall(index: int) -> None:
+                outcome, taken = stalled(port, random.Random(args.seed * 9_000_011 + index))
+                with lock:
+                    ends[outcome] += 1
+                    times.append(taken)
+
+            workers = [threading.Thread(target=stall, args=(index,)) for index in range(args.stalls)]
+            for worker in workers:
+                worker.start()
+            time.sleep(5)
+            asked = time.time()
+            meanwhile, _ = exchange(port, b"GET /ok HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 192.0.2.76\r\n\r\n", random.Random(0))
+            meanwhile_took = time.time() - asked
+            for worker in workers:
+                worker.join()
+
             # Still there, and still what it was.
             time.sleep(0.5)
             running = proxy.poll() is None
@@ -469,11 +543,15 @@ def main() -> int:
             said.close()
             listener.close()
 
-    holds = (running and last == "answered" and panics == 0 and counters.get("faults") == 0
+    let_go = (sum(ends.values()) == args.stalls and not any(end == "left hanging" or end.startswith("could not") for end in ends)
+              and max(times, default=0.0) <= ENDED_WITHIN and (not args.stalls or (meanwhile == "answered" and meanwhile_took < 2.0)))
+    holds = (running and last == "answered" and panics == 0 and counters.get("faults") == 0 and let_go
              and set(outcomes) <= {"answered", "closed"} and sum(outcomes.values()) == args.count)
     print(json.dumps({
         "requests": sum(outcomes.values()), "seconds": round(seconds, 1), "outcomes": dict(outcomes), "kinds": dict(by_kind),
         "statuses": dict(sorted(statuses.items())), "left_in_the_middle": args.resets // args.threads * args.threads,
+        "stopped_in_the_middle": {"clients": args.stalls, "ended": dict(sorted(ends.items())), "longest_seconds": round(max(times, default=0.0), 1),
+                                  "another_client_meanwhile": meanwhile if args.stalls else None},
         "still_running": running, "served_afterwards": last == "answered", "panics_said": panics, "counters": counters,
         "not_as_it_should_be": wrong, "holds": holds,
     }))

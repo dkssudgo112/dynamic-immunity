@@ -61,7 +61,9 @@ usage:
       Stand in front of the application as a reverse proxy: every request is read whole, its body
       included, and judged here before the application sees it, on the store in DIR with the rules
       of DIR/edge/policy.json. Plain HTTP on both sides (no TLS: put what terminates it in front).
-      A request that two servers could read differently is answered 400. --idle-upstream is how
+      A request that two servers could read differently is answered 400; one that takes longer
+      than a request may (15 s for its head, 30 s and a second for every 16 kB for its body), 408.
+      --idle-upstream is how
       many idle connections to the application are kept for the next request (0: a new one for
       every request). One judged request without a body in --shadow is written to
       DIR/edge/shadow.jsonl. From this machine, `GET immunity:edge` (the request target, not a

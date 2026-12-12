@@ -25,6 +25,7 @@ loses in a second.
 
 import http.client
 import json
+import os
 import random
 import re
 import socket
@@ -1099,7 +1100,7 @@ class TheEdgeProxyAlone(unittest.TestCase):
     def test_the_counters_are_asked_for_with_a_target_that_is_no_path(self):
         counters = self.counters()
         self.assertEqual(set(counters), {"judged", "refused", "refused_from_memory", "not_judged", "not_recorded", "failed", "rules", "rules_not_portable",
-                                         "unreadable", "too_large", "faults", "forwarded", "upstream_failed", "upstream_reused", "tunnels", "shadow_lines"})
+                                         "unreadable", "too_large", "timed_out", "faults", "forwarded", "upstream_failed", "upstream_reused", "tunnels", "shadow_lines"})
         # The path of that name is the application's.
         answer = self.send("GET /immunity/edge HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
         self.assertTrue(answer.endswith(b"application: GET /immunity/edge HTTP/1.1"), answer)
@@ -1127,6 +1128,72 @@ class TheEdgeProxyAlone(unittest.TestCase):
         self.assertEqual(statuses(self.send("GET /afterwards HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")), [200])
         self.assertEqual(self.beside.store.principal(f"ip:{self.client}")["hits"], 1)
         self.assertEqual(self.counters()["not_recorded"], before + 2)
+
+    @unittest.skipUnless(os.environ.get("IMMUNITY_PROXY_LONG"), "takes half a minute: IMMUNITY_PROXY_LONG=1")
+    def test_a_client_that_takes_longer_than_a_request_may_is_let_go(self):
+        """With the times the proxy has: 15 s for a head from its first byte to its empty line, 30 s
+        for a body and a second more for every 16 kB of it that arrived, 30 s for a connection on
+        which nothing is asked. No wait for a single read notices a client that sends a byte every
+        second. (The tests in edge/src/proxy.rs do the same with times of their own, in seconds.)"""
+        before = self.counters()["timed_out"]
+        got = {}
+
+        def client(name, first, drop=b"", drops=0):
+            started = time.time()
+            received = b""
+            with socket.create_connection(("127.0.0.1", self.port), timeout=1.0) as connection:
+                connection.sendall(first.replace(b"CLIENT", self.client.encode()))
+                while time.time() - started < 60:
+                    try:
+                        piece = connection.recv(65536)
+                    except socket.timeout:
+                        if drops:
+                            drops -= 1
+                            try:
+                                connection.sendall(drop)
+                            except OSError:
+                                pass
+                        continue
+                    except OSError:
+                        break
+                    if not piece:
+                        break
+                    received += piece
+            got[name] = (received, time.time() - started)
+
+        head = b"POST /upload HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n"
+        clients = [
+            ("a head in lines", b"GET /slow HTTP/1.1\r\nHost: shop.test\r\n", b"X-A: b\r\n", 50),
+            ("a head that stops", b"GET /slow HTTP/1.1\r\nHost: shop", b"", 0),
+            ("a body that stops", head + b"Content-Length: 100\r\n\r\n0123456789", b"", 0),
+            ("a body in drops", head + b"Content-Length: 100\r\n\r\n", b"x", 50),
+            ("chunks in drops", head + b"Transfer-Encoding: chunked\r\n\r\n", b"1\r\nx\r\n", 50),
+            ("nothing at all", b"", b"", 0),
+            ("nothing after a request", b"GET /kept HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n\r\n", b"", 0),
+        ]
+        threads = [threading.Thread(target=client, args=one) for one in clients]
+        for thread in threads:
+            thread.start()
+        # Others are served meanwhile.
+        time.sleep(5)
+        self.assertEqual(statuses(self.send("GET /meanwhile HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")), [200])
+        for thread in threads:
+            thread.join()
+        late = b'HTTP/1.1 408 Request Timeout\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: 30\r\n\r\n{"error": "request timed out"}'
+        for name, within in (("a head in lines", (15, 18)), ("a head that stops", (15, 18)), ("a body that stops", (30, 33)), ("a body in drops", (30, 33)),
+                             ("chunks in drops", (30, 33))):
+            received, seconds = got[name]
+            self.assertEqual(received, late, name)
+            self.assertTrue(within[0] <= seconds <= within[1], (name, seconds))
+        # Where nothing was asked, nothing is answered: the connection ends.
+        received, seconds = got["nothing at all"]
+        self.assertEqual(received, b"", received)
+        self.assertTrue(30 <= seconds <= 33, seconds)
+        received, seconds = got["nothing after a request"]
+        self.assertEqual(statuses(received), [200], received)
+        self.assertTrue(30 <= seconds <= 33, seconds)
+        self.assertEqual([seen.split(b" ")[1] for seen in self.application.seen], [b"/kept", b"/meanwhile"])
+        self.assertEqual(self.counters()["timed_out"], before + 5)
 
     def test_an_upstream_that_is_not_plain_http_is_refused_at_start(self):
         for upstream, said in (("https://127.0.0.1:8443", "does not do TLS"), ("127.0.0.1:8000", "must look like http://host:port"),

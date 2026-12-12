@@ -26,6 +26,30 @@
 //! credential or media type and the server another. The lines of one name become one line with
 //! every value (`fields`), and that line is what is judged and what is sent on.
 //!
+//! # How much, and how long
+//!
+//! | what                                   | limit                                         | beyond it |
+//! |----------------------------------------|-----------------------------------------------|-----------|
+//! | connections at a time                  | `--max-connections` (2048)                    | closed    |
+//! | the head of a request                  | 64 KiB, 100 header lines                      | 431       |
+//! | a body                                 | `max(server.max_inspect_bytes, 8 MiB)`        | 413       |
+//! | a chunked body                         | 8 MiB of body; a size line of 1 KiB; 100 lines after the last chunk, 64 KiB each | 413, 400 |
+//! | the head, first byte to empty line     | 15 s                                          | 408       |
+//! | a body                                 | 30 s, and 1 s more for every 16 KiB of it that arrived (8 MiB: 542 s) | 408 |
+//! | any one read from the client           | 30 s                                          | 408       |
+//! | a connection on which nothing is asked | 30 s                                          | closed    |
+//! | any one write to the client            | 10 s                                          | closed    |
+//! | connecting to the application          | 10 s                                          | 502       |
+//! | any one read from or write to the application | 60 s                                   | 502, or the answer ends there |
+//! | a connection to the application, unused | 1 s, `--idle-upstream` (64) of them          | closed    |
+//! | a tunnel on which nothing moves        | 300 s                                         | closed    |
+//! | a tarpit                               | `delay_ms`, 5 s at most, 32 at a time         | not delayed |
+//!
+//! The times a client has (`TIMES`, `head_within`, `Pace`) are for a request as a whole, not for
+//! one read: a client that sends a byte every few seconds is never silent for long, and would
+//! otherwise hold a connection, and a body's worth of memory, for as long as it liked. A request
+//! cut for time has not reached the application.
+//!
 //! # Beside the Python proxy
 //!
 //! The Python proxy reads a request by the same rules (`_read_head`, `_read_body`, `combined`,
@@ -51,7 +75,7 @@ use crate::engine::{Decision, Engine, Event};
 use crate::front::{answer, client_address, latin1, Original, Shadow};
 use crate::py;
 use crate::reader;
-use crate::server::{parse_head, read_head, Head, Slot, IDLE, MAX_HEAD, WRITE};
+use crate::server::{head_end, parse_head, read_head, Head, Slot, IDLE, MAX_HEAD, WRITE};
 use crate::world::{Real, World};
 
 /// `http_proxy.HOP_BY_HOP`.
@@ -76,6 +100,18 @@ const KEPT_FOR: Duration = Duration::from_secs(1);
 const TUNNEL_IDLE: Duration = Duration::from_secs(300);
 const TUNNEL_LOOK: Duration = Duration::from_secs(15);
 const AT_ONCE: usize = 64 * 1024;
+/// How long a client may take. No real client meets these limits, and they do not grow with
+/// patience: without them one that sends a byte every few seconds, which no wait for a single
+/// read ever notices, holds a connection and up to 8 MiB of body for as long as it likes.
+const TIMES: Times = Times {
+    idle: IDLE,
+    head: Duration::from_secs(15),
+    body: Duration::from_secs(30),
+    step: Duration::from_secs(1),
+};
+/// For every this many bytes of a body that arrived, the body may take `Times::step` longer:
+/// the slowest rate a body may come at.
+const BODY_STEP: usize = 16 * 1024;
 /// The request target the proxy answers with its counters: `GET immunity:edge HTTP/1.1`, from a
 /// client on the same machine. It is not a path, so it cannot be a path of the application
 /// (`/immunity/edge` is the application's, like every path), and a front proxy that speaks HTTP
@@ -169,6 +205,15 @@ struct Kept {
 }
 
 impl Kept {
+    /// A connection to send the next request on, if one waits on which nothing has happened.
+    ///
+    /// The look at it (`quiet`) is the last thing done here, and the caller's next step is to
+    /// write its request: whatever came on the connection while it waited, or ended it, is seen,
+    /// and no time passes between the look and the use. What no look can settle is what an
+    /// application sends unasked after that, before its answer to the request: HTTP/1.1 gives an
+    /// answer nothing that says which request it is for, so such bytes are read as the answer. An
+    /// application does that only if it writes more than its answers say; where that cannot be
+    /// ruled out, `--idle-upstream 0` gives every request a connection of its own.
     fn take(&self) -> Option<TcpStream> {
         if self.most == 0 {
             return None;
@@ -245,6 +290,8 @@ enum Refusal {
     Bad(&'static str),
     /// 400: the body is not what its head says it is.
     Unreadable,
+    /// 408: the request took longer than a request may take.
+    Late,
     /// 431: more header lines, or a longer head, than is read.
     TooMany,
     /// 413: a body larger than is read.
@@ -389,6 +436,130 @@ fn forwardable(head: &Head) -> bool {
     head.path.starts_with(b"/") || (head.path == b"*" && head.method == b"OPTIONS")
 }
 
+/// How long a client may take over the parts of a request.
+#[derive(Clone, Copy, Debug)]
+struct Times {
+    /// For the first byte of a request on a connection that is open, and for any one read after it.
+    idle: Duration,
+    /// For the head of a request, from its first byte to the empty line.
+    head: Duration,
+    /// For a body, whatever its size; and `step` more for every `BODY_STEP` bytes of it that arrived.
+    body: Duration,
+    step: Duration,
+}
+
+/// What one read from a client gave.
+enum Came {
+    Bytes,
+    /// The client ended the connection, or the connection failed.
+    End,
+    /// Nothing within the time the read was given.
+    Nothing,
+}
+
+/// How long the client's socket waits for a read, as it was last told. It is told only when
+/// that changes: most requests are read at once, with the wait a connection begins with.
+#[derive(Default)]
+struct Waits(Option<Duration>);
+
+/// How much of a head is read at once: most heads are a tenth of it.
+const HEAD_AT_ONCE: usize = 8192;
+
+/// Read once, `most` bytes at most, waiting `wait` at most.
+fn read_within(client: &mut TcpStream, buffer: &mut Vec<u8>, most: usize, wait: Duration, waits: &mut Waits) -> Came {
+    if waits.0 != Some(wait) {
+        if client.set_read_timeout(Some(wait)).is_err() {
+            return Came::End;
+        }
+        waits.0 = Some(wait);
+    }
+    let start = buffer.len();
+    buffer.resize(start + most, 0);
+    let read = client.read(&mut buffer[start..]);
+    buffer.truncate(start + *read.as_ref().unwrap_or(&0));
+    match read {
+        Ok(0) => Came::End,
+        Ok(_) => Came::Bytes,
+        Err(error) if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => Came::Nothing,
+        Err(_) => Came::End,
+    }
+}
+
+/// What reading the head of the next request came to.
+#[derive(Debug, PartialEq, Eq)]
+enum Arrived {
+    /// A whole head, this many bytes at the start of the buffer.
+    Head(usize),
+    /// The client sent nothing more: it closed, or stayed silent for as long as a connection is kept.
+    Nobody,
+    Refused(Refusal),
+}
+
+/// Read until `buffer` starts with a whole request head: `server::read_head`, within a time. The
+/// first byte of a request may take as long as a connection is kept open (`times.idle`); from
+/// then on the head has `times.head` in all, however its bytes are spread over that time.
+fn head_within(client: &mut TcpStream, buffer: &mut Vec<u8>, times: &Times, waits: &mut Waits) -> Arrived {
+    let mut began = (!buffer.is_empty()).then(Instant::now);
+    let mut searched = 0;
+    loop {
+        if buffer.starts_with(b"\n") || buffer.starts_with(b"\r\n") {
+            return Arrived::Refused(Refusal::Bad("an empty line where a request should begin"));
+        }
+        if let Some(end) = head_end(buffer, searched) {
+            return if end <= MAX_HEAD { Arrived::Head(end) } else { Arrived::Refused(Refusal::TooMany) };
+        }
+        if buffer.len() > MAX_HEAD {
+            return Arrived::Refused(Refusal::TooMany);
+        }
+        // The end may lie across two reads.
+        searched = buffer.len().saturating_sub(2);
+        let wait = match began {
+            None => times.idle,
+            Some(began) => match times.head.checked_sub(began.elapsed()) {
+                Some(left) if !left.is_zero() => left.min(times.idle),
+                _ => return Arrived::Refused(Refusal::Late),
+            },
+        };
+        match read_within(client, buffer, HEAD_AT_ONCE, wait, waits) {
+            Came::Bytes => {
+                began.get_or_insert_with(Instant::now);
+            }
+            Came::End if buffer.is_empty() => return Arrived::Nobody,
+            Came::End => return Arrived::Refused(Refusal::Bad("a head that is not whole")),
+            Came::Nothing if buffer.is_empty() => return Arrived::Nobody,
+            Came::Nothing => return Arrived::Refused(Refusal::Late),
+        }
+    }
+}
+
+/// How long a body may take: `times.body` from its start, and `times.step` more for every
+/// `BODY_STEP` bytes of it that arrived. A body that comes at a rate no slower than that is read
+/// to its end; one that comes slower, or stops, is not waited for. It is the bytes of the body
+/// that count, not what frames them: the longest a body may take is what the largest one gets
+/// (some nine minutes for 8 MiB), whatever a client wraps it in.
+struct Pace<'t> {
+    times: &'t Times,
+    waits: &'t mut Waits,
+    started: Instant,
+}
+
+impl Pace<'_> {
+    fn new<'t>(times: &'t Times, waits: &'t mut Waits) -> Pace<'t> {
+        Pace { times, waits, started: Instant::now() }
+    }
+
+    /// Read more, within the time a body has of which `arrived` bytes are there.
+    fn more(&mut self, client: &mut TcpStream, buffer: &mut Vec<u8>, arrived: usize) -> Result<(), Unread> {
+        let allowed = self.times.body.saturating_add(self.times.step.saturating_mul(u32::try_from(arrived / BODY_STEP).unwrap_or(u32::MAX)));
+        let left = allowed.checked_sub(self.started.elapsed()).filter(|left| !left.is_zero()).ok_or(Unread::Refused(Refusal::Late))?;
+        match read_within(client, buffer, AT_ONCE, left.min(self.times.idle), self.waits) {
+            Came::Bytes => Ok(()),
+            Came::End => Err(Unread::Closed),
+            Came::Nothing => Err(Unread::Refused(Refusal::Late)),
+        }
+    }
+}
+
 /// Read once, up to `AT_ONCE` bytes. False if nothing more came, in time.
 fn more<R: Read>(reader: &mut R, buffer: &mut Vec<u8>) -> bool {
     let start = buffer.len();
@@ -519,7 +690,8 @@ enum Unread {
 }
 
 /// The body of a chunked request, at most `most` bytes of it. What follows it stays in `buffer`.
-fn read_chunked<R: Read>(reader: &mut R, buffer: &mut Vec<u8>, most: usize) -> Result<Vec<u8>, Unread> {
+/// `more` reads on, told how much of the body is there, or says why not.
+fn read_chunked(mut more: impl FnMut(&mut Vec<u8>, usize) -> Result<(), Unread>, buffer: &mut Vec<u8>, most: usize) -> Result<Vec<u8>, Unread> {
     let mut chunks = Chunks::new();
     let mut body = Vec::new();
     let mut at = 0;
@@ -539,9 +711,7 @@ fn read_chunked<R: Read>(reader: &mut R, buffer: &mut Vec<u8>, most: usize) -> R
             Step::More => {
                 buffer.drain(..at);
                 at = 0;
-                if !more(reader, buffer) {
-                    return Err(Unread::Closed);
-                }
+                more(buffer, body.len())?;
             }
             Step::End(length) => {
                 buffer.drain(..at + length);
@@ -861,6 +1031,7 @@ fn phrase(status: u64) -> &'static str {
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
+        408 => "Request Timeout",
         413 => "Content Too Large",
         431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
@@ -898,6 +1069,46 @@ fn close_after(client: &mut TcpStream, last: &[u8]) {
     }
 }
 
+/// Answer a request that is not read any further, and end its connection.
+fn turn_away(client: &mut TcpStream, refusal: Refusal, head_only: bool) {
+    let (status, body) = match refusal {
+        Refusal::Bad(_) => (400, &br#"{"error": "bad request"}"#[..]),
+        Refusal::Unreadable => (400, &br#"{"error": "request body unreadable"}"#[..]),
+        Refusal::TooMany => (431, &br#"{"error": "request head too large"}"#[..]),
+        Refusal::TooLarge => (413, &br#"{"error": "request body too large"}"#[..]),
+        Refusal::Late => (408, &br#"{"error": "request timed out"}"#[..]),
+    };
+    close_after(client, &reply(status, &JSON, "Connection: close\r\n", body, head_only));
+}
+
+/// The body of a request, whole, at the pace a body has to come at (`Pace`). Larger than
+/// `max(limit, MAX_CHUNKED)` it is refused, as in Python: more than is inspected may pass, to a
+/// point. A client that waits to be told (`expected`) is told to send it, unless the length it
+/// names is one that is refused: nobody is asked for a body that will not be read.
+fn body_within(client: &mut TcpStream, buffer: &mut Vec<u8>, expected: bool, framing: Framing, limit: usize, (times, waits): (&Times, &mut Waits)) -> Result<Vec<u8>, Unread> {
+    if let Framing::Length(length) = framing {
+        if length > limit.max(MAX_CHUNKED) as u64 {
+            return Err(Unread::Refused(Refusal::TooLarge));
+        }
+    }
+    if expected {
+        let _ = client.write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
+    }
+    let mut pace = Pace::new(times, waits);
+    match framing {
+        Framing::Length(length) => {
+            let length = length as usize;
+            while buffer.len() < length {
+                let arrived = buffer.len();
+                pace.more(client, buffer, arrived)?;
+            }
+            let rest = buffer.split_off(length);
+            Ok(std::mem::replace(buffer, rest))
+        }
+        Framing::Chunked => read_chunked(|buffer, arrived| pace.more(client, buffer, arrived), buffer, MAX_CHUNKED),
+    }
+}
+
 /// A request that was read and judged, as it is sent on.
 struct Sent<'a> {
     head: &'a Head<'a>,
@@ -921,6 +1132,7 @@ struct Counts {
     forwarded: AtomicU64,
     unreadable: AtomicU64,
     too_large: AtomicU64,
+    timed_out: AtomicU64,
     upstream_failed: AtomicU64,
     upstream_reused: AtomicU64,
     tunnels: AtomicU64,
@@ -935,6 +1147,8 @@ struct Proxy {
     tarpits: AtomicUsize,
     shadow: Shadow,
     counts: Counts,
+    /// `TIMES`, except in tests, which cannot wait that long.
+    times: Times,
 }
 
 pub fn proxy(options: Options) -> io::Result<()> {
@@ -965,6 +1179,7 @@ pub fn proxy(options: Options) -> io::Result<()> {
         tarpits: AtomicUsize::new(0),
         shadow: Shadow::new(options.home.join("edge").join("shadow.jsonl"), options.shadow),
         counts: Counts::default(),
+        times: TIMES,
     });
     if options.idle_upstream > 0 {
         let tidy = Arc::clone(&proxy);
@@ -994,7 +1209,7 @@ pub fn proxy(options: Options) -> io::Result<()> {
 
 impl Proxy {
     fn connection(&self, mut client: TcpStream) {
-        if client.set_read_timeout(Some(IDLE)).is_err() || client.set_write_timeout(Some(WRITE)).is_err() {
+        if client.set_write_timeout(Some(WRITE)).is_err() {
             return;
         }
         let _ = client.set_nodelay(true);
@@ -1006,36 +1221,39 @@ impl Proxy {
         });
         let mut buffer: Vec<u8> = Vec::with_capacity(8192);
         let mut raw_head: Vec<u8> = Vec::with_capacity(2048);
+        let mut waits = Waits::default();
         loop {
-            let Some(head_len) = read_head(&mut client, &mut buffer) else {
-                // A head that is too long, or not whole within the time, or an empty line where a
-                // request should begin. A connection on which nothing came is just closed.
-                if !buffer.is_empty() {
-                    self.refuse(&mut client, if buffer.len() > MAX_HEAD { Refusal::TooMany } else { Refusal::Bad("a head that is not whole") }, false);
+            let head_len = match head_within(&mut client, &mut buffer, &self.times, &mut waits) {
+                Arrived::Head(head_len) => head_len,
+                // A connection on which nothing came, or nothing more, is just closed.
+                Arrived::Nobody => return,
+                // A head that is too long, or not whole within its time, or an empty line where a
+                // request should begin.
+                Arrived::Refused(refusal) => {
+                    self.refuse(&mut client, refusal, false);
+                    return;
                 }
-                return;
             };
             raw_head.clear();
             raw_head.extend(buffer.drain(..head_len));
-            if !self.request(&mut client, &mut buffer, &raw_head, &peer, local) {
+            if !self.request(&mut client, &mut buffer, &mut waits, &raw_head, &peer, local) {
                 return;
             }
         }
     }
 
     fn refuse(&self, client: &mut TcpStream, refusal: Refusal, head_only: bool) {
-        let (status, body, count) = match refusal {
-            Refusal::Bad(_) => (400, &br#"{"error": "bad request"}"#[..], &self.counts.unreadable),
-            Refusal::Unreadable => (400, &br#"{"error": "request body unreadable"}"#[..], &self.counts.unreadable),
-            Refusal::TooMany => (431, &br#"{"error": "request head too large"}"#[..], &self.counts.unreadable),
-            Refusal::TooLarge => (413, &br#"{"error": "request body too large"}"#[..], &self.counts.too_large),
+        let count = match refusal {
+            Refusal::Bad(_) | Refusal::Unreadable | Refusal::TooMany => &self.counts.unreadable,
+            Refusal::TooLarge => &self.counts.too_large,
+            Refusal::Late => &self.counts.timed_out,
         };
         count.fetch_add(1, Ordering::Relaxed);
-        close_after(client, &reply(status, &JSON, "Connection: close\r\n", body, head_only));
+        turn_away(client, refusal, head_only);
     }
 
     /// One request, from its head to the end of its answer. False when the connection ends with it.
-    fn request(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, raw_head: &[u8], peer: &str, local: bool) -> bool {
+    fn request(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, waits: &mut Waits, raw_head: &[u8], peer: &str, local: bool) -> bool {
         let head = parse_head(raw_head);
         let head_only = head.method == b"HEAD";
         let vetted = if one_line_end(raw_head) { vet(&head) } else { Err(Refusal::Bad("a line of the head that does not end in CR LF")) };
@@ -1057,7 +1275,8 @@ impl Proxy {
         }
         let published = self.engine.published();
         let limit = published.config.max_inspect_bytes;
-        let body = match self.body(client, buffer, &head, framing, limit) {
+        let read = body_within(client, buffer, waits_for_continue(&head), framing, limit, (&self.times, waits));
+        let body = match read {
             Ok(body) => body,
             Err(Unread::Closed) => {
                 self.refuse(client, Refusal::Unreadable, head_only);
@@ -1115,37 +1334,6 @@ impl Proxy {
             }
         }
         outcome.lasting
-    }
-
-    /// The body of a request, whole. Larger than `max(limit, MAX_CHUNKED)` it is refused, as in
-    /// Python: more than is inspected may pass, to a point.
-    fn body(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, head: &Head, framing: Framing, limit: usize) -> Result<Vec<u8>, Unread> {
-        let go_on = |client: &mut TcpStream| {
-            if waits_for_continue(head) {
-                let _ = client.write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
-            }
-        };
-        match framing {
-            Framing::Length(length) => {
-                // Refused by the length it names: the client is not asked for a body nobody will read.
-                if length > limit.max(MAX_CHUNKED) as u64 {
-                    return Err(Unread::Refused(Refusal::TooLarge));
-                }
-                let length = length as usize;
-                go_on(client);
-                while buffer.len() < length {
-                    if !more(client, buffer) {
-                        return Err(Unread::Closed);
-                    }
-                }
-                let rest = buffer.split_off(length);
-                Ok(std::mem::replace(buffer, rest))
-            }
-            Framing::Chunked => {
-                go_on(client);
-                read_chunked(client, buffer, MAX_CHUNKED)
-            }
-        }
     }
 
     fn judge(&self, request: &Original, inspected: &[u8], bodiless: bool) -> (Decision, Event) {
@@ -1300,6 +1488,7 @@ impl Proxy {
             "rules_not_portable": published.rules.iter().filter(|rule| rule.not_portable.is_some()).count(),
             "unreadable": count(&self.counts.unreadable),
             "too_large": count(&self.counts.too_large),
+            "timed_out": count(&self.counts.timed_out),
             "faults": count(&self.counts.faults),
             "forwarded": count(&self.counts.forwarded),
             "upstream_failed": count(&self.counts.upstream_failed),
@@ -1476,8 +1665,8 @@ mod tests {
     }
 
     fn unchunked(sent: &[u8], at_a_time: usize, most: usize) -> Result<(Vec<u8>, Vec<u8>), Unread> {
-        let mut buffer = Vec::new();
-        let body = read_chunked(&mut Slowly(sent, at_a_time), &mut buffer, most)?;
+        let (mut buffer, mut source) = (Vec::new(), Slowly(sent, at_a_time));
+        let body = read_chunked(|buffer, _| if more(&mut source, buffer) { Ok(()) } else { Err(Unread::Closed) }, &mut buffer, most)?;
         Ok((body, buffer))
     }
 
@@ -1735,6 +1924,18 @@ mod tests {
         wide.give(closed);
         assert_eq!(wide.take().map(|stream| port(&stream)), Some(fine_port));
         assert!(wide.take().is_none());
+        // The look is taken when a connection is handed out, not when it is put down: what came
+        // or ended while it waited is seen, however little of it and however late.
+        let ((spoken_to, mut speaking), (ended, ending), (still, _f)) = (pair(), pair(), pair());
+        let still_port = port(&still);
+        wide.give(still);
+        wide.give(spoken_to);
+        wide.give(ended);
+        speaking.write_all(b"H").unwrap();
+        drop(ending);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(wide.take().map(|stream| port(&stream)), Some(still_port));
+        assert!(wide.take().is_none());
 
         // Nor one that waited longer than connections are kept: those are closed without being asked for.
         let ((late, mut their_late), (later, _e)) = (pair(), pair());
@@ -1855,6 +2056,286 @@ mod tests {
             assert_eq!(ask(&mut upstream, b"GET / HTTP/1.1\r\n\r\n", b"", &mut Vec::new()), Err(false), "{:?}", String::from_utf8_lossy(said));
             served.join().unwrap();
         }
+    }
+
+    /// Times a test can wait for, far enough apart that a machine with much else to do keeps them apart.
+    const SHORT: Times = Times { idle: Duration::from_millis(1500), head: Duration::from_millis(400), body: Duration::from_millis(400), step: Duration::from_millis(200) };
+
+    /// What the proxy does with a connection up to where a request would be judged, with times
+    /// of its own: a request that was read whole is answered with the length of its body.
+    fn receiving(times: Times) -> std::net::SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for client in listener.incoming() {
+                let Ok(mut client) = client else { return };
+                std::thread::spawn(move || {
+                    let _ = client.set_write_timeout(Some(WRITE));
+                    let (mut buffer, mut waits) = (Vec::new(), Waits::default());
+                    loop {
+                        let length = match head_within(&mut client, &mut buffer, &times, &mut waits) {
+                            Arrived::Head(length) => length,
+                            Arrived::Nobody => return,
+                            Arrived::Refused(refusal) => return turn_away(&mut client, refusal, false),
+                        };
+                        let raw: Vec<u8> = buffer.drain(..length).collect();
+                        let head = parse_head(&raw);
+                        let read = vet(&head).map_err(Unread::Refused).and_then(|framing| body_within(&mut client, &mut buffer, waits_for_continue(&head), framing, 1 << 20, (&times, &mut waits)));
+                        match read {
+                            Ok(body) => {
+                                let said = body.len().to_string();
+                                if client.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{said}", said.len()).as_bytes()).is_err() {
+                                    return;
+                                }
+                            }
+                            Err(Unread::Closed) => return turn_away(&mut client, Refusal::Unreadable, false),
+                            Err(Unread::Refused(refusal)) => return turn_away(&mut client, refusal, false),
+                        }
+                    }
+                });
+            }
+        });
+        address
+    }
+
+    /// Send pieces with a pause after each, as long as the other side takes them, and return what
+    /// came back until the connection ended, with how long that took.
+    fn sent_slowly(address: std::net::SocketAddr, pieces: &[&[u8]], pause: Duration) -> (String, Duration) {
+        let started = Instant::now();
+        let mut client = TcpStream::connect(address).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        for piece in pieces {
+            if client.write_all(piece).is_err() {
+                break;
+            }
+            std::thread::sleep(pause);
+        }
+        let mut answer = Vec::new();
+        let _ = client.read_to_end(&mut answer);
+        (String::from_utf8_lossy(&answer).into_owned(), started.elapsed())
+    }
+
+    #[test]
+    fn the_head_of_a_request_has_its_time_in_all() {
+        let address = receiving(SHORT);
+        // A line every 60 ms: no read ever waits long, and the head is not whole when its time is over.
+        let lines: Vec<&[u8]> = std::iter::once(&b"GET / HTTP/1.1\r\nHost: a\r\n"[..]).chain(std::iter::repeat_n(&b"X-A: b\r\n"[..], 12)).collect();
+        let (answer, took) = sent_slowly(address, &lines, Duration::from_millis(60));
+        assert!(answer.starts_with("HTTP/1.1 408 Request Timeout\r\nContent-Type: application/json\r\nConnection: close\r\n"), "{answer:?}");
+        assert!(answer.ends_with("{\"error\": \"request timed out\"}"), "{answer:?}");
+        assert!(took >= SHORT.head && took < Duration::from_secs(5), "{took:?}");
+        // One that stops in the middle is not waited for as long as a connection is kept: its time is the head's.
+        let mut client = TcpStream::connect(address).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let started = Instant::now();
+        client.write_all(b"GET / HTTP/1.1\r\nHost").unwrap();
+        let mut answer = String::new();
+        client.read_to_string(&mut answer).unwrap();
+        assert!(answer.starts_with("HTTP/1.1 408 "), "{answer:?}");
+        assert!(started.elapsed() >= SHORT.head && started.elapsed() < SHORT.idle, "{:?}", started.elapsed());
+        // The same head within its time, in as many pieces.
+        let (answer, _) = sent_slowly(address, &[b"GET / HT", b"TP/1.1\r\nHost: a\r\nConn", b"ection: close\r\n\r\n"], Duration::from_millis(40));
+        assert_eq!(answer, "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n0");
+    }
+
+    #[test]
+    fn a_body_has_to_come_at_a_pace() {
+        let address = receiving(SHORT);
+        let head = b"POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 196608\r\n\r\n";
+        // One that stops is cut when the time a body has to start with is over.
+        let (answer, took) = sent_slowly(address, &[head, b"0123456789"], Duration::ZERO);
+        assert!(answer.starts_with("HTTP/1.1 408 Request Timeout\r\n"), "{answer:?}");
+        assert!(took >= SHORT.body && took < SHORT.idle, "{took:?}");
+        // One that comes a byte at a time is cut then as well, though no read waited long.
+        let drops: Vec<&[u8]> = std::iter::once(&head[..]).chain(std::iter::repeat_n(&b"x"[..], 40)).collect();
+        let (answer, took) = sent_slowly(address, &drops, Duration::from_millis(40));
+        assert!(answer.starts_with("HTTP/1.1 408 "), "{answer:?}");
+        assert!(took >= SHORT.body && took < Duration::from_secs(5), "{took:?}");
+        // In chunks it is the same.
+        let drops: Vec<&[u8]> = std::iter::once(&b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"[..]).chain(std::iter::repeat_n(&b"1\r\nx\r\n"[..], 40)).collect();
+        let (answer, _) = sent_slowly(address, &drops, Duration::from_millis(40));
+        assert!(answer.starts_with("HTTP/1.1 408 "), "{answer:?}");
+        // One that comes no slower than a body may: 16 KiB every 100 ms, where every 16 KiB buy
+        // 200 ms. It takes longer than a body has to start with, and is read to its end.
+        let part = vec![b'x'; BODY_STEP];
+        let mut steady: Vec<&[u8]> = vec![&head[..]];
+        steady.extend(std::iter::repeat_n(&part[..], 12));
+        let mut client = TcpStream::connect(address).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let started = Instant::now();
+        for piece in &steady {
+            client.write_all(piece).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let mut answer = [0u8; 44];
+        client.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer[..], b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n196608");
+        assert!(started.elapsed() > SHORT.body * 2, "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_connection_waits_for_the_next_request_only_so_long() {
+        let address = receiving(SHORT);
+        let mut client = TcpStream::connect(address).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let mut answer = [0u8; 39];
+        for _ in 0..3 {
+            // Between two requests there may be more time than the head of one may take.
+            client.write_all(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n").unwrap();
+            client.read_exact(&mut answer).unwrap();
+            assert_eq!(&answer[..], b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n0");
+            std::thread::sleep(SHORT.head + Duration::from_millis(100));
+        }
+        // After as long as a connection is kept it is closed, without a word: nothing was asked.
+        let started = Instant::now();
+        let mut rest = Vec::new();
+        client.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty(), "{:?}", String::from_utf8_lossy(&rest));
+        assert!(started.elapsed() < SHORT.idle + Duration::from_secs(3), "{:?}", started.elapsed());
+        // So is one on which nothing was ever sent.
+        let (answer, took) = sent_slowly(address, &[], Duration::ZERO);
+        assert!(answer.is_empty() && took >= SHORT.idle && took < SHORT.idle + Duration::from_secs(3), "{answer:?} {took:?}");
+    }
+
+    /// The requests an application saw, as `METHOD /path`.
+    type Seen = Arc<Mutex<Vec<String>>>;
+
+    /// The proxy on a home of its own (kept for as long as the proxy runs), its address, and what reached the application behind it.
+    struct Standing {
+        _home: crate::trials::Home,
+        proxy: Arc<Proxy>,
+        address: std::net::SocketAddr,
+        seen: Seen,
+    }
+
+    /// An application that answers every request with the length of its body, and says which came.
+    fn application() -> (std::net::SocketAddr, Seen) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let noted = Arc::clone(&seen);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let noted = Arc::clone(&noted);
+                std::thread::spawn(move || {
+                    let mut buffer = Vec::new();
+                    while let Some(length) = read_head(&mut stream, &mut buffer) {
+                        let raw: Vec<u8> = buffer.drain(..length).collect();
+                        let head = parse_head(&raw);
+                        let Ok(Framing::Length(body)) = vet(&head) else { return };
+                        while buffer.len() < body as usize {
+                            if !more(&mut stream, &mut buffer) {
+                                return;
+                            }
+                        }
+                        buffer.drain(..body as usize);
+                        noted.lock().unwrap().push(format!("{} {}", latin1(head.method), latin1(head.path)));
+                        let said = body.to_string();
+                        if stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{said}", said.len()).as_bytes()).is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        (address, seen)
+    }
+
+    /// The proxy as `proxy()` makes it, on a home of its own in front of `application()`, with
+    /// times a test can wait for. None where no Python is there to prepare the home.
+    fn standing(times: Times) -> Option<Standing> {
+        let home = crate::trials::Home::prepare(json!({"server": {"tarpit_ms": 0}}), json!([]))?;
+        let (behind, seen) = application();
+        let world = Arc::new(Real::new());
+        let proxy = Arc::new(Proxy {
+            engine: Engine::open(&home.dir(), Arc::clone(&world) as Arc<dyn World>).unwrap(),
+            world,
+            target: Target::parse(&format!("http://{behind}")).unwrap(),
+            kept: Kept { idle: Mutex::new(Vec::new()), most: 4 },
+            tarpits: AtomicUsize::new(0),
+            shadow: Shadow::new(home.dir().join("edge").join("shadow.jsonl"), 0),
+            counts: Counts::default(),
+            times,
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let serving = Arc::clone(&proxy);
+        std::thread::spawn(move || {
+            for client in listener.incoming() {
+                let Ok(client) = client else { return };
+                let serving = Arc::clone(&serving);
+                std::thread::spawn(move || serving.connection(client));
+            }
+        });
+        Some(Standing { _home: home, proxy, address, seen })
+    }
+
+    #[test]
+    fn the_times_a_client_has() {
+        // What the documentation says they are.
+        assert_eq!((TIMES.idle, TIMES.head, TIMES.body, TIMES.step, BODY_STEP), (Duration::from_secs(30), Duration::from_secs(15), Duration::from_secs(30), Duration::from_secs(1), 16 * 1024));
+        // The largest body there is may take some nine minutes, and no body longer.
+        let longest = TIMES.body + TIMES.step * (MAX_CHUNKED / BODY_STEP) as u32;
+        assert_eq!(longest, Duration::from_secs(542));
+    }
+
+    #[test]
+    fn the_proxy_lets_no_request_take_longer_than_a_request_may() {
+        let Some(Standing { _home, proxy, address, seen }) = standing(SHORT) else { return };
+        let late = |answer: &str| answer.starts_with("HTTP/1.1 408 Request Timeout\r\nContent-Type: application/json\r\nConnection: close\r\n") && answer.ends_with("{\"error\": \"request timed out\"}");
+        // A head that comes a line at a time and is not whole when its time is over.
+        let lines: Vec<&[u8]> = std::iter::once(&b"GET /slow/head HTTP/1.1\r\nHost: a\r\n"[..]).chain(std::iter::repeat_n(&b"X-A: b\r\n"[..], 12)).collect();
+        let (answer, took) = sent_slowly(address, &lines, Duration::from_millis(60));
+        assert!(late(&answer) && took >= SHORT.head && took < Duration::from_secs(5), "{answer:?} {took:?}");
+        // A body that stops, one that comes in drops, and one in chunks that does: none is waited for.
+        let (answer, took) = sent_slowly(address, &[b"POST /stalled HTTP/1.1\r\nHost: a\r\nContent-Length: 100\r\n\r\n", b"0123456789"], Duration::ZERO);
+        assert!(late(&answer) && took >= SHORT.body && took < SHORT.idle, "{answer:?} {took:?}");
+        let drops: Vec<&[u8]> = std::iter::once(&b"POST /drops HTTP/1.1\r\nHost: a\r\nContent-Length: 100\r\n\r\n"[..]).chain(std::iter::repeat_n(&b"x"[..], 40)).collect();
+        let (answer, took) = sent_slowly(address, &drops, Duration::from_millis(40));
+        assert!(late(&answer) && took >= SHORT.body && took < Duration::from_secs(5), "{answer:?} {took:?}");
+        let drops: Vec<&[u8]> = std::iter::once(&b"POST /chunks HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"[..]).chain(std::iter::repeat_n(&b"1\r\nx\r\n"[..], 40)).collect();
+        let (answer, _) = sent_slowly(address, &drops, Duration::from_millis(40));
+        assert!(late(&answer), "{answer:?}");
+        // What frames a body buys no time: a kilobyte of extension around every byte of it.
+        let wrapped = [b"1;".to_vec(), vec![b'a'; 1000], b"\r\nx\r\n".to_vec()].concat();
+        let padded: Vec<&[u8]> = std::iter::once(&b"POST /padded HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"[..]).chain(std::iter::repeat_n(&wrapped[..], 60)).collect();
+        let (answer, took) = sent_slowly(address, &padded, Duration::from_millis(20));
+        assert!(late(&answer) && took < Duration::from_secs(5), "{answer:?} {took:?}");
+        // A client that was told to send its body and does not is told so.
+        let (answer, _) = sent_slowly(address, &[b"POST /expected HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n"], Duration::ZERO);
+        assert!(answer.starts_with("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 408 Request Timeout\r\n"), "{answer:?}");
+        // Nothing of any of them reached the application, and each was counted for what it was.
+        assert_eq!(*seen.lock().unwrap(), Vec::<String>::new());
+        let count = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+        assert_eq!((count(&proxy.counts.timed_out), count(&proxy.counts.unreadable), count(&proxy.counts.forwarded)), (6, 0, 0));
+
+        // A body that comes no slower than a body may takes longer than a body has to start with, and arrives.
+        let part = vec![b'x'; BODY_STEP];
+        let mut client = TcpStream::connect(address).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let started = Instant::now();
+        client.write_all(b"POST /steady HTTP/1.1\r\nHost: a\r\nContent-Type: application/octet-stream\r\nContent-Length: 196608\r\n\r\n").unwrap();
+        for _ in 0..12 {
+            client.write_all(&part).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let mut answer = [0u8; 44];
+        client.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer[..], b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n196608");
+        assert!(started.elapsed() > SHORT.body * 2, "{:?}", started.elapsed());
+        // The connection is kept for the next request for longer than the head of one may take, and no longer than that.
+        std::thread::sleep(SHORT.head + Duration::from_millis(100));
+        client.write_all(b"GET /next HTTP/1.1\r\nHost: a\r\n\r\n").unwrap();
+        let mut answer = [0u8; 39];
+        client.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer[..], b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n0");
+        let waiting = Instant::now();
+        let mut rest = Vec::new();
+        client.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty() && waiting.elapsed() >= SHORT.idle - Duration::from_millis(100) && waiting.elapsed() < SHORT.idle + Duration::from_secs(3), "{rest:?} {:?}", waiting.elapsed());
+        assert_eq!(*seen.lock().unwrap(), ["POST /steady", "GET /next"]);
+        assert_eq!((count(&proxy.counts.timed_out), count(&proxy.counts.forwarded)), (6, 2));
     }
 
     #[test]

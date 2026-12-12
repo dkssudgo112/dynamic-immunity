@@ -66,12 +66,12 @@ fn python() -> Option<String> {
 }
 
 /// A data directory as `immunity` makes it, with a policy for an engine at the edge. Removed when dropped.
-struct Home {
+pub(crate) struct Home {
     path: PathBuf,
 }
 
 impl Home {
-    fn prepare(overrides: Value, antibodies: Value) -> Option<Home> {
+    pub(crate) fn prepare(overrides: Value, antibodies: Value) -> Option<Home> {
         let Some(python) = python() else {
             eprintln!("skipped: no Python that can prepare a data directory (set IMMUNITY_PYTHON)");
             return None;
@@ -92,7 +92,7 @@ impl Home {
         Some(Home { path })
     }
 
-    fn dir(&self) -> PathBuf {
+    pub(crate) fn dir(&self) -> PathBuf {
         self.path.join(".immunity")
     }
 
@@ -614,6 +614,12 @@ fn another_process_that_holds_the_store_does_not_hold_a_request() {
     assert!(waited < Duration::from_millis(500), "{waited:?}");
     assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events + 1);
     assert!(engine.kept_wrongly().is_empty());
+
+    // Nobody can keep the store to itself while the edge has it open: what would make a read
+    // wait as well does not get that far.
+    let alone = home.db();
+    alone.busy_timeout(Duration::from_millis(50)).unwrap();
+    assert!(alone.execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN IMMEDIATE;").is_err());
 }
 
 #[test]
