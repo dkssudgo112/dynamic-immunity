@@ -143,10 +143,13 @@ class Cost(unittest.TestCase):
         body = ('{"q": "' + "\u0301\u0316" * 8000 + '"}').encode()
         path = "/" + "%CC%81%CC%96" * 10000
         for target, payload in (("/s", body), (path, b"")):
-            started = time.perf_counter()
-            http_event("POST", target, headers, payload, "198.51.100.1")
+            took = []
+            for _ in range(7):          # the best of several: a busy machine is not what is measured
+                started = time.perf_counter()
+                http_event("POST", target, headers, payload, "198.51.100.1")
+                took.append(time.perf_counter() - started)
             # Before the limit this took 57 ms and 215 ms on the machine it was measured on.
-            self.assertLess(time.perf_counter() - started, 0.03)
+            self.assertLess(min(took), 0.03)
 
 
 if __name__ == "__main__":

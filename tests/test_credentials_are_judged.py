@@ -61,6 +61,15 @@ class RulesSeeTheValue(unittest.TestCase):
         self.assertFalse([key for key in kept if key.startswith("_")])
         self.assertEqual(list(kept), [key for key in seen if not key.startswith("_")])        # in the order the view has them
 
+    def test_a_name_that_only_reads_like_one_once_it_is_decoded(self):
+        # The parameters went by the name as normalized, the query by the name as sent: the value
+        # was replaced in one and kept beside it in the other.
+        for target in (f"/a?tok%2565n={MARK}", f"/a?\uff54\uff4f\uff4b\uff45\uff4e={MARK}", f"/a?pass%E2%80%8Bword={MARK}",
+                       f"/a?x=1&PASS%57ORD={MARK}"):
+            kept = stored_view(view(target))
+            self.assertNotIn(MARK, str(kept), target)
+            self.assertIn("=<redacted>", kept["query"], target)
+
     def test_a_request_with_nothing_to_hide_is_kept_as_it_is(self):
         seen = view("/search?q=red+shoes&page=2")
         self.assertNotIn("_kept", seen)

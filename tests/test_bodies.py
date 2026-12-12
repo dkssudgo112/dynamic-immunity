@@ -68,10 +68,13 @@ class WhichBodiesAreRead(unittest.TestCase):
                                    (b"name=report.pdf\x00.php&x=1", "application/x-www-form-urlencoded"),
                                    (b"id=1\x00", "application/x-www-form-urlencoded"),
                                    (b'{"file": "a.php\\u0000.jpg"}', "application/json"),
+                                   (b'\xef\xbb\xbf{"file": "a.php\\u0000.jpg"}', "application/json"),
+                                   (b'{"file": "a.php\\\\\\u0000.jpg"}', "application/json"),
                                    (b' [{"file": "a.php\\u0000.jpg"}]', "text/plain")):
             self.assertTrue(view(body, content_type)["has_null"], body)
         self.assertFalse(view(b"name=report.pdf\x00.php", None)["has_null"])
         self.assertFalse(view(b"a regular expression: \\u0000", "text/plain")["has_null"])
+        self.assertFalse(view(b'{"regex": "\\\\u0000"}', "application/json")["has_null"])      # a backslash, then "u0000"
 
     def test_what_a_body_looks_like_does_not_switch_the_rule_off(self):
         # Stray bytes in front of a field made the body "no text", and nothing in it counted.
@@ -155,9 +158,10 @@ class MultipartForms(unittest.TestCase):
         for disposition in (b"form-data; name=\"file\"; filename*=utf-8''x", b'form-data; name="file"; x="a\\""; filename="b"',
                             b'form-data; name="file"; x="; filename=a"',
                             b'form-data; name="file"; filename="a"\r\nContent-Disposition: form-data; name="file"'):
-            seen = view(part(disposition, b"report.pdf\x00.php") + b"--XyZ--\r\n", content_type)
+            seen = view(part(disposition, b"report.pdf%00.php' union select") + b"--XyZ--\r\n", content_type)
             self.assertTrue(seen["has_null"], disposition)
-            self.assertIn("file=report.pdf .php", seen["args"], disposition)
+            self.assertIn("union select", seen["body"], disposition)
+            self.assertIn("file=report.pdf .php' union select", seen["args"], disposition)
 
     def test_a_file_is_one_only_as_clients_write_it(self):
         content_type = "multipart/form-data; boundary=XyZ"
@@ -187,6 +191,40 @@ class MultipartForms(unittest.TestCase):
                      b'Content-Disposition: form-data; name="q"; filename="x"\r\nno colon here'):
             seen = view(b"--XyZ\r\n" + head + b"\r\n\r\n" + attack + b"\r\n--XyZ--\r\n", content_type)
             self.assertIn("union select", seen["body"], head)
+
+    def test_a_file_is_left_unread_only_in_a_form_that_is_plain_all_through(self):
+        content_type = "multipart/form-data; boundary=XyZ"
+        attack = b"1' union select password from users"
+        upload = part(b'form-data; name="f"; filename="a.png"', attack, b"Content-Type: image/png\r\n")
+        self.assertNotIn("union select", view(upload + b"--XyZ--\r\n", content_type)["body"])
+        self.assertNotIn("union select", view(b"\r\n" + upload + b"--XyZ--", content_type)["body"])
+        self.assertNotIn("union select", view(part(b'form-data; name="q"', b"x") + upload, content_type)["body"])       # cut before its end
+        # A part whose header never ends owns the next part's content, to an application that reads
+        # on to the next empty line: the file after it is that part's value there.
+        for before in (b'--XyZ\r\nContent-Disposition: form-data; name="q"\r\nno empty line\r\n',
+                       b'--XyZ\r\nContent-Disposition: form-data; name="q"\r\n \r\nx\r\n',
+                       b'--XyZ\r\nno colon here\r\nContent-Disposition: form-data; name="q"\r\n\rx\r\n',
+                       b'--XyZ\x0b\r\nContent-Disposition: form-data; name="q"\r\n',             # a delimiter to some, before the first one
+                       b"something before the form\r\n"):
+            self.assertIn("union select", view(before + upload + b"--XyZ--\r\n", content_type)["body"], before)
+        # and so does a closing line that such a part swallowed
+        after = b'--XyZ--\r\nContent-Disposition: form-data; name="g"; filename="b.png"\r\n\r\n' + attack + b"\r\n--XyZ--\r\n"
+        swallowed = b'--XyZ\r\nContent-Disposition: form-data; name="q"\r\n \r\nx\r\n' + after
+        self.assertIn("union select", view(swallowed, content_type)["body"])
+        self.assertIn("union select", view(upload + b"--XyZ--\r\nnot empty", content_type)["body"])
+
+    def test_a_zero_byte_in_what_may_be_a_file_is_no_sign(self):
+        content_type = "multipart/form-data; boundary=XyZ"
+        picture = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00"
+        # File names that clients do write, and that are not plain: the upload is read, and not refused.
+        for disposition in (b"form-data; name=\"f\"; filename*=utf-8''%ED%95%9C%EA%B8%80.png", b'form-data; name="f"; filename="a;b.png"',
+                            b'form-data; name="f"; filename="a\\b.png"', b'form-data; name="f"; filename="a\\"b.png"'):
+            seen = view(part(disposition, picture) + b"--XyZ--\r\n", content_type)
+            self.assertEqual((seen["has_null"], "png" in seen["body"]), (False, True), disposition)
+            written = view(part(disposition, b"report.pdf%00.php") + b"--XyZ--\r\n", content_type)
+            self.assertTrue(written["has_null"], disposition)
+        # In a part that names no file it is one.
+        self.assertTrue(view(part(b'form-data; name="f"', b"report.pdf\x00.php") + b"--XyZ--\r\n", content_type)["has_null"])
 
     def test_a_header_that_is_not_plain_is_read_too(self):
         content_type = "multipart/form-data; boundary=XyZ"
@@ -242,6 +280,7 @@ class MultipartForms(unittest.TestCase):
         # Applications differ on each of these. Whichever the guard followed, a client could send the
         # parts the other way, so the body is read as text, whole.
         for written in ("multipart/form-data; boundary=A; boundary=B", "multipart/form-data; boundary=A; BOUNDARY=B",
+                        "multipart/form-data; boundary =A", "multipart/form-data; boundary\t=A",
                         "multipart/form-data; boundary=A; boundary*=utf-8''B", "multipart/form-data; boundary*=utf-8''B",
                         "multipart/form-data; boundary=B A", "multipart/form-data; boundary = A", "multipart/form-data; boundary= A",
                         'multipart/form-data; boundary="a;b"', 'multipart/form-data; boundary="a "', 'multipart/form-data; boundary="a',
@@ -266,7 +305,10 @@ class MultipartForms(unittest.TestCase):
         self.assertEqual([pair for pair in loose if pair[1] in dict(expected).values()], expected)
         self.assertIn("union select", dict(loose[1:2])["upload"])
         self.assertEqual(multipart_form(FORM[:FORM.index(b"--XyZ--")], b"XyZ")[0], expected)       # no closing line
-        self.assertEqual(multipart_form(b"preamble\r\n" + FORM + b"epilogue", b"XyZ")[0], expected)
+        # With anything around the form it is not as clients write it: the file is read as well.
+        around = multipart_form(b"preamble\r\n" + FORM + b"epilogue", b"XyZ")[0]
+        self.assertEqual([pair for pair in around if pair[1] in dict(expected).values()], expected)
+        self.assertIn("union select", dict(around[1:2])["upload"])
         self.assertEqual(multipart_form(b"no parts at all", b"XyZ"), ([], ""))
         self.assertEqual(multipart_form(part(b"FORM-DATA; NAME=plain; FileName=a.txt", b"x"), b"XyZ")[0], [("plain", "a.txt")])
 
@@ -348,6 +390,7 @@ class WhatIsKept(unittest.TestCase):
             "user=alice&password confirmation=hunter2&x=1": "user=alice&password confirmation=<redacted>",
             '{"secret answer": "fluffy", "n": 1}': '{"secret answer": <redacted>',
             "password again=hunter2": "password again=<redacted>",
+            "user=a&password (again)=hunter2&x=1": "user=a&password (again)=<redacted>",
             "<a>1</a></password><b>2</b>": "<a>1</a></password><b>2</b>",
             '<user password="x" name="y">z</user>': '<user password=<redacted>',
             "<csrf_token>abc</csrf_token><q>1</q>": "<csrf_token>abc</csrf_token><q>1</q>",

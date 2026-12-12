@@ -70,7 +70,10 @@ def _query(query: str) -> tuple[str, str]:
     seen, kept = [], []
     for name, value in parse_qsl(query, keep_blank_values=True):
         seen.append(f"{name}={value}")
-        kept.append(f"{name}=<redacted>" if any(s in name.lower() for s in SECRET_PARAMS) else seen[-1])
+        # By the name as it was sent and as it reads once normalized: ``tok%2565n`` and a full-width
+        # ``token`` are ``token`` in what is kept, and their values must not be kept beside it.
+        secret = _names_secret(name.lower()) or _names_secret(norm_text(name, limit=128))
+        kept.append(f"{name}=<redacted>" if secret else seen[-1])
     return "&".join(seen), "&".join(kept)
 
 
@@ -106,12 +109,12 @@ def boundary_of(content_type: str) -> bytes:
         return b""
     boundary = None
     for parameter in rest.split(";"):
-        name, found, value = parameter.partition("=")
-        name = name.strip(" \t").lower()
+        written, found, value = parameter.partition("=")
+        name = written.strip(" \t").lower()
         if not name.startswith("boundary"):
             continue
         value = value.rstrip(" \t")
-        if name != "boundary" or not found or boundary is not None:
+        if name != "boundary" or not found or boundary is not None or written != written.rstrip(" \t"):
             return b""
         if value[:1] == '"':
             if len(value) < 3 or value[-1] != '"' or value[-2] == " " or not _BOUNDARY_QUOTED.issuperset(value[1:-1]):
@@ -327,8 +330,9 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
 
     For a file the value is the name it was sent under: what a file is called is something an
     application acts on, what it contains is not a parameter, and it is not read. A part is a file
-    only if it is written the plain way (``_plain``), has a file name every application takes for
-    one (``_is_a_file``), and holds nothing that could be read as a delimiter. Any other part is
+    only if it is written the plain way (``_plain``) in a form that is plain all through, has a
+    file name every application takes for one (``_is_a_file``), and holds nothing that could be
+    read as a delimiter. Any other part is
     read as a field: its content, its content decoded where the part names an encoding
     (``_decoded``), its file names, and its header too if that is not plain. Whatever in the body
     is no part a form would have (text before the first delimiter, a part without a name) is in
@@ -339,13 +343,21 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
     marker = b"--" + boundary
     fields: list[tuple[str, str]] = []
     loose: list[bytes] = [part for part in parts[:1] if part.strip()]
-    for part in parts[1:]:
-        plain = _plain(part)
+    read = [_plain(part) for part in parts[1:]]
+    # A part is where it is only if every reader took the parts before it apart alike. One part
+    # whose header never ends is, to an application that reads on to the next empty line, the
+    # owner of the next part's content, file or not. So a file is left unread only in a form that
+    # is plain all through: nothing before the first delimiter, every part plain and without
+    # anything in its content that could be a delimiter to somebody (a part that seems to end
+    # later than it does hides the same), nothing after the last part but perhaps an empty rest.
+    whole = not loose and all((plain is not None and marker not in plain[2]) or (at == len(read) - 1 and not parts[-1].strip())
+                              for at, plain in enumerate(read))
+    for part, plain in zip(parts[1:], read):
         if plain is not None:
             said, head, content = plain
             name: bytes | None = said[b"name"]
             filenames = [said[key] for key in (b"filename", b"filename*") if key in said]
-            certain = _is_a_file(said) and marker not in content
+            certain = whole and _is_a_file(said)
         else:
             # The header ends at the first empty line, whichever way its lines end. Looking for one
             # kind of line end first took everything up to the first ``\r\n\r\n`` for the header,
@@ -370,8 +382,11 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
             content = content[:-1]
         key = (name or b"").decode("utf-8", "replace")
         if not certain:
-            fields.append((key, content.decode("utf-8", "replace")))
-            fields += [(key, text.decode("utf-8", "replace")) for text in _decoded(head, content)]
+            # A part that names a file in some way is a file to some application, and files are
+            # made of zero bytes. It is read, since to another application it may be a field, but
+            # a zero byte in it is no sign of anything; one that is written out (``%00``) still is.
+            for text in (content, *_decoded(head, content)):
+                fields.append((key, (text.replace(b"\x00", b"") if filenames else text).decode("utf-8", "replace")))
         fields += [(key, filename.decode("utf-8", "replace")) for filename in filenames]
     said_text = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
     return fields, "&".join(said_text)
@@ -380,7 +395,12 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
 def _says_null(text: str) -> bool:
     """A zero byte in the beginning of a body: the byte, one written as ``%00``, or, in what begins
     like JSON, one written the way JSON writes it."""
-    return has_null(text) or (text.lstrip(" \t\r\n")[:1] in ("{", "[") and "\\u0000" in text)
+    return has_null(text) or (text.lstrip("\ufeff \t\r\n")[:1] in ("{", "[") and _JSON_NULL.search(text) is not None)
+
+
+# ``\u0000`` after an even number of backslashes. After an odd number the backslash before the ``u``
+# is itself escaped, and the text says a backslash and "u0000".
+_JSON_NULL = re.compile(r"(?<!\\)(?:\\\\)*\\u0000")
 
 
 def request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None = None,
@@ -692,7 +712,7 @@ def redact_body(text: str) -> str:
         # quotation mark, and blanks may stand before what gives it its value. This also cuts
         # "my secret recipe: salt", which names no credential: keeping a word too few is the
         # smaller fault.
-        while end < limit and (text[end] in _NAME_START or text[end] == " "):
+        while end < limit and (text[end] in _NAME_START or text[end] in " ()"):
             end += 1
         if end < len(text) and text[end] in "\"'":
             end += 1
