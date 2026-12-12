@@ -25,7 +25,7 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboar
 - A request that could be taken apart in more than one way is answered 400: a length and chunks, two lengths, a header line that is not `Name: value`, a second `Host` or `Content-Type`, a target that is not a path. What the application would read differently from the proxy would reach it unjudged.
 - A header that comes more than once is one line for the guard and for the application, joined with a comma.
 - WebSocket upgrades are evaluated at the handshake and tunnelled once the application has answered 101. No other protocol switch is passed on.
-- The proxy is HTTP/1.1 on the standard library. It is a reference implementation and has not been load-tested.
+- **Who is the proxy.** If `immunity-edge` is installed or built (`cargo build --release` in `edge/`) and neither side speaks TLS, this command starts `immunity-edge proxy`, the same proxy in Rust on every core, and stays beside it for the defender and the rules. With `--cert` and `--key`, with an `https://` upstream, without the edge, or with `--engine python`, this process is the proxy: HTTP/1.1 on the standard library, a reference implementation that passes a few thousand requests a second. Both work on the same store. [edge.md](edge.md#the-proxy) has what the edge's proxy allows and where the two differ, [performance.md](performance.md) what each passes a second.
 
 ### Behind nginx, Envoy or Traefik
 

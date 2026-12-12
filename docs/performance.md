@@ -1,6 +1,6 @@
 # Performance
 
-What the reflex layer costs a request, how much traffic one process can judge, and what happens beyond that.
+What the reflex layer costs a request, how much traffic one process can judge, what happens beyond that, and what the same engine in Rust does with the same load.
 
 The numbers are from [`benchmarks/latency.py`](../benchmarks/latency.py) on one machine: an Apple M4 with 10 cores, macOS, Python 3.14.2, SQLite 3.53.4 on the internal SSD. The traffic is made up: 2,000 visitors of a shop sending 200 requests a second between them. In-process cases run on a simulated clock, endpoint cases over loopback. Read them as orders of magnitude and as a way to compare versions. They are not a forecast for your site; the script runs anywhere the package does.
 
@@ -61,7 +61,63 @@ A request waits at most `server.max_wait_ms` (50). With 256 threads the wait is 
 
 Through the authz endpoint a check takes 0.18 ms when nothing else is waiting, and one process answers about 6,500 a second. About 50% of that time is Python's HTTP server, not the engine. With a new connection for every check it is about 3,200 a second, which is why the nginx snippet keeps its connections.
 
-## With the edge in front
+## The engine in Rust
+
+Everything above is the Python engine, one request at a time. [`immunity-edge`](edge.md) is the same engine in Rust and judges on every core. [`benchmarks/edge_engine.py`](../benchmarks/edge_engine.py) puts the same load on `immunity-edge check` and on `immunity authz`, each on a store of its own: check requests as nginx's `auth_request` sends them, over connections that stay open, for five seconds each. The load generator ([`benchmarks/loadgen`](../benchmarks/loadgen)) runs on the same machine and takes its share of the ten cores, so these figures are a floor.
+
+| Load | Endpoint | Answered a second | p50 | p99 | Passed | Refused | Not judged | Judged, not recorded |
+|---|---|---|---|---|---|---|---|---|
+| known clients, 8 connections | `immunity-edge check` | 121,769 | 0.06 ms | 0.1 ms | 609,243 | 0 | 0 | 0 |
+| known clients, 8 connections | `immunity authz` | 6,531 | 1.18 ms | 2.5 ms | 32,685 | 0 |  |  |
+| known clients, 64 connections | `immunity-edge check` | 147,044 | 0.09 ms | 5.4 ms | 735,680 | 0 | 10 | 313 |
+| known clients, 64 connections | `immunity authz` | 6,190 | 10.03 ms | 11.6 ms | 31,022 | 0 |  |  |
+| new addresses, 64 connections | `immunity-edge check` | 34,248 | 1.19 ms | 22.9 ms | 171,411 | 0 | 19 | 204 |
+| new addresses, 64 connections | `immunity authz` | 5,440 | 11.09 ms | 31.4 ms | 27,264 | 0 |  |  |
+| new addresses, 1,024 connections | `immunity-edge check` | 36,175 | 27.15 ms | 207.8 ms | 182,126 | 0 | 34078 | 2042 |
+| new addresses, 1,024 connections | `immunity authz` | 5,746 | 78.30 ms | 5962.5 ms | 44,841 | 0 |  |  |
+| attacks from new addresses, 64 connections | `immunity-edge check` | 4,945 | 13.32 ms | 19.9 ms | 0 | 24,876 | 0 | 0 |
+| attacks from new addresses, 64 connections | `immunity authz` | 2,106 | 30.80 ms | 61.4 ms | 14 | 10,579 |  |  |
+| attacks from new addresses, 1,024 connections | `immunity-edge check` | 19,160 | 53.96 ms | 126.0 ms | 0 | 96,903 | 0 | 75863 |
+| attacks from new addresses, 1,024 connections | `immunity authz` | 5,923 | 78.30 ms | 5958.7 ms | 45,812 | 317 |  |  |
+
+*Passed* and *refused* are the answers the load generator got. *Not judged* is the edge's own count of requests it had no time for and answered by the rules alone; *judged, not recorded* of those it judged in full and could not write down in time. The Python endpoint does not report either.
+
+- **Clients the engine knows** are what most traffic is: nothing has to be written, and the edge answers about 120,000 to 150,000 checks a second where the Python endpoint answers about 6,500. A check takes 0.06 ms.
+- **An address nobody has seen** is a record to write, and one connection writes. That is the edge's limit for such traffic: about 35,000 a second. With 1,024 connections, which is more than are judged at a time, four in five are still judged in full; the others are answered by the rules alone.
+- **Attacks from addresses nobody has seen** are the most expensive request there is: an event, an incident and two client records. Recorded in full, the edge takes about 5,000 a second. When more arrive, every one is still refused, because a request there is no time to record is still held against the rules: of 96,903 attacks over 1,024 connections none passed. The Python endpoint in the same situation refused 317 and passed 45,812: what it cannot judge in time it lets pass (`server.overload`), and at that load that is nearly everything. Behind nginx the answer to this was to limit connections in front; with the edge it is not needed for this reason.
+
+As a proxy ([`benchmarks/edge_proxy.py`](../benchmarks/edge_proxy.py)): `immunity-edge proxy` and `immunity proxy` in front of the same small application, requests with and without a body.
+
+| Request | Connections | Proxy | Passed a second | p50 | p99 | Answered | Not 2xx | Failed |
+|---|---|---|---|---|---|---|---|---|
+| GET | 1 | `immunity-edge proxy` | 20,968 | 0.04 ms | 0.08 ms | 104,949 | 0 | 0 |
+| GET | 1 | `immunity-edge proxy --idle-upstream 0` | 9,836 | 0.10 ms | 0.16 ms | 49,230 | 0 | 0 |
+| GET | 1 | `immunity proxy` | 4,069 | 0.24 ms | 0.34 ms | 20,367 | 0 | 0 |
+| GET | 16 | `immunity-edge proxy` | 90,181 | 0.16 ms | 0.55 ms | 451,380 | 0 | 0 |
+| GET | 16 | `immunity-edge proxy --idle-upstream 0` | 31,022 | 0.45 ms | 1.32 ms | 155,196 | 0 | 0 |
+| GET | 16 | `immunity proxy` | 3,758 | 4.20 ms | 5.00 ms | 18,816 | 0 | 0 |
+| GET | 64 | `immunity-edge proxy` | 88,351 | 0.23 ms | 13.63 ms | 442,280 | 0 | 0 |
+| GET | 64 | `immunity-edge proxy --idle-upstream 0` | 21,866 | 1.89 ms | 61.28 ms | 109,777 | 538 | 0 |
+| GET | 64 | `immunity proxy` | 3,761 | 16.92 ms | 18.03 ms | 18,868 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 1 | `immunity-edge proxy` | 14,662 | 0.07 ms | 0.08 ms | 73,386 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 1 | `immunity-edge proxy --idle-upstream 0` | 8,712 | 0.11 ms | 0.13 ms | 43,596 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 1 | `immunity proxy` | 1,985 | 0.50 ms | 0.55 ms | 9,937 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 16 | `immunity-edge proxy` | 76,599 | 0.17 ms | 0.78 ms | 383,405 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 16 | `immunity-edge proxy --idle-upstream 0` | 30,119 | 0.47 ms | 0.79 ms | 150,754 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 16 | `immunity proxy` | 2,586 | 6.11 ms | 8.05 ms | 12,946 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 64 | `immunity-edge proxy` | 72,660 | 0.23 ms | 22.77 ms | 363,518 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 64 | `immunity-edge proxy --idle-upstream 0` | 28,708 | 1.93 ms | 8.09 ms | 143,587 | 0 | 0 |
+| POST, 1,024 bytes of JSON | 64 | `immunity proxy` | 2,571 | 24.81 ms | 35.51 ms | 12,917 | 0 | 0 |
+| GET, every client new | 64 | `immunity-edge proxy` | 26,257 | 1.51 ms | 28.13 ms | 131,412 | 0 | 0 |
+| GET, every client new | 64 | `immunity-edge proxy --idle-upstream 0` | 21,580 | 1.85 ms | 22.67 ms | 108,038 | 0 | 0 |
+| GET, every client new | 64 | `immunity proxy` | 3,278 | 18.09 ms | 42.28 ms | 16,484 | 0 | 0 |
+| POST, 1,024 bytes of JSON, every client new | 64 | `immunity-edge proxy` | 26,031 | 1.61 ms | 24.32 ms | 130,298 | 0 | 0 |
+| POST, 1,024 bytes of JSON, every client new | 64 | `immunity-edge proxy --idle-upstream 0` | 19,553 | 2.09 ms | 28.35 ms | 97,882 | 0 | 0 |
+| POST, 1,024 bytes of JSON, every client new | 64 | `immunity proxy` | 2,406 | 25.98 ms | 52.32 ms | 12,080 | 0 | 0 |
+
+Over one connection a request through the edge's proxy takes 0.04 ms (0.07 ms with a 1 KB body), and through the Python proxy 0.24 ms (0.5 ms). With sixteen connections and more the edge passes 70,000 to 90,000 requests a second where the Python proxy passes 2,500 to 4,000: the Python proxy is one process that judges one request at a time, and it opens a connection to the application for each. The edge keeps its connections to the application. Told not to (`--idle-upstream 0`), it passes 20,000 to 30,000; the 538 answers that were not 2xx in one of those runs are this machine with no local port left for one more connection, as the note under the full table says. With a client nobody has seen behind every request, the record to write is the limit, as at the endpoint: about 26,000 a second.
+
+## With the pre-filter in front
 
 | Over loopback | Connections | Reused | Requests a second | Round trip |
 |---|---|---|---|---|
@@ -70,11 +126,11 @@ Through the authz endpoint a check takes 0.18 ms when nothing else is waiting, a
 | The edge in front of the endpoint | 32 | yes | 58,237 | 96.1 / 197.8 / 470.6 |
 | The edge in front of the endpoint | 32 | no | 30,637 | 264.9 / 839.1 / 2299.7 |
 
-The [edge](edge.md) is a small program in Rust between nginx and the endpoint. It refuses blocked clients, passes the requests no rule can match, and asks the engine about the rest. In this measurement it settled 48,860 checks itself and asked the engine about 0: every request of the benchmark's visitors is one it can settle, so this is the best case.
+`immunity-edge serve` is the edge's earlier arrangement, a [pre-filter](edge.md#the-edge-that-asks) between nginx and the Python endpoint. It refuses blocked clients, passes the requests no rule can match, and asks the Python engine about the rest. In this measurement it settled 48,860 checks itself and asked the engine about 0: every request of the benchmark's visitors is one it can settle, so this is the best case.
 
-A check takes 0.05 ms instead of 0.18, and 32 connections get 58,200 answers a second instead of 6,500, with a round trip of 0.1 ms instead of 4.85. The load here comes from Python processes on the same machine, and they are what limits the figure: a load generator written in Rust got 160,000 answers a second out of the same edge with 8 connections (p50 0.05 ms, p99 0.08 ms) and 200,000 with 64, against 5,800 from the endpoint alone. That generator is not in the repository.
+A check takes 0.05 ms instead of 0.18, and 32 connections get 58,200 answers a second instead of 6,500, with a round trip of 0.1 ms instead of 4.85. The load here comes from Python processes on the same machine, and they are what limits the figure: a load generator written in Rust got 160,000 answers a second out of the same edge with 8 connections (p50 0.05 ms, p99 0.08 ms) and 200,000 with 64, against 5,800 from the endpoint alone. That generator is [`benchmarks/loadgen`](../benchmarks/loadgen).
 
-On real traffic the edge asks about more. In the conformance test's ordinary requests, which include parameter names like `&copy=` and `&region=` that the engine reads as HTML entities, it settles 88% and asks about 12%. What it asks about is limited by the engine as before, so the share decides what the pair can carry: at 12% asked and 6,500 answers a second from the engine, at most about 54,000 requests a second.
+On real traffic the edge asks about more. In the conformance test's ordinary requests, which include parameter names like `&copy=` and `&region=` that the engine reads as HTML entities, and since 0.0.2 none with a parameter named like a credential or a header that comes twice, it settles 87% and asks about 13%. What it asks about is limited by the engine as before, so the share decides what the pair can carry: at 13% asked and 6,500 answers a second from the engine, at most about 50,000 requests a second.
 
 ## Under attack
 
@@ -120,8 +176,9 @@ The limit on waiting was first a limit on the number of decisions in progress: b
 
 ## What this does not show
 
-- One machine, one run, made-up traffic. No nginx and no TLS in the path; loopback is not a network.
-- The built-in proxy was not measured. It is a reference implementation.
+- One machine, one run, made-up traffic. No nginx and no TLS in the path; loopback is not a network. The edge's figures were taken with the load generator beside it on the same ten cores.
+- macOS on Apple silicon only. Linux, where this would run, was not measured.
+- The Python proxy was measured only as far as the table above goes. It is a reference implementation.
 - Other Python versions and slower disks. A disk that is slow to write makes new clients and attacks more expensive and leaves known visitors alone.
 - Several engine processes on one data directory. Two processes that judge the same client at the same moment can lose one of the two updates, so this is not a supported way to use more cores.
 - Memory, and anything that only shows over days.
@@ -133,6 +190,9 @@ PYTHONPATH=src python benchmarks/latency.py --json out.json --markdown out.md   
 PYTHONPATH=src python benchmarks/latency.py --skip-authz                          # opens no sockets
 cd edge && cargo build --release && cd ..
 PYTHONPATH=src python benchmarks/latency.py --edge edge/target/release/immunity-edge
+cargo build --release --manifest-path benchmarks/loadgen/Cargo.toml
+PYTHONPATH=src python benchmarks/edge_engine.py --json out.json --markdown out.md  # the two endpoints under the same load
+PYTHONPATH=src python benchmarks/edge_proxy.py --json out.json --markdown out.md   # the two proxies
 ```
 
 To measure an earlier version, check it out in a second working copy and point `PYTHONPATH` at its `src`. The script leaves out what that version does not have.

@@ -6,15 +6,16 @@
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-3fb950"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-39c5cf">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
-  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-8b98a5">
-  <img alt="Version 0.0.1" src="https://img.shields.io/badge/version-0.0.1-d29922">
+  <img alt="Python dependencies: none" src="https://img.shields.io/badge/python%20dependencies-none-8b98a5">
+  <img alt="Request path: Python or Rust" src="https://img.shields.io/badge/request%20path-Python%20%C2%B7%20Rust-8b98a5">
+  <img alt="Version 0.0.2" src="https://img.shields.io/badge/version-0.0.2-d29922">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
 
 > [!WARNING]
-> **Version 0.0.1, pre-release.** This is an early preview. Nobody has run it in production yet, and commands, configuration keys and the rule format may still change. Start in observe mode, which blocks nothing. See [Status and limits](#status-and-limits).
+> **Version 0.0.2, pre-release.** This is an early preview. Nobody has run it in production yet, and commands, configuration keys and the rule format may still change. Start in observe mode, which blocks nothing. See [Status and limits](#status-and-limits).
 
 # Dynamic Immunity
 
@@ -100,6 +101,8 @@ flowchart LR
 - The **AI defender** is where the judgement happens. It wakes when an incident opens, reads what that client has been doing, and acts within seconds: quarantines the client, writes a rule for the request shape, plants a decoy, raises the engine's sensitivity during a campaign. It also patrols on a timer, reads new advisories, and reviews your own code.
 
 If no model is connected, the reflex layer still runs and a simpler, model-free learner takes over. `immunity status` says so in red, because that is a reduced mode.
+
+**The reflex layer for servers is written twice.** In Python, which is the reference and needs nothing but the standard library, and in Rust (`immunity-edge`), which judges the same requests the same way on every core of the machine. Both work on the same store, so choosing between them is one option of one command. Neither is trusted to match the other. Tests send both the same requests and compare what they decide and what they write down; in operation the Rust engine hands a sample of what it judged to the Python reader, and an alert is raised if the two differ. [docs/edge.md](docs/edge.md) has how, and [docs/performance.md](docs/performance.md) what each answers a second.
 
 ### The immune cycle
 
@@ -196,9 +199,10 @@ The defender in the arena can be the connected model (`immunity arena --writer m
 
 | You run | Attach with | Notes |
 |---|---|---|
-| Any HTTP server | `immunity proxy --upstream http://127.0.0.1:8000` | Reverse proxy. No code change. Passes WebSocket upgrades through. |
-| A server behind nginx, Envoy or Traefik | `immunity authz` + `auth_request` | Your proxy keeps the data path and only asks "may this pass?". Best for large or busy sites. `immunity authz --print-nginx` prints the configuration. |
-| A Python web app | `ImmunityMiddleware` (WSGI or ASGI) | One line, in process. |
+| Any HTTP server | `immunity proxy --upstream http://127.0.0.1:8000` | Reverse proxy. No code change. Reads request bodies. Passes WebSocket upgrades through. With the Rust engine built the proxy is `immunity-edge proxy`: 70,000 to 90,000 requests a second through it on one machine, where the Python proxy passes 2,500 to 4,000. |
+| A server behind nginx | `immunity authz` + `auth_request` | Your proxy keeps the data path and only asks "may this pass?". Judged by the Rust engine when it is built: 120,000 to 150,000 checks a second on one machine, where the Python endpoint answers about 6,500. Request bodies are not seen in this mode. `immunity authz --print-nginx` prints the configuration. |
+| A Python web app | `ImmunityMiddleware` (WSGI or ASGI) | One line, in process. Reads request bodies. |
+| Several machines behind a load balancer | `immunity fleet serve`, `immunity fleet join` | A client blocked on one machine is blocked on all within seconds. Rules are written once, and the defender learns from an attack wherever it arrived. |
 | Claude Code | `immunity install-hooks --write` | Every tool call passes the guard before it runs. |
 | Any MCP client (Cursor, Codex, your own agent) | `immunity mcp-proxy --name files -- <server command>` | Pins tool definitions and catches a tool that changes after approval. |
 | The host itself | log tailing and canary files | Failed SSH logins raise the same client's danger at the HTTP guard. |
@@ -212,11 +216,22 @@ immunity init --upstream http://127.0.0.1:8000 --survey ./my-app   # learn your 
 immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboard 9190
 ```
 
+Or behind nginx, with the engine in Rust:
+
+```bash
+cargo build --release --manifest-path edge/Cargo.toml       # once; needs a Rust toolchain
+immunity authz --listen 127.0.0.1:9191 --dashboard 9190     # the Rust engine judges if it was built, the Python one if not
+```
+
+`immunity proxy` uses the Rust engine in the same way. `--engine python` on either command has the Python engine do the work; both work on the same store.
+
 What the reflex layer does on its own:
 
 - **Decoys.** Paths no real visitor asks for (`/.env`, `/.git/config`, …) are answered with bait that carries a fake credential unique to your installation. Whoever presents that credential later has identified itself. Decoy paths your application really serves are detected at start and left alone.
 - **Stages.** Danger accumulates per client and decays with time. A quarantined client is slowed down and kept away from sensitive paths; everything it does is kept as evidence for the defender.
-- **Fail open.** If the guard itself breaks, requests are forwarded and you are alerted. An outage of the guard must not become an outage of your service.
+- **Bodies.** The proxy and the middleware read the first 64 KB of every body, whatever its content type says: a form's fields and the top level of a JSON body are parameters like those of the query. A file in a `multipart` form counts as its name, and its content is left alone only if the part is written the way HTTP clients write one; anything else is read.
+- **At the limit.** A client that was blocked stays blocked under any load. With the Rust engine a request there is no time to judge in full is still held against the rules, so an attack is refused however many arrive at once.
+- **Fail open.** If the guard itself breaks, requests are forwarded and you are alerted. An outage of the guard must not become an outage of your service. A request the guard cannot read is not an outage: it is refused.
 
 ### On an AI agent
 
@@ -279,34 +294,48 @@ More: [docs/defender.md](docs/defender.md).
 - **Dashboard.** `immunity dashboard` serves the view above on `127.0.0.1` only.
 - **Command line.** `immunity status`, `immunity incidents`, `immunity antibody list`, `immunity approvals`, `immunity release <client>`.
 
+## Checking rules against requests that must keep working
+
+`immunity check-normal` takes the HTTP requests an operator registered with `immunity keep add`, varies the kind of client, the language and the response compression, and reports every learned rule that matches one of them: the rule, the registered request, the profile that matched. With `--provider anthropic`, or `--provider atlas --model MODEL_ID`, a model picks further combinations. It is given only the options to choose from; requests and rules are checked locally. [How to use it](docs/deployment.md#requests-that-must-keep-working)
+
 ## What it will not do
 
 - It never sends traffic to a system you do not own. The drill evaluates rewritten requests inside the engine and forwards nothing, not even to your own server.
 - The AI defender never loosens a defense, and never runs an update or merges code without a person's approval.
 - No model is called on the request path.
-- No telemetry. Everything is stored in one local SQLite file. Secrets in headers are hashed before storage and request bodies are kept only for flagged requests, truncated.
+- No telemetry. Everything is stored in one local SQLite file; with `immunity fleet`, the machines you connect send their records to your own hub and nowhere else. Secrets in headers are hashed before storage. A request body is kept only with a flagged request and with a small sample of normal traffic, cut to 4 KB and cut off before the first value whose name looks like a credential.
 
 [docs/safety.md](docs/safety.md) has the full list, including what is stored.
 
 ## Status and limits
 
-This is version 0.0.1, a pre-release. It has not been run in production by anyone, and it should start in `observe` mode (`immunity init --mode observe`), which records what it would have done and blocks nothing.
+This is version 0.0.2, a pre-release. It has not been run in production by anyone, and it should start in `observe` mode (`immunity init --mode observe`), which records what it would have done and blocks nothing.
 
 What has actually been verified so far:
 
-- 378 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13. Nine of them compare the edge with the engine; CI builds the edge and runs those on Linux.
-- The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
+- 619 Python tests and 215 Rust tests. They pass on macOS (Apple silicon) with Python 3.10, 3.11, 3.12, 3.13 and 3.14. CI runs the Python tests and the demos on Linux, macOS and Windows, and builds the Rust engine and compares it on Linux.
+- The two engines against each other. Reader, rules and engine were each compared with Python on generated input (3 million requests in every round of changes to the reader, 6.4 million patterns, 820,000 steps of scripted traffic with the two stores compared row for row), the two endpoints on 9,260 checks and the two proxies on 504 requests: no difference is left. Werkzeug was run beside the reader on 1.7 million multipart forms: no field it gives an application was left unread. What the Python engine's own 151 request tests expect, the Rust engine does in 144; the other seven are listed in the test with the reason each does not apply.
+- The endpoint behind a real nginx 1.28 with the configuration this documentation gives, judged by each engine in turn.
+- What the guard costs, on one machine with made-up traffic: about 0.06 ms a request in the Python engine and about 6,500 checks a second through its `authz` endpoint; 120,000 to 150,000 a second with the Rust engine, all of them judged, and with every request an attack from an address nobody has seen, over 1,024 connections, none of 96,903 passed where the Python endpoint let 45,812 of 46,129 pass unjudged. See [docs/performance.md](docs/performance.md).
+- The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md). The figures of the four learning benchmarks are the same before and after the work on the request path.
 - The agent gate's reading of command lines was measured on 139 command lines written for it and on 27 regression cases of another project.
-- What the guard costs a request was measured on one machine with made-up traffic: about 0.06 ms per request in process, and about 6,500 checks a second through the `authz` endpoint, or 58,000 and more with the experimental edge in front. See [docs/performance.md](docs/performance.md).
+- `immunity fleet` was run as three machines in one process and as two processes on one machine, not between machines.
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
 - The Claude Code hook was tested against a real Claude Code session.
 - The chat channels were tested against local stand-ins for the Slack, Discord and Telegram APIs, not the real services.
 
 Known limits:
 
-- One engine process judges one request at a time. A request that would wait for it longer than `server.max_wait_ms` (50) is not judged: by default it passes and an alert is recorded. The built-in proxy speaks HTTP/1.1 and has not been load-tested, so use the `authz` mode behind your existing proxy for anything busy, and the experimental [edge](docs/edge.md) in front of that for more than one process can judge.
-- In `authz` mode request bodies are not inspected.
+- The Rust engine is new. That it decides like the Python engine is shown by tests and checked in operation; it is not proved. It has run on macOS (Apple silicon) only: Linux is covered by CI, and it has not been built on Windows. It does not terminate TLS.
+- Behind nginx (`auth_request`) request bodies and response codes are not seen, so nothing in a body is matched and probing is not noticed from 404s. Bodies are seen by the proxy, in either engine, and the middleware. With Envoy (`ext_authz`) and Traefik (`forwardAuth`) the endpoint was not tried.
+- Of a body the first 64 KB are read and about 16,000 characters are matched against rules; what comes after is not looked at. A body that is compressed (`Content-Encoding`) or in another character set than UTF-8 is read as the bytes it is, which finds little. A parameter whose name looks like a credential is matched whole but kept nowhere, so the defender cannot learn from an attack sent in a password field.
+- An upload sent under a form's or a text content type (`curl --data-binary` without `-H`) is refused for the zero bytes in it. Send uploads under their own content type.
+- The Python engine judges one request at a time. A request that would wait for it longer than `server.max_wait_ms` (50) is not judged: by default it passes and an alert is recorded. Its proxy speaks HTTP/1.1 and passes a few thousand requests a second. For anything busy use the Rust engine.
+- One connection writes to the store. When more arrives that has to be written down than it can record (on one machine about 35,000 new clients or 5,000 attacks a second), decisions are still made and part of the records are left out; `not_recorded` counts them.
+- Behind more than one proxy that adds to `X-Forwarded-For`, `server.forwarded_hops` has to say how many, or every client looks like the innermost proxy.
+- With several machines, rules are written on the hub only. While the hub is away every machine keeps judging with what it has, and nothing new is learned.
 - A single well-formed request from a client with no history, matching no rule, passes. So does an attacker using a valid stolen account in an ordinary way. This is a layer, not a wall.
+- The built-in rules match the target, the body and the User-Agent. An injection in another header, a cookie included, is not seen by them.
 - A learned rule or a model can be wrong, and both can be pushed to be. Scope, replay, observation, expiry and the false-positive command (`immunity antibody false-positive <id>`) exist for that reason. [docs/evaluation.md](docs/evaluation.md) lists what still gets through.
 - Host monitoring is light: log lines and canary files. For kernel-level visibility use Falco, Tetragon or an EDR.
 
@@ -319,9 +348,9 @@ Known limits:
 | [The AI defender](docs/defender.md) | Connecting models, roles, cross-checks, cost controls |
 | [Rules and vaccine packs](docs/rules.md) | The antibody format, its lifecycle and its scope |
 | [Evaluation](docs/evaluation.md) | Can the learning be turned against its owner? What was measured, before and after |
-| [Performance](docs/performance.md) | What the guard costs a request, how much one process judges, what happens beyond that |
+| [Performance](docs/performance.md) | What the guard costs a request, how much each engine judges, what happens beyond that |
+| [The edge](docs/edge.md) | The request path in Rust: the endpoint that judges, the proxy, and how it is kept the same as the Python engine |
 | [Several machines](docs/fleet.md) | A hub and its nodes: shared verdicts, one set of rules, evidence from every machine |
-| [The edge](docs/edge.md) | Experimental: a fast program in front of the engine that settles the requests needing no judgement |
 | [The arena](docs/arena.md) | A simulated attacker against the defence, in memory, generation by generation |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
 | [Safety](docs/safety.md) | What it never does, what it stores |

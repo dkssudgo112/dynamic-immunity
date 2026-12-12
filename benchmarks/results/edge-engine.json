@@ -1,0 +1,295 @@
+{
+  "machine": "Darwin arm64, 10 cores",
+  "python": "3.14.2",
+  "seconds": 5,
+  "scenarios": {
+    "known clients, 8 connections": {
+      "edge": {
+        "connections": 8,
+        "seconds": 5.0,
+        "answered": 609243,
+        "per_second": 121769,
+        "passed": 609243,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 57,
+        "p99_us": 114,
+        "max_us": 565,
+        "engine": {
+          "judged": 2436553,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "not_recorded": 0,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 1179
+        }
+      },
+      "python": {
+        "connections": 8,
+        "seconds": 5.0,
+        "answered": 32685,
+        "per_second": 6531,
+        "passed": 32685,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 1181,
+        "p99_us": 2465,
+        "max_us": 2968,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 0
+        }
+      }
+    },
+    "known clients, 64 connections": {
+      "edge": {
+        "connections": 64,
+        "seconds": 5.0,
+        "answered": 735680,
+        "per_second": 147044,
+        "passed": 735680,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 90,
+        "p99_us": 5361,
+        "max_us": 87303,
+        "engine": {
+          "judged": 1803238,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 10,
+          "not_recorded": 313,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 797
+        }
+      },
+      "python": {
+        "connections": 64,
+        "seconds": 5.01,
+        "answered": 31022,
+        "per_second": 6190,
+        "passed": 31022,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 10031,
+        "p99_us": 11568,
+        "max_us": 11901,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 0
+        }
+      }
+    },
+    "new addresses, 64 connections": {
+      "edge": {
+        "connections": 64,
+        "seconds": 5.0,
+        "answered": 171411,
+        "per_second": 34248,
+        "passed": 171411,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 1189,
+        "p99_us": 22911,
+        "max_us": 100290,
+        "engine": {
+          "judged": 171195,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 19,
+          "not_recorded": 204,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 172
+        }
+      },
+      "python": {
+        "connections": 64,
+        "seconds": 5.01,
+        "answered": 27264,
+        "per_second": 5440,
+        "passed": 27264,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 11090,
+        "p99_us": 31365,
+        "max_us": 39225,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 0
+        }
+      }
+    },
+    "new addresses, 1,024 connections": {
+      "edge": {
+        "connections": 1024,
+        "seconds": 5.03,
+        "answered": 182126,
+        "per_second": 36175,
+        "passed": 182126,
+        "refused": 0,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 27146,
+        "p99_us": 207807,
+        "max_us": 289131,
+        "engine": {
+          "judged": 146023,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 34078,
+          "not_recorded": 2042,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 147
+        }
+      },
+      "python": {
+        "connections": 1024,
+        "seconds": 7.8,
+        "answered": 44841,
+        "per_second": 5746,
+        "passed": 44841,
+        "refused": 0,
+        "other": 0,
+        "failed": 42,
+        "p50_us": 78301,
+        "p99_us": 5962511,
+        "max_us": 5974126,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 0
+        }
+      }
+    },
+    "attacks from new addresses, 64 connections": {
+      "edge": {
+        "connections": 64,
+        "seconds": 5.03,
+        "answered": 24876,
+        "per_second": 4945,
+        "passed": 0,
+        "refused": 24876,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 13317,
+        "p99_us": 19856,
+        "max_us": 23262,
+        "engine": {
+          "judged": 24876,
+          "refused": 24876,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "not_recorded": 0,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 25
+        }
+      },
+      "python": {
+        "connections": 64,
+        "seconds": 5.03,
+        "answered": 10593,
+        "per_second": 2106,
+        "passed": 14,
+        "refused": 10579,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 30804,
+        "p99_us": 61428,
+        "max_us": 64513,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 10579
+        }
+      }
+    },
+    "attacks from new addresses, 1,024 connections": {
+      "edge": {
+        "connections": 1024,
+        "seconds": 5.06,
+        "answered": 96903,
+        "per_second": 19160,
+        "passed": 0,
+        "refused": 96903,
+        "other": 0,
+        "failed": 0,
+        "p50_us": 53958,
+        "p99_us": 126016,
+        "max_us": 154007,
+        "engine": {
+          "judged": 21040,
+          "refused": 21040,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "not_recorded": 75863,
+          "failed": 0,
+          "rules": 16,
+          "rules_not_portable": 0,
+          "unreadable": 0,
+          "faults": 0,
+          "shadow_lines": 22
+        }
+      },
+      "python": {
+        "connections": 1024,
+        "seconds": 7.79,
+        "answered": 46129,
+        "per_second": 5923,
+        "passed": 45812,
+        "refused": 317,
+        "other": 0,
+        "failed": 29,
+        "p50_us": 78300,
+        "p99_us": 5958698,
+        "max_us": 5969096,
+        "engine": {
+          "judged": 0,
+          "refused": 0,
+          "refused_from_memory": 0,
+          "not_judged": 0,
+          "recorded_events": 317
+        }
+      }
+    }
+  }
+}
