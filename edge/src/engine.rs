@@ -63,6 +63,7 @@ use serde_json::Value;
 
 use crate::decoy;
 use crate::locks::{self, briefly, locked, Count, Gate, Records, Shards, Stripes, Tally};
+pub use crate::reader::redact_body;
 use crate::published::{learned, rank, Config, Published, Rule};
 use crate::py;
 use crate::pyjson::{self, Json};
@@ -769,76 +770,6 @@ fn payload(event: &Event) -> String {
     }
     out.push_str("}}");
     out
-}
-
-/// Names of parameters whose values are credentials: `events.SECRET_PARAMS`.
-const SECRET_PARAMS: [&str; 8] = ["password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential"];
-
-fn names_secret(name: &str) -> bool {
-    SECRET_PARAMS.iter().any(|secret| name.contains(secret))
-}
-
-/// `events.redact_body`: a body up to the first value of a parameter whose name looks like a credential.
-///
-/// Rules see a body whole. What is kept is another matter: a body is kept with a flagged request
-/// and with a sample of normal traffic, and a sample of normal traffic is somebody's ordinary
-/// login. By the time a body is kept it has been decoded, and a decoded value can contain the
-/// very characters that would mark its end. So nothing is kept from where the first such value
-/// begins, in `name=value&...` or after `"name":`.
-pub fn redact_body(text: &str) -> std::borrow::Cow<'_, str> {
-    if !names_secret(text) {
-        return std::borrow::Cow::Borrowed(text);
-    }
-    // Places are counted in bytes where Python counts characters. Each is behind an ASCII
-    // character, so it is the same place, and of two places the same one comes first.
-    let mut cut = None;
-    let mut offset = 0;
-    for part in text.split('&') {
-        if let Some((name, _)) = part.split_once('=') {
-            if names_secret(name) {
-                cut = Some(offset + name.len() + 1);
-                break;
-            }
-        }
-        offset += part.len() + 1;
-    }
-    if let Some(member) = json_secret(text) {
-        if cut.is_none_or(|cut| member < cut) {
-            cut = Some(member);
-        }
-    }
-    match cut.and_then(|cut| text.get(..cut)) {
-        Some(kept) => std::borrow::Cow::Owned(format!("{kept}<redacted>")),
-        None => std::borrow::Cow::Borrowed(text),
-    }
-}
-
-/// `events._json_secret`: where the value begins after the first `"name":` whose name looks like a
-/// credential.
-///
-/// Every stretch between two quotation marks is tried as a name, also the stretch between the end
-/// of one string and the start of the next, so that an escaped quotation mark somewhere cannot put
-/// the reading out of step with the text.
-fn json_secret(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let quote_from = |from: usize| bytes.get(from..).and_then(|rest| rest.iter().position(|byte| *byte == b'"')).map(|at| from + at);
-    let mut start = quote_from(0);
-    while let Some(opening) = start {
-        let closing = quote_from(opening + 1)?;
-        let mut colon = closing + 1;
-        while bytes.get(colon) == Some(&b' ') {
-            colon += 1;
-        }
-        if bytes.get(colon) == Some(&b':') && names_secret(text.get(opening + 1..closing).unwrap_or("")) {
-            let mut value = colon + 1;
-            while bytes.get(value) == Some(&b' ') {
-                value += 1;
-            }
-            return Some(value);
-        }
-        start = Some(closing);
-    }
-    None
 }
 
 impl Engine {
@@ -2503,29 +2434,6 @@ impl<'e> Work<'e> {
 mod tests {
     use super::*;
     use serde_json::json;
-
-    #[test]
-    fn the_values_of_credentials_go() {
-        // The cases of tests/test_bodies.py, and some with characters of more than one byte.
-        for (text, kept) in [
-            ("user=alice&password=hunter2&x=1", "user=alice&password=<redacted>"),
-            ("q=1&auth_token=", "q=1&auth_token=<redacted>"),
-            ("user=alice&password=correct&horse&battery", "user=alice&password=<redacted>"),
-            (r#"{"user": "alice", "password": "correct&horse\"battery", "n": 1}"#, r#"{"user": "alice", "password": <redacted>"#),
-            (r#"{"a": "x\"y", "api_key": 12345, "b": 2}"#, r#"{"a": "x\"y", "api_key": <redacted>"#),
-            (r#"{"credentials": {"user": "a", "pass": "x"}, "b": 1}"#, r#"{"credentials": <redacted>"#),
-            (r#""password" : "a b c" , "x": "y""#, r#""password" : <redacted>"#),
-            (r#"q=1&x={"token": 5}&y=2"#, r#"q=1&x={"token": <redacted>"#),
-            (r#"{"token":"#, r#"{"token":<redacted>"#),
-            ("nothing here", "nothing here"),
-            ("password", "password"),
-            (r#"{"note": "my password is x"}"#, r#"{"note": "my password is x"}"#),
-            ("é=ü&naïve_secret=x&z", "é=ü&naïve_secret=<redacted>"),
-            (r#"{"é": "ü", "😀token" :   "x"}"#, r#"{"é": "ü", "😀token" :   <redacted>"#),
-        ] {
-            assert_eq!(redact_body(text), kept, "{text}");
-        }
-    }
 
     #[test]
     fn what_is_stored_of_a_request() {

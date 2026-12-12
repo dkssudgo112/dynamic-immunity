@@ -331,7 +331,7 @@ impl Shadow {
     }
 
     fn note(&self, engine: &Engine, now: f64, request: &Original, view: &Value) {
-        if self.every == 0 || self.seen.fetch_add(1, Ordering::Relaxed) % self.every != 0 {
+        if self.every == 0 || !self.seen.fetch_add(1, Ordering::Relaxed).is_multiple_of(self.every) {
             return;
         }
         // Nothing with a credential in it is written down: none in the query, and a header that
