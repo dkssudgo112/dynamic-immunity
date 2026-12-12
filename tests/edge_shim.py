@@ -27,7 +27,9 @@ from dynamic_immunity.engine import Decision, Engine, Reason
 from dynamic_immunity.events import Event
 from dynamic_immunity.store import Store
 
-BINARY = Path(__file__).resolve().parent.parent / "edge" / "target" / "release" / "immunity-edge"
+# ``IMMUNITY_EDGE`` names another build, for example one that is being worked on elsewhere.
+BINARY = Path(os.environ.get("IMMUNITY_EDGE") or
+              Path(__file__).resolve().parent.parent / "edge" / "target" / "release" / "immunity-edge")
 _TEMPORARY: list[str] = []
 _JUDGES: list["Judge"] = []
 FIELDS = ("action", "stage", "principal", "event_id", "danger", "total", "delay_ms", "decoy", "observed", "spared",
@@ -91,7 +93,7 @@ class Judge:
         if engine.store.get("rules_version", 0) != engine._version:
             engine.reload()         # the edge narrowed a rule; in production the defender's worker notices
             self._before(now)
-        counters = self._ask({"op": "counters"})
+        counters = self._ask({"op": "counters"}).get("counters", {})
         for key in engine.counters:
             if isinstance(counters.get(key), int):
                 engine.counters[key] = counters[key]
