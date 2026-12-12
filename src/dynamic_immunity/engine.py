@@ -248,6 +248,28 @@ class Engine:
         except OSError as exc:
             notify.emit(self.home, "guard-failure", {"where": "edge policy", "error": type(exc).__name__})
 
+    def sync_policy(self) -> bool:
+        """Rewrite the policy an edge reads if the rules have changed since it was written.
+
+        An edge that judges by itself narrows a disputed rule in the store as this engine would, and
+        then waits for the rules as they now are. Whoever runs beside it (the defender, the companion
+        of ``immunity authz --edge``) calls this now and then. True if the file was rewritten.
+        """
+        path = self.home / "edge" / "policy.json"
+        if not path.is_file():
+            return False
+        version = self.store.get("rules_version", 0)
+        try:
+            written = json.loads(path.read_text(encoding="utf-8")).get("rules_version")
+        except (OSError, ValueError):
+            written = None
+        if written == version == self._version:
+            return False
+        if version != self._version:
+            self.reload()
+        self._publish()
+        return True
+
     def _refresh(self, now: float) -> None:
         if now - self._checked < 2.0:
             return

@@ -103,6 +103,7 @@ class Defender:
         if not self.inbox.acquire(self.owner):
             return {"skipped": "another worker holds the inbox"}
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
+        self.engine.sync_policy()
         self._forward_alerts()
         if self.outbox is not None:
             for resolved in self.outbox.pump():

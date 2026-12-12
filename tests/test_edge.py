@@ -222,5 +222,57 @@ class KeepingItCurrent(unittest.TestCase):
                 engine.store.close()
 
 
+
+class PolicyFollowsTheRules(unittest.TestCase):
+    """An edge that judges by itself reads its rules from the policy, so the policy must follow them."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        cfg.init_home(self.home)
+        self.engine = Engine(self.home)
+        self.addCleanup(self.engine.store.close)
+        self.path = self.home / "edge" / "policy.json"
+
+    def written(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def antibody(self, rule_id="ab-1"):
+        self.engine.store.save_antibody({
+            "id": rule_id, "state": "active", "origin": "defender", "surface": "server", "signature": rule_id,
+            "rule": {"title": "Export", "surface": "server", "action": "deny", "danger": 20, "scope": "all",
+                     "match": {"field": "path_clean", "op": "contains", "value": "/customers/export"}}})
+
+    def test_nothing_is_written_until_somebody_asks_for_a_policy(self):
+        self.antibody()
+        self.engine.bump_rules()
+        self.assertFalse(self.path.exists())
+        self.assertFalse(self.engine.sync_policy())
+
+    def test_the_policy_is_rewritten_when_rules_change_here(self):
+        edge.write(edge.snapshot(self.engine), self.path)
+        self.assertEqual([r["id"] for r in self.written()["engine"]["rules"] if r["origin"] != "innate"], [])
+        self.antibody()
+        self.engine.bump_rules()
+        policy = self.written()
+        rule = [r for r in policy["engine"]["rules"] if r["id"] == "ab-1"][0]
+        self.assertEqual((rule["action"], rule["scope"], rule["state"], rule["origin"]), ("deny", "all", "active", "defender"))
+        self.assertEqual(policy["rules_version"], self.engine.store.get("rules_version"))
+        self.assertEqual(set(policy["config"]), set(edge.ENGINE_CONFIG))
+        self.assertNotIn("defender", policy["config"])
+
+    def test_the_policy_is_rewritten_when_rules_changed_in_another_process(self):
+        edge.write(edge.snapshot(self.engine), self.path)
+        other = Engine(self.home)       # stands for an edge, or any other process, that changed a rule
+        self.addCleanup(other.store.close)
+        self.antibody()
+        other.store.put("rules_version", 1797009031.5)
+        self.assertTrue(self.engine.sync_policy())
+        self.assertEqual(self.written()["rules_version"], 1797009031.5)
+        self.assertIn("ab-1", [r["id"] for r in self.written()["engine"]["rules"]])
+        self.assertFalse(self.engine.sync_policy())
+
+
 if __name__ == "__main__":
     unittest.main()
