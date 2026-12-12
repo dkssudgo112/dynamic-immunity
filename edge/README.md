@@ -1,29 +1,61 @@
 # immunity-edge
 
-A pre-filter that stands between the front proxy (nginx `auth_request`) and the Dynamic Immunity engine (`immunity authz`).
+The request path of Dynamic Immunity in Rust: the reader, the rules, the engine and its store, in one program that works on the same home directory as the Python package. The Python side stays what writes and checks rules, and what this program is held to.
 
-It answers three kinds of check request by itself:
+| Subcommand | What it is |
+|---|---|
+| `check` | The authorization endpoint for a front proxy (nginx `auth_request`), judged here. `immunity authz` starts it when the program is there. |
+| `proxy` | The reverse proxy in front of an application, judged here, bodies included. `immunity proxy` starts it when the program is there and neither side speaks TLS. |
+| `serve` | The earlier arrangement: a pre-filter between the front proxy and the Python endpoint that settles what needs no judgement and asks Python about the rest. |
+| `view`, `match`, `replay`, `explain` | What the reader, the rules, the engine and the pre-filter make of requests read from standard input. The comparisons with Python are built on them. |
 
-- a client the engine has blocked is refused;
-- a request the engine would have nothing to say about is passed;
-- everything else is sent to the engine as it arrived, and the engine's answer is returned as it was given.
-
-The contract is [`../docs/edge.md`](../docs/edge.md): the decision order, what a *plain* request is, the policy file the engine writes and the file of passed requests the edge writes. This README only says how to build, run and test the program.
-
-The edge does not act on rules and does not normalise requests. It evaluates the engine's rules only on requests that the engine reads as the text itself (lower-cased, spaces collapsed). A request it is not sure about, a rule it cannot evaluate with certainty, or an error of its own all end the same way: the engine is asked.
+The contract is [`../docs/edge.md`](../docs/edge.md). This README is about building, running and checking the program.
 
 ## Build
 
-Rust stable. The dependencies are `regex` and `serde_json`.
+Rust stable. No `unsafe`. The crates are `regex` and its parts, `serde_json`, and `rusqlite` with SQLite built in.
 
 ```bash
 cargo build --release        # target/release/immunity-edge
 ```
 
+`immunity authz` and `immunity proxy` find the program where `IMMUNITY_EDGE` says, at `edge.binary` in the configuration, on `PATH`, or here in `target/release`.
+
 ## Run
 
+The short way is the Python command, which writes the policy, starts the program and stays beside it:
+
 ```bash
-immunity authz --listen 127.0.0.1:9191 --edge
+immunity authz --listen 127.0.0.1:9191        # immunity-edge check
+immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080        # immunity-edge proxy
+```
+
+By hand:
+
+```bash
+immunity edge policy --write
+./target/release/immunity-edge check --home /path/to/.immunity --listen 127.0.0.1:9191
+./target/release/immunity-edge proxy --home /path/to/.immunity --listen 0.0.0.0:8080 --upstream http://127.0.0.1:8000
+immunity defender run        # beside either: rules, learning, people
+```
+
+| Option | Meaning |
+|---|---|
+| `--home DIR` | the home of the installation: `immunity.db`, `alerts.jsonl`, `edge/policy.json` |
+| `--listen ADDR:PORT` | where the front proxy (`check`) or the clients (`proxy`) connect |
+| `--upstream http://HOST:PORT` | `proxy`: the application |
+| `--shadow N` | one judged request in N is written to `edge/shadow.jsonl` for the Python reader to check (1000; 0 for none) |
+| `--max-connections N` | connections served at a time (2048) |
+| `--idle-upstream N` | `proxy`: idle connections to the application kept for the next request (64; 0 for a new one each time) |
+
+`check` and `proxy` end with a message that says what to do if the store or the policy is not there.
+
+Counters: `curl -s http://127.0.0.1:9191/immunity/edge` for `check`; for `proxy`, whose paths all belong to the application, `curl --request-target immunity:edge http://127.0.0.1:8080`, from the same machine only.
+
+### The pre-filter
+
+```bash
+immunity authz --listen 127.0.0.1:9191 --edge --engine python
 ./target/release/immunity-edge serve --listen 127.0.0.1:9192 --engine 127.0.0.1:9191 --dir /path/to/.immunity/edge
 ```
 
@@ -32,18 +64,12 @@ Then point the nginx `upstream immunity_authz` at `127.0.0.1:9192`.
 | Option | Meaning |
 |---|---|
 | `--listen ADDR:PORT` | where the front proxy connects |
-| `--engine ADDR:PORT` | the engine's authz endpoint |
+| `--engine ADDR:PORT` | the Python authz endpoint |
 | `--dir DIR` | the engine's `edge` directory: `policy.json` is read from it, `passed.jsonl` is appended to it |
 | `--sample N` | write one passed request in N to `passed.jsonl` in full (default 50, 0 for none) |
 | `--max-connections N` | connections served at a time (default 512); further ones are closed at once |
 
-`policy.json` is read again within a quarter of a second of a change. Until one has been read, and when the one in force was written more than 30 seconds ago, every request is sent to the engine. If the engine cannot be reached (200 ms to connect, 6.5 s to answer) the request is allowed with `X-Immunity-Edge: engine-unreachable`; blocked clients are still refused.
-
-`GET /immunity/edge` on the edge returns its counters, the age of its policy, and the ids of the rules it cannot evaluate. A rule listed there sends to the engine every request that its other tests do not rule out.
-
-```bash
-curl -s http://127.0.0.1:9192/immunity/edge
-```
+`policy.json` is read again within a quarter of a second of a change. Until one has been read, and when the one in force was written more than 30 seconds ago, every request is sent to the engine. `GET /immunity/edge` returns its counters, the age of its policy, and the ids of the rules it cannot evaluate.
 
 ## See what it would do
 
@@ -64,12 +90,45 @@ echo '{"method":"GET","target":"/x?y=1","headers":[["Host","a"],["User-Agent","b
 ## Test
 
 ```bash
-cargo test
+cargo test --release                                   # unit tests, and the built program on the wire (tests/serve.rs, tests/proxy.rs)
+cargo clippy --release --all-targets -- -D warnings
+PYTHONPATH=../src python3 -m unittest discover -s ../tests -p "test_edge*.py"      # against the Python engine
+IMMUNITY_NGINX=/path/to/nginx PYTHONPATH=../src python3 -m unittest ../tests/test_nginx.py      # behind a real nginx
 ```
+
+The Python tests are where the two implementations meet:
+
+| Test | What it compares |
+|---|---|
+| `test_edge_reader.py` | the two readers, on 20,000 generated requests |
+| `test_edge_rules.py` | the two rule evaluators, regular expressions included |
+| `test_edge_engine.py` | the two engines step by step on scripted traffic, and their stores row for row |
+| `test_edge_engine_suite.py` | the Python engine's own tests, with the edge judging |
+| `test_edge_check.py` | `immunity authz` and `immunity-edge check`, on the same checks |
+| `test_edge_proxy.py` | `immunity proxy` and `immunity-edge proxy`, on the same requests |
+| `test_edge_commands.py` | the commands that start the edge; the cases of `test_proxy_strict.py` against the edge |
+| `test_edge_conformance.py`, `test_edge.py` | the pre-filter: that it passes nothing the engine would refuse |
+
+Longer runs: `IMMUNITY_ENGINE_SEEDS=101,102,103,104 IMMUNITY_ENGINE_OPS=30000 IMMUNITY_ENGINE_LONG=1` for `test_edge_engine.py`; `tools/fuzz_reader.py`, `tools/fuzz_regex.py`, `tools/fuzz_rules.py` and `tools/fuzz_proxy.py` for as many cases as there is time for.
 
 The unit tests cover the test for plain requests, the field table, the three-valued rule logic, the check that decides which regular expressions both engines read alike, and the HTTP parsing. `tests/serve.rs` runs the built program between a client and a stand-in for the engine.
 
 ## Layout
+
+The engine and what stands in front of it:
+
+| File | What it holds |
+|---|---|
+| `src/engine.rs` | `Engine.evaluate` and `feedback` of `engine.py`: stages, danger, reflexes, incidents, the sample of normal traffic; what happens when there is no time |
+| `src/store.rs` | the store, as `store.py` reads and writes it; one writer, readers beside it |
+| `src/published.rs` | `edge/policy.json` as the engine reads it: rules, configuration, decoys |
+| `src/decoy.rs`, `src/pyjson.rs` | decoy answers; JSON written as Python writes it |
+| `src/locks.rs`, `src/world.rs` | the locks of clients and records; the clock and the files, real or scripted |
+| `src/front.rs` | `check`: the authorization endpoint, and the requests written down for comparison |
+| `src/proxy.rs` | `proxy`: the reverse proxy |
+| `src/replay.rs`, `src/trials.rs` | `replay`: scripted traffic for the comparison with Python; the engine's own tests |
+
+The pre-filter:
 
 | File | What it holds |
 |---|---|
@@ -82,7 +141,7 @@ The unit tests cover the test for plain requests, the field table, the three-val
 
 ## The engine's reader (`view`)
 
-The engine itself is being moved to Rust in stages. The first stage is its reader: `src/reader.rs` is `http_event` of `src/dynamic_immunity/events.py`, with the normalization of `normalize.py`, and gives for every request the same principals and the same view as the Python code, character for character. `serve` does not use it yet; it still decides only about plain requests.
+`src/reader.rs` is `http_event` of `src/dynamic_immunity/events.py`, with the normalization of `normalize.py`, and gives for every request the same principals and the same view as the Python code, character for character. `serve` does not use it yet; it still decides only about plain requests.
 
 `view` reads requests from standard input, one JSON object per line (as for `explain`, with `body_b64` for a body in standard base64), and prints for each what Python prints for `json.dumps({"principals": event.principals, "view": event.view}, ensure_ascii=False)`. A line it cannot use is answered with `{"error": "..."}`.
 
@@ -128,7 +187,7 @@ The `reference` tests cover every code point (lower and upper case, NFKC, white 
 | `src/py/reference.rs` | the tests against the interpreter |
 ## The exact rule evaluator
 
-`src/exact.rs` evaluates a rule's match tree on a view exactly as `rules.py` does, for the engine that is being ported to Rust. Unlike `src/rules.rs` it has no "unknown": `Matcher::matches` returns what `rules._eval` returns, or `Unportable` with the reason (Python raises there; a regular expression uses a backreference, a conditional group or `\N{name}`; a text cannot be known from a JSON value, see `src/pyrepr.rs`). `Index` is `rules.RuleIndex`.
+`src/exact.rs` evaluates a rule's match tree on a view exactly as `rules.py` does. Unlike `src/rules.rs` it has no "unknown": `Matcher::matches` returns what `rules._eval` returns, or `Unportable` with the reason (Python raises there; a regular expression uses a backreference, a conditional group or `\N{name}`; a text cannot be known from a JSON value, see `src/pyrepr.rs`). `Index` is `rules.RuleIndex`.
 
 It adds two dependencies, `regex-automata` and `regex-syntax`, which are the crates `regex` is made of, and turns on serde_json's `float_roundtrip`, without which a float of 16 or 17 digits can be read one unit in the last place off.
 

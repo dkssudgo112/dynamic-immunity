@@ -25,17 +25,46 @@ client -> nginx -> immunity-edge check                 client -> immunity-edge p
 
 ### Running it
 
+Build it once, and the two commands that start a guard for a server use it:
+
 ```bash
-immunity init                              # once, as for any installation
+cargo build --release --manifest-path edge/Cargo.toml       # needs a Rust toolchain
+immunity authz --listen 127.0.0.1:9191 --dashboard 9190     # behind nginx: immunity-edge check
+immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboard 9190     # or as the proxy: immunity-edge proxy
+```
+
+Each command writes `edge/policy.json`, starts the edge on the port it was given, and stays beside it: the defender runs there, the policy is rewritten when rules change, the requests the edge wrote down are read again, and the dashboard shows the edge's counters. When the command is stopped the edge stops with it. The program is looked for where `IMMUNITY_EDGE` says, at `edge.binary` in the configuration, on `PATH`, and in `edge/target/release` of a checkout. If it is not there, the command does the work itself, as it always did. `--engine python` has it do so although the edge is there, `--engine edge` fails if it is not. Both work on the same store, so going back is that one option.
+
+By hand, for a process manager that should own the edge itself:
+
+```bash
 immunity edge policy --write               # once: writes edge/policy.json; from then on it follows the rules
-cd edge && cargo build --release
-./target/release/immunity-edge check --home /path/to/.immunity --listen 127.0.0.1:9191
+./edge/target/release/immunity-edge check --home /path/to/.immunity --listen 127.0.0.1:9191
 immunity defender run                      # beside it: learning, and what a person is asked
 ```
 
-`check` speaks the protocol of `immunity authz`, so the nginx configuration of `immunity authz --print-nginx` is used unchanged. To go back, stop the edge and start `immunity authz`: both work on the same store.
+`check` speaks the protocol of the Python endpoint, so the nginx configuration of `immunity authz --print-nginx` is used unchanged.
 
-`GET /immunity/edge` on the edge's port returns its counters. `immunity-edge view`, `match` and `replay` read requests, rules and scripts of traffic from standard input and print what the reader, the rules and the engine make of them; the comparisons below are built on them.
+`GET /immunity/edge` on the port of `check` returns its counters. `immunity-edge view`, `match` and `replay` read requests, rules and scripts of traffic from standard input and print what the reader, the rules and the engine make of them; the comparisons below are built on them.
+
+### The proxy
+
+```
+client -> immunity-edge proxy -> application
+```
+
+`immunity-edge proxy --home DIR --listen ADDR:PORT --upstream http://HOST:PORT` does what `immunity proxy` does in Python. A request is read whole, its body included, judged, and only then sent on. A refused request is answered 403 with a reference, a decoy path with its bait, a slowed client is slowed, and the application's answer is reported back to the engine, so probing shows in the 404s.
+
+- **A request is taken in one way only.** A proxy and the application behind it each take a request apart, and where they differ a part of one request is another request to one of them, which nobody judged. So what could be read in two ways is answered 400 and the connection closed: a length and chunks, several lengths or one that is not digits, a transfer coding that is not exactly `chunked`, a header line without a colon or continued from the line before, a header name that is no token, a control character in a value, lines that do not end in CR LF, chunk sizes and framing in any spelling but the standard's, a request line that is not three words, a version other than 1.0 and 1.1, a second `Host` or `Content-Type`, a target that is not a path.
+- **What reaches the application is written anew** from what was parsed, with one `Content-Length` and no `Transfer-Encoding`. A header that came more than once is one line, for the guard and for the application.
+- **Bytes pass unread only for a WebSocket**, and only once the application has answered 101. Any other protocol switch is not passed on: after it the connection would carry requests nobody reads.
+- **The application's answer is read strictly too.** One that cannot be read in one way is 502, and one that is cut short closes the client's connection.
+- **Connections to the application are kept** and used again (`--idle-upstream`, 64).
+- **A request over 8 MB is answered 413.** The proxy reads a request whole before it judges it. `server.max_inspect_bytes` (1 MB) of the body are handed to the reader.
+- **The counters** are asked for with a target that is no path, from the same machine: `curl --request-target immunity:edge http://127.0.0.1:8080`. Every path belongs to the application, and the port is the one clients reach.
+- **Plain HTTP on both sides.** Put whatever ends TLS in front (and set `server.trust_forwarded_for`), and name an `http://` upstream. With `--cert` and `--key`, or an `https://` upstream, `immunity proxy` is the proxy itself, in Python.
+
+Both proxies were sent the same 491 requests, bodies and chunked uploads among them: the same answers, the same requests at the application, the same stores afterwards ([`tests/test_edge_proxy.py`](../tests/test_edge_proxy.py)). The cases of [`tests/test_proxy_strict.py`](../tests/test_proxy_strict.py), each of which was a way past the Python proxy before 0.0.2, run against both. The edge was sent 120,000 malformed and random requests, in front of an application that answers with some forty kinds of broken response, without one left hanging or one panic.
 
 ### How it is kept the same as the Python engine
 
@@ -82,6 +111,8 @@ This is strong evidence, and it is evidence. What would turn a difference into a
 - **What it writes goes through one connection.** Requests that have to be written down (a new address, an attack) are judged at some tens of thousands a second; beyond that they are judged and not recorded. [performance.md](performance.md) has the numbers.
 - **It notices what other processes wrote by reading the head of the store's write-ahead log.** That is how it can keep clients' records in memory. Until it has seen its own writes appear there, it reads every record from the store; on a file system where that never happens it stays that way, slower and correct.
 - **No TLS.** `check` listens for the front proxy on the same machine; `proxy` stands behind whatever ends TLS.
+- **A lock on the store held by another process** is waited for briefly and then given up on: the request is decided and not recorded.
+- **`proxy` has not stood behind a real front proxy** in a test, and was not run under many slow clients or many large bodies at once (a body is held in memory, up to 8 MB a connection).
 - **What no reader here decodes**: a body in another character set than UTF-8, a compressed body. Of a body the first 64 KB are read and the first 16,384 characters looked into; of the parameters the first 200.
 
 ## The edge that asks
