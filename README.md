@@ -8,14 +8,14 @@
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
   <img alt="Python dependencies: none" src="https://img.shields.io/badge/python%20dependencies-none-8b98a5">
   <img alt="Request path: Python or Rust" src="https://img.shields.io/badge/request%20path-Python%20%C2%B7%20Rust-8b98a5">
-  <img alt="Version 0.0.2" src="https://img.shields.io/badge/version-0.0.2-d29922">
+  <img alt="Version, as pyproject.toml gives it" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdkssudgo112%2Fdynamic-immunity%2Fmain%2Fpyproject.toml&amp;query=%24.project.version&amp;label=version&amp;color=d29922">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
 
 > [!WARNING]
-> **Version 0.0.2, pre-release.** This is an early preview. Nobody has run it in production yet, and commands, configuration keys and the rule format may still change. Start in observe mode, which blocks nothing. See [Status and limits](#status-and-limits).
+> **Pre-release.** This is an early preview. Nobody has run it in production yet, and commands, configuration keys and the rule format may still change. Start in observe mode, which blocks nothing. See [Status and limits](#status-and-limits).
 
 # Dynamic Immunity
 
@@ -309,7 +309,7 @@ More: [docs/defender.md](docs/defender.md).
 
 ## Status and limits
 
-This is version 0.0.2, a pre-release. It has not been run in production by anyone, and it should start in `observe` mode (`immunity init --mode observe`), which records what it would have done and blocks nothing.
+This is a pre-release. It has not been run in production by anyone, and it should start in `observe` mode (`immunity init --mode observe`), which records what it would have done and blocks nothing.
 
 What has actually been verified so far:
 

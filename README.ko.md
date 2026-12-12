@@ -8,14 +8,14 @@
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
   <img alt="Python 의존성 없음" src="https://img.shields.io/badge/python%20dependencies-none-8b98a5">
   <img alt="요청 처리 경로: Python 또는 Rust" src="https://img.shields.io/badge/request%20path-Python%20%C2%B7%20Rust-8b98a5">
-  <img alt="버전 0.0.2" src="https://img.shields.io/badge/version-0.0.2-d29922">
+  <img alt="버전 (pyproject.toml 기준)" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdkssudgo112%2Fdynamic-immunity%2Fmain%2Fpyproject.toml&amp;query=%24.project.version&amp;label=version&amp;color=d29922">
   <img alt="상태: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>한국어</b></p>
 
 > [!WARNING]
-> **버전 0.0.2, 정식 출시 전(pre-release) 단계입니다.** 운영 환경에서 쓴 사례가 아직 없고, 명령과 설정 키와 규칙 형식이 바뀔 수 있습니다. 처음에는 아무것도 차단하지 않는 observe 모드로 실행하세요. [현재 상태와 한계](#현재-상태와-한계)를 먼저 읽어 주세요.
+> **정식 출시 전(pre-release) 단계입니다.** 운영 환경에서 쓴 사례가 아직 없고, 명령과 설정 키와 규칙 형식이 바뀔 수 있습니다. 처음에는 아무것도 차단하지 않는 observe 모드로 실행하세요. [현재 상태와 한계](#현재-상태와-한계)를 먼저 읽어 주세요.
 
 # Dynamic Immunity
 
@@ -322,7 +322,7 @@ AI 방어자는 공격자가 쓴 글을 읽습니다. 공격자는 요청 본문
 
 ## 현재 상태와 한계
 
-0.0.2 pre-release 버전이고, 운영 환경에서 쓴 사례는 아직 없습니다. 처음에는 `observe` 모드(`immunity init --mode observe`)로 시작하세요. 이 모드는 차단하지 않고, 차단했을 요청을 기록만 합니다.
+정식 출시 전(pre-release) 버전이고, 운영 환경에서 쓴 사례는 아직 없습니다. 처음에는 `observe` 모드(`immunity init --mode observe`)로 시작하세요. 이 모드는 차단하지 않고, 차단했을 요청을 기록만 합니다.
 
 지금까지 검증한 범위입니다.
 
