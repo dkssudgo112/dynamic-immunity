@@ -40,7 +40,7 @@ Limits of this mode: request bodies are not seen, and the response status is not
 
 A check the endpoint cannot read (a hundred header lines or more, a header line longer than 64 KB) is refused, not answered with an error: the snippet forwards on errors, and that must not be a way past the guard.
 
-For more traffic than one Python process should be asked about, an edge can stand between nginx and this endpoint and settle most requests itself: [edge.md](edge.md). It is experimental.
+**Who judges.** If `immunity-edge` is installed or built (`cargo build --release` in `edge/`), `immunity authz` has it judge: the same engine in Rust, on every core, answering on the same port, with the Python process beside it for the defender and the rules. Nothing in the nginx configuration changes. `--engine python` has the Python process judge, as it does when there is no edge; both work on the same store, so going back is that one option. [edge.md](edge.md) says how the two are kept alike, and [performance.md](performance.md) what each of them answers a second.
 
 This is the recommended mode for GitLab-style deployments that already bundle nginx.
 
@@ -62,7 +62,7 @@ immunity defender run
 
 ### When there is more traffic than the guard can judge
 
-One engine judges one request at a time. [performance.md](performance.md) has the numbers for one machine; what follows is what happens at the limit.
+The Python engine judges one request at a time. [performance.md](performance.md) has the numbers for one machine; what follows is what happens at the limit, first for the Python engine and then for the edge.
 
 - **A request waits for the engine at most `server.max_wait_ms` (50).** One that would wait longer is not judged. It gets the answer in `server.overload` at once: `"allow"` (the default, in line with "the guard failing does not take the site down") or `"deny"`. A `guard-overload` alert is recorded once a minute while it lasts and goes to your channels. `0` removes the limit, and requests then wait for as long as it takes.
 - **Whoever floods the guard is the one turned away.** A request that is not judged still counts against its sender's rate. While the guard is overloaded, a client above `server.burst` (60 requests in 10 seconds) is refused, whatever `server.overload` says.
@@ -72,7 +72,13 @@ One engine judges one request at a time. [performance.md](performance.md) has th
 
 The limit keeps the guard from adding delay. It does not make the process faster: a request that is not judged was still received and answered by it, and at several times what it can judge that work alone takes most of the processor. For that, limit connections and rate in the proxy in front (`limit_conn` and `limit_req` in nginx), or put the [edge](edge.md) there.
 
+**With the edge judging**, the same settings mean the same, and three things are different. About twice as many requests are judged at a time as the machine has processors; the others wait, for at most `server.max_wait_ms`. A request there is no time for is still asked of the rules, which cost about a microsecond: one that a rule refuses is refused, and only the others get what `server.overload` says. And when the store cannot keep up with what is to be written (every request from a new address is a record), what was decided stands and the record is left out; `not_recorded` counts those. Under a flood of attacks from addresses nobody has seen, every one of them is refused.
+
 To see it happen, start the proxy or the endpoint with `--dashboard 9190` and read `http://127.0.0.1:9190/metrics`. It is in the text format Prometheus reads: decisions by outcome (`allowed`, `refused`, `refused_from_memory`, `not_judged`) since the process started, rules in force, clients by stage.
+
+### Several machines
+
+A site on several machines behind a load balancer runs the guard on each of them, with a store of its own, and connects them: `immunity fleet serve` on the machine where the defender runs, `immunity fleet join URL` on the others. A client blocked on one is blocked on all within seconds, rules are written once, and the defender sees an attack wherever it arrived. [fleet.md](fleet.md) has the setup and what to know before relying on it.
 
 ## AI agents
 

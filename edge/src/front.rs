@@ -75,6 +75,14 @@ struct Front {
 
 pub fn check(options: Options) -> io::Result<()> {
     let world = Arc::new(Real::new());
+    for (file, how) in [
+        ("immunity.db", "create the installation with: immunity init"),
+        ("edge/policy.json", "write it with: immunity edge policy --write (or start the edge with: immunity authz)"),
+    ] {
+        if !options.home.join(file).is_file() {
+            return Err(io::Error::other(format!("{} is not there; {how}", options.home.join(file).display())));
+        }
+    }
     let engine = Engine::open(&options.home, Arc::clone(&world) as Arc<dyn World>).map_err(io::Error::other)?;
     let listener = TcpListener::bind(&options.listen)?;
     let published = engine.published();
