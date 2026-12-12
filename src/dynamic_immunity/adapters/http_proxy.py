@@ -110,6 +110,9 @@ class GuardHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "immunity"
     sys_version = ""
+    # A client that sends nothing, or reads nothing, for this long is let go. Without it one that
+    # opens connections and says nothing keeps a thread each for as long as it likes.
+    timeout = 30
 
     def log_message(self, fmt: str, *args: Any) -> None:  # the audit trail is the log
         pass
