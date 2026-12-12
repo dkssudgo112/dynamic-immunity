@@ -1,0 +1,10 @@
+[package]
+name = "immunity-loadgen"
+version = "0.1.0"
+edition = "2021"
+description = "Load for an authorization endpoint: check requests over kept-open connections, counted by answer."
+license = "Apache-2.0"
+publish = false
+
+[profile.release]
+opt-level = 3
