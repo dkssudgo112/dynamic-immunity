@@ -121,11 +121,11 @@ pub fn check(options: Options) -> io::Result<()> {
 }
 
 /// A header's bytes as the text Python's `http.server` makes of them.
-fn latin1(bytes: &[u8]) -> String {
+pub(crate) fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| char::from(*byte)).collect()
 }
 
-fn answer(status: &str, headers: &[(&str, &str)], connection: &str, body: &[u8]) -> Vec<u8> {
+pub(crate) fn answer(status: &str, headers: &[(&str, &str)], connection: &str, body: &[u8]) -> Vec<u8> {
     let mut out = format!("HTTP/1.1 {status}\r\n");
     for (name, value) in headers {
         out.push_str(name);
@@ -141,12 +141,12 @@ fn answer(status: &str, headers: &[(&str, &str)], connection: &str, body: &[u8])
 }
 
 /// The request a check is about, as `AuthzHandler._original` works it out.
-struct Original {
-    method: String,
-    target: String,
-    ip: String,
-    headers: Vec<(String, String)>,
-    rate: Option<i64>,
+pub(crate) struct Original {
+    pub(crate) method: String,
+    pub(crate) target: String,
+    pub(crate) ip: String,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) rate: Option<i64>,
 }
 
 fn original(head: &Head, peer: &str) -> Original {
@@ -325,20 +325,20 @@ fn stored_view(view: &Value) -> Value {
 /// What `edge.verify` on the Python side reads: one judged request in so many, with a digest of the
 /// view the edge read and the rules that matched, so that the engine can read the same request and
 /// say whether it agrees.
-struct Shadow {
+pub(crate) struct Shadow {
     path: PathBuf,
     every: u64,
     seen: AtomicU64,
-    written: AtomicU64,
+    pub(crate) written: AtomicU64,
     file: Mutex<(Option<File>, u64, u64)>, // the file, the second being counted, lines in it
 }
 
 impl Shadow {
-    fn new(path: PathBuf, every: u64) -> Shadow {
+    pub(crate) fn new(path: PathBuf, every: u64) -> Shadow {
         Shadow { path, every, seen: AtomicU64::new(0), written: AtomicU64::new(0), file: Mutex::new((None, 0, 0)) }
     }
 
-    fn note(&self, engine: &Engine, now: f64, request: &Original, view: &Value) {
+    pub(crate) fn note(&self, engine: &Engine, now: f64, request: &Original, view: &Value) {
         if self.every == 0 || !self.seen.fetch_add(1, Ordering::Relaxed).is_multiple_of(self.every) {
             return;
         }

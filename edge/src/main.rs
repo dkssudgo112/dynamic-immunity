@@ -13,6 +13,7 @@ mod front;
 mod locks;
 mod plain;
 mod policy;
+mod proxy;
 mod published;
 mod pyjson;
 mod replay;
@@ -55,6 +56,16 @@ usage:
       core, working on the store in DIR (the home of the installation) with the rules of
       DIR/edge/policy.json (written by: immunity edge policy --write). One judged request in
       --shadow is written to DIR/edge/shadow.jsonl for the Python engine to check; 0 writes none.
+  immunity-edge proxy --listen ADDR:PORT --home DIR --upstream http://HOST:PORT [--max-connections 2048] [--shadow 1000]
+                      [--idle-upstream 64]
+      Stand in front of the application as a reverse proxy: every request is read whole, its body
+      included, and judged here before the application sees it, on the store in DIR with the rules
+      of DIR/edge/policy.json. Plain HTTP on both sides (no TLS: put what terminates it in front).
+      A request that two servers could read differently is answered 400. --idle-upstream is how
+      many idle connections to the application are kept for the next request (0: a new one for
+      every request). One judged request without a body in --shadow is written to
+      DIR/edge/shadow.jsonl. From this machine, `GET immunity:edge` (the request target, not a
+      path: curl --request-target immunity:edge http://ADDR:PORT) answers with the counters.
   immunity-edge explain --policy FILE
       Read requests from standard input, one JSON object a line
       ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
@@ -77,6 +88,7 @@ fn main() -> ExitCode {
     let outcome = match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments[1..]),
         Some("check") => check(&arguments[1..]),
+        Some("proxy") => proxy(&arguments[1..]),
         Some("explain") => explain(&arguments[1..]),
         Some("replay") => replay::run(&arguments[1..]),
         Some("view") => reader::view_command(&arguments[1..]),
@@ -132,6 +144,24 @@ fn check(arguments: &[String]) -> Result<(), String> {
         shadow: number("--shadow", 1000)?,
     };
     front::check(options).map_err(|error| error.to_string())
+}
+
+fn proxy(arguments: &[String]) -> Result<(), String> {
+    let given = options(arguments, &["--listen", "--home", "--upstream", "--max-connections", "--shadow", "--idle-upstream"])?;
+    let required = |name: &str| given.get(name).cloned().ok_or(format!("{name} is required"));
+    let number = |name: &str, default: u64| match given.get(name) {
+        None => Ok(default),
+        Some(text) => text.parse::<u64>().map_err(|_| format!("{name} needs a number")),
+    };
+    let options = proxy::Options {
+        listen: required("--listen")?,
+        home: PathBuf::from(required("--home")?),
+        upstream: required("--upstream")?,
+        max_connections: number("--max-connections", 2048)? as usize,
+        shadow: number("--shadow", 1000)?,
+        idle_upstream: number("--idle-upstream", 64)? as usize,
+    };
+    proxy::proxy(options).map_err(|error| error.to_string())
 }
 
 fn serve(arguments: &[String]) -> Result<(), String> {

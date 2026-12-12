@@ -64,6 +64,10 @@ pub struct Config {
     pub fever_duration: f64,
     pub fever_multiplier: f64,
     pub tarpit_ms: i64,
+    /// `server.max_inspect_bytes`: how much of a body an adapter that sees bodies hands to the reader.
+    pub max_inspect_bytes: usize,
+    /// `server.trust_forwarded_for`: the client is the first address of `X-Forwarded-For`.
+    pub trust_forwarded_for: bool,
     pub burst_requests: f64,
     pub burst_seconds: f64,
     pub probe_misses: f64,
@@ -219,6 +223,12 @@ fn config(policy: &Json) -> Result<Config, String> {
         fever_duration: at.number("fever.duration_seconds")?,
         fever_multiplier: at.number("fever.multiplier")?,
         tarpit_ms: at.int("server.tarpit_ms")?,
+        // What `config.DEFAULTS` says where a policy does not: one written before a proxy read it.
+        max_inspect_bytes: match at.find("server.max_inspect_bytes") {
+            Some(value) => usize::try_from(value.int().ok_or("'server.max_inspect_bytes' is not a number")?.max(0)).unwrap_or(usize::MAX),
+            None => 1_048_576,
+        },
+        trust_forwarded_for: at.truthy("server.trust_forwarded_for"),
         burst_requests: at.number("server.burst.requests")?,
         burst_seconds: at.number("server.burst.seconds")?,
         probe_misses: at.number("server.probe.misses")?,
@@ -370,6 +380,10 @@ pub mod tests {
         assert!(!config.observe);
         assert_eq!((config.watch, config.quarantine, config.blocked), (25.0, 60.0, 100.0));
         assert_eq!((config.max_wait, config.tarpit_ms, config.blocked_recorded), (0.05, 1500, 30));
+        assert_eq!((config.max_inspect_bytes, config.trust_forwarded_for), (1_048_576, false));
+        let said = POLICY.replace(r#""tarpit_ms": 1500"#, r#""tarpit_ms": 1500, "max_inspect_bytes": 4096, "trust_forwarded_for": true"#);
+        let other = Published::parse(&said).unwrap().config;
+        assert_eq!((other.max_inspect_bytes, other.trust_forwarded_for), (4096, true));
         assert_eq!(pyjson::dumps(&config.max_wait_said, true), "50");
         assert!(!config.overload_deny);
         assert_eq!(config.notify_from, 2);

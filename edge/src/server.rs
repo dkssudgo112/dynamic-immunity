@@ -19,7 +19,7 @@ use crate::plain::{is_pass_through, Request};
 use crate::policy::{Current, Decision, Policy, Why};
 use crate::spool::{json, Spool};
 
-const MAX_HEAD: usize = 64 * 1024;
+pub(crate) const MAX_HEAD: usize = 64 * 1024;
 const MAX_BODY: usize = 1024 * 1024;
 const MAX_ANSWER_BODY: usize = 16 * 1024 * 1024;
 pub(crate) const IDLE: Duration = Duration::from_secs(30);
@@ -219,7 +219,7 @@ pub(crate) fn parse_head(head: &[u8]) -> Head<'_> {
 }
 
 impl<'a> Head<'a> {
-    fn header(&self, name: &str) -> Option<&'a [u8]> {
+    pub(crate) fn header(&self, name: &str) -> Option<&'a [u8]> {
         self.headers.iter().find(|(other, _)| other.eq_ignore_ascii_case(name.as_bytes())).map(|(_, value)| *value)
     }
 

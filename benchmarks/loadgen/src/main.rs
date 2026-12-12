@@ -1,4 +1,5 @@
-//! Load for an authorization endpoint (`immunity authz`, `immunity-edge serve`, `immunity-edge check`).
+//! Load for an authorization endpoint (`immunity authz`, `immunity-edge serve`, `immunity-edge check`),
+//! or for a reverse proxy (`immunity proxy`, `immunity-edge proxy`).
 //!
 //! Each connection is one thread that sends check requests in the shape nginx's `auth_request` gives
 //! them, one after another, for a number of seconds. Answers are counted by status, and the time each
@@ -11,11 +12,18 @@
 //!         [--target PATH]      the ordinary request (default /products/42?page=2&sort=price)
 //!         [--new-connections]  a connection for every request, as a proxy without keepalive makes them
 //!         [--warmup SECONDS]   send for this long before counting, for example until every client is known
+//!         [--proxied]          send the request itself, as a client sends it to a reverse proxy: the client's
+//!                              address in X-Forwarded-For (the proxy must be told to trust it)
+//!         [--body BYTES]       with --proxied: POST a JSON body of this many bytes instead of a GET
+//!
+//!     immunity-loadgen --serve 127.0.0.1:9000 [--close]
+//!         Be the application behind a proxy under load: answer every request with 200 and a few bytes,
+//!         on connections that stay open, or (--close) that end with each answer.
 //!
 //! Prints one line of JSON.
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -38,6 +46,21 @@ struct Options {
     target: String,
     new_connections: bool,
     warmup: u64,
+    proxied: bool,
+    body: String,
+    serve: String,
+    close: bool,
+}
+
+/// A JSON body of exactly this many bytes that says nothing of interest.
+fn json_body(bytes: usize) -> String {
+    if bytes == 0 {
+        return String::new();
+    }
+    let (start, end) = ("{\"note\": \"", "\"}");
+    let words = "the quick brown fox jumps over the lazy dog and ";
+    let filler: String = words.chars().cycle().take(bytes.saturating_sub(start.len() + end.len())).collect();
+    format!("{start}{filler}{end}")
 }
 
 fn options() -> Result<Options, String> {
@@ -50,11 +73,22 @@ fn options() -> Result<Options, String> {
         target: "/products/42?page=2&sort=price".to_string(),
         new_connections: false,
         warmup: 0,
+        proxied: false,
+        body: String::new(),
+        serve: String::new(),
+        close: false,
     };
     let mut arguments = std::env::args().skip(1);
     while let Some(name) = arguments.next() {
-        if name == "--new-connections" {
-            options.new_connections = true;
+        // The options that take no value.
+        let said = match name.as_str() {
+            "--new-connections" => Some(&mut options.new_connections),
+            "--proxied" => Some(&mut options.proxied),
+            "--close" => Some(&mut options.close),
+            _ => None,
+        };
+        if let Some(said) = said {
+            *said = true;
             continue;
         }
         let value = arguments.next().ok_or_else(|| format!("{name} needs a value"))?;
@@ -67,13 +101,58 @@ fn options() -> Result<Options, String> {
             "--hostile" => options.hostile = number()?.min(100),
             "--target" => options.target = value,
             "--warmup" => options.warmup = number()?,
+            "--body" => options.body = json_body(number()? as usize),
+            "--serve" => options.serve = value,
             _ => return Err(format!("unknown option {name}")),
         }
     }
-    if options.to.is_empty() {
+    if options.to.is_empty() && options.serve.is_empty() {
         return Err("--to HOST:PORT is required".to_string());
     }
     Ok(options)
+}
+
+/// The application behind a proxy under load: every request gets the same small answer.
+fn serve(address: &str, close: bool) -> std::io::Result<()> {
+    let listener = TcpListener::bind(address)?;
+    let answer: &'static [u8] = if close {
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 16\r\nConnection: close\r\n\r\n{\"status\": \"ok\"}"
+    } else {
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"status\": \"ok\"}"
+    };
+    for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { continue };
+        let _ = std::thread::Builder::new().stack_size(128 * 1024).spawn(move || {
+            let _ = stream.set_nodelay(true);
+            let mut buffer: Vec<u8> = Vec::with_capacity(4096);
+            let mut chunk = [0u8; 16384];
+            loop {
+                // One request: its head, and as many bytes of body as its Content-Length says.
+                let head = loop {
+                    if let Some(at) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+                        break at + 4;
+                    }
+                    match stream.read(&mut chunk) {
+                        Ok(count) if count > 0 => buffer.extend_from_slice(&chunk[..count]),
+                        _ => return,
+                    }
+                };
+                let text = String::from_utf8_lossy(&buffer[..head]).to_ascii_lowercase();
+                let length = text.lines().find_map(|line| line.strip_prefix("content-length:")).and_then(|value| value.trim().parse::<usize>().ok()).unwrap_or(0);
+                while buffer.len() < head + length {
+                    match stream.read(&mut chunk) {
+                        Ok(count) if count > 0 => buffer.extend_from_slice(&chunk[..count]),
+                        _ => return,
+                    }
+                }
+                buffer.drain(..head + length);
+                if stream.write_all(answer).is_err() || close {
+                    return;
+                }
+            }
+        });
+    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -125,15 +204,21 @@ fn worker(options: &Options, stop: &AtomicBool, next: &AtomicU64, counting: &Ato
         let client = turn % options.clients;
         // Spread over the turns, so that every connection sends its share of each kind.
         let target = if turn % 100 < options.hostile { HOSTILE[(turn / 100) as usize % HOSTILE.len()] } else { options.target.as_str() };
+        let address = format!("10.{}.{}.{}", (client >> 16) & 255, (client >> 8) & 255, client & 255);
+        // What nginx's auth_request asks about a request, or the request itself.
+        let first = if !options.proxied {
+            format!("GET /check HTTP/1.1\r\nHost: immunity_authz\r\nX-Original-URI: {target}\r\nX-Original-Method: GET\r\nX-Real-IP: {address}\r\n")
+        } else if options.body.is_empty() {
+            format!("GET {target} HTTP/1.1\r\nHost: shop.example\r\nX-Forwarded-For: {address}\r\n")
+        } else {
+            format!("POST {target} HTTP/1.1\r\nHost: shop.example\r\nX-Forwarded-For: {address}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n", options.body.len())
+        };
         let request = format!(
-            "GET /check HTTP/1.1\r\nHost: immunity_authz\r\nX-Original-URI: {target}\r\nX-Original-Method: GET\r\nX-Real-IP: 10.{}.{}.{}\r\n\
-             User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36\r\n\
+            "{first}User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36\r\n\
              Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.5\r\n\
-             Accept-Encoding: gzip, deflate, br\r\nCookie: sid=0123456789abcdef; theme=dark\r\nReferer: https://shop.example/products\r\n{}\r\n",
-            (client >> 16) & 255,
-            (client >> 8) & 255,
-            client & 255,
+             Accept-Encoding: gzip, deflate, br\r\nCookie: sid=0123456789abcdef; theme=dark\r\nReferer: https://shop.example/products\r\n{}\r\n{}",
             if options.new_connections { "Connection: close\r\n" } else { "" },
+            if options.proxied { options.body.as_str() } else { "" },
         );
         let started = Instant::now();
         if stream.is_none() {
@@ -185,6 +270,13 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if !options.serve.is_empty() {
+        if let Err(problem) = serve(&options.serve, options.close) {
+            eprintln!("immunity-loadgen: {}: {problem}", options.serve);
+            std::process::exit(2);
+        }
+        return;
+    }
     let stop = Arc::new(AtomicBool::new(false));
     let next = Arc::new(AtomicU64::new(0));
     let counting = Arc::new(AtomicBool::new(options.warmup == 0));
