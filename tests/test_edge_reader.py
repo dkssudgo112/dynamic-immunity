@@ -5,10 +5,10 @@ same view, for any request at all. This test puts twenty thousand requests to bo
 attacks in several spellings, and requests made of what two readers are most likely to read
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
 folds, combines or changes case in odd ways, every kind of white space, absolute and broken
-addresses, bodies of every content type and of none the reader knows, text and not, multipart forms
-whose parts can be read in more than one way, runs of combining marks, JSON that only Python accepts,
-headers sent twice). The two answers are compared as
-text, one line a request, and must be identical.
+addresses, bodies of every content type and of none the reader knows, bodies that are text for the
+most part and bodies that are not, multipart forms whose parts can be read in more than one way or
+whose headers end in more than one way, runs of combining marks, JSON that only Python accepts,
+headers sent twice). The two answers are compared as text, one line a request, and must be identical.
 
 The corpus is ``edge/tools/reader_corpus.py`` with a fixed seed; ``edge/tools/fuzz_reader.py`` runs the
 same comparison over millions of requests.
@@ -31,6 +31,7 @@ It needs the edge to be built (``cd edge && cargo build --release``) and is skip
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unicodedata
@@ -110,13 +111,23 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(share(lambda request, seen: len({name.lower() for name, _ in request["headers"]}) < len(request["headers"])), 0.1)
         self.assertGreater(share(lambda request, seen: len(request["body"]) > 65536), 0.005)
         typed = lambda request: next((value for name, value in request["headers"] if name.lower() == "content-type"), "")
-        known = lambda kind: not kind or any(name in kind for name in events.TEXT_TYPES)
+        known = lambda kind: not kind or any(name in kind for name in ("json", "x-www-form-urlencoded", "xml", "text/", "graphql"))
         self.assertGreater(share(lambda request, seen: "multipart/form-data" in seen["content_type"] and "=" in seen["body"]), 0.03)
         self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
         self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and seen["body"]), 0.03)              # read as text all the same
+        # A zero byte counts in a body that is text for the most part, whatever the body is called.
         zero = lambda request: b"\x00" in request["body"][:2048]
-        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and zero(request) and not seen["has_null"]), 0.01)     # no text
-        self.assertGreater(share(lambda request, seen: known(seen["content_type"]) and zero(request) and seen["has_null"]), 0.02)
+        text = lambda request: events.looks_like_text(request["body"])
+        for named, is_text, least in ((True, True, 0.008), (True, False, 0.008), (False, True, 0.01), (False, False, 0.005)):
+            self.assertGreater(share(lambda request, seen: known(seen["content_type"]) == named and zero(request) and text(request) == is_text
+                                     and seen["has_null"] == is_text), least, (named, is_text))
+        strange = lambda request: sum(1 for c in request["body"][:2048].decode("utf-8", "replace") if c in "\ufffd\x0b\x0c" or c < "\t" or "\r" < c < " ")
+        self.assertGreater(share(lambda request, seen: 0 < strange(request) * 10 - len(request["body"][:2048].decode("utf-8", "replace")) <= 10), 0.007)
+        self.assertGreater(share(lambda request, seen: strange(request) and 0 <= len(request["body"][:2048].decode("utf-8", "replace")) - strange(request) * 10 < 10), 0.007)
+        # A file name that says nothing, and a header that ends in a line feed and an empty line.
+        form = lambda seen: "multipart/form-data" in seen["content_type"]
+        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"filename[ \t]*(=[ \t]*)?(;[^\r\n]*)?\r?\n", request["body"])), 0.004)
+        self.assertGreater(share(lambda request, seen: form(seen) and re.search(rb"Content-Disposition[^\n]*\n\n", request["body"])), 0.005)
         self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)
 
     def test_the_secret_headers_are_joined_in_the_order_they_are_written(self):

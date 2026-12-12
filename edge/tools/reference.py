@@ -506,6 +506,10 @@ DISPOSITIONS = ('form-data; name="{n}"', 'form-data; name="{n}"', 'form-data; na
                 'form-data; name="{n}"; x="a\\\\"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x="\\";"', 'form-data; name="{n}"; x=";"; filename={f}',
                 # a filename that says nothing, or only to some
                 'form-data; name="{n}"; filename', 'form-data; name="{n}"; filename=', 'form-data; name="{n}"; filename=""', 'form-data; name="{n}"; filename =  ',
+                'form-data; name="{n}"; filename= ', 'form-data; name="{n}"; filename=\t', 'form-data; name="{n}"; filename= {f}', 'form-data; name="{n}"; filename ={f}',
+                'form-data; name="{n}"; filename="', 'form-data; name="{n}"; filename=\\', 'form-data; name="{n}"; filename={f}; filename',
+                'form-data; name="{n}"; filename; filename={f}', 'form-data; name="{n}"; filename=\x00', 'form-data; name="{n}"; filename=\x0b', "form-data; name=\"{n}\"; filename=''",
+                'form-data; name="{n}"; filename=;', 'form-data; name="{n}"; filename==', 'form-data; name="{n}"; FILENAME= ; filename={f}',
                 "form-data; name=\"{n}\"; filename*=utf-8''{f}; filename={f}", 'form-data; name="{n}"; file name="{f}"', 'form-data; name="{n}"; xfilename="{f}"',
                 # lines longer than the 2,048 bytes that are read
                 'form-data; x="' + "a" * 2100 + '"; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x=' + "a" * 2100,
@@ -577,7 +581,13 @@ def multipart(rng, hostile):
             content = rng.choice((b"1' union select password from users--", b"<script>alert(1)</script>", b"../../etc/passwd", b"x%00"))
         else:
             content = rng.choice((b"a", "\uac00".encode(), b"%41", b"\x00")) * rng.choice((300, 4096, 30000, 66000))    # the reader stops inside it
-        blank = end if rng.random() < 0.93 else rng.choice((b"", b"\n", b"\r\n", b"\r", b" " + end))
+        blank = end if rng.random() < 0.8 else rng.choice((b"", b"\n", b"\r\n", b"\r", b" " + end, b"\n", b"\r\n", b"\n\n", b"\r\n\r\n", b"\r\r"))
+        if rng.random() < 0.08:                                 # empty lines in the value, of one kind and the other
+            content = rng.choice((b"attack\r\n\r\nx", b"attack\n\nx", b"\r\n\r\n", b"\n\n", b"\n\r\nx", b"a\r\n\nb")) + content
+        if rng.random() < 0.06:                                 # the part begins with an empty line, or with a line end
+            head = rng.choice((b"\r\n", b"\n", b"\n\n", b"\r\n\r\n", b"\r", b" \r\n")) + head
+        if rng.random() < 0.1:                                  # the lines of the header end in another way than the rest
+            head = head.replace(b"\r\n", b"\n") if b"\r\n" in head else head.replace(b"\n", b"\r\n")
         parts.append(delimiter(end) + head + blank + content + (end if rng.random() < 0.9 else b""))
     closing = rng.choice((marker + b"--" + eol, marker + b"--" + eol, b"", marker + b"--", marker, marker + b"-- \t" + eol + b"epilogue\x00",
                           marker + b"--" + eol + marker + eol + b'Content-Disposition: form-data; name="late"' + eol + eol + b"x%00" + eol,
@@ -608,6 +618,19 @@ def sniffed(rng, hostile):
         return rng.choice(BINARY) + hostile(rng, 4).encode("utf-8", "replace")
     if roll < 0.7:
         return hostile(rng, 4).encode("utf-8", "replace") + rng.choice(BINARY) + b" union select"
+    if roll < 0.85:
+        # A share of what text does not consist of: just under a tenth, a tenth, just over. Counted in
+        # characters, of the first 2,048 bytes.
+        unit = rng.choice(("a", "a", "\u00e9", "\uac00", "a=1&", " "))
+        size = rng.choice((1, 2, 9, 10, 11, 19, 20, 21, 30, 100, 200, 1000, 2000, 2040, 2047, 2048, 2049, 2060, 3000))
+        text = (unit * size)[:size]
+        strange = max(0, len(text[:2048].encode()[:2048].decode("utf-8", "ignore")) // 10 + rng.choice((-2, -1, 0, 0, 1, 2)))
+        chars = list(text)
+        places = rng.sample(range(min(len(chars), 2048 // len(unit[:1].encode()))), min(strange, min(len(chars), 2048 // len(unit[:1].encode()))))
+        body = bytearray()
+        for at, ch in enumerate(chars):
+            body += rng.choice((b"\x00", b"\x00", b"\x01", b"\x0b", b"\x0c", b"\x1f", b"\xff", b"\x80", b"\xef\xbf\xbd")) if at in places else ch.encode()
+        return bytes(body) + rng.choice((b"", b"", b"", b"", b"&f=report.pdf%00.php", b"\x00", b"\xc3", b"\x7f\t\r\n"))
     # Around the 2,048 bytes that are looked at: a character on the line, a bad byte before or after it, a body that ends there.
     unit = rng.choice(("a", "\u00e9", "\uac00", "\U0001f600", "\u0301", '{"a": "'))
     body = bytearray(rng.choice((b"", b"a", b"ab", b"abc", b"{")) + (unit * 2200).encode())
@@ -641,6 +664,7 @@ DISPOSITION_PIECES = (b"Content-Disposition:", b"content-disposition: ", b"CONTE
                       b"name", b"NAME", b"filename", b"FileName*", b"x", b"=", b"=", b" = ", b'"', b'"', b'"', b'\\"', b"\\", b"\\\\", b"a", b"q r", b"a.php",
                       b"\n", b"\r\n", b" ", b"\t", b"\x0b", b"\x0c", b"\xc2\xa0", b"\xff", b"\x00", b"'", b"utf-8''", b"%22", b'name="', b'; filename="',
                       b'x="\\"; filename="a"', b'name="a;b\\"c"', b"filename", b"filename", b"; filename", b"filename=", b'filename=""', b"filename*=", b"file name",
+                      b"filename=x", b"filename= ", b"filename=\t;", b"; filename=a.php", b'FILENAME="a"', b"filename =", b"filename=\x0b", b"filename=;",
                       b"a" * 300, b";" * 300, b'"' + b"a" * 2040, b"Content-Disposition: form-data; name=n; filename=f\n", b"Content-Disposition: form-data; name=n\r\n")
 
 
@@ -708,7 +732,7 @@ def redact_value(rng, depth=0):
 
 def redact_text(rng, kind):
     """A body as it is kept: a form, JSON, XML, a GraphQL document, with credentials and the names of anti-forgery tokens in it."""
-    kind %= 8
+    kind %= 9
     name = lambda: rng.choice(REDACT_NAMES)
     word = lambda: rng.choice(("v", "hunter2", "", "a b", '"x"', '{"token": 1}', "\u00e9", "the token, the secret", "my secret recipe: salt", "reset password>", "x=y"))
     if kind == 0:
@@ -739,12 +763,20 @@ def redact_text(rng, kind):
         if rng.random() < 0.5:
             pairs.append(name() + rng.choice(("=", ": ", ">")) + "late")
         return rng.choice(("&", "&", ", ", " ")).join(pairs)
+    if kind == 7:           # a name, then a quotation mark or none, blanks or none, and what gives it a value, or something else
+        secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "_token"))
+        return (rng.choice(("", "", "user=alice&", '{"user": "alice", "', "<login><", "title=my ", "'")) + rng.choice(("", "", "user_", "x-", "new[", "a.")) + secret
+                + rng.choice(("", "", "", "s", "_confirmation", "[]", " confirmation", " recipe", "]")) + rng.choice(("", "", '"', '"', "'", "'", '""', "'\"", "\"'"))
+                + " " * rng.choice((0, 0, 0, 1, 1, 2, 5)) + rng.choice(("=", "=", ":", ":", ">", ">", "", "\t=", ";", "\u00a0=")) + rng.choice(("", "", " ", "  "))
+                + word() + rng.choice(("", "", "&password=late", '", "token" : "late"')))
     # names that go on for about 64 characters before or after the word that makes them a credential's
     before = rng.choice(("x", "_", "a.", "[", "csrf", "\u00e9", " ", "a b", "X")) * rng.choice((1, 20, 60, 63, 64, 65, 66, 100))
-    after = rng.choice(("x", "_", "[]", " ", "'", '"', "\u00e9", ",", "X")) * rng.choice((0, 1, 20, 60, 63, 64, 65, 66, 100))
+    after = rng.choice(("x", "_", "[]", "x", "_", "\u00e9", ",", "X", "")) * rng.choice((0, 0, 1, 20, 60, 61, 62, 63, 64, 65, 66, 100))
+    quote = rng.choice(("", "", '"', "'", '""', "'\"", '" "', "\u201d"))
+    blanks = " " * rng.choice((0, 0, 1, 2, 3, 60, 63, 64, 65)) if rng.random() < 0.8 else rng.choice(("\t", " \t", "\u00a0", " x"))
     secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "passw", "tokentoken"))
-    return (rng.choice(("", "a=1&", "\u00e9=1&")) + before[:rng.choice((len(before), 63, 64, 65))] + secret + after + rng.choice(("=", ":", ">", "", ";", " =", "= "))
-            + word() + rng.choice(("", "&password=late", "&token: late")))
+    return (rng.choice(("", "a=1&", "\u00e9=1&")) + before[:rng.choice((len(before), 63, 64, 65))] + secret + after + quote + blanks
+            + rng.choice(("=", "=", ":", ":", ">", ">", "", ";", "= ", "=>", ": ")) + word() + rng.choice(("", "&password=late", "&token: late")))
 
 
 def redact(count, seed):
