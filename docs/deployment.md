@@ -60,6 +60,18 @@ The middleware only enforces. Run the defender next to it:
 immunity defender run
 ```
 
+### What is read of a body
+
+The proxy and the middleware see request bodies. The endpoint behind nginx does not.
+
+- The first 64 KB of a body are read, whatever its content type says, and about 16,000 characters of that are matched against rules. What comes after is not looked at.
+- The fields of a form (`x-www-form-urlencoded`, `multipart/form-data`) and the top level of a JSON body are parameters like those of the query. A rule that names a parameter finds it in any of them.
+- A file in a `multipart` form counts as the name it was sent under. Its content is not read: an upload is not a parameter, and rules written for text would misjudge a document. An application that parses uploaded files as input (JSON sent as a file part, for one) is not covered there.
+- A part is a file only if it is written the way HTTP clients write one: lines that end in CR LF, one `Content-Disposition` line with `name` and a `filename` that is not empty, each once. Applications read anything else differently from each other, so anything else is read as a field, header included. A client library that writes file parts some other way has its uploads read as text, and refused if they hold zero bytes.
+- A zero byte counts in what a form says and in a body sent as text or as a form. An upload therefore has to be sent under its own content type, or under none. `curl --data-binary @file` without `-H 'Content-Type: ...'` sends it as a form, and it is refused.
+- A body that is compressed (`Content-Encoding`) or in UTF-16 is not decoded. It is read as the bytes it is, and rules find little in it. If the application decodes such bodies, the guard does not see what the application sees.
+- What is kept of a body, with a flagged request and with a sample of normal traffic, is cut to 4 KB and cut off before the first value whose name looks like a credential. The defender therefore cannot learn from an attack that was sent in a password field. The rules that exist still match it.
+
 ### When there is more traffic than the guard can judge
 
 The Python engine judges one request at a time. [performance.md](performance.md) has the numbers for one machine; what follows is what happens at the limit, first for the Python engine and then for the edge.
