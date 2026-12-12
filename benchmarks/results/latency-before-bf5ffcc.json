@@ -1,0 +1,381 @@
+{
+  "version": "0.0.1",
+  "python": "3.14.2",
+  "sqlite": "3.53.4",
+  "machine": "Darwin arm64, 10 cores",
+  "requests": 20000,
+  "a_request": {
+    "visitors the guard knows": {
+      "requests": 20000,
+      "per_second": 7407,
+      "refused": 0,
+      "event": {
+        "p50": 17.5,
+        "p95": 34.7,
+        "p99": 37.0
+      },
+      "decision": {
+        "p50": 74.5,
+        "p95": 85.6,
+        "p99": 90.5
+      },
+      "feedback": {
+        "p50": 28.7,
+        "p95": 32.6,
+        "p99": 95.0
+      },
+      "total": {
+        "p50": 123.2,
+        "p95": 153.5,
+        "p99": 200.4
+      }
+    },
+    "addresses never seen before": {
+      "requests": 20000,
+      "per_second": 6897,
+      "refused": 0,
+      "event": {
+        "p50": 17.4,
+        "p95": 34.6,
+        "p99": 36.7
+      },
+      "decision": {
+        "p50": 76.0,
+        "p95": 88.0,
+        "p99": 97.7
+      },
+      "feedback": {
+        "p50": 28.9,
+        "p95": 90.8,
+        "p99": 101.8
+      },
+      "total": {
+        "p50": 126.0,
+        "p95": 188.5,
+        "p99": 219.3
+      }
+    },
+    "the rules alone, nothing recorded": {
+      "requests": 20000,
+      "per_second": 18592,
+      "refused": 0,
+      "event": {
+        "p50": 14.0,
+        "p95": 31.4,
+        "p99": 32.5
+      },
+      "decision": {
+        "p50": 35.2,
+        "p95": 41.8,
+        "p99": 43.8
+      },
+      "feedback": {
+        "p50": 0.0,
+        "p95": 0.1,
+        "p99": 0.1
+      },
+      "total": {
+        "p50": 49.6,
+        "p95": 72.9,
+        "p99": 75.2
+      }
+    }
+  },
+  "learned_rules": [
+    {
+      "learned_rules": 0,
+      "kind": "name a route",
+      "decision": {
+        "p50": 76.4,
+        "p95": 86.5,
+        "p99": 90.4
+      },
+      "per_second": 7280,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 100,
+      "kind": "name a route",
+      "decision": {
+        "p50": 140.0,
+        "p95": 152.3,
+        "p99": 157.0
+      },
+      "per_second": 4890,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 500,
+      "kind": "name a route",
+      "decision": {
+        "p50": 389.2,
+        "p95": 403.2,
+        "p99": 415.8
+      },
+      "per_second": 2214,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 2000,
+      "kind": "name a route",
+      "decision": {
+        "p50": 1331.5,
+        "p95": 1369.1,
+        "p99": 1383.0
+      },
+      "per_second": 716,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 100,
+      "kind": "can match anywhere",
+      "decision": {
+        "p50": 215.1,
+        "p95": 240.0,
+        "p99": 287.8
+      },
+      "per_second": 3539,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 500,
+      "kind": "can match anywhere",
+      "decision": {
+        "p50": 761.4,
+        "p95": 808.5,
+        "p99": 822.5
+      },
+      "per_second": 1204,
+      "requests": 5000
+    },
+    {
+      "learned_rules": 2000,
+      "kind": "can match anywhere",
+      "decision": {
+        "p50": 119619.9,
+        "p95": 122111.0,
+        "p99": 140599.6
+      },
+      "per_second": 8,
+      "requests": 126
+    }
+  ],
+  "threads": [
+    {
+      "threads": 1,
+      "per_second": 7265,
+      "total": {
+        "p50": 126.9,
+        "p95": 155.0,
+        "p99": 197.7
+      },
+      "not_judged": 0,
+      "requests": 20000
+    },
+    {
+      "threads": 8,
+      "per_second": 6035,
+      "total": {
+        "p50": 1269.9,
+        "p95": 1562.8,
+        "p99": 3036.2
+      },
+      "not_judged": 0,
+      "requests": 20000
+    },
+    {
+      "threads": 32,
+      "per_second": 5991,
+      "total": {
+        "p50": 5150.2,
+        "p95": 7367.0,
+        "p99": 7689.6
+      },
+      "not_judged": 0,
+      "requests": 20000
+    },
+    {
+      "threads": 64,
+      "per_second": 5979,
+      "total": {
+        "p50": 10257.5,
+        "p95": 12692.9,
+        "p99": 13077.4
+      },
+      "not_judged": 0,
+      "requests": 19968
+    },
+    {
+      "threads": 256,
+      "per_second": 5601,
+      "total": {
+        "p50": 45408.3,
+        "p95": 46812.0,
+        "p99": 62733.8
+      },
+      "not_judged": 0,
+      "requests": 19968
+    }
+  ],
+  "under_attack": {
+    "a new attacking address on every request": {
+      "requests": 10000,
+      "per_second": 2883,
+      "refused": 10000,
+      "event": {
+        "p50": 40.2,
+        "p95": 43.8,
+        "p99": 47.5
+      },
+      "decision": {
+        "p50": 268.2,
+        "p95": 294.5,
+        "p99": 2495.9
+      },
+      "feedback": {
+        "p50": 0.2,
+        "p95": 0.2,
+        "p99": 0.3
+      },
+      "total": {
+        "p50": 308.2,
+        "p95": 335.7,
+        "p99": 2537.5
+      },
+      "stored_bytes_per_request": 2229
+    },
+    "twenty blocked addresses that keep sending": {
+      "requests": 10000,
+      "per_second": 6918,
+      "refused": 10000,
+      "event": {
+        "p50": 35.3,
+        "p95": 39.0,
+        "p99": 41.4
+      },
+      "decision": {
+        "p50": 83.2,
+        "p95": 97.3,
+        "p99": 172.9
+      },
+      "feedback": {
+        "p50": 0.1,
+        "p95": 0.2,
+        "p99": 0.2
+      },
+      "total": {
+        "p50": 119.2,
+        "p95": 134.3,
+        "p99": 212.4
+      },
+      "stored_bytes_per_request": 1818,
+      "answered_from_memory": 0
+    }
+  },
+  "authz": [
+    {
+      "server": "the authz endpoint",
+      "connections": 1,
+      "reused": true,
+      "requests": 5000,
+      "failed": 0,
+      "per_second": 3945,
+      "total": {
+        "p50": 239.9,
+        "p95": 281.0,
+        "p99": 332.5
+      }
+    },
+    {
+      "server": "the authz endpoint",
+      "connections": 8,
+      "reused": true,
+      "requests": 20000,
+      "failed": 0,
+      "per_second": 4255,
+      "total": {
+        "p50": 1813.8,
+        "p95": 2029.6,
+        "p99": 4411.3
+      }
+    },
+    {
+      "server": "the authz endpoint",
+      "connections": 32,
+      "reused": true,
+      "requests": 20000,
+      "failed": 0,
+      "per_second": 4257,
+      "total": {
+        "p50": 7315.4,
+        "p95": 9679.1,
+        "p99": 10116.7
+      }
+    },
+    {
+      "server": "the authz endpoint",
+      "connections": 8,
+      "reused": false,
+      "requests": 2400,
+      "failed": 0,
+      "per_second": 2410,
+      "total": {
+        "p50": 3062.2,
+        "p95": 4289.1,
+        "p99": 6738.6
+      }
+    },
+    {
+      "server": "the authz endpoint",
+      "connections": 32,
+      "reused": false,
+      "requests": 2400,
+      "failed": 0,
+      "per_second": 2290,
+      "total": {
+        "p50": 12922.5,
+        "p95": 17886.7,
+        "p99": 28913.3
+      }
+    },
+    {
+      "server": "the same HTTP server, no engine",
+      "connections": 1,
+      "reused": true,
+      "requests": 5000,
+      "failed": 0,
+      "per_second": 10738,
+      "total": {
+        "p50": 91.5,
+        "p95": 102.4,
+        "p99": 110.2
+      }
+    },
+    {
+      "server": "the same HTTP server, no engine",
+      "connections": 8,
+      "reused": true,
+      "requests": 20000,
+      "failed": 0,
+      "per_second": 22664,
+      "total": {
+        "p50": 338.4,
+        "p95": 602.6,
+        "p99": 841.9
+      }
+    },
+    {
+      "server": "the same HTTP server, no engine",
+      "connections": 32,
+      "reused": true,
+      "requests": 20000,
+      "failed": 0,
+      "per_second": 22367,
+      "total": {
+        "p50": 804.7,
+        "p95": 3296.2,
+        "p99": 4941.4
+      }
+    }
+  ]
+}

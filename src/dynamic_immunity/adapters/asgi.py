@@ -20,12 +20,14 @@ from ..events import http_event
 Scope = dict[str, Any]
 Receive = Callable[[], Awaitable[dict[str, Any]]]
 Send = Callable[[dict[str, Any]], Awaitable[None]]
+MAX_TARPITS = 32
 
 
 class ImmunityMiddleware:
     def __init__(self, app: Any, engine: Engine | None = None, home: str | None = None) -> None:
         self.app = app
         self.engine = engine or Engine.open(home)
+        self._tarpits = 0       # responses being slowed down right now; see MAX_TARPITS in the WSGI adapter
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope.get("type") != "http":
@@ -69,8 +71,12 @@ class ImmunityMiddleware:
             return
 
         if decision.enforced:
-            if decision.delay_ms:
-                await asyncio.sleep(min(decision.delay_ms, 5000) / 1000.0)
+            if decision.delay_ms and self._tarpits < MAX_TARPITS:
+                self._tarpits += 1
+                try:
+                    await asyncio.sleep(min(decision.delay_ms, 5000) / 1000.0)
+                finally:
+                    self._tarpits -= 1
             if decision.action == "decoy" and decision.decoy:
                 bait = decision.decoy
                 await _respond(send, int(bait["status"]), bait["headers"], bait["body"].encode("utf-8"))
@@ -81,7 +87,7 @@ class ImmunityMiddleware:
                 return
 
         async def recording_send(message: dict[str, Any]) -> None:
-            if message["type"] == "http.response.start":
+            if message["type"] == "http.response.start" and not decision.shed:
                 try:
                     await loop.run_in_executor(None, lambda: engine.feedback(event.id, status=int(message["status"])))
                 except Exception:

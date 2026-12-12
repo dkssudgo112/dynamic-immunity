@@ -34,6 +34,8 @@ immunity authz --print-nginx
 
 Your existing proxy keeps handling TLS, WebSockets and large transfers and asks this endpoint, per request, whether to forward. It answers 204 (forward) or 403 (refuse). The nginx snippet uses `auth_request`, serves decoys through an internal location, and forwards to your upstream when the endpoint cannot be reached, so the guard failing does not take the site down.
 
+The snippet declares an `upstream` with `keepalive`, so nginx reuses its connections to the endpoint. Keep that: with a new connection for every check the endpoint answers about half as many ([performance.md](performance.md)).
+
 Limits of this mode: request bodies are not seen, and the response status is not seen, so probing is not detected from 404s. Exclude static asset locations from `auth_request` to keep the number of checks down.
 
 This is the recommended mode for GitLab-style deployments that already bundle nginx.
@@ -146,8 +148,6 @@ Register the command yourself. The defender can only ask for it by name.
 ```bash
 immunity update request gitlab --reason "advisory for the installed version"
 immunity approvals
-immunity approvals approve apr_1a2b3c4d5e
-```
 Run `immunity check-normal` to check active and observing learned HTTP deny rules against the HTTP examples an operator added. The check keeps each method, path, query, and body fixed and varies ordinary client headers. The report lists matches by rule ID and keep ID, separates matches on the original example from those found only with a profile, and includes each rule's state and scope. These are possible false positives for review. The command evaluates rule predicates and leaves the database contents unchanged.
 
 ```bash
@@ -158,6 +158,8 @@ immunity check-normal --provider atlas --model MODEL_ID
 
 The first command runs locally. The optional planners receive a catalog of predefined client, language, and response compression choices. The request examples, rules, and results stay local. Anthropic uses the existing [Anthropic API provider](defender.md#the-anthropic-api-provider). Atlas Cloud uses `ATLASCLOUD_API_KEY` and the selected chat model. The command prints JSON and exits with 0 for a completed check without matches, 1 for potential false positives, or 2 when it cannot complete the check.
 
+immunity approvals approve apr_1a2b3c4d5e
+```
 
 The command runs as the user that runs Dynamic Immunity, without a shell, only after approval, and only if it is byte-for-byte the command that was approved.
 

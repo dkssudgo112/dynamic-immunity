@@ -31,7 +31,7 @@ from ..engine import Engine
 from ..events import http_event
 
 PASS_THROUGH = {"x-original-uri", "x-original-method", "x-real-ip", "x-forwarded-uri", "x-forwarded-method",
-                "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "content-length"}
+                "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "content-length", "x-immunity-rate"}
 
 
 class AuthzHandler(BaseHTTPRequestHandler):
@@ -74,6 +74,11 @@ class AuthzHandler(BaseHTTPRequestHandler):
             return
         try:
             event = http_event(method, target, headers, b"", ip)
+            rate = self.headers.get("X-Immunity-Rate", "")
+            if rate.isascii() and rate.isdigit():
+                # From an edge that passes most requests itself: how many this client sent in the rate
+                # window, the ones the engine was not asked about included.
+                event.view["_rate"] = int(rate[:9])
             decision = engine.evaluate(event)
         except Exception as exc:  # fail open
             if self.server.failures.once():  # type: ignore[attr-defined]
@@ -89,11 +94,36 @@ class AuthzHandler(BaseHTTPRequestHandler):
             self._send(403, {"X-Immunity-Action": decision.action, "X-Immunity-Reference": event.id[:12]})
             return
         # The response status is not visible from here, so an allowed, unflagged request is taken as normal.
-        if not decision.reasons and decision.stage == "normal":
+        if not decision.reasons and decision.stage == "normal" and not decision.shed:
             engine.feedback(event.id, ok=True)
         self._send(204, {"X-Immunity-Action": "allow"})
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _handle
+
+    def __getattr__(self, name: str) -> Any:
+        # The client's method is in a header. Whatever method the check itself arrives with, it is a check.
+        if name.startswith("do_"):
+            return self._handle
+        raise AttributeError(name)
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        """A check the endpoint cannot read is refused.
+
+        The base class answers 400, 414 or 431 when the head is not HTTP, a line is too long or there
+        are a hundred header lines or more. A front proxy takes any answer but 2xx, 401 and 403 for
+        "the guard is down" and forwards the request, so a client could get past the guard by sending
+        a hundred headers. What cannot be read does not pass.
+        """
+        self.close_connection = True
+        if getattr(self, "request_version", "") == "HTTP/0.9":
+            self.request_version = "HTTP/1.1"       # or the answer would be written without a status line
+        try:
+            if self.server.failures.once():  # type: ignore[attr-defined]
+                notify.emit(self.server.engine.home, "guard-failure",  # type: ignore[attr-defined]
+                            {"where": "authz", "error": f"a check that could not be read ({code}) was refused"})
+            self._send(403, {"X-Immunity-Action": "deny", "X-Immunity-Reference": "unreadable", "Connection": "close"})
+        except OSError:
+            pass
 
 
 class _Once:
@@ -112,6 +142,9 @@ class _Once:
 class AuthzServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    # A front proxy that does not keep its connections open makes one per request. The default of 5
+    # waiting connections is too few for that.
+    request_queue_size = 128
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         import sys
@@ -128,10 +161,19 @@ def make_server(engine: Engine, listen: tuple[str, int] = ("127.0.0.1", 9191)) -
 
 
 NGINX_SNIPPET = """\
+# In the http block. "keepalive" lets nginx reuse its connections to the guard; without it every
+# check opens a new one, which about halves what the guard can answer per second.
+upstream immunity_authz {
+    server    127.0.0.1:9191;
+    keepalive 32;
+}
+
 # Inside the server block that fronts your application.
 location = /_immunity_check {
     internal;
-    proxy_pass              http://127.0.0.1:9191/check;
+    proxy_pass              http://immunity_authz/check;
+    proxy_http_version      1.1;
+    proxy_set_header        Connection "";
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
     proxy_set_header        X-Original-URI    $request_uri;
@@ -142,7 +184,9 @@ location = /_immunity_check {
 }
 location = /_immunity_decoy {
     internal;
-    proxy_pass              http://127.0.0.1:9191/immunity/decoy;
+    proxy_pass              http://immunity_authz/immunity/decoy;
+    proxy_http_version      1.1;
+    proxy_set_header        Connection "";
     proxy_set_header        X-Original-URI $request_uri;
 }
 location / {

@@ -145,7 +145,7 @@ class GuardHandler(BaseHTTPRequestHandler):
             self._tunnel(body)
             return
         status = self._forward(body)
-        if event is not None and decision is not None and status:
+        if event is not None and decision is not None and status and not decision.shed:
             try:
                 engine.feedback(event.id, status=status)
             except Exception:

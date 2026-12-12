@@ -26,7 +26,7 @@ from . import decoys, notify
 from .events import Event, stored_view
 from .innate import load_innate
 from .innate.shell import same_file
-from .rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, lint
+from .rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, RuleIndex, lint
 from .store import Store
 
 STAGES = ("normal", "watch", "quarantine", "blocked")
@@ -69,6 +69,9 @@ class Decision:
     incident: str = ""
     fever: bool = False
     enforced: bool = True
+    # True when the request was not judged because too many decisions were in progress. Nothing was
+    # recorded for it, so there is nothing to report back with ``feedback``.
+    shed: bool = False
 
     @property
     def blocked(self) -> bool:
@@ -87,7 +90,7 @@ class Decision:
             "action": self.action, "stage": self.stage, "principal": self.principal, "event_id": self.event_id,
             "danger": round(self.danger, 1), "total": round(self.total, 1), "delay_ms": self.delay_ms,
             "incident": self.incident, "fever": self.fever, "enforced": self.enforced, "observed": self.observed,
-            "reasons": [vars(r) for r in self.reasons],
+            "shed": self.shed, "reasons": [vars(r) for r in self.reasons],
         }
 
 
@@ -148,7 +151,19 @@ class Engine:
         self.behavior = Behavior()
         self._pending: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.RLock()
+        # What this process keeps in memory so that the common request does not go to the store. None of
+        # it decides anything by itself: it says when the stored record need not be read or rewritten.
+        self._memo = threading.Lock()
+        # principal -> [blocked until, record read at, incident, start of the minute, judged in it]
+        self._blocked: dict[str, list[Any]] = {}
+        self._uncounted: dict[str, int] = {}         # requests not yet added to a principal's stored count
+        self._reservoirs: dict[str, list[Any]] = {}  # surface -> [window, seen, full, checked at, not yet reported]
+        # Since this process started. ``refused`` is the part of ``judged`` that was refused.
+        self.counters = {"judged": 0, "refused": 0, "refused_from_memory": 0, "not_judged": 0}
+        self._counted = self.clock()                 # when the counts kept in memory were last written
         self._rules: list[Rule] = []
+        # The rules together with what was worked out from them, replaced as one when rules change.
+        self._ruleset: tuple[list[Rule], dict[str, RuleIndex]] = ([], {})
         self._innate = load_innate()
         self._version = None
         self._checked = 0.0
@@ -201,6 +216,7 @@ class Engine:
         decoy_paths |= {decoys.normalize_path(p) for p in self.store.get("decoy_extra", [])}
         with self._lock:
             self._rules = rules
+            self._ruleset = (rules, {})
             self._version = self.store.get("rules_version", 0)
             self._fever_until = float(self.store.get("fever_until", 0.0))
             self._checked = now
@@ -223,10 +239,42 @@ class Engine:
             self.reload()
         else:
             self._fever_until = float(self.store.get("fever_until", 0.0))
+        self._sync_blocked(now)
+
+    def _sync_blocked(self, now: float) -> None:
+        """Bring what this process remembers about blocked clients in line with the store.
+
+        Another process may have blocked a client (the defender, an operator, a sensor) or released
+        one. Without this the memory would only learn of it from a request that is judged in full,
+        and under load those are the requests there is no time for.
+        """
+        if self.config.get("mode", "enforce") == "observe":
+            return
+        stored = {row["key"]: row for row in self.store.blocked(now)
+                  if not row["key"].startswith("fp:") or "escalated" in row["labels"]}
+        with self._memo:
+            for key in [key for key in self._blocked if key not in stored]:
+                del self._blocked[key]
+            for key, row in stored.items():
+                known = self._blocked.get(key)
+                if known is None:
+                    self._blocked[key] = [row["blocked_until"], now, row["incident"], now, 0]
+                else:
+                    known[0] = row["blocked_until"]
 
     @property
     def rules(self) -> list[Rule]:
         return list(self._rules)
+
+    def _candidates(self, surface: str, view: dict[str, Any]) -> list[Rule]:
+        """The rules that can match this view, in their usual order. See ``rules.RuleIndex``."""
+        rules, indexes = self._ruleset
+        index = indexes.get(surface)
+        if index is None:
+            # Built on first use, per surface: an agent hook is a new process for every tool call and
+            # never looks at the server's rules.
+            index = indexes[surface] = RuleIndex(rule for rule in rules if rule.applies_to(surface))
+        return index.candidates(view)
 
     # ── principal state ───────────────────────────────────
     def _load(self, key: str, now: float) -> dict[str, Any]:
@@ -358,9 +406,126 @@ class Engine:
         self._refresh(now)
         if event.dry_run:
             return self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
-        with self._lock:
-            states = [self._load(p, now) for p in event.principals]
-            return self._decide(event, now, states, dry=False)
+        if event.surface != "server":
+            return self._judge(event, now)      # type: ignore[return-value]
+        refused = self._still_blocked(event, now)
+        if refused is not None:
+            return refused
+        # A guard that makes every request wait is an outage of its own. A request waits for the engine
+        # at most ``server.max_wait_ms``; one that would wait longer is not judged at all. The wait is
+        # a wait and not a count of requests in progress: threads that are turned away at once keep
+        # running, and take the processor from the one thread that is judging.
+        wait = float(self.config["server"].get("max_wait_ms", 0) or 0) / 1000.0
+        decision = self._judge(event, now, wait)
+        if decision is None:
+            # Not judging a request must never let a client through that is known to be blocked.
+            return self._still_blocked(event, now, whenever=True) or self._not_judged(event, now)
+        return decision
+
+    def _judge(self, event: Event, now: float, wait: float = 0.0) -> Decision | None:
+        """Decide and record. With ``wait``, give up (None) if the engine is not free within that time."""
+        if wait > 0:
+            if not self._lock.acquire(timeout=wait):
+                return None
+        else:
+            self._lock.acquire()
+        try:
+            # One transaction for what the decision writes.
+            with self.store.batch():
+                states = [self._load(p, now) for p in event.principals]
+                decision = self._decide(event, now, states, dry=False)
+                if self._uncounted and now - self._counted >= 60.0:
+                    self._write_counts(now)
+            self.counters["judged"] += 1
+            self.counters["refused"] += decision.blocked
+        finally:
+            self._lock.release()
+        return decision
+
+    def _write_counts(self, now: float) -> None:
+        """Store the requests that were only counted in memory. A client that sent them and left would
+        otherwise keep the count it had when its record was last written."""
+        with self._memo:
+            counts, self._uncounted = self._uncounted, {}
+        self._counted = now
+        self.store.add_hits(counts)
+
+    def _still_blocked(self, event: Event, now: float, whenever: bool = False) -> Decision | None:
+        """Refuse a client that was blocked a moment ago without reading its record again.
+
+        A blocked client that keeps sending should be the cheapest request there is to answer, however
+        fast it sends. What it sends is also what the next rule is written from, and the next address
+        of the same campaign will send the same. So its requests are judged and recorded in full up to
+        ``server.blocked_recorded_per_minute``, and after that one every
+        ``server.blocked_recheck_seconds``, which is also how soon a release by an operator, in this
+        process or another, takes effect. The rest are refused from memory and counted.
+
+        ``whenever`` leaves the two allowances out: the client is refused if it is known to be blocked.
+        """
+        if not self._blocked or self.config.get("mode", "enforce") == "observe":
+            return None
+        server = self.config["server"]
+        recheck = float(server.get("blocked_recheck_seconds", 0) or 0)
+        budget = int(server.get("blocked_recorded_per_minute", 0) or 0)
+        for key in event.principals:
+            entry = self._blocked.get(key)
+            if entry is None:
+                continue
+            if entry[0] <= now:
+                return None
+            if not whenever and (now - entry[1] >= recheck or now - entry[3] >= 60.0 or entry[4] < budget):
+                return None
+            with self._memo:
+                if len(self._uncounted) > 50000:
+                    self._uncounted.clear()
+                self._uncounted[key] = self._uncounted.get(key, 0) + 1
+                self.counters["refused_from_memory"] += 1
+            return Decision(action="deny", stage="blocked", principal=event.principals[0], event_id=event.id,
+                            reasons=[Reason("stage.blocked", "This client is blocked", "deny", origin="stage")],
+                            incident=entry[2], fever=self.fever(now))
+        return None
+
+    def _remember_blocked(self, states: list[dict[str, Any]], now: float) -> None:
+        for index, state in enumerate(states):
+            key = state["key"]
+            # A fingerprint is shared by many people. It only stands for a client once somebody escalated
+            # it on purpose, as in ``_combined_stage``.
+            counts = not key.startswith("fp:") or "escalated" in state["labels"]
+            with self._memo:
+                if counts and state["blocked_until"] > now:
+                    if len(self._blocked) > 50000:
+                        self._blocked = {k: v for k, v in self._blocked.items() if v[0] > now}
+                    known = self._blocked.get(key)
+                    minute = [known[3], known[4] + 1] if known and now - known[3] < 60.0 else [now, 1]
+                    self._blocked[key] = [state["blocked_until"], now, state.get("incident", ""), *minute]
+                elif key in self._blocked:
+                    del self._blocked[key]
+
+    def _not_judged(self, event: Event, now: float) -> Decision:
+        """The answer for a request the engine had no time for.
+
+        It is still counted against its sender's rate, and a client that sends faster than a person
+        does is refused while this lasts, whatever ``server.overload`` says. Whoever is flooding the
+        guard should be the one who is turned away, and the requests of his that are judged should see
+        how many he sent.
+        """
+        server = self.config["server"]
+        key = event.principals[0]
+        fast = self.behavior.hit(key, now, server["burst"]["seconds"]) > server["burst"]["requests"]
+        deny = fast or server.get("overload", "allow") == "deny"
+        with self._memo:
+            self.counters["not_judged"] += 1
+            count = self.counters["not_judged"]
+        if self.behavior.once("guard-overload", now, 60.0):
+            notify.emit(self.home, "guard-overload", {
+                "waited_ms": server.get("max_wait_ms", 0), "not_judged": count,
+                "action": server.get("overload", "allow")})
+        title = "The guard is overloaded and this client sends faster than a person does" if fast else \
+            "The guard is overloaded; this request was refused without being judged"
+        reasons = [Reason("guard.overload", title, "deny", origin="stage")] if deny else []
+        return Decision(action="deny" if deny else "allow", stage="normal", principal=key,
+                        event_id=event.id, reasons=reasons, fever=self.fever(now),
+                        enforced=self.config.get("mode", "enforce") != "observe", shed=True)
 
     @staticmethod
     def _blank(key: str) -> dict[str, Any]:
@@ -389,8 +554,8 @@ class Engine:
                 decoy = self._server_reflexes(event, primary, stage_before, now, reasons, dry)
             elif event.surface == "agent":
                 self._agent_reflexes(event, primary, stage_before, reasons)
-            for rule in self._rules:
-                if not rule.applies_to(event.surface) or not rule.matches(view):
+            for rule in self._candidates(event.surface, view):
+                if not rule.matches(view):
                     continue
                 if rule.state == "observing":
                     observed.append(rule.id)
@@ -488,7 +653,11 @@ class Engine:
 
         if not dry:
             burst = server["burst"]
-            if self.behavior.hit(key, now, burst["seconds"]) > burst["requests"]:
+            # An edge in front of the engine passes most requests without asking, so the engine counts
+            # too few. The edge counts all of them and says how many when it does ask.
+            told = view.get("_rate", 0)
+            if max(self.behavior.hit(key, now, burst["seconds"]), told if isinstance(told, int) else 0) > \
+                    burst["requests"]:
                 reasons.append(Reason("reflex.burst", "Request rate beyond what a person produces", "tag", 8.0,
                                       "reflex", ["T1595"]))
             probe = server["probe"]
@@ -575,7 +744,15 @@ class Engine:
 
         matched_learned = bool(decision.observed or decision.spared or decision.disputed
                                or any(r.origin in LEARNED_ORIGINS for r in decision.reasons))
+        # A request nothing is noted about changes two things in a client's record: the count and the
+        # time. Once the client has its history, neither decides anything (danger decays from the time
+        # it was last written, whenever that was), so the record is rewritten once in a while instead
+        # of on every request. ``server.touch_seconds`` says how often; 0 writes every time.
+        touch = float(self.config["server"].get("touch_seconds", 0) or 0) if event.surface == "server" else 0.0
+        plain = touch > 0 and not flagged and not decision.danger and not matched_learned
+        established = int(self.config["learning"]["established_requests"])
         for index, state in enumerate(states):
+            written = state["updated"]
             state["hits"] += 1
             state["updated"] = now
             if matched_learned:
@@ -623,7 +800,20 @@ class Engine:
                         self.store.drop_corpus(principals=[state["key"]])
                     state["incident_ts"] = now
                     decision.incident = state["incident"]
+            key = state["key"]
+            if plain and written and now - written < touch and \
+                    state["hits"] - 1 - int(state["labels"].get("_lm", 0)) >= established:
+                with self._memo:
+                    if len(self._uncounted) > 50000:
+                        self._uncounted.clear()
+                    self._uncounted[key] = self._uncounted.get(key, 0) + 1
+                continue
+            if self._uncounted:
+                with self._memo:
+                    state["hits"] += self._uncounted.pop(key, 0)
             self.store.save_principal(state)
+        if event.surface == "server" and (self._blocked or any(s["blocked_until"] > now for s in states)):
+            self._remember_blocked(states, now)
 
         decision.total = primary["danger"]
         decision.stage = stage_after
@@ -636,10 +826,14 @@ class Engine:
 
         rule_ids = [r.rule for r in decision.reasons] + [f"observe:{rid}" for rid in decision.observed] + \
             [f"spared:{rid}" for rid in decision.spared] + [f"dispute:{rid}" for rid in decision.disputed]
-        payload = json.dumps({"surface": event.surface, "kind": event.kind, "principals": event.principals,
-                              "view": stored_view(event.view)}, ensure_ascii=False)
         benign = not flagged
-        if flagged or decision.observed or decision.spared or decision.disputed or event.surface != "server":
+        stored = bool(flagged or decision.observed or decision.spared or decision.disputed or event.surface != "server")
+        # Most requests are neither recorded nor drawn for the sample of normal traffic, so the text
+        # that would be kept is written when one of the two happens. Until then the parts are kept,
+        # already without the fields that are never stored.
+        parts = (event.surface, event.kind, event.principals, stored_view(event.view))
+        payload = self._payload(parts) if stored else None
+        if stored:
             self.store.add_event(id=event.id, ts=now, surface=event.surface, kind=event.kind,
                                  principal=primary["key"], action=decision.action, danger=decision.danger,
                                  rules=rule_ids, stage=stage_after, payload=payload, flagged=flagged,
@@ -648,9 +842,9 @@ class Engine:
             self.store.touch_incident(id=decision.incident, principal=primary["key"], surface=event.surface, ts=now,
                                       danger=primary["danger"], stage=stage_after,
                                       rules=[r.rule for r in decision.reasons])
-        self._pending[event.id] = {"payload": payload, "observed": list(decision.observed), "benign": benign,
-                                   "surface": event.surface, "principal": primary["key"],
-                                   "path": event.view.get("path_clean", "")}
+        self._pending[event.id] = {"payload": payload, "parts": parts, "observed": list(decision.observed),
+                                   "benign": benign, "surface": event.surface, "principal": primary["key"],
+                                   "path": event.view.get("path_clean", ""), "stored": stored}
         if decision.observed and flagged and decision.action not in ("deny", "decoy"):
             for rule_id in decision.observed:
                 self.store.bump_antibody(rule_id, hostile=True)
@@ -668,6 +862,12 @@ class Engine:
             for rule_id in decision.observed:
                 self.store.bump_antibody(rule_id, hostile=True)
 
+    @staticmethod
+    def _payload(parts: tuple[str, str, list[str], dict[str, Any]]) -> str:
+        surface, kind, principals, view = parts
+        return json.dumps({"surface": surface, "kind": kind, "principals": principals, "view": view},
+                          ensure_ascii=False)
+
     # ── after the action ran ──────────────────────────────
     def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None) -> None:
         """Report how an allowed action turned out."""
@@ -682,13 +882,14 @@ class Engine:
                        "surface": row["surface"], "principal": row["principal"], "path": ""}
         good = ok if ok is not None else (status is not None and status < 400)
         if pending["surface"] == "server" and status is not None:
-            self.store.set_outcome(event_id, str(status))
+            if pending.get("stored", True):     # most requests leave no event behind to write the outcome to
+                self.store.set_outcome(event_id, str(status))
             if status in (400, 401, 403, 404, 405, 410):
                 probe = self.config["server"]["probe"]
                 self.behavior.miss(pending["principal"], now, probe["seconds"])
         benign = pending["benign"] and good
         learning = self.config["learning"]
-        state = self.store.principal(pending["principal"]) if benign or pending["observed"] else None
+        state = self.store.principal(pending["principal"]) if pending["observed"] else None
         questioned = False
         if pending["observed"]:
             # An observing rule matched a request nothing else objected to. That only speaks against the rule
@@ -705,13 +906,110 @@ class Engine:
         # A sample of normal traffic remembers who sent it. One from a client in good standing is strong
         # evidence; one from an unknown address may be the first request of an attack that nothing
         # recognises yet, so it counts for less, and it is removed if that client is later suspected.
-        if benign and not questioned and learning["enabled"] and random.random() <= learning["corpus_sample"]:
-            self.store.add_corpus(pending["surface"], pending["payload"], learning["corpus_size"],
-                                  principal=pending["principal"], event=event_id,
-                                  vouched=self.standing(state, now, pending["surface"]) == "clean",
-                                  per_principal=int(learning["corpus_per_client"]), ts=now,
-                                  window=float(learning["normal_window_seconds"]),
-                                  windows=int(learning["corpus_windows"]))
+        if benign and not questioned:
+            self._keep_sample(pending, event_id, state, now)
+
+    def _keep_sample(self, pending: dict[str, Any], event_id: str, state: dict[str, Any] | None, now: float) -> None:
+        """Offer a request nothing was noted about to the sample of normal traffic."""
+        learning = self.config["learning"]
+        if not learning["enabled"] or random.random() > learning["corpus_sample"]:
+            return
+        window = float(learning["normal_window_seconds"])
+        drawn = self._draw_sample(pending["surface"], now, learning) if window > 0 else (1, False)
+        if drawn is None:
+            return
+        if state is None:
+            state = self.store.principal(pending["principal"])
+        seen, full = self.store.add_corpus(
+            pending["surface"], pending["payload"] or self._payload(pending["parts"]), learning["corpus_size"],
+            principal=pending["principal"], event=event_id,
+            vouched=self.standing(state, now, pending["surface"]) == "clean",
+            per_principal=int(learning["corpus_per_client"]), ts=now, window=window,
+            windows=int(learning["corpus_windows"]), seen=drawn[0], chosen=drawn[1])
+        if window > 0:
+            with self._memo:
+                slot = self._reservoirs.get(pending["surface"])
+                if slot is not None and slot[0] == int(now // window):
+                    slot[1], slot[2], slot[3] = seen, full, now
+
+    def _draw_sample(self, surface: str, now: float, learning: dict[str, Any]) -> tuple[int, bool] | None:
+        """Decide whether a request goes to the sample of normal traffic, without asking the store.
+
+        The store keeps an even sample per window of time: while a window has room every request is
+        kept, and after that a request replaces a kept one with a probability that falls as the window
+        sees more (``Store.add_corpus``). The second case is nearly every request on a busy site, and
+        nearly every one of them is not drawn. That draw is made here, with the count the store gave
+        last, and only a request that is drawn goes to the store. Returns None for a request that is not
+        kept, otherwise how many requests the call stands for and whether the draw has been made.
+        """
+        window = float(learning["normal_window_seconds"])
+        cap = max(1, int(learning["corpus_size"]) // max(1, int(learning["corpus_windows"])))
+        current = int(now // window)
+        with self._memo:
+            slot = self._reservoirs.get(surface)
+            if slot is None or slot[0] != current:
+                slot = self._reservoirs[surface] = [current, 0, False, now, 0]
+            slot[4] += 1
+            # Samples are also removed (a client that becomes suspect takes its own with it), so a full
+            # window is looked at again now and then.
+            if not slot[2] or now - slot[3] >= 5.0:
+                waiting, slot[4] = slot[4], 0
+                return waiting, False
+            if random.random() < cap / max(slot[1] + slot[4], cap):
+                waiting, slot[4] = slot[4], 0
+                return waiting, True
+            if slot[4] < 256:
+                return None
+            waiting, slot[4] = slot[4], 0
+        slot[1] = self.store.count_corpus(surface, now, window, waiting, int(learning["corpus_windows"]))
+        return None
+
+    # ── requests an edge passed without asking ────────────
+    def note_passed(self, principal: str, count: int, first: float | None = None) -> None:
+        """``count`` requests of this client were passed by an edge that had no reason to ask about them.
+
+        They are part of the client's history, as they would be had the engine seen them, and of
+        nothing else. ``first`` is when the earliest of them arrived.
+        """
+        if count <= 0:
+            return
+        now = self.clock()
+        with self._lock:
+            with self.store.batch():
+                known = self.store.principal(principal)["first_seen"]
+                state = self._load(principal, now)
+                if not known and first and first < now:
+                    state["first_seen"] = first
+                state["hits"] += count
+                state["updated"] = now
+                self.store.save_principal(state)
+
+    def sample_passed(self, event: Event) -> bool:
+        """Judge again a request an edge passed. True if it should not have been.
+
+        Only the rules are asked, not the client's rate or stage: the sample arrives later and in
+        batches, and the edge has done the counting. A request that a rule does match is judged in
+        full, as if it had just arrived, so that what follows from it still follows. Any other is a
+        candidate for the sample of normal traffic.
+        """
+        now = self.clock()
+        self._refresh(now)
+        trial = self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
+        if trial.reasons or trial.observed:
+            decision = self._judge(event, now)
+            if not decision.reasons and decision.stage == "normal":     # type: ignore[union-attr]
+                self.feedback(event.id, ok=True)
+            return True
+        state = self._load(event.principals[0], now)
+        if self.stage_of(state, now) != "normal":
+            # It was passed before the edge heard that this client is under suspicion. Everything such
+            # a client sends is recorded, and none of it is a sample of normal traffic.
+            self._judge(event, now)
+            return False
+        parts = (event.surface, event.kind, event.principals, stored_view(event.view))
+        self._keep_sample({"surface": event.surface, "principal": event.principals[0], "payload": None,
+                           "parts": parts}, event.id, state, now)
+        return False
 
     # ── decisions made outside the request path ───────────
     def escalate(self, principal: str, *, stage: str, seconds: float | None = None, reason: str = "",
@@ -740,6 +1038,8 @@ class Engine:
             self.store.save_principal(state)
             self.store.drop_corpus(principals=[principal])
             after = self.stage_of(state, now)
+            if after == "blocked":
+                self._remember_blocked([state], now)
         if STAGES.index(after) > STAGES.index(before):
             self._note_escalation(now)
         notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason})
@@ -748,6 +1048,9 @@ class Engine:
     def release(self, principal: str) -> bool:
         """Clear a principal's state. Loosening is an operator action, never the defender's."""
         notify.emit(self.home, "release", {"principal": principal})
+        with self._memo:
+            self._blocked.pop(principal, None)
+            self._uncounted.pop(principal, None)
         return self.store.reset_principal(principal)
 
     def add_danger(self, principal: str, danger: float, why: str = "") -> str:
@@ -767,6 +1070,8 @@ class Engine:
             if reached != "normal":
                 self._hold(state, reached, now)
             self.store.save_principal(state)
+            if reached == "blocked":
+                self._remember_blocked([state], now)
             return reached
 
     def status(self) -> dict[str, Any]:

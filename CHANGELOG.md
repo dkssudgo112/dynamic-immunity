@@ -51,6 +51,21 @@ The arena: a simulated attacker and the defence evolve against each other in mem
 - Requests that matched a learned rule no longer count towards a client's standing.
 - The defender's prompt describes the `route` and `args` fields.
 
+What the guard costs a request was measured for the first time, and three things the measurement found were changed. [docs/performance.md](docs/performance.md) has the numbers, before and after.
+
+- New: `benchmarks/latency.py`. Microseconds per request, requests a second for one process and for the authz endpoint, the cost of learned rules, what happens under attack and beyond the limit.
+- A rule is turned into a function the first time it is used and keeps its compiled patterns. Before, patterns were kept in one cache of 2,048, and an engine with more than that compiled every one again on every request (120 ms per request with 2,000 two-pattern rules; 1.4 ms now).
+- A rule that names a route, a tool or another exact value is looked up by that value instead of being tried on every request. 500 learned rules for 500 routes cost a request 0.39 ms before and nothing now.
+- A decision is one transaction. An established client's record is not rewritten for a request nothing is noted about (`server.touch_seconds`, 60), and the draw for the sample of normal traffic is made in memory. A request from a known visitor: 0.12 ms before, 0.06 ms now.
+- New: `server.max_wait_ms` (50) and `server.overload` (`allow` or `deny`). A request that would wait for the engine longer than that is not judged and gets its answer at once, with a `guard-overload` alert. It still counts against its sender's rate, and a client above the burst rate is refused while the overload lasts. Before, requests waited without limit; behind nginx that ended in the 6 s timeout and the request being forwarded unchecked.
+- A blocked client that keeps sending is refused from memory after its first requests of the minute (`server.blocked_recorded_per_minute`, 30; `server.blocked_recheck_seconds`, 2). The first ones are still recorded: rules are written from them, which the arena showed when they were not. Every process reads who is blocked from the store every two seconds, so a block or a release made by another process holds under any load.
+- New: `/metrics` on the dashboard port, in the text format Prometheus reads: decisions by outcome, rules, clients by stage.
+- The WSGI and ASGI middleware slow down at most 32 responses at a time, as the proxy and the authz endpoint already did.
+- The authz endpoint queues 128 waiting connections (5 before), and the nginx snippet keeps its connections to the endpoint open. Without that the endpoint answers about half as many checks.
+- Fixed: a check the authz endpoint could not read was answered 400, 414 or 431, which a front proxy takes for "the guard is down" and forwards. A hundred header lines were enough to get a request past the guard. Such a check is now refused, and a check may arrive with any method.
+- Fixed: on Python 3.14 the MCP proxy forwarded a line nested 100,000 levels deep, because that version parses it where earlier ones gave up. The guard now refuses what is nested more than 512 levels deep, on every version.
+- The four learning benchmarks give the same figures before and after these changes.
+
 ## 0.0.1 (pre-release)
 
 First public version. Pre-release: commands, configuration keys and the rule format may still change.

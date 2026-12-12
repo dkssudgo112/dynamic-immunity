@@ -44,6 +44,21 @@ DEFAULTS: dict[str, Any] = {
         "tarpit_ms": 1500,
         "burst": {"requests": 60, "seconds": 10},
         "probe": {"misses": 15, "seconds": 60},
+        # How often the stored record of an established client is rewritten for requests nothing is
+        # noted about. In between they are counted in memory. 0 rewrites it on every request.
+        "touch_seconds": 60,
+        # A blocked client that keeps sending: this many of its requests a minute are judged and recorded
+        # in full (the next rule is written from them), and after that one every so many seconds, which
+        # is also how soon a release takes effect. The rest are refused from memory and counted.
+        # "blocked_recheck_seconds": 0 judges every request in full.
+        "blocked_recorded_per_minute": 30,
+        "blocked_recheck_seconds": 2,
+        # How long a request may wait for the engine, in milliseconds. One that would wait longer is not
+        # judged: it gets the answer named in "overload" ("allow" or "deny") and an alert is recorded.
+        # While that lasts, a client that sends faster than "burst" allows is refused either way.
+        # 0 = wait as long as it takes.
+        "max_wait_ms": 50,
+        "overload": "allow",
         "decoys": {
             "enabled": True,
             "paths": [

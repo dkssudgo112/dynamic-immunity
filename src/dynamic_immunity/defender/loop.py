@@ -180,7 +180,7 @@ class Defender:
             elif kind == "antibody" and alert.get("state") in ("active", "rejected"):
                 self.outbox.notify("antibody", f"Antibody {alert.get('id')} is now {alert.get('state')}",
                                    str(alert.get("why", "")), severity="info", untrusted=str(alert.get("title", "")))
-            elif kind in ("fever", "canary", "tool-drift", "tool-held"):
+            elif kind in ("fever", "canary", "tool-drift", "tool-held", "guard-overload", "edge-missed"):
                 self.outbox.notify(kind, f"Engine alert: {kind}", severity="critical" if kind == "canary" else "warning",
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
 

@@ -80,6 +80,34 @@ class Api:
     def antibodies(self) -> list[dict[str, Any]]:
         return lifecycle.summary(self.engine)
 
+    def metrics(self) -> str:
+        """The engine's counters in the text format Prometheus reads.
+
+        The counters are those of the process that serves this page, since it started. Start the
+        dashboard with ``--dashboard`` on the proxy or the authz endpoint to see theirs.
+        """
+        engine = self.engine
+        status = engine.status()
+        lines = ["# HELP immunity_decisions_total Requests and tool calls by what the engine did with them.",
+                 "# TYPE immunity_decisions_total counter"]
+        counters = engine.counters
+        for outcome, value in (("allowed", counters["judged"] - counters["refused"]), ("refused", counters["refused"]),
+                               ("refused_from_memory", counters["refused_from_memory"]),
+                               ("not_judged", counters["not_judged"])):
+            lines.append(f'immunity_decisions_total{{outcome="{outcome}"}} {int(value)}')
+        lines += ["# HELP immunity_rules Rules in force, learned ones included.", "# TYPE immunity_rules gauge",
+                  f"immunity_rules {status['rules']}",
+                  "# HELP immunity_antibodies Learned rules by state.", "# TYPE immunity_antibodies gauge"]
+        lines += [f'immunity_antibodies{{state="{state}"}} {count}' for state, count in sorted(status["antibodies"].items())]
+        lines += ["# HELP immunity_clients The 500 most recently seen clients and sessions by stage.",
+                  "# TYPE immunity_clients gauge"]
+        lines += [f'immunity_clients{{stage="{stage}"}} {count}' for stage, count in status["principals"].items()]
+        lines += ["# HELP immunity_fever 1 while the engine-wide sensitivity is raised.", "# TYPE immunity_fever gauge",
+                  f"immunity_fever {int(status['fever'])}",
+                  "# HELP immunity_flagged_events Flagged events in the audit trail.", "# TYPE immunity_flagged_events gauge",
+                  f"immunity_flagged_events {status['flagged_events']}"]
+        return "\n".join(lines) + "\n"
+
     def approvals(self) -> dict[str, Any]:
         if self.outbox is None:
             return {"pending": [], "history": []}
@@ -132,6 +160,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/":
                 page = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", self.server.token)  # type: ignore[attr-defined]
                 self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            elif url.path == "/metrics":
+                self._send(200, api.metrics().encode("utf-8"), "text/plain; version=0.0.4; charset=utf-8")
             elif url.path == "/api/incident":
                 self._json(api.incident((query.get("id") or [""])[0]))
             elif url.path in routes:

@@ -14,8 +14,9 @@ import sqlite3
 import threading
 import time
 import weakref
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS principals (
@@ -141,8 +142,8 @@ class _Connection(sqlite3.Connection):
 class Store:
     def __init__(self, path: Path | str, *, read_only: bool = False):
         self.path = str(path)
-        self._local = threading.local()
         self._read_only = read_only
+        self._local = threading.local()
         if not read_only and self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._memory_conn: sqlite3.Connection | None = None
@@ -167,6 +168,9 @@ class Store:
         self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_principal ON corpus (principal)")
         self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_event ON corpus (event)")
         self.conn.execute("CREATE INDEX IF NOT EXISTS corpus_surface_ts ON corpus (surface, ts)")
+        # Few clients are blocked at any time, and every process asks who they are every few seconds.
+        self.conn.execute("CREATE INDEX IF NOT EXISTS principals_blocked ON principals (blocked_until) "
+                          "WHERE blocked_until > 0")
 
     # An in-memory database exists per connection, so tests share a single one.
     @property
@@ -195,8 +199,30 @@ class Store:
     def _run(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
         with self._lock:
             cursor = self.conn.execute(sql, tuple(params))
-            self.conn.commit()
+            if not getattr(self._local, "batch", 0):
+                self.conn.commit()
             return cursor
+
+    @contextmanager
+    def batch(self) -> Iterator[None]:
+        """Write several statements with one commit.
+
+        A decision about one request reads two records and writes two or more. Committed one by one,
+        each write is a transaction of its own. What was written is committed when the block ends,
+        also when it ends in an error: a statement that ran stays, as it does outside a block.
+
+        The store's lock is held for the whole block, so no other thread of this process writes while
+        the transaction is open. Take it after the engine's lock, never before it.
+        """
+        with self._lock:
+            depth = getattr(self._local, "batch", 0)
+            self._local.batch = depth + 1
+            try:
+                yield
+            finally:
+                self._local.batch = depth
+                if not depth:
+                    self.conn.commit()
 
     def _all(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
         with self._lock:
@@ -252,6 +278,24 @@ class Store:
     def principals(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self._all("SELECT * FROM principals ORDER BY updated DESC LIMIT ?", (limit,))
         return [{**dict(r), "labels": json.loads(r["labels"])} for r in rows]
+
+    def principals_noted(self, now: float, danger: float) -> list[dict[str, Any]]:
+        """Every principal that may be in a stage other than normal: blocked, holding at least ``danger``,
+        or held in a stage for a while. Reads through all of them."""
+        rows = self._all("SELECT * FROM principals WHERE danger >= ? OR blocked_until > ? "
+                         "OR instr(labels, '_hold_') > 0", (danger, now))
+        return [{**dict(r), "labels": json.loads(r["labels"])} for r in rows]
+
+    def blocked(self, now: float) -> list[dict[str, Any]]:
+        """Every principal whose block has not run out."""
+        rows = self._all("SELECT key, blocked_until, incident, labels FROM principals WHERE blocked_until > ?", (now,))
+        return [{**dict(r), "labels": json.loads(r["labels"])} for r in rows]
+
+    def add_hits(self, counts: dict[str, int]) -> None:
+        """Add requests that were counted in memory to the stored counts."""
+        with self.batch():
+            for key, count in counts.items():
+                self._run("UPDATE principals SET hits = hits + ? WHERE key = ?", (count, key))
 
     def reset_principal(self, key: str) -> bool:
         return self._run("DELETE FROM principals WHERE key = ?", (key,)).rowcount > 0
@@ -407,7 +451,7 @@ class Store:
     # ── sample of normal traffic ("self") ─────────────────
     def add_corpus(self, surface: str, payload: str, keep: int, *, principal: str = "", event: str = "",
                    vouched: bool = False, per_principal: int = 0, ts: float | None = None,
-                   window: float = 0.0, windows: int = 12) -> None:
+                   window: float = 0.0, windows: int = 12, seen: int = 1, chosen: bool = False) -> tuple[int, bool]:
         """Keep one sample of normal traffic.
 
         ``vouched`` says the sender was in good standing at the time; a sample from an unknown client
@@ -418,36 +462,53 @@ class Store:
         ``keep / windows`` samples, chosen evenly from everything seen in that window. On a busy site the
         newest few thousand requests span minutes; what is normal there at night, or once an hour, would
         never be in the sample, and a burst of planted requests would be most of it.
+
+        A caller that sees every request need not come here for each of them. Once a window is full it
+        can make the draw itself, with the count it was given last, and come only with the requests that
+        were drawn: ``seen`` is how many requests this call stands for, and ``chosen`` says that the draw
+        has been made. Returns how many requests the window has seen and whether it is full.
         """
         stamp = time.time() if ts is None else ts
         row = (stamp, surface, payload, principal, event, int(vouched))
-        if window > 0:
-            win = int(stamp // window)
-            cap = max(1, keep // max(1, windows))
-            self._run("INSERT INTO corpus_seen (surface, win, seen) VALUES (?, ?, 1) "
-                      "ON CONFLICT (surface, win) DO UPDATE SET seen = seen + 1", (surface, win))
-            seen = self._all("SELECT seen FROM corpus_seen WHERE surface = ? AND win = ?", (surface, win))[0]["seen"]
-            if seen == 1:
-                self._run("DELETE FROM corpus_seen WHERE win < ?", (win - 4 * max(1, windows),))
-            held = self._all("SELECT COUNT(*) AS n FROM corpus WHERE surface = ? AND ts >= ? AND ts < ?",
-                             (surface, win * window, (win + 1) * window))[0]["n"]
-            if held >= cap:
-                if random.random() >= cap / max(seen, cap):
-                    return
-                self._run("UPDATE corpus SET ts = ?, surface = ?, payload = ?, principal = ?, event = ?, vouched = ? "
-                          "WHERE id = (SELECT id FROM corpus WHERE surface = ? AND ts >= ? AND ts < ? "
-                          "ORDER BY RANDOM() LIMIT 1)", row + (surface, win * window, (win + 1) * window))
+        total, full = 0, False
+        with self.batch():
+            if window > 0:
+                win = int(stamp // window)
+                cap = max(1, keep // max(1, windows))
+                total = self.count_corpus(surface, stamp, window, seen, windows)
+                held = self._all("SELECT COUNT(*) AS n FROM corpus WHERE surface = ? AND ts >= ? AND ts < ?",
+                                 (surface, win * window, (win + 1) * window))[0]["n"]
+                full = held + 1 >= cap
+                if held >= cap:
+                    if not chosen and random.random() >= cap / max(total, cap):
+                        return total, True
+                    self._run("UPDATE corpus SET ts = ?, surface = ?, payload = ?, principal = ?, event = ?, "
+                              "vouched = ? WHERE id = (SELECT id FROM corpus WHERE surface = ? AND ts >= ? AND ts < ? "
+                              "ORDER BY RANDOM() LIMIT 1)", row + (surface, win * window, (win + 1) * window))
+                else:
+                    self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) "
+                              "VALUES (?, ?, ?, ?, ?, ?)", row)
             else:
                 self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
                           row)
-        else:
-            self._run("INSERT INTO corpus (ts, surface, payload, principal, event, vouched) VALUES (?, ?, ?, ?, ?, ?)",
-                      row)
-        if principal and per_principal > 0:
-            self._run("DELETE FROM corpus WHERE principal = ? AND id NOT IN "
-                      "(SELECT id FROM corpus WHERE principal = ? ORDER BY id DESC LIMIT ?)",
-                      (principal, principal, per_principal))
-        self._run("DELETE FROM corpus WHERE id <= (SELECT MAX(id) FROM corpus) - ?", (keep,))
+            if principal and per_principal > 0:
+                self._run("DELETE FROM corpus WHERE principal = ? AND id NOT IN "
+                          "(SELECT id FROM corpus WHERE principal = ? ORDER BY id DESC LIMIT ?)",
+                          (principal, principal, per_principal))
+            self._run("DELETE FROM corpus WHERE id <= (SELECT MAX(id) FROM corpus) - ?", (keep,))
+        return total, full
+
+    def count_corpus(self, surface: str, stamp: float, window: float, count: int = 1, windows: int = 12) -> int:
+        """Record that ``count`` more requests were candidates for the sample in the window of ``stamp``.
+        Returns how many that window has seen."""
+        win = int(stamp // window)
+        with self.batch():
+            self._run("INSERT INTO corpus_seen (surface, win, seen) VALUES (?, ?, ?) "
+                      "ON CONFLICT (surface, win) DO UPDATE SET seen = seen + excluded.seen", (surface, win, count))
+            total = self._all("SELECT seen FROM corpus_seen WHERE surface = ? AND win = ?", (surface, win))[0]["seen"]
+            if total <= count:      # the first of a new window: forget the windows that are long over
+                self._run("DELETE FROM corpus_seen WHERE win < ?", (win - 4 * max(1, windows),))
+        return total
 
     def corpus(self, surface: str | None = None, limit: int = 5000) -> list[str]:
         return [row[0] for row in self.corpus_rows(surface, limit)]

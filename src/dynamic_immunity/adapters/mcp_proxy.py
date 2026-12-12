@@ -213,6 +213,28 @@ def default_session(session: str | None = None) -> str:
     return session or os.environ.get(SESSION_ENV) or f"mcp:{os.getppid()}"
 
 
+# No real message nests anywhere near this deep. How deep a parser goes before it gives up differs
+# between Python versions (3.14 reads a hundred thousand levels without complaint), and what the guard
+# lets through is then read by a client whose parser may not.
+MAX_NESTING = 512
+
+
+def _nested_beyond(value: Any, limit: int) -> bool:
+    """True if ``value`` has containers more than ``limit`` levels deep. Level by level, so that the
+    work is in proportion to the size of the value and not to how it is spelled."""
+    containers = (dict, list)
+    level = [value] if type(value) in containers else []
+    for _ in range(limit):
+        deeper: list[Any] = []
+        for item in level:
+            children = item.values() if type(item) is dict else item
+            deeper += [child for child in children if type(child) in containers]
+        if not deeper:
+            return False
+        level = deeper
+    return True
+
+
 def _loads(text: str, start: int | None = None) -> tuple[Any, int, bool]:
     """Parse JSON. Returns (value, end offset, whether any object repeated a key).
 
@@ -229,11 +251,16 @@ def _loads(text: str, start: int | None = None) -> tuple[Any, int, bool]:
 
     try:
         if start is None:
-            return json.loads(text, object_pairs_hook=pairs), len(text), repeated[0]
-        value, end = json.JSONDecoder(object_pairs_hook=pairs).raw_decode(text, start)
-        return value, end, repeated[0]
+            value, end = json.loads(text, object_pairs_hook=pairs), len(text)
+        else:
+            value, end = json.JSONDecoder(object_pairs_hook=pairs).raw_decode(text, start)
     except (RecursionError, MemoryError) as exc:
         raise _Uninspectable(type(exc).__name__) from None
+    # Counting the opening brackets of what was parsed is cheap and rules out nearly every message.
+    begin = start or 0
+    if text.count("[", begin, end) + text.count("{", begin, end) > MAX_NESTING and _nested_beyond(value, MAX_NESTING):
+        raise _Uninspectable("nested too deeply")
+    return value, end, repeated[0]
 
 
 def _dumps(value: Any) -> str:

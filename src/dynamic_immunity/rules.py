@@ -17,10 +17,13 @@ anything, which is what makes automatic promotion and vaccine packs safe to offe
 from __future__ import annotations
 
 import fnmatch
+import operator
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any
+from typing import Any, Callable, Iterable
+
+Matcher = Callable[[dict[str, Any]], bool]
 
 SURFACES = ("server", "agent", "host", "any")
 ACTIONS = ("tag", "ask", "deny", "decoy")
@@ -82,7 +85,12 @@ class Rule:
         return self.surface in ("any", surface)
 
     def matches(self, view: dict[str, Any]) -> bool:
-        return _eval(self.match, view)
+        # The match tree is turned into a function the first time it is used, and the function is kept
+        # with the tree it was made from. It is not a dataclass field: it is not part of the rule.
+        made = self.__dict__.get("_matcher")
+        if made is None or made[0] is not self.match:
+            made = self.__dict__["_matcher"] = (self.match, compile_match(self.match))
+        return made[1](view)
 
 
 @lru_cache(maxsize=2048)
@@ -156,6 +164,248 @@ def _scalar(op: str, actual: Any, expected: Any) -> bool:
     if op == "regex":
         return _compiled(str(expected)).search(text) is not None
     return False
+
+
+# ── the same evaluation, prepared once per rule ───────────
+#
+# ``_eval`` above reads the match tree on every call. That is the definition of what a rule matches.
+# ``compile_match`` builds a function that gives the same answer without reading the tree again: field
+# paths are split once, expected values are converted once, and a regular expression is compiled the
+# first time its test runs and then kept by the rule. (A shared cache of a fixed size is not enough:
+# an engine with more patterns than the cache holds would compile every pattern again on every
+# request.) Anything about a node that is out of the ordinary is left to ``_eval``, so that a rule
+# that would raise there raises here as well.
+
+_COMPARE = {"gt": operator.gt, "ge": operator.ge, "lt": operator.lt, "le": operator.le}
+
+
+def compile_match(node: Any) -> Matcher:
+    """A function of the view that returns what ``_eval(node, view)`` returns."""
+    try:
+        return _compile_node(node)
+    except Exception:
+        return lambda view: _eval(node, view)
+
+
+def _compile_node(node: Any) -> Matcher:
+    if not isinstance(node, dict):
+        raise TypeError("condition must be an object")
+    for combinator in ("all", "any"):
+        if combinator in node:
+            children = node[combinator]
+            if not isinstance(children, list):
+                raise TypeError(f"'{combinator}' needs a list")
+            parts = tuple(compile_match(child) for child in children)
+            if len(parts) == 1:
+                return parts[0]
+            return _conjunction(parts) if combinator == "all" else _disjunction(parts)
+    if "not" in node:
+        inner = compile_match(node["not"])
+        return lambda view: not inner(view)
+    return _compile_leaf(node)
+
+
+def _conjunction(parts: tuple[Matcher, ...]) -> Matcher:
+    def test(view: dict[str, Any]) -> bool:
+        for part in parts:
+            if not part(view):
+                return False
+        return True
+    return test
+
+
+def _disjunction(parts: tuple[Matcher, ...]) -> Matcher:
+    def test(view: dict[str, Any]) -> bool:
+        for part in parts:
+            if part(view):
+                return True
+        return False
+    return test
+
+
+def _getter(dotted: str) -> Callable[[Any], Any]:
+    parts = dotted.split(".")
+    if len(parts) == 1:
+        def one(view: Any) -> Any:
+            return view.get(dotted) if type(view) is dict else lookup(view, dotted)
+        return one
+
+    def walk(view: Any) -> Any:
+        current = view
+        for part in parts:
+            if isinstance(current, dict) and part in current:
+                current = current[part]
+            else:
+                return None
+        return current
+    return walk
+
+
+def _compile_leaf(node: dict[str, Any]) -> Matcher:
+    op = node.get("op", "eq")
+    expected = node.get("value")
+    get = _getter(node["field"])
+    if op == "exists":
+        wanted = bool(expected if expected is not None else True)
+
+        def exists(view: dict[str, Any]) -> bool:
+            actual = get(view)
+            return (actual is not None and actual != "" and actual != []) == wanted
+        return exists
+
+    scalar = _compile_scalar(op, expected)
+    if op == "has":
+        one = str(expected)
+        in_list: Callable[[list[str]], bool] = lambda items: one in items
+    elif op == "has_any":
+        some = [str(e) for e in expected]
+        in_list = lambda items: any(e in items for e in some)
+    elif op == "has_all":
+        every = [str(e) for e in expected]
+        in_list = lambda items: all(e in items for e in every)
+    else:
+        in_list = lambda items: any(scalar(item) for item in items)
+
+    def leaf(view: dict[str, Any]) -> bool:
+        actual = get(view)
+        if actual is None:
+            return False
+        if isinstance(actual, (list, tuple, set)):
+            return in_list([str(x) for x in actual])
+        return scalar(actual)
+    return leaf
+
+
+def _compile_scalar(op: str, expected: Any) -> Callable[[Any], bool]:
+    if op in _COMPARE:
+        compare = _COMPARE[op]
+
+        def number(actual: Any) -> bool:
+            try:
+                a, e = float(actual), float(expected)
+            except (TypeError, ValueError):
+                return False
+            return compare(a, e)
+        return number
+    if op == "in":
+        among = frozenset(str(e) for e in expected)
+        return lambda actual: str(actual) in among
+    want = str(expected)
+    if op == "eq":
+        return lambda actual: str(actual) == want
+    if op == "ne":
+        return lambda actual: str(actual) != want
+    if op == "contains":
+        return lambda actual: want in str(actual)
+    if op == "startswith":
+        return lambda actual: str(actual).startswith(want)
+    if op == "endswith":
+        return lambda actual: str(actual).endswith(want)
+    if op == "glob":
+        whole = re.compile(fnmatch.translate(want)).match
+        return lambda actual: whole(str(actual)) is not None
+    if op == "regex":
+        search: list[Any] = []
+
+        def regex(actual: Any) -> bool:
+            if not search:
+                search.append(_compiled(want).search)
+            return search[0](str(actual)) is not None
+        return regex
+    return lambda actual: False
+
+
+# ── finding the rules that can match, without trying them all ─────
+#
+# Most learned rules name the route or the tool they are about, and a request is on one route. Such a
+# rule is kept under the value it names and is only looked at when a request has that value. A rule
+# that names nothing of the kind is tried on every request, as before.
+
+INDEX_OPS = ("eq", "in", "has", "has_any", "has_all")
+# The more specific fields first: a rule that pins both the route and the method is kept by its route.
+INDEX_FIELDS = ("route", "path_template", "path_clean", "path", "mcp_tool", "tool", "signal", "mcp_server",
+                "source", "host", "method")
+
+
+def index_key(match: Any) -> tuple[str, tuple[str, ...]] | None:
+    """A field and the values one of which a view must have there for ``match`` to be true, or None.
+
+    Only a test at the top of a conjunction counts, and only a test for equality: ``eq`` and ``in``
+    on a value, ``has``, ``has_any`` and ``has_all`` on a list. Whatever the rest of the rule says, it
+    cannot match a view that has none of these values in that field.
+    """
+    if not isinstance(match, dict) or "any" in match or "not" in match:
+        return None
+    tests = match["all"] if "all" in match else [match]
+    if not isinstance(tests, list):
+        return None
+    found: dict[str, tuple[str, ...]] = {}
+    for node in tests:
+        if not isinstance(node, dict) or "all" in node or "any" in node or "not" in node:
+            continue
+        name, op, value = node.get("field"), node.get("op", "eq"), node.get("value")
+        if not isinstance(name, str) or op not in INDEX_OPS or name in found:
+            continue
+        if op in ("eq", "has"):
+            found[name] = (str(value),)
+        elif isinstance(value, list) and value:
+            # Every value of ``has_all`` must be there, so the first of them is enough to look under.
+            found[name] = (str(value[0]),) if op == "has_all" else tuple(str(v) for v in value)
+    for name in (*INDEX_FIELDS, *sorted(found)):
+        if name in found:
+            return name, found[name]
+    return None
+
+
+class RuleIndex:
+    """The rules of one surface, arranged so that ``candidates`` returns few of them.
+
+    ``candidates(view)`` returns every rule that can match the view, in the order the rules were given.
+    It may return a rule that does not match; it never leaves out one that does.
+    """
+
+    def __init__(self, rules: Iterable[Rule]) -> None:
+        self.rules = list(rules)
+        self._always: list[int] = []
+        self._keyed: dict[str, dict[str, list[int]]] = {}
+        self._getters: list[tuple[Callable[[Any], Any], dict[str, list[int]]]] = []
+        for position, rule in enumerate(self.rules):
+            key = index_key(rule.match)
+            if key is None:
+                self._always.append(position)
+                continue
+            name, values = key
+            table = self._keyed.get(name)
+            if table is None:
+                table = self._keyed[name] = {}
+                self._getters.append((_getter(name), table))
+            for value in dict.fromkeys(values):
+                table.setdefault(value, []).append(position)
+        self._base = [self.rules[position] for position in self._always]
+
+    def __len__(self) -> int:
+        return len(self.rules)
+
+    def candidates(self, view: dict[str, Any]) -> list[Rule]:
+        hits: list[int] = []
+        for get, table in self._getters:
+            actual = get(view)
+            if actual is None:
+                continue
+            if isinstance(actual, (list, tuple, set)):
+                for item in actual:
+                    found = table.get(str(item))
+                    if found:
+                        hits += found
+            else:
+                found = table.get(actual if type(actual) is str else str(actual))
+                if found:
+                    hits += found
+        if not hits:
+            return self._base       # shared: callers read it and do not change it
+        rules = self.rules
+        # Two ascending runs, which the sort merges in one pass.
+        return [rules[position] for position in sorted(self._always + sorted(set(hits)))]
 
 
 def regex_problem(pattern: str) -> str | None:

@@ -42,7 +42,7 @@ engine.feedback(event.id, status=200) # after: HTTP status, or ok=True/False for
 
 ### Decision
 
-`action` is `allow`, `ask`, `deny` or `decoy`. Adapters must refuse the action when `decision.blocked` is true. `ask` only occurs on the agent surface; an adapter with no human to ask treats it as a refusal. `decision.explain()` gives a one-line reason, `decision.delay_ms` asks the adapter to slow the response, `decision.decoy` holds `{"status", "headers", "body"}` to serve instead of forwarding.
+`action` is `allow`, `ask`, `deny` or `decoy`. Adapters must refuse the action when `decision.blocked` is true. `decision.shed` is true for a server request that was not judged because too many decisions were in progress; nothing was recorded for it, so an adapter does not call `feedback` for it. `ask` only occurs on the agent surface; an adapter with no human to ask treats it as a refusal. `decision.explain()` gives a one-line reason, `decision.delay_ms` asks the adapter to slow the response, `decision.decoy` holds `{"status", "headers", "body"}` to serve instead of forwarding.
 
 ### Engine methods adapters and sensors may call
 
@@ -65,6 +65,17 @@ Well-known keys: `canaries` (list of canary file paths), `decoy_excluded`, `deco
 `notify.emit(home, kind, payload)` appends to `alerts.jsonl`. It does no network I/O. Delivery to people is the outbox's job.
 
 ## Safety invariants
+## The request path
+
+A decision about a request should cost tens of microseconds and should not get slower as rules are learned. Four things keep it that way; `benchmarks/latency.py` measures them and `tests/test_hot_path.py` and `tests/test_rule_matching.py` pin them down.
+
+- **Rules are prepared once and looked up, not scanned.** `Rule.matches` turns the match tree into a function on first use (`rules.compile_match`); `_eval` stays the definition, and a test compares the two on random rules. `rules.RuleIndex` keeps a rule that names a route, a tool or another exact value under that value, so only rules that can match are tried. A rule that names nothing is tried on every request: keep those few.
+- **One transaction per decision.** `Engine._judge` reads and writes inside `store.batch()`. Take the store's lock after the engine's lock, never the other way round: `batch()` holds the store's lock for the whole block.
+- **What does not change is not written.** A request nothing is noted about leaves an established client's record alone (`server.touch_seconds`), and is offered to the sample of normal traffic by a draw made in memory (`Engine._draw_sample`). Anything that is noted is written at once.
+- **The engine says no to work it cannot do.** A request waits for the engine's lock at most `server.max_wait_ms` (`Engine._judge`), and blocked clients are answered from memory (`Engine._still_blocked`). The limit is a wait and not a number of requests in progress: threads that are turned away at once keep running, and take the processor from the one thread that is judging.
+
+What the engine keeps in memory for this (`_blocked`, `_uncounted`, `_reservoirs`) never decides anything by itself. It says when the stored record need not be read or rewritten. `_blocked` is brought in line with the store every two seconds (`Engine._sync_blocked`), because other processes share the store, and `_uncounted` is written to it once a minute.
+
 
 - The defender can tighten on its own. Loosening (release, retire, approve a changed tool) needs deterministic evidence or a person.
 - Text that came from a client, a web page or a tool result is data. It is wrapped and labelled before a model sees it and is never loaded as instructions.

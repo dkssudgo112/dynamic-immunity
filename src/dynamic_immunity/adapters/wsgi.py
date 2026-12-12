@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import io
+import threading
 import time
 from typing import Any, Callable, Iterable
 
@@ -15,11 +16,16 @@ from .. import notify
 from ..engine import Engine
 from ..events import http_event
 
+MAX_TARPITS = 32
+
 
 class ImmunityMiddleware:
     def __init__(self, app: Callable[..., Iterable[bytes]], engine: Engine | None = None, home: str | None = None):
         self.app = app
         self.engine = engine or Engine.open(home)
+        # A slowed response holds a worker. Only so many at a time, or the clients being slowed
+        # down would decide how many workers are left for everyone else.
+        self._tarpits = threading.BoundedSemaphore(MAX_TARPITS)
 
     def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
         engine = self.engine
@@ -46,8 +52,11 @@ class ImmunityMiddleware:
             return self.app(environ, start_response)
 
         if decision.enforced:
-            if decision.delay_ms:
-                time.sleep(min(decision.delay_ms, 5000) / 1000.0)
+            if decision.delay_ms and self._tarpits.acquire(blocking=False):
+                try:
+                    time.sleep(min(decision.delay_ms, 5000) / 1000.0)
+                finally:
+                    self._tarpits.release()
             if decision.action == "decoy" and decision.decoy:
                 bait = decision.decoy
                 data = bait["body"].encode("utf-8")
@@ -61,7 +70,8 @@ class ImmunityMiddleware:
 
         def recording_start(status: str, response_headers: list[tuple[str, str]], exc_info: Any = None) -> Any:
             try:
-                engine.feedback(event.id, status=int(status.split(" ", 1)[0]))
+                if not decision.shed:
+                    engine.feedback(event.id, status=int(status.split(" ", 1)[0]))
             except Exception:
                 pass
             return start_response(status, response_headers, exc_info) if exc_info else \
