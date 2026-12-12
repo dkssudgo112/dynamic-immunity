@@ -58,11 +58,18 @@ class WhichBodiesAreRead(unittest.TestCase):
         # An upload is an upload under any name: none at all, or the one a client sets by default.
         for content_type in ("image/png", None, "application/x-www-form-urlencoded", "text/plain", "application/octet-stream"):
             self.assertFalse(view(picture, content_type)["has_null"], content_type)
-        # And text is text under any name, with a stray byte or two in it.
+        # A zero byte that was written out counts in any text, with a stray byte or two in it; the
+        # byte itself counts in text that is called text, or called nothing.
         for body, content_type in ((b'{"name": "a%00b"}', "application/json"), (b"name=a%00b", "application/octet-stream"),
                                    (b"\xffname=report.pdf%00.php", "application/octet-stream"),
-                                   (b"name=report.pdf\x00.php&x=1", "application/x-www-form-urlencoded"), (b"name=a%00b", None)):
+                                   (b"name=report.pdf\x00.php&x=1", "application/x-www-form-urlencoded"), (b"name=a%00b", None),
+                                   (b"name=report.pdf\x00.php", None)):
             self.assertTrue(view(body, content_type)["has_null"], body)
+        # The messages of binary protocols are mostly readable strings with zero bytes in between.
+        message = b"\x0a\x12alice@example.test\x12\x1dA sentence with some words.\x18\x00\x20\x2a\x00\x00\x01hello world"
+        for content_type in ("application/grpc", "application/grpc-web+proto", "application/x-protobuf", "application/msgpack",
+                             "application/cbor", "application/octet-stream"):
+            self.assertFalse(view(message, content_type)["has_null"], content_type)
 
     def test_a_named_kind_of_text_is_read_even_if_it_does_not_look_like_text(self):
         seen = view(b"\xff\xfe\x00junk&q=1%27+union+select", "application/x-www-form-urlencoded")
@@ -211,6 +218,12 @@ class WhatIsKept(unittest.TestCase):
             "authenticity_token=abc&comment=hello": "authenticity_token=abc&comment=hello",
             "_token=abc&q=1": "_token=abc&q=1",
             "x-csrf-token=1&api_key=2&c=3": "x-csrf-token=1&api_key=<redacted>",
+            # an element's value begins after its tag, whatever attributes the tag has
+            '<password type="text">hunter2</password>': '<password type="text"><redacted>',
+            "<a>1</a></password><b>2</b>": "<a>1</a></password><b>2</b>",
+            '<user password="x" name="y">z</user>': '<user password=<redacted>',
+            "<csrf_token>abc</csrf_token><q>1</q>": "<csrf_token>abc</csrf_token><q>1</q>",
+            "<password" + " a" * 300 + ">hunter2": "<password<redacted>",
             # a word in a sentence names nothing
             "title=my secret recipe: salt&comment=hello": "title=my secret recipe: salt&comment=hello",
             "user=a&password = x&y=1": "user=a&password = <redacted>",

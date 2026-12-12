@@ -397,9 +397,12 @@ def _http_event(
         boundary = boundary_of(lowered.get("content-type", ""))
         if boundary:
             fields, said = multipart_form(raw[:INSPECTED_BYTES], boundary)
-    # Whether a zero byte in the body means anything: in text it does, whatever the body is called.
-    # An upload sent without a content type, or under the one a client sets by default, is still
-    # an upload.
+    # Whether a zero byte in the body means anything. In what a form says it does. In a body that
+    # is text and is called text (or is called nothing) it does; an upload sent under such a name is
+    # no text and still an upload. Under any other name a zero byte itself means nothing: the
+    # messages of binary protocols are mostly readable strings with a few of them in between. There
+    # only a zero byte that was written out counts (``%00``), which no such protocol does.
+    named = not content_type or any(t in content_type for t in TEXT_TYPES)
     textual = looks_like_text(raw)
     # Every body is read as text, whatever it is called and whatever it looks like. An application
     # that takes a body for JSON under any name, or that forgives a broken byte, would otherwise be
@@ -426,7 +429,9 @@ def _http_event(
         # A zero byte in what a request says is a way to cut a text short where one reader stops and
         # the next does not. In a file, or in a body that is no text at all, it is what such data
         # is made of: every image has one in its first few bytes.
-        "has_null": has_null(target) or ((bool(said) or textual) and has_null(inspected[:4096])),
+        "has_null": has_null(target) or has_null(
+            inspected[:4096] if said or (named and textual) else
+            inspected[:4096].replace("\x00", "") if textual else ""),
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
@@ -476,6 +481,7 @@ def _names_secret(name: str) -> bool:
 _SECRET_WORD = re.compile("|".join(SECRET_PARAMS))
 _NAME_START = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].")
 _NAME_LENGTH = 64
+_TAG_LENGTH = 512       # how far the end of a tag is looked for
 _NAMES_TRIED = 64
 
 
@@ -509,6 +515,22 @@ def redact_body(text: str) -> str:
         limit = min(len(text), end + _NAME_LENGTH)
         while end < limit and text[end] in _NAME_START:
             end += 1
+        start = at
+        while start > max(0, at - _NAME_LENGTH) and text[start - 1] in _NAME_START:
+            start -= 1
+        if text[start - 1:start] == "<" and start > 0:
+            # The name of an element: its value begins where the tag ends, after whatever attributes
+            # the tag has. ``<password type="text">`` gives the name no value by itself.
+            close = text.find(">", end, end + _TAG_LENGTH)
+            tried += 1
+            if tried > _NAMES_TRIED or not _not_a_credential(text[start:end]):
+                # A tag that does not end within reach is cut where its name ends.
+                return text[:close + 1 if close >= 0 else end] + "<redacted>"
+            at = end
+            continue
+        if text[start - 2:start] == "</" and start > 1:
+            at = end        # the end of an element: what it held came before
+            continue
         # The name may end in a quotation mark, and blanks may stand before what gives it its value.
         # Further words may not: "my secret recipe: salt" names no credential.
         if end < len(text) and text[end] in "\"'":
@@ -516,9 +538,6 @@ def redact_body(text: str) -> str:
         while end < limit and text[end] == " ":
             end += 1
         if end < len(text) and text[end] in "=:>":
-            start = at
-            while start > max(0, at - _NAME_LENGTH) and text[start - 1] in _NAME_START:
-                start -= 1
             tried += 1
             if tried > _NAMES_TRIED or not _not_a_credential(text[start:end].rstrip("\"' ")):
                 end += 1
