@@ -21,8 +21,10 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboar
 
 - At start the proxy asks your server which of the decoy paths it really serves and switches those decoys off.
 - `--cert` and `--key` make it terminate TLS.
-- If your server sits behind another proxy that sets `X-Forwarded-For`, set `server.trust_forwarded_for` to `true`. Leave it `false` otherwise, or clients can choose their own address.
-- WebSocket upgrades are evaluated at the handshake and then tunnelled.
+- If your server sits behind another proxy that sets `X-Forwarded-For`, set `server.trust_forwarded_for` to `true`. Leave it `false` otherwise, or clients can choose their own address. The client is then the last address in that header, the one the proxy added; whatever stands before it came with the request. If several proxies in front each add an address (a CDN and then nginx, for one), set `server.forwarded_hops` to their number. With too small a number every client looks like the innermost proxy, and the first block blocks everyone, so check it in observe mode: `immunity status` should show your visitors' addresses, not your own.
+- A request that could be taken apart in more than one way is answered 400: a length and chunks, two lengths, a header line that is not `Name: value`, a second `Host` or `Content-Type`, a target that is not a path. What the application would read differently from the proxy would reach it unjudged.
+- A header that comes more than once is one line for the guard and for the application, joined with a comma.
+- WebSocket upgrades are evaluated at the handshake and tunnelled once the application has answered 101. No other protocol switch is passed on.
 - The proxy is HTTP/1.1 on the standard library. It is a reference implementation and has not been load-tested.
 
 ### Behind nginx, Envoy or Traefik

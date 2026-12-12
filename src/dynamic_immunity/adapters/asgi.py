@@ -16,6 +16,7 @@ from typing import Any, Awaitable, Callable
 from .. import notify
 from ..engine import Engine
 from ..events import http_event
+from .common import client_address, combined
 
 Scope = dict[str, Any]
 Receive = Callable[[], Awaitable[dict[str, Any]]]
@@ -35,7 +36,7 @@ class ImmunityMiddleware:
             return
         engine = self.engine
         limit = int(engine.config["server"]["max_inspect_bytes"])
-        headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        headers = combined((k.decode("latin-1"), v.decode("latin-1")) for k, v in scope.get("headers", []))
         length = int(headers.get("content-length") or 0)
 
         # Read the body once (when it is small enough to inspect), then replay it to the application.
@@ -60,9 +61,7 @@ class ImmunityMiddleware:
             if scope.get("query_string"):
                 target += "?" + scope["query_string"].decode("latin-1")
             client = scope.get("client") or ("0.0.0.0", 0)
-            ip = client[0]
-            if engine.config["server"].get("trust_forwarded_for") and headers.get("x-forwarded-for"):
-                ip = headers["x-forwarded-for"].split(",")[0].strip()
+            ip = client_address(client[0], headers.get("x-forwarded-for", ""), engine.config["server"])
             event = http_event(scope.get("method", "GET"), target, headers, body, ip)
             decision = await loop.run_in_executor(None, engine.evaluate, event)
         except Exception as exc:  # fail open

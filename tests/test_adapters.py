@@ -215,7 +215,8 @@ class AuthzCase(unittest.TestCase):
         if style == "nginx":
             headers = {"X-Original-URI": uri, "X-Original-Method": method, "X-Real-IP": ip}
         else:
-            headers = {"X-Forwarded-Uri": uri, "X-Forwarded-Method": method, "X-Forwarded-For": f"{ip}, 10.0.0.1"}
+            # the proxy that asks added the last address; what stands before it came with the request
+            headers = {"X-Forwarded-Uri": uri, "X-Forwarded-Method": method, "X-Forwarded-For": f"198.51.100.200, {ip}"}
         return request(self.port, "GET", "/check", headers=headers)
 
     def test_front_proxy_gets_a_yes_or_no(self):

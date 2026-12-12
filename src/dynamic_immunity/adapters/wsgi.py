@@ -15,6 +15,7 @@ from typing import Any, Callable, Iterable
 from .. import notify
 from ..engine import Engine
 from ..events import http_event
+from .common import client_address
 
 MAX_TARPITS = 32
 
@@ -42,9 +43,8 @@ class ImmunityMiddleware:
             target = environ.get("PATH_INFO", "/")
             if environ.get("QUERY_STRING"):
                 target += "?" + environ["QUERY_STRING"]
-            ip = environ.get("REMOTE_ADDR", "0.0.0.0")
-            if engine.config["server"].get("trust_forwarded_for") and environ.get("HTTP_X_FORWARDED_FOR"):
-                ip = environ["HTTP_X_FORWARDED_FOR"].split(",")[0].strip()
+            ip = client_address(environ.get("REMOTE_ADDR", "0.0.0.0"), environ.get("HTTP_X_FORWARDED_FOR", ""),
+                                engine.config["server"])
             event = http_event(environ.get("REQUEST_METHOD", "GET"), target, headers, body, ip)
             decision = engine.evaluate(event)
         except Exception as exc:  # fail open

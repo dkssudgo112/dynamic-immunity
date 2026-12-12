@@ -29,6 +29,7 @@ from typing import Any
 from .. import decoys, notify
 from ..engine import Engine
 from ..events import http_event
+from .common import client_address, combined
 
 PASS_THROUGH = {"x-original-uri", "x-original-method", "x-real-ip", "x-forwarded-uri", "x-forwarded-method",
                 "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "content-length", "x-immunity-rate"}
@@ -46,9 +47,15 @@ class AuthzHandler(BaseHTTPRequestHandler):
         h = self.headers
         method = h.get("X-Original-Method") or h.get("X-Forwarded-Method") or self.command
         target = h.get("X-Original-URI") or h.get("X-Forwarded-Uri") or self.path
-        ip = h.get("X-Real-IP") or (h.get("X-Forwarded-For", "").split(",")[0].strip()) or self.client_address[0]
-        headers = {k: v for k, v in h.items() if k.lower() not in PASS_THROUGH}
+        # The address the front proxy vouches for: the one it set, or the last one it added. What
+        # stands before that in X-Forwarded-For came with the request.
+        hops = {"trust_forwarded_for": True, "forwarded_hops": self.server.engine.config["server"].get("forwarded_hops")}  # type: ignore[attr-defined]
+        ip = (h.get("X-Real-IP") or client_address("", ", ".join(h.get_all("X-Forwarded-For") or []), hops)
+              or self.client_address[0])
+        # One value a name: the application gets every line of a header that came twice.
+        headers = combined((k, v) for k, v in h.items() if k.lower() not in PASS_THROUGH)
         if h.get("X-Forwarded-Host"):
+            headers = {k: v for k, v in headers.items() if k.lower() != "host"}
             headers["Host"] = h["X-Forwarded-Host"]
         return method, target, ip, headers
 

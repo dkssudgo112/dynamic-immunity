@@ -39,6 +39,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "server": {
         "trust_forwarded_for": False,
+        "forwarded_hops": 1,     # proxies in front that each add an address to X-Forwarded-For
         "max_inspect_bytes": 1048576,
         "sensitive_prefixes": ["/admin", "/login", "/api/auth", "/api/admin"],
         "tarpit_ms": 1500,
