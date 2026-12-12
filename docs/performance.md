@@ -6,6 +6,8 @@ The numbers are from [`benchmarks/latency.py`](../benchmarks/latency.py) on one 
 
 Latency is in microseconds (1,000 µs are 1 ms), as p50 / p95 / p99. The full output is in [`benchmarks/results/latency-after.md`](../benchmarks/results/latency-after.md).
 
+The tables for the Python engine are from that run, which was taken before the reader was changed for 0.0.2 (it reads more of a request now: every header line, the query twice, a form part by part). A run on 0.0.2 is in [`benchmarks/results/latency-0.0.2.md`](../benchmarks/results/latency-0.0.2.md): a request from a visitor the guard knows costs 70 µs where the table below says 64, one thread judges 12,400 requests a second where it says 14,200, and the other rows moved by about as much. What the tables show holds; read each figure as a tenth worse.
+
 ## One request
 
 | One request | Event | Decision | Feedback | Total | Requests a second, one thread |
