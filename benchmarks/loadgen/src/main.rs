@@ -10,6 +10,7 @@
 //!         [--hostile PERCENT]  share of requests that carry an attack (default 0)
 //!         [--target PATH]      the ordinary request (default /products/42?page=2&sort=price)
 //!         [--new-connections]  a connection for every request, as a proxy without keepalive makes them
+//!         [--warmup SECONDS]   send for this long before counting, for example until every client is known
 //!
 //! Prints one line of JSON.
 
@@ -36,6 +37,7 @@ struct Options {
     hostile: u64,
     target: String,
     new_connections: bool,
+    warmup: u64,
 }
 
 fn options() -> Result<Options, String> {
@@ -47,6 +49,7 @@ fn options() -> Result<Options, String> {
         hostile: 0,
         target: "/products/42?page=2&sort=price".to_string(),
         new_connections: false,
+        warmup: 0,
     };
     let mut arguments = std::env::args().skip(1);
     while let Some(name) = arguments.next() {
@@ -63,6 +66,7 @@ fn options() -> Result<Options, String> {
             "--clients" => options.clients = number()?.max(1),
             "--hostile" => options.hostile = number()?.min(100),
             "--target" => options.target = value,
+            "--warmup" => options.warmup = number()?,
             _ => return Err(format!("unknown option {name}")),
         }
     }
@@ -112,7 +116,7 @@ fn answer(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> Option<u16> {
     text.get(9..12)?.parse().ok()
 }
 
-fn worker(options: &Options, stop: &AtomicBool, next: &AtomicU64) -> Tally {
+fn worker(options: &Options, stop: &AtomicBool, next: &AtomicU64, counting: &AtomicBool) -> Tally {
     let mut tally = Tally::default();
     let mut buffer = Vec::with_capacity(4096);
     let mut stream: Option<TcpStream> = None;
@@ -143,6 +147,15 @@ fn worker(options: &Options, stop: &AtomicBool, next: &AtomicU64) -> Tally {
             Some(open) => open.write_all(request.as_bytes()).ok().and_then(|()| answer(open, &mut buffer)),
             None => None,
         };
+        if !counting.load(Ordering::Relaxed) {
+            if status.is_none() {
+                stream = None;
+            }
+            if options.new_connections {
+                stream = None;
+            }
+            continue;
+        }
         tally.sent += 1;
         match status {
             Some(200..=299) => tally.passed += 1,
@@ -174,13 +187,16 @@ fn main() {
     };
     let stop = Arc::new(AtomicBool::new(false));
     let next = Arc::new(AtomicU64::new(0));
-    let started = Instant::now();
+    let counting = Arc::new(AtomicBool::new(options.warmup == 0));
     let workers: Vec<_> = (0..options.connections)
         .map(|_| {
-            let (options, stop, next) = (Arc::clone(&options), Arc::clone(&stop), Arc::clone(&next));
-            std::thread::Builder::new().stack_size(256 * 1024).spawn(move || worker(&options, &stop, &next)).expect("a thread for each connection")
+            let (options, stop, next, counting) = (Arc::clone(&options), Arc::clone(&stop), Arc::clone(&next), Arc::clone(&counting));
+            std::thread::Builder::new().stack_size(256 * 1024).spawn(move || worker(&options, &stop, &next, &counting)).expect("a thread for each connection")
         })
         .collect();
+    std::thread::sleep(Duration::from_secs(options.warmup));
+    counting.store(true, Ordering::Relaxed);
+    let started = Instant::now();
     std::thread::sleep(Duration::from_secs(options.seconds));
     stop.store(true, Ordering::Relaxed);
     let mut total = Tally::default();
