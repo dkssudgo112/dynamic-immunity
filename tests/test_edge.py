@@ -274,5 +274,68 @@ class PolicyFollowsTheRules(unittest.TestCase):
         self.assertFalse(self.engine.sync_policy())
 
 
+class EdgeCheckedAgainstTheEngine(unittest.TestCase):
+    """What an edge that judges by itself wrote down about a request is what this engine reads in it."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        cfg.init_home(self.home)
+        self.engine = Engine(self.home)
+        self.addCleanup(self.engine.store.close)
+        self.path = self.home / "edge" / "shadow.jsonl"
+        self.path.parent.mkdir()
+
+    def line(self, target, headers, **changes):
+        """The line a faithful edge writes for this request."""
+        view = edge.http_event("GET", target, dict(headers), b"", "203.0.113.7").view
+        digests = {name: view["headers"][name] for name in view["headers"] if name in edge.SECRET_HEADERS}
+        sent = [[name, "" if name.lower() in edge.SECRET_HEADERS else value] for name, value in headers]
+        matched = [rule.id for rule in self.engine.rules if rule.applies_to("server") and rule.matches(view)]
+        record = {"t": 1797009031.2, "method": "GET", "target": target, "headers": sent, "digests": digests,
+                  "ip": "203.0.113.7", "rules_version": self.engine._version, "view": edge.view_digest(view),
+                  "matched": matched, **changes}
+        with open(self.path, "a", encoding="utf-8") as out:
+            out.write(json.dumps(record) + "\n")
+
+    HEADERS = [["Host", "shop.test"], ["User-Agent", "Mozilla/5.0"], ["Cookie", "sid=0123456789abcdef"]]
+
+    def test_an_edge_that_reads_as_the_engine_does_raises_nothing(self):
+        self.line("/projects/42?tab=activity", self.HEADERS)
+        self.line("/search?q=1%27%20union%20select%20password%20from%20users--", self.HEADERS)
+        self.assertEqual(edge.verify(self.engine, self.path), {"lines": 2, "checked": 2, "view": 0, "rules": 0})
+        self.assertEqual(notify.recent(self.home), [])
+        self.assertEqual(edge.verify(self.engine, self.path)["lines"], 0)       # each line is checked once
+
+    def test_the_credential_itself_is_not_in_the_file(self):
+        self.line("/projects/42", self.HEADERS)
+        self.assertNotIn("0123456789abcdef", self.path.read_text(encoding="utf-8"))
+        self.assertEqual(edge.verify(self.engine, self.path)["view"], 0)
+
+    def test_a_view_read_differently_is_reported_with_the_request(self):
+        self.line("/a/%2e%2e/admin", self.HEADERS, view="0" * 64)
+        self.assertEqual(edge.verify(self.engine, self.path), {"lines": 1, "checked": 1, "view": 1, "rules": 0})
+        alert = notify.recent(self.home)[-1]
+        self.assertEqual((alert["kind"], alert["view"]), ("edge-diverged", 1))
+        self.assertEqual(alert["examples"], [{"method": "GET", "target": "/a/%2e%2e/admin", "differs": "view"}])
+
+    def test_a_rule_the_edge_did_not_match_is_reported(self):
+        self.line("/search?q=1%27%20union%20select%20password%20from%20users--", self.HEADERS, matched=[])
+        self.assertEqual(edge.verify(self.engine, self.path)["rules"], 1)
+        self.assertEqual(notify.recent(self.home)[-1]["examples"][0]["differs"], "rules")
+
+    def test_rules_are_not_compared_once_they_have_changed(self):
+        self.line("/search?q=1%27%20union%20select%20password%20from%20users--", self.HEADERS, matched=[],
+                  rules_version=12345.0)
+        self.assertEqual(edge.verify(self.engine, self.path), {"lines": 1, "checked": 1, "view": 0, "rules": 0})
+
+    def test_a_line_that_cannot_be_used_is_passed_over(self):
+        with open(self.path, "a", encoding="utf-8") as out:
+            out.write("not json\n{\"method\": \"GET\"}\n")
+        self.line("/projects/42", self.HEADERS)
+        self.assertEqual(edge.verify(self.engine, self.path), {"lines": 3, "checked": 1, "view": 0, "rules": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

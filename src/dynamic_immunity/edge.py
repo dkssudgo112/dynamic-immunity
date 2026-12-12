@@ -39,12 +39,13 @@ from typing import Any
 
 from . import notify
 from .engine import Engine
-from .events import SECRET_HEADERS, SECRET_PARAMS, http_event
+from .events import SECRET_HEADERS, SECRET_PARAMS, http_event, stored_view
 
 FORMAT = 1
 DIR_NAME = "edge"
 POLICY_NAME = "policy.json"
 PASSED_NAME = "passed.jsonl"
+SHADOW_NAME = "shadow.jsonl"
 HEARTBEAT = 10.0               # the policy is rewritten at least this often, so its age says the engine is alive
 READ_AT_ONCE = 4 * 1024 * 1024
 HEAD = 256                     # bytes at the start of the file that tell one file from the next
@@ -137,28 +138,8 @@ def ingest(engine: Engine, path: Path) -> dict[str, int]:
     that cannot be used is skipped, and reading always moves on. A line read twice would count twice.
     """
     result = {"lines": 0, "requests": 0, "samples": 0, "missed": 0}
-    try:
-        size = path.stat().st_size
-    except OSError:
-        return result
-    place = engine.store.get("edge_passed", {})
-    offset, head = int(place.get("offset", 0)), str(place.get("head", ""))
-    with open(path, "rb") as handle:
-        start = handle.read(HEAD)
-        known = bytes.fromhex(head) if head else b""
-        if size < offset or not start.startswith(known):
-            offset = 0
-        if size == offset:
-            return result
-        handle.seek(offset)
-        data = handle.read(READ_AT_ONCE)
-    end = data.rfind(b"\n") + 1            # a line that is still being written waits for the next call
-    if not end and len(data) == READ_AT_ONCE:
-        end = len(data)                    # no line is this long: skip what cannot be one
-    # Reading has moved on before anything is done with the lines, whatever happens to them.
-    engine.store.put("edge_passed", {"offset": offset + end, "head": start.hex()})
     counts: dict[str, list[float]] = {}
-    for raw in data[:end].splitlines():
+    for raw in _new_lines(engine, path, "edge_passed"):
         try:
             record = json.loads(raw)
             ip, seen = str(record["ip"]), float(record.get("t") or 0.0)
@@ -189,6 +170,81 @@ def ingest(engine: Engine, path: Path) -> dict[str, int]:
     return result
 
 
+def _new_lines(engine: Engine, path: Path, key: str) -> list[bytes]:
+    """The lines an edge has written to ``path`` since the last call. Where reading stopped is kept in
+    the store under ``key``, and it has moved on before the lines are returned, whatever becomes of them."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return []
+    place = engine.store.get(key, {})
+    offset, head = int(place.get("offset", 0)), str(place.get("head", ""))
+    with open(path, "rb") as handle:
+        start = handle.read(HEAD)
+        known = bytes.fromhex(head) if head else b""
+        if size < offset or not start.startswith(known):
+            offset = 0
+        if size == offset:
+            return []
+        handle.seek(offset)
+        data = handle.read(READ_AT_ONCE)
+    end = data.rfind(b"\n") + 1            # a line that is still being written waits for the next call
+    if not end and len(data) == READ_AT_ONCE:
+        end = len(data)                    # no line is this long: skip what cannot be one
+    engine.store.put(key, {"offset": offset + end, "head": start.hex()})
+    return data[:end].splitlines()
+
+
+def view_digest(view: dict[str, Any]) -> str:
+    """One number for everything a view holds that is kept: what two readers must agree on."""
+    return hashlib.sha256(json.dumps(stored_view(view), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def verify(engine: Engine, path: Path) -> dict[str, int]:
+    """Check an edge that judges by itself against this engine, on requests it really had.
+
+    Such an edge reads requests and evaluates rules with code of its own. Tests compare the two on
+    requests somebody thought of; this compares them on the requests that arrive. The edge writes down
+    one request in so many: what was sent, a digest of the view it read, and the rules that matched.
+    Here the same request is read and the same rules are tried, and a difference is an alert
+    (``edge-diverged``) with the request in it.
+
+    A line is ``{"method", "target", "headers": [[name, value], ...], "digests": {name: digest}, "ip",
+    "rules_version", "view", "matched": [rule ids]}``. Requests with a body or with a credential in the
+    query are never written, and the value of a header that carries a credential is left out: its
+    digest, which is all the engine keeps of it, stands in ``digests``.
+    """
+    result = {"lines": 0, "checked": 0, "view": 0, "rules": 0}
+    examples: list[dict[str, Any]] = []
+    rules = [rule for rule in engine.rules if rule.applies_to("server")]
+    for raw in _new_lines(engine, path, "edge_shadow"):
+        result["lines"] += 1
+        try:
+            record = json.loads(raw)
+            method, target = str(record["method"]), str(record["target"])
+            headers = {str(name): str(value) for name, value in record["headers"]}
+            view = http_event(method, target, headers, b"", str(record["ip"])).view
+            for name, digest in dict(record.get("digests") or {}).items():
+                if name in SECRET_HEADERS and name in view["headers"]:
+                    view["headers"][name] = str(digest)
+            same_view = view_digest(view) == record["view"]
+            same_rules = True
+            if record.get("rules_version") == engine._version:      # else the rules have changed since
+                same_rules = [rule.id for rule in rules if rule.matches(view)] == list(record.get("matched") or [])
+        except Exception:
+            continue
+        result["checked"] += 1
+        result["view"] += not same_view
+        result["rules"] += not same_rules
+        if not (same_view and same_rules) and len(examples) < 3:
+            examples.append({"method": method[:16], "target": target[:300],
+                             "differs": "view" if not same_view else "rules"})
+    if examples:
+        notify.emit(engine.home, "edge-diverged", {"checked": result["checked"], "view": result["view"],
+                                                   "rules": result["rules"], "examples": examples})
+    return result
+
+
 class Companion:
     """Keeps the policy file current and takes in what the edge passed, on a thread of its own."""
 
@@ -209,6 +265,10 @@ class Companion:
         except Exception as exc:
             taken = {"lines": 0, "requests": 0, "samples": 0, "missed": 0}
             self._failed("edge-ingest", exc)
+        try:
+            verify(engine, self.directory / SHADOW_NAME)
+        except Exception as exc:
+            self._failed("edge-verify", exc)
         started = time.monotonic()
         policy = snapshot(engine)
         body = json.dumps({k: v for k, v in policy.items() if k != "generated"}, sort_keys=True)

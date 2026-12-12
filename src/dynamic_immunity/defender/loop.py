@@ -96,6 +96,14 @@ class Defender:
                 self.inbox.schedule(name, name, float(every), first_in=first)
         self.inbox.recover()
 
+    def _verify_edge(self) -> None:
+        """Compare an edge that judges by itself with this engine on the requests it wrote down."""
+        from .. import edge
+        try:
+            edge.verify(self.engine, self.engine.home / edge.DIR_NAME / edge.SHADOW_NAME)
+        except Exception as exc:
+            notify.emit(self.engine.home, "guard-failure", {"where": "edge-verify", "error": type(exc).__name__})
+
     def tick(self, max_items: int = 3) -> dict[str, Any]:
         """One pass of the worker. Safe to call from a timer thread or a cron job."""
         if not self.settings.get("enabled", True):
@@ -104,6 +112,7 @@ class Defender:
             return {"skipped": "another worker holds the inbox"}
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
         self.engine.sync_policy()
+        self._verify_edge()
         self._forward_alerts()
         if self.outbox is not None:
             for resolved in self.outbox.pump():
@@ -181,7 +190,7 @@ class Defender:
             elif kind == "antibody" and alert.get("state") in ("active", "rejected"):
                 self.outbox.notify("antibody", f"Antibody {alert.get('id')} is now {alert.get('state')}",
                                    str(alert.get("why", "")), severity="info", untrusted=str(alert.get("title", "")))
-            elif kind in ("fever", "canary", "tool-drift", "tool-held", "guard-overload", "edge-missed"):
+            elif kind in ("fever", "canary", "tool-drift", "tool-held", "guard-overload", "edge-missed", "edge-diverged"):
                 self.outbox.notify(kind, f"Engine alert: {kind}", severity="critical" if kind == "canary" else "warning",
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
 
