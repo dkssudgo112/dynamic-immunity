@@ -34,8 +34,11 @@ Copyright (c) 1991-2024 Unicode, Inc. Used under the Unicode License v3
 from the HTML Standard (https://html.spec.whatwg.org/), Copyright (c) WHATWG
 (Apple, Google, Mozilla, Microsoft), licensed under CC BY 4.0.
 
-The edge is built with these crates, each under MIT or Apache-2.0 at your
-choice unless noted: regex, regex-automata, regex-syntax, aho-corasick,
-memchr, serde_json, serde_core, itoa, zmij, indexmap, hashbrown, equivalent, and
-foldhash (Zlib). `cargo tree --manifest-path edge/Cargo.toml` lists what a
-build actually uses.
+The edge is built with these crates. Under MIT or Apache-2.0 at your choice:
+regex, regex-automata, regex-syntax, serde_json, serde_core, itoa, indexmap,
+hashbrown, equivalent, bitflags, smallvec, hashlink, fallible-iterator and
+fallible-streaming-iterator. Under MIT or the Unlicense: aho-corasick and
+memchr. Under MIT: rusqlite, libsqlite3-sys and zmij. Under Zlib: foldhash.
+libsqlite3-sys builds SQLite into the program; SQLite is in the public domain
+(https://sqlite.org/copyright.html). `cargo tree --manifest-path
+edge/Cargo.toml` lists what a build actually uses.

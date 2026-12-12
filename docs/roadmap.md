@@ -17,9 +17,16 @@ Nothing here is promised. It is the order we would work in.
 - Run the learning benchmark with more models as the rule writer, and against a public agent suite.
 - Measure how well a model fills the keep list from an application's code, and what the list misses.
 - Read the two allergy-attack papers in full and check the cases built from their abstracts against them.
-- Measure the proxy under load (the authz endpoint and the engine are in [performance.md](performance.md)), and the edge on a second machine and behind a real nginx.
-- Decide Traefik and Envoy checks at the edge, not only nginx `auth_request`.
-- Let several engine processes share one store safely: today two processes that judge the same client at the same moment can lose one of the two updates.
+- Match rules against header values, cookies included. The built-in rules look at the target, the body and the User-Agent; an injection in another header (`${jndi:...}` in `X-Api-Version`, a serialized object in a cookie) is not seen.
+- Decode a compressed request body (gzip, deflate) and a body in UTF-16 before reading it, and read both what was sent and what it decodes to. Today such a body is read as the bytes it is.
+- Say in the view that a body was longer than what is read, so that a rule or a setting can refuse it. Today what comes after the first 16,000 characters is not looked at, and padding gets a payload past the body rules.
+- Build and compare the edge on Windows, and publish built programs, so that the Rust engine does not need a Rust toolchain.
+- Measure both engines with the load coming from another machine. So far the load generator ran beside the engine, and only on macOS.
+- Try the endpoint with Envoy `ext_authz` and Traefik `forwardAuth`, and the edge's proxy behind a real front proxy. So far only nginx `auth_request` was run.
+- TLS in the edge's proxy, on both sides.
+- Run `immunity fleet` between machines in different places, and let a second hub take over when the first is away.
+- Let several judging processes share one store safely: today two processes that judge the same client at the same moment can lose one of the two updates. One edge judges on every core, so this matters only where the Python proxy or middleware and an edge judge side by side.
+- A way to exempt one route from one built-in rule, for the endpoints that take uploads as forms.
 - Exercise the `codex`, `gemini`, `agy` and API-key providers against the real services.
 - Try the chat channels against real Slack, Discord and Telegram workspaces.
 - Keep the log tail's read position across restarts.
@@ -37,7 +44,7 @@ Nothing here is promised. It is the order we would work in.
 ## Later
 
 - Score the guard on public scenario suites (AgentDojo, CRS regression tests). The benchmark in `benchmarks/` is synthetic.
-- Inspect request bodies in front of a busy site. The authz mode and the edge see none; Envoy `ext_proc` or a Coraza plugin would.
+- Inspect request bodies behind nginx. The edge's proxy and the middleware see them; the endpoint behind `auth_request` sees none. Envoy `ext_proc` or an nginx module would.
 
 ## Not planned
 
