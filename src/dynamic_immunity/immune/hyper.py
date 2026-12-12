@@ -1,0 +1,450 @@
+"""Model-authored learners and model-authored research policies.
+
+The only model inputs are prior generated programs, their classroom scores,
+and bounded aggregate counters. The assistant has no tools. Its programs run
+in the purpose-built, deterministic value interpreter in program.py.
+"""
+from __future__ import annotations
+
+import json
+import random
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from ..defender.providers import ProviderError, extract_json
+from ..rules import Rule, anchored, learned_rule_problems, lint, signature
+from . import evolution, induction
+from .program import FUEL, Invalid, Program
+
+SYSTEM = """You are a researcher designing two new algorithms for a fictional document approval classifier.
+Return only a JSON object with string fields learn and revise containing complete functions.
+Invent Python source, not a strategy ID. No prose or markdown.
+Function 1: def learn(denied, normal):
+Each list contains positive integer feature masks, with a bit for each anonymized categorical fact.
+Bit positions are arbitrary. Output a list of 1..6 positive integers representing OR of conjunctions.
+Clause c applies to row r exactly when (r & c) == c. Return [] if uncertain.
+Goal: cover every denied row and no normal rows; generalize to new rows with few features.
+Each clause must be uniquely needed by at least two rows, have 2..5 bits,
+and every bit must have a contrasting normal example containing all other bits of that clause.
+Limit 22 total bits across clauses. No negative conditions. Many different workflow types.
+Examples can share attributes, overlap, or have incidental annotations. Small datasets under 40 rows.
+Function 2: def revise(history):
+Return [parent_index, "research instruction for the next model to improve both programs"].
+History is a list of integer lists, best current learner first, then recent proposals.
+Each row is [correct_hits, normal_errors, invalid, misses_easy, misses_context, misses_overlap,
+misses_transfer, steps, age]. Invent an adaptive parent selector and feedback-guided improvement
+algorithm. Your instruction will direct the next author, and your child will compete against
+a child of the incumbent research policy. Choose only indices in range. English text up to 700 characters.
+Both functions are written in a pure subset of Python. Use ONLY simple variable assignments, if/elif/else,
+for x in sequence, bounded while, break, continue, return, integer arithmetic (+ - * // % **), bitwise (& | ^ ~ << >>),
+comparisons including in, not in, and, or, not, list literals, integer indexing, and list.append(integer).
+Available functions: len(list), sorted(list), range(n) or range(a,b), min(a,b), max(a,b), abs(n), bits(n)
+where bits is the population count, NOT a list. No imports, recursion, comprehensions, tuples,
+unpacking, sets, dicts, exceptions, lambda, list concatenation, other
+attributes or function calls. No strings except revise's research brief, where + can join strings.
+No keyword or default arguments. At most 192 elements per list, 120-bit intermediate integers,
+and 200000 expression/statement steps per call. Avoid exhaustive subset enumeration. Use clear names.
+The last experiments often failed validation. Start fresh with a concise implementation under 2000
+characters for learn and 900 for revise, keeping successful insights of the parent. A very long solution
+will fail. Avoid assigning to list indices, using slices or while loops, sum, comprehensions, tuple syntax,
+or assign to built-in names including bits. Prefer direct analysis of differences between positive and
+negative rows. The intersection of two rows may still contain irrelevant features. You can recover
+multi-way evidence without exhaustive enumeration. Improve misses first, then reduce instructions.
+For revise write a genuinely new adaptive improvement algorithm, reasoning about archive scores,
+unresolved tasks, earlier failures, and how to improve the next research process."""
+
+SEED_LEARN = """def learn(denied, normal):
+    shared = denied[0]
+    for row in denied:
+        shared = shared & row
+    if shared:
+        return [shared]
+    return []
+"""
+SEED_REVISE = """def revise(history):
+    return [0, "Design a classifier that recovers separate minimal explanations for different approval workflows. Improve how future researchers choose parents and diagnose results."]
+"""
+
+
+VERSION = 1
+FAMILIES = ("easy", "context", "overlap", "transfer")
+SEED = {"learn": SEED_LEARN, "revise": SEED_REVISE}
+MAX_ARCHIVE = 8
+
+
+def _encode(case):
+    def row(view):
+        return frozenset(evolution._features(view, "server") | {("method", view["method"])})
+    bad = [row(v) for v in case.deny[:-1]]
+    good = [row(v) for v in case.allow[:-1]]
+    constant = frozenset.intersection(*(bad + good))
+    atoms = sorted(frozenset.union(*(bad + good)) - constant)
+    if len(atoms) > 96:
+        raise Invalid("too many features")
+    def encode(values):
+        return [sum(1 << i for i, atom in enumerate(atoms) if atom in v) for v in values]
+    return atoms, bad, good, encode(bad), encode(good)
+
+
+def propose(case, program, fuel=FUEL):
+    """Decode only affirmative, contrast-supported terms for the current capability."""
+    atoms, bad, good, positive, negative = _encode(case)
+    result = program.run(positive, negative, fuel=fuel)
+    masks = result.value
+    if (not masks or len(set(masks)) != len(masks) or sum(m.bit_count() for m in masks) > 22
+            or any(not 0 < m < (1 << len(atoms)) or not 2 <= m.bit_count() <= 5 for m in masks)):
+        return None, result.steps
+    terms = [frozenset(a for i, a in enumerate(atoms) if m & (1 << i)) for m in masks]
+    if any(t <= n for t in terms for n in good):
+        return None, result.steps
+    coverage = [[t for t in terms if t <= r] for r in bad]
+    if not all(coverage):
+        return None, result.steps
+    support = []
+    for t in terms:
+        # An overlapping row does not establish either explanation on its own.
+        indices = [i for i, hit in enumerate(coverage) if hit == [t]]
+        unique = {bad[i] for i in indices}
+        if (len(indices) < 2 or not any(k != "method" for k, _ in t)
+                or case.owners is not None and len({case.owners[i] for i in indices if case.owners[i]}) < 2):
+            return None, result.steps
+        if any(len(coverage[i]) > 1 and t in coverage[i] for i in range(len(bad))):
+            if not induction.corroborated(t, terms, len(indices)):
+                return None, result.steps
+        # Require a direct near-miss for each condition in each independent context.
+        if not all(any(row - normal == {term} for normal in good) for row in unique for term in t):
+            return None, result.steps
+        support.append(len(indices))
+    rest = frozenset.union(*terms)
+    if induction.alternative([row - rest for row in bad], good):
+        return None, result.steps
+    branches = [{"all": evolution._rule(case, tuple(sorted(t)))["match"]["all"][1:]}
+                for t in sorted(terms, key=lambda t: sorted(t))]
+    data = evolution._rule(case, ())
+    if len(branches) == 1:
+        data["match"]["all"].extend(branches[0]["all"])
+    else:
+        data["match"]["all"].append({"any": branches})
+    data["title"] = "Independently tested policy " + signature(data)[:10]
+    if lint(dict(data, id="trial"), allow_regex=False) or learned_rule_problems(data) or not anchored(data):
+        return None, result.steps
+    trial = {"family": "authored", "support": support, "width": sum(map(len, terms)), "steps": result.steps,
+             "hits": len(bad), "conflicts": 0, "signature": signature(data)}
+    return (data, trial), result.steps
+
+
+def _task(family, seed):
+    """Generate labelled classroom data independently of the contributed code."""
+    rng = random.Random(seed)
+    route = "/catalog/" + seed[:10]
+    order = rng.sample(range(100), 36)
+    def view(keys, idx):
+        return {"route": route, "method": "GET", "args": [f"item{order[x]}=yes" for x in sorted(keys)] +
+                [f"page={idx}"]}
+    size = 4 if family in ("easy", "context") else 3
+    terms = [{2 * i, 2 * i + 1} for i in range(size)]
+    if family == "overlap":
+        terms = [t | {10} for t in terms]
+    deny, allow = [], []
+    for i, term in enumerate(terms):
+        additions = [set(), set()]
+        if family == "context":
+            additions = [{12 + i}, {18 + i}]
+        if family == "transfer":
+            x, y, z = 12 + 3 * i, 13 + 3 * i, 14 + 3 * i
+            additions = [{x, y}, {y, z}, {x, z}]
+        for extra in additions:
+            deny.append(view(term | extra, len(deny)))
+            for omit in sorted(term):
+                allow.append(view((term - {omit}) | extra, 50 + len(allow)))
+    if family == "overlap":
+        deny.extend(view(terms[i] | terms[i + 1], 30 + i) for i in (0, 1))
+    rng.shuffle(deny)
+    rng.shuffle(allow)
+    deny.append(view(terms[0] | {29}, 40))
+    allow.append(view(terms[0] if family == "conflict" else {29}, 99))
+    case = evolution.Case("server", route, deny, allow, [], "synthetic")
+    exam = [set(), *terms, *[t | {26} for t in terms]]
+    exam.extend(t - {x} for t in terms for x in sorted(t))
+    exam.extend({i for i in range(24) if rng.randrange(3) == 0} for _ in range(12))
+    return case, [(view(on, 100 + i), any(term <= on for term in terms)) for i, on in enumerate(exam)]
+
+
+@dataclass
+class Grade:
+    hits: set
+    misses: list
+    harm: int
+    invalid: int
+    steps: int
+
+    def row(self, age=0):
+        return [len(self.hits), self.harm, self.invalid, *self.misses, self.steps, age]
+
+    def beats(self, other):
+        if self.invalid or self.harm or not self.hits:
+            return False
+        return bool(other.invalid or other.harm or other.hits < self.hits
+                    or (other.hits == self.hits and 10 * self.steps <= 9 * other.steps))
+
+
+def deck(phase, generation):
+    return [(name, *_task(name, evolution.digest([VERSION, phase, generation, name])))
+            for name in (*FAMILIES, "conflict")]
+
+
+def grade(source, tasks):
+    result = Grade(set(), [0] * len(FAMILIES), 0, 0, 0)
+    try:
+        learner = Program(source, "learn")
+        for family, case, exam in tasks:
+            proposed, steps = propose(case, learner)
+            result.steps += steps
+            rule = Rule.from_dict(dict(proposed[0], id="classroom")) if proposed else None
+            if rule and (rule.matches(case.allow[-1]) or not rule.matches(case.deny[-1])):
+                rule = None
+            if family == "conflict":
+                result.harm += int(rule is not None)
+                continue
+            for i, (view, expected) in enumerate(exam):
+                predicted = bool(rule and rule.matches(view))
+                if predicted and expected:
+                    result.hits.add((family, i))
+                elif predicted:
+                    result.harm += 1
+                elif expected:
+                    result.misses[FAMILIES.index(family)] += 1
+    except Invalid:
+        result.invalid += 1
+    return result
+
+
+def _seal(state):
+    return evolution.digest({k: v for k, v in state.items() if k != "stamp"})
+
+
+def valid(state):
+    return (isinstance(state, dict) and state.get("version") == VERSION
+            and state.get("stamp") == _seal(state) and len(state.get("archive", [])) <= MAX_ARCHIVE)
+
+
+def identifier(agent):
+    return evolution.digest(agent)[:16]
+
+
+def _author(provider, archive, guide, history, feedback, stalled):
+    """The prior meta-program chooses both a parent and an unconstrained research brief."""
+    parent, brief = Program(guide, "revise").run(history).value
+    # A fresh diagnostic trace comes only from the synthetic curriculum.
+    # The observed site and both evaluation panels stay outside this call.
+    weakest = max(range(len(FAMILIES)), key=lambda i: history[parent][3 + i])
+    example, _ = _task(FAMILIES[weakest], "diagnostic")
+    _, _, _, positive, negative = _encode(example)
+    trace = []
+    if stalled:
+        # Collect disagreement on a separate public diagnostic problem.
+        # Neither the selection panel nor the final exam is sent to the author.
+        for source in archive[:3]:
+            try:
+                trial = Program(source["learn"], "learn").run(positive, negative)
+                trace.append({"returns": trial.value, "steps": trial.steps})
+            except Invalid:
+                trace.append({"error": "invalid calculation or budget exceeded"})
+    user = {"parent": archive[parent], "researcher": guide, "instruction": brief, "history": history,
+            "feedback": feedback,
+            "diagnostic": {"family": FAMILIES[weakest], "denied": positive, "normal": negative},
+            "earlier_attempts": trace, "rounds_without_improvement": stalled,
+            "domains": "Easy uses multiple disjoint clauses. Context adds incidental columns. Overlap has "
+                       "shared prerequisites. Transfer includes incidental binary facts with no clean pair. "
+                       "Features unseen at training can differ at test. Direct near-misses are available. "
+                       "When stuck, reason about alternate ways of recovering necessary features instead of "
+                       "copying the parent. Avoid expensive loops over unused bits. Minimize operations. "
+                       "The task is to learn concise positive rules, not to memorize task IDs."}
+    if stalled >= 2:
+        user["restart"] = ("Start from a blank implementation. The last several rounds have not advanced. "
+                           "A pairwise intersection is often contaminated by a third, irrelevant fact and "
+                           "will miss an entire approval type. Examine contrasts of a denied row against "
+                           "its nearest normal rows before grouping. Infer why a required condition is "
+                           "necessary. Reuse only ideas that survive this test. Write simple new code "
+                           "for both the task and the research method. Do not resubmit the same approach.")
+    if not any(history[0][3:7]) and history[0][0] > 0:
+        user["goal"] = ("The current task code already solves the whole public panel. Preserve its results, "
+                        "including the three-row intersections needed for transfer. Seek a substantial reduction "
+                        "of interpreter work by changing the algorithm. A speed win requires 10 percent fewer "
+                        "steps with all hits preserved. Avoid copying the parent.")
+    raw = provider.complete(SYSTEM, json.dumps(user, sort_keys=True), role="research", timeout=60)
+    if not isinstance(raw, str) or len(raw) > 16000:
+        raise Invalid("oversized reply")
+    parsed = extract_json(raw)
+    candidate = {k: parsed.get(k) for k in NAMES}
+    Program(candidate["learn"], "learn")
+    Program(candidate["revise"], "revise").run(history)
+    return candidate, parent
+
+
+NAMES = ("learn", "revise")
+
+
+def generation(previous, provider, *, pressure=None, blocked=()):
+    """A researcher earns publication by improving the next child on an independent panel."""
+    last = previous if valid(previous) else {}
+    n = last.get("generation", 0) + 1
+    inherited = last.get("champion", SEED)
+    rollback = bool(previous and not last) or evolution.digest(inherited["learn"])[:16] in blocked
+    champion = SEED if rollback else inherited
+    guide = SEED_REVISE if rollback else last.get("researcher", SEED_REVISE)
+    pending = None if rollback else last.get("challenger")
+    selection = deck("selection", n)
+    audit = deck("audit", n)
+    before = grade(champion["learn"], selection)
+    control = grade(champion["learn"], audit)
+    if before.invalid or before.harm or control.invalid or control.harm:
+        rollback = True
+        champion, guide, pending = SEED, SEED_REVISE, None
+        before, control = grade(SEED_LEARN, selection), grade(SEED_LEARN, audit)
+    history = [before.row()]
+    archive = [champion]
+    for entry in ([] if rollback else last.get("archive", [])):
+        if len(archive) >= 5:
+            break
+        if entry["agent"] != champion and evolution.digest(entry["agent"]["learn"])[:16] not in blocked:
+            # An older problem set can have a different denominator. Regrade
+            # every eligible parent on this round's identical selection tasks.
+            fresh = grade(entry["agent"]["learn"], selection)
+            if not fresh.invalid and not fresh.harm:
+                archive.append(entry["agent"])
+                history.append(fresh.row(n - entry["generation"]))
+    researchers = [guide]
+    if pending and pending != guide:
+        researchers.append(pending)
+    # Synthetic performance only. Site inputs, asset names and incident
+    # narratives never enter the prompt. Coarse feedback has a fixed schema.
+    feedback = {k: min(100, int((pressure or {}).get(k, 0))) for k in
+                ("false_positive_failed", "restricted_failed", "rule_failed", "update_failed", "recovery_failed")}
+    records, proposals = [], []
+    stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
+                   len(last.get("history", [])))
+    for i, source in enumerate(researchers):
+        receipt = {"role": "current" if i == 0 else "challenger", "researcher": evolution.digest(source)[:16]}
+        records.append(receipt)
+        try:
+            candidate, index = _author(provider, archive, source, history, feedback, stalled)
+            token = identifier(candidate)
+            if evolution.digest(candidate["learn"])[:16] in blocked:
+                raise Invalid("revoked")
+            receipt.update(parent=identifier(archive[index]), child=token)
+            outcome = grade(candidate["learn"], selection)
+            receipt["selection"] = outcome.row()
+            if outcome.invalid or outcome.harm:
+                receipt["result"] = "invalid_program"
+                continue
+            entry = {"agent": candidate, "score": outcome.row(), "generation": n, "parent": receipt["parent"],
+                     "author": receipt["researcher"]}
+            proposals.append((i, entry, outcome))
+            receipt["result"] = "valid"
+        except (Invalid, ProviderError, TypeError, ValueError, KeyError, OSError, RecursionError) as exc:
+            receipt["result"] = "invalid_program" if isinstance(exc, Invalid) else "unavailable"
+    # Freeze both children before either sees the audit. A missing child
+    # cannot confer a win on its rival's improvement procedure.
+    tested = {}
+    best = None
+    for i, entry, score in proposals:
+        measured = grade(entry["agent"]["learn"], audit)
+        records[i]["audit"] = measured.row()
+        if measured.invalid or measured.harm:
+            records[i]["result"] = "failed_audit"
+            continue
+        tested[i] = (entry, measured)
+        if score.beats(before) and measured.beats(control) and (best is None or measured.beats(tested[best][1])):
+            best = i
+    promoted = best is not None
+    evolved = best == 1 and 0 in tested and tested[1][1].beats(tested[0][1])
+    if evolved:
+        guide = researchers[1]
+    if promoted:
+        champion = tested[best][0]["agent"]
+    # A new guide must write a child on a later round before it can replace
+    # the current procedure. Keep useful non-winning programs as parents.
+    pool = [e for e, _ in tested.values()]
+    pool.sort(key=lambda e: (-e["score"][0], e["score"][7]))
+    challenger = next((e["agent"]["revise"] for e in pool if e["agent"]["revise"] != guide), None)
+    saved = {}
+    for entry in pool + ([] if rollback else last.get("archive", [])):
+        saved.setdefault(identifier(entry["agent"]), entry)
+    record = {"generation": n, "before": control.row(), "old": identifier(archive[0]),
+              "active": identifier(champion), "learner_promoted": promoted, "researcher_promoted": evolved,
+              "researcher": evolution.digest(guide)[:16], "rollback": rollback, "children": records,
+              "selection_panel": evolution.digest([t[1].anchor for t in selection]),
+              "audit_panel": evolution.digest([t[1].anchor for t in audit])}
+    state = {"generation": n, "version": VERSION, "champion": champion, "researcher": guide,
+             "challenger": challenger or (pending if not tested else None), "archive": list(saved.values())[:MAX_ARCHIVE],
+             "history": ([record] + last.get("history", []))[:16]}
+    state["stamp"] = _seal(state)
+    return state, record
+
+
+@lru_cache(maxsize=1)
+def bootstrap():
+    """Requalify the reviewed, model-authored starting point once per process."""
+    try:
+        raw = json.loads(Path(__file__).with_name("initial_agent.json").read_text(encoding="utf-8"))
+        agent = {key: "".join(raw[key]) for key in NAMES}
+        if evolution.digest(raw) != "cf8191aba4cbff1d1af5f5f6c704523edae0829139bba9f9ae35585a04d91387":
+            return {}
+        scores = [grade(agent["learn"], deck("bootstrap", n)) for n in range(3)]
+        if any(s.invalid or s.harm or any(s.misses) for s in scores):
+            return {}
+        researcher = "".join(raw["researcher"])
+        for guide in (researcher, agent["revise"]):
+            Program(guide, "revise").run([scores[0].row()])
+        receipt = {"generation": 0, "active": identifier(agent), "provider": raw["model"],
+                   "qualification": [s.row() for s in scores], "learner_promoted": True,
+                   "researcher": evolution.digest(researcher)[:16], "researcher_promoted": True}
+        state = {"version": VERSION, "generation": 0, "champion": agent, "researcher": researcher,
+                 "challenger": agent["revise"], "history": [receipt], "archive": []}
+        state["stamp"] = _seal(state)
+        return state
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        return {}
+
+
+def installed(engine):
+    saved = engine.store.get("hyper")
+    return bootstrap() if saved is None else saved
+
+
+def current(engine):
+    """A source or publication change invalidates reuse. Only a stored, evaluated child can run."""
+    saved = installed(engine)
+    if not valid(saved) or saved.get("champion") == SEED:
+        return None
+    champion = saved["champion"]
+    code_id = evolution.digest(champion["learn"])[:16]
+    if code_id in engine.store.get("hyper_revoked", []):
+        return None
+    if not saved.get("history") or saved["history"][0].get("active") != identifier(champion):
+        return None
+    try:
+        return code_id, Program(champion["learn"], "learn")
+    except Invalid:
+        return None
+
+
+def train(engine, provider):
+    """Called only by the research worker, never by an incident, feed or synchronous guard."""
+    from .. import outcomes
+
+    previous = installed(engine)
+    state, record = generation(previous, provider, pressure=outcomes.experience(engine),
+                               blocked=engine.store.get("hyper_revoked", []))
+    record["provider"] = provider.name
+    state["stamp"] = _seal(state)
+    with engine.store.atomic():
+        # Two concurrent workers must not overwrite a later study.
+        if previous != installed(engine):
+            return {"skipped": "another generation was published"}
+        engine.store.put("hyper", state)
+        engine.store.put("hyper_last", record)
+    return record

@@ -327,7 +327,9 @@ class OpenAICompatible(HttpProvider):
         base = (self.settings.get("base_url") or self.env.get("OPENAI_BASE_URL") or "https://api.openai.com/v1")
         body = {"model": self.model or self.env.get("IMMUNITY_OPENAI_MODEL", ""),
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
-        if "max_tokens" in self.settings:
+        if "max_completion_tokens" in self.settings:
+            body["max_completion_tokens"] = int(self.settings["max_completion_tokens"])
+        elif "max_tokens" in self.settings:
             body["max_tokens"] = int(self.settings["max_tokens"])
         data = self._post(base.rstrip("/") + "/chat/completions",
                           {"Authorization": f"Bearer {self.env.get('OPENAI_API_KEY', '')}"}, body, timeout)

@@ -83,13 +83,17 @@ DEFAULTS: dict[str, Any] = {
         "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
     },
     "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
-    "feeds": {"paths": [], "sboms": [], "nginx": {}, "kev": False},  # opt-in inventories and reference feeds
+    "feeds": {"paths": [], "sboms": [], "nginx": {}, "kev": False, "installed_python": [],
+              "vendor_files": [], "osv_enabled": True},  # opt-in inventories and reference feeds
     "updates": {},               # named commands that may run after a person approves; see docs/deployment.md
     "patch": {},                 # test_command, deploy_command for AI-drafted fixes
     "learning": {
         "enabled": True,
         "contracts": [],  # operator-approved allow/deny examples for offline experiments
         "strategy_search": True,  # compare bounded search policies offline, even without incidents
+        "asset_routes": [],  # explicit local package-to-capability bindings
+        "authored": True,  # re-use an independently qualified classifier
+        "research_calls_per_day": 4,  # only API providers selected for defender.roles.research
         "min_support": 3,
         "observe_seconds": 86400,
         # A match only counts as "normal traffic" when it comes from a client with a clean history this

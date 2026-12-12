@@ -39,4 +39,4 @@ immunity = "dynamic_immunity.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-dynamic_immunity = ["innate/*.json", "dashboard/*.html"]
+dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json"]

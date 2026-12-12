@@ -1,0 +1,81 @@
+{
+  "mode": "isolated HTTP loopback, synthetic business labels, real clock",
+  "interval_seconds": 60,
+  "observed_seconds": 617.82,
+  "observation_setting_seconds": 75,
+  "http_only_feedback": {
+    "normal": {
+      "ok": 21,
+      "failed": 0,
+      "unknown": 0
+    },
+    "recovery": {
+      "ok": 1,
+      "failed": 0,
+      "unknown": 0
+    },
+    "restricted": {
+      "ok": 0,
+      "failed": 14,
+      "unknown": 0
+    }
+  },
+  "application_feedback": {
+    "normal": {
+      "ok": 225,
+      "failed": 0,
+      "unknown": 0
+    },
+    "recovery": {
+      "ok": 1,
+      "failed": 0,
+      "unknown": 0
+    },
+    "restricted": {
+      "ok": 140,
+      "failed": 10,
+      "unknown": 0
+    }
+  },
+  "published": {
+    "normal": {
+      "ok": 48,
+      "failed": 0,
+      "unknown": 0
+    },
+    "recovery": {
+      "ok": 1,
+      "failed": 0,
+      "unknown": 0
+    },
+    "restricted": {
+      "ok": 26,
+      "failed": 10,
+      "unknown": 0
+    }
+  },
+  "previous_sample_count": 36,
+  "workflows": {
+    "orders": {
+      "allowed": 36,
+      "blocked": 16,
+      "misses": 8,
+      "errors": 0,
+      "regressions": 0,
+      "first_block_seconds": 244.638
+    },
+    "ledger": {
+      "allowed": 12,
+      "blocked": 10,
+      "misses": 2,
+      "errors": 0,
+      "regressions": 0,
+      "first_block_seconds": 121.811
+    }
+  },
+  "active": [
+    "f7191b5e46e7ea79",
+    "local"
+  ],
+  "verified_recovery_seconds": 0.005138
+}

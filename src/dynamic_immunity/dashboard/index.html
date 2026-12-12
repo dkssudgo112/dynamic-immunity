@@ -94,6 +94,7 @@
     <div class="stages" id="stages"></div>
     <p class="muted" id="counts" style="margin:12px 0 0"></p>
     <p class="muted" id="progress"></p>
+    <div id="measurements" class="muted"></div>
   </section>
   <section class="card span-4">
     <h2>Waiting for a person</h2>
@@ -167,6 +168,8 @@ function renderOverview(o) {
   if (study && study.search) {
     const s = study.search;
     $("progress").textContent += " · Offline strategy " + s.generation + " · " + s.active + " (" + s.result + ")";
+    if (s.program && s.program !== "off") $("progress").textContent += " · " + s.program;
+    if (s.learner) $("progress").textContent += " · Authored learner " + s.learner;
     if (s.positive) $("progress").textContent += " · Synthetic audit " + s.before + " → " + s.finalist +
       " of " + s.positive + " · " + s.conflicts + " of " + s.normal + " normal examples affected";
   }
@@ -174,6 +177,24 @@ function renderOverview(o) {
     const p = o.practice;
     $("progress").textContent += " · Practice misses " + p.got_through_last_day.join("/") +
       " · Still open after learning " + p.open_at_end.join("/") + " · Exam covered " + p.exam.join("/");
+  }
+  const measures = $("measurements"); clear(measures);
+  if (o.authorship) {
+    const a = o.authorship;
+    measures.append(el("div", "", "AI generation " + a.generation + " · " +
+      (a.learner_promoted ? "new learner" : "learner kept") + " · " +
+      (a.researcher_promoted ? "new research procedure" : "research procedure kept")));
+  }
+  if (o.exposure && o.exposure.status !== "unavailable") {
+    const x = o.exposure;
+    measures.append(el("div", "", "Inventory " + x.status + " · " + x.matched +
+      " affected · " + x.urgent + " urgent · " + (x.unconfirmed || 0) + " awaiting confirmation"));
+  }
+  const pct = x => x == null ? "—" : (100*x).toFixed(2) + "%";
+  for (const [source, r] of Object.entries(o.measurements?.rates || {})) {
+    const duration = r.mean_response_seconds == null ? "—" : r.mean_response_seconds.toFixed(3) + "s";
+    measures.append(el("div", "", source + " · 30d · normal success " + pct(r.normal_success) +
+      " · misses " + pct(r.miss_rate) + " · mean response " + duration + " · recovery " + pct(r.recovery_success)));
   }
   for (const a of o.alerts) {
     const line = el("div"); line.append(el("span", "muted mono", ago(a.ts, o.now) + " "), document.createTextNode(describeAlert(a))); alerts.append(line);

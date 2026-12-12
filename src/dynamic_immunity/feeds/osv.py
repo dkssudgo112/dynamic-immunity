@@ -131,6 +131,10 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
                 break
             page = []
             for (package, _token), result in zip(pending, results):
+                if not isinstance(result, dict):
+                    if errors is not None:
+                        errors.append("OSV invalid result")
+                    continue
                 for vuln in (result or {}).get("vulns", []):
                     identifier = vuln.get("id")
                     if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", identifier):
@@ -141,7 +145,8 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
                     if key not in seen:
                         seen.add(key)
                         advisories.append({"id": identifier, "package": package["name"],
-                                           "ecosystem": package["ecosystem"], "version": package["version"]})
+                                           "ecosystem": package["ecosystem"], "version": package["version"],
+                                           **({"installed_python": True} if package.get("source") == "installed" else {})})
                 token = (result or {}).get("next_page_token")
                 if token:
                     page.append((package, token))
@@ -207,6 +212,13 @@ def configured(engine: Engine, *, errors: list[str] | None = None) -> list[dict[
         except (OSError, ValueError, TypeError, RecursionError):
             if errors is not None:
                 errors.append(f"SBOM {index}: unreadable or invalid input")
+    from .exposure import installed_python
+    for index, directory in enumerate(settings.get("installed_python", [])):
+        try:
+            packages.extend(installed_python(directory))
+        except (OSError, ValueError, TypeError):
+            if errors is not None:
+                errors.append(f"installed Python inventory {index} incomplete")
     return packages
 
 

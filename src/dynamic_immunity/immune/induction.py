@@ -62,6 +62,11 @@ def _necessary(row: Facts, normals: list[Facts]) -> Facts:
     return frozenset(forced)
 
 
+def corroborated(terms: Facts, peers, exclusive: int) -> bool:
+    """Overlapping branches with almost identical conditions need a third exclusive witness."""
+    return exclusive >= 3 or all(terms == other or len(terms - other) >= 2 for other in peers)
+
+
 def _legacy_terms(shared: Facts) -> Facts:
     return (frozenset(sorted(a for a in shared if a[0] != "method")[:10])
             | frozenset(a for a in shared if a[0] == "method"))

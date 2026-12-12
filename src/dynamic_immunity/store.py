@@ -132,6 +132,17 @@ CREATE TABLE IF NOT EXISTS keeps (
     UNIQUE (surface, example)
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS defense_outcomes (
+    identity TEXT PRIMARY KEY,
+    ts REAL NOT NULL,
+    source TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    seconds REAL,
+    family TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS outcome_time ON defense_outcomes(ts);
+CREATE INDEX IF NOT EXISTS outcome_source_time ON defense_outcomes(source, ts);
 CREATE TABLE IF NOT EXISTS fleet_verdicts (
     serial INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,

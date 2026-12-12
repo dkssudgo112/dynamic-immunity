@@ -85,7 +85,8 @@ class Defender:
         self.inbox = Inbox(engine.store, engine.clock)
         self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
         timers = dict(DEFAULTS["timers"])
-        if any((engine.config.get("feeds") or {}).get(field) for field in ("nginx", "paths", "sboms")):
+        if any((engine.config.get("feeds") or {}).get(field)
+               for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
@@ -160,6 +161,13 @@ class Defender:
                               flush=self.pump)
         # Deliver urgent notices before any model-backed investigation.
         self.pump()
+        exposure = result.get("exposure", {})
+        if (rules and exposure.get("matched_assets") and exposure.get("changed")
+                and self.engine.config["learning"].get("asset_routes")
+                and self.engine.config["learning"].get("contracts")
+                and self.settings["timers"].get("evolve") and self.engine.config["learning"]["enabled"]
+                and self.engine.config["learning"].get("strategy_search", True)):
+            self.inbox.put("exposure", source=f"exposure:{int(self.engine.clock() // 300)}")
         if immediate and pending:
             result["investigations"] = [self.vaccinate(advisory) for advisory in pending]
         return result
@@ -230,8 +238,21 @@ class Defender:
 
     def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
         if kind == "incident":
+            from .. import outcomes
             result = self.investigate(payload["incident"])
             incident = self.engine.store.incident(payload["incident"])
+            if incident:
+                family = incident["surface"] if incident["surface"] in ("server", "agent", "host") else "unknown"
+                elapsed = max(0, self.engine.clock() - incident["opened"])
+                verdict = result.get("verdict")
+                acted = any(isinstance(a, dict) and a.get("tool") in ("escalate", "add_decoy", "raise_fever")
+                            for a in result.get("actions", []))
+                outcomes.record(self.engine, "runtime", "incident", incident["id"],
+                                "failed" if "error" in result else "unknown" if verdict in (None, "unreviewed")
+                                else "ok", family=family, seconds=elapsed)
+                if acted:
+                    outcomes.record(self.engine, "runtime", "action", incident["id"], "ok",
+                                    family=family, seconds=elapsed)
             learning = self.engine.config["learning"]
             if (incident and incident["surface"] == "server" and learning["enabled"]
                     and learning.get("strategy_search", True) and self.settings["timers"].get("evolve")
@@ -243,6 +264,10 @@ class Defender:
         if kind == "cycle":
             reviewer = self.review_promotion if len(self.roster.providers) >= 2 else None
             changed = lifecycle.cycle(self.engine, reviewer=reviewer)
+            from .. import outcomes
+            if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
+                outcomes.prune(self.engine)
+                self.engine.store.put("outcome_prune_at", self.engine.clock() + outcomes.DAY)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
             return changed
@@ -259,17 +284,65 @@ class Defender:
             return drill.run(self.engine)
         if kind == "arena":
             return self.spar()
-        if kind in ("evolve", "adapt"):
+        if kind == "invent":
+            return self.invent()
+        if kind in ("evolve", "adapt", "exposure"):
             from ..immune import evolution
-            if kind == "adapt" and not self.settings["timers"].get("evolve"):
+            if kind != "evolve" and not self.settings["timers"].get("evolve"):
                 return {"skipped": "evolution disabled"}
-            return evolution.run(self.engine, outbox=self.outbox, reactive=kind == "adapt")
+            result = evolution.run(self.engine, outbox=self.outbox, reactive=kind == "adapt",
+                                   advisory=kind == "exposure")
+            if kind == "evolve" and "skipped" not in result and self._research_provider():
+                self.inbox.put("invent", source=f"invent:{int(self.engine.clock() // 21600)}")
+            return result
         if kind == "feed":
             return self.check_feeds()
         if kind == "sensors":
             from ..sensors.configured import run_configured
             return run_configured(self.engine)
         return {"ignored": kind}
+
+    def _research_provider(self, manual=False):
+        options = self.engine.config["learning"]
+        roles = self.settings.get("roles") or {}
+        if not (options.get("enabled") and options.get("authored", True)
+                and options.get("strategy_search", True) and (manual or self.settings["timers"].get("evolve"))):
+            return None
+        # No command-line agents or tool-capable sessions. Automatic paid
+        # research requires explicit assignment to this role.
+        names = roles.get("research", ["openai", "anthropic"] if manual else [])
+        return next((p for p in self.roster.usable("research")
+                     if p.kind == "api" and p.name in names and p.name in ("openai", "anthropic")), None)
+
+    def invent(self, manual=False):
+        from ..immune import hyper
+
+        provider = self._research_provider(manual)
+        if not provider:
+            return {"skipped": "no authorized research API or learning disabled"}
+        store = self.engine.store
+        now = self.engine.clock()
+        day = int(now // 86400)
+        maximum = min(32, int(self.engine.config["learning"].get("research_calls_per_day", 4)))
+        worker = self
+
+        class Budget:
+            name = provider.name
+
+            def complete(self, system, prompt, **kwargs):
+                with store.atomic():
+                    counts = store.get("research_budget", {})
+                    used = counts.get("calls", 0) if counts.get("day") == day else 0
+                    if used >= maximum or not worker._spend():
+                        raise ProviderError("research budget exhausted")
+                    store.put("research_budget", {"day": day, "calls": used + 1})
+                return provider.complete(system, prompt, **kwargs)
+
+        counts = store.get("research_budget", {})
+        used = counts.get("calls", 0) if counts.get("day") == day else 0
+        if maximum - used < (2 if hyper.installed(self.engine).get("challenger") else 1):
+            return {"skipped": "research budget exhausted"}
+        return hyper.train(self.engine, Budget())
 
     # ── budget ────────────────────────────────────────────
     def _spend(self) -> bool:
@@ -297,8 +370,10 @@ class Defender:
         learning = self.engine.config["learning"]
         writer = None
         if learning["enabled"] and learning.get("strategy_search", True) and self.settings["timers"].get("evolve"):
-            writer = evolution.Practice(self.engine.store.get("evolution", {}).get("research", {}),
-                                        self.engine.store.get("evolution_revoked", []))
+            learned = self.engine.store.get("evolution", {})
+            writer = evolution.Practice(learned.get("research", {}), self.engine.store.get("evolution_revoked", []),
+                                        procedures=learned.get("methods"), blocked=self.engine.store.get("method_revoked", []),
+                                        agent=self.engine.store.get("hyper"), withdrawn=self.engine.store.get("hyper_revoked"))
         result = arena.spar(generations=6, profile="typical", seed=int(now // 86400), source=self.engine, writer=writer)
         last = result["generations"][-1]
         summary = {"ts": now, "got_through_last_day": [last["escaped"], last["worked"]],
@@ -622,6 +697,7 @@ class Defender:
                 "last_feed": self.engine.store.get("feed_last"), "last_update": self.engine.store.get("update_last"),
                 "security_notices": self.engine.store.get("security_last", []),
                 "evolution": self.engine.store.get("evolution_last"),
+                "authorship": self.engine.store.get("hyper_last"),
                 "practice": self.engine.store.get("arena_last"),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

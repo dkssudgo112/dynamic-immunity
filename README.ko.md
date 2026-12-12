@@ -291,13 +291,17 @@ Defender는 기본 6시간마다 이전 사건과 정상 이력, 운영자가 �
 
 `immunity evolve --preview`로 미리 보고, `immunity evolve --research`로 탐색 전략 비교를, `immunity evolve --last`로 최근 업무별 실험을 확인합니다. 정상 업무의 대조 예시가 부족하면 오탐을 피하려고 더 많이 보류합니다. [실험 결과와 놓친 사례](docs/strategy-search.ko.md)에서 효과와 한계를 확인할 수 있습니다.
 
-[다섯 연구 프로젝트의 하네스 분석](docs/evolution-research.ko.md) · [실험 결과와 설정 예시](docs/defense-experiments.ko.md)
+**AI가 학습기와 연구 절차를 코드로 다시 씁니다.** 배포본에는 실제 모델 실험에서 채택한 두 프로그램이 들어 있습니다. `immunity evolve --lineage`로 코드를 확인할 수 있습니다. 새 세대를 자동으로 작성하려면 API 제공자를 `defender.roles.research`에 지정합니다. 모델 호출에 비용이 발생합니다. 생성한 코드는 제한된 계산 환경에서만 시험합니다.
+
+`immunity outcomes --days 30 --daily`로 정상 업무 성공률, 미탐률, 대응 시간과 검증된 복구 결과를 출처별로 조회합니다. 판정 자료가 없으면 수치를 비워 둡니다.
+
+[AI 자기 개선 구조와 실험](docs/hyperagents.ko.md) · [다섯 연구 프로젝트의 하네스 분석](docs/evolution-research.ko.md) · [운영 안내](docs/defense-experiments.ko.md)
 
 ### 보안 권고문, 업데이트, 패치
 
 프로젝트 경로나 소프트웨어 구성 명세서(SBOM)를 등록하면 의존성의 버전을 OSV와 대조합니다. 악성 패키지로 보고된 버전은 수정 버전이 없어도 긴급 알림을 보냅니다. 여러 생태계에 공통 대응 절차를 한 번 등록할 수 있으며 실행에는 사람의 승인이 필요합니다. [자동 대응 범위와 조건](docs/defense-experiments.ko.md#공급망-사고-대응)
 
-선택 기능인 `feeds.kev`를 켜면 이미 일치한 권고의 CVE 번호를 [CISA의 실제 악용 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)과 로컬에서 비교합니다. 추가 긴급 알림만 만들며 이 정보로 규칙을 생성하거나 업데이트를 실행하지 않습니다. [데이터 출처와 주의점](docs/defense-experiments.ko.md#cve와-실제-악용-정보)
+선택 기능인 `feeds.kev`를 켜면 이미 일치한 권고의 CVE 번호를 [CISA의 실제 악용 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)과 로컬에서 비교합니다. 긴급 알림과 연결된 업무의 점검 우선순위에 사용합니다. 이 정보만으로 규칙을 발급하거나 업데이트를 실행하지 않습니다. [데이터 출처와 주의점](docs/defense-experiments.ko.md#cve와-실제-악용-정보)
 
 <p align="center">
   <img src="docs/assets/demo-cve.svg" alt="immunity demo cve 출력" width="92%">

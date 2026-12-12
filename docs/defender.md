@@ -119,3 +119,30 @@ A defender that is fooled can therefore block something it should not have. Bloc
 ## Without a model
 
 Everything in the reflex layer works. Hostile events are still recorded and grouped, and model-free synthesis proposes substring rules from tokens that recur in hostile events and never in normal ones. Nobody judges incidents, writes advisory rules or reviews your code. `immunity status` shows this state as "AI defender: off".
+
+## Model-authored research
+
+The bundled learner and research policy are model-written programs. The learner converts anonymous categorical rows to proposed positive conditions. The research policy can compute an archive parent and the next instruction for the author. A proposed replacement policy must produce a better child in a paired comparison. The verifier, publication requirements, request path, credentials and operator approvals stay outside the mutable programs.
+
+To allow scheduled generation, merge these keys into an existing configuration and configure credentials through the chosen provider's environment. A connected OpenAI or Anthropic API role is required. No command-line agents are used in this loop. Scheduled generation is off unless the research role is explicitly assigned.
+
+```json
+{
+  "defender": {
+    "providers": ["openai"],
+    "models": {"openai": "gpt-5.4-mini"},
+    "settings": {"openai": {"max_completion_tokens": 4800}},
+    "roles": {"research": ["openai"]}
+  },
+  "learning": {"authored": true, "research_calls_per_day": 4}
+}
+```
+
+A scheduled run reserves up to two calls from the research budget and counts actual attempts against the worker's shared limit. The research budget uses UTC days. This is a call limit, not a spending limit. A generation sends synthetic diagnostics, prior generated code and scores, and coarse counts of selected outcomes capped at 100 each. This boundary is specific to research. The ordinary incident review and advisory workflows have their own data flows.
+
+- `immunity evolve --invent` requests a paid generation now. If no research role was specified, this explicit command can use a connected OpenAI or Anthropic API. It does not itself activate a firewall rule.
+- `immunity evolve --lineage` shows the source and recent decisions. Treat generated content as untrusted data. Never paste it into a shell.
+- `immunity evolve` uses the published learner locally. `--preview` avoids publication. `--research` shows the local search experiments.
+- `learning.authored=false` disables the generated learner and new authoring. `learning.strategy_search=false` also disables the extra local search. Previously activated rules remain subject to their lifecycle.
+
+The interpreter parses small Python functions and evaluates a data-only subset, with explicit instruction, nesting, sequence and integer limits. Arbitrary Python execution, tools, imports and host access are unavailable. A model can still produce ineffective rules. Use protected examples and inspect the [measured tradeoffs](hyperagents.ko.md).

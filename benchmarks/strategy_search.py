@@ -246,7 +246,7 @@ def end_to_end(domain: str, observed: bool, adaptive: bool) -> dict[str, Any]:
             engine.store.close()
 
 
-def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300_000):
+def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300_000, *, additions=None):
     """New policy formula per seed. Random examples may omit a necessary normal contrast."""
     table = range(1 << len(FIELDS))
     rows = {}
@@ -255,6 +255,8 @@ def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300
         rows[mask] = event("GET /billing/print?" + "&".join(args)).view
     methods = {"fixed": (research.BASE, "off"), "expanded": (plan, "off"), "single": (plan, "single"),
                "pairs": (plan, "pairs"), "adaptive": (plan, "adaptive")}
+    if additions:
+        methods = {name: (plan, "adaptive") for name in additions}
     results = {k: {"proposals": 0, "perfect": 0, "missed": 0, "hits": 0,
                    "false_positives": 0, "normal": 0, "harmful_rules": 0} for k in methods}
     for seed in range(seeds):
@@ -271,7 +273,8 @@ def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300
         case = evolution.Case("server", "/billing/print", subset(yes, 8), subset(no, normals), [], "sparse")
         for group, (strategy, guard) in methods.items():
             result = results[group]
-            data, _ = evolution.evaluate(case, [], policy=research.PLANS[strategy], context=guard)
+            options = additions[group] if additions else {}
+            data, _ = evolution.evaluate(case, [], policy=research.PLANS[strategy], context=guard, **options)
             rule = Rule.from_dict(dict(data, id="test")) if data else None
             result["proposals"] += bool(rule)
             hit = wrong = missed = 0

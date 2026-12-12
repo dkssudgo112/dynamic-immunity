@@ -15,11 +15,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from .. import notify
+from .. import notify, outcomes
+from ..feeds import exposure
 from ..engine import Engine
 from ..events import SECRET_PARAMS, upgrade_view
 from ..rules import LEARNED_ORIGINS, Rule, signature
-from . import induction, lifecycle, normal_check
+from . import frontier, induction, lifecycle, normal_check
 from .verify import capability, example_view
 
 View = dict[str, Any]
@@ -263,13 +264,60 @@ def _certified(case: Case, policy: induction.Policy) -> tuple[dict[str, Any], di
     return data, row
 
 
+def _refine(case: Case, program: str, base: frozenset[Atom] | None = None):
+    def facts(view):
+        return frozenset(_features(view, "server") | {("method", view["method"])})
+
+    proof = frontier.infer(program, [facts(v) for v in case.deny[:-1]], [facts(v) for v in case.allow[:-1]],
+                           case.owners[:-1] if case.owners is not None else None, base)
+    if proof is None:
+        return None
+    data = _rule(case, ())
+    width = 0
+    for group in proof.groups:
+        branches = []
+        for terms in group:
+            width += len(terms)
+            branches.append({"all": _rule(case, tuple(sorted(terms)))["match"]["all"][1:]})
+        if len(branches) == 1:
+            data["match"]["all"].extend(branches[0]["all"])
+        else:
+            data["match"]["all"].append({"any": branches})
+    data["title"] = "Verified contextual policy " + signature(data)[:10]
+    rule = Rule.from_dict(dict(data, id="trial"))
+    if any(rule.matches(v) for v in case.allow[:-1]) or not all(rule.matches(v) for v in case.deny[:-1]):
+        return None
+    row = {"family": "frontier", "program": program, "operator": proof.family,
+           "support": list(proof.support), "width": width, "signature": signature(data),
+           "hits": len(case.deny) - 1, "conflicts": 0}
+    return data, row
+
+
 def evaluate(case: Case, memory: list[str], *, budget: int = MAX_TRIALS,
              strategy: str = "contrast4", abstain: bool = True,
-             policy: induction.Policy = (), context: str = "adaptive") -> tuple[dict[str, Any] | None, dict[str, Any]]:
+             policy: induction.Policy = (), context: str = "adaptive",
+             program: str = "off", learner=None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Compare candidates with a fixed split. One final exam, no tuning on holdout failures."""
     trials = []
     ranked = []
     proof = _certified(case, policy) if policy and budget > 0 and case.surface == "server" else None
+    extended = (case.surface == "server" and policy == induction.OPERATORS and budget > 0
+                and program in frontier.PROGRAMS and program != "off")
+    if extended and not proof:
+        proof = _refine(case, program)
+    if learner and not proof and budget and case.surface == "server":
+        from . import hyper
+        from .program import Invalid
+        # Reserve the authored hypothesis for a training gap. Never let it
+        # override the incumbent's ambiguity or failed final exam.
+        common = set.intersection(*(_features(v, "server") | {("method", v["method"])} for v in case.deny[:-1]))
+        if any(common <= _features(v, "server") | {("method", v["method"])} for v in case.allow[:-1]):
+            try:
+                proof, _ = hyper.propose(case, learner[1])
+                if proof:
+                    proof[1]["author_code"] = learner[0]
+            except Invalid:
+                proof = None
     candidates = [] if proof else _candidates(case, memory, budget, strategy)
     if proof:
         data, row = proof
@@ -309,8 +357,14 @@ def evaluate(case: Case, memory: list[str], *, budget: int = MAX_TRIALS,
             record["result"] = "ambiguous"
             return None, record
         if case.surface == "server" and not induction.context_supported(denied, normal, frozenset(best), context):
-            record.update(result="ambiguous", cause="limited_context")
-            return None, record
+            refined = _refine(case, program, frozenset(best)) if extended else None
+            if not refined:
+                record.update(result="ambiguous", cause="limited_context")
+                return None, record
+            data, row = refined
+            row["parent_signature"] = trials[index]["signature"]
+            record["selected"] = trials[index] = row
+            rule = Rule.from_dict(dict(data, id="trial"))
     record["holdout"] = [rule.matches(case.deny[-1]), not rule.matches(case.allow[-1])]
     if not all(record["holdout"]):
         record["result"] = "failed_holdout"
@@ -406,22 +460,33 @@ def _profile_round(engine: Engine, state: dict[str, Any]) -> dict[str, Any]:
 
 
 def _search(engine: Engine, state: dict[str, Any], reactive: bool) -> tuple[dict[str, Any], dict[str, Any]]:
-    from . import research
+    from . import methods, research
 
     saved = state.get("research", {})
     generation = state.get("classroom", 0)
-    summary = {"generation": generation, "active": research.BASE, "result": "disabled"}
+    summary = {"generation": generation, "active": research.BASE, "program": "off", "result": "disabled"}
     if not engine.config["learning"].get("strategy_search", True):
         return summary, {}
     revoked = engine.store.get("evolution_revoked", [])
+    blocked = engine.store.get("method_revoked", [])
+    prior = state.get("methods", {})
     if reactive:
         if research.valid(saved) and research.allowed(saved["active"], revoked):
             summary.update(active=saved["active"], result="reused")
+            if research.PLANS[saved["active"]] == induction.OPERATORS:
+                summary["program"] = methods.published(prior, blocked)
         else:
             summary["result"] = "baseline"
         return summary, {}
     generation += 1
     saved, log = research.step(saved, generation, revoked)
+    _, context = exposure.context(engine)
+    state["methods"], comparison = methods.advance(prior, generation, blocked, outcomes.experience(engine),
+                                                    context["urgent"])
+    log.update(methods=comparison, exposure=context)
+    if research.PLANS[saved["active"]] == induction.OPERATORS:
+        summary["program"] = comparison["active"]
+    summary.update(method_result=comparison["result"], focus=comparison["focus"])
     state.update(research=saved, classroom=generation)
     audit = log["audit"]
     summary.update(generation=generation, active=log["active"], result=log["result"],
@@ -431,21 +496,57 @@ def _search(engine: Engine, state: dict[str, Any], reactive: bool) -> tuple[dict
     return summary, log
 
 
-def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: bool = False) -> dict[str, Any]:
-    from . import research
+def _replay(engine, cases, key, *, persist):
+    """Independent policy checks, never included in production effectiveness."""
+    from ..events import Event
+    totals = {"normal": 0, "normal_failed": 0, "restricted": 0, "restricted_failed": 0}
+    pending = []
+    for case in cases:
+        for kind, rows in (("normal", case.allow), ("restricted", case.deny)):
+            for view in rows:
+                event = Event(case.surface, "contract", ["replay:anonymous"], view, dry_run=True)
+                decision = engine.evaluate(event)
+                ok = decision.action == "allow" if kind == "normal" else decision.action in ("deny", "decoy", "ask")
+                totals[kind] += 1
+                totals[kind + "_failed"] += int(not ok)
+                if persist:
+                    pending.append((kind, digest([key, case.contract, _identity(view)]), ok, case.surface))
+    if pending:
+        with engine.store.atomic():
+            for kind, identity, ok, surface in pending:
+                outcomes.record(engine, "replay", kind, identity, "ok" if ok else "failed", family=surface)
+    return totals
+
+
+def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: bool = False,
+        advisory: bool = False) -> dict[str, Any]:
+    from . import hyper, research
 
     learning = engine.config["learning"]
     if not learning.get("enabled", True):
         return {"skipped": "learning disabled"}
     adaptive = learning.get("strategy_search", True)
-    if reactive and not adaptive:
+    if (reactive or advisory) and not adaptive:
         return {"skipped": "strategy search disabled"}
+    weights, risk = exposure.context(engine)
+    if advisory:
+        # A remote feed may trigger a read-only drill of already labelled
+        # workflows. It cannot publish a policy, add evidence or pick a rule.
+        bound = [c for c in contracts(engine) if c.surface == "server" and c.anchor in weights]
+        evidence = _replay(engine, bound, risk.get("snapshot", "absent"), persist=not preview)
+        report = {"ts": engine.clock(), "exposure": risk, "contracts": len(bound), "checks": evidence}
+        if not preview:
+            engine.store.put("exposure_review", report)
+        return report
     cases = [] if reactive else contracts(engine)
+    protected = cases[:]
     cases.extend(_observed(engine, uncovered=adaptive))
     if reactive and not cases:
         return {"skipped": "insufficient evidence"}
     state = engine.store.get("evolution", {})
     search, study = _search(engine, state, reactive)
+    learner = hyper.current(engine) if adaptive and learning.get("authored", True) else None
+    search["learner"] = learner[0] if learner else None
     policy = research.PLANS[search["active"]]
     generation = state.get("generation", 0) + 1
     recipes = [r for r in state.get("recipes", [])
@@ -454,10 +555,16 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
     failed = state.get("failed", {})
     summary = ({"profiles": len(state.get("profiles", [])), "conflicts": []}
                if reactive else _profile_round(engine, state))
+    if protected:
+        summary["replay"] = _replay(engine, protected, generation, persist=not preview)
+    summary["exposure"] = risk
     proposals, records = [], []
     # Rotate across routes if there are more cases than the per-round limit.
     offset = ((generation - 1) * MAX_CASES) % max(1, len(cases))
-    batch = (cases[offset:] + cases[:offset])[:MAX_CASES]
+    ordered = cases[offset:] + cases[:offset]
+    if weights and adaptive and generation % 3:
+        ordered.sort(key=lambda c: -weights.get(c.anchor, 0) if c.surface == "server" else 0)
+    batch = ordered[:MAX_CASES]
     extra = _contrasts(engine, batch) if adaptive else {}
     for case in batch:
         if len(proposals) >= MAX_PROPOSALS:
@@ -474,13 +581,14 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             # Leave the final example of each class untouched.
             case.allow[-1:-1] = additions
         fingerprint = digest([original, sorted(map(_identity, additions))]) if additions else original
-        attempt = digest([fingerprint, search["active"]])
+        attempt = digest([fingerprint, search["active"], search["program"], search["learner"]])
         exam_failed = failed.get(original) == "failed_holdout"
         if exam_failed or fingerprint in failed or attempt in failed:
             records.append({"dataset": fingerprint, "trials": [], "result": "unchanged_failure",
                             "previous": "failed_holdout" if exam_failed else failed.get(fingerprint, failed.get(attempt))})
             continue
-        data, record = evaluate(case, memory, policy=policy)
+        data, record = evaluate(case, memory, policy=policy, program=search["program"], learner=learner)
+        record["priority"] = weights.get(case.anchor, 0) if case.surface == "server" else 0
         record["dataset"] = fingerprint
         record["extra_normals"] = len(additions)
         if record.get("selected", {}).get("family") == "reuse":
@@ -489,7 +597,7 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
         if not data:
             # A different policy may retry a training miss. Never retry a
             # failed exam or resolve ambiguity just because a new policy won.
-            key = attempt if record["result"] == "no_winner" else fingerprint
+            key = attempt if record["result"] == "no_winner" or record.get("cause") == "limited_context" else fingerprint
             if record["result"] == "failed_holdout":
                 key = original
             failed[key] = record["result"]
@@ -515,6 +623,8 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             continue
         outcome = lifecycle.propose(engine, data, origin="learned", evidence=case.evidence,
                                     preventive=bool(case.contract), contract=case.contract,
+                                    method=record["selected"].get("operator", ""),
+                                    author_code=record["selected"].get("author_code", ""),
                                     operators=tuple(record["selected"].get("operators", [])),
                                     note=f"Defense experiment {generation}, case {record['case'][:12]}")
         record["result"] = outcome["state"]
@@ -540,7 +650,11 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             engine.store.put(f"evolution_run_{generation % 16}", {"summary": summary, "cases": records, "study": study})
             if study:
                 engine.store.put("research_last", study)
-        rollback = search["result"] == "rollback"
+                result = study["methods"]["result"]
+                outcomes.record(engine, "runtime", "research", str(search["generation"]),
+                                "failed" if result == "rollback" else "ok" if result == "promoted" else "unknown",
+                                family="frontier")
+        rollback = search["result"] == "rollback" or search.get("method_result") == "rollback"
         if proposals or summary["conflicts"] or ambiguous or rollback:
             notify.emit(engine.home, "evolution", summary)
             if outbox is not None:
@@ -557,10 +671,14 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
 class Practice:
     """Evaluate the last published strategy inside the arena's disposable engine."""
 
-    def __init__(self, saved: dict[str, Any], revoked: list[str]) -> None:
-        from . import research
+    def __init__(self, saved: dict[str, Any], revoked: list[str], *, procedures=None, blocked=None,
+                 agent=None, withdrawn=None) -> None:
+        from . import methods, research
 
         self.saved = saved if research.valid(saved) and research.allowed(saved["active"], revoked) else {}
+        self.procedures = procedures if methods.published(procedures, blocked or []) != "off" else {}
+        self.agent = agent
+        self.withdrawn = withdrawn or []
         self.active = self.saved.get("active", research.BASE)
         self.eligible = self.proposed = 0
 
@@ -569,7 +687,11 @@ class Practice:
 
         prior = synthesize.synthesize(private)
         if private.store.get("evolution") is None:
-            private.store.put("evolution", {"research": self.saved, "classroom": self.saved.get("generation", 0)})
+            private.store.put("evolution", {"research": self.saved, "methods": self.procedures,
+                                            "classroom": self.saved.get("generation", 0)})
+            if self.agent is not None:
+                private.store.put("hyper", self.agent)
+            private.store.put("hyper_revoked", self.withdrawn)
         report = run(private, reactive=True)
         self.eligible += report.get("cases", 0)
         extra = report.get("proposed", [])

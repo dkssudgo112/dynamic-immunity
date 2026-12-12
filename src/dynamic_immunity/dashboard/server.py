@@ -33,9 +33,16 @@ class Api:
     def __init__(self, engine: Engine, outbox: Any = None) -> None:
         self.engine = engine
         self.outbox = outbox
+        self._metrics = {}
+        self._refresh_at = 0.0
 
     def overview(self) -> dict[str, Any]:
         from ..defender.loop import Defender
+        from .. import outcomes
+        from ..feeds import exposure
+        if time.monotonic() >= self._refresh_at:
+            self._metrics = outcomes.report(self.engine)
+            self._refresh_at = time.monotonic() + 60
         defender = Defender(self.engine, outbox=None).status()
         connected = [m for m in defender["models"] if m["state"] == "connected"]
         return {"version": __version__, "now": time.time(), "engine": self.engine.status(),
@@ -44,6 +51,8 @@ class Api:
                 "isi": isi.compute(self.engine, models_connected=len(connected)),
                 "alerts": notify.recent(self.engine.home, 12)[::-1],
                 "evolution": defender["evolution"], "last_update": defender["last_update"],
+                "measurements": self._metrics, "exposure": exposure.context(self.engine)[1],
+                "authorship": defender["authorship"],
                 "practice": {k: v for k, v in (defender["practice"] or {}).items() if k != "open_examples"},
                 "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
 

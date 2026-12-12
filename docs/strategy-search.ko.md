@@ -1,5 +1,7 @@
 # 공격이 없는 시간에 규칙을 찾는 방법을 개선하기
 
+이 문서는 네 가지 연산을 조합한 첫 번째 탐색기의 실험 기록이다. 후속 버전에서 도입한 [AI의 학습 코드 작성과 연구 절차 개선](hyperagents.ko.md)은 별도로 평가했다.
+
 신규 설치에서 가장 먼저 바뀌는 것은 **다음 사건 때 어떤 후보를 만들 수 있는가**다. 공격이 없고 운영자 예시도 없으면 실제 차단 규칙은 0개로 유지한다. 이때도 별도 연습 문제를 풀어 보고 이전보다 나은 탐색 방법을 저장한다. 이후 실제 근거가 생기면 저장한 방법으로 해당 서비스의 조건을 새로 찾는다.
 
 [다섯 연구 시스템의 소스 분석](evolution-research.ko.md) · [운영자 예시와 관찰 기준](defense-experiments.ko.md) · [실험 코드](../benchmarks/strategy_search.py) · [결과 JSON](../benchmarks/results/strategy-search.json) · [모의 앱 결과](../benchmarks/results/strategy-arena.json)

@@ -2,6 +2,8 @@
 
 [다섯 연구 시스템의 설계 비교](evolution-research.ko.md) · [방어 실험 원자료](../benchmarks/results/defense-evolution.json) · [nginx 실험 원자료](../benchmarks/results/nginx-update.json)
 
+모델이 직접 작성한 알고리즘, 자산별 우선순위와 장기 지표는 [AI 자기 개선과 운영 검증](hyperagents.ko.md)에서 설명한다.
+
 ## 무엇이 자동으로 바뀌는가
 
 아래는 업무별 규칙 검증 절차다. 이 절차 앞에서 실행되는 [탐색 전략 비교와 별도 검증](strategy-search.ko.md)은 신규 설치에서도 작동한다. 서버 사건이 확인되면 저장된 탐색 전략으로 추가 평가할 수 있다.

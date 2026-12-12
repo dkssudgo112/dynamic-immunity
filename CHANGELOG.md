@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let an explicitly assigned research model author new learners and research procedures. Compare their children on identical tasks in a bounded value interpreter. Inspect the published pair and its history with `immunity evolve --lineage`.
+- Add exact installed-package and vendor evidence to local review priorities. Measure labelled outcomes, action timing and verified recovery separately from replay and loopback results. See the [research and field report](docs/hyperagents.ko.md).
 - Compare bounded defensive search strategies even without traffic. Inspect the paired audit with `immunity evolve --research`. Reuse verified combinations on supported incidents and exclude operators implicated in confirmed false positives.
 - Check competing subgroup explanations and context coverage before proposing a rule. Report misses during practice separately from the post-learning replay and exam. See the [experiments and limits](docs/strategy-search.ko.md).
 - Show validated CVE references and optionally correlate inventory matches with CISA KEV for notification priority only.

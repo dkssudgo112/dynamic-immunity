@@ -242,7 +242,7 @@ The following example uses placeholder paths. Supply an operator-owned response 
 
 ### Known exploitation notices
 
-To enable notification-only correlation, add `"kev": true` to the existing `feeds` object and restart the defender. It defaults to false. The worker downloads the [CISA KEV JSON catalog](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) over HTTPS. No package inventory or CVE query is submitted to CISA. The separate [OSV query](https://google.github.io/osv.dev/post-v1-querybatch/) still submits package coordinates.
+To enable notices and local review prioritization, add `"kev": true` to the existing `feeds` object and restart the defender. It defaults to false. The worker downloads the [CISA KEV JSON catalog](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) over HTTPS. No package inventory or CVE query is submitted to CISA. The separate [OSV query](https://google.github.io/osv.dev/post-v1-querybatch/) submits package coordinates when enabled.
 
 The catalog is restricted to a fixed URL, with no redirects, a size limit and structural validation. Only CVE identifiers and cache metadata are retained. The worker rechecks current inventory matches each scan, including previously notified advisories. A newly matched identifier queues a critical notice. The catalog never supplies a tool call, model prompt, rule or execution approval. Existing OSV policy and approval flows remain separate.
 
@@ -264,3 +264,11 @@ A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a bran
 ## Running it as a service
 
 Use whatever supervises your other services (systemd, launchd, a Windows service wrapper, a container). The process needs write access to its data directory and nothing else. It does not need root, except to bind a port below 1024.
+
+### Inventory priority and service outcomes
+
+`feeds.installed_python` accepts explicit absolute paths to Python installation directories. The scanner reads distribution metadata without importing packages. As with a manifest, OSV queries send names, versions and ecosystems. Set `feeds.osv_enabled=false` to disable these queries. This does not disable separately configured network feeds. `feeds.vendor_files` accepts local vendor records with explicit affected versions in OSV format, or published CVE records with exact affected versions and a recognized package registry. Unsupported ranges are not resolved locally. These local records do not authorize execution.
+
+Use `learning.asset_routes` to bind an exact ecosystem and package to server route templates. Changed advisory evidence can initiate a read-only replay of existing operator examples. The scheduling effect expires after 24 hours. A failed verification affects the next research review. The optional registered command `verify_recovery` is included in approval and runs after a successful rollback. A rollback exit code by itself leaves recovery unknown.
+
+`immunity outcomes --days 30 --daily` reports trailing windows of up to 366 days with UTC buckets. `--assets` includes the last local inventory matches. Treat that output as private. Direct service quality requires labelled traffic. Import an operator-reviewed JSON array using `--labels PATH`. Each record contains a stable unique `id`, Unix timestamp `ts`, `kind` (normal, restricted, action or recovery), `verdict` (ok, failed or unknown) and optional nonnegative `seconds`. A restricted failure means the action should have been stopped and was missed. The store hashes record identifiers. An ID is idempotent per source and kind. The aggregate excludes unknown verdicts from rate denominators and separates test traffic from operator and runtime records.

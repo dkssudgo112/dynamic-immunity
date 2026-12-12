@@ -97,6 +97,13 @@ def cmd_status(args: argparse.Namespace) -> int:
         if search := study.get("search"):
             print(f"Offline strategy {search['active']} · {search['result']} · "
                   f"{search['generation']} classroom rounds")
+            if search.get("program"):
+                print(f"Context search {search['program']} · focus {search.get('focus', 'reuse')}")
+            if search.get("learner"):
+                print(f"Active authored learner {search['learner']}")
+    if authored := defender.get("authorship"):
+        print(f"AI generation {authored['generation']} · learner changed {authored['learner_promoted']} · "
+              f"research procedure changed {authored['researcher_promoted']}")
     if practice := defender.get("practice"):
         misses, total = practice["got_through_last_day"]
         remaining, archived = practice["open_at_end"]
@@ -428,10 +435,47 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_outcomes(args: argparse.Namespace) -> int:
+    from . import outcomes
+    from .feeds import exposure
+    engine = _engine(args)
+    try:
+        if not 1 <= args.days <= 366:
+            raise ValueError("use a window from 1 to 366 days")
+        added = 0
+        if args.labels:
+            path = Path(args.labels)
+            if not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
+                raise ValueError("expected a local JSON array of at most 4 MiB")
+            added = outcomes.ingest(engine, json.loads(path.read_bytes()))
+        report = outcomes.report(engine, args.days, args.source, daily=args.daily)
+        report.update(added=added, exposure=exposure.context(engine)[1],
+                      last_exposure_review=engine.store.get("exposure_review"))
+        if args.assets:
+            report["last_snapshot"] = engine.store.get("asset_exposure")
+            report["asset_responses"] = engine.store.get("asset_responses", {})
+        _print(report)
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError):
+        _print({"error": "check the window (1 to 366 days) and the operator labels JSON schema"})
+        return 2
+    return 0
+
+
 def cmd_evolve(args: argparse.Namespace) -> int:
     from .immune import evolution
 
     engine = _engine(args)
+    if args.invent:
+        result = _defender(engine).invent(manual=True)
+        _print(result)
+        return 1 if "skipped" in result or not any(
+            r.get("result") == "valid" for r in result.get("children", [])) else 0
+    if args.lineage:
+        from .immune import hyper
+        saved = hyper.installed(engine)
+        _print({"history": saved.get("history", []), "champion": saved.get("champion"),
+                "researcher": saved.get("researcher")})
+        return 0
     if args.research:
         _print(engine.store.get("research_last", {}))
         return 0
@@ -762,11 +806,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
+    p = add("outcomes", cmd_outcomes, "report separately measured service, incident and recovery outcomes")
+    p.add_argument("--days", type=int, default=30)
+    p.add_argument("--source", choices=("operator", "runtime", "replay", "loopback"))
+    p.add_argument("--daily", action="store_true", help="include daily UTC buckets")
+    p.add_argument("--labels", help="ingest an operator-verified local JSON array")
+    p.add_argument("--assets", action="store_true", help="include local package coordinates from the last scan")
     p = add("evolve", cmd_evolve, "compare defensive candidates on local evidence and operator contracts")
     view = p.add_mutually_exclusive_group()
     view.add_argument("--preview", action="store_true", help="evaluate candidates without submitting or remembering them")
     view.add_argument("--last", action="store_true", help="show the latest experiment and individual trials")
     view.add_argument("--research", action="store_true", help="show the last offline search comparison and audit")
+    view.add_argument("--invent", action="store_true", help="write and audit new learner and research code using an API")
+    view.add_argument("--lineage", action="store_true", help="inspect the model-authored source and publication history")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
     p = add("check-normal", cmd_check_normal, "check learned rules for matches on operator-approved HTTP samples")

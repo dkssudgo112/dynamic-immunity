@@ -276,6 +276,10 @@ More: [docs/defender.md](docs/defender.md).
 
 Even an empty installation can compare search strategies on fictional workflows. A separate paired audit must show a gain while preserving every previous hit and normal example. The worker reuses the winning search strategy on supported incidents. Practice data never creates a live rule. Inspect the audit with `immunity evolve --research`. Set `learning.strategy_search` to `false` to keep the original search. Sparse examples can lead to substantial undercoverage. See the [measurements and limits](docs/strategy-search.ko.md) in Korean.
 
+The model can also write the next learner and the procedure that directs its own research. The release includes a tested starting pair. Inspect them with `immunity evolve --lineage`. Automatic model calls require an API provider assigned to `defender.roles.research` and may incur charges. Generated programs run only in the bounded offline interpreter. See [setup and operating limits](docs/defender.md#model-authored-research) and the [paired study](docs/hyperagents.ko.md) in Korean.
+
+Use `immunity outcomes --days 30 --daily` to separate operator measurements, runtime actions, in-memory replays and loopback service checks. Missing labels remain unknown.
+
 ### Advisories, updates and patches
 
 Register inventory directories or JSON SBOMs once. The defender checks dependency versions against OSV. Known malicious-package matches trigger critical notices even without a fixed version. One explicitly registered incident handler can cover many ecosystems. It requires approval and verification. An inventory match does not establish execution or containment. See [supply-chain response](docs/deployment.md#supply-chain-response).

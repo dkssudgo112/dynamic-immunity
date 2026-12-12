@@ -40,7 +40,8 @@ Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
 
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
-            contract: str = "", operators: tuple[str, ...] = ()) -> dict[str, Any]:
+            contract: str = "", operators: tuple[str, ...] = (), method: str = "",
+            author_code: str = "") -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
@@ -52,6 +53,12 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     data.pop("_author", None)
     data.pop("_contract", None)
     data.pop("_operators", None)
+    data.pop("_method", None)
+    data.pop("_author_code", None)
+    if author_code:
+        data["_author_code"] = author_code
+    if method in ("pair", "cover"):
+        data["_method"] = method
     if operators:
         data["_operators"] = list(operators)
     if author:
@@ -246,6 +253,11 @@ def _set(engine: Engine, record: dict[str, Any], state: str, note: str) -> None:
     record["rule"]["state"] = state
     record["note"] = note
     engine.store.save_antibody(record)
+    if state in ("active", "rejected"):
+        from .. import outcomes
+        outcomes.record(engine, "runtime", "rule", record["id"] + ":" + state,
+                        "ok" if state == "active" else "failed", family=_family(record),
+                        seconds=max(0, engine.clock() - record["created"]))
     notify.emit(engine.home, "antibody", {"id": record["id"], "state": state,
                                           "title": record["rule"].get("title", ""), "why": note})
 
@@ -286,8 +298,28 @@ def retire(engine: Engine, antibody_id: str, reason: str = "retired by operator"
     return True
 
 
+def _family(record: dict[str, Any]) -> str:
+    rule = record["rule"]
+    if rule.get("_author_code"):
+        return "authored"
+    return "frontier" if rule.get("_method") else "witness" if rule.get("_operators") else "ordinary"
+
+
 def _withdraw_search(engine: Engine, record: dict[str, Any]) -> None:
     """Only an operator can withhold search capabilities from later experiments."""
+    from .. import outcomes
+    outcomes.record(engine, "runtime", "false_positive", record["id"], "failed", family=_family(record))
+    code = record["rule"].get("_author_code")
+    if code:
+        with engine.store.atomic():
+            revoked = engine.store.get("hyper_revoked", [])
+            if code not in revoked:
+                engine.store.put("hyper_revoked", [code] + revoked[:127])
+    method = record["rule"].get("_method")
+    if method in ("pair", "cover"):
+        with engine.store.atomic():
+            blocked = set(engine.store.get("method_revoked", []))
+            engine.store.put("method_revoked", sorted(blocked | {method}))
     if record["rule"].get("_operators"):
         # Revoke the minimum search combination behind this rule. This
         # prevents a descendant policy from reusing it on another route.

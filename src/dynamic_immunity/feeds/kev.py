@@ -1,4 +1,4 @@
-"""Optional notification-only CVE correlation. No policy, command, model or inventory leaves here."""
+"""Optional CVE correlation for alerts and local review priorities. No inventory leaves here."""
 from __future__ import annotations
 
 import hashlib

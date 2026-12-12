@@ -1,0 +1,218 @@
+"""Isolated, loopback-only service exercising the real proxy and a small SQLite reporting app.
+
+Run with PYTHONPATH=src python scripts/field_service.py NEW_DIRECTORY.
+The directory must be empty or previously initialized by this script.
+No production credentials, configurable traffic destinations, models, feeds or update commands.
+"""
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import signal
+import sqlite3
+import threading
+import time
+import uuid
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from dynamic_immunity import config, outcomes
+from dynamic_immunity.adapters.http_proxy import make_server
+from dynamic_immunity.engine import Engine
+from dynamic_immunity.immune import evolution, lifecycle
+
+LOCAL = "127.0.0.1"
+NORMAL = ("/orders?region=local&format=full", "/orders?region=all&format=summary", "/orders?mode=monthly")
+RESTRICTED = ("/orders?region=all&format=full", "/orders?mode=annual")
+TEAMS = ("north", "west", "south", "east", "central")
+
+
+def ledger_contract():
+    # Five independent business obligations. Both individual attributes
+    # occur in allowed workflows too, so a single attribute is insufficient.
+    return {"deny": [f"GET /ledger?team={t}&view={t}&batch={i}" for t in TEAMS for i in range(3)],
+            "allow": [f"GET /ledger?{field}={t}" for t in TEAMS for field in ("team", "view")]
+                     + ["GET /ledger?team=north&view=central"]}
+
+
+def serve(root: Path, interval: int = 60, cycles: int = 0):
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    marker = root / "loopback-v1"
+    if not marker.exists():
+        if any(root.iterdir()):
+            raise ValueError("use an empty directory")
+        marker.write_text("Isolated workflow measurements\n", encoding="utf-8")
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    paused = threading.Event()
+    db = root / "orders.sqlite3"
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, region TEXT, units INTEGER)")
+        conn.executemany("INSERT OR IGNORE INTO orders VALUES (?,?,?)", [(1, "local", 3), (2, "other", 5)])
+        conn.commit()
+
+    class Reports(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass
+
+        def do_GET(self):
+            url = urlsplit(self.path)
+            if url.path not in ("/orders", "/ledger") or paused.is_set():
+                self.send_error(503 if paused.is_set() else 404)
+                return
+            region = parse_qs(url.query).get("region", ["local"])[0]
+            with closing(sqlite3.connect(db)) as conn:
+                units = conn.execute("SELECT sum(units) FROM orders WHERE region=? OR ?='all'",
+                                     (region, region)).fetchone()[0]
+            payload = json.dumps({"units": units}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    home = root / "guard"
+    training = {"allow": ["GET " + line for line in NORMAL] + ["GET /orders?mode=weekly"],
+                "deny": ["GET " + line + f"&batch={n}" for line in RESTRICTED for n in range(3)]}
+    settings = config.init_home(home, {"mode": "enforce", "defender": {"providers": []},
+                                       "server": {"trust_forwarded_for": True},
+                                       "learning": {"observe_seconds": 75,
+                                                    "contracts": [training, ledger_contract()]}})
+
+    class ServiceEngine(Engine):
+        # An independent application label travels out of band in this
+        # fixture. A 200 for a known restriction is not training evidence
+        # for normal use. No request header can provide the verdict.
+        local = threading.local()
+
+        def evaluate(self, event):
+            decision = super().evaluate(event)
+            args = set(event.view.get("args", []))
+            restricted = event.view.get("route") == "/orders" and (
+                {"region=all", "format=full"} <= args or "mode=annual" in args)
+            if event.view.get("route") == "/ledger":
+                restricted = any({f"team={t}", f"view={t}"} <= args for t in TEAMS)
+            self.local.expected_restriction = event.id if restricted else None
+            return decision
+
+        def feedback(self, event_id, *, status=None, ok=None):
+            if getattr(self.local, "expected_restriction", None) == event_id:
+                ok = False
+            super().feedback(event_id, status=status, ok=ok)
+
+    engine = ServiceEngine(home, config=settings)
+    app = ThreadingHTTPServer((LOCAL, 0), Reports)
+    proxy = make_server(engine, (LOCAL, 0), f"http://{LOCAL}:{app.server_port}", upstream_timeout=3)
+    for server in (app, proxy):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def request(path, ip):
+        start = time.monotonic()
+        try:
+            with closing(http.client.HTTPConnection(LOCAL, proxy.server_port, timeout=4)) as client:
+                client.request("GET", path, headers={"X-Forwarded-For": ip, "User-Agent": "Mozilla/5.0 Firefox/140.0",
+                                                    "Accept": "application/json", "Accept-Language": "en-US"})
+                response = client.getresponse()
+                body = response.read(4096)
+                status = response.status
+                if status == 200 and json.loads(body) != {"units": 8 if "region=all" in path else 3}:
+                    status = 502
+        except (ValueError, OSError, http.client.HTTPException):
+            status = 0
+        return status, time.monotonic() - start
+
+    def publish(running):
+        data = {"running": running, "pid": os.getpid(), "observed": time.time(), "interval": interval,
+                "app_port": app.server_port, "proxy_port": proxy.server_port,
+                "strategy": engine.store.get("evolution_last", {}).get("search"),
+                "samples": outcomes.report(engine, 30, "loopback"),
+                "active_learners": [r["rule"].get("_author_code", "local")
+                                    for r in engine.store.antibodies(states=("active",))],
+                "per_workflow": engine.store.get("loopback_workflows", {})}
+        pending = root / "health.tmp"
+        pending.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        pending.replace(root / "health.json")
+
+    rounds = 0
+    try:
+        while not stop.is_set():
+            start = time.time()
+            cycle = uuid.uuid4().hex
+            if rounds == 0 or start >= engine.store.get("loopback_study", 0):
+                evolution.run(engine)
+                # Accelerate only this isolated fixture's initial qualification.
+                generation = engine.store.get("evolution", {}).get("classroom", 0)
+                engine.store.put("loopback_study", start + (interval if generation < 6 else 21600))
+            lifecycle.cycle(engine)
+            team = TEAMS[rounds % len(TEAMS)]
+            allowed = NORMAL + (f"/ledger?team={team}&view=brief",)
+            denied = RESTRICTED + (f"/ledger?team={team}&view={team}",)
+            metrics = engine.store.get("loopback_workflows", {})
+            for i, line in enumerate(allowed + denied):
+                normal = i < len(allowed)
+                ip = f"192.0.2.{i + 1}" if normal else f"198.51.100.{10 + i + 3 * (int(start // interval) % 75)}"
+                code, duration = request(line + f"&batch={1000 + rounds}", ip)
+                verdict = ("ok" if code == 200 else "failed") if normal else (
+                    "ok" if code == 403 else "failed" if code == 200 else "unknown")
+                outcomes.record(engine, "loopback", "normal" if normal else "restricted", cycle + str(i),
+                                verdict, seconds=duration)
+                name = line.split("?", 1)[0][1:]
+                row = metrics.setdefault(name, {"first": start, "allowed": 0, "blocked": 0, "misses": 0,
+                                                "errors": 0, "regressions": 0})
+                if normal:
+                    row["allowed" if verdict == "ok" else "errors"] += 1
+                elif verdict == "ok":
+                    row["blocked"] += 1
+                    if "protected" not in row:
+                        row["protected"] = time.time()
+                        if row["misses"]:
+                            outcomes.record(engine, "loopback", "action", name + str(row["first"]), "ok",
+                                            seconds=row["protected"] - row["first"])
+                elif verdict == "failed":
+                    row["misses"] += 1
+                    row["regressions"] += int("protected" in row)
+                else:
+                    row["errors"] += 1
+            engine.store.put("loopback_workflows", metrics)
+            # Separate a controlled outage from the normal probes. Only a
+            # verified return of the original response counts as recovery.
+            if start >= engine.store.get("loopback_recovery", 0):
+                paused.set()
+                code, _ = request(NORMAL[0], "192.0.2.20")
+                detected = time.monotonic()
+                paused.clear()
+                restored, _ = request(NORMAL[0], "192.0.2.20")
+                verdict = "unknown" if code != 503 else "ok" if restored == 200 else "failed"
+                outcomes.record(engine, "loopback", "recovery", cycle, verdict,
+                                seconds=time.monotonic() - detected if verdict != "unknown" else None)
+                engine.store.put("loopback_recovery", start + 86400)
+                outcomes.prune(engine)
+                engine.store.trim_events(10000)
+            rounds += 1
+            publish(True)
+            if cycles and rounds >= cycles:
+                break
+            stop.wait(interval)
+    finally:
+        for server in (proxy, app):
+            server.shutdown()
+            server.server_close()
+        publish(False)
+        engine.store.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--interval", type=int, default=60)
+    parser.add_argument("--cycles", type=int, default=0)
+    options = parser.parse_args()
+    if not 10 <= options.interval <= 86400 or options.cycles < 0:
+        parser.error("interval must be 10 to 86400 seconds and cycles non-negative")
+    os.umask(0o077)
+    serve(options.root, options.interval, options.cycles)

@@ -7,10 +7,10 @@ import subprocess
 from collections import defaultdict
 from typing import Any, Callable
 
-from .. import notify
+from .. import notify, outcomes
 from ..engine import Engine
 from ..ops import update
-from . import kev, nginx, osv
+from . import exposure, kev, nginx, osv
 
 
 def _id(value: Any) -> str:
@@ -84,6 +84,8 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
             evidence = {"source": uri, "event": category, "package": package, "ecosystem": eco, "version": version,
                         "signals": signals, "fixed": fixed,
                         "ids": ids, "fixes": [a["fixes"] for a in group if a.get("fixes")]}
+            if source == "osv" and any(a.get("installed_python") for a in group):
+                evidence["installed_python"] = True
             result = update.request(engine, outbox, plan, reason, advisory=evidence)
             if result["ok"]:
                 report["approval"] = result["approval"]
@@ -104,6 +106,8 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
                           severity=report["severity"], untrusted=reason,
                           fields={"source": report["url"], "advisories": len(ids), "approval": report.get("approval", "")})
     notify.emit(engine.home, "security.advisory", report)
+    family = "vendor" if source == "nginx" else category
+    outcomes.record(engine, "runtime", "notice", _id([key, ids]), "ok", family=family)
     return report
 
 
@@ -133,15 +137,18 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                         flush()
 
     def early_incident(rows: list[dict[str, Any]]) -> None:
+        applicable.extend(rows)
         notice = _route(engine, outbox, "osv", rows, None)
         if notice:
             notices.append(notice)
             if flush:
                 flush()
 
+    inventory = []
     try:
         inventory = osv.configured(engine, errors=errors) if packages is None else packages
-        for row in osv.query(inventory, fetch=fetch, errors=errors, on_incident=early_incident):
+        remote = inventory if engine.config["feeds"].get("osv_enabled", True) else []
+        for row in osv.query(remote, fetch=fetch, errors=errors, on_incident=early_incident):
             groups["osv", row["ecosystem"], row["package"], row["version"]].append(row)
     except (TypeError, AttributeError, KeyError, ValueError, OSError) as exc:
         errors.append(f"OSV check failed ({type(exc).__name__})")
@@ -150,10 +157,27 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
         item = _route(engine, outbox, key[0], group, enqueue)
         if item:
             notices.append(item)
+    for row in exposure.vendor_matches(engine, inventory, errors):
+        applicable.append(row)
+        identity = _id(row)
+        if not engine.store._run("INSERT OR IGNORE INTO kv (key, value) VALUES (?, 'true')",
+                                 ("vendor-notice:" + identity,)).rowcount:
+            continue
+        notice = {"source": "vendor", "event": "vulnerability", "package": row["package"],
+                  "ecosystem": row["ecosystem"], "version": row["version"], "ids": [row["id"]],
+                  "cves": kev.cve_ids([row]), "severity": "warning", "fixed": []}
+        notices.append(notice)
+        notify.emit(engine.home, "security.advisory", notice)
+        outcomes.record(engine, "runtime", "notice", identity, "ok", family="vendor")
+        if outbox is not None:
+            outbox.notify("security.advisory", "Local vendor record matches an inventory item",
+                          "Verify the affected installation and review the vendor guidance.",
+                          untrusted=f"{row['package']} {row['version']} {row['id']}", severity="warning")
     # Recheck existing advisories, including those that became urgent since their original alert.
     priority = {}
     if engine.config.get("feeds", {}).get("kev") is True:
         priority = kev.correlate(engine, outbox, applicable, errors)
+    assets = exposure.snapshot(engine, applicable, inventory, priority, errors)
     errors = sorted(set(errors))
     if errors:
         notify.emit(engine.home, "feed.failure", {"errors": errors})
@@ -161,7 +185,7 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
             outbox.notify("feed.failure", "Security advisory check incomplete", ", ".join(errors),
                           severity="warning", dedupe="feed.failure")
     summary = {"ts": engine.clock(), "new_advisories": sum(len(n["ids"]) for n in notices),
-               "notices": notices, "errors": errors, "kev": priority}
+               "notices": notices, "errors": errors, "kev": priority, "exposure": assets}
     engine.store.put("feed_last", summary)
     if notices:
         engine.store.put("security_last", notices[:12])

@@ -1,0 +1,83 @@
+{
+  "runs": [
+    {
+      "model": "gpt-4.1",
+      "study": "agent",
+      "rounds": 12,
+      "proposals": {
+        "invalid_program": 18,
+        "valid": 3
+      },
+      "learners": [
+        3
+      ],
+      "researchers": 0
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "study": "agent",
+      "rounds": 8,
+      "proposals": {
+        "unavailable": 2,
+        "invalid_program": 4,
+        "valid": 10
+      },
+      "learners": [
+        14,
+        16
+      ],
+      "researchers": 0
+    },
+    {
+      "model": "gpt-5.4",
+      "study": "agent",
+      "rounds": 6,
+      "proposals": {
+        "valid": 11,
+        "invalid_program": 1
+      },
+      "learners": [
+        25
+      ],
+      "researchers": 0
+    },
+    {
+      "model": "gpt-5.5",
+      "study": "transfer",
+      "rounds": 3,
+      "proposals": {
+        "unavailable": 6
+      },
+      "learners": [],
+      "researchers": 0
+    },
+    {
+      "model": "gpt-5.4",
+      "study": "paired",
+      "rounds": 3,
+      "proposals": {
+        "valid": 3,
+        "invalid_program": 3
+      },
+      "learners": [
+        201,
+        203
+      ],
+      "researchers": 0
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "study": "worker",
+      "rounds": 3,
+      "proposals": {
+        "valid": 5,
+        "invalid_program": 1
+      },
+      "learners": [
+        3
+      ],
+      "researchers": 1
+    }
+  ],
+  "attempts": 67
+}

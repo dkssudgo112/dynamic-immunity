@@ -27,7 +27,7 @@ from typing import Any
 
 from .. import notify
 from ..engine import Engine
-from ..feeds import nginx, osv
+from ..feeds import exposure, nginx, osv
 
 
 def registered(engine: Engine) -> dict[str, Any]:
@@ -42,7 +42,9 @@ def _digest(entry: dict[str, Any]) -> str:
 def _valid(entry: Any) -> bool:
     if not isinstance(entry, dict) or not entry.get("command"):
         return False
-    for field in ("command", "verify", "rollback"):
+    if "verify_recovery" in entry and "rollback" not in entry:
+        return False
+    for field in ("command", "verify", "rollback", "verify_recovery"):
         if field not in entry:
             continue
         args = entry[field]
@@ -70,7 +72,7 @@ def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
     command = json.dumps(entry["command"], ensure_ascii=False)
     body = (f"{entry.get('description', name)}\nCommand, exactly as registered by the operator:\n  {command}\n"
             f"It runs on the machine where Dynamic Immunity runs, after approval.")
-    for key in ("verify", "rollback", "cwd", "timeout"):
+    for key in ("verify", "rollback", "verify_recovery", "cwd", "timeout"):
         if key in entry:
             body += f"\n{key} = {json.dumps(entry[key], ensure_ascii=False)}"
     try:
@@ -125,6 +127,13 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
         return {"done": False, "error": "the registered command changed after it was approved; ask again"}
     evidence = payload.get("advisory") or {}
     if evidence.get("source") == "https://osv.dev/":
+        if evidence.get("installed_python"):
+            errors = []
+            current = osv.configured(engine, errors=errors)
+            if errors or not any(p.get("source") == "installed" and p["ecosystem"] == evidence["ecosystem"]
+                                 and p["name"] == evidence["package"] and p["version"] == evidence["version"]
+                                 for p in current):
+                return {"done": False, "error": "installed distribution changed or could not be confirmed"}
         signals = engine.store.get(osv.incident_key(evidence["ecosystem"], evidence["package"], evidence["version"]), [])
         if signals != evidence.get("signals", []):
             return {"done": False, "error": "supply-chain status changed; review the current incident"}
@@ -160,8 +169,13 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
             except (ValueError, OSError, subprocess.SubprocessError):
                 result.update(verified=False, done=False)
     if not result["done"] and entry.get("rollback"):
+        recovery_started = time.monotonic()
         rollback_code, rollback_tail = invoke("rollback")
         result.update(rolled_back=rollback_code == 0, rollback_tail=rollback_tail[-800:])
+        if rollback_code == 0 and entry.get("verify_recovery"):
+            health, _ = invoke("verify_recovery")
+            result["recovered"] = health == 0
+        result["recovery_seconds"] = time.monotonic() - recovery_started
     notify.emit(engine.home, "update", {"name": name, "ok": result["done"], "exit_code": code})
     return result
 
@@ -177,7 +191,9 @@ def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[
     if not engine.store._run("INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)",
                              (key, json.dumps({"state": "started"}))).rowcount:
         return {"done": False, "duplicate": True, "previous": engine.store.get(key)}
+    from .. import outcomes
     payload = stored["payload"]
+    started = engine.clock()
     try:
         result = run_registered(engine, payload)
     except Exception as exc:
@@ -188,6 +204,29 @@ def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[
     with engine.store.atomic():
         engine.store.put(key, public)
         engine.store.put("update_last", public)
+        evidence = payload.get("advisory", {})
+        family = "vendor" if evidence.get("source") == nginx.URL else evidence.get("event", "manual")
+        if family not in outcomes.FAMILIES:
+            family = "unknown"
+        created = stored.get("created", started)
+        resolved = stored.get("resolved_at") or started
+        outcomes.record(engine, "runtime", "approval", identifier, "ok", family=family,
+                        seconds=max(0, resolved - created))
+        if "exit_code" in result:
+            outcomes.record(engine, "runtime", "action", identifier, "ok" if result["done"] else "failed",
+                            family=family, seconds=max(0, started - created))
+        verdict = "failed" if not result["done"] else "ok" if result.get("verified") else "unknown"
+        outcomes.record(engine, "runtime", "update", identifier, verdict, family=family,
+                        seconds=max(0, engine.clock() - started))
+        recovery = None
+        if "rolled_back" in result:
+            outcomes.record(engine, "runtime", "rollback", identifier, "ok" if result["rolled_back"] else "failed",
+                            family=family)
+            recovery = ("failed" if not result["rolled_back"] or result.get("recovered") is False
+                        else "ok" if result.get("recovered") else "unknown")
+            outcomes.record(engine, "runtime", "recovery", identifier, recovery, family=family,
+                            seconds=result["recovery_seconds"])
+        exposure.response(engine, evidence, verdict, recovery)
         body = f"Approval {identifier}. Verification: {public.get('verified', 'not run')}."
         if "rolled_back" in public:
             body += f" Rollback command successful: {public['rolled_back']}."
