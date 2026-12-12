@@ -87,7 +87,7 @@ def run(which: str, options: list[str], seconds: int) -> dict:
             command = [str(EDGE), "check", "--home", str(home), "--listen", f"127.0.0.1:{port}", "--max-connections", "4096"]
         else:
             command = [sys.executable, "-m", "dynamic_immunity", "--home", str(home), "authz", "--listen",
-                       f"127.0.0.1:{port}", "--no-defender"]
+                       f"127.0.0.1:{port}", "--no-defender", "--engine", "python"]
         process = subprocess.Popen(command, env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:

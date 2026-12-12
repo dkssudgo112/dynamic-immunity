@@ -207,6 +207,19 @@ def cmd_authz(args: argparse.Namespace) -> int:
     engine = _engine(args)
     _start_background(engine, args)
     listen = _host_port(args.listen)
+    # With --edge this process is the engine an edge in front asks, so it judges.
+    if args.engine != "python" and not (args.edge and args.engine == "auto"):
+        from . import edge
+        if args.engine == "edge" or edge.binary(engine) is not None:
+            print(f"Authorization endpoint on {listen[0]}:{listen[1]}, judged by the edge ({edge.binary(engine)}). "
+                  "--engine python has this process judge.", flush=True)
+            try:
+                return edge.judge(engine, listen, alone=bool(args.no_defender))
+            except FileNotFoundError as exc:
+                print(f"immunity: {exc}", file=sys.stderr)
+                return 2
+            except KeyboardInterrupt:
+                return 0
     server = authz.make_server(engine, listen)
     print(f"Authorization endpoint on {listen[0]}:{listen[1]}")
     if args.edge:
@@ -628,6 +641,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--listen", default="127.0.0.1:9191")
     p.add_argument("--edge", action="store_true",
                    help="keep edge/policy.json current and take in edge/passed.jsonl, for an edge in front")
+    p.add_argument("--engine", choices=["auto", "edge", "python"], default="auto",
+                   help="who judges: immunity-edge, the same engine in Rust on every core, with this process beside it "
+                        "for the rules (edge), or this process (python). auto, the default: the edge if it is "
+                        "installed or built, else this process (docs/edge.md)")
     p.add_argument("--print-nginx", action="store_true", help="print an nginx configuration snippet and exit")
     p.add_argument("--no-defender", action="store_true")
     p.add_argument("--dashboard", type=int, metavar="PORT")

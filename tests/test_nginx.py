@@ -70,7 +70,7 @@ class BehindNginx(unittest.TestCase):
     def guard(cls, home, port):
         """The command that starts the endpoint under test."""
         return [sys.executable, "-m", "dynamic_immunity", "--home", str(home), "authz", "--listen",
-                f"127.0.0.1:{port}", "--no-defender"]
+                f"127.0.0.1:{port}", "--no-defender", "--engine", "python"]
 
     @classmethod
     def setUpClass(cls):

@@ -93,8 +93,11 @@ class Api:
         counters = engine.counters
         for outcome, value in (("allowed", counters["judged"] - counters["refused"]), ("refused", counters["refused"]),
                                ("refused_from_memory", counters["refused_from_memory"]),
-                               ("not_judged", counters["not_judged"])):
-            lines.append(f'immunity_decisions_total{{outcome="{outcome}"}} {int(value)}')
+                               ("not_judged", counters["not_judged"]),
+                               # only an edge that judges has these: judged, with no time to record it
+                               ("not_recorded", counters.get("not_recorded"))):
+            if value is not None:
+                lines.append(f'immunity_decisions_total{{outcome="{outcome}"}} {int(value)}')
         lines += ["# HELP immunity_rules Rules in force, learned ones included.", "# TYPE immunity_rules gauge",
                   f"immunity_rules {status['rules']}",
                   "# HELP immunity_antibodies Learned rules by state.", "# TYPE immunity_antibodies gauge"]

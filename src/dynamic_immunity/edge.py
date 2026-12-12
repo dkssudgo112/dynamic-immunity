@@ -32,6 +32,9 @@ import hashlib
 import html.entities
 import json
 import os
+import shutil
+import signal
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -243,6 +246,85 @@ def verify(engine: Engine, path: Path) -> dict[str, int]:
         notify.emit(engine.home, "edge-diverged", {"checked": result["checked"], "view": result["view"],
                                                    "rules": result["rules"], "examples": examples})
     return result
+
+
+def binary(engine: Engine) -> Path | None:
+    """Where the edge is: named in the environment or the configuration, on the path, or built in
+    the checkout this code runs from."""
+    candidates = [os.environ.get("IMMUNITY_EDGE"), (engine.config.get("edge") or {}).get("binary"),
+                  shutil.which("immunity-edge"),
+                  Path(__file__).resolve().parents[2] / "edge" / "target" / "release" / "immunity-edge"]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return Path(candidate)
+    return None
+
+
+def _take_counters(engine: Engine, listen: tuple[str, int]) -> None:
+    """Make this process's counters those of the edge, so that the dashboard beside it shows what the
+    edge did. The edge reports them on its own port."""
+    import http.client
+    try:
+        connection = http.client.HTTPConnection("127.0.0.1" if listen[0] in ("0.0.0.0", "") else listen[0], listen[1], timeout=2)
+        connection.request("GET", "/immunity/edge")
+        counted = json.loads(connection.getresponse().read())
+        connection.close()
+    except (OSError, ValueError, http.client.HTTPException):
+        return
+    for name in ("judged", "refused", "refused_from_memory", "not_judged", "not_recorded"):
+        if isinstance(counted.get(name), int):
+            engine.counters[name] = counted[name]
+
+
+def judge(engine: Engine, listen: tuple[str, int], *, alone: bool = True, shadow: int = 1000) -> int:
+    """Have the edge judge for this installation, and stay beside it until it ends.
+
+    Writes the policy, starts ``immunity-edge check`` on ``listen``, and does what the edge leaves to
+    the Python side: rewriting the policy when the edge narrowed a rule, and reading the requests it
+    wrote down for comparison. With ``alone=False`` the defender's worker runs in this process and
+    does both on every pass. Returns the edge's exit code; the edge is stopped when this function
+    is left for any reason.
+    """
+    program = binary(engine)
+    if program is None:
+        raise FileNotFoundError("immunity-edge was not found: build it (cargo build --release in edge/) or name it "
+                                'in IMMUNITY_EDGE or in config.json ("edge": {"binary": ...})')
+    directory = engine.home / DIR_NAME
+    write(snapshot(engine), directory / POLICY_NAME)
+    child = subprocess.Popen([str(program), "check", "--home", str(engine.home), "--listen", f"{listen[0]}:{listen[1]}",
+                              "--shadow", str(shadow)])
+    complained = 0.0
+
+    def leave(*_: Any) -> None:
+        raise SystemExit(0)
+    try:
+        # However this process is told to stop, the edge it started must stop with it: left running,
+        # it would keep the port and judge with rules nobody keeps current.
+        signal.signal(signal.SIGTERM, leave)
+    except ValueError:
+        pass        # not the main thread: whoever called is in charge of stopping
+    try:
+        while True:
+            try:
+                return child.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                pass
+            _take_counters(engine, listen)
+            if alone:
+                try:
+                    engine.sync_policy()
+                    verify(engine, directory / SHADOW_NAME)
+                except Exception as exc:        # the edge keeps judging with the rules it has
+                    if time.time() - complained >= 60:
+                        complained = time.time()
+                        notify.emit(engine.home, "guard-failure", {"where": "beside the edge", "error": type(exc).__name__})
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
 
 
 class Companion:

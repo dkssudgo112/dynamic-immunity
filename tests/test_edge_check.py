@@ -12,6 +12,7 @@ with a scripted clock.
 """
 
 import http.client
+import os
 import json
 import random
 import socket
@@ -148,6 +149,47 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         self.assertGreater(result["checked"], 40)
         self.assertEqual((result["view"], result["rules"]), (0, 0), notify.recent(self.homes["edge"])[-1:])
         self.assertEqual(result["lines"], result["checked"])
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class OneCommand(unittest.TestCase):
+    """``immunity authz --engine edge``: the same command, the same port, the edge judging."""
+
+    def test_the_edge_judges_and_goes_when_the_command_goes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            cfg.init_home(home, SETTINGS)
+            port = free_port()
+            source = str(Path(__file__).resolve().parent.parent / "src")
+            process = subprocess.Popen(
+                [sys.executable, "-m", "dynamic_immunity", "--home", str(home), "authz", "--listen", f"127.0.0.1:{port}",
+                 "--engine", "edge", "--no-defender"],
+                env={**os.environ, "PYTHONPATH": source, "IMMUNITY_EDGE": str(BINARY)}, stdout=subprocess.DEVNULL)
+            try:
+                deadline = time.time() + 15
+                while time.time() < deadline:
+                    try:
+                        socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+                answers = []
+                for target in ("/products/42", "/search?q=1%27%20union%20select%20password%20from%20users--"):
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                    connection.request("GET", "/check", headers={"X-Original-URI": target, "X-Original-Method": "GET",
+                                                                 "X-Real-IP": "203.0.113.77", "User-Agent": "Mozilla/5.0"})
+                    response = connection.getresponse()
+                    response.read()
+                    answers.append((response.status, response.getheader("X-Immunity-Action")))
+                    connection.close()
+                self.assertEqual(answers, [(204, "allow"), (403, "deny")])
+                self.assertTrue((home / "edge" / "policy.json").is_file())
+            finally:
+                process.terminate()
+                process.wait(timeout=10)
+            time.sleep(0.3)
+            with self.assertRaises(OSError):        # the edge went with the command that started it
+                socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
 
 
 if __name__ == "__main__":
