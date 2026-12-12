@@ -275,7 +275,7 @@ class AnthropicApi(Provider):
         try:
             response = client.beta.messages.create(
                 model=self.model or self.default_model,
-                max_tokens=16000,
+                max_tokens=int(self.settings.get("max_tokens", 16000)),
                 betas=[self.fallback_beta],
                 fallbacks="default",
                 output_config={"effort": self.settings.get("effort") or ROLE_EFFORT.get(role, "medium")},
@@ -327,6 +327,8 @@ class OpenAICompatible(HttpProvider):
         base = (self.settings.get("base_url") or self.env.get("OPENAI_BASE_URL") or "https://api.openai.com/v1")
         body = {"model": self.model or self.env.get("IMMUNITY_OPENAI_MODEL", ""),
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+        if "max_tokens" in self.settings:
+            body["max_tokens"] = int(self.settings["max_tokens"])
         data = self._post(base.rstrip("/") + "/chat/completions",
                           {"Authorization": f"Bearer {self.env.get('OPENAI_API_KEY', '')}"}, body, timeout)
         try:

@@ -292,6 +292,10 @@ AI 방어자는 공격자가 쓴 글을 읽습니다. 공격자는 요청 본문
 - **대시보드.** `immunity dashboard`는 `127.0.0.1`에서만 열립니다.
 - **명령줄.** `immunity status`, `immunity incidents`, `immunity antibody list`, `immunity approvals`, `immunity release <접속자>`
 
+## 정상 요청으로 오탐 점검하기
+
+`immunity check-normal`은 운영자가 `immunity keep add`로 등록한 HTTP 요청에 클라이언트 종류, 언어, 응답 압축 옵션을 조합해 학습 규칙이 매칭되는지 확인합니다. 결과에 규칙 ID, 등록 요청 ID, 매칭된 프로필을 표시합니다. `--provider anthropic` 또는 `--provider atlas --model MODEL_ID`를 지정하면 모델이 추가 조합을 고릅니다. 모델에는 선택 가능한 항목만 전달하며 요청과 규칙은 로컬에서 검사합니다. [사용 방법](docs/deployment.md#requests-that-must-keep-working)
+
 ## 하지 않는 일
 
 - 운영자가 소유하지 않은 시스템으로는 트래픽을 보내지 않습니다. 드릴은 바꾼 요청을 엔진 안에서만 평가하고, 운영자의 서버로도 전달하지 않습니다.

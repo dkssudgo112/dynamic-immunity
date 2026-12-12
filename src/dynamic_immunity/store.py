@@ -139,20 +139,22 @@ class _Connection(sqlite3.Connection):
 
 
 class Store:
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, *, read_only: bool = False):
         self.path = str(path)
         self._local = threading.local()
-        if self.path != ":memory:":
+        self._read_only = read_only
+        if not read_only and self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._memory_conn: sqlite3.Connection | None = None
         self._lock = threading.RLock()
         # Every thread gets its own connection. They are tracked weakly, so a finished thread's
         # connection goes away with it and close() can still reach the ones other threads hold.
         self._open: weakref.WeakSet[_Connection] = weakref.WeakSet()
-        with self._lock:
-            self.conn.executescript(SCHEMA)
-            self._migrate()
-            self.conn.commit()
+        if not read_only:
+            with self._lock:
+                self.conn.executescript(SCHEMA)
+                self._migrate()
+                self.conn.commit()
 
     def _migrate(self) -> None:
         """Bring a database written by an earlier version up to the current layout."""
@@ -180,11 +182,12 @@ class Store:
         return conn
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False, factory=_Connection)
+        target = Path(self.path).resolve().as_uri() + "?mode=ro" if self._read_only else self.path
+        conn = sqlite3.connect(target, uri=self._read_only, timeout=10, check_same_thread=False, factory=_Connection)
         conn.row_factory = sqlite3.Row
         with self._lock:
             self._open.add(conn)
-        if self.path != ":memory:":
+        if not self._read_only and self.path != ":memory:":
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
         return conn
