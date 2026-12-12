@@ -34,7 +34,7 @@ One directory, `.immunity/`, holding `config.json`, `immunity.db` (SQLite) and `
 
 - Events are stored only when something objected or the client was already under suspicion, plus all agent tool calls. At most 50,000 rows.
 - A sample of up to 5,000 normal requests is kept so that new rules can be checked against it.
-- `Authorization`, `Cookie` and similar headers are stored as short hashes. Parameters with credential-like names are replaced by `<redacted>`, in the query and in a body: form fields, multipart fields and JSON members, a member that holds further members as a whole.
+- `Authorization`, `Cookie` and similar headers are stored as short hashes. Parameters with credential-like names are replaced by `<redacted>` in the query and in `args`. A body is kept up to the first such parameter's value and no further.
 - A request body is kept with a flagged request and with a sample of normal traffic, cut to 4 KB. Rules see it whole; what is kept is without those values. A credential under a name that does not look like one (`pin`, `otp`) is kept as it was sent.
 - The fake credentials used by decoys are generated per installation and kept in `config.json`. They are not real secrets, but treat the file as private so attackers cannot learn which values are bait.
 - Bot tokens for chat channels are read from environment variables and never written to the store.

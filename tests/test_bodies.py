@@ -2,13 +2,14 @@
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from dynamic_immunity import events
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.events import (boundary_of, http_event, looks_like_text, multipart_fields, redact_body,
-                                     stored_view)
+from dynamic_immunity.events import (boundary_of, http_event, looks_like_text, multipart_form, redact_body,
+                                     split_target, stored_view)
 
 HEADERS = {"Host": "shop.test", "User-Agent": "Mozilla/5.0"}
 INJECTION = b'{"role": "admin", "q": "1\' union select password from users"}'
@@ -75,10 +76,31 @@ class MultipartForms(unittest.TestCase):
     def test_fields_are_parameters_and_a_file_is_its_name(self):
         seen = view(FORM, 'multipart/form-data; boundary="XyZ"')
         self.assertEqual(seen["args"], ["password=<redacted>", "q=1' union select password", "upload=../../shell.php"])
-        self.assertEqual(seen["body"], "q=1' union select password&upload=../../shell.php&password=hunter2")
+        self.assertTrue(seen["body"].startswith("q=1' union select password&upload=../../shell.php&password=hunter2&"))
 
-    def test_what_a_file_contains_is_not_read(self):
-        self.assertNotIn("png", view(FORM, "multipart/form-data; boundary=XyZ")["body"])
+    def test_what_a_file_contains_is_read_after_what_the_form_says(self):
+        fields, said, contained = multipart_form(FORM, b"XyZ")
+        self.assertEqual(said, "q=1' UNION SELECT password&upload=../../shell.php&password=hunter2")
+        self.assertEqual(contained, "\ufffdPNG\x00\x01 union select")
+        self.assertTrue(view(FORM, "multipart/form-data; boundary=XyZ")["body"].endswith("png \x01 union select"))
+
+    def test_an_upload_is_not_refused_for_the_zero_bytes_in_the_file(self):
+        self.assertFalse(view(FORM, "multipart/form-data; boundary=XyZ")["has_null"])
+        self.assertFalse(view(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png")["has_null"])
+        with tempfile.TemporaryDirectory() as home:
+            engine = Engine(Path(home))
+            try:
+                headers = {**HEADERS, "Content-Type": "multipart/form-data; boundary=XyZ"}
+                picture = part(b'form-data; name="photo"; filename="a.png"', b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + bytes(range(256)))
+                event = http_event("POST", "/upload", headers, picture + b"--XyZ--\r\n", "198.51.100.9")
+                self.assertEqual(engine.evaluate(event).action, "allow")
+            finally:
+                engine.store.close()
+
+    def test_a_zero_byte_in_what_the_form_says_is_still_one(self):
+        field = part(b'form-data; name="file"', b"report.pdf%00.php") + b"--XyZ--\r\n"
+        self.assertTrue(view(field, "multipart/form-data; boundary=XyZ")["has_null"])
+        self.assertTrue(view(b'{"name": "a%00b"}', "application/json")["has_null"])
 
     def test_the_boundary_as_clients_write_it(self):
         self.assertEqual(boundary_of("multipart/form-data; boundary=XyZ"), b"XyZ")
@@ -87,21 +109,43 @@ class MultipartForms(unittest.TestCase):
         self.assertEqual(boundary_of("multipart/form-data; boundary="), b"")
         self.assertEqual(boundary_of("multipart/form-data; boundary=" + "x" * 201), b"")
         self.assertEqual(boundary_of("boundary=first; boundary=second"), b"second")
-        self.assertEqual(boundary_of("multipart/form-data; boundary=café€"), b"caf\xe9?")
+        self.assertEqual(boundary_of("multipart/form-data; boundary=caf\u00e9\u20ac"), b"caf\xe9?")
 
     def test_bodies_as_clients_write_them(self):
-        lf_only = FORM.replace(b"\r\n", b"\n")
-        self.assertEqual(multipart_fields(lf_only, b"XyZ"), multipart_fields(FORM, b"XyZ"))
-        self.assertEqual(multipart_fields(FORM, b"XyZ"),
-                         [("q", "1' UNION SELECT password"), ("upload", "../../shell.php"), ("password", "hunter2")])
-        unfinished = FORM[:FORM.index(b"--XyZ--")]
-        self.assertEqual(len(multipart_fields(unfinished, b"XyZ")), 3)
-        self.assertEqual(multipart_fields(b"no parts at all", b"XyZ"), [])
-        self.assertEqual(multipart_fields(part(b"form-data", b"x") + b"--XyZ--", b"XyZ"), [])
-        self.assertEqual(multipart_fields(part(b"FORM-DATA; NAME=plain; FileName*=utf-8''a.txt", b"x"), b"XyZ"),
+        expected = [("q", "1' UNION SELECT password"), ("upload", "../../shell.php"), ("password", "hunter2")]
+        self.assertEqual(multipart_form(FORM, b"XyZ")[0], expected)
+        self.assertEqual(multipart_form(FORM.replace(b"\r\n", b"\n"), b"XyZ")[0], expected)
+        self.assertEqual(multipart_form(FORM[:FORM.index(b"--XyZ--")], b"XyZ")[0], expected)       # no closing line
+        self.assertEqual(multipart_form(b"preamble\r\n" + FORM + b"epilogue", b"XyZ")[0], expected)
+        self.assertEqual(multipart_form(b"no parts at all", b"XyZ"), ([], "", ""))
+        self.assertEqual(multipart_form(part(b"FORM-DATA; NAME=plain; FileName*=utf-8''a.txt", b"x"), b"XyZ")[0],
                          [("plain", "utf-8''a.txt")])
-        many = b"".join(part(b'form-data; name="n%d"' % n, b"v") for n in range(300))
-        self.assertEqual(len(multipart_fields(many, b"XyZ")), events.MULTIPART_PARTS)
+
+    def test_a_delimiter_is_a_line_of_its_own(self):
+        # The same bytes inside a value are part of the value. Read as the closing line, they hid the next field.
+        hidden = part(b'form-data; name="a"', b"x--XyZ--") + part(b'form-data; name="q"', b"1' union select") + b"--XyZ--\r\n"
+        self.assertEqual(view(hidden, "multipart/form-data; boundary=XyZ")["args"], ["a=x--xyz--", "q=1' union select"])
+        crowded = part(b'form-data; name="a"', b"x--XyZ" * 200) + part(b'form-data; name="q"', b"1' union select") + b"--XyZ--\r\n"
+        self.assertIn("q=1' union select", view(crowded, "multipart/form-data; boundary=XyZ")["args"])
+
+    def test_nothing_in_the_body_is_left_unread(self):
+        content_type = "multipart/form-data; boundary=XyZ"
+        # more parts than are taken apart: the rest is read as text
+        many = b"".join(part(b'form-data; name="n%d"' % n, b"v") for n in range(250))
+        seen = view(many + part(b'form-data; name="q"', b"1' union select") + b"--XyZ--\r\n", content_type)
+        self.assertEqual(len(seen["args"]), events.MULTIPART_PARTS)
+        self.assertIn("union select", seen["body"])
+        # a part without a name, text before the first line, a line that is nearly a delimiter
+        for body in (part(b"form-data", b"1' union select") + b"--XyZ--\r\n",
+                     b"1' union select\r\n" + part(b'form-data; name="a"', b"b") + b"--XyZ--\r\n",
+                     b"--XyZ junk\r\nContent-Disposition: form-data; name=\"q\"\r\n\r\n1' union select\r\n--XyZ--\r\n"):
+            self.assertIn("union select", view(body, content_type)["body"], body)
+
+    def test_a_quoted_parameter_does_not_turn_a_field_into_a_file(self):
+        trick = part(b'form-data; name="q"; x="\\"; filename="a"', b"1' or 1=1--") + b"--XyZ--\r\n"
+        self.assertEqual(view(trick, "multipart/form-data; boundary=XyZ")["args"], ["q=1' or 1=1--"])
+        named = part(b'form-data; name="a;b\\"c"; filename="x;y.php"', b"<?php") + b"--XyZ--\r\n"
+        self.assertEqual(multipart_form(named, b"XyZ")[0], [('a;b"c', "x;y.php")])
 
     def test_a_multipart_body_without_a_usable_boundary_is_read_as_text_if_it_is_text(self):
         seen = view(b"q=1' union select", "multipart/form-data")
@@ -112,14 +156,16 @@ class MultipartForms(unittest.TestCase):
 class WhatIsKept(unittest.TestCase):
     def test_the_values_of_credentials_go(self):
         cases = {
-            "user=alice&password=hunter2&x=1": "user=alice&password=<redacted>&x=1",
+            "user=alice&password=hunter2&x=1": "user=alice&password=<redacted>",
             "q=1&auth_token=": "q=1&auth_token=<redacted>",
-            '{"user": "alice", "password": "hun\\"ter2", "n": 1}': '{"user": "alice", "password": "<redacted>", "n": 1}',
-            '{"a": "x\\"y", "api_key": 12345, "b": 2}': '{"a": "x\\"y", "api_key": "<redacted>", "b": 2}',
-            '{"credentials": {"user": "a", "pass": ["x", "}"]}, "b": 1}': '{"credentials": "<redacted>", "b": 1}',
-            '"password" : "a b c" , "x": "y"': '"password" : "<redacted>" , "x": "y"',
-            '{"password": "unfinished': '{"password": "<redacted>"',
-            '{"token":': '{"token":"<redacted>"',
+            # a decoded value may hold the characters that would end it: nothing after its start is kept
+            "user=alice&password=correct&horse&battery": "user=alice&password=<redacted>",
+            '{"user": "alice", "password": "correct&horse\\"battery", "n": 1}': '{"user": "alice", "password": <redacted>',
+            '{"a": "x\\"y", "api_key": 12345, "b": 2}': '{"a": "x\\"y", "api_key": <redacted>',
+            '{"credentials": {"user": "a", "pass": "x"}, "b": 1}': '{"credentials": <redacted>',
+            '"password" : "a b c" , "x": "y"': '"password" : <redacted>',
+            'q=1&x={"token": 5}&y=2': 'q=1&x={"token": <redacted>',
+            '{"token":': '{"token":<redacted>',
             "nothing here": "nothing here",
             "password": "password",
             '{"note": "my password is x"}': '{"note": "my password is x"}',
@@ -132,6 +178,14 @@ class WhatIsKept(unittest.TestCase):
         self.assertIn("or 1=1", seen["body"])
         self.assertEqual(stored_view(seen)["body"], "user=alice&password=<redacted>")
         self.assertEqual(seen["body"], "user=alice&password=' or 1=1--")        # the view itself is not changed
+        self.assertIn("user=alice", seen["args"])
+
+    def test_a_password_with_an_ampersand_in_it_is_not_kept_in_part(self):
+        for body, content_type in ((b"password=correct%26horse%26battery&user=alice", "application/x-www-form-urlencoded"),
+                                   (b'{"password": "correct&horse%22battery"}', "application/json")):
+            kept = stored_view(view(body, content_type, "/login"))["body"]
+            self.assertNotIn("horse", kept, body)
+            self.assertNotIn("battery", kept, body)
 
     def test_a_tool_input_is_not_a_request_body(self):
         kept = stored_view({"tool": "Write", "body": "password=x", "input": "password=x"})
@@ -170,6 +224,17 @@ class OneOrder(unittest.TestCase):
         headers = {"X-Api-Key": "k", "Cookie": "c", "Authorization": "a", "Host": "h"}
         seen = http_event("GET", "/?q=1", headers, b"", "198.51.100.1").view
         self.assertEqual(seen["_secrets"], "a c  k   q=1")
+
+
+class Addresses(unittest.TestCase):
+    def test_a_host_longer_than_any_host_is_read_as_a_path(self):
+        started = time.perf_counter()
+        path, query = split_target("http://a" + "\u0301\u0316" * 15000 + "/x?y=1")
+        self.assertLess(time.perf_counter() - started, 0.05)        # normalizing it took a quarter of a second
+        self.assertTrue(path.startswith("http://a"))
+        self.assertEqual(query, "y=1")
+        self.assertEqual(split_target("http://caf\u00e9.test/x?y=1"), ("/x", "y=1"))
+        self.assertEqual(split_target("https://shop.test/a/b?c=d"), ("/a/b", "c=d"))
 
 
 if __name__ == "__main__":

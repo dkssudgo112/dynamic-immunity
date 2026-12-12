@@ -129,4 +129,4 @@ Everything lives in one directory (`.immunity/`): `config.json`, `immunity.db`, 
 | inbox, timers | the defender's queue | trimmed |
 | approvals, outbox messages | requests to people and their outcomes | 14 days |
 
-Secret-bearing headers are stored as short hashes. Parameters whose names look like credentials are redacted, in the query and in a body (form fields, multipart fields, JSON members). A body is kept with a flagged request and with a sample of normal traffic, cut to 4 KB.
+Secret-bearing headers are stored as short hashes. Parameters whose names look like credentials are redacted in the query and in `args`; a body is kept up to the first such parameter's value. A body is kept with a flagged request and with a sample of normal traffic, cut to 4 KB.

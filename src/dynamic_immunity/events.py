@@ -97,42 +97,142 @@ def boundary_of(content_type: str) -> bytes:
     return b""
 
 
-def multipart_fields(body: bytes, boundary: bytes) -> list[tuple[str, str]]:
-    """The fields of a ``multipart/form-data`` body as (name, value). For a file the value is the name
-    it was sent under: what a file is called is something an application acts on, what is in it is not
-    a parameter."""
-    fields: list[tuple[str, str]] = []
-    for piece in body.split(b"--" + boundary)[1:MULTIPART_PARTS + 1]:
-        if piece[:2] == b"--":      # the closing line
+def multipart_parts(body: bytes, boundary: bytes) -> list[bytes]:
+    """A multipart body taken apart at its delimiter lines: what stands before the first one, then
+    each part.
+
+    A delimiter is a line of its own: ``--boundary``, perhaps ``--``, perhaps blanks, the end of the
+    line. The same bytes in the middle of a line belong to a value; read as a delimiter they would
+    end a field early and hide the fields after it. From the last part allowed on, the rest of the
+    body is that part, whatever lines it has. An empty list means the body has no delimiter line.
+    """
+    marker = b"--" + boundary
+    parts: list[bytes] = []
+    start = search = 0
+    found = False
+    while len(parts) < MULTIPART_PARTS:
+        at = body.find(marker, search)
+        if at < 0:
             break
-        head, found, content = piece.partition(b"\r\n\r\n")
+        search = at + len(marker)
+        if at > 0 and body[at - 1:at] != b"\n":
+            continue
+        end = search
+        if body[end:end + 2] == b"--":
+            end += 2
+        while body[end:end + 1] in (b" ", b"\t"):
+            end += 1
+        if body[end:end + 2] == b"\r\n":
+            end += 2
+        elif body[end:end + 1] == b"\n":
+            end += 1
+        elif end < len(body):
+            continue
+        parts.append(body[start:at])
+        start = search = end
+        found = True
+    if not found:
+        return []
+    parts.append(body[start:])
+    return parts
+
+
+def _parameters(text: bytes) -> list[bytes]:
+    """``text`` split at the semicolons that are not inside a quoted string."""
+    parts: list[bytes] = []
+    start = at = 0
+    quoted = False
+    while at < len(text):
+        byte = text[at:at + 1]
+        if quoted:
+            if byte == b"\\":
+                at += 1
+            elif byte == b'"':
+                quoted = False
+        elif byte == b'"':
+            quoted = True
+        elif byte == b";":
+            parts.append(text[start:at])
+            start = at + 1
+        at += 1
+    parts.append(text[start:])
+    return parts
+
+
+def _unquoted(value: bytes) -> bytes:
+    """What a quoted string that begins ``value`` says: up to its closing quotation mark, a backslash
+    standing for the byte after it."""
+    out = bytearray()
+    at = 1
+    while at < len(value):
+        byte = value[at:at + 1]
+        if byte == b"\\" and at + 1 < len(value):
+            out += value[at + 1:at + 2]
+            at += 2
+            continue
+        if byte == b'"':
+            break
+        out += byte
+        at += 1
+    return bytes(out)
+
+
+def _disposition(head: bytes) -> tuple[bytes | None, bytes | None]:
+    """The ``name`` and the ``filename`` a part's Content-Disposition gives it."""
+    name = filename = None
+    for line in head.split(b"\n"):
+        line = line.strip()
+        if line[:20].lower() != b"content-disposition:":
+            continue
+        for parameter in _parameters(line[20:]):
+            key, _, value = parameter.partition(b"=")
+            key, value = key.strip().lower(), value.strip()
+            if value[:1] == b'"':
+                value = _unquoted(value)
+            if key == b"name":
+                name = value
+            elif key in (b"filename", b"filename*"):
+                filename = value
+    return name, filename
+
+
+def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]], str, str]:
+    """Read a ``multipart/form-data`` body: its fields as (name, value), and the text to look into,
+    in two pieces: what the form says, and what its files contain.
+
+    For a file the value is the name it was sent under: what a file is called is something an
+    application acts on. The text is the fields as ``name=value&...``, then whatever in the body is
+    no part a form would have, then what the files contain. Nothing of the body is left out of it:
+    applications take such a body apart in ways that differ, and whatever this reading takes for a
+    file, or for no part at all, another may take for a field. The fields come first because only
+    the beginning of a long text is looked into, and a file must not push them out of it.
+    """
+    parts = multipart_parts(body, boundary)
+    fields: list[tuple[str, str]] = []
+    loose: list[bytes] = [part for part in parts[:1] if part.strip()]
+    files: list[bytes] = []
+    for part in parts[1:]:
+        head, found, content = part.partition(b"\r\n\r\n")
         if not found:
-            head, found, content = piece.partition(b"\n\n")
-            if not found:
-                continue
-        name = filename = None
-        for line in head.split(b"\n"):
-            line = line.strip()
-            if line[:20].lower() != b"content-disposition:":
-                continue
-            for parameter in line[20:].split(b";"):
-                key, _, value = parameter.partition(b"=")
-                key, value = key.strip().lower(), value.strip()
-                if value[:1] == b'"':
-                    value = value[1:].split(b'"', 1)[0]
-                if key == b"name":
-                    name = value
-                elif key in (b"filename", b"filename*"):
-                    filename = value
+            head, found, content = part.partition(b"\n\n")
+        name, filename = _disposition(head) if found else (None, None)
         if name is None and filename is None:
+            if part.strip():
+                loose.append(part)
             continue
         if content[-2:] == b"\r\n":
             content = content[:-2]
         elif content[-1:] == b"\n":
             content = content[:-1]
-        value = content if filename is None else filename
+        if filename is None:
+            value = content
+        else:
+            value = filename
+            if content:
+                files.append(content)
         fields.append(((name or b"").decode("utf-8", "replace"), value.decode("utf-8", "replace")))
-    return fields
+    said = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
+    return fields, "&".join(said), "&".join(piece.decode("utf-8", "replace") for piece in files)
 
 
 def looks_like_text(body: bytes) -> bool:
@@ -206,7 +306,12 @@ def split_target(target: str) -> tuple[str, str]:
     """
     target = target.split("#", 1)[0]
     if target.lower().startswith(("http://", "https://")):
+        authority = re.split("[/?]", target[target.index("//") + 2:], maxsplit=1)[0]
         try:
+            # ``urlsplit`` normalizes a host that is not ASCII, and a long run of combining marks
+            # makes that slow. No host is this long; one that claims to be is read as a path.
+            if len(authority) > 255 and not authority.isascii():
+                raise ValueError("no host is this long")
             parts = urlsplit(target)
         except ValueError:
             # ``http://[`` is not an address ``urlsplit`` accepts. Read as a path it is still a request
@@ -266,14 +371,14 @@ def _http_event(
     raw = body if isinstance(body, bytes) else body.encode("utf-8", "replace")
     body_text = raw[:INSPECTED_BYTES].decode("utf-8", "replace") if isinstance(body, bytes) else body
     fields: list[tuple[str, str]] = []
+    said = contained = ""
     if raw and "multipart/form-data" in content_type:
         boundary = boundary_of(lowered.get("content-type", ""))
         if boundary:
-            fields = multipart_fields(raw[:INSPECTED_BYTES], boundary)
+            fields, said, contained = multipart_form(raw[:INSPECTED_BYTES], boundary)
     named = not content_type or any(t in content_type for t in TEXT_TYPES)
-    if fields:
-        # What the forms of a multipart body say, without what its files contain.
-        inspected = "&".join(f"{name}={value}" for name, value in fields)
+    if said or contained:
+        inspected = said + "&" + contained if said and contained else said or contained
     elif body_text and (named or looks_like_text(raw)):
         # Text under a name the guard does not know is read too: an application that takes a body
         # for JSON whatever it is called would otherwise be reached past every rule about bodies.
@@ -298,7 +403,10 @@ def _http_event(
         "args": request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected)),
         "route": route_of(path_clean),
         "length": len(body) if body else 0,
-        "has_null": has_null(target) or has_null(body_text[:4096]),
+        # A zero byte in what a request says is a way to cut a text short where one reader stops and
+        # the next does not. In a file, or in a body that is no text at all, it is what such data
+        # is made of: every image has one in its first few bytes.
+        "has_null": has_null(target) or has_null((said if said or contained else inspected)[:4096]),
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
@@ -346,32 +454,39 @@ def _names_secret(name: str) -> bool:
 
 
 def redact_body(text: str) -> str:
-    """A body without the values of parameters whose names look like credentials.
+    """A body up to the first value of a parameter whose name looks like a credential.
 
     Rules see a body whole: an attack on a login form is in the password field. What is kept is
     another matter. A body is kept with a flagged request and with a sample of normal traffic, and
-    a sample of normal traffic is somebody's ordinary login. In ``name=value&...`` and in
-    ``"name": value`` the value goes; the name stays, so that what is kept still shows which
-    parameters a request had.
+    a sample of normal traffic is somebody's ordinary login. By the time a body is kept it has been
+    decoded, and a decoded value can contain the very characters that would mark its end: a password
+    with ``&`` in it, a quotation mark that was ``%22``. So nothing is kept from where the first such
+    value begins, in ``name=value&...`` or after ``"name":``. The parameters before it stay, and
+    ``args`` still names every parameter the request had.
     """
     if not _names_secret(text):
         return text
-    parts = []
+    cut = -1
+    offset = 0
     for part in text.split("&"):
         name, found, _ = part.partition("=")
-        parts.append(name + "=<redacted>" if found and _names_secret(name) else _redact_json(part))
-    return "&".join(parts)
+        if found and _names_secret(name):
+            cut = offset + len(name) + 1
+            break
+        offset += len(part) + 1
+    member = _json_secret(text)
+    if member >= 0 and (cut < 0 or member < cut):
+        cut = member
+    return text if cut < 0 else text[:cut] + "<redacted>"
 
 
-def _redact_json(text: str) -> str:
-    """Replace the value after every ``"name":`` whose name looks like a credential.
+def _json_secret(text: str) -> int:
+    """Where the value begins after the first ``"name":`` whose name looks like a credential, or -1.
 
     Every stretch between two quotation marks is tried as a name, also the stretch between the end of
     one string and the start of the next, so that an escaped quotation mark somewhere cannot put the
     reading out of step with the text.
     """
-    out: list[str] = []
-    at = 0
     start = text.find('"')
     while start >= 0:
         end = text.find('"', start + 1)
@@ -384,40 +499,9 @@ def _redact_json(text: str) -> str:
             value = colon + 1
             while value < len(text) and text[value] == " ":
                 value += 1
-            stop = value
-            if stop < len(text) and text[stop] == '"':
-                stop += 1
-                while stop < len(text) and text[stop] != '"':
-                    stop += 2 if text[stop] == "\\" else 1
-                stop = min(len(text), stop + 1)
-            elif stop < len(text) and text[stop] in "{[":
-                # A value with values of its own goes whole: what is in it has names nobody listed.
-                depth = 0
-                while stop < len(text):
-                    if text[stop] == '"':
-                        stop += 1
-                        while stop < len(text) and text[stop] != '"':
-                            stop += 2 if text[stop] == "\\" else 1
-                    elif text[stop] in "{[":
-                        depth += 1
-                    elif text[stop] in "}]":
-                        depth -= 1
-                        if depth == 0:
-                            stop += 1
-                            break
-                    stop += 1
-                stop = min(len(text), stop)
-            else:
-                while stop < len(text) and text[stop] not in ",} ":
-                    stop += 1
-            out.append(text[at:value])
-            out.append('"<redacted>"')
-            at = stop
-            start = text.find('"', stop)
-        else:
-            start = end
-    out.append(text[at:])
-    return "".join(out)
+            return value
+        start = end
+    return -1
 
 
 def stored_view(view: dict[str, Any]) -> dict[str, Any]:

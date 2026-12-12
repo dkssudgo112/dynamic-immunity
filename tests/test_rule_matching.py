@@ -1,12 +1,13 @@
 """The prepared form of a rule and the index of rules must answer exactly what reading the rule answers."""
 
 import random
+import sys
 import unittest
 
 from dynamic_immunity import rules
 from dynamic_immunity.events import http_event
 from dynamic_immunity.innate import load_innate
-from dynamic_immunity.rules import Rule, RuleIndex, compile_match, index_key
+from dynamic_immunity.rules import Rule, RuleIndex, compile_match, index_key, lint, regex_problem
 
 FIELDS = ("route", "method", "path", "target", "body", "args", "labels", "length", "headers.user-agent", "missing",
           "headers", "host")
@@ -153,6 +154,33 @@ class Index(unittest.TestCase):
         self.assertEqual([r.id for r in index.candidates({"route": "/api/r0", "args": []})], ["r0", "any"])
         self.assertEqual([r.id for r in index.candidates({"route": "/api/r7", "args": []})], ["any", "r7"])
         self.assertEqual([r.id for r in index.candidates({"args": ["fmt=raw"]})], ["any"])
+
+
+class PatternsThatAreRefused(unittest.TestCase):
+    """A pattern is evaluated by this engine and by the edge. What only Python's matcher can decide is
+    refused, and nothing a pattern says makes the check itself fail."""
+
+    def test_the_check_answers_for_patterns_that_made_it_raise(self):
+        for pattern in ("a{4294967295}", "(?a)(?u)a"):
+            self.assertIn("does not compile", regex_problem(pattern) or "", pattern)
+        self.assertIsNotNone(regex_problem("(" * 150 + ")" * 150))
+
+    def test_what_depends_on_the_order_python_tries_things_in(self):
+        refused = {r"(a)\1": "backreferences", "(?P<n>a)(?P=n)": "backreferences", "(a)(?(1)b|c)": "conditional",
+                   r"\N{BULLET}": "named characters", r"x\\\N{BULLET}": "named characters"}
+        if sys.version_info >= (3, 11):
+            refused.update({"(?>a+)b": "atomic", "a++b": "possessive", "a?+": "possessive", "a{2,3}+": "possessive"})
+        for pattern, why in refused.items():
+            self.assertIn(why, regex_problem(pattern) or "", pattern)
+
+    def test_what_stays_allowed(self):
+        for pattern in (r"\bselect\b", r"page=(?!1\b)\d+", r"(?<=id=)\d+", r"(?i)union\s+select", r"\\N\{x\}", r"a\+\+b",
+                        r"(?P<word>\w+)-\d{2,4}", r"[\w.+-]+@example\.test$"):
+            self.assertIsNone(regex_problem(pattern), pattern)
+
+    def test_a_rule_with_such_a_pattern_is_not_loaded(self):
+        rule = {"id": "x", "title": "x", "match": {"field": "target", "op": "regex", "value": "(?P<n>a)(?P=n)"}}
+        self.assertTrue(any("backreferences" in problem for problem in lint(rule)))
 
 
 if __name__ == "__main__":

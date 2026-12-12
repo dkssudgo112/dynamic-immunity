@@ -53,6 +53,12 @@ MAX_CONDITIONS = 24
 # itself contains an unbounded quantifier, e.g. (a+)+ or (.*)*.
 _NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d+,\})")
 _BACKREF = re.compile(r"\\[1-9]")
+_NAMED_CHARACTER = re.compile(r"(?<!\\)(?:\\\\)*\\N\{")
+try:                                    # Python 3.11 and later
+    from re import _constants as _sre_constants, _parser as _sre_parser
+except ImportError:                     # Python 3.10
+    import sre_constants as _sre_constants
+    import sre_parse as _sre_parser
 
 
 @dataclass
@@ -416,10 +422,38 @@ def regex_problem(pattern: str) -> str | None:
         return "backreferences are not allowed"
     if _NESTED_QUANTIFIER.search(pattern):
         return "nested unbounded quantifier"
+    if _NAMED_CHARACTER.search(pattern):
+        return "named characters (\\N{...}) are not allowed; write the character or \\uXXXX"
     try:
         re.compile(pattern)
-    except re.error as exc:
+        found = _only_python_decides(_sre_parser.parse(pattern))
+    except (re.error, OverflowError, ValueError, RecursionError) as exc:
         return f"does not compile: {exc}"
+    return found
+
+
+# A pattern is evaluated here and by the edge, which is not Python. What a pattern matches must not
+# depend on the order in which Python's matcher tries things, so these are refused: a group that is
+# referred to again (by number or by name), a group that is tested for, and the atomic groups and
+# possessive quantifiers that exist only from Python 3.11.
+_ONLY_PYTHON = {
+    getattr(_sre_constants, "GROUPREF", None): "backreferences are not allowed",
+    getattr(_sre_constants, "GROUPREF_EXISTS", None): "conditional groups are not allowed",
+    getattr(_sre_constants, "ATOMIC_GROUP", None): "atomic groups are not allowed",
+    getattr(_sre_constants, "POSSESSIVE_REPEAT", None): "possessive quantifiers are not allowed",
+}
+_ONLY_PYTHON.pop(None, None)
+
+
+def _only_python_decides(parsed: Any) -> str | None:
+    """Why a parsed pattern is refused, or None. Walks everything the parser nested."""
+    stack = [parsed]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, (list, tuple)) or type(item).__name__ == "SubPattern":
+            if isinstance(item, tuple) and item and item[0] in _ONLY_PYTHON:
+                return _ONLY_PYTHON[item[0]]
+            stack.extend(item)
     return None
 
 
