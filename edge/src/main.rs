@@ -5,10 +5,16 @@
 
 #![forbid(unsafe_code)]
 
+mod decoy;
+mod engine;
 mod exact;
 mod exact_lines;
+mod locks;
 mod plain;
 mod policy;
+mod published;
+mod pyjson;
+mod replay;
 mod py;
 mod pyglob;
 mod pyre_parse;
@@ -21,6 +27,10 @@ mod rule_tables;
 mod rules;
 mod server;
 mod spool;
+mod store;
+#[cfg(test)]
+mod trials;
+mod world;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
@@ -43,6 +53,9 @@ usage:
       Read requests from standard input, one JSON object a line
       ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
       and say for each what the edge would do and how it reads the request.
+  immunity-edge replay --home DIR [--check]
+      Run the decision engine on a script of requests and outcomes read from standard input, one
+      JSON object a line, with a scripted clock. For comparing it with the Python engine.
   immunity-edge view
       Read requests from standard input, one JSON object a line (as for explain, with \"body_b64\" for a body),
       and print for each the principals and the view the engine's http_event gives, as Python prints them.
@@ -58,6 +71,7 @@ fn main() -> ExitCode {
     let outcome = match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments[1..]),
         Some("explain") => explain(&arguments[1..]),
+        Some("replay") => replay::run(&arguments[1..]),
         Some("view") => reader::view_command(&arguments[1..]),
         Some("match") if arguments.len() == 1 => exact_lines::answer_lines().map_err(|error| error.to_string()),
         Some("--help" | "-h" | "help") => {
