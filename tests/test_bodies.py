@@ -54,11 +54,15 @@ class WhichBodiesAreRead(unittest.TestCase):
         self.assertNotEqual(view(b"\x89PNG\x00 anything", "image/png")["body"], "")
 
     def test_a_zero_byte_counts_in_text_and_not_in_what_is_no_text(self):
-        self.assertFalse(view(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png")["has_null"])
-        self.assertFalse(view(b"PK\x03\x04\x00\x00\xff\xfe", "application/octet-stream")["has_null"])
-        self.assertTrue(view(b'{"name": "a%00b"}', "application/json")["has_null"])
-        self.assertTrue(view(b"name=a%00b", "application/octet-stream")["has_null"])        # text, whatever it is called
-        self.assertTrue(view(b"\x00\xff name=a", "text/plain")["has_null"])                 # called text
+        picture = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01\x00" + bytes(range(256)) * 4
+        # An upload is an upload under any name: none at all, or the one a client sets by default.
+        for content_type in ("image/png", None, "application/x-www-form-urlencoded", "text/plain", "application/octet-stream"):
+            self.assertFalse(view(picture, content_type)["has_null"], content_type)
+        # And text is text under any name, with a stray byte or two in it.
+        for body, content_type in ((b'{"name": "a%00b"}', "application/json"), (b"name=a%00b", "application/octet-stream"),
+                                   (b"\xffname=report.pdf%00.php", "application/octet-stream"),
+                                   (b"name=report.pdf\x00.php&x=1", "application/x-www-form-urlencoded"), (b"name=a%00b", None)):
+            self.assertTrue(view(body, content_type)["has_null"], body)
 
     def test_a_named_kind_of_text_is_read_even_if_it_does_not_look_like_text(self):
         seen = view(b"\xff\xfe\x00junk&q=1%27+union+select", "application/x-www-form-urlencoded")
@@ -66,15 +70,15 @@ class WhichBodiesAreRead(unittest.TestCase):
         self.assertIn("q=1' union select", seen["args"])
 
     def test_looking_like_text(self):
+        self.assertTrue(looks_like_text(b""))
         self.assertTrue(looks_like_text(b"plain"))
-        self.assertTrue(looks_like_text("한글 텍스트".encode()))
-        self.assertFalse(looks_like_text(b"a\x00b"))
-        self.assertFalse(looks_like_text(b"\xff\xfe"))
-        cut = ("가" * 700).encode()          # 2,100 bytes: the limit falls inside a character
-        self.assertEqual(len(cut[:events.SNIFFED_BYTES]) % 3, 2)
-        self.assertTrue(looks_like_text(cut))
-        self.assertFalse(looks_like_text(cut[:events.SNIFFED_BYTES]))     # the same bytes as a whole body end broken
-        self.assertFalse(looks_like_text(b"\xff" + cut))
+        self.assertTrue(looks_like_text("한글 텍스트\n\ttabs and lines\r\n".encode()))
+        self.assertTrue(looks_like_text(("가" * 700).encode()))                # the limit falls inside a character
+        self.assertTrue(looks_like_text(b"name=report.pdf\x00.php&x=1"))        # one zero byte does not make a form an image
+        self.assertTrue(looks_like_text(b"\xff" + b"name=report.pdf%00.php"))
+        self.assertFalse(looks_like_text(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01\x00"))
+        self.assertFalse(looks_like_text(bytes(range(256))))
+        self.assertFalse(looks_like_text(b"\x00\xff name=a"))
 
     def test_a_body_without_a_content_type_is_read_as_before(self):
         self.assertIn("union select", view(INJECTION)["body"])
@@ -161,6 +165,23 @@ class MultipartForms(unittest.TestCase):
                      b"--XyZ junk\r\nContent-Disposition: form-data; name=\"q\"\r\n\r\n1' union select\r\n--XyZ--\r\n"):
             self.assertIn("union select", view(body, content_type)["body"], body)
 
+    def test_a_file_name_that_says_nothing_makes_no_file(self):
+        content_type = "multipart/form-data; boundary=XyZ"
+        for disposition in (b'form-data; name="q"; filename', b'form-data; name="q"; filename=', b'form-data; name="q"; filename= '):
+            seen = view(part(disposition, b"1' union select password") + b"--XyZ--\r\n", content_type)
+            self.assertIn("q=1' union select password", seen["args"], disposition)
+            self.assertIn("union select", seen["body"], disposition)
+        named = view(part(b'form-data; name="q"; filename="a.txt"', b"1' union select") + b"--XyZ--\r\n", content_type)
+        self.assertEqual(named["args"], ["q=a.txt"])
+
+    def test_a_header_ends_at_the_first_empty_line_however_lines_end(self):
+        content_type = "multipart/form-data; boundary=XyZ"
+        for body in (b'--XyZ\r\nContent-Disposition: form-data; name="q"\n\n1\' union select\r\n\r\nx\r\n--XyZ--\r\n',
+                     b'--XyZ\r\nContent-Disposition: form-data; name="q"\r\n\n1\' union select\r\n\r\nx\r\n--XyZ--\r\n',
+                     b'--XyZ\nContent-Disposition: form-data; name="q"\n\r\n1\' union select\n\nx\n--XyZ--\n'):
+            seen = view(body, content_type)
+            self.assertTrue(seen["args"][0].startswith("q=1' union select"), seen["args"])
+
     def test_a_quoted_parameter_does_not_turn_a_field_into_a_file(self):
         trick = part(b'form-data; name="q"; x="\\"; filename="a"', b"1' or 1=1--") + b"--XyZ--\r\n"
         self.assertIn("q=1' or 1=1--", view(trick, "multipart/form-data; boundary=XyZ")["args"])
@@ -190,6 +211,10 @@ class WhatIsKept(unittest.TestCase):
             "authenticity_token=abc&comment=hello": "authenticity_token=abc&comment=hello",
             "_token=abc&q=1": "_token=abc&q=1",
             "x-csrf-token=1&api_key=2&c=3": "x-csrf-token=1&api_key=<redacted>",
+            # a word in a sentence names nothing
+            "title=my secret recipe: salt&comment=hello": "title=my secret recipe: salt&comment=hello",
+            "user=a&password = x&y=1": "user=a&password = <redacted>",
+            "api_key[]=1&z=2": "api_key[]=<redacted>",
             # not a name that is given a value
             "nothing here": "nothing here",
             "password": "password",

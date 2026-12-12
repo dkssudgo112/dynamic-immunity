@@ -201,11 +201,16 @@ def _disposition(head: bytes) -> tuple[bytes | None, bytes | None, bool]:
                 name = value
             elif key in (b"filename", b"filename*"):
                 filename = value
-        certain = all(
-            any(parameter.partition(b"=")[0].strip().lower() == b"filename"
-                for parameter in _parameters(line[20:], quotes, escapes))
-            for quotes, escapes in ((False, False), (True, False), (True, True)))
+        certain = all(any(_names_a_file(parameter) for parameter in _parameters(line[20:], quotes, escapes))
+                      for quotes, escapes in ((False, False), (True, False), (True, True)))
     return name, filename, certain and lines == 1
+
+
+def _names_a_file(parameter: bytes) -> bool:
+    """``filename=...`` with something after the ``=``. A bare ``filename`` is no file to an
+    application that expects a value there, and it reads the part as a field."""
+    key, found, value = parameter.partition(b"=")
+    return key.strip().lower() == b"filename" and bool(found) and bool(value.strip())
 
 
 def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]], str]:
@@ -223,9 +228,16 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
     fields: list[tuple[str, str]] = []
     loose: list[bytes] = [part for part in parts[:1] if part.strip()]
     for part in parts[1:]:
-        head, found, content = part.partition(b"\r\n\r\n")
-        if not found:
-            head, found, content = part.partition(b"\n\n")
+        # The header ends at the first empty line, whichever way its lines end. Looking for one
+        # kind of line end first took everything up to the first ``\r\n\r\n`` for the header, also
+        # a value that began after ``\n\n``.
+        crlf, lf = part.find(b"\n\r\n"), part.find(b"\n\n")
+        if crlf >= 0 and (lf < 0 or crlf < lf):
+            found, head, content = True, part[:crlf], part[crlf + 3:]
+        elif lf >= 0:
+            found, head, content = True, part[:lf], part[lf + 2:]
+        else:
+            found, head, content = False, part, b""
         name, filename, certain = _disposition(head) if found else (None, None, False)
         if name is None and filename is None:
             if part.strip():
@@ -245,17 +257,17 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
 
 
 def looks_like_text(body: bytes) -> bool:
-    """Is this body text? Its first bytes are, if they are UTF-8 without a zero byte. An application
-    that reads a body as JSON or as a form whatever it is called reads text; an upload is not."""
-    head = body[:SNIFFED_BYTES]
-    if b"\x00" in head:
-        return False
-    try:
-        head.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        # A character cut in two by the limit is not a sign of anything.
-        return len(body) > len(head) and exc.start >= len(head) - 3
-    return True
+    """Is this body text? It is if at most a tenth of its beginning is something text does not
+    consist of. One zero byte in a form does not make it an image, and that byte is what the
+    zero-byte rule is for; an image is such bytes all through."""
+    text = body[:SNIFFED_BYTES].decode("utf-8", "replace")
+    strange = len(text) - len(text.translate(_STRANGE))
+    return strange * 10 <= len(text)
+
+
+# What text does not consist of: control characters other than tab and the line ends, and what is left
+# of bytes that are not UTF-8.
+_STRANGE = {code: None for code in (*range(9), 11, 12, *range(14, 32), 0xFFFD)}
 
 
 def request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None = None,
@@ -385,7 +397,10 @@ def _http_event(
         boundary = boundary_of(lowered.get("content-type", ""))
         if boundary:
             fields, said = multipart_form(raw[:INSPECTED_BYTES], boundary)
-    textual = not content_type or any(t in content_type for t in TEXT_TYPES) or looks_like_text(raw)
+    # Whether a zero byte in the body means anything: in text it does, whatever the body is called.
+    # An upload sent without a content type, or under the one a client sets by default, is still
+    # an upload.
+    textual = looks_like_text(raw)
     # Every body is read as text, whatever it is called and whatever it looks like. An application
     # that takes a body for JSON under any name, or that forgives a broken byte, would otherwise be
     # reached past every rule about bodies by a wrong content type or one stray byte.
@@ -459,7 +474,6 @@ def _names_secret(name: str) -> bool:
 
 
 _SECRET_WORD = re.compile("|".join(SECRET_PARAMS))
-_NAME_REST = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].\"' ")     # of a name, up to what gives it a value
 _NAME_START = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].")
 _NAME_LENGTH = 64
 _NAMES_TRIED = 64
@@ -493,7 +507,13 @@ def redact_body(text: str) -> str:
             return text
         at, end = found.start(), found.end()
         limit = min(len(text), end + _NAME_LENGTH)
-        while end < limit and text[end] in _NAME_REST:
+        while end < limit and text[end] in _NAME_START:
+            end += 1
+        # The name may end in a quotation mark, and blanks may stand before what gives it its value.
+        # Further words may not: "my secret recipe: salt" names no credential.
+        if end < len(text) and text[end] in "\"'":
+            end += 1
+        while end < limit and text[end] == " ":
             end += 1
         if end < len(text) and text[end] in "=:>":
             start = at
