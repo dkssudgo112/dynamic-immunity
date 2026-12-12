@@ -83,6 +83,7 @@ DEFAULTS: dict[str, Any] = {
         "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
     },
     "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
+    "control": {"enabled": False},  # optional cross-domain worker, see docs/enterprise.ko.md
     "feeds": {"paths": [], "sboms": [], "nginx": {}, "kev": False, "installed_python": [],
               "vendor_files": [], "osv_enabled": True},  # opt-in inventories and reference feeds
     "updates": {},               # named commands that may run after a person approves; see docs/deployment.md

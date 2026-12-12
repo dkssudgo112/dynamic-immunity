@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [`enterprise.py`](enterprise.py) | [Enterprise results](results/enterprise.json) across 20 synthetic runs plus on-disk checks after a signed rollout. Includes missed and late interventions. See [how to interpret the measurements](../docs/enterprise.md). | `PYTHONPATH=src python benchmarks/enterprise.py`, OpenSSH with Ed25519 signing |
 | `learning_robustness.py` | Scripted rule writers, careful and careless, against poisoning, veto and planted-sample cases on a server and an agent | nothing |
 | `live_writer.py` | The same server incident, with a connected model writing the rule | a connected model; each run is a handful of model calls |
 | `command_forms.py` | 139 command lines and 16 pairs of calls: does the agent gate tell "fetched content is executed" from a mention of it, or from a download that is read as data? | nothing; a second |

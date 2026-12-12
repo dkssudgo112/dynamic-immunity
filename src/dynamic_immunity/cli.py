@@ -498,6 +498,11 @@ def cmd_arena(args: argparse.Namespace) -> int:
 
     from .immune import arena
 
+    if args.surface == "enterprise":
+        from .control.arena import evaluate, report
+        result = evaluate(args.seed, args.generations)
+        _print(result) if args.json else print(report(result))
+        return 0
     if args.surface == "agent":
         result = arena.spar_agent(seed=args.seed)
     elif args.surface == "exfil":
@@ -725,6 +730,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.set_defaults(func=func)
         return p
 
+    from .control import cli as control
+    control.register(add("control", control.run, "cross-domain evidence, policy validation and site enforcement"))
+
     p = add("init", cmd_init, "create the data directory and check what is connected")
     p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")
     p.add_argument("--mode", choices=["enforce", "observe"])
@@ -825,7 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--provider", choices=("anthropic", "atlas"), help="optionally plan more normal client profiles")
     p.add_argument("--model", help="override the Anthropic model or specify an Atlas Cloud model ID")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
-    p.add_argument("--surface", choices=("server", "agent", "exfil"), default="server")
+    p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise"), default="server")
     p.add_argument("--attacker", choices=("search", "scanner", "reader", "swarm", "model"), default="search",
                    help="many careless addresses, an agent driving scanners, one that read the source, "
                         "a planner with workers that re-plans within the day, "

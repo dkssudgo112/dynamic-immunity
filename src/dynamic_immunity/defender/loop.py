@@ -85,6 +85,8 @@ class Defender:
         self.inbox = Inbox(engine.store, engine.clock)
         self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
         timers = dict(DEFAULTS["timers"])
+        if (engine.config.get("control") or {}).get("enabled"):
+            timers["control"] = 5
         if any((engine.config.get("feeds") or {}).get(field)
                for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
@@ -94,6 +96,8 @@ class Defender:
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
+        if "control" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'control'")
         for name, every in self.settings["timers"].items():
             if every and every > 0:
                 # The arena takes a second or two; it waits for its first full interval instead of
@@ -237,6 +241,12 @@ class Defender:
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
 
     def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
+        if kind == "control":
+            from ..control.service import central
+            cfg = self.engine.config.get("control") or {}
+            if not cfg.get("enabled"):
+                return {"skipped": "control disabled"}
+            return central(self.engine, cfg, self.outbox)
         if kind == "incident":
             from .. import outcomes
             result = self.investigate(payload["incident"])
@@ -678,6 +688,8 @@ class Defender:
             return {"approval": resolved.get("id"), "done": False, "error": "approved content changed after approval"}
         payload = resolved.get("payload") or {}
         action = payload.get("action")
+        if action == "control":
+            return {"approval": resolved["id"], "done": False, "note": "independent approval signature required"}
         if action == "release" and payload.get("principal"):
             released = self.engine.release(str(payload["principal"]))
             return {"approval": resolved["id"], "done": released, "released": payload["principal"],
@@ -698,6 +710,7 @@ class Defender:
                 "security_notices": self.engine.store.get("security_last", []),
                 "evolution": self.engine.store.get("evolution_last"),
                 "authorship": self.engine.store.get("hyper_last"),
+                "control": self.engine.store.get("control_last"),
                 "practice": self.engine.store.get("arena_last"),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

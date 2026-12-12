@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in [enterprise control plane](docs/enterprise.md) with authenticated multi-domain evidence, policy induction, independent approvals, staged signed releases, offline vetoes and local rollback. Exercise it with `immunity arena --surface enterprise` and the temporary CLI lab.
+
 - Close SQLite handles when a request thread exits, including when cyclic garbage collection is delayed. Added a loopback connection-lifetime regression test under a low descriptor limit.
 - Let an explicitly assigned research model author new learners and research procedures. Compare their children on identical tasks in a bounded value interpreter. Inspect the published pair and its history with `immunity evolve --lineage`.
 - Add exact installed-package and vendor evidence to local review priorities. Measure labelled outcomes, action timing and verified recovery separately from replay and loopback results. See the [research and field report](docs/hyperagents.ko.md).

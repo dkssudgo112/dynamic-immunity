@@ -450,6 +450,14 @@ class Engine:
         self._refresh(now)
         if event.dry_run:
             return self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
+        if event.surface == "agent" and self.config.get("mode", "enforce") != "observe" and \
+                self.config["agent"].get("control_client"):
+            from .control.client import permits_tool
+            mcp = bool(event.view.get("mcp_server") or event.view.get("source") == "mcp-proxy")
+            if not permits_tool(self.config["agent"]["control_client"], mcp):
+                # Local constraints cannot relax existing decisions or become evidence against the tool itself.
+                reason = Reason("control.site", "The local site did not authorize this tool", "deny", origin="control")
+                return Decision("deny", "normal", event.principals[0], event.id, reasons=[reason])
         if event.surface != "server":
             return self._judge(event, now)      # type: ignore[return-value]
         refused = self._still_blocked(event, now)

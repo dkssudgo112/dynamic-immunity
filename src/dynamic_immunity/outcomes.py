@@ -13,7 +13,7 @@ SOURCES = ("operator", "runtime", "loopback", "replay")
 KINDS = ("normal", "restricted", "incident", "action", "update", "rollback", "recovery", "false_positive",
          "rule", "research", "notice", "approval")
 FAMILIES = ("unknown", "ordinary", "witness", "frontier", "authored", "vulnerability", "malicious-package",
-            "vendor", "asset", "manual", "server", "agent", "host")
+            "vendor", "asset", "manual", "server", "agent", "host", "enterprise")
 
 
 def _number(x: Any) -> bool:

@@ -21,6 +21,8 @@
 
 **An AI defender for running servers and running AI agents.** Put it in front of a server, or hook it into a coding agent, and it blocks attacks as they happen, studies them, writes its own blocking rules, proves those rules on recorded traffic before they block anything, and shares the proven ones with other installations.
 
+**[Enterprise control plane](docs/enterprise.md)** · Opt in with `immunity control` to correlate signals from identity, VDI, hosts, networks, databases, virtualization, Gerrit, Jenkins, cloud and recovery systems. A site enforces independently signed policies at the authorization points you integrate. Log adapters alone provide visibility. Try `immunity arena --surface enterprise` for an isolated synthetic evaluation.
+
 The attacker may be an AI that changes its approach every few seconds. So the defender is an AI too, and it works while the system runs, not at the next review.
 
 ```bash

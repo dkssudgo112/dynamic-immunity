@@ -60,3 +60,10 @@ jobs:
         run: python -m unittest tests.test_nginx -v
         env:
           PYTHONPATH: src
+      - name: Exercise independent policy releases and real local enforcement
+        if: matrix.python == '3.14'
+        run: |
+          python -m unittest discover -s tests -p 'test_control.py' -v
+          python scripts/enterprise_lab.py
+        env:
+          PYTHONPATH: src

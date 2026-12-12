@@ -1,0 +1,195 @@
+"""Operator and role-specific entry points. Keep private key paths out of the worker configuration."""
+from __future__ import annotations
+
+import argparse
+import csv
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+
+from . import adapters, gates, node, policy, release, service, stream
+from .model import MAX_BODY, Refused, canonical, parse, require
+from .service import read
+
+
+def register(parent):
+    parent.add_argument("--config", metavar="FILE", help="trusted local JSON settings, or use the home's control block")
+    sub = parent.add_subparsers(dest="operation", required=True)
+
+    def command(name, help_text, *names):
+        parser = sub.add_parser(name, help=help_text)
+        for arg in names:
+            parser.add_argument(arg)
+        return parser
+
+    command("collect", "normalize and sign local JSON lines from stdin", "source")
+    command("ingest", "verify a batch of up to 256 signed JSON lines from stdin")
+    command("tick", "consume signed events and process cases or local containment")
+    command("cases", "show recent cross-domain cases")
+    command("label", "adjudicate a case", "case_id").add_argument("verdict", choices=("normal", "incident"))
+    command("learn", "propose an additive policy from labelled cases")
+    command("candidate", "print the latest candidate for an independent review")
+    command("validate", "evaluate a candidate on independent cases and sign", "candidate", "evidence", "key")
+    command("request", "route a digest-bound approval through the outbox", "packet")
+    command("approve", "countersign an approved request", "packet", "identifier", "key")
+    command("publish", "publish to the canary, or the fleet with a witness", "approved", "key").add_argument("--proof")
+    command("install", "install one verified artifact", "artifact")
+    command("probe", "run local service and regression checks", "evidence").add_argument("--unhealthy", action="store_true")
+    command("attest", "sign successful canary observations", "key")
+    command("status", "show current local deployment and last tick")
+    command("actions", "show pending site-specific leases")
+    command("history", "show the latest site deployment and action receipts")
+    command("ack", "record a local bridge receipt", "identifier").add_argument("outcome", choices=("applied", "failed"))
+    command("ticket", "issue a one-use recovery ticket", "request", "key")
+    command("check", "veto a trusted operation, returning exit code 1 for a denial", "request").add_argument("--ticket")
+    command("gerrit", "synchronous ref-update or commit-received hook").add_argument("hook", nargs=argparse.REMAINDER)
+    command("context", "encode the identity context for local OPA", "request")
+    command("opa", "compile the current local OPA bundle", "path")
+    command("bridge", "write signed desired state for a local enforcement bridge", "path")
+    serve = command("serve", "watch a site, optionally serving local HTTP authorization")
+    serve.add_argument("--port", type=int, help="127.0.0.1 only, requires scoped clients")
+    serve.add_argument("--interval", type=float, default=1)
+
+
+def _emit(result):
+    print(canonical(result).decode(), flush=True)
+
+
+def _incoming():
+    while True:
+        raw = sys.stdin.buffer.readline(MAX_BODY + 1)
+        if not raw:
+            break
+        yield parse(raw)
+
+
+def _serve(site, args):
+    require(.1 <= args.interval <= 10, "polling interval must be 0.1 to 10 seconds")
+    http = gates.server(site, args.port) if args.port is not None else None
+    previous = None
+    thread = None
+    try:
+        while True:
+            status = service.local_tick(site)
+            if http and not thread:
+                thread = threading.Thread(target=http.serve_forever, daemon=True)
+                thread.start()
+            latest = (status["active"], status["healthy"], status["waiting"], status["errors"], status["rollback"])
+            if previous != latest or status.get("input", {}).get("rejected"):
+                _emit(status)
+            previous = latest
+            time.sleep(args.interval)
+    except KeyboardInterrupt:
+        return
+    finally:
+        if http:
+            if thread:
+                http.shutdown()
+                thread.join()
+            http.server_close()
+
+
+def _execute(args):
+    from ..cli import _engine, _outbox
+    op = args.operation
+    engine = None if args.config else _engine(args)
+    config = read(args.config) if args.config else engine.config.get("control", {})
+    require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op == "collect":
+        adapters.validate_ingress(config)
+        for row in _incoming():
+            event = adapters.normalize(config, args.source, row)
+            if event:
+                _emit(adapters.seal(config, event))
+        return
+    if op == "validate":
+        return release.validate(read(args.candidate), read(args.evidence), config, args.key, time.time(),
+                                config.get("prior"))
+    if op == "publish":
+        return release.publish(read(args.approved), config, args.key, time.time(), read(args.proof) if args.proof else None)
+    if op == "ticket":
+        return node.recovery_ticket(config, read(args.request), args.key, time.time())
+
+    engine = engine or _engine(args)
+    store, now = engine.store, engine.clock()
+    if op == "request":
+        outbox = _outbox(engine)
+        identifier = release.request(read(args.packet), config, outbox, now)
+        outbox.pump()
+        return {"approval": identifier}
+    if op == "approve":
+        return release.approve(read(args.packet), config, _outbox(engine), args.identifier, args.key, now)
+    if op == "ingest":
+        data = []
+        for frame in _incoming():
+            require(len(data) < 256, "use a spool for large batches")
+            data.append(frame)
+        return stream.accept(store, config, data, now)
+    if op in ("cases", "label", "learn", "candidate", "tick", "status") and not config.get("node"):
+        require(config.get("audience") == "central", "central destination required")
+        stream.bind(store, config)
+        if op == "cases":
+            return stream.cases(store, config["tenant"])
+        if op == "label":
+            return service.adjudicate(engine, config, args.case_id, args.verdict)
+        if op == "learn":
+            return policy.investigate(engine, store, config)
+        if op == "candidate":
+            result = store.get("control_candidate", {})
+            require(result.get("result") == "candidate", "no candidate available")
+            return result
+        if op == "status":
+            return {"last": store.get("control_last"), "research": store.get("control_research")}
+        outbox = _outbox(engine)
+        result = service.central(engine, config, outbox)
+        outbox.pump()
+        return result
+
+    site = node.Node(store, config, engine.clock)
+    if op == "serve":
+        return _serve(site, args)
+    if op == "tick":
+        return service.local_tick(site)
+    if op == "install":
+        return site.install(read(args.artifact))
+    if op == "probe":
+        return site.probe(read(args.evidence), service_ok=not args.unhealthy)
+    if op == "attest":
+        return site.attest(args.key)
+    if op == "status":
+        return {**site.status(), "last": store.get("control_last")}
+    if op == "actions":
+        return site.pending()
+    if op == "history":
+        return site.history()
+    if op == "ack":
+        site.acknowledge(args.identifier, args.outcome)
+        return {"acknowledged": args.identifier}
+    if op == "check":
+        return site.check(read(args.request), read(args.ticket) if args.ticket else None)
+    if op == "gerrit":
+        return gates.gerrit(site, args.hook[1:] if args.hook[:1] == ["--"] else args.hook)
+    if op == "context":
+        return gates.context(site, read(args.request))
+    if op == "opa":
+        return gates.opa(site, args.path)
+    if op == "bridge":
+        return gates.export_actions(site, args.path)
+    raise Refused("unsupported operation")
+
+
+def run(args):
+    try:
+        result = _execute(args)
+        if result is not None and args.operation != "gerrit":
+            _emit(result)
+        if args.operation in ("check", "gerrit"):
+            return 0 if result.get("decision") == "pass" else 1
+        return 1 if args.operation == "tick" and result.get("errors") else 0
+    except (ValueError, KeyError, OSError, OverflowError, IndexError, AttributeError, RecursionError,
+            sqlite3.Error, TypeError, csv.Error, subprocess.SubprocessError) as exc:
+        message = str(exc) if isinstance(exc, Refused) else "invalid input or local operation failed"
+        print("control: " + message, file=sys.stderr)
+        return 2

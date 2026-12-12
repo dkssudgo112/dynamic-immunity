@@ -1,0 +1,109 @@
+{
+  "arena": {
+    "baseline": {
+      "affected_systems": 11040,
+      "backup_preserved": 2880,
+      "contained": 0,
+      "contained_rate": 0.0,
+      "data_preserved": 0,
+      "detected": 0,
+      "detected_rate": 0.0,
+      "downtime_seconds": 0,
+      "incidents": 2880,
+      "interruptions": 0,
+      "mean_affected_systems": 3.833,
+      "median_of_seed_medians_detection_seconds": null,
+      "median_of_seed_medians_isolation_seconds": null,
+      "median_of_seed_medians_response_seconds": null,
+      "normal": 2880
+    },
+    "distinct_policies": 19,
+    "domains": [
+      "agent",
+      "backup",
+      "cloud",
+      "database",
+      "gerrit",
+      "host",
+      "iam",
+      "jenkins",
+      "mcp",
+      "network",
+      "pam",
+      "recovery",
+      "vdi",
+      "virtualization",
+      "web"
+    ],
+    "episodes": 5760,
+    "evolved": {
+      "affected_systems": 6950,
+      "backup_preserved": 2880,
+      "contained": 2007,
+      "contained_rate": 0.6969,
+      "data_preserved": 2007,
+      "detected": 2160,
+      "detected_rate": 0.75,
+      "downtime_seconds": 0,
+      "incidents": 2880,
+      "interruptions": 0,
+      "mean_affected_systems": 2.4132,
+      "median_of_seed_medians_detection_seconds": 10.0,
+      "median_of_seed_medians_isolation_seconds": 12.25,
+      "median_of_seed_medians_response_seconds": 2.0,
+      "normal": 2880
+    },
+    "per_seed_contained": [
+      96,
+      98,
+      104,
+      99,
+      102,
+      97,
+      104,
+      99,
+      103,
+      101,
+      99,
+      103,
+      102,
+      103,
+      97,
+      97,
+      102,
+      100,
+      99,
+      102
+    ],
+    "seeds": [
+      0,
+      19
+    ],
+    "source": "synthetic"
+  },
+  "enforcement": {
+    "after_restart": true,
+    "arch": "arm64",
+    "authors": [
+      "f7191b5e46e7ea79"
+    ],
+    "expiry_passed": true,
+    "os": "Darwin",
+    "rollout_cpu_and_io_ms_excluding_virtual_soak": 194.89,
+    "runtime": "3.14.2",
+    "source": "temporary stores, synthetic data, one worker",
+    "three_events_to_lease": {
+      "p50_us": 953.85,
+      "p95_us": 1344.0,
+      "p99_us": 20195.29,
+      "samples": 100
+    },
+    "unexpected_decisions": 0,
+    "warm_local_decision": {
+      "p50_us": 27.71,
+      "p95_us": 31.04,
+      "p99_us": 36.29,
+      "samples": 10000
+    }
+  }
+}

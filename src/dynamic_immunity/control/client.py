@@ -1,0 +1,39 @@
+"""Authenticated local pre-operation checks for applications and existing tool adapters."""
+from __future__ import annotations
+
+import base64
+import hmac
+import secrets
+from http.client import HTTPConnection
+
+from .model import SUBJECTS, TARGETS, canonical, mac, require, secret
+
+
+def permits(config, target, **identities):
+    """Trust only a fresh, signed response to this exact operation. No redirects or proxy discovery."""
+    connection = None
+    try:
+        key = secret(config["key_env"])
+        require(type(config["port"]) is int and 1 <= config["port"] <= 65535)
+        require(target in TARGETS and set(identities) <= set(SUBJECTS))
+        request = {"target": target, **identities}
+        encoded = base64.b64encode(canonical(request)).decode("ascii")
+        require(len(encoded) <= 8192)
+        nonce = secrets.token_hex(32)
+        proof = mac(key, ["check-v1", nonce, encoded])
+        connection = HTTPConnection("127.0.0.1", config["port"], timeout=.5)
+        connection.request("GET", "/check", headers={"X-DI-Nonce": nonce, "X-DI-Context": encoded, "X-DI-Proof": proof})
+        response = connection.getresponse()
+        expected = mac(key, ["verdict-v1", proof, 204])
+        return response.status == 204 and hmac.compare_digest(response.getheader("X-DI-Proof", ""), expected)
+    except Exception:
+        return False
+    finally:
+        if connection:
+            connection.close()
+
+
+def permits_tool(settings, mcp=False):
+    # The agent and its tool arguments never choose the authenticated operator.
+    actor = settings.get("actor")
+    return permits(settings, "agent.tool", actor=actor) and (not mcp or permits(settings, "mcp.call", actor=actor))
