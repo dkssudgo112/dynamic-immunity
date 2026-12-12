@@ -29,3 +29,21 @@ jobs:
         run: python -m dynamic_immunity demo all
         env:
           PYTHONPATH: src
+
+  edge:
+    # The edge (Rust) and the engine (Python) must read requests alike. The Python tests above skip
+    # that comparison because the edge is not built there.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build and test the edge
+        run: |
+          cargo build --release --locked --manifest-path edge/Cargo.toml
+          cargo test --release --locked --manifest-path edge/Cargo.toml
+      - name: Compare the edge with the engine
+        run: python -m unittest discover -s tests -p "test_edge_conformance.py"
+        env:
+          PYTHONPATH: src

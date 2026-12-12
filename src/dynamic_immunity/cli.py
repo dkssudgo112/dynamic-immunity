@@ -208,10 +208,28 @@ def cmd_authz(args: argparse.Namespace) -> int:
     listen = _host_port(args.listen)
     server = authz.make_server(engine, listen)
     print(f"Authorization endpoint on {listen[0]}:{listen[1]}")
+    if args.edge:
+        from . import edge
+        companion = edge.Companion(engine)
+        companion.start()
+        print(f"Edge: policy and passed requests in {companion.directory}")
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
+    return 0
+
+
+def cmd_edge(args: argparse.Namespace) -> int:
+    from . import edge
+    engine = _engine(args)
+    policy = edge.snapshot(engine)
+    if args.out:
+        edge.write(policy, Path(args.out))
+        print(f"Wrote {args.out}: {len(policy['rules'])} rules, {len(policy['blocked'])} blocked, "
+              f"{len(policy['suspect'])} under suspicion")
+    else:
+        _print(policy)
     return 0
 
 
@@ -556,11 +574,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = add("authz", cmd_authz, "answer allow/deny for nginx auth_request, Traefik forwardAuth or Envoy ext_authz")
     p.add_argument("--listen", default="127.0.0.1:9191")
+    p.add_argument("--edge", action="store_true",
+                   help="keep edge/policy.json current and take in edge/passed.jsonl, for an edge in front")
     p.add_argument("--print-nginx", action="store_true", help="print an nginx configuration snippet and exit")
     p.add_argument("--no-defender", action="store_true")
     p.add_argument("--dashboard", type=int, metavar="PORT")
 
     add("hook", cmd_hook, "Claude Code hook entry point (reads the hook JSON on stdin)")
+    p = add("edge", cmd_edge, "print the policy an edge in front of the engine enforces (see docs/edge.md)")
+    p.add_argument("action", choices=["policy"])
+    p.add_argument("--out", help="write it to this file instead")
+
     p = add("install-hooks", cmd_install_hooks, "show or install the Claude Code hook")
     p.add_argument("--write", action="store_true")
     p.add_argument("--scope", choices=["project", "user"], default="project")

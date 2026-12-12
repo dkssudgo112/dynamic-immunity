@@ -38,6 +38,10 @@ The snippet declares an `upstream` with `keepalive`, so nginx reuses its connect
 
 Limits of this mode: request bodies are not seen, and the response status is not seen, so probing is not detected from 404s. Exclude static asset locations from `auth_request` to keep the number of checks down.
 
+A check the endpoint cannot read (a hundred header lines or more, a header line longer than 64 KB) is refused, not answered with an error: the snippet forwards on errors, and that must not be a way past the guard.
+
+For more traffic than one Python process should be asked about, an edge can stand between nginx and this endpoint and settle most requests itself: [edge.md](edge.md). It is experimental.
+
 This is the recommended mode for GitLab-style deployments that already bundle nginx.
 
 ### Python middleware
@@ -55,6 +59,20 @@ The middleware only enforces. Run the defender next to it:
 ```bash
 immunity defender run
 ```
+
+### When there is more traffic than the guard can judge
+
+One engine judges one request at a time. [performance.md](performance.md) has the numbers for one machine; what follows is what happens at the limit.
+
+- **A request waits for the engine at most `server.max_wait_ms` (50).** One that would wait longer is not judged. It gets the answer in `server.overload` at once: `"allow"` (the default, in line with "the guard failing does not take the site down") or `"deny"`. A `guard-overload` alert is recorded once a minute while it lasts and goes to your channels. `0` removes the limit, and requests then wait for as long as it takes.
+- **Whoever floods the guard is the one turned away.** A request that is not judged still counts against its sender's rate. While the guard is overloaded, a client above `server.burst` (60 requests in 10 seconds) is refused, whatever `server.overload` says.
+- **A blocked client is refused whatever the load.** A client that keeps sending after it was blocked is answered from memory: `server.blocked_recorded_per_minute` (30) of its requests a minute are still judged and recorded in full, because the next rule is written from them, and after that one every `server.blocked_recheck_seconds` (2). Every process asks the store who is blocked every two seconds, so a block or a release by the defender or an operator takes effect everywhere within that time.
+- **Slowed responses are limited to 32 at a time** in every adapter, so the clients being slowed down do not use up the workers.
+- An established client's record is rewritten at most every `server.touch_seconds` (60) for requests nothing is noted about. The count shown for it on the dashboard can lag by about a minute.
+
+The limit keeps the guard from adding delay. It does not make the process faster: a request that is not judged was still received and answered by it, and at several times what it can judge that work alone takes most of the processor. For that, limit connections and rate in the proxy in front (`limit_conn` and `limit_req` in nginx), or put the [edge](edge.md) there.
+
+To see it happen, start the proxy or the endpoint with `--dashboard 9190` and read `http://127.0.0.1:9190/metrics`. It is in the text format Prometheus reads: decisions by outcome (`allowed`, `refused`, `refused_from_memory`, `not_judged`) since the process started, rules in force, clients by stage.
 
 ## AI agents
 
@@ -130,6 +148,16 @@ immunity keep list
 
 No learned rule is accepted if it would refuse a request on this list, and adding an entry withdraws a rule already in force that would. Add the requests of a new feature before it ships: a sample of past traffic cannot know them. See [rules.md](rules.md#requests-that-must-keep-working).
 
+Run `immunity check-normal` to check active and observing learned HTTP deny rules against the HTTP examples an operator added. The check keeps each method, path, query, and body fixed and varies ordinary client headers. The report lists matches by rule ID and keep ID, separates matches on the original example from those found only with a profile, and includes each rule's state and scope. These are possible false positives for review. The command evaluates rule predicates and leaves the database contents unchanged.
+
+```bash
+immunity check-normal
+immunity check-normal --provider anthropic
+immunity check-normal --provider atlas --model MODEL_ID
+```
+
+The first command runs locally. The optional planners receive a catalog of predefined client, language, and response compression choices. The request examples, rules, and results stay local. Anthropic uses the existing [Anthropic API provider](defender.md#the-anthropic-api-provider). Atlas Cloud uses `ATLASCLOUD_API_KEY` and the selected chat model. The command prints JSON and exits with 0 for a completed check without matches, 1 for potential false positives, or 2 when it cannot complete the check.
+
 ## Security updates
 
 Register the command yourself. The defender can only ask for it by name.
@@ -148,16 +176,6 @@ Register the command yourself. The defender can only ask for it by name.
 ```bash
 immunity update request gitlab --reason "advisory for the installed version"
 immunity approvals
-Run `immunity check-normal` to check active and observing learned HTTP deny rules against the HTTP examples an operator added. The check keeps each method, path, query, and body fixed and varies ordinary client headers. The report lists matches by rule ID and keep ID, separates matches on the original example from those found only with a profile, and includes each rule's state and scope. These are possible false positives for review. The command evaluates rule predicates and leaves the database contents unchanged.
-
-```bash
-immunity check-normal
-immunity check-normal --provider anthropic
-immunity check-normal --provider atlas --model MODEL_ID
-```
-
-The first command runs locally. The optional planners receive a catalog of predefined client, language, and response compression choices. The request examples, rules, and results stay local. Anthropic uses the existing [Anthropic API provider](defender.md#the-anthropic-api-provider). Atlas Cloud uses `ATLASCLOUD_API_KEY` and the selected chat model. The command prints JSON and exits with 0 for a completed check without matches, 1 for potential false positives, or 2 when it cannot complete the check.
-
 immunity approvals approve apr_1a2b3c4d5e
 ```
 

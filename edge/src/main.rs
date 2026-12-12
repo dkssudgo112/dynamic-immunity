@@ -1,0 +1,242 @@
+//! immunity-edge: a pre-filter between the front proxy and the Dynamic Immunity engine.
+//!
+//! It refuses blocked clients, passes the requests the engine would have nothing to say about,
+//! and hands everything else to the engine. The contract is `docs/edge.md`.
+
+#![forbid(unsafe_code)]
+
+mod plain;
+mod policy;
+mod rules;
+mod server;
+mod spool;
+
+use std::collections::HashMap;
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde_json::{Map, Value};
+
+use plain::{Request, View};
+use policy::Policy;
+
+const USAGE: &str = "\
+usage:
+  immunity-edge serve --listen ADDR:PORT --engine ADDR:PORT --dir DIR [--sample 50] [--max-connections 512]
+      Answer the front proxy's check requests. DIR is the engine's edge directory: policy.json is
+      read from it, passed.jsonl is written to it.
+  immunity-edge explain --policy FILE
+      Read requests from standard input, one JSON object a line
+      ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
+      and say for each what the edge would do and how it reads the request.
+";
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let outcome = match arguments.first().map(String::as_str) {
+        Some("serve") => serve(&arguments[1..]),
+        Some("explain") => explain(&arguments[1..]),
+        Some("--help" | "-h" | "help") => {
+            print!("{USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        _ => Err(String::new()),
+    };
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) if error.is_empty() => {
+            eprint!("{USAGE}");
+            ExitCode::from(2)
+        }
+        Err(error) => {
+            eprintln!("immunity-edge: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// `--name value` and `--name=value`, for the names given.
+fn options(arguments: &[String], known: &[&str]) -> Result<HashMap<String, String>, String> {
+    let mut found = HashMap::new();
+    let mut rest = arguments.iter();
+    while let Some(argument) = rest.next() {
+        let (name, value) = match argument.split_once('=') {
+            Some((name, value)) => (name, Some(value.to_string())),
+            None => (argument.as_str(), None),
+        };
+        if !known.contains(&name) {
+            return Err(format!("unknown argument {argument}"));
+        }
+        let value = value.or_else(|| rest.next().cloned()).ok_or(format!("{name} needs a value"))?;
+        found.insert(name.to_string(), value);
+    }
+    Ok(found)
+}
+
+fn serve(arguments: &[String]) -> Result<(), String> {
+    let given = options(arguments, &["--listen", "--engine", "--dir", "--sample", "--max-connections"])?;
+    let required = |name: &str| given.get(name).cloned().ok_or(format!("{name} is required"));
+    let number = |name: &str, default: u64| match given.get(name) {
+        None => Ok(default),
+        Some(text) => text.parse::<u64>().map_err(|_| format!("{name} needs a number")),
+    };
+    let options = server::Options {
+        listen: required("--listen")?,
+        engine: required("--engine")?,
+        dir: PathBuf::from(required("--dir")?),
+        sample: number("--sample", 50)?,
+        max_connections: number("--max-connections", 512)? as usize,
+    };
+    server::serve(options).map_err(|error| error.to_string())
+}
+
+fn explain(arguments: &[String]) -> Result<(), String> {
+    let given = options(arguments, &["--policy"])?;
+    let path = given.get("--policy").ok_or("--policy is required")?;
+    let text = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+    let policy = Policy::parse(&text).map_err(|error| format!("{path}: {error}"))?;
+    explain_lines(&policy).map_err(|error| error.to_string())
+}
+
+fn explain_lines(policy: &Policy) -> io::Result<()> {
+    let mut input = BufReader::with_capacity(1 << 16, io::stdin());
+    let mut output = BufWriter::with_capacity(1 << 16, io::stdout());
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        let answer = catch_unwind(AssertUnwindSafe(|| explain_line(policy, &line)));
+        let answer = answer.unwrap_or_else(|_| told("ask", "internal error"));
+        output.write_all(answer.to_string().as_bytes())?;
+        output.write_all(b"\n")?;
+        // Someone who sends one line and waits for the answer gets it; a file is answered in bulk.
+        if input.buffer().is_empty() {
+            output.flush()?;
+        }
+    }
+    output.flush()
+}
+
+fn told(decision: &str, why: &str) -> Value {
+    let mut answer = Map::new();
+    answer.insert("decision".to_string(), Value::from(decision));
+    answer.insert("why".to_string(), Value::from(why));
+    Value::Object(answer)
+}
+
+/// The decision for one request, with the same function `serve` uses, and the edge's reading of it.
+fn explain_line(policy: &Policy, line: &[u8]) -> Value {
+    let bad = || told("ask", "bad input");
+    let Ok(Value::Object(input)) = serde_json::from_slice::<Value>(line) else { return bad() };
+    let text = |key: &str| input.get(key).and_then(Value::as_str);
+    let (Some(method), Some(target), Some(ip)) = (text("method"), text("target"), text("ip")) else { return bad() };
+    let mut headers = Vec::new();
+    match input.get("headers") {
+        None => {}
+        Some(Value::Array(pairs)) => {
+            for pair in pairs {
+                match pair.as_array().map(Vec::as_slice) {
+                    Some([Value::String(name), Value::String(value)]) => headers.push((name.as_bytes(), value.as_bytes())),
+                    _ => return bad(),
+                }
+            }
+        }
+        Some(_) => return bad(),
+    }
+    let request = Request { method: method.as_bytes(), target: target.as_bytes(), ip: ip.as_bytes(), headers, irregular: false };
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64());
+    // No count of the address's requests here: the burst step needs a server that has seen them.
+    let (decision, why) = policy.decide(&request, now, None);
+    let mut answer = told(decision.name(), &why.to_string());
+    let view = plain::read(&request, &policy.reading).ok();
+    if let Value::Object(answer) = &mut answer {
+        answer.insert("plain".to_string(), Value::from(view.is_some()));
+        answer.insert("rules".to_string(), Value::from(view.as_ref().map(|view| policy.matching(view)).unwrap_or_default()));
+        if let Some(view) = &view {
+            answer.insert("view".to_string(), view_json(view));
+        }
+    }
+    answer
+}
+
+fn view_json(view: &View) -> Value {
+    let mut fields = Map::new();
+    let texts = [
+        ("method", view.method.as_str()),
+        ("path", view.path.as_str()),
+        ("path_clean", view.path.as_str()),
+        ("path_template", view.path_template.as_str()),
+        ("route", view.route.as_str()),
+        ("query", view.query.as_str()),
+        ("target", view.target.as_str()),
+        ("ua", view.ua.as_str()),
+        ("host", view.host),
+        ("content_type", view.content_type),
+        ("ip", view.ip),
+    ];
+    for (name, value) in texts {
+        fields.insert(name.to_string(), Value::from(value));
+    }
+    fields.insert("param_names".to_string(), Value::from(view.param_names.clone()));
+    fields.insert("args".to_string(), Value::from(view.args.clone()));
+    Value::Object(fields)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn explained(line: &str) -> Value {
+        explain_line(&Policy::parse(policy::tests::POLICY).unwrap(), line.as_bytes())
+    }
+
+    #[test]
+    fn explains_a_plain_request() {
+        let answer = explained(r#"{"method":"get","target":"/Shop/42?Tab=1","headers":[["Host","a"],["User-Agent","B  c"]],"ip":"203.0.113.7"}"#);
+        assert_eq!(answer["decision"], "pass");
+        assert_eq!(answer["why"], "clear");
+        assert_eq!(answer["plain"], true);
+        assert_eq!(answer["rules"], Value::Array(vec![]));
+        let view = answer["view"].as_object().unwrap();
+        let keys: Vec<&str> = view.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["args", "content_type", "host", "ip", "method", "param_names", "path", "path_clean", "path_template", "query", "route", "target", "ua"]);
+        assert_eq!(view["method"], "GET");
+        assert_eq!(view["path"], "/shop/42");
+        assert_eq!(view["path_clean"], "/shop/42");
+        assert_eq!(view["route"], "/shop/{n}");
+        assert_eq!(view["target"], "/shop/42?tab=1");
+        assert_eq!(view["ua"], "b c");
+        assert_eq!(view["args"], Value::from(vec!["tab=1"]));
+        assert_eq!(view["param_names"], Value::from(vec!["tab"]));
+    }
+
+    #[test]
+    fn explains_why_the_engine_is_asked() {
+        let answer = explained(r#"{"method":"GET","target":"/a%27","headers":[],"ip":"203.0.113.7"}"#);
+        assert_eq!((answer["decision"].as_str(), answer["why"].as_str()), (Some("ask"), Some("not plain: percent")));
+        assert_eq!(answer["plain"], false);
+        assert!(answer.get("view").is_none());
+
+        // Blocked and plain: the decision is made first, the reading is reported all the same.
+        let answer = explained(r#"{"method":"GET","target":"/admin?q=union+select","ip":"203.0.113.9"}"#);
+        assert_eq!((answer["decision"].as_str(), answer["why"].as_str()), (Some("refuse"), Some("blocked")));
+        assert_eq!(answer["plain"], true);
+        assert_eq!(answer["rules"], Value::from(vec!["sqli", "admin"]));
+        assert_eq!(answer["view"]["query"], "q=union select");
+    }
+
+    #[test]
+    fn bad_lines_are_answered_too() {
+        for line in ["", "\n", "{", "[]", "5", r#"{"method":"GET"}"#, r#"{"method":"GET","target":"/","ip":5}"#,
+            r#"{"method":"GET","target":"/","ip":"a","headers":{"a":"b"}}"#, r#"{"method":"GET","target":"/","ip":"a","headers":[["a"]]}"#,
+            r#"{"method":"GET","target":"/","ip":"a","headers":[["a",1]]}"#, "\u{feff}{}"] {
+            assert_eq!(explained(line), told("ask", "bad input"), "{line:?}");
+        }
+        assert_eq!(explain_line(&Policy::parse(policy::tests::POLICY).unwrap(), b"\xff\xfe"), told("ask", "bad input"));
+    }
+}

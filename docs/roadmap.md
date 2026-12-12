@@ -17,7 +17,9 @@ Nothing here is promised. It is the order we would work in.
 - Run the learning benchmark with more models as the rule writer, and against a public agent suite.
 - Measure how well a model fills the keep list from an application's code, and what the list misses.
 - Read the two allergy-attack papers in full and check the cases built from their abstracts against them.
-- Measure the proxy and the authz endpoint under load and publish the numbers.
+- Measure the proxy under load (the authz endpoint and the engine are in [performance.md](performance.md)), and the edge on a second machine and behind a real nginx.
+- Decide Traefik and Envoy checks at the edge, not only nginx `auth_request`.
+- Let several engine processes share one store safely: today two processes that judge the same client at the same moment can lose one of the two updates.
 - Exercise the `codex`, `gemini`, `agy` and API-key providers against the real services.
 - Try the chat channels against real Slack, Discord and Telegram workspaces.
 - Keep the log tail's read position across restarts.
@@ -35,7 +37,7 @@ Nothing here is promised. It is the order we would work in.
 ## Later
 
 - Score the guard on public scenario suites (AgentDojo, CRS regression tests). The benchmark in `benchmarks/` is synthetic.
-- A second engine implementation for high-traffic sites.
+- Inspect request bodies in front of a busy site. The authz mode and the edge see none; Envoy `ext_proc` or a Coraza plugin would.
 
 ## Not planned
 

@@ -1,0 +1,20 @@
+[package]
+name = "immunity-edge"
+version = "0.1.0"
+edition = "2021"
+description = "A pre-filter in front of the Dynamic Immunity engine: refuses blocked clients, passes what no rule could match, asks the engine about the rest."
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "immunity-edge"
+path = "src/main.rs"
+
+[dependencies]
+regex = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

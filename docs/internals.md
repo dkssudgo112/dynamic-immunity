@@ -50,6 +50,7 @@ engine.feedback(event.id, status=200) # after: HTTP status, or ok=True/False for
 - `escalate(principal, stage=, seconds=, reason=, source=)`: tighten only
 - `add_danger(principal, danger, why)`: for signals that are not events
 - `bump_rules()`: after changing anything the engine caches between reloads: antibodies, decoy paths, sensitive prefixes, canary files, fever
+- `note_passed(principal, count, first=)`, `sample_passed(event)`: for an enforcement point in front of the engine that passed requests without asking; see `edge.py`
 - `engine.store`: see below. `engine.config`: merged configuration. `engine.home`: data directory.
 
 ### Store
@@ -64,7 +65,6 @@ Well-known keys: `canaries` (list of canary file paths), `decoy_excluded`, `deco
 
 `notify.emit(home, kind, payload)` appends to `alerts.jsonl`. It does no network I/O. Delivery to people is the outbox's job.
 
-## Safety invariants
 ## The request path
 
 A decision about a request should cost tens of microseconds and should not get slower as rules are learned. Four things keep it that way; `benchmarks/latency.py` measures them and `tests/test_hot_path.py` and `tests/test_rule_matching.py` pin them down.
@@ -76,6 +76,7 @@ A decision about a request should cost tens of microseconds and should not get s
 
 What the engine keeps in memory for this (`_blocked`, `_uncounted`, `_reservoirs`) never decides anything by itself. It says when the stored record need not be read or rewritten. `_blocked` is brought in line with the store every two seconds (`Engine._sync_blocked`), because other processes share the store, and `_uncounted` is written to it once a minute.
 
+## Safety invariants
 
 - The defender can tighten on its own. Loosening (release, retire, approve a changed tool) needs deterministic evidence or a person.
 - Text that came from a client, a web page or a tool result is data. It is wrapped and labelled before a model sees it and is never loaded as instructions.

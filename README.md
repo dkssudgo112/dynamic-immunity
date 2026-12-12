@@ -294,16 +294,17 @@ This is version 0.0.1, a pre-release. It has not been run in production by anyon
 
 What has actually been verified so far:
 
-- 293 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13.
+- 378 unit and integration tests. CI runs them and the demos on Linux, macOS and Windows with Python 3.10, 3.12 and 3.13. Nine of them compare the edge with the engine; CI builds the edge and runs those on Linux.
 - The learning loop was measured offline against rule poisoning, veto and planted-sample cases, with scripted rule writers and with `claude` as the writer. See [docs/evaluation.md](docs/evaluation.md).
 - The agent gate's reading of command lines was measured on 139 command lines written for it and on 27 regression cases of another project.
+- What the guard costs a request was measured on one machine with made-up traffic: about 0.06 ms per request in process, and about 6,500 checks a second through the `authz` endpoint, or 58,000 and more with the experimental edge in front. See [docs/performance.md](docs/performance.md).
 - The AI defender was run end to end with the `claude` CLI. The `codex`, `gemini`, `agy` and API-key providers are implemented against their documented interfaces but were not exercised against the real services during development.
 - The Claude Code hook was tested against a real Claude Code session.
 - The chat channels were tested against local stand-ins for the Slack, Discord and Telegram APIs, not the real services.
 
 Known limits:
 
-- The built-in proxy speaks HTTP/1.1 and has not been load-tested. No throughput figures are claimed. Use the `authz` mode behind your existing proxy for anything busy.
+- One engine process judges one request at a time. A request that would wait for it longer than `server.max_wait_ms` (50) is not judged: by default it passes and an alert is recorded. The built-in proxy speaks HTTP/1.1 and has not been load-tested, so use the `authz` mode behind your existing proxy for anything busy, and the experimental [edge](docs/edge.md) in front of that for more than one process can judge.
 - In `authz` mode request bodies are not inspected.
 - A single well-formed request from a client with no history, matching no rule, passes. So does an attacker using a valid stolen account in an ordinary way. This is a layer, not a wall.
 - A learned rule or a model can be wrong, and both can be pushed to be. Scope, replay, observation, expiry and the false-positive command (`immunity antibody false-positive <id>`) exist for that reason. [docs/evaluation.md](docs/evaluation.md) lists what still gets through.
@@ -318,6 +319,8 @@ Known limits:
 | [The AI defender](docs/defender.md) | Connecting models, roles, cross-checks, cost controls |
 | [Rules and vaccine packs](docs/rules.md) | The antibody format, its lifecycle and its scope |
 | [Evaluation](docs/evaluation.md) | Can the learning be turned against its owner? What was measured, before and after |
+| [Performance](docs/performance.md) | What the guard costs a request, how much one process judges, what happens beyond that |
+| [The edge](docs/edge.md) | Experimental: a fast program in front of the engine that settles the requests needing no judgement |
 | [The arena](docs/arena.md) | A simulated attacker against the defence, in memory, generation by generation |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |
 | [Safety](docs/safety.md) | What it never does, what it stores |

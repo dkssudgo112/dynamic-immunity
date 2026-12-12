@@ -14,3 +14,4 @@ venv/
 immunity.db*
 alerts.jsonl
 *.sha256.tmp
+edge/target/
