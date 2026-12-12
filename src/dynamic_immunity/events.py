@@ -24,6 +24,7 @@ TEXT_TYPES = ("json", "x-www-form-urlencoded", "xml", "text/", "graphql")
 INSPECTED_BYTES = 65536     # of a body, from its start
 SNIFFED_BYTES = 2048        # of a body of an unnamed kind, to tell text from anything else
 MULTIPART_PARTS = 200
+DISPOSITION_BYTES = 2048    # of a Content-Disposition line
 
 
 @dataclass
@@ -137,19 +138,21 @@ def multipart_parts(body: bytes, boundary: bytes) -> list[bytes]:
     return parts
 
 
-def _parameters(text: bytes) -> list[bytes]:
-    """``text`` split at the semicolons that are not inside a quoted string."""
+def _parameters(text: bytes, quotes: bool = True, escapes: bool = True) -> list[bytes]:
+    """``text`` split at semicolons: all of them, or those outside quoted strings (``quotes``), where a
+    backslash may keep a quotation mark from ending the string (``escapes``). Applications read a
+    header in each of these ways."""
     parts: list[bytes] = []
     start = at = 0
     quoted = False
     while at < len(text):
         byte = text[at:at + 1]
         if quoted:
-            if byte == b"\\":
+            if escapes and byte == b"\\":
                 at += 1
             elif byte == b'"':
                 quoted = False
-        elif byte == b'"':
+        elif quotes and byte == b'"':
             quoted = True
         elif byte == b";":
             parts.append(text[start:at])
@@ -177,13 +180,18 @@ def _unquoted(value: bytes) -> bytes:
     return bytes(out)
 
 
-def _disposition(head: bytes) -> tuple[bytes | None, bytes | None]:
-    """The ``name`` and the ``filename`` a part's Content-Disposition gives it."""
+def _disposition(head: bytes) -> tuple[bytes | None, bytes | None, bool]:
+    """The ``name`` and the ``filename`` a part's Content-Disposition gives it, and whether the part
+    is a file for certain: one such line, with a plain ``filename`` however the line is read.
+    ``filename*`` alone does not make it one, because not every application knows it."""
     name = filename = None
+    lines = 0
+    certain = False
     for line in head.split(b"\n"):
-        line = line.strip()
+        line = line.strip()[:DISPOSITION_BYTES]
         if line[:20].lower() != b"content-disposition:":
             continue
+        lines += 1
         for parameter in _parameters(line[20:]):
             key, _, value = parameter.partition(b"=")
             key, value = key.strip().lower(), value.strip()
@@ -193,29 +201,32 @@ def _disposition(head: bytes) -> tuple[bytes | None, bytes | None]:
                 name = value
             elif key in (b"filename", b"filename*"):
                 filename = value
-    return name, filename
+        certain = all(
+            any(parameter.partition(b"=")[0].strip().lower() == b"filename"
+                for parameter in _parameters(line[20:], quotes, escapes))
+            for quotes, escapes in ((False, False), (True, False), (True, True)))
+    return name, filename, certain and lines == 1
 
 
-def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]], str, str]:
-    """Read a ``multipart/form-data`` body: its fields as (name, value), and the text to look into,
-    in two pieces: what the form says, and what its files contain.
+def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]], str]:
+    """Read a ``multipart/form-data`` body: its fields as (name, value), and what the form says as
+    one text, ``name=value&...``.
 
     For a file the value is the name it was sent under: what a file is called is something an
-    application acts on. The text is the fields as ``name=value&...``, then whatever in the body is
-    no part a form would have, then what the files contain. Nothing of the body is left out of it:
-    applications take such a body apart in ways that differ, and whatever this reading takes for a
-    file, or for no part at all, another may take for a field. The fields come first because only
-    the beginning of a long text is looked into, and a file must not push them out of it.
+    application acts on, what it contains is not a parameter, and it is not read. A part counts as
+    a file only if it is one however its header is read (``_disposition``); a part that one
+    application would take for a file and another for a field is read as a field, and its file
+    name as well. Whatever in the body is no part a form would have (text before the first
+    delimiter, a part without a name) is in the text too.
     """
     parts = multipart_parts(body, boundary)
     fields: list[tuple[str, str]] = []
     loose: list[bytes] = [part for part in parts[:1] if part.strip()]
-    files: list[bytes] = []
     for part in parts[1:]:
         head, found, content = part.partition(b"\r\n\r\n")
         if not found:
             head, found, content = part.partition(b"\n\n")
-        name, filename = _disposition(head) if found else (None, None)
+        name, filename, certain = _disposition(head) if found else (None, None, False)
         if name is None and filename is None:
             if part.strip():
                 loose.append(part)
@@ -224,15 +235,13 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
             content = content[:-2]
         elif content[-1:] == b"\n":
             content = content[:-1]
-        if filename is None:
-            value = content
-        else:
-            value = filename
-            if content:
-                files.append(content)
-        fields.append(((name or b"").decode("utf-8", "replace"), value.decode("utf-8", "replace")))
+        key = (name or b"").decode("utf-8", "replace")
+        if not certain:
+            fields.append((key, content.decode("utf-8", "replace")))
+        if filename is not None:
+            fields.append((key, filename.decode("utf-8", "replace")))
     said = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
-    return fields, "&".join(said), "&".join(piece.decode("utf-8", "replace") for piece in files)
+    return fields, "&".join(said)
 
 
 def looks_like_text(body: bytes) -> bool:
@@ -371,20 +380,16 @@ def _http_event(
     raw = body if isinstance(body, bytes) else body.encode("utf-8", "replace")
     body_text = raw[:INSPECTED_BYTES].decode("utf-8", "replace") if isinstance(body, bytes) else body
     fields: list[tuple[str, str]] = []
-    said = contained = ""
+    said = ""
     if raw and "multipart/form-data" in content_type:
         boundary = boundary_of(lowered.get("content-type", ""))
         if boundary:
-            fields, said, contained = multipart_form(raw[:INSPECTED_BYTES], boundary)
-    named = not content_type or any(t in content_type for t in TEXT_TYPES)
-    if said or contained:
-        inspected = said + "&" + contained if said and contained else said or contained
-    elif body_text and (named or looks_like_text(raw)):
-        # Text under a name the guard does not know is read too: an application that takes a body
-        # for JSON whatever it is called would otherwise be reached past every rule about bodies.
-        inspected = body_text
-    else:
-        inspected = ""
+            fields, said = multipart_form(raw[:INSPECTED_BYTES], boundary)
+    textual = not content_type or any(t in content_type for t in TEXT_TYPES) or looks_like_text(raw)
+    # Every body is read as text, whatever it is called and whatever it looks like. An application
+    # that takes a body for JSON under any name, or that forgives a broken byte, would otherwise be
+    # reached past every rule about bodies by a wrong content type or one stray byte.
+    inspected = said or body_text
     body_norm = norm_text(inspected, plus="urlencoded" in content_type) if inspected else ""
     safe_headers = {k: (_digest(v) if k in SECRET_HEADERS else v) for k, v in lowered.items()}
     view = {
@@ -406,7 +411,7 @@ def _http_event(
         # A zero byte in what a request says is a way to cut a text short where one reader stops and
         # the next does not. In a file, or in a body that is no text at all, it is what such data
         # is made of: every image has one in its first few bytes.
-        "has_null": has_null(target) or has_null((said if said or contained else inspected)[:4096]),
+        "has_null": has_null(target) or ((bool(said) or textual) and has_null(inspected[:4096])),
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
@@ -453,6 +458,19 @@ def _names_secret(name: str) -> bool:
     return any(s in name for s in SECRET_PARAMS)
 
 
+_SECRET_WORD = re.compile("|".join(SECRET_PARAMS))
+_NAME_REST = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].\"' ")     # of a name, up to what gives it a value
+_NAME_START = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].")
+_NAME_LENGTH = 64
+_NAMES_TRIED = 64
+
+
+def _not_a_credential(name: str) -> bool:
+    """A token that guards a form against forgery is named like a credential and is none: it is of
+    use only with the session it belongs to, and it stands first in the forms of whole frameworks."""
+    return "csrf" in name or "xsrf" in name or "authenticity" in name or name == "_token"
+
+
 def redact_body(text: str) -> str:
     """A body up to the first value of a parameter whose name looks like a credential.
 
@@ -461,47 +479,35 @@ def redact_body(text: str) -> str:
     a sample of normal traffic is somebody's ordinary login. By the time a body is kept it has been
     decoded, and a decoded value can contain the very characters that would mark its end: a password
     with ``&`` in it, a quotation mark that was ``%22``. So nothing is kept from where the first such
-    value begins, in ``name=value&...`` or after ``"name":``. The parameters before it stay, and
-    ``args`` still names every parameter the request had.
+    value begins. The parameters before it stay, and ``args`` still names every parameter the
+    request had.
+
+    A value begins after a name that contains one of ``SECRET_PARAMS`` and whatever gives a name its
+    value in the notation at hand: ``password=``, ``"password": ``, ``<password>``, ``password: ``.
     """
-    if not _names_secret(text):
-        return text
-    cut = -1
-    offset = 0
-    for part in text.split("&"):
-        name, found, _ = part.partition("=")
-        if found and _names_secret(name):
-            cut = offset + len(name) + 1
-            break
-        offset += len(part) + 1
-    member = _json_secret(text)
-    if member >= 0 and (cut < 0 or member < cut):
-        cut = member
-    return text if cut < 0 else text[:cut] + "<redacted>"
-
-
-def _json_secret(text: str) -> int:
-    """Where the value begins after the first ``"name":`` whose name looks like a credential, or -1.
-
-    Every stretch between two quotation marks is tried as a name, also the stretch between the end of
-    one string and the start of the next, so that an escaped quotation mark somewhere cannot put the
-    reading out of step with the text.
-    """
-    start = text.find('"')
-    while start >= 0:
-        end = text.find('"', start + 1)
-        if end < 0:
-            break
-        colon = end + 1
-        while colon < len(text) and text[colon] == " ":
-            colon += 1
-        if colon < len(text) and text[colon] == ":" and _names_secret(text[start + 1:end]):
-            value = colon + 1
-            while value < len(text) and text[value] == " ":
-                value += 1
-            return value
-        start = end
-    return -1
+    tried = 0
+    at = 0
+    while True:
+        found = _SECRET_WORD.search(text, at)
+        if found is None:
+            return text
+        at, end = found.start(), found.end()
+        limit = min(len(text), end + _NAME_LENGTH)
+        while end < limit and text[end] in _NAME_REST:
+            end += 1
+        if end < len(text) and text[end] in "=:>":
+            start = at
+            while start > max(0, at - _NAME_LENGTH) and text[start - 1] in _NAME_START:
+                start -= 1
+            tried += 1
+            if tried > _NAMES_TRIED or not _not_a_credential(text[start:end].rstrip("\"' ")):
+                end += 1
+                while end < len(text) and text[end] == " ":
+                    end += 1
+                return text[:end] + "<redacted>"
+            at = end
+        else:
+            at += 1
 
 
 def stored_view(view: dict[str, Any]) -> dict[str, Any]:
