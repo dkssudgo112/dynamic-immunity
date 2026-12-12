@@ -111,6 +111,8 @@ The Python tests are where the two implementations meet:
 
 Longer runs: `IMMUNITY_ENGINE_SEEDS=101,102,103,104 IMMUNITY_ENGINE_OPS=30000 IMMUNITY_ENGINE_LONG=1` for `test_edge_engine.py`; `tools/fuzz_reader.py`, `tools/fuzz_regex.py`, `tools/fuzz_rules.py` and `tools/fuzz_proxy.py` for as many cases as there is time for.
 
+One comparison is with a framework, not with the Python engine: `python3 tools/diff_werkzeug.py 200000 7` (from the repository's top, with Werkzeug installed) writes multipart forms in many spellings, has Werkzeug and the reader take each apart, and prints every form in which Werkzeug gives the application a field whose value the reader did not read. It should print none.
+
 The unit tests cover the test for plain requests, the field table, the three-valued rule logic, the check that decides which regular expressions both engines read alike, and the HTTP parsing. `tests/serve.rs` runs the built program between a client and a stand-in for the engine.
 
 ## Layout
