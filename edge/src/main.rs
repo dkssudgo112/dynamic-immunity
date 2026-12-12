@@ -7,6 +7,8 @@
 
 mod plain;
 mod policy;
+mod py;
+mod reader;
 mod rules;
 mod server;
 mod spool;
@@ -32,6 +34,9 @@ usage:
       Read requests from standard input, one JSON object a line
       ({\"method\": \"GET\", \"target\": \"/x?y=1\", \"headers\": [[\"Host\", \"a\"]], \"ip\": \"203.0.113.7\"}),
       and say for each what the edge would do and how it reads the request.
+  immunity-edge view [--secret-order NAME,NAME,...]
+      Read requests from standard input, one JSON object a line (as for explain, with \"body_b64\" for a body),
+      and print for each the principals and the view the engine's http_event gives, as Python prints them.
 ";
 
 fn main() -> ExitCode {
@@ -39,6 +44,7 @@ fn main() -> ExitCode {
     let outcome = match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments[1..]),
         Some("explain") => explain(&arguments[1..]),
+        Some("view") => reader::view_command(&arguments[1..]),
         Some("--help" | "-h" | "help") => {
             print!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -161,6 +167,7 @@ fn explain_line(policy: &Policy, line: &[u8]) -> Value {
             answer.insert("view".to_string(), view_json(view));
         }
     }
+    answer.sort_all_objects(); // with serde_json's "preserve_order" keys stay as inserted; this output has them sorted
     answer
 }
 

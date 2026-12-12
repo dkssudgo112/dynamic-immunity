@@ -1,0 +1,142 @@
+"""The Rust reader must read every request exactly as the Python reader does.
+
+``immunity-edge view`` (``edge/src/reader.rs``) is ``http_event`` in Rust: the same principals and the
+same view, for any request at all. This test puts twenty thousand requests to both: ordinary traffic,
+attacks in several spellings, and requests made of what two readers are most likely to read
+differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
+folds, combines or changes case in odd ways, every kind of white space, absolute and broken
+addresses, bodies of every content type, JSON that only Python accepts, headers sent twice). The two
+answers are compared as text, one line a request, and must be identical.
+
+The corpus is ``edge/tools/reader_corpus.py`` with a fixed seed; ``edge/tools/fuzz_reader.py`` runs the
+same comparison over millions of requests.
+
+The reference is Python 3.14 (Unicode 16.0.0), and the Rust reader follows it exactly. An older Python
+reads a few requests differently, for reasons that have nothing to do with the Rust reader, and under
+one those requests are left out (``reader_corpus.portable``):
+
+* a character that is unassigned in the interpreter's Unicode data, which therefore knows no lower
+  case, decomposition, combining class or digit value for it (Unicode 16.0.0 assigned 5,185), and
+  three older characters that 16.0.0 changed: U+019B and U+0264 got an upper case, and U+1171E is no
+  longer skipped by the final-sigma rule of ``str.lower()``;
+* an absolute ``http://`` or ``https://`` target, because ``urlsplit`` has checked the host
+  differently from release to release;
+* a JSON body nested more than a few hundred levels deep, which ends in ``RecursionError`` before
+  Python 3.14 and is read to the end by 3.14 and by the Rust reader.
+
+It needs the edge to be built (``cd edge && cargo build --release``) and is skipped otherwise.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import unicodedata
+import unittest
+from pathlib import Path
+
+from dynamic_immunity import events
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "edge" / "tools"
+BINARY = ROOT / "edge" / "target" / "release" / ("immunity-edge.exe" if os.name == "nt" else "immunity-edge")
+SEED, COUNT = 20261212, 20000
+REFERENCE = sys.version_info[:2] == (3, 14) and unicodedata.unidata_version == "16.0.0"
+
+
+def tools():
+    if str(TOOLS) not in sys.path:
+        sys.path.insert(0, str(TOOLS))
+    import reader_corpus
+    return reader_corpus
+
+
+def view(lines, *arguments):
+    done = subprocess.run([str(BINARY), "view", *arguments], input="".join(line + "\n" for line in lines).encode("utf-8"),
+                          capture_output=True, timeout=300)
+    assert done.returncode == 0 and not done.stderr, done.stderr.decode("utf-8", "replace")[-2000:]
+    answers = done.stdout.decode("utf-8").split("\n")       # not splitlines: U+2028 and its like are inside the lines
+    assert answers.pop() == ""
+    return answers
+
+
+@unittest.skipUnless(BINARY.is_file(), "the edge is not built: cd edge && cargo build --release")
+class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        corpus = tools()
+        cls.requests, cls.expected, cls.left_out = [], [], 0
+        for request in corpus.requests(SEED, COUNT):
+            line = corpus.python_line(request, events.http_event)
+            if corpus.portable(request, line):
+                cls.requests.append(request)
+                cls.expected.append(line)
+            else:
+                cls.left_out += 1
+        # Python joins the secret headers in the order of a set, which differs from process to process.
+        cls.order = ",".join(events.SECRET_HEADERS)
+        cls.answers = view([corpus.rust_input(request) for request in cls.requests], "--secret-order", cls.order)
+
+    def test_one_answer_for_every_request(self):
+        self.assertEqual(len(self.answers), len(self.requests))
+        if REFERENCE:
+            self.assertEqual((len(self.requests), self.left_out), (COUNT, 0))
+        else:
+            self.assertGreater(len(self.requests), COUNT * 0.6)
+
+    def test_the_two_readers_give_the_same_lines(self):
+        different = [(request, ours, theirs) for request, ours, theirs in zip(self.requests, self.answers, self.expected)
+                     if ours != theirs]
+        shown = []
+        for request, ours, theirs in different[:3]:
+            at = next((i for i, (a, b) in enumerate(zip(ours, theirs)) if a != b), min(len(ours), len(theirs)))
+            shown.append("%r\n  Rust:   %s\n  Python: %s" % ({**request, "body": request["body"][:300]},
+                                                           ascii(ours[max(0, at - 60):at + 120]), ascii(theirs[max(0, at - 60):at + 120])))
+        self.assertFalse(different, "%d of %d requests are read differently:\n%s" % (len(different), len(self.requests), "\n".join(shown)))
+
+    def test_the_python_reader_could_read_them_all(self):
+        self.assertFalse([line[:200] for line in self.expected if '"fp:unreadable"' in line])
+
+    def test_the_requests_are_of_many_kinds(self):
+        views = [json.loads(line)["view"] for line in self.expected]
+        share = lambda test: sum(1 for request, seen in zip(self.requests, views) if test(request, seen)) / len(views)
+        self.assertGreater(share(lambda request, seen: seen["args"]), 0.3)
+        self.assertGreater(share(lambda request, seen: seen["body"]), 0.2)
+        self.assertGreater(share(lambda request, seen: seen["has_null"]), 0.05)
+        self.assertGreater(share(lambda request, seen: seen["path"] != seen["path_clean"]), 0.01)
+        self.assertGreater(share(lambda request, seen: not seen["path"].isascii() or not seen["query"].isascii()), 0.15)
+        self.assertGreater(share(lambda request, seen: "\ufffd" in seen["path"] + seen["query"] + seen["body"]), 0.05)
+        self.assertGreater(share(lambda request, seen: "json" in seen["content_type"] and len(seen["args"]) > len(seen["param_names"])), 0.02)
+        self.assertGreater(share(lambda request, seen: len({name.lower() for name, _ in request["headers"]}) < len(request["headers"])), 0.1)
+        self.assertGreater(share(lambda request, seen: len(request["body"]) > 65536), 0.005)
+
+    def test_the_secret_headers_are_joined_in_the_order_given(self):
+        sent = [["Cookie", "c"], ["X-Auth-Token", "t"], ["Authorization", "a"], ["Set-Cookie", "s"], ["X-Api-Key", "k"],
+                ["Proxy-Authorization", "p"]]
+        line = json.dumps({"method": "GET", "target": "/?q=1", "headers": sent, "ip": "203.0.113.7"})
+        written = json.loads(view([line])[0])["view"]["_secrets"]
+        self.assertEqual(written, "a c p k t s q=1")                  # as events.SECRET_HEADERS is written
+        ordered = json.loads(view([line], "--secret-order", self.order)[0])["view"]["_secrets"]
+        self.assertEqual(ordered, events.http_event("GET", "/?q=1", dict(map(tuple, sent)), b"", "203.0.113.7").view["_secrets"])
+
+    def test_a_line_that_cannot_be_used_is_answered_with_an_error(self):
+        answers = view(["", "[]", "{", '{"method": "GET", "target": "/"}', '{"method": "GET", "target": "/", "ip": "a", "headers": {}}',
+                        '{"method": "GET", "target": "/", "ip": "a", "body_b64": "*"}', '{"method": "GET", "target": "/\\ud800", "ip": "a"}',
+                        '{"method": "GET", "target": "/", "ip": "a"}'])
+        self.assertEqual(len(answers), 8)
+        for answer in answers[:7]:
+            self.assertEqual(list(json.loads(answer)), ["error"], answer)
+        self.assertEqual(list(json.loads(answers[7])), ["principals", "view"])
+
+
+@unittest.skipUnless(REFERENCE, "the tables are generated from Python 3.14 with Unicode 16.0.0")
+class TheTablesAreThoseOfTheReferenceInterpreter(unittest.TestCase):
+    def test_generating_them_again_gives_the_committed_file(self):
+        tools()
+        import gen_tables
+        self.assertEqual(gen_tables.render(gen_tables.collect()), gen_tables.TARGET.read_text(encoding="utf-8"),
+                         "edge/src/py/tables.rs is not what edge/tools/gen_tables.py writes: run it and commit the file")
+
+
+if __name__ == "__main__":
+    unittest.main()

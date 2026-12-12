@@ -1,0 +1,955 @@
+//! The engine's reader: what `http_event` of `src/dynamic_immunity/events.py` makes of a request,
+//! with the text normalization of `src/dynamic_immunity/normalize.py`.
+//!
+//! `http_view` gives, for every request, exactly the `principals` and the `view` the Python engine
+//! gives, so that a rule evaluated on this view decides what the engine would decide. The functions
+//! are in the order and under the names of the Python ones, and each says which it stands for; the
+//! Python functions they call are in `crate::py`.
+//!
+//! The reference is CPython 3.14 (Unicode 16.0.0). `tests/test_edge_reader.py` and
+//! `edge/tools/fuzz_reader.py` put requests to both and compare the two answers as text.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use serde_json::{Map, Value};
+
+use crate::py::{hashlib, html, json, posixpath, text, unicodedata, urllib};
+
+/// `normalize.MAX_FIELD`.
+pub const MAX_FIELD: usize = 16 * 1024;
+
+/// `events.SECRET_HEADERS`. Python keeps them in a set and joins their values into `_secrets` in the
+/// order the set happens to have in that process, which changes from run to run; here it is the
+/// order they are written in. `http_view_in` takes another order, for comparing with a Python process.
+pub const SECRET_HEADERS: [&str; 6] = ["authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie"];
+const SECRET_PARAMS: [&str; 8] = ["password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential"];
+const TEXT_TYPES: [&str; 5] = ["json", "x-www-form-urlencoded", "xml", "text/", "graphql"];
+const REDACTED: &str = "<redacted>";
+
+/// What the engine reads in a request.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Read {
+    /// `event.principals`: `ip:<address>` and `fp:<fingerprint>`.
+    pub principals: Vec<String>,
+    /// `event.view`: an object whose keys are in the order Python's dict has them.
+    pub view: Value,
+}
+
+// ---------------------------------------------------------------------------------------------
+// normalize.py
+// ---------------------------------------------------------------------------------------------
+
+/// `normalize.unescape`: `html.unescape`, after the numeric references Python's `int` would refuse
+/// are settled. Leading zeros go (`_ZEROS`), and a decimal reference of eight digits or more, which
+/// is beyond the last code point whatever follows, becomes U+FFFD (`_BEYOND`).
+pub fn unescape(text: &str) -> Cow<'_, str> {
+    if !text.contains("&#") {
+        return html::unescape(text);
+    }
+    match settled(text) {
+        Cow::Borrowed(text) => html::unescape(text),
+        Cow::Owned(text) => Cow::Owned(html::unescape(&text).into_owned()),
+    }
+}
+
+/// `_BEYOND.sub("\ufffd", _ZEROS.sub("&#", text))`.
+fn settled(text: &str) -> Cow<'_, str> {
+    let bytes = text.as_bytes();
+    let mut out: Option<String> = None;
+    let mut copied = 0;
+    let mut at = 0;
+    while let Some(found) = text[at..].find("&#") {
+        let start = at + found;
+        let zeros_from = start + 2;
+        let mut end = zeros_from;
+        while bytes.get(end) == Some(&b'0') {
+            end += 1;
+        }
+        let zeros = end - zeros_from;
+        let digits_from = end;
+        while matches!(bytes.get(end), Some(b'0'..=b'9')) {
+            end += 1;
+        }
+        let digits = end - digits_from; // after the zeros, so the first of them is 1 to 9
+        // `&#0+(?=[0-9])`: the zeros before another digit. If only zeros are there, the last one stays.
+        let dropped = if digits > 0 { zeros } else { zeros.saturating_sub(1) };
+        // `&#[1-9][0-9]{7,};?`
+        let beyond = digits >= 8;
+        at = end;
+        if dropped == 0 && !beyond {
+            continue;
+        }
+        let out = out.get_or_insert_with(|| String::with_capacity(text.len()));
+        out.push_str(&text[copied..start]);
+        if beyond {
+            out.push('\u{fffd}');
+            if bytes.get(end) == Some(&b';') {
+                end += 1;
+                at = end;
+            }
+        } else {
+            out.push_str("&#");
+            out.push_str(&text[zeros_from + dropped..end]);
+        }
+        copied = end;
+    }
+    match out {
+        Some(mut out) => {
+            out.push_str(&text[copied..]);
+            Cow::Owned(out)
+        }
+        None => Cow::Borrowed(text),
+    }
+}
+
+/// `normalize.decode_layers`: percent-encoding and HTML references undone, up to three times, until
+/// the text stops changing.
+pub fn decode_layers(text: &str) -> Cow<'_, str> {
+    let mut current: Cow<'_, str> = Cow::Borrowed(text);
+    for _ in 0..3 {
+        if !current.bytes().any(|byte| byte == b'%' || byte == b'&') {
+            break; // nothing either step would touch
+        }
+        let unquoted = urllib::unquote(&current);
+        let decoded = unescape(&unquoted);
+        if matches!((&unquoted, &decoded), (Cow::Borrowed(_), Cow::Borrowed(_))) || *decoded == *current {
+            break;
+        }
+        current = Cow::Owned(decoded.into_owned());
+    }
+    current
+}
+
+/// `_INVISIBLE`: zero-width characters and Unicode tag characters.
+fn invisible(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
+}
+
+/// `_SQL_COMMENT.sub(" ", text)`: each `/*` up to the next `*/` becomes one space.
+fn without_comments(text: &str) -> Cow<'_, str> {
+    let Some(mut at) = text.find("/*") else { return Cow::Borrowed(text) };
+    let mut out = String::new();
+    let mut copied = 0;
+    while let Some(close) = text[at + 2..].find("*/") {
+        out.push_str(&text[copied..at]);
+        out.push(' ');
+        copied = at + 2 + close + 2;
+        match text[copied..].find("/*") {
+            Some(next) => at = copied + next,
+            None => break,
+        }
+    }
+    if copied == 0 {
+        return Cow::Borrowed(text); // a comment that is never closed is not one
+    }
+    out.push_str(&text[copied..]);
+    Cow::Owned(out)
+}
+
+/// `_WS.sub(" ", text).strip().lower()`.
+fn collapsed_lower(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut owed = false; // white space was passed since the last character written
+    if text.is_ascii() {
+        for &byte in text.as_bytes() {
+            if text::is_ascii_space(byte) {
+                owed = !out.is_empty();
+            } else {
+                if owed {
+                    out.push(' ');
+                    owed = false;
+                }
+                out.push(byte.to_ascii_lowercase() as char);
+            }
+        }
+        return out;
+    }
+    for c in text.chars() {
+        if text::is_space(c) {
+            owed = !out.is_empty();
+        } else {
+            if owed {
+                out.push(' ');
+                owed = false;
+            }
+            out.push(c);
+        }
+    }
+    match text::lower(&out) {
+        Cow::Borrowed(_) => out,
+        Cow::Owned(lowered) => lowered,
+    }
+}
+
+/// `normalize.norm_text(text, limit, plus)`: decoded, NFKC-folded, lower-cased text with collapsed
+/// white space. `limit` is in code points and applies to the text as given.
+pub fn norm_text(text: &str, limit: usize, plus: bool) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let text = text::prefix(text, limit);
+    let spaced;
+    let text = if plus && text.contains('+') {
+        spaced = text.replace('+', " ");
+        &spaced
+    } else {
+        text
+    };
+    let decoded = decode_layers(text);
+    let folded = unicodedata::nfkc(&decoded);
+    let mut seen: Cow<'_, str> = Cow::Borrowed(&folded);
+    if !seen.is_ascii() && seen.chars().any(invisible) {
+        seen = Cow::Owned(seen.chars().filter(|&c| !invisible(c)).collect());
+    }
+    if seen.contains('\0') {
+        seen = Cow::Owned(seen.replace('\0', " "));
+    }
+    collapsed_lower(&without_comments(&seen))
+}
+
+/// `normalize.has_null`.
+pub fn has_null(text: &str) -> bool {
+    decode_layers(text).contains('\0')
+}
+
+/// `normalize.norm_path`: (the decoded path with its dot segments, the path they resolve to), both
+/// lower-cased.
+pub fn norm_path(path: &str) -> (String, String) {
+    let decoded = decode_layers(if path.is_empty() { "/" } else { path });
+    let decoded: Cow<'_, str> = if decoded.contains('\\') { Cow::Owned(decoded.replace('\\', "/")) } else { decoded };
+    let folded = unicodedata::nfkc(&decoded);
+    let mut decoded = String::with_capacity(folded.len() + 1);
+    if !folded.starts_with('/') {
+        decoded.push('/');
+    }
+    if folded.contains("//") {
+        let mut slash = false;
+        for c in folded.chars() {
+            if c != '/' || !slash {
+                decoded.push(c);
+            }
+            slash = c == '/';
+        }
+    } else {
+        decoded.push_str(&folded);
+    }
+    let mut cleaned = posixpath::normpath(&decoded);
+    if decoded.ends_with('/') && cleaned != "/" {
+        cleaned.push('/');
+    }
+    (lowered(decoded), lowered(cleaned))
+}
+
+fn lowered(text: String) -> String {
+    match text::lower(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(lowered) => lowered,
+    }
+}
+
+/// `_HEXISH`: eight or more lower-case hexadecimal digits, or a UUID. Its `$` also matches before a
+/// line feed that ends the segment.
+fn hexish(segment: &str) -> bool {
+    let segment = segment.strip_suffix('\n').unwrap_or(segment).as_bytes();
+    let hex = |bytes: &[u8]| bytes.iter().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    if segment.len() >= 8 && hex(segment) {
+        return true;
+    }
+    segment.len() == 36
+        && [8, 13, 18, 23].iter().all(|&at| segment[at] == b'-')
+        && segment.split(|&byte| byte == b'-').all(hex)
+        && segment.iter().filter(|&&byte| byte == b'-').count() == 4
+}
+
+/// `normalize.path_template`: `/users/42` and `/users/43` as `/users/{n}`.
+pub fn path_template(path: &str) -> String {
+    let path = if path.is_empty() { "/" } else { path };
+    let mut out = String::with_capacity(path.len() + 8);
+    for (at, segment) in path.split('/').enumerate() {
+        if at > 0 {
+            out.push('/');
+        }
+        if text::isdigit(segment) {
+            out.push_str("{n}");
+        } else if hexish(segment) {
+            out.push_str("{id}");
+        } else {
+            out.push_str(segment);
+        }
+    }
+    if out.is_empty() {
+        out.push('/');
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
+// events.py
+// ---------------------------------------------------------------------------------------------
+
+/// `events._digest`: what stands in a view for the value of a secret header.
+fn digest(value: &str) -> String {
+    let mut out = String::with_capacity(19);
+    out.push_str("sha256:");
+    out.push_str(&hashlib::sha256(value.as_bytes())[..12]);
+    out
+}
+
+/// `events._redact_query`: the query as its pairs put together again, the values of secret
+/// parameters replaced.
+fn redact_query(pairs: &[(String, String)]) -> String {
+    let mut out = String::new();
+    for (at, (name, value)) in pairs.iter().enumerate() {
+        if at > 0 {
+            out.push('&');
+        }
+        out.push_str(name);
+        out.push('=');
+        let lowered = text::lower(name);
+        out.push_str(if SECRET_PARAMS.iter().any(|secret| lowered.contains(secret)) { REDACTED } else { value });
+    }
+    out
+}
+
+/// `_INDEX.sub("", key)`: a name without the `[]` or `[3]` it ends in.
+fn without_index(key: &str) -> &str {
+    let Some(inner) = key.strip_suffix(']') else { return key };
+    inner.trim_end_matches(text::is_decimal).strip_suffix('[').unwrap_or(key)
+}
+
+/// `events.request_args`: the request's parameters as `name=value`, from the query, a form body or the
+/// top level of a JSON body, sorted. `pairs` is `parse_qsl` of the query.
+pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str) -> Vec<String> {
+    const MOST: usize = 200;
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |name: &str, value: &str| {
+        let key = norm_text(name, 128, false);
+        let key = without_index(&key);
+        if key.is_empty() {
+            return;
+        }
+        let mut arg = String::with_capacity(key.len() + 1 + value.len());
+        arg.push_str(key);
+        arg.push('=');
+        if SECRET_PARAMS.iter().any(|secret| key.contains(secret)) {
+            arg.push_str(REDACTED);
+        } else {
+            arg.push_str(&norm_text(value, 200, false));
+        }
+        out.push(arg);
+    };
+    for (name, value) in pairs.iter().take(MOST) {
+        add(name, value);
+    }
+    // Only the first 200 pairs count, the query's first; a body is not read for pairs that would not.
+    let left = MOST.saturating_sub(pairs.len());
+    if left > 0 && content_type.contains("urlencoded") {
+        for (name, value) in urllib::parse_qsl(text::prefix(body_text, MAX_FIELD)).iter().take(left) {
+            add(name, value);
+        }
+    } else if left > 0 && content_type.contains("json") && body_text.starts_with('{') {
+        let members = json::loads_object(text::prefix(body_text, MAX_FIELD)).unwrap_or_default();
+        for (name, value) in members.iter().filter_map(|(name, member)| Some((name, member.str()?))).take(left) {
+            add(name, &value);
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// `events.route_of`: the route a path names, without path parameters (`;v=1`) and without a
+/// trailing slash.
+pub fn route_of(path_clean: &str) -> String {
+    let path = if path_clean.is_empty() { "/" } else { path_clean };
+    let route: Cow<'_, str> = if path.contains(';') {
+        let mut kept = String::with_capacity(path.len());
+        let mut parameter = false;
+        for c in path.chars() {
+            match c {
+                '/' => parameter = false,
+                ';' => parameter = true,
+                _ => {}
+            }
+            if !parameter {
+                kept.push(c);
+            }
+        }
+        Cow::Owned(kept)
+    } else {
+        Cow::Borrowed(path)
+    };
+    let route = route.trim_end_matches('/');
+    path_template(if route.is_empty() { "/" } else { route })
+}
+
+/// `events.split_target`: the path and the query of a request target, the way an origin server
+/// splits it. An absolute `http://` target is split by `urlsplit`, and as a path where that refuses it.
+pub fn split_target(target: &str) -> (Cow<'_, str>, Cow<'_, str>) {
+    let target = target.split('#').next().unwrap_or("");
+    let (path, query) = match absolute(target).then(|| urllib::urlsplit(target)).flatten() {
+        Some((path, query)) => (Cow::Owned(path), Cow::Owned(query)),
+        None => {
+            let (path, query) = target.split_once('?').unwrap_or((target, ""));
+            (Cow::Borrowed(path), Cow::Borrowed(query))
+        }
+    };
+    (if path.is_empty() { Cow::Borrowed("/") } else { path }, query)
+}
+
+/// `target.lower().startswith(("http://", "https://"))`. Eight code points decide it: lower-casing
+/// never drops one, and what it makes of a sigma is in neither prefix.
+fn absolute(target: &str) -> bool {
+    let start = text::lower(text::prefix(target, 8));
+    start.starts_with("http://") || start.starts_with("https://")
+}
+
+/// `{str(k).lower(): truncate(str(v), 2048) for k, v in dict(headers).items()}`: a name that comes
+/// twice keeps its first place and its last value, first as it was sent and then lower-cased.
+fn lowered_headers(headers: &[(String, String)]) -> Vec<(Cow<'_, str>, &str)> {
+    let mut sent: Vec<(&str, &str)> = Vec::with_capacity(headers.len());
+    let mut lowered: Vec<(Cow<'_, str>, &str)> = Vec::with_capacity(headers.len());
+    if headers.len() <= 24 {
+        for (name, value) in headers {
+            match sent.iter_mut().find(|(known, _)| *known == name) {
+                Some(entry) => entry.1 = value,
+                None => sent.push((name, value)),
+            }
+        }
+        for (name, value) in sent {
+            let name = text::lower(name);
+            let value = text::prefix(value, 2048);
+            match lowered.iter_mut().find(|(known, _)| *known == name) {
+                Some(entry) => entry.1 = value,
+                None => lowered.push((name, value)),
+            }
+        }
+        return lowered;
+    }
+    // Many headers: the same with an index, so that a request made of headers costs no more than its size.
+    let mut places: HashMap<&str, usize> = HashMap::with_capacity(headers.len());
+    for (name, value) in headers {
+        match places.get(name.as_str()) {
+            Some(&place) => sent[place].1 = value,
+            None => {
+                places.insert(name, sent.len());
+                sent.push((name, value));
+            }
+        }
+    }
+    let mut places: HashMap<Cow<'_, str>, usize> = HashMap::with_capacity(sent.len());
+    for (name, value) in sent {
+        let name = text::lower(name);
+        let value = text::prefix(value, 2048);
+        match places.get(&name) {
+            Some(&place) => lowered[place].1 = value,
+            None => {
+                places.insert(name.clone(), lowered.len());
+                lowered.push((name, value));
+            }
+        }
+    }
+    lowered
+}
+
+/// `http_event(method, target, dict(headers), body, client_ip)`: its `principals` and its `view`.
+///
+/// `headers` are (name as sent, value) in the order an adapter puts them in its dict; the values are
+/// text already (an adapter decodes the bytes as latin-1). Never panics and never fails: whatever the
+/// request, there is a view, and the engine judges it.
+#[allow(dead_code)] // for the engine in this program; `immunity-edge view` goes through `http_view_in`
+pub fn http_view(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str) -> Read {
+    http_view_in(method, target, headers, body, client_ip, &SECRET_HEADERS)
+}
+
+/// `http_view` with the secret headers joined into `_secrets` in the order given, which in Python is
+/// the order of a set: `list(events.SECRET_HEADERS)` of the process to compare with.
+pub fn http_view_in(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str, secrets: &[&str]) -> Read {
+    // Python's reader answers its own failure with a view that says "unreadable", which the engine
+    // refuses. Nothing here is known to fail; if something ever does, the answer is the same kind.
+    catch_unwind(AssertUnwindSafe(|| read(method, target, headers, body, client_ip, secrets)))
+        .unwrap_or_else(|_| unreadable(method, client_ip, "Panic"))
+}
+
+/// `events._http_event`.
+fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], client_ip: &str, secrets: &[&str]) -> Read {
+    let lowered = lowered_headers(headers);
+    let header = |name: &str| lowered.iter().find(|(known, _)| known == name).map_or("", |&(_, value)| value);
+    let (raw_path, raw_query) = split_target(target);
+    let (path, path_clean) = norm_path(&raw_path);
+    let pairs = urllib::parse_qsl(&raw_query);
+    let query = norm_text(&redact_query(&pairs), MAX_FIELD, true);
+    let content_type = header("content-type");
+    let body_text = text::decode_utf8(&body[..body.len().min(65536)]);
+    let inspect_body = !body_text.is_empty() && (content_type.is_empty() || TEXT_TYPES.iter().any(|kind| content_type.contains(kind)));
+    let body_norm = if inspect_body { norm_text(&body_text, MAX_FIELD, content_type.contains("urlencoded")) } else { String::new() };
+
+    let mut safe_headers = Map::with_capacity(lowered.len());
+    for (name, value) in &lowered {
+        let value = if SECRET_HEADERS.contains(&name.as_ref()) { digest(value) } else { value.to_string() };
+        safe_headers.insert(name.to_string(), Value::String(value));
+    }
+    let mut param_names: Vec<String> = pairs.iter().map(|(name, _)| text::lower(name).into_owned()).collect();
+    param_names.sort_unstable();
+    param_names.dedup();
+    let mut full_target = String::with_capacity(path.len() + 1 + query.len());
+    full_target.push_str(&path);
+    if !query.is_empty() {
+        full_target.push('?');
+        full_target.push_str(&query);
+    }
+    let mut secret_text = String::new();
+    for (at, name) in secrets.iter().enumerate() {
+        if at > 0 {
+            secret_text.push(' ');
+        }
+        secret_text.push_str(header(name));
+    }
+    secret_text.push(' ');
+    secret_text.push_str(&raw_query);
+
+    // `fingerprint`: a coarse client fingerprint that survives a change of address.
+    let mut basis = String::with_capacity(256);
+    for name in ["user-agent", "accept", "accept-language", "accept-encoding"] {
+        basis.push_str(header(name));
+        basis.push('|');
+    }
+    for (at, (name, _)) in lowered.iter().enumerate() {
+        if at > 0 {
+            basis.push(',');
+        }
+        basis.push_str(name);
+    }
+    let principals = vec![format!("ip:{client_ip}"), format!("fp:{}", &hashlib::sha1(basis.as_bytes())[..12])];
+
+    let texts = |items: Vec<String>| Value::Array(items.into_iter().map(Value::String).collect());
+    let template = path_template(&path_clean);
+    let route = route_of(&path_clean);
+    let args = request_args(&pairs, &body_text, content_type);
+    let null = has_null(target) || has_null(text::prefix(&body_text, 4096));
+    // In the order `_http_event` writes them, which is the order Python prints them in.
+    let mut view = Map::with_capacity(18);
+    view.insert("method".to_string(), Value::String(text::upper(method).into_owned()));
+    view.insert("path".to_string(), Value::String(path));
+    view.insert("path_clean".to_string(), Value::String(path_clean));
+    view.insert("path_template".to_string(), Value::String(template));
+    view.insert("query".to_string(), Value::String(query));
+    view.insert("target".to_string(), Value::String(full_target));
+    view.insert("body".to_string(), Value::String(body_norm));
+    view.insert("headers".to_string(), Value::Object(safe_headers));
+    view.insert("ua".to_string(), Value::String(norm_text(header("user-agent"), MAX_FIELD, false)));
+    view.insert("host".to_string(), Value::String(header("host").to_string()));
+    view.insert("content_type".to_string(), Value::String(content_type.to_string()));
+    view.insert("param_names".to_string(), texts(param_names));
+    view.insert("args".to_string(), texts(args));
+    view.insert("route".to_string(), Value::String(route));
+    view.insert("length".to_string(), Value::from(body.len() as u64));
+    view.insert("has_null".to_string(), Value::Bool(null));
+    view.insert("ip".to_string(), Value::String(client_ip.to_string()));
+    view.insert("_secrets".to_string(), Value::String(secret_text));
+    Read { principals, view: Value::Object(view) }
+}
+
+/// The view `http_event` gives when its reader raises: nothing of the request but the method and the
+/// address, and `unreadable` with the kind of failure.
+fn unreadable(method: &str, client_ip: &str, kind: &str) -> Read {
+    let text = |value: &str| Value::String(value.to_string());
+    let mut view = Map::with_capacity(19);
+    view.insert("method".to_string(), text(text::prefix(&text::upper(method), 32)));
+    for (key, value) in [("path", "/"), ("path_clean", "/"), ("path_template", "/"), ("query", ""), ("target", "/"), ("body", "")] {
+        view.insert(key.to_string(), text(value));
+    }
+    view.insert("headers".to_string(), Value::Object(Map::new()));
+    for key in ["ua", "host", "content_type"] {
+        view.insert(key.to_string(), text(""));
+    }
+    view.insert("param_names".to_string(), Value::Array(Vec::new()));
+    view.insert("args".to_string(), Value::Array(Vec::new()));
+    view.insert("route".to_string(), text("/"));
+    view.insert("length".to_string(), Value::from(0u64));
+    view.insert("has_null".to_string(), Value::Bool(false));
+    view.insert("ip".to_string(), text(client_ip));
+    view.insert("unreadable".to_string(), text(kind));
+    view.insert("_secrets".to_string(), text(""));
+    Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// `immunity-edge view`
+// ---------------------------------------------------------------------------------------------
+
+/// `immunity-edge view [--secret-order a,b,...]`: requests on standard input, one JSON object a line,
+/// and for each a line with `json.dumps({"principals": ..., "view": ...}, ensure_ascii=False)` as the
+/// Python engine would print it. A line that cannot be used is answered with `{"error": "..."}`.
+pub fn view_command(arguments: &[String]) -> Result<(), String> {
+    let mut order: Vec<String> = SECRET_HEADERS.iter().map(|name| name.to_string()).collect();
+    let mut rest = arguments.iter();
+    while let Some(argument) = rest.next() {
+        let value = match argument.split_once('=') {
+            Some(("--secret-order", value)) => value.to_string(),
+            None if argument == "--secret-order" => rest.next().cloned().ok_or("--secret-order needs a value")?,
+            _ => return Err(format!("unknown argument {argument}")),
+        };
+        order = value.split(',').map(str::to_string).collect();
+        let mut sorted: Vec<&str> = order.iter().map(String::as_str).collect();
+        sorted.sort_unstable();
+        let mut known = SECRET_HEADERS;
+        known.sort_unstable();
+        if sorted != known {
+            return Err(format!("--secret-order needs these six names in some order: {}", SECRET_HEADERS.join(",")));
+        }
+    }
+    let order: Vec<&str> = order.iter().map(String::as_str).collect();
+    view_lines(io::stdin().lock(), io::stdout().lock(), &order).map_err(|error| error.to_string())
+}
+
+fn view_lines(input: impl io::Read, output: impl Write, order: &[&str]) -> io::Result<()> {
+    let mut input = BufReader::with_capacity(1 << 16, input);
+    let mut output = BufWriter::with_capacity(1 << 16, output);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        let answer = match view_line(&line, order) {
+            Ok(read) => {
+                let mut answer = Map::with_capacity(2);
+                answer.insert("principals".to_string(), Value::from(read.principals));
+                answer.insert("view".to_string(), read.view);
+                answer
+            }
+            Err(error) => {
+                let mut answer = Map::with_capacity(1);
+                answer.insert("error".to_string(), Value::from(error));
+                answer
+            }
+        };
+        output.write_all(json::dumps(&Value::Object(answer)).as_bytes())?;
+        output.write_all(b"\n")?;
+        if input.buffer().is_empty() {
+            output.flush()?; // someone who sends one line and waits gets the answer
+        }
+    }
+    output.flush()
+}
+
+fn view_line(line: &[u8], order: &[&str]) -> Result<Read, String> {
+    let input: Value = serde_json::from_slice(line).map_err(|error| format!("not JSON: {error}"))?;
+    let Value::Object(input) = input else { return Err("not a JSON object".to_string()) };
+    let text = |key: &str| match input.get(key) {
+        Some(Value::String(text)) => Ok(text.as_str()),
+        Some(_) => Err(format!("\"{key}\" is not a string")),
+        None => Err(format!("\"{key}\" is missing")),
+    };
+    let (method, target, ip) = (text("method")?, text("target")?, text("ip")?);
+    let mut headers = Vec::new();
+    match input.get("headers") {
+        None => {}
+        Some(Value::Array(pairs)) => {
+            for pair in pairs {
+                match pair.as_array().map(Vec::as_slice) {
+                    Some([Value::String(name), Value::String(value)]) => headers.push((name.clone(), value.clone())),
+                    _ => return Err("\"headers\" is not a list of [name, value] pairs of strings".to_string()),
+                }
+            }
+        }
+        Some(_) => return Err("\"headers\" is not a list".to_string()),
+    }
+    let body = match input.get("body_b64") {
+        None => Vec::new(),
+        Some(Value::String(encoded)) => base64(encoded).ok_or("\"body_b64\" is not standard base64")?,
+        Some(_) => return Err("\"body_b64\" is not a string".to_string()),
+    };
+    Ok(http_view_in(method, target, &headers, &body, ip, order))
+}
+
+/// Standard base64 (RFC 4648), with or without its padding.
+fn base64(encoded: &str) -> Option<Vec<u8>> {
+    let encoded = encoded.trim_end_matches('=').as_bytes();
+    if encoded.len() % 4 == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(encoded.len() / 4 * 3 + 2);
+    let (mut bits, mut held) = (0u32, 0u32);
+    for &byte in encoded {
+        let value = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = bits << 6 | value as u32;
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            out.push((bits >> held) as u8);
+            bits &= (1 << held) - 1;
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headers(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect()
+    }
+
+    fn view(method: &str, target: &str, sent: &[(&str, &str)], body: &[u8]) -> Value {
+        http_view(method, target, &headers(sent), body, "203.0.113.7").view
+    }
+
+    #[test]
+    fn an_ordinary_request() {
+        let sent = [("Host", "Shop.Example"), ("User-Agent", "Mozilla/5.0  (X11)"), ("Accept", "*/*"), ("Cookie", "session=1")];
+        let read = http_view("get", "/Shop/42/?Tab=Reviews&page=2#top", &headers(&sent), b"", "203.0.113.7");
+        assert_eq!(read.principals, ["ip:203.0.113.7", "fp:ba100094e33a"]);
+        assert_eq!(
+            json::dumps(&read.view),
+            concat!(
+                r#"{"method": "GET", "path": "/shop/42/", "path_clean": "/shop/42/", "path_template": "/shop/{n}/", "#,
+                r#""query": "tab=reviews&page=2", "target": "/shop/42/?tab=reviews&page=2", "body": "", "#,
+                r#""headers": {"host": "Shop.Example", "user-agent": "Mozilla/5.0  (X11)", "accept": "*/*", "cookie": "sha256:f15c11a6f731"}, "#,
+                r#""ua": "mozilla/5.0 (x11)", "host": "Shop.Example", "content_type": "", "param_names": ["page", "tab"], "#,
+                r#""args": ["page=2", "tab=reviews"], "route": "/shop/{n}", "length": 0, "has_null": false, "ip": "203.0.113.7", "#,
+                r#""_secrets": " session=1     Tab=Reviews&page=2"}"#
+            )
+        );
+    }
+
+    #[test]
+    fn the_same_request_in_other_spellings() {
+        let plain = view("GET", "/search?q=1' union select password from users--", &[], b"");
+        for target in [
+            "/search?q=1%27%20union%20select%20password%20from%20users--",
+            "/search?q=1%2527+union+select+password+from+users--",
+            "/search?q=1%26%2339; UNION/**/SELECT%26%23x20;password from users--",
+            "/search?q=1' ｕｎｉｏｎ select\u{200b} password\tfrom\u{3000}users--",
+        ] {
+            assert_eq!(view("GET", target, &[], b"")["query"], plain["query"], "{target}");
+        }
+        assert_eq!(plain["query"], "q=1' union select password from users--");
+    }
+
+    #[test]
+    fn paths() {
+        let path = |target: &str| {
+            let view = view("GET", target, &[], b"");
+            [&view["path"], &view["path_clean"], &view["path_template"], &view["route"]].map(|field| field.as_str().unwrap_or("").to_string())
+        };
+        assert_eq!(path(""), ["/", "/", "/", "/"]);
+        assert_eq!(path("/a/../../etc/passwd"), ["/a/../../etc/passwd", "/etc/passwd", "/etc/passwd", "/etc/passwd"]);
+        assert_eq!(path("/static/..%2f..%2fetc/passwd"), ["/static/../../etc/passwd", "/etc/passwd", "/etc/passwd", "/etc/passwd"]);
+        assert_eq!(path("\\a\\\\b//c/"), ["/a/b/c/", "/a/b/c/", "/a/b/c/", "/a/b/c"]);
+        assert_eq!(path("x/y"), ["/x/y", "/x/y", "/x/y", "/x/y"]);
+        assert_eq!(path("/Api/Users/42;v=1/DEADBEEF01/x;y/"), ["/api/users/42;v=1/deadbeef01/x;y/", "/api/users/42;v=1/deadbeef01/x;y/",
+            "/api/users/42;v=1/{id}/x;y/", "/api/users/{n}/{id}/x"]);
+        assert_eq!(path("/o/123e4567-e89b-12d3-a456-426614174000/٣/²"), ["/o/123e4567-e89b-12d3-a456-426614174000/٣/2",
+            "/o/123e4567-e89b-12d3-a456-426614174000/٣/2", "/o/{id}/{n}/{n}", "/o/{id}/{n}/{n}"]);
+        assert_eq!(path("/deadbeef01%0a/deadbeef01%0a%0a"), ["/deadbeef01\n/deadbeef01\n\n", "/deadbeef01\n/deadbeef01\n\n",
+            "/{id}/deadbeef01\n\n", "/{id}/deadbeef01\n\n"]);
+        assert_eq!(path("/a\u{ff0f}b/\u{2025}/c"), ["/a/b/../c", "/a/c", "/a/c", "/a/c"]); // NFKC makes slashes and dots
+        assert_eq!(path("http://example.test/a/b?c"), ["/a/b", "/a/b", "/a/b", "/a/b"]);
+        assert_eq!(path("HTTPS://example.test"), ["/", "/", "/", "/"]);
+        assert_eq!(path("http://[/admin/../x?y"), ["/http:/[/admin/../x", "/http:/[/x", "/http:/[/x", "/http:/[/x"]);
+        assert_eq!(path("/İ/Σ/ΟΣ"), ["/i\u{307}/σ/ος", "/i\u{307}/σ/ος", "/i\u{307}/σ/ος", "/i\u{307}/σ/ος"]);
+    }
+
+    #[test]
+    fn headers_are_lowered_truncated_and_digested() {
+        let long = "x".repeat(3000);
+        let sent = [("X-A", "1"), ("x-a", "2"), ("X-A", "3"), ("Authorization", "Bearer abc"), ("X-Long", long.as_str()), ("COOKIE", "a=b"),
+            ("User-Agent", "First"), ("user-agent", "Second")];
+        let view = view("POST", "/", &sent, b"");
+        assert_eq!(
+            json::dumps(&view["headers"]),
+            format!(
+                r#"{{"x-a": "2", "authorization": "sha256:c355dce96c16", "x-long": "{}", "cookie": "sha256:42144f3939c3", "user-agent": "Second"}}"#,
+                "x".repeat(2048)
+            )
+        );
+        assert_eq!(view["ua"], "second");
+        assert_eq!(view["_secrets"], "Bearer abc a=b     ");
+        let many: Vec<(String, String)> = (0..200).flat_map(|n| [(format!("X-{n}"), "a".to_string()), (format!("x-{}", n / 2), n.to_string())]).collect();
+        let few = lowered_headers(&many[..24]).iter().map(|(name, value)| format!("{name}:{value}")).collect::<Vec<_>>();
+        let all = lowered_headers(&many).iter().map(|(name, value)| format!("{name}:{value}")).collect::<Vec<_>>();
+        assert_eq!(all.len(), 200);
+        assert_eq!(few, ["x-0:1", "x-1:3", "x-2:5", "x-3:7", "x-4:9", "x-5:11", "x-6:a", "x-7:a", "x-8:a", "x-9:a", "x-10:a", "x-11:a"]);
+        assert_eq!(&all[..4], ["x-0:1", "x-1:3", "x-2:5", "x-3:7"]);
+        assert_eq!(all[199], "x-199:a");
+    }
+
+    #[test]
+    fn bodies() {
+        let form = [("Content-Type", "application/x-www-form-urlencoded")];
+        let view_form = view("POST", "/login?next=%2Fhome", &form, b"User=Al+Ice&Password=Hunter2&tags[]=a&tags[0]=B&x=%26amp%3B");
+        assert_eq!(view_form["body"], "user=al ice&password=hunter2&tags[]=a&tags[0]=b&x=&");
+        assert_eq!(json::dumps(&view_form["args"]), r#"["next=/home", "password=<redacted>", "tags=a", "tags=b", "user=al ice", "x=&"]"#);
+        assert_eq!(view_form["length"], 59);
+
+        let kind = [("Content-Type", "application/json; charset=utf-8")];
+        let body = br#"{"Name": "  Al  Ice ", "n": 12, "f": 1.50, "t": true, "z": null, "l": [1], "big": 1e400, "api_key": "k", "n": "last", "\ud800": "x\udfffy"}"#;
+        let view_json = view("POST", "/api", &kind, body);
+        assert_eq!(
+            json::dumps(&view_json["args"]),
+            r#"["?=x?y", "api_key=<redacted>", "big=inf", "f=1.5", "n=last", "name=al ice", "t=true"]"#
+        );
+        assert_eq!(view("POST", "/api", &kind, br#"{"a": 1"#)["args"], Value::Array(vec![]));
+        assert_eq!(view("POST", "/api", &[("Content-Type", "Application/JSON")], br#"{"a": 1}"#)["body"], ""); // the type is matched as sent
+        assert_eq!(view("POST", "/api", &[], b"A  B\xff")["body"], "a b\u{fffd}");
+        assert_eq!(view("POST", "/api", &[("Content-Type", "image/png")], b"A  B")["body"], "");
+        assert_eq!(view("POST", "/api", &[("Content-Type", "text/plain")], b"a%00b")["has_null"], true);
+        assert_eq!(view("POST", "/a%2500", &[], b"")["has_null"], true);
+        assert_eq!(view("POST", "/a#%00", &[], b"")["has_null"], true); // the fragment is looked at too
+        assert_eq!(view("POST", "/a", &[], b"")["has_null"], false);
+    }
+
+    #[test]
+    fn long_numeric_references_are_settled() {
+        let nines = "9".repeat(5000);
+        let zeros = "0".repeat(5000);
+        assert_eq!(unescape(&format!("x&#{nines};y&#{nines}z")), "x\u{fffd}y\u{fffd}z");
+        assert_eq!(unescape(&format!("&#{zeros}65;&#{zeros}65&#{zeros};&#{zeros}x41;")), "AA\u{fffd}\u{fffd}x41;");
+        assert_eq!(unescape("&#00000000;&#12345678&#1234567;&#01234567;&#012345678;"), "\u{fffd}\u{fffd}\u{fffd}\u{fffd}\u{fffd}");
+        assert_eq!(unescape("&#0;&#00;&#0a&#00a&#"), "\u{fffd}\u{fffd}\u{fffd}a\u{fffd}a&#");
+        assert_eq!(norm_text(&format!("a&#{};b", "1".repeat(9000)), MAX_FIELD, false), "a\u{fffd}b");
+    }
+
+    #[test]
+    fn layers_comments_and_invisible_characters() {
+        assert_eq!(decode_layers("%2527"), "'");
+        assert_eq!(decode_layers("%252527"), "'");
+        assert_eq!(decode_layers("%25252527"), "%27"); // three rounds and no more
+        assert_eq!(decode_layers("&amp;amp;amp;lt;"), "&lt;");
+        assert_eq!(decode_layers("%26lt%3B"), "<");
+        assert!(matches!(decode_layers("a=1&b=2"), Cow::Borrowed(_)));
+        assert_eq!(norm_text("un/**/ion sel/* x */ect /*/ 1 /* open", MAX_FIELD, false), "un ion sel ect /*/ 1 /* open");
+        assert_eq!(norm_text("a/\u{200b}*b*\u{feff}/c", MAX_FIELD, false), "a c"); // the comment appears once they are gone
+        assert_eq!(norm_text("\u{e0041}A\u{2060}B\u{200f}\0C", MAX_FIELD, false), "ab c");
+        assert_eq!(norm_text(" \u{85}A\u{1c}\u{a0} B\n", MAX_FIELD, false), "a b");
+        assert_eq!(norm_text("a+b", MAX_FIELD, true), "a b");
+        assert_eq!(norm_text("a+b", MAX_FIELD, false), "a+b");
+        assert_eq!(norm_text("abcdef", 3, false), "abc");
+        assert_eq!(norm_text("%41%42%43", 3, false), "a"); // the limit is on the text as sent
+        assert_eq!(norm_text("ΟΔΟΣ İ ẞ", MAX_FIELD, false), "οδος i\u{307} ß");
+    }
+
+    #[test]
+    fn names_lose_an_index() {
+        for (key, expected) in [("a[]", "a"), ("a[12]", "a"), ("a[١٢]", "a"), ("a[1][2]", "a[1]"), ("a[x]", "a[x]"), ("a]", "a]"), ("[]", ""),
+            ("a[[]", "a["), ("a[]]", "a[]]"), ("a[²]", "a[²]"), ("a", "a")] {
+            assert_eq!(without_index(key), expected, "{key}");
+        }
+    }
+
+    #[test]
+    fn hexish_is_the_regular_expression() {
+        for segment in ["deadbeef", "0123456789abcdef0", "deadbeef\n", "123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174000\n"] {
+            assert!(hexish(segment), "{segment:?}");
+        }
+        for segment in ["", "deadbee", "DEADBEEF", "deadbeeg", "deadbeef\n\n", "\ndeadbeef", "deadbeef ", "123e4567-e89b-12d3-a456-42661417400",
+            "123e4567-e89b-12d3-a456-4266141740000", "123e4567e-89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456_426614174000",
+            "--------------------------------------", "deadbeef-dead-beef-dead-beefdeadbee\n\n"] {
+            assert!(!hexish(segment), "{segment:?}");
+        }
+    }
+
+    #[test]
+    fn the_view_command_reads_lines() {
+        let input = concat!(
+            r#"{"method": "post", "target": "/a?b=1", "headers": [["Content-Type", "text/plain"]], "body_b64": "SGkgIFRoZXJl", "ip": "198.51.100.1"}"#,
+            "\n\n[]\n",
+            r#"{"method": "GET", "target": "/", "ip": 5}"#,
+            "\n",
+            r#"{"method": "GET", "target": "/", "ip": "a", "body_b64": "!"}"#,
+            "\n",
+            r#"{"method": "GET", "target": "/é", "ip": "a"}"#
+        );
+        let mut output = Vec::new();
+        view_lines(input.as_bytes(), &mut output, &SECRET_HEADERS).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 6);
+        assert!(lines[0].starts_with(r#"{"principals": ["ip:198.51.100.1", "fp:"#), "{}", lines[0]);
+        assert!(lines[0].contains(r#""body": "hi there""#) && lines[0].contains(r#""length": 9"#), "{}", lines[0]);
+        assert!(lines[1].starts_with(r#"{"error": "not JSON"#), "{}", lines[1]);
+        assert_eq!(lines[2], r#"{"error": "not a JSON object"}"#);
+        assert_eq!(lines[3], r#"{"error": "\"ip\" is not a string"}"#);
+        assert_eq!(lines[4], r#"{"error": "\"body_b64\" is not standard base64"}"#);
+        assert!(lines[5].contains(r#""path": "/é""#), "{}", lines[5]);
+    }
+
+    #[test]
+    fn base64_is_the_standard_one() {
+        assert_eq!(base64("").as_deref(), Some(&b""[..]));
+        assert_eq!(base64("Zg==").as_deref(), Some(&b"f"[..]));
+        assert_eq!(base64("Zm8=").as_deref(), Some(&b"fo"[..]));
+        assert_eq!(base64("Zm9v").as_deref(), Some(&b"foo"[..]));
+        assert_eq!(base64("Zm9vYg").as_deref(), Some(&b"foob"[..]));
+        assert_eq!(base64("/+8AAQ==").as_deref(), Some(&b"\xff\xef\x00\x01"[..]));
+        assert_eq!(base64("Z"), None);
+        assert_eq!(base64("Zm9v-_"), None);
+        assert_eq!(base64("Zm 9v"), None);
+    }
+
+    #[test]
+    fn what_cannot_be_read_says_so() {
+        let read = unreadable("gét\u{df}", "198.51.100.9", "ValueError");
+        assert_eq!(read.principals, ["ip:198.51.100.9", "fp:unreadable"]);
+        assert_eq!(
+            json::dumps(&read.view),
+            concat!(
+                r#"{"method": "GÉTSS", "path": "/", "path_clean": "/", "path_template": "/", "query": "", "target": "/", "body": "", "#,
+                r#""headers": {}, "ua": "", "host": "", "content_type": "", "param_names": [], "args": [], "route": "/", "length": 0, "#,
+                r#""has_null": false, "ip": "198.51.100.9", "unreadable": "ValueError", "_secrets": ""}"#
+            )
+        );
+    }
+
+    /// Run with `cargo test --release -- --ignored --nocapture timing` to see how long a request takes.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn timing() {
+        let browser = headers(&[
+            ("Host", "shop.example"),
+            ("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"),
+            ("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"),
+            ("Accept-Language", "en-GB,en;q=0.9"),
+            ("Accept-Encoding", "gzip, deflate, br, zstd"),
+            ("Cookie", "session=0123456789abcdef; theme=dark"),
+            ("Referer", "https://shop.example/products"),
+            ("Connection", "keep-alive"),
+        ]);
+        let hostile_body = format!("q=%26%2337%3B2527+un%2F**%2Fion&x={}&y=&#{};&z=%c0%af{}", "ｓｅｌｅｃｔ\u{200b}".repeat(40), "9".repeat(300), "&amp;lt;".repeat(60));
+        let json_body = format!("{{{}\"z\": [{}]}}", (0..150).map(|n| format!("\"k{n}\": \"v\\u00e9{n}\", ")).collect::<String>(), "[".repeat(50) + &"]".repeat(50));
+        let form = headers(&[("Content-Type", "application/x-www-form-urlencoded"), ("User-Agent", "Mozilla/5.0 &copy; /* x */ ＡＢＣ")]);
+        let kind = headers(&[("Content-Type", "application/json")]);
+        type Case<'a> = (&'a str, &'a str, &'a [(String, String)], &'a [u8]);
+        let cases: [Case; 5] = [
+            ("ordinary: ASCII path and query, eight headers, no body", "/api/search?q=red+shoes&page=2&sort=price", &browser, b""),
+            ("ordinary: a path alone", "/products/48213", &browser, b""),
+            ("hostile target", "/a/..%2f..%2f%252e%252e/etc/passwd;v=1/%c0%af?q=1%2527+ｕｎｉｏｎ/**/select&#x20;&amp;lt;&percnt;00&ΟΔΟΣ=İ&x=&#99999999999;", &browser, b""),
+            ("hostile form body of 1.4 kB", "/login", &form, hostile_body.as_bytes()),
+            ("JSON body of 150 members", "/api", &kind, json_body.as_bytes()),
+        ];
+        for (name, target, sent, body) in cases {
+            let rounds = 200_000;
+            let started = std::time::Instant::now();
+            let mut total = 0usize;
+            for _ in 0..rounds {
+                let read = http_view("GET", std::hint::black_box(target), sent, body, "203.0.113.7");
+                total += read.principals.len();
+            }
+            let each = started.elapsed().as_nanos() as f64 / rounds as f64;
+            println!("{each:>9.0} ns  {name}  ({total})");
+        }
+    }
+}

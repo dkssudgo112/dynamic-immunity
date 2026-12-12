@@ -586,6 +586,7 @@ impl Edge {
                 report.insert("refer_all".to_string(), Value::from(vec!["no policy has been read yet"]));
             }
         }
+        report.sort_keys(); // with serde_json's "preserve_order" keys stay as inserted; this report has them sorted
         let body = Value::Object(report).to_string() + "\n";
         format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{connection}Content-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
     }

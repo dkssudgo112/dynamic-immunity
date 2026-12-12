@@ -79,3 +79,50 @@ The unit tests cover the test for plain requests, the field table, the three-val
 | `src/server.rs` | the HTTP server, the connection to the engine, the burst count |
 | `src/spool.rs` | writing `passed.jsonl` |
 | `src/main.rs` | the command line and `explain` |
+
+## The engine's reader (`view`)
+
+The engine itself is being moved to Rust in stages. The first stage is its reader: `src/reader.rs` is `http_event` of `src/dynamic_immunity/events.py`, with the normalization of `normalize.py`, and gives for every request the same principals and the same view as the Python code, character for character. `serve` does not use it yet; it still decides only about plain requests.
+
+`view` reads requests from standard input, one JSON object per line (as for `explain`, with `body_b64` for a body in standard base64), and prints for each what Python prints for `json.dumps({"principals": event.principals, "view": event.view}, ensure_ascii=False)`. A line it cannot use is answered with `{"error": "..."}`.
+
+```bash
+echo '{"method":"post","target":"/Shop/42?Tab=%27","headers":[["Content-Type","application/json"]],"body_b64":"eyJhIjogMS41fQ==","ip":"203.0.113.7"}' \
+  | ./target/release/immunity-edge view
+```
+
+```json
+{"principals": ["ip:203.0.113.7", "fp:36b287624a4a"], "view": {"method": "POST", "path": "/shop/42", "path_clean": "/shop/42", "path_template": "/shop/{n}", "query": "tab='", "target": "/shop/42?tab='", "body": "{\"a\": 1.5}", "headers": {"content-type": "application/json"}, "ua": "", "host": "", "content_type": "application/json", "param_names": ["tab"], "args": ["a=1.5", "tab='"], "route": "/shop/{n}", "length": 10, "has_null": false, "ip": "203.0.113.7", "_secrets": "      Tab=%27"}}
+```
+
+The reference is CPython 3.14 with Unicode 16.0.0. What the reader needs of Python is in `src/py/`, one module for each Python module it stands for (`str` methods, `unicodedata`, `urllib.parse`, `html`, `posixpath`, `json`, `hashlib`), and none of it uses Rust's own Unicode data. The tables in `src/py/tables.rs` are written by `tools/gen_tables.py`, which asks the interpreter for every value:
+
+```bash
+python3.14 tools/gen_tables.py            # write src/py/tables.rs
+python3.14 tools/gen_tables.py --check    # exit 1 if the committed file is not what it would write
+```
+
+One thing is not Python's: `_secrets` joins the values of the secret headers in the order of a Python set, which differs from one Python process to the next. The reader joins them in the order `events.SECRET_HEADERS` is written in; `view --secret-order NAME,NAME,...` takes the order of a particular Python process, so that the two can be compared.
+
+Three sets of checks compare the reader with the interpreter. The first two need `python3.14` on the path (or named in `IMMUNITY_PYTHON`):
+
+```bash
+cargo test --release -- --ignored --nocapture reference    # every function of src/py and the normalization, under a minute
+python3.14 tools/fuzz_reader.py --requests 2000000           # whole requests through both readers
+PYTHONPATH=../src python3 -m unittest discover -s ../tests -p "test_edge_reader.py"    # the same on a fixed 20,000
+```
+
+The `reference` tests cover every code point (lower and upper case, NFKC, white space, digits, combining class, and the normalization of the code point in a text, a path and a parameter name), every numeric character reference, every byte sequence of up to three bytes, and about five million random texts spread over the functions. `tools/reference.py` prints what Python answers; `tools/reader_corpus.py` makes the requests.
+
+| File | What it holds |
+|---|---|
+| `src/reader.rs` | `http_view`: the reader, and the `view` command |
+| `src/py/text.rs` | `str.lower`, `str.upper`, `isspace`, `isdigit`, slicing by code point, UTF-8 decoding with replacement |
+| `src/py/unicodedata.rs` | NFKC |
+| `src/py/urllib.rs` | `unquote`, `parse_qsl`, `urlsplit` |
+| `src/py/html.rs` | `html.unescape` |
+| `src/py/posixpath.rs` | `normpath` |
+| `src/py/json.rs` | `json.dumps`, `repr` of a float, `json.loads` of an object |
+| `src/py/hashlib.rs` | SHA-1 and SHA-256 |
+| `src/py/tables.rs` | generated: the Unicode properties and the HTML5 names |
+| `src/py/reference.rs` | the tests against the interpreter |
