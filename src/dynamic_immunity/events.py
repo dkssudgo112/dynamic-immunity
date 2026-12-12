@@ -6,6 +6,7 @@ Event. The engine only ever looks at ``event.view``.
 
 from __future__ import annotations
 
+import binascii
 import re
 import hashlib
 import json
@@ -22,9 +23,9 @@ SECRET_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-api-key",
 SECRET_PARAMS = ("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential")
 TEXT_TYPES = ("json", "x-www-form-urlencoded", "xml", "text/", "graphql")
 INSPECTED_BYTES = 65536     # of a body, from its start
-SNIFFED_BYTES = 2048        # of a body of an unnamed kind, to tell text from anything else
 MULTIPART_PARTS = 200
 DISPOSITION_BYTES = 2048    # of a Content-Disposition line
+FILE_NAMES = 4              # of one part, read as fields
 
 
 @dataclass
@@ -86,16 +87,40 @@ def _whole(text: str) -> str:
     return text
 
 
+_BOUNDARY = frozenset("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'+_-.")
+_BOUNDARY_QUOTED = _BOUNDARY | frozenset("(),/:=? ")
+
+
 def boundary_of(content_type: str) -> bytes:
-    """The boundary a ``multipart/form-data`` content type names, as the bytes it is in the body."""
-    for parameter in content_type.split(";")[1:]:
-        name, _, value = parameter.partition("=")
-        if name.strip().lower() == "boundary":
-            value = value.strip()
-            if value[:1] == '"':
-                value = value[1:].split('"', 1)[0]
-            return value.encode("latin-1", "replace") if 0 < len(value) <= 200 else b""
-    return b""
+    """The boundary of a ``multipart/form-data`` content type, as the bytes it is in the body: empty
+    unless the header names one, once, in a way every reader takes alike.
+
+    Applications do not agree on a header that says it twice (``boundary=A; boundary=B``), in another
+    notation (``boundary*=``), with blanks around the ``=``, or under another media type that only
+    mentions this one in a parameter. Whichever of them the guard followed, a client could send the
+    parts the other way. Such a body is not taken apart: it is read as text, whole.
+    """
+    media, _, rest = content_type.partition(";")
+    if media.strip(" \t").lower() != "multipart/form-data":
+        return b""
+    boundary = None
+    for parameter in rest.split(";"):
+        name, found, value = parameter.partition("=")
+        name = name.strip(" \t").lower()
+        if not name.startswith("boundary"):
+            continue
+        value = value.rstrip(" \t")
+        if name != "boundary" or not found or boundary is not None:
+            return b""
+        if value[:1] == '"':
+            if len(value) < 3 or value[-1] != '"' or value[-2] == " " or not _BOUNDARY_QUOTED.issuperset(value[1:-1]):
+                return b""
+            boundary = value[1:-1]
+        elif not value or not _BOUNDARY.issuperset(value):
+            return b""
+        else:
+            boundary = value
+    return boundary.encode("ascii") if boundary and len(boundary) <= 200 else b""
 
 
 def multipart_parts(body: bytes, boundary: bytes) -> list[bytes]:
@@ -138,21 +163,20 @@ def multipart_parts(body: bytes, boundary: bytes) -> list[bytes]:
     return parts
 
 
-def _parameters(text: bytes, quotes: bool = True, escapes: bool = True) -> list[bytes]:
-    """``text`` split at semicolons: all of them, or those outside quoted strings (``quotes``), where a
-    backslash may keep a quotation mark from ending the string (``escapes``). Applications read a
-    header in each of these ways."""
+def _parameters(text: bytes) -> list[bytes]:
+    """``text`` split at the semicolons outside quoted strings, where a backslash keeps a quotation
+    mark from ending the string."""
     parts: list[bytes] = []
     start = at = 0
     quoted = False
     while at < len(text):
         byte = text[at:at + 1]
         if quoted:
-            if escapes and byte == b"\\":
+            if byte == b"\\":
                 at += 1
             elif byte == b'"':
                 quoted = False
-        elif quotes and byte == b'"':
+        elif byte == b'"':
             quoted = True
         elif byte == b";":
             parts.append(text[start:at])
@@ -180,18 +204,16 @@ def _unquoted(value: bytes) -> bytes:
     return bytes(out)
 
 
-def _disposition(head: bytes) -> tuple[bytes | None, bytes | None, bool]:
-    """The ``name`` and the ``filename`` a part's Content-Disposition gives it, and whether the part
-    is a file for certain: one such line, with a plain ``filename`` however the line is read.
-    ``filename*`` alone does not make it one, because not every application knows it."""
-    name = filename = None
-    lines = 0
-    certain = False
+def _disposition(head: bytes) -> tuple[bytes | None, list[bytes]]:
+    """The ``name`` and the file names a part's Content-Disposition gives it, read the forgiving way:
+    any line that begins like one, parameters in any spelling. For a part that is not written the
+    plain way (``_plain``), of which everything is read anyway."""
+    name = None
+    filenames: list[bytes] = []
     for line in head.split(b"\n"):
         line = line.strip()[:DISPOSITION_BYTES]
         if line[:20].lower() != b"content-disposition:":
             continue
-        lines += 1
         for parameter in _parameters(line[20:]):
             key, _, value = parameter.partition(b"=")
             key, value = key.strip().lower(), value.strip()
@@ -199,18 +221,103 @@ def _disposition(head: bytes) -> tuple[bytes | None, bytes | None, bool]:
                 value = _unquoted(value)
             if key == b"name":
                 name = value
-            elif key in (b"filename", b"filename*"):
-                filename = value
-        certain = all(any(_names_a_file(parameter) for parameter in _parameters(line[20:], quotes, escapes))
-                      for quotes, escapes in ((False, False), (True, False), (True, True)))
-    return name, filename, certain and lines == 1
+            elif key in (b"filename", b"filename*") and len(filenames) < FILE_NAMES:
+                filenames.append(value)
+    return name, filenames
 
 
-def _names_a_file(parameter: bytes) -> bool:
-    """``filename=...`` with something after the ``=``. A bare ``filename`` is no file to an
-    application that expects a value there, and it reads the part as a field."""
-    key, found, value = parameter.partition(b"=")
-    return key.strip().lower() == b"filename" and bool(found) and bool(value.strip())
+_TOKEN = frozenset(b"!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+_NOT_IN_A_LINE = frozenset((*range(9), *range(10, 32), 127))    # control bytes other than the tab
+
+
+def _plain(part: bytes) -> tuple[dict[bytes, bytes], bytes, bytes] | None:
+    """A part written the way HTTP clients write one, taken apart: the parameters of its
+    Content-Disposition, its header, its content. None for any other part.
+
+    Plain is: header lines that end in CR LF, each ``Name: value`` with nothing before the name or
+    the colon, an empty line after them; one Content-Disposition line, ``form-data`` and then
+    ``name``, ``filename``, ``filename*``, each at most once, each ``key=value`` with nothing around
+    the ``=``, the value a token or a quoted string with no quotation mark or backslash in it and
+    no semicolon.
+
+    A header written any other way is read differently by different applications: one takes a line
+    for the continuation of the line before, another skips it; one ends a quoted string where
+    another reads on; one knows a second ``filename``, another the first. So only a plain part can
+    be a file whose content is left unread, and of a part that is not plain the header is read as
+    well.
+    """
+    end = part.find(b"\r\n\r\n")
+    if end < 0:
+        return None
+    disposition = None
+    for line in part[:end].split(b"\r\n"):
+        name, colon, value = line.partition(b":")
+        if not colon or not name or not _TOKEN.issuperset(name) or not _NOT_IN_A_LINE.isdisjoint(line):
+            return None
+        if name.lower() == b"content-disposition":
+            if disposition is not None or len(value) > DISPOSITION_BYTES:
+                return None
+            disposition = value
+    if disposition is None:
+        return None
+    pieces = disposition.split(b";")
+    if pieces[0].strip(b" \t").lower() != b"form-data":
+        return None
+    said: dict[bytes, bytes] = {}
+    for piece in pieces[1:]:
+        key, found, value = piece.strip(b" \t").partition(b"=")
+        key = key.lower()
+        if not found or key not in (b"name", b"filename", b"filename*") or key in said:
+            return None
+        if value[:1] == b'"' and key != b"filename*":
+            if len(value) < 2 or value[-1:] != b'"' or b'"' in value[1:-1] or b"\\" in value[1:-1]:
+                return None
+            value = value[1:-1]
+        elif not value or not _TOKEN.issuperset(value):
+            return None
+        said[key] = value
+    return (said, part[:end], part[end + 4:]) if b"name" in said else None
+
+
+def _is_a_file(said: dict[bytes, bytes]) -> bool:
+    """Whether the parameters of a plain part make it a file to every application: a ``filename``
+    that is not empty, and no ``filename*`` that some would read as an empty one. ``filename*``
+    alone does not make a file, because not every application knows it."""
+    if not said.get(b"filename"):
+        return False
+    extended = said.get(b"filename*")
+    if extended is None:
+        return True
+    pieces = extended.split(b"'")       # charset'language'name
+    return len(pieces) == 3 and bool(pieces[0]) and bool(pieces[2])
+
+
+_NOT_BASE64 = bytes(range(256)).translate(None, b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+_QUOTED_PRINTABLE = re.compile(rb"=(?:\r?\n|([0-9A-Fa-f]{2}))")
+
+
+def _decoded(head: bytes, content: bytes) -> list[bytes]:
+    """What the content of a part is to an application that follows the part's
+    Content-Transfer-Encoding. Browsers do not send that header, but some applications decode
+    base64 or quoted-printable when a part has it, and what they then read is not what was sent."""
+    out: list[bytes] = []
+    seen: set[bytes] = set()
+    for line in head.split(b"\n"):
+        line = line.strip()
+        if line[:26].lower() != b"content-transfer-encoding:":
+            continue
+        how = line[26:].strip().lower()
+        if how in seen:
+            continue
+        seen.add(how)
+        if how == b"base64":
+            # Forgiving: whatever is no base64 digit is skipped, the first ``=`` ends it.
+            digits = content.split(b"=", 1)[0].translate(None, _NOT_BASE64)
+            digits = digits[:len(digits) - (len(digits) % 4 == 1)]
+            out.append(binascii.a2b_base64(digits + b"=" * (-len(digits) % 4)))
+        elif how == b"quoted-printable":
+            out.append(_QUOTED_PRINTABLE.sub(lambda m: bytes([int(m.group(1), 16)]) if m.group(1) else b"", content))
+    return out
 
 
 def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]], str]:
@@ -218,31 +325,44 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
     one text, ``name=value&...``.
 
     For a file the value is the name it was sent under: what a file is called is something an
-    application acts on, what it contains is not a parameter, and it is not read. A part counts as
-    a file only if it is one however its header is read (``_disposition``); a part that one
-    application would take for a file and another for a field is read as a field, and its file
-    name as well. Whatever in the body is no part a form would have (text before the first
-    delimiter, a part without a name) is in the text too.
+    application acts on, what it contains is not a parameter, and it is not read. A part is a file
+    only if it is written the plain way (``_plain``), has a file name every application takes for
+    one (``_is_a_file``), and holds nothing that could be read as a delimiter. Any other part is
+    read as a field: its content, its content decoded where the part names an encoding
+    (``_decoded``), its file names, and its header too if that is not plain. Whatever in the body
+    is no part a form would have (text before the first delimiter, a part without a name) is in
+    the text as well. So nothing a client sends is left unread because of how it was written;
+    only a file written the way clients write files is.
     """
     parts = multipart_parts(body, boundary)
+    marker = b"--" + boundary
     fields: list[tuple[str, str]] = []
     loose: list[bytes] = [part for part in parts[:1] if part.strip()]
     for part in parts[1:]:
-        # The header ends at the first empty line, whichever way its lines end. Looking for one
-        # kind of line end first took everything up to the first ``\r\n\r\n`` for the header, also
-        # a value that began after ``\n\n``.
-        crlf, lf = part.find(b"\n\r\n"), part.find(b"\n\n")
-        if crlf >= 0 and (lf < 0 or crlf < lf):
-            found, head, content = True, part[:crlf], part[crlf + 3:]
-        elif lf >= 0:
-            found, head, content = True, part[:lf], part[lf + 2:]
+        plain = _plain(part)
+        if plain is not None:
+            said, head, content = plain
+            name: bytes | None = said[b"name"]
+            filenames = [said[key] for key in (b"filename", b"filename*") if key in said]
+            certain = _is_a_file(said) and marker not in content
         else:
-            found, head, content = False, part, b""
-        name, filename, certain = _disposition(head) if found else (None, None, False)
-        if name is None and filename is None:
-            if part.strip():
-                loose.append(part)
-            continue
+            # The header ends at the first empty line, whichever way its lines end. Looking for one
+            # kind of line end first took everything up to the first ``\r\n\r\n`` for the header,
+            # also a value that began after ``\n\n``.
+            crlf, lf = part.find(b"\n\r\n"), part.find(b"\n\n")
+            if crlf >= 0 and (lf < 0 or crlf < lf):
+                found, head, content = True, part[:crlf], part[crlf + 3:]
+            elif lf >= 0:
+                found, head, content = True, part[:lf], part[lf + 2:]
+            else:
+                found, head, content = False, part, b""
+            name, filenames = _disposition(head) if found else (None, [])
+            if name is None and not filenames:
+                if part.strip():
+                    loose.append(part)
+                continue
+            loose.append(head)
+            certain = False
         if content[-2:] == b"\r\n":
             content = content[:-2]
         elif content[-1:] == b"\n":
@@ -250,24 +370,16 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
         key = (name or b"").decode("utf-8", "replace")
         if not certain:
             fields.append((key, content.decode("utf-8", "replace")))
-        if filename is not None:
-            fields.append((key, filename.decode("utf-8", "replace")))
-    said = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
-    return fields, "&".join(said)
+            fields += [(key, text.decode("utf-8", "replace")) for text in _decoded(head, content)]
+        fields += [(key, filename.decode("utf-8", "replace")) for filename in filenames]
+    said_text = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
+    return fields, "&".join(said_text)
 
 
-def looks_like_text(body: bytes) -> bool:
-    """Is this body text? It is if at most a tenth of its beginning is something text does not
-    consist of. One zero byte in a form does not make it an image, and that byte is what the
-    zero-byte rule is for; an image is such bytes all through."""
-    text = body[:SNIFFED_BYTES].decode("utf-8", "replace")
-    strange = len(text) - len(text.translate(_STRANGE))
-    return strange * 10 <= len(text)
-
-
-# What text does not consist of: control characters other than tab and the line ends, and what is left
-# of bytes that are not UTF-8.
-_STRANGE = {code: None for code in (*range(9), 11, 12, *range(14, 32), 0xFFFD)}
+def _says_null(text: str) -> bool:
+    """A zero byte in the beginning of a body: the byte, one written as ``%00``, or, in what begins
+    like JSON, one written the way JSON writes it."""
+    return has_null(text) or (text.lstrip(" \t\r\n")[:1] in ("{", "[") and "\\u0000" in text)
 
 
 def request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None = None,
@@ -393,17 +505,22 @@ def _http_event(
     body_text = raw[:INSPECTED_BYTES].decode("utf-8", "replace") if isinstance(body, bytes) else body
     fields: list[tuple[str, str]] = []
     said = ""
-    if raw and "multipart/form-data" in content_type:
-        boundary = boundary_of(lowered.get("content-type", ""))
-        if boundary:
-            fields, said = multipart_form(raw[:INSPECTED_BYTES], boundary)
-    # Whether a zero byte in the body means anything. In what a form says it does. In a body that
-    # is text and is called text (or is called nothing) it does; an upload sent under such a name is
-    # no text and still an upload. Under any other name a zero byte itself means nothing: the
-    # messages of binary protocols are mostly readable strings with a few of them in between. There
-    # only a zero byte that was written out counts (``%00``), which no such protocol does.
-    named = not content_type or any(t in content_type for t in TEXT_TYPES)
-    textual = looks_like_text(raw)
+    boundary = boundary_of(lowered.get("content-type", "")) if raw else b""
+    if boundary:
+        fields, said = multipart_form(raw[:INSPECTED_BYTES], boundary)
+    # Whether a zero byte in the body means anything. It does in what a form says, and in a body
+    # the client calls text or a form and sends as it is: an application reads such a body as that,
+    # whatever else is in it, so what the body looks like must not decide (a few stray bytes in
+    # front of a field would then switch the rule off). Under any other name, and under none, a
+    # zero byte itself means nothing: an upload is made of them, and so are the messages of binary
+    # protocols, also those that frame JSON, a compressed body, and text in two or four bytes a
+    # character. There only a zero byte that was written out counts (``%00``).
+    media = content_type.split(";", 1)[0].strip(" \t")
+    called_text = (any(t in content_type for t in TEXT_TYPES)
+                   and not media.startswith(("application/grpc", "application/connect+"))
+                   and lowered.get("content-encoding", "").strip(" \t").lower() in ("", "identity")
+                   and not any(wide in content_type for wide in ("utf-16", "utf-32", "ucs-"))
+                   and raw[:2] not in (b"\xff\xfe", b"\xfe\xff") and raw[:4] != b"\x00\x00\xfe\xff")
     # Every body is read as text, whatever it is called and whatever it looks like. An application
     # that takes a body for JSON under any name, or that forgives a broken byte, would otherwise be
     # reached past every rule about bodies by a wrong content type or one stray byte.
@@ -427,11 +544,10 @@ def _http_event(
         "route": route_of(path_clean),
         "length": len(body) if body else 0,
         # A zero byte in what a request says is a way to cut a text short where one reader stops and
-        # the next does not. In a file, or in a body that is no text at all, it is what such data
+        # the next does not. In a file, or in a body that is not called text, it is what such data
         # is made of: every image has one in its first few bytes.
-        "has_null": has_null(target) or has_null(
-            inspected[:4096] if said or (named and textual) else
-            inspected[:4096].replace("\x00", "") if textual else ""),
+        "has_null": has_null(target) or _says_null(
+            inspected[:4096] if said or called_text else inspected[:4096].replace("\x00", "")),
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
@@ -481,7 +597,6 @@ def _names_secret(name: str) -> bool:
 _SECRET_WORD = re.compile("|".join(SECRET_PARAMS))
 _NAME_START = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-[].")
 _NAME_LENGTH = 64
-_TAG_LENGTH = 512       # how far the end of a tag is looked for
 _NAMES_TRIED = 64
 
 
@@ -489,6 +604,21 @@ def _not_a_credential(name: str) -> bool:
     """A token that guards a form against forgery is named like a credential and is none: it is of
     use only with the session it belongs to, and it stands first in the forms of whole frameworks."""
     return "csrf" in name or "xsrf" in name or "authenticity" in name or name == "_token"
+
+
+def _element(text: str, start: int) -> int:
+    """What the name that begins at ``start`` is in markup: 1 the name of an element that opens
+    there, -1 of one that ends there, 0 neither. A prefix belongs to the name: ``<soap:password``."""
+    if start > 0 and text[start - 1] == ":":
+        low = max(0, start - 1 - _NAME_LENGTH)
+        start -= 1
+        while start > low and text[start - 1] in _NAME_START:
+            start -= 1
+    if start > 0 and text[start - 1] == "<":
+        return 1
+    if start > 1 and text[start - 2:start] == "</":
+        return -1
+    return 0
 
 
 def redact_body(text: str) -> str:
@@ -503,7 +633,9 @@ def redact_body(text: str) -> str:
     request had.
 
     A value begins after a name that contains one of ``SECRET_PARAMS`` and whatever gives a name its
-    value in the notation at hand: ``password=``, ``"password": ``, ``<password>``, ``password: ``.
+    value in the notation at hand: ``password=``, ``"password": ``, ``password: ``. In markup the
+    cut is at the name itself (``<password``): where the element's value begins is for a reader of
+    markup to say, and this is not one.
     """
     tried = 0
     at = 0
@@ -518,21 +650,25 @@ def redact_body(text: str) -> str:
         start = at
         while start > max(0, at - _NAME_LENGTH) and text[start - 1] in _NAME_START:
             start -= 1
-        if text[start - 1:start] == "<" and start > 0:
-            # The name of an element: its value begins where the tag ends, after whatever attributes
-            # the tag has. ``<password type="text">`` gives the name no value by itself.
-            close = text.find(">", end, end + _TAG_LENGTH)
+        element = _element(text, start)
+        if element > 0:
+            # The name of an element. Its value begins somewhere after the name: after attributes,
+            # after the ``>``. Looking for that place means trusting that this is markup, and
+            # ``"age<token", "token": "hunter2", "sort": "a>b"`` is not. Cut where the name ends.
             tried += 1
             if tried > _NAMES_TRIED or not _not_a_credential(text[start:end]):
-                # A tag that does not end within reach is cut where its name ends.
-                return text[:close + 1 if close >= 0 else end] + "<redacted>"
+                return text[:end] + "<redacted>"
             at = end
             continue
-        if text[start - 2:start] == "</" and start > 1:
+        if element < 0:
             at = end        # the end of an element: what it held came before
             continue
-        # The name may end in a quotation mark, and blanks may stand before what gives it its value.
-        # Further words may not: "my secret recipe: salt" names no credential.
+        # A name may be several words ("password confirmation", "secret answer"), may end in a
+        # quotation mark, and blanks may stand before what gives it its value. This also cuts
+        # "my secret recipe: salt", which names no credential: keeping a word too few is the
+        # smaller fault.
+        while end < limit and (text[end] in _NAME_START or text[end] == " "):
+            end += 1
         if end < len(text) and text[end] in "\"'":
             end += 1
         while end < limit and text[end] == " ":
