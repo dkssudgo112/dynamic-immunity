@@ -5,3 +5,37 @@ Licensed under the Apache License, Version 2.0.
 
 Design ideas were borrowed from several open-source projects and public writing.
 They are credited in docs/prior-art.md. No source code from those projects is included.
+
+The edge (edge/)
+----------------
+
+The edge reads requests and evaluates rules exactly as the Python engine does,
+and the Python engine does much of that with Python's standard library. Where
+the edge has to give the same answers, it follows that library closely:
+
+- edge/src/pyre_parse.rs is a port of CPython's `re/_parser.py` and of parts of
+  `re/_compiler.py` (the SRE engine: Copyright (c) 1998-2001 by Secret Labs AB.
+  All rights reserved), and edge/src/pyglob.rs is a port of `fnmatch.py`.
+- edge/src/py/ gives the behaviour of `urllib.parse`, `html.unescape`,
+  `posixpath.normpath`, `json` and `unicodedata` as CPython 3.14 has it.
+
+CPython is Copyright (c) 2001 Python Software Foundation. All rights reserved.
+It is used under the Python Software Foundation License Version 2, whose text,
+with the earlier licences it builds on, is in edge/LICENSE-PYTHON.txt. The
+ported files say at their top which file of CPython 3.14 they follow; they are
+Rust, written for this project, and differ from the originals in everything
+but the behaviour.
+
+The tables in edge/src/py/tables.rs, edge/src/rule_tables.rs and the list of
+combining marks in src/dynamic_immunity/normalize.py were generated from the
+Unicode Character Database, version 16.0.0, as Python 3.14 carries it.
+Copyright (c) 1991-2024 Unicode, Inc. Used under the Unicode License v3
+(https://www.unicode.org/license.txt). The names of character references come
+from the HTML Standard (https://html.spec.whatwg.org/), Copyright (c) WHATWG
+(Apple, Google, Mozilla, Microsoft), licensed under CC BY 4.0.
+
+The edge is built with these crates, each under MIT or Apache-2.0 at your
+choice unless noted: regex, regex-automata, regex-syntax, aho-corasick,
+memchr, serde_json, serde_core, itoa, zmij, indexmap, hashbrown, equivalent, and
+foldhash (Zlib). `cargo tree --manifest-path edge/Cargo.toml` lists what a
+build actually uses.
