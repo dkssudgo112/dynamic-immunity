@@ -139,13 +139,20 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: any(part is None for part in read)), 0.018)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: whole and files), 0.008)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: whole and any(b"\x00" in part[2] for part in files) and not seen["has_null"]), 0.004)
-        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole), 0.004)
-        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole and parts[0].strip()), 0.0008)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole), 0.003)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole and parts[0].strip()), 0.0005)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole and any(part is None for part in read[:-1])), 0.001)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: files and not whole
-                                    and any(part is not None and b"--" + named in part[2] for part in read)), 0.0008)
-        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: parts and not whole and not seen["has_null"] and any(
-            part is not None and b"\x00" in part[2] and (b"filename" in part[0] or b"filename*" in part[0]) for part in read)), 0.0005)
+                                    and any(part is not None and b"--" + named in part[2] for part in read)), 0.0006)
+        # A part that is read although it names a file, and has a zero byte in it: the byte is no sign
+        # if a name of the file is not empty, and it is one if every name is.
+        names = lambda part: [part[0][key] for key in (b"filename", b"filename*") if key in part[0]]
+        names_one = lambda part: any(name.split(b"'", 2)[2] if name.count(b"'") >= 2 else name for name in names(part))
+        is_read = lambda part, whole: part is not None and names(part) and b"\x00" in part[2] and not (whole and events._is_a_file(part[0]))
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: not seen["has_null"]
+                                    and any(is_read(part, whole) and names_one(part) for part in read)), 0.0005)
+        self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: seen["has_null"]
+                                    and any(is_read(part, whole) and not names_one(part) for part in read)), 0.0005)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: parts and b"content-transfer-encoding:" in request["body"].lower()), 0.004)
         self.assertGreater(of_forms(lambda request, seen, named, parts, read, files, whole: len(parts) > 200), 0.0003)
         # A file name that says nothing, and a header that ends in a line feed and an empty line.

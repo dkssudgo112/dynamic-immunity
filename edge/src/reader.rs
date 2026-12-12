@@ -356,13 +356,26 @@ fn names_secret(name: &str) -> bool {
     SECRET_PARAMS.iter().any(|secret| name.contains(secret))
 }
 
+/// `events._credential`: whether a parameter is named like a credential, by its name as it was sent
+/// and as it reads once normalized. `tok%2565n` and a full-width `token` are `token` in what is kept,
+/// and a name is cut to 128 characters among the parameters but not in the query, so the word may
+/// stand only in what one of the two keeps. The value must not be kept beside either.
+///
+/// `cut` is `norm_text(name, 128)` where the caller has it: for a name of no more than 128
+/// characters that is `norm_text(name)`, which reads its text only as far as its limit.
+fn credential(name: &str, cut: Option<&str>) -> bool {
+    names_secret(&text::lower(name))
+        || match cut {
+            Some(cut) if text::len(name) <= 128 => names_secret(cut),
+            _ => names_secret(&norm_text(name, MAX_FIELD, false)),
+        }
+}
+
 /// `events._query`: the query as its pairs put together again, twice: as rules see it, and as it is
 /// kept, where the value of a parameter whose name looks like a credential is replaced. The second
 /// is None when it is the first.
 fn query_of(pairs: &[(String, String)]) -> (String, Option<String>) {
-    // By the name as it was sent and as it reads once normalized: `tok%2565n` and a full-width
-    // `token` are `token` in what is kept, and their values must not be kept beside it.
-    let secret = |name: &str| names_secret(&text::lower(name)) || names_secret(&norm_text(name, 128, false));
+    let secret = |name: &str| credential(name, None);
     let mut seen = String::new();
     let mut kept: Option<String> = None;
     for (at, (name, value)) in pairs.iter().enumerate() {
@@ -771,9 +784,9 @@ pub struct Form {
 /// part whose header never ends is, to an application that reads on to the next empty line, the
 /// owner of the next part's content, file or not.
 ///
-/// A part that names a file in some way and is not one for certain is read without its zero bytes:
-/// to some application it is a file, and files are made of them. One that is written out (`%00`)
-/// is still in what is read.
+/// A part that names a file by a name that is not empty, and is not one for certain, is read
+/// without its zero bytes: to some application it is a file, and files are made of them. One that is
+/// written out (`%00`) is still in what is read.
 pub fn multipart_form(body: &[u8], boundary: &[u8]) -> Form {
     let parts = multipart_parts(body, boundary);
     let marker = [b"--", boundary].concat();
@@ -818,8 +831,17 @@ pub fn multipart_form(body: &[u8], boundary: &[u8]) -> Form {
         let content = content.strip_suffix(b"\r\n").or_else(|| content.strip_suffix(b"\n")).unwrap_or(content);
         let key = lossy(&name);
         if !certain {
-            // What a part that names a file says, read as a field: without its zero bytes.
-            let said = |bytes: &[u8]| if filenames.is_empty() || !bytes.contains(&0) { lossy(bytes) } else { lossy(&bytes.iter().copied().filter(|&byte| byte != 0).collect::<Vec<u8>>()) };
+            // What a part that names a file says, read as a field: without its zero bytes. It names
+            // one by a name that is not empty (an empty one makes a field of it to several), and
+            // `charset'language'name` names what stands after its second apostrophe.
+            let named = filenames.iter().any(|name| {
+                let mut apostrophes = name.iter().enumerate().filter(|(_, &byte)| byte == b'\'').map(|(at, _)| at);
+                match (apostrophes.next(), apostrophes.next()) {
+                    (Some(_), Some(second)) => second + 1 < name.len(),
+                    _ => !name.is_empty(),
+                }
+            });
+            let said = |bytes: &[u8]| if !named || !bytes.contains(&0) { lossy(bytes) } else { lossy(&bytes.iter().copied().filter(|&byte| byte != 0).collect::<Vec<u8>>()) };
             form.fields.push((key.clone(), said(content)));
             form.fields.extend(decoded(head, content).iter().map(|bytes| (key.clone(), said(bytes))));
         }
@@ -878,13 +900,13 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
     let mut seen: Vec<String> = Vec::new();
     let mut kept: Option<Vec<String>> = None;
     let mut add = |name: &str, value: &str| {
-        let key = norm_text(name, 128, false);
-        let key = without_index(&key);
+        let cut = norm_text(name, 128, false);
+        let key = without_index(&cut);
         if key.is_empty() {
             return;
         }
         let said = [key, "=", &norm_text(value, 200, false)].concat();
-        if names_secret(key) {
+        if names_secret(key) || credential(name, Some(&cut)) {
             // From here on what is kept is another list than what is seen.
             kept.get_or_insert_with(|| seen.clone()).push([key, "=", REDACTED].concat());
         } else if let Some(kept) = kept.as_mut() {
@@ -1926,7 +1948,6 @@ mod tests {
             (r#"form-data; name="f"; filename="a;b.png""#, "a;b.png"),
             (r#"form-data; name="f"; filename="a\b.png""#, "ab.png"),
             (r#"form-data; name="f"; filename="a\"b.png""#, "a\"b.png"),
-            (r#"form-data; name="f"; filename="""#, ""),
             (r#"form-data; name="f"; filename="a.png"; x=1"#, "a.png"),
         ] {
             let seen = seen(&closed(part(disposition, picture, "")), content_type);
@@ -1934,9 +1955,31 @@ mod tests {
             assert!(null(&closed(part(disposition, b"report.pdf%00.php", "")), content_type), "{disposition}");
             assert_eq!(multipart_form(&closed(part(disposition, b"a\x00b", "")), b"XyZ").fields, fields(&[("f", "ab"), ("f", name)]), "{disposition}");
         }
-        // In a part that names no file it is one.
-        assert!(null(&closed(part(r#"form-data; name="f""#, b"report.pdf\x00.php", "")), content_type));
-        assert_eq!(multipart_form(&closed(part(r#"form-data; name="f""#, b"a\x00b", "")), b"XyZ").fields, fields(&[("f", "a\0b")]));
+        // In a part that names no file it is one, and a file name that is empty names none: such a
+        // part is a field to several applications.
+        for (disposition, names) in [
+            (r#"form-data; name="f""#, &[][..]),
+            (r#"form-data; name="f"; filename="""#, &[""][..]),
+            (r#"form-data; name="f"; filename"#, &[""]),
+            (r#"form-data; name="f"; filename="#, &[""]),
+            ("form-data; name=\"f\"; filename*=utf-8''", &["utf-8''"]),
+            ("form-data; name=\"f\"; filename=\"\"; filename*=utf-8''", &["", "utf-8''"]),
+            ("form-data; name=\"f\"; filename= ; filename=\t", &["", ""]),
+        ] {
+            assert!(null(&closed(part(disposition, b"report.pdf\x00.php", "")), content_type), "{disposition}");
+            let read = [&[("f", "a\0b")][..], &names.iter().map(|name| ("f", *name)).collect::<Vec<_>>()].concat();
+            assert_eq!(multipart_form(&closed(part(disposition, b"a\x00b", "")), b"XyZ").fields, fields(&read), "{disposition}");
+        }
+        // One name that is not empty is enough; `charset'language'name` names what stands after its second apostrophe.
+        for (disposition, names) in [
+            (r#"form-data; name="f"; filename=""; filename="x""#, &["", "x"][..]),
+            ("form-data; name=\"f\"; filename; filename*=''y; x=1", &["", "''y"]),
+            ("form-data; name=\"f\"; filename*=utf-8''x.png", &["utf-8''x.png"]),
+        ] {
+            assert!(!null(&closed(part(disposition, b"report.pdf\x00.php", "")), content_type), "{disposition}");
+            let read = [&[("f", "ab")][..], &names.iter().map(|name| ("f", *name)).collect::<Vec<_>>()].concat();
+            assert_eq!(multipart_form(&closed(part(disposition, b"a\x00b", "")), b"XyZ").fields, fields(&read), "{disposition}");
+        }
         // What the part says decoded loses them in the same way.
         let encoded = |disposition: &str| multipart_form(&closed(part(disposition, b"YQBi", "Content-Transfer-Encoding: base64\r\n")), b"XyZ").fields;
         assert_eq!(encoded(r#"form-data; name="f"; filename="a;b""#), fields(&[("f", "YQBi"), ("f", "ab"), ("f", "a;b")]));
@@ -2323,6 +2366,11 @@ mod tests {
         }
     }
 
+    /// What is kept in the place of the query, the target and the parameters, as text.
+    fn py_dumps_kept(view: &Value) -> String {
+        json::dumps(&view["_kept"])
+    }
+
     #[test]
     fn a_parameter_named_like_a_credential_is_seen_and_not_kept() {
         let host = [("Host", "shop.test")];
@@ -2377,6 +2425,30 @@ mod tests {
         }
         for target in ["/a?to&#107;en=zqxj9k", "/a?pass%00word=zqxj9k", "/a?pass/**/word=zqxj9k", "/a?to\u{301}ken=zqxj9k", "/a?q=token&id=zqxj9k"] {
             assert!(view("GET", target, &host, b"").get("_kept").is_none(), "{target}");
+        }
+        // A name is cut to 128 characters among the parameters and not in the query: the value is kept
+        // in neither, wherever the word stands, and wherever the parameter is sent.
+        let kept_of = |sent: &Value| py_dumps_kept(sent);
+        for name in [
+            format!("{}token", "x".repeat(123)),
+            format!("{}token", "x".repeat(124)),
+            format!("{}token", "x".repeat(125)),
+            format!("{}token", "x".repeat(128)),
+            format!("{}tok%2565n", "x".repeat(124)),
+            format!("{}password", "x".repeat(300)),
+            format!("{}\u{ff54}\u{ff4f}\u{ff4b}\u{ff45}\u{ff4e}", "x".repeat(124)),
+            format!("{}tok%65n[]", "x".repeat(122)),
+            format!("{}[token]", "x".repeat(127)),
+            format!("{}token", "x".repeat(16381)),
+            format!("token{}", "x".repeat(300)),
+            format!("{}TOKEN", "X".repeat(124)),
+        ] {
+            let query = view("GET", &format!("/a?{name}=zqxj9k"), &host, b"");
+            assert!(query.get("_kept").is_some() && !kept_of(&query).contains("zqxj9k"), "{}", &name[name.len() - 12..]);
+            // In a form too. (Of a name of more than 16,384 characters the form is cut before the value.)
+            let form = view("POST", "/a", &[("Content-Type", "application/x-www-form-urlencoded")], format!("{name}=zqxj9k").as_bytes());
+            let stored = form.get("_kept").map_or(&form["args"], |kept| &kept["args"]);
+            assert!(!json::dumps(stored).contains("zqxj9k") && (form.get("_kept").is_some() || name.len() > 16384), "{}", &name[name.len() - 12..]);
         }
         // `request_args`, either way.
         let args = |query: &str| request_args(&urllib::parse_qsl(query), "", "", &[], false);

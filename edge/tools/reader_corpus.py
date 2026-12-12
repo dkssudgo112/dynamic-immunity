@@ -278,12 +278,12 @@ def one(rng, pool):
         content_type = rng.choice(("application/json", "application/json", "application/json; charset=utf-8", "text/json", "json", "application/vnd.api+json"))
     elif roll < 0.36:
         content_type = rng.choice(("application/x-www-form-urlencoded", "application/x-www-form-urlencoded; charset=UTF-8", "urlencoded"))
-    elif roll < 0.5:
+    elif roll < 0.56:
         content_type, body, _ = multipart(rng, hostile)
-    elif roll < 0.62:                                                    # a type that says nothing about the body
+    elif roll < 0.66:                                                    # a type that says nothing about the body
         content_type = rng.choice(UNKNOWN_TYPES)
         body = sniffed(rng, hostile) if rng.random() < 0.7 else None
-    elif roll < 0.7:
+    elif roll < 0.73:
         content_type = rng.choice(MIXED_CASE_TYPES)
     elif roll < 0.94:
         content_type = rng.choice(TYPES)
