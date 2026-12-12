@@ -77,5 +77,39 @@
     "f7191b5e46e7ea79",
     "local"
   ],
-  "verified_recovery_seconds": 0.005138
+  "verified_recovery_seconds": 0.005138,
+  "extended_before_fix": {
+    "normal": {
+      "ok": 106,
+      "failed": 6,
+      "unknown": 0
+    },
+    "restricted": {
+      "ok": 68,
+      "failed": 10,
+      "unknown": 6
+    }
+  },
+  "connection_regression": {
+    "soft_limit": 256,
+    "previous_commit": "2d9fb1e",
+    "previous_successes_before_502": 121,
+    "previous_open_at_error": 254,
+    "after": {
+      "deliveries": 2048,
+      "gc_enabled": false,
+      "sample_interval": 256,
+      "open_descriptors_below_256": [
+        9,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11
+      ]
+    }
+  }
 }

@@ -313,6 +313,38 @@ class AgentReflexes(unittest.TestCase):
 
 
 class StoreCloseCase(unittest.TestCase):
+    def test_finished_threads_release_file_handles_even_without_cycle_collection(self):
+        import gc
+        import sqlite3
+        import threading
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(Path(tmp) / "immunity.db")
+            shared = Store(":memory:")
+            held = []
+            def worker():
+                store.put("counter", len(held) + 1)
+                shared.put("counter", len(held) + 1)
+                held.append(store.conn)
+
+            enabled = gc.isenabled()
+            gc.disable()
+            try:
+                for _ in range(64):
+                    thread = threading.Thread(target=worker)
+                    thread.start()
+                    thread.join(5)
+                    self.assertFalse(thread.is_alive())
+                    with self.assertRaises(sqlite3.ProgrammingError):
+                        held[-1].execute("SELECT 1")
+                self.assertEqual(store.get("counter"), 64)
+                self.assertEqual(shared.get("counter"), 64)
+            finally:
+                if enabled:
+                    gc.enable()
+                store.close()
+                shared.close()
+
     def test_close_reaches_connections_opened_on_other_threads(self):
         import sqlite3
         import threading

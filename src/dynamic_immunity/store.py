@@ -156,6 +156,17 @@ class _Connection(sqlite3.Connection):
     """A subclass only so that connections can be weakly referenced; the built-in type cannot be."""
 
 
+class _ThreadConnection:
+    """The thread's local slot owns the handle independently of SQLite's reference cycles."""
+
+    def __init__(self, connection: _Connection):
+        self.connection = connection
+        # CPython can keep a sqlite connection alive through statement-cache
+        # cycles after its thread has ended. The holder itself has no cycle.
+        # Never capture the holder or Store in this callback.
+        weakref.finalize(self, connection.close)
+
+
 class Store:
     def __init__(self, path: Path | str, *, read_only: bool = False):
         self.path = str(path)
@@ -165,8 +176,7 @@ class Store:
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._memory_conn: sqlite3.Connection | None = None
         self._lock = threading.RLock()
-        # Every thread gets its own connection. They are tracked weakly, so a finished thread's
-        # connection goes away with it and close() can still reach the ones other threads hold.
+        # Track handles weakly so close() can also reach other live workers.
         self._open: weakref.WeakSet[_Connection] = weakref.WeakSet()
         if not read_only:
             with self._lock:
@@ -196,21 +206,25 @@ class Store:
             if self._memory_conn is None:
                 self._memory_conn = self._connect()
             return self._memory_conn
-        conn = getattr(self._local, "conn", None)
-        if conn is None:
-            conn = self._connect()
-            self._local.conn = conn
-        return conn
+        holder = getattr(self._local, "holder", None)
+        if holder is None:
+            holder = _ThreadConnection(self._connect())
+            self._local.holder = holder
+        return holder.connection
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self) -> _Connection:
         target = Path(self.path).resolve().as_uri() + "?mode=ro" if self._read_only else self.path
         conn = sqlite3.connect(target, uri=self._read_only, timeout=10, check_same_thread=False, factory=_Connection)
         conn.row_factory = sqlite3.Row
+        try:
+            if not self._read_only and self.path != ":memory:":
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
+        except sqlite3.Error:
+            conn.close()
+            raise
         with self._lock:
             self._open.add(conn)
-        if not self._read_only and self.path != ":memory:":
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("PRAGMA synchronous=NORMAL")
         return conn
 
     def _run(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
