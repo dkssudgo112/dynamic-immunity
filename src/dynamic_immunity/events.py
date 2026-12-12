@@ -64,16 +64,21 @@ def fingerprint(headers: Mapping[str, str]) -> str:
     return hashlib.sha1(basis.encode("utf-8", "replace")).hexdigest()[:12]
 
 
+def _credential(name: str) -> bool:
+    """Whether a parameter is named like a credential: by its name as it was sent, and as it reads
+    once normalized. ``tok%2565n`` and a full-width ``token`` are ``token`` in what is kept, and a
+    name is cut to 128 characters among the parameters but not in the query, so the word may stand
+    only in what one of the two keeps. The value must not be kept beside either."""
+    return _names_secret(name.lower()) or _names_secret(norm_text(name))
+
+
 def _query(query: str) -> tuple[str, str]:
     """A query string as its parameters say it, twice: as rules see it, and as it is kept, where the
     value of a parameter whose name looks like a credential is replaced."""
     seen, kept = [], []
     for name, value in parse_qsl(query, keep_blank_values=True):
         seen.append(f"{name}={value}")
-        # By the name as it was sent and as it reads once normalized: ``tok%2565n`` and a full-width
-        # ``token`` are ``token`` in what is kept, and their values must not be kept beside it.
-        secret = _names_secret(name.lower()) or _names_secret(norm_text(name, limit=128))
-        kept.append(f"{name}=<redacted>" if secret else seen[-1])
+        kept.append(f"{name}=<redacted>" if _credential(name) else seen[-1])
     return "&".join(seen), "&".join(kept)
 
 
@@ -382,11 +387,13 @@ def multipart_form(body: bytes, boundary: bytes) -> tuple[list[tuple[str, str]],
             content = content[:-1]
         key = (name or b"").decode("utf-8", "replace")
         if not certain:
-            # A part that names a file in some way is a file to some application, and files are
-            # made of zero bytes. It is read, since to another application it may be a field, but
+            # A part that names a file in some way (by a name that is not empty: an empty one makes
+            # a field of it to several) is a file to some application, and files are made of zero bytes. It is read, since to another application it may be a field, but
             # a zero byte in it is no sign of anything; one that is written out (``%00``) still is.
+            # (``charset'language'name`` names what stands after its second apostrophe.)
+            named = any(name.split(b"'", 2)[2] if name.count(b"'") >= 2 else name for name in filenames)
             for text in (content, *_decoded(head, content)):
-                fields.append((key, (text.replace(b"\x00", b"") if filenames else text).decode("utf-8", "replace")))
+                fields.append((key, (text.replace(b"\x00", b"") if named else text).decode("utf-8", "replace")))
         fields += [(key, filename.decode("utf-8", "replace")) for filename in filenames]
     said_text = [f"{name}={value}" for name, value in fields] + [piece.decode("utf-8", "replace") for piece in loose]
     return fields, "&".join(said_text)
@@ -446,7 +453,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
             continue
         said = f"{key}={norm_text(str(value), limit=200)}"
         seen.add(said)
-        kept.add(f"{key}=<redacted>" if any(s in key for s in SECRET_PARAMS) else said)
+        kept.add(f"{key}=<redacted>" if _names_secret(key) or _credential(str(name)) else said)
     return sorted(seen), (sorted(kept) if kept != seen else sorted(seen))
 
 

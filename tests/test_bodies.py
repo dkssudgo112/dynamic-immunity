@@ -223,8 +223,10 @@ class MultipartForms(unittest.TestCase):
             self.assertEqual((seen["has_null"], "png" in seen["body"]), (False, True), disposition)
             written = view(part(disposition, b"report.pdf%00.php") + b"--XyZ--\r\n", content_type)
             self.assertTrue(written["has_null"], disposition)
-        # In a part that names no file it is one.
-        self.assertTrue(view(part(b'form-data; name="f"', b"report.pdf\x00.php") + b"--XyZ--\r\n", content_type)["has_null"])
+        # In a part that names no file it is one, and a file name that is empty names none.
+        for disposition in (b'form-data; name="f"', b'form-data; name="f"; filename=""', b'form-data; name="f"; filename',
+                            b'form-data; name="f"; filename=', b"form-data; name=\"f\"; filename*=utf-8''"):
+            self.assertTrue(view(part(disposition, b"report.pdf\x00.php") + b"--XyZ--\r\n", content_type)["has_null"], disposition)
 
     def test_a_header_that_is_not_plain_is_read_too(self):
         content_type = "multipart/form-data; boundary=XyZ"

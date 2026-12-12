@@ -69,6 +69,11 @@ class RulesSeeTheValue(unittest.TestCase):
             kept = stored_view(view(target))
             self.assertNotIn(MARK, str(kept), target)
             self.assertIn("=<redacted>", kept["query"], target)
+        # A name is cut to 128 characters among the parameters and not in the query.
+        for name in ("x" * 124 + "token", "x" * 124 + "tok%2565n", "x" * 300 + "password"):
+            self.assertNotIn(MARK, str(stored_view(view(f"/a?{name}={MARK}"))), name[-12:])
+            form = view("/a", f"{name}={MARK}".encode(), "application/x-www-form-urlencoded", "POST")
+            self.assertNotIn(MARK, str(stored_view(form)["args"]), name[-12:])
 
     def test_a_request_with_nothing_to_hide_is_kept_as_it_is(self):
         seen = view("/search?q=red+shoes&page=2")

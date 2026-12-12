@@ -40,8 +40,13 @@ class Application(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
         type(self).seen.append({"method": self.command, "path": self.path, "body": body, "headers": list(self.headers.items())})
-        if self.path.startswith("/short"):
-            self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nnine byte")
+        raw = {"/short": b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nnine byte",
+               "/hints": b"HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody",
+               "/split": b"HTTP/1.1 200 OK\r\nX-A: b\rSet-Cookie: admin=1\r\nContent-Length: 2\r\n\r\nok",
+               "/folded": b"HTTP/1.1 200 OK\r\nX-A: b\r\n Set-Cookie: admin=1\r\nContent-Length: 2\r\n\r\nok",
+               "/coded": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n"}.get(self.path)
+        if raw is not None:
+            self.wfile.write(raw)
             self.wfile.flush()
             self.close_connection = True
             return
@@ -256,6 +261,24 @@ class AnAnswerCutShort(Case):
         answer, closed = talk(self.port, f"GET /short HTTP/1.1\r\n{HEAD}\r\n", wait=5.0)
         self.assertTrue(closed)
         self.assertTrue(answer.endswith(b"nine byte"), answer[-40:])
+
+
+class WhatTheApplicationAnswers(Case):
+    def test_an_answer_before_the_answer_is_not_the_answer(self):
+        answer, _ = talk(self.port, f"GET /hints HTTP/1.1\r\n{HEAD}Connection: close\r\n\r\n")
+        self.assertEqual(statuses(answer)[-1:], [200])
+        self.assertTrue(answer.endswith(b"body"), answer[-40:])
+
+    def test_an_answer_that_reads_two_ways_is_not_passed_on(self):
+        for path in ("/split", "/folded", "/coded"):
+            answer, _ = talk(self.port, f"GET {path} HTTP/1.1\r\n{HEAD}Connection: close\r\n\r\n", wait=8.0)
+            self.assertEqual(statuses(answer), [502], path)
+            self.assertNotIn(b"admin=1", answer, path)
+
+    def test_the_application_is_told_one_length(self):
+        talk(self.port, f"POST /a HTTP/1.1\r\n{HEAD}content-LENGTH: 5\r\nConnection: close\r\n\r\nhello")
+        lengths = [value for name, value in Application.seen[0]["headers"] if name.lower() == "content-length"]
+        self.assertEqual((lengths, Application.seen[0]["body"]), (["5"], b"hello"))
 
 
 class NobodyInFront(Case):

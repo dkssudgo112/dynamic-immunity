@@ -70,11 +70,12 @@ def learn_self(engine: Engine, upstream: str, timeout: float = 3.0) -> list[str]
     return served
 
 
-def _connect(target: Any, timeout: float) -> http.client.HTTPConnection:
+def _connect(target: Any, timeout: float, answer: Any = http.client.HTTPResponse) -> http.client.HTTPConnection:
     port = target.port or (443 if target.scheme == "https" else 80)
-    if target.scheme == "https":
-        return http.client.HTTPSConnection(target.hostname, port, timeout=timeout)
-    return http.client.HTTPConnection(target.hostname, port, timeout=timeout)
+    kind = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
+    conn = kind(target.hostname, port, timeout=timeout)
+    conn.response_class = answer
+    return conn
 
 
 class _HeadThenSocket(io.RawIOBase):
@@ -104,6 +105,58 @@ class _Replayed:
 
     def makefile(self, *args: Any, **kwargs: Any) -> io.BufferedReader:
         return io.BufferedReader(self._stream)
+
+
+class _Lines:
+    """The stream an answer is read from, with a look at each line of its head as the bytes it is.
+
+    The parser of http.client takes a carriage return alone for the end of a line, so
+    ``X-A: b\\rSet-Cookie: admin=1`` is two headers to it and would be sent on as two. To the
+    application that wrote it, and to others who read it, it was one. A head with such a line, with a
+    continued line or with a line that does not end in CR LF is not passed on.
+    """
+
+    def __init__(self, stream: Any) -> None:
+        self._stream = stream
+        self.head = True
+        self.unclean = False
+
+    def readline(self, limit: int = -1) -> bytes:
+        line = self._stream.readline(limit)
+        if self.head:
+            if line in (b"\r\n", b"\n", b""):
+                self.head = False
+            elif line[-2:] != b"\r\n" or b"\r" in line[:-2] or line[:1] in (b" ", b"\t"):
+                self.unclean = True
+        return line
+
+    def flush(self) -> None:
+        # An answer before the answer shares this stream with the one after it, and is closed last.
+        if not self._stream.closed:
+            self._stream.flush()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+
+class _Answer(http.client.HTTPResponse):
+    """An answer of the application, read as http.client reads it, that remembers whether its head was written plainly."""
+
+    def __init__(self, sock: Any, *args: Any, **kwargs: Any) -> None:
+        super().__init__(sock, *args, **kwargs)
+        self.lines = self.fp if isinstance(self.fp, _Lines) else _Lines(self.fp)
+        self.lines.head = True
+        self.fp = self.lines  # type: ignore[assignment]
+
+
+class _Same:
+    """The stream an answer was read from, for the answer that follows on it."""
+
+    def __init__(self, stream: Any) -> None:
+        self._stream = stream
+
+    def makefile(self, *args: Any, **kwargs: Any) -> Any:
+        return self._stream
 
 
 class GuardHandler(BaseHTTPRequestHandler):
@@ -305,7 +358,7 @@ class GuardHandler(BaseHTTPRequestHandler):
     def _upstream_headers(self) -> dict[str, str]:
         server = self.server
         target = server.target  # type: ignore[attr-defined]
-        headers = {k: v for k, v in self.sent.items() if k.lower() not in HOP_BY_HOP and k.lower() != "host"}
+        headers = {k: v for k, v in self.sent.items() if k.lower() not in HOP_BY_HOP and k.lower() not in ("host", "content-length")}
         lowered = {k.lower(): k for k in headers}
         headers["Host"] = self.headers.get("Host") or target.netloc
         prior = headers.pop(lowered.get("x-forwarded-for", ""), None)
@@ -322,9 +375,15 @@ class GuardHandler(BaseHTTPRequestHandler):
         if body:
             headers["Content-Length"] = str(len(body))
         try:
-            conn = _connect(target, self.server.upstream_timeout)  # type: ignore[attr-defined]
+            conn = _connect(target, self.server.upstream_timeout, _Answer)  # type: ignore[attr-defined]
             conn.request(self.command, self.path, body=body or None, headers=headers)
             response = conn.getresponse()
+            # An answer before the answer (103 Early Hints): the one that counts comes after it.
+            for _ in range(8):
+                if not 100 < response.status < 200 or response.status == 101:
+                    break
+                response = _Answer(_Same(response.fp), method=self.command)  # type: ignore[arg-type]
+                response.begin()
         except (OSError, http.client.HTTPException, ValueError):
             self._reply(502, {"Content-Type": "application/json"}, b'{"error": "upstream unavailable"}')
             return 0
@@ -336,7 +395,14 @@ class GuardHandler(BaseHTTPRequestHandler):
     def _relay(self, response: http.client.HTTPResponse) -> int:
         """Pass the application's answer on. Returns its status, or 0 if it could not be passed on."""
         lengths = {text.strip() for text in (response.getheader("Content-Length") or "").split(",")} - {""}
-        if len(lengths) > 1 or any(not (text.isascii() and text.isdigit()) for text in lengths):
+        coding = response.getheader("Transfer-Encoding")
+        # A line end inside a value would be a header line of its own to the client; a coding other
+        # than chunked is one nobody here can end.
+        split = getattr(getattr(response, "lines", None), "unclean", False) or any(
+            not _TOKEN.issuperset(name.encode("latin-1", "replace")) or not _CONTROL.isdisjoint(value.encode("latin-1", "replace"))
+            for name, value in response.getheaders())
+        if (len(lengths) > 1 or any(not (text.isascii() and text.isdigit()) for text in lengths) or split
+                or (coding is not None and coding.strip().lower() != "chunked")):
             self._reply(502, {"Content-Type": "application/json"}, b'{"error": "upstream unavailable"}')
             self.close_connection = True
             return 0
@@ -406,7 +472,7 @@ class GuardHandler(BaseHTTPRequestHandler):
                     return 0
                 head += byte
             if head.split(b" ", 2)[1:2] != [b"101"]:
-                response = http.client.HTTPResponse(_Replayed(head, upstream), method=self.command)  # type: ignore[arg-type]
+                response = _Answer(_Replayed(head, upstream), method=self.command)  # type: ignore[arg-type]
                 response.begin()
                 return self._relay(response)
             self.close_connection = True

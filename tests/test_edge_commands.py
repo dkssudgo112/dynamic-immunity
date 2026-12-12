@@ -201,5 +201,10 @@ class TheEdgeWithNobodyInFront(EdgeCase, strict.NobodyInFront):
     pass
 
 
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeAndWhatTheApplicationAnswers(EdgeCase, strict.WhatTheApplicationAnswers):
+    pass
+
+
 if __name__ == "__main__":
     unittest.main()
