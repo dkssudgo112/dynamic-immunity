@@ -17,9 +17,13 @@ from urllib.parse import parse_qsl, urlsplit
 
 from .normalize import has_null, norm_path, norm_text, path_template, truncate
 
-SECRET_HEADERS = {"authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie"}
+# In this order: ``_secrets`` joins their values, and two processes should build the same text.
+SECRET_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie")
 SECRET_PARAMS = ("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential")
 TEXT_TYPES = ("json", "x-www-form-urlencoded", "xml", "text/", "graphql")
+INSPECTED_BYTES = 65536     # of a body, from its start
+SNIFFED_BYTES = 2048        # of a body of an unnamed kind, to tell text from anything else
+MULTIPART_PARTS = 200
 
 
 @dataclass
@@ -81,18 +85,87 @@ def _whole(text: str) -> str:
     return text
 
 
-def request_args(raw_query: str, body_text: str, content_type: str) -> list[str]:
+def boundary_of(content_type: str) -> bytes:
+    """The boundary a ``multipart/form-data`` content type names, as the bytes it is in the body."""
+    for parameter in content_type.split(";")[1:]:
+        name, _, value = parameter.partition("=")
+        if name.strip().lower() == "boundary":
+            value = value.strip()
+            if value[:1] == '"':
+                value = value[1:].split('"', 1)[0]
+            return value.encode("latin-1", "replace") if 0 < len(value) <= 200 else b""
+    return b""
+
+
+def multipart_fields(body: bytes, boundary: bytes) -> list[tuple[str, str]]:
+    """The fields of a ``multipart/form-data`` body as (name, value). For a file the value is the name
+    it was sent under: what a file is called is something an application acts on, what is in it is not
+    a parameter."""
+    fields: list[tuple[str, str]] = []
+    for piece in body.split(b"--" + boundary)[1:MULTIPART_PARTS + 1]:
+        if piece[:2] == b"--":      # the closing line
+            break
+        head, found, content = piece.partition(b"\r\n\r\n")
+        if not found:
+            head, found, content = piece.partition(b"\n\n")
+            if not found:
+                continue
+        name = filename = None
+        for line in head.split(b"\n"):
+            line = line.strip()
+            if line[:20].lower() != b"content-disposition:":
+                continue
+            for parameter in line[20:].split(b";"):
+                key, _, value = parameter.partition(b"=")
+                key, value = key.strip().lower(), value.strip()
+                if value[:1] == b'"':
+                    value = value[1:].split(b'"', 1)[0]
+                if key == b"name":
+                    name = value
+                elif key in (b"filename", b"filename*"):
+                    filename = value
+        if name is None and filename is None:
+            continue
+        if content[-2:] == b"\r\n":
+            content = content[:-2]
+        elif content[-1:] == b"\n":
+            content = content[:-1]
+        value = content if filename is None else filename
+        fields.append(((name or b"").decode("utf-8", "replace"), value.decode("utf-8", "replace")))
+    return fields
+
+
+def looks_like_text(body: bytes) -> bool:
+    """Is this body text? Its first bytes are, if they are UTF-8 without a zero byte. An application
+    that reads a body as JSON or as a form whatever it is called reads text; an upload is not."""
+    head = body[:SNIFFED_BYTES]
+    if b"\x00" in head:
+        return False
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        # A character cut in two by the limit is not a sign of anything.
+        return len(body) > len(head) and exc.start >= len(head) - 3
+    return True
+
+
+def request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None = None,
+                 any_json: bool = False) -> list[str]:
     """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
 
     Applications differ in where they look: many read a form body or a JSON body the same way as the
     query, accept ``name[]`` for ``name``, and trim a value. A rule that names a parameter should not
-    depend on which of these spellings a client chose. Query, form body and the top level of a JSON
-    body are read; names lose a trailing ``[]``; names and values are decoded, case-folded and trimmed.
+    depend on which of these spellings a client chose. Query, form body, the fields of a multipart
+    body (``fields``) and the top level of a JSON body are read; names lose a trailing ``[]``; names
+    and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
+    as JSON whatever its content type says.
     """
     pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
-    if "urlencoded" in content_type:
+    if fields:
+        pairs += fields
+    elif "urlencoded" in content_type:
         pairs += parse_qsl(body_text[:16384], keep_blank_values=True)
-    elif "json" in content_type and body_text[:1] == "{":
+    elif ("json" in content_type or any_json) and body_text[:1] == "{":
         try:
             data = json.loads(body_text[:16384])
         except (ValueError, RecursionError):    # before Python 3.14 deep nesting ends in RecursionError
@@ -187,13 +260,27 @@ def _http_event(
     path, path_clean = norm_path(raw_path)
     query_raw = _redact_query(raw_query)
     query = norm_text(query_raw, plus=True)
-    content_type = lowered.get("content-type", "")
-    if isinstance(body, bytes):
-        body_text = body[:65536].decode("utf-8", "replace") if body else ""
+    # A media type is not case-sensitive. Read as written, ``Application/JSON`` named no kind of body
+    # the guard looks into, and the application read the JSON all the same.
+    content_type = lowered.get("content-type", "").lower()
+    raw = body if isinstance(body, bytes) else body.encode("utf-8", "replace")
+    body_text = raw[:INSPECTED_BYTES].decode("utf-8", "replace") if isinstance(body, bytes) else body
+    fields: list[tuple[str, str]] = []
+    if raw and "multipart/form-data" in content_type:
+        boundary = boundary_of(lowered.get("content-type", ""))
+        if boundary:
+            fields = multipart_fields(raw[:INSPECTED_BYTES], boundary)
+    named = not content_type or any(t in content_type for t in TEXT_TYPES)
+    if fields:
+        # What the forms of a multipart body say, without what its files contain.
+        inspected = "&".join(f"{name}={value}" for name, value in fields)
+    elif body_text and (named or looks_like_text(raw)):
+        # Text under a name the guard does not know is read too: an application that takes a body
+        # for JSON whatever it is called would otherwise be reached past every rule about bodies.
+        inspected = body_text
     else:
-        body_text = body
-    inspect_body = bool(body_text) and (not content_type or any(t in content_type for t in TEXT_TYPES))
-    body_norm = norm_text(body_text, plus="urlencoded" in content_type) if inspect_body else ""
+        inspected = ""
+    body_norm = norm_text(inspected, plus="urlencoded" in content_type) if inspected else ""
     safe_headers = {k: (_digest(v) if k in SECRET_HEADERS else v) for k, v in lowered.items()}
     view = {
         "method": method.upper(),
@@ -208,7 +295,7 @@ def _http_event(
         "host": lowered.get("host", ""),
         "content_type": content_type,
         "param_names": sorted({n.lower() for n, _ in parse_qsl(raw_query, keep_blank_values=True)}),
-        "args": request_args(raw_query, body_text, content_type),
+        "args": request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected)),
         "route": route_of(path_clean),
         "length": len(body) if body else 0,
         "has_null": has_null(target) or has_null(body_text[:4096]),
@@ -254,10 +341,91 @@ def host_event(kind: str, principal: str, fields: Mapping[str, Any], *, ts: floa
     return Event("host", f"host.{kind}", [principal], view, ts=ts or time.time())
 
 
+def _names_secret(name: str) -> bool:
+    return any(s in name for s in SECRET_PARAMS)
+
+
+def redact_body(text: str) -> str:
+    """A body without the values of parameters whose names look like credentials.
+
+    Rules see a body whole: an attack on a login form is in the password field. What is kept is
+    another matter. A body is kept with a flagged request and with a sample of normal traffic, and
+    a sample of normal traffic is somebody's ordinary login. In ``name=value&...`` and in
+    ``"name": value`` the value goes; the name stays, so that what is kept still shows which
+    parameters a request had.
+    """
+    if not _names_secret(text):
+        return text
+    parts = []
+    for part in text.split("&"):
+        name, found, _ = part.partition("=")
+        parts.append(name + "=<redacted>" if found and _names_secret(name) else _redact_json(part))
+    return "&".join(parts)
+
+
+def _redact_json(text: str) -> str:
+    """Replace the value after every ``"name":`` whose name looks like a credential.
+
+    Every stretch between two quotation marks is tried as a name, also the stretch between the end of
+    one string and the start of the next, so that an escaped quotation mark somewhere cannot put the
+    reading out of step with the text.
+    """
+    out: list[str] = []
+    at = 0
+    start = text.find('"')
+    while start >= 0:
+        end = text.find('"', start + 1)
+        if end < 0:
+            break
+        colon = end + 1
+        while colon < len(text) and text[colon] == " ":
+            colon += 1
+        if colon < len(text) and text[colon] == ":" and _names_secret(text[start + 1:end]):
+            value = colon + 1
+            while value < len(text) and text[value] == " ":
+                value += 1
+            stop = value
+            if stop < len(text) and text[stop] == '"':
+                stop += 1
+                while stop < len(text) and text[stop] != '"':
+                    stop += 2 if text[stop] == "\\" else 1
+                stop = min(len(text), stop + 1)
+            elif stop < len(text) and text[stop] in "{[":
+                # A value with values of its own goes whole: what is in it has names nobody listed.
+                depth = 0
+                while stop < len(text):
+                    if text[stop] == '"':
+                        stop += 1
+                        while stop < len(text) and text[stop] != '"':
+                            stop += 2 if text[stop] == "\\" else 1
+                    elif text[stop] in "{[":
+                        depth += 1
+                    elif text[stop] in "}]":
+                        depth -= 1
+                        if depth == 0:
+                            stop += 1
+                            break
+                    stop += 1
+                stop = min(len(text), stop)
+            else:
+                while stop < len(text) and text[stop] not in ",} ":
+                    stop += 1
+            out.append(text[at:value])
+            out.append('"<redacted>"')
+            at = stop
+            start = text.find('"', stop)
+        else:
+            start = end
+    out.append(text[at:])
+    return "".join(out)
+
+
 def stored_view(view: dict[str, Any]) -> dict[str, Any]:
     """The part of a view that is safe to keep on disk."""
     kept = {k: v for k, v in view.items() if not k.startswith("_")}
     for key in ("body", "input", "command"):
         if isinstance(kept.get(key), str):
             kept[key] = truncate(kept[key], 4096)
+    if isinstance(kept.get("body"), str) and "method" in kept:     # a request's body, not a tool's
+        kept["body"] = redact_body(kept["body"])
     return kept
