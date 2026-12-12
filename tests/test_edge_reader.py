@@ -5,8 +5,9 @@ same view, for any request at all. This test puts twenty thousand requests to bo
 attacks in several spellings, and requests made of what two readers are most likely to read
 differently (percent sequences that are not UTF-8, character references of every kind, Unicode that
 folds, combines or changes case in odd ways, every kind of white space, absolute and broken
-addresses, bodies of every content type and of none the reader knows, multipart forms, runs of
-combining marks, JSON that only Python accepts, headers sent twice). The two answers are compared as
+addresses, bodies of every content type and of none the reader knows, text and not, multipart forms
+whose parts can be read in more than one way, runs of combining marks, JSON that only Python accepts,
+headers sent twice). The two answers are compared as
 text, one line a request, and must be identical.
 
 The corpus is ``edge/tools/reader_corpus.py`` with a fixed seed; ``edge/tools/fuzz_reader.py`` runs the
@@ -113,7 +114,9 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertGreater(share(lambda request, seen: "multipart/form-data" in seen["content_type"] and "=" in seen["body"]), 0.03)
         self.assertGreater(share(lambda request, seen: seen["content_type"] != typed(request) and seen["body"]), 0.01)       # a type in capitals
         self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and seen["body"]), 0.03)              # read as text all the same
-        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and request["body"] and not seen["body"]), 0.02)
+        zero = lambda request: b"\x00" in request["body"][:2048]
+        self.assertGreater(share(lambda request, seen: not known(seen["content_type"]) and zero(request) and not seen["has_null"]), 0.01)     # no text
+        self.assertGreater(share(lambda request, seen: known(seen["content_type"]) and zero(request) and seen["has_null"]), 0.02)
         self.assertGreater(share(lambda request, seen: "\u0301" * 30 in seen["path"] + seen["query"] + seen["body"]), 0.005)
 
     def test_the_secret_headers_are_joined_in_the_order_they_are_written(self):

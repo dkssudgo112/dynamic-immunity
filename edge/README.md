@@ -112,7 +112,7 @@ python3.14 tools/fuzz_reader.py --requests 2000000           # whole requests th
 PYTHONPATH=../src python3 -m unittest discover -s ../tests -p "test_edge_reader.py"    # the same on a fixed 20,000
 ```
 
-The `reference` tests cover every code point (lower and upper case, NFKC, white space, digits, combining class, whether it is one of the engine's combining marks, and the normalization of the code point in a text, a path and a parameter name), every numeric character reference, every byte sequence of up to three bytes, and about seven and a half million random texts, bodies and targets spread over the functions. `tools/reference.py` prints what Python answers; `tools/reader_corpus.py` makes the requests.
+The `reference` tests cover every code point (lower and upper case, NFKC, white space, digits, combining class, whether it is one of the engine's combining marks, and the normalization of the code point in a text, a path and a parameter name), every numeric character reference, every byte sequence of up to three bytes, and more than seven million random texts, bodies and targets spread over the functions. `tools/reference.py` prints what Python answers; `tools/reader_corpus.py` makes the requests.
 
 | File | What it holds |
 |---|---|

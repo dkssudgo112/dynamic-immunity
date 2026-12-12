@@ -282,6 +282,8 @@ def one(rng, pool):
         # Most often the kind of body the type names; now and then another kind under that name.
         other = rng.choice(("application/json", "application/json", "application/x-www-form-urlencoded", "text/plain", None))
         body = body_for(rng, pool, with_type if rng.random() < 0.8 else other)
+    if rng.random() < 0.06:                                              # under whatever type: binary data, with and without zero bytes
+        body = sniffed(rng, hostile)
     return {"method": rng.choice(METHODS), "target": target, "headers": headers_for(rng, pool, with_type, False),
             "body": body, "ip": rng.choice(ADDRESSES) if rng.random() < 0.3 else "203.0.113.%d" % rng.randrange(1, 250)}
 

@@ -500,7 +500,17 @@ DISPOSITIONS = ('form-data; name="{n}"', 'form-data; name="{n}"', 'form-data; na
                 # quoted strings with what would end a parameter, or a string, inside them
                 'form-data; name="{n}"; x="\\"; filename="{f}"', 'form-data; name="a;b\\"c"; filename="x;y.php"', 'form-data; name="{n};x"',
                 'form-data; name="{n}\\\\"; filename="{f}"', 'form-data; name="{n}\\', 'form-data; name="{n}"; filename="a\\"b;c.php"',
-                "form-data; name='{n}'; filename='{f}'", 'form-data; x="; name=hidden"; name="{n}"', 'form-data; name="{n}"; x=";'  ' filename="{f}"')
+                "form-data; name='{n}'; filename='{f}'", 'form-data; x="; name=hidden"; name="{n}"', 'form-data; name="{n}"; x=";'  ' filename="{f}"',
+                # a line that applications split in different ways: is there a filename in it or not
+                'form-data; name="{n}"; x="a\\""; filename="{f}"', 'form-data; name="{n}"; x="; filename={f}"', 'form-data; name="{n}"; x=\\"; filename="{f}"',
+                'form-data; name="{n}"; x="a\\\\"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x="\\";"', 'form-data; name="{n}"; x=";"; filename={f}',
+                # a filename that says nothing, or only to some
+                'form-data; name="{n}"; filename', 'form-data; name="{n}"; filename=', 'form-data; name="{n}"; filename=""', 'form-data; name="{n}"; filename =  ',
+                "form-data; name=\"{n}\"; filename*=utf-8''{f}; filename={f}", 'form-data; name="{n}"; file name="{f}"', 'form-data; name="{n}"; xfilename="{f}"',
+                # lines longer than the 2,048 bytes that are read
+                'form-data; x="' + "a" * 2100 + '"; name="{n}"; filename="{f}"', 'form-data; name="{n}"; filename="{f}"; x=' + "a" * 2100,
+                'form-data; name="{n}"; y=' + "a" * 1985 + '; filename="{f}"', 'form-data; name="{n}"; filename="' + "a" * 2100 + '"',
+                'form-data; ' + ";" * 2010 + ' name="{n}"; filename="{f}"')
 DISPOSITION_HEADS = (b"Content-Disposition: ", b"Content-Disposition: ", b"Content-Disposition: ", b"content-disposition:", b"CONTENT-DISPOSITION:",
                      b"Content-Disposition :", b"Content-Disposition", b"X-Content-Disposition: ", b"Content-Disposition:\t", b" Content-Disposition: ",
                      b"\x0bContent-Disposition:\x0c", b"\xc2\xa0Content-Disposition: ", b"Content-Type: text/plain\r\nContent-Disposition: ",
@@ -613,7 +623,7 @@ def bodies(count, seed):
     from dynamic_immunity import events
     rng = random.Random(seed)
     hostile = lambda rng, most: pieces_text(rng, NORMALIZE_PIECES + QUOTING, most)
-    form = lambda read: [[list(field) for field in read[0]], read[1], read[2]]
+    form = lambda read: [[list(field) for field in read[0]], read[1]]
     for at in range(count):
         if at % 2 == 0:
             content_type, body, used = multipart(rng, hostile)
@@ -630,7 +640,8 @@ def bodies(count, seed):
 DISPOSITION_PIECES = (b"Content-Disposition:", b"content-disposition: ", b"CONTENT-DISPOSITION:", b"Content-Disposition :", b"form-data", b"; ", b";", b";",
                       b"name", b"NAME", b"filename", b"FileName*", b"x", b"=", b"=", b" = ", b'"', b'"', b'"', b'\\"', b"\\", b"\\\\", b"a", b"q r", b"a.php",
                       b"\n", b"\r\n", b" ", b"\t", b"\x0b", b"\x0c", b"\xc2\xa0", b"\xff", b"\x00", b"'", b"utf-8''", b"%22", b'name="', b'; filename="',
-                      b'x="\\"; filename="a"', b'name="a;b\\"c"')
+                      b'x="\\"; filename="a"', b'name="a;b\\"c"', b"filename", b"filename", b"; filename", b"filename=", b'filename=""', b"filename*=", b"file name",
+                      b"a" * 300, b";" * 300, b'"' + b"a" * 2040, b"Content-Disposition: form-data; name=n; filename=f\n", b"Content-Disposition: form-data; name=n\r\n")
 
 
 def dispositions(count, seed):
@@ -641,9 +652,10 @@ def dispositions(count, seed):
         head = b"".join(rng.choice(DISPOSITION_PIECES) for _ in range(rng.randint(0, 14)))
         if at % 2:
             head = rng.choice((b"Content-Disposition: form-data", b"Content-Type: x\r\ncontent-disposition:", b" \tCONTENT-DISPOSITION:attachment")) + head
-        name, filename = events._disposition(head)
-        emit(head.hex(), None if name is None else name.hex(), None if filename is None else filename.hex(),
-             [parameter.hex() for parameter in events._parameters(head)], events._unquoted(b'"' + head).hex())
+        name, filename, certain = events._disposition(head)
+        emit(head.hex(), None if name is None else name.hex(), None if filename is None else filename.hex(), certain,
+             [[parameter.hex() for parameter in events._parameters(head, quotes, escapes)] for quotes, escapes in ((False, False), (True, False), (True, True))],
+             events._unquoted(b'"' + head).hex())
 
 
 def targets(count, seed):
@@ -671,15 +683,20 @@ def targets(count, seed):
 REDACT_PIECES = ('"', '"', '"', '\\"', "\\", "\\\\", ":", ":", ": ", " : ", ",", ", ", "{", "}", "[", "]", "&", "&", "=", "=", " ", "password", "token",
                  "api_key", "secret", "passwd", "credential", "authorization", "apikey", "user", "name", "x", "1", "12345", "true", "null",
                  '"password"', '"password":', '"token": "', '"x": ', '"secret":[', '"credentials": {', "a b", "\u00e9", "\uac00", "\\\u00e9", "\\\uac00",
-                 "\U0001f600", "\\\U0001f600", '"}', '"]', '{"', '["', "password=", "token=abc", "&password=", "<redacted>", "\n", "\t", "'", "\x00")
+                 "\U0001f600", "\\\U0001f600", '"}', '"]', '{"', '["', "password=", "token=abc", "&password=", "<redacted>", "\n", "\t", "'", "\x00",
+                 ">", "<", "</", "<password>", "</password>", "csrf", "xsrf", "authenticity", "_token", "_", "-", ".", "csrfmiddlewaretoken=", "x-csrf-token",
+                 "authenticity_token=", "_token=", "(", ")", "password: ", "TOKEN", "Password", "passwor", "tokens", "secrets", "apikeys", "pass", "word")
 REDACT_NAMES = ("password", "user_password", "token", "api_key", "secret", "user", "q", "note", "credentials", "authorization", "pass\\\"word", "na me",
-                "x", "p\u00e4ssword", "\uac00token", "")
+                "x", "p\u00e4ssword", "\uac00token", "", "csrfmiddlewaretoken", "authenticity_token", "_token", "csrf_token", "x-xsrf-token", "my_token",
+                "user[password]", "user[api_key][]", "password confirmation", "apikey", "passwd", "client_credential", "secret.key", "TOKEN", "a_token_b")
+FORGERY_NAMES = ("csrfmiddlewaretoken", "csrf_token", "authenticity_token", "_token", "x-csrf-token", "xsrf-token", "__requestverificationtoken", "csrftoken",
+                 "form[_token]", "anti_csrf_secret")
 
 
 def redact_value(rng, depth=0):
     roll = rng.random()
     if roll < 0.35:
-        return '"' + pieces_text(rng, ("a", "b c", '\\"', "\\\\", "\\", "\\\u00e9", "\\\U0001f600", "\u00e9", "}", "]", "{", ",", ":", "password", " ", "\\n"), 5) + '"'
+        return '"' + pieces_text(rng, ("a", "b c", '\\"', "\\\\", "\\", "\\\u00e9", "\\\U0001f600", "\u00e9", "}", "]", "{", ",", ":", "password", " ", "\\n", "token=", "secret:"), 5) + '"'
     if roll < 0.55:
         return rng.choice(("1", "12345", "-1.5e3", "true", "false", "null", "0", "tok en", "a,b", "x}y", ""))
     if roll < 0.75 or depth > 2:
@@ -689,22 +706,52 @@ def redact_value(rng, depth=0):
     return "{" + ", ".join('"%s": %s' % (rng.choice(REDACT_NAMES), redact_value(rng, depth + 1)) for _ in range(rng.randint(0, 3))) + "}"
 
 
+def redact_text(rng, kind):
+    """A body as it is kept: a form, JSON, XML, a GraphQL document, with credentials and the names of anti-forgery tokens in it."""
+    kind %= 8
+    name = lambda: rng.choice(REDACT_NAMES)
+    word = lambda: rng.choice(("v", "hunter2", "", "a b", '"x"', '{"token": 1}', "\u00e9", "the token, the secret", "my secret recipe: salt", "reset password>", "x=y"))
+    if kind == 0:
+        return pieces_text(rng, REDACT_PIECES, 14)
+    if kind == 1:
+        return "&".join(name() + rng.choice(("=", "=", "", "==", " = ", ": ")) + word() for _ in range(rng.randint(0, 5)))
+    if kind == 2:
+        return "{" + rng.choice((", ", ",", " , ")).join('"%s"%s%s' % (name(), rng.choice((": ", ":", " : ", "  :  ", " ", "")), redact_value(rng))
+                                                      for _ in range(rng.randint(0, 5))) + "}"
+    if kind == 3:           # the same, cut where it falls, as a body kept at 4,096 characters is, or damaged
+        text = redact_text(rng, 2)
+        cut = rng.randrange(len(text) + 1)
+        return text[:cut] if rng.random() < 0.6 else text[:cut] + rng.choice(REDACT_PIECES) + text[cut + rng.randint(0, 2):]
+    if kind == 4:           # XML
+        tag = lambda: rng.choice(("user", "password", "token", "ns:password", 'password type="text"', "secret ", "note", "apikey", "csrf_token", "Password"))
+        return "<login>" + "".join("<%s>%s</%s>" % (tag(), word(), tag().split(" ")[0]) for _ in range(rng.randint(0, 4))) + rng.choice(("</login>", "", "<password/>", "<token"))
+    if kind == 5:           # GraphQL, bare and inside JSON
+        arguments = ", ".join("%s%s%s" % (rng.choice(("user", "password", "token", "input", "apiKey", "secret", "csrfToken")), rng.choice((": ", ":", " : ", " = ")),
+                                         rng.choice(('"hunter2"', "$password", "{password: \\\"x\\\"}", "5"))) for _ in range(rng.randint(0, 4)))
+        document = "mutation { login(%s) { id token } }" % arguments
+        return document if rng.random() < 0.5 else '{"query": "%s", "variables": {"%s": "x"}}' % (document.replace('"', '\\"'), name())
+    if kind == 6:           # the names of anti-forgery tokens, a few or more than are passed over
+        count = rng.choice((0, 1, 2, 3, 63, 64, 65, 70))
+        names = FORGERY_NAMES if count < 60 else FORGERY_NAMES[:2] + FORGERY_NAMES[4:6]     # many of them: only such as are passed over
+        pairs = ["%s%s=%s" % (rng.choice(names), rng.choice(("", "", str(n), "[]")), rng.choice(("v", "abc", ""))) for n in range(count)]
+        if count < 60 or rng.random() < 0.3:
+            pairs.insert(rng.randint(0, len(pairs)), name() + "=" + word())
+        if rng.random() < 0.5:
+            pairs.append(name() + rng.choice(("=", ": ", ">")) + "late")
+        return rng.choice(("&", "&", ", ", " ")).join(pairs)
+    # names that go on for about 64 characters before or after the word that makes them a credential's
+    before = rng.choice(("x", "_", "a.", "[", "csrf", "\u00e9", " ", "a b", "X")) * rng.choice((1, 20, 60, 63, 64, 65, 66, 100))
+    after = rng.choice(("x", "_", "[]", " ", "'", '"', "\u00e9", ",", "X")) * rng.choice((0, 1, 20, 60, 63, 64, 65, 66, 100))
+    secret = rng.choice(("password", "passwd", "secret", "token", "apikey", "api_key", "authorization", "credential", "csrftoken", "passw", "tokentoken"))
+    return (rng.choice(("", "a=1&", "\u00e9=1&")) + before[:rng.choice((len(before), 63, 64, 65))] + secret + after + rng.choice(("=", ":", ">", "", ";", " =", "= "))
+            + word() + rng.choice(("", "&password=late", "&token: late")))
+
+
 def redact(count, seed):
     from dynamic_immunity import events
     rng = random.Random(seed)
     for at in range(count):
-        kind = at % 4
-        if kind == 0:
-            text = pieces_text(rng, REDACT_PIECES, 14)
-        elif kind == 1:
-            text = "&".join(rng.choice(REDACT_NAMES) + rng.choice(("=", "=", "", "==", " = ")) + rng.choice(("v", "hunter2", "", "a b", '"x"', '{"token": 1}', "\u00e9"))
-                            for _ in range(rng.randint(0, 5)))
-        else:
-            text = "{" + rng.choice((", ", ",", " , ")).join('"%s"%s%s' % (rng.choice(REDACT_NAMES), rng.choice((": ", ":", " : ", "  :  ", " ", "")), redact_value(rng))
-                                                          for _ in range(rng.randint(0, 5))) + "}"
-            if kind == 3:           # cut where it falls, as a body kept at 4,096 characters is, or damaged
-                cut = rng.randrange(len(text) + 1)
-                text = text[:cut] if rng.random() < 0.6 else text[:cut] + rng.choice(REDACT_PIECES) + text[cut + rng.randint(0, 2):]
+        text = redact_text(rng, at)
         emit(text, events.redact_body(text))
 
 

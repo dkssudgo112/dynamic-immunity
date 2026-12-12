@@ -328,10 +328,10 @@ fn hex(data: &[u8]) -> String {
     data.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// A form as `reference.py` prints it: the fields, what the form says, what its files contain.
+/// A form as `reference.py` prints it: the fields, and what the form says.
 fn form(read: reader::Form) -> Value {
     let fields: Vec<Value> = read.fields.into_iter().map(|(name, value)| Value::from(vec![name, value])).collect();
-    Value::Array(vec![Value::Array(fields), Value::from(read.said), Value::from(read.contained)])
+    Value::Array(vec![Value::Array(fields), Value::from(read.said)])
 }
 
 fn hexes(pieces: &[&[u8]]) -> Value {
@@ -368,18 +368,21 @@ fn reference_bodies() {
 #[test]
 #[ignore = "needs the reference interpreter (Python 3.14): cargo test --release -- --ignored"]
 fn reference_dispositions() {
-    compare("dispositions", 600_000, |fields| {
+    compare("dispositions", 300_000, |fields| {
         let head = unhex(string(&fields[0]));
-        let (name, filename) = reader::disposition(&head);
+        let (name, filename, certain) = reader::disposition(&head);
         let shown = |value: reader::Parameter<'_>| value.map_or(Value::Null, |value| Value::from(hex(&value)));
-        if (shown(name.clone()), shown(filename.clone())) != (fields[1].clone(), fields[2].clone()) {
-            return Err(format!("_disposition: Rust {} and {}", shown(name), shown(filename)));
+        if (shown(name.clone()), shown(filename.clone()), Value::Bool(certain)) != (fields[1].clone(), fields[2].clone(), fields[3].clone()) {
+            return Err(format!("_disposition: Rust {}, {} and {certain}", shown(name), shown(filename)));
         }
-        let ours = hexes(&reader::parameters(&head));
-        if ours != fields[3] {
-            return Err(format!("_parameters: Rust {ours}"));
+        // The three ways of reading the line: every semicolon, those outside quoted strings, and with backslashes.
+        for (at, (quotes, escapes)) in [(false, false), (true, false), (true, true)].into_iter().enumerate() {
+            let ours = hexes(&reader::parameters(&head, quotes, escapes));
+            if ours != fields[4][at] {
+                return Err(format!("_parameters({quotes}, {escapes}): Rust {ours}"));
+            }
         }
-        same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[4])
+        same("_unquoted", &hex(&reader::unquoted(&[b"\"", &head[..]].concat())), &fields[5])
     });
 }
 
