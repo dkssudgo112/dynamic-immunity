@@ -15,8 +15,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import edge_shim  # noqa: E402
+import test_proxy_strict as strict  # noqa: E402
 
 from dynamic_immunity import config as cfg  # noqa: E402
+from dynamic_immunity import edge  # noqa: E402
+from dynamic_immunity.engine import Engine  # noqa: E402
 
 BINARY = edge_shim.BINARY
 SOURCE = str(Path(__file__).resolve().parent.parent / "src")
@@ -139,6 +142,63 @@ class TheProxyCommand(unittest.TestCase):
             said, _ = process.communicate(timeout=10)
         self.assertIn("Guarding", said)
         self.assertNotIn("edge", said)
+
+
+class EdgeCase(strict.Case):
+    """The cases of test_proxy_strict.py, with ``immunity-edge proxy`` where the Python proxy stood."""
+
+    def setUp(self):
+        strict.Application.seen = []
+        self.application = strict.Quiet(("127.0.0.1", 0), strict.Application)
+        behind = strict.start(self.application)
+        self.directory = tempfile.TemporaryDirectory()
+        home = Path(self.directory.name)
+        cfg.init_home(home, {"server": {"tarpit_ms": 0, **self.overrides.get("server", {})}})
+        self.engine = Engine(home)          # to read what the edge wrote down
+        edge.write(edge.snapshot(self.engine), home / edge.DIR_NAME / edge.POLICY_NAME)
+        self.port = free_port()
+        self.process = subprocess.Popen([str(BINARY), "proxy", "--home", str(home), "--listen", f"127.0.0.1:{self.port}",
+                                         "--upstream", f"http://127.0.0.1:{behind}"],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertTrue(wait_for(self.port))
+
+    def tearDown(self):
+        self.process.terminate()
+        self.process.wait(timeout=10)
+        self.engine.store.close()
+        self.application.shutdown()
+        self.application.server_close()
+        self.directory.cleanup()
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeReadsARequestInOneWay(EdgeCase, strict.OneReading):
+    pass
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeAfterAnUpgrade(EdgeCase, strict.AfterAnUpgrade):
+    pass
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeAndAHeaderThatComesTwice(EdgeCase, strict.AHeaderThatComesTwice):
+    pass
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeBehindAnotherProxy(EdgeCase, strict.BehindAnotherProxy):
+    pass
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeAndAnAnswerCutShort(EdgeCase, strict.AnAnswerCutShort):
+    pass
+
+
+@unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
+class TheEdgeWithNobodyInFront(EdgeCase, strict.NobodyInFront):
+    pass
 
 
 if __name__ == "__main__":
