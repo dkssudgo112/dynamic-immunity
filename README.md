@@ -320,6 +320,7 @@ Known limits:
 | [Rules and vaccine packs](docs/rules.md) | The antibody format, its lifecycle and its scope |
 | [Evaluation](docs/evaluation.md) | Can the learning be turned against its owner? What was measured, before and after |
 | [Performance](docs/performance.md) | What the guard costs a request, how much one process judges, what happens beyond that |
+| [Several machines](docs/fleet.md) | A hub and its nodes: shared verdicts, one set of rules, evidence from every machine |
 | [The edge](docs/edge.md) | Experimental: a fast program in front of the engine that settles the requests needing no judgement |
 | [The arena](docs/arena.md) | A simulated attacker against the defence, in memory, generation by generation |
 | [Channels](docs/channels.md) | Slack, Discord, Telegram, webhook |

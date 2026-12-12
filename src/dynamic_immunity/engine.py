@@ -1072,9 +1072,9 @@ class Engine:
         notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason})
         return {"principal": principal, "before": before, "after": after}
 
-    def release(self, principal: str) -> bool:
+    def release(self, principal: str, *, source: str = "operator") -> bool:
         """Clear a principal's state. Loosening is an operator action, never the defender's."""
-        notify.emit(self.home, "release", {"principal": principal})
+        notify.emit(self.home, "release", {"principal": principal, "by": source})
         with self._memo:
             self._blocked.pop(principal, None)
             self._uncounted.pop(principal, None)

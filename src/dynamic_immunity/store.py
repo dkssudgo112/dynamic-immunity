@@ -132,6 +132,12 @@ CREATE TABLE IF NOT EXISTS keeps (
     UNIQUE (surface, example)
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fleet_verdicts (
+    serial INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    node TEXT NOT NULL,
+    record TEXT NOT NULL
+);
 """
 
 
@@ -593,6 +599,57 @@ class Store:
         if server:
             return [dict(r) for r in self._all("SELECT * FROM pins WHERE server = ? ORDER BY tool", (server,))]
         return [dict(r) for r in self._all("SELECT * FROM pins ORDER BY server, tool")]
+
+    # ── several machines, one defence (see fleet.py) ──────
+    def add_verdict(self, ts: float, node: str, record: dict[str, Any]) -> int:
+        """Append what a machine decided about a client. Returns its place in the log."""
+        cursor = self._run("INSERT INTO fleet_verdicts (ts, node, record) VALUES (?, ?, ?)",
+                           (ts, node, json.dumps(record, ensure_ascii=False)))
+        return int(cursor.lastrowid or 0)
+
+    def verdicts_after(self, serial: int, limit: int = 1000) -> list[dict[str, Any]]:
+        rows = self._all("SELECT serial, ts, node, record FROM fleet_verdicts WHERE serial > ? ORDER BY serial LIMIT ?",
+                         (serial, limit))
+        return [{"serial": r["serial"], "ts": r["ts"], "node": r["node"], **json.loads(r["record"])} for r in rows]
+
+    def trim_verdicts(self, older_than: float) -> None:
+        self._run("DELETE FROM fleet_verdicts WHERE ts < ?", (older_than,))
+
+    def events_after(self, rowid: int, before: float, limit: int = 500) -> list[dict[str, Any]]:
+        """Recorded events in the order they were written, from after ``rowid``, older than ``before``."""
+        rows = self._all("SELECT rowid AS row, * FROM events WHERE rowid > ? AND ts < ? AND drill = 0 "
+                         "ORDER BY rowid LIMIT ?", (rowid, before, limit))
+        return [self._event_row(r) for r in rows]
+
+    def incidents_after(self, updated: float, before: float, limit: int = 500) -> list[dict[str, Any]]:
+        rows = self._all("SELECT * FROM incidents WHERE updated > ? AND updated < ? ORDER BY updated LIMIT ?",
+                         (updated, before, limit))
+        return [self._incident_row(r) for r in rows]
+
+    def merge_incident(self, row: dict[str, Any]) -> None:
+        """Take in an incident another machine recorded. What was reviewed here stays as it is."""
+        known = self._all("SELECT rules, danger, events, updated FROM incidents WHERE id = ?", (row["id"],))
+        if known:
+            merged = sorted(set(json.loads(known[0]["rules"])) | set(row["rules"]))[:40]
+            self._run("UPDATE incidents SET updated = ?, events = ?, danger = ?, stage = ?, rules = ? WHERE id = ?",
+                      (max(row["updated"], known[0]["updated"]), max(int(row["events"]), known[0]["events"]),
+                       max(float(row["danger"]), known[0]["danger"]), row["stage"], json.dumps(merged), row["id"]))
+        else:
+            self._run("INSERT INTO incidents (id, principal, surface, opened, updated, events, danger, stage, rules) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (row["id"], row["principal"], row["surface"], row["opened"], row["updated"], int(row["events"]),
+                       float(row["danger"]), row["stage"], json.dumps(sorted(set(row["rules"]))[:40])))
+
+    def corpus_after(self, row_id: int, limit: int = 200) -> list[dict[str, Any]]:
+        rows = self._all("SELECT id, ts, surface, payload, principal, event, vouched FROM corpus WHERE id > ? "
+                         "ORDER BY id LIMIT ?", (row_id, limit))
+        return [dict(r) for r in rows]
+
+    def add_antibody_counts(self, antibody_id: str, hits: int, hostile: int, benign: int, expires: float = 0.0) -> None:
+        """Add matches another machine counted. ``expires`` only ever moves later."""
+        self._run("UPDATE antibodies SET hits = hits + ?, hostile_matches = hostile_matches + ?, "
+                  "benign_matches = benign_matches + ?, expires = MAX(expires, ?) WHERE id = ?",
+                  (hits, hostile, benign, expires, antibody_id))
 
     # ── advisories ────────────────────────────────────────
     def save_advisory(self, record: dict[str, Any]) -> bool:

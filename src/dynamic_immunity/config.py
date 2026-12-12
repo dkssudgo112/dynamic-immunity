@@ -129,6 +129,9 @@ DEFAULTS: dict[str, Any] = {
                "max_attempts": 6, "retry_seconds": 15, "announce_results": True,
                "retention_seconds": 1209600, "project_url": "", "channels": {}},
     "audit": {"max_events": 50000},
+    # Several machines, one defence; see docs/fleet.md. The token is the shared secret every machine
+    # signs with; it may also come from the environment (IMMUNITY_FLEET_TOKEN).
+    "fleet": {"token": "", "node": "", "interval_seconds": 5, "max_clock_skew_seconds": 300},
 }
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -231,6 +232,56 @@ def cmd_edge(args: argparse.Namespace) -> int:
               f"{len(policy['suspect'])} under suspicion")
     else:
         _print(policy)
+    return 0
+
+
+def cmd_fleet(args: argparse.Namespace) -> int:
+    from . import fleet
+    engine = _engine(args)
+    if args.action == "status":
+        _print(fleet.status(engine))
+        return 0
+    try:
+        token = fleet.token_of(engine)
+    except ValueError as exc:
+        print(f"immunity: {exc}", file=sys.stderr)
+        return 2
+    if args.action == "serve":
+        host, _, port = (args.listen or "0.0.0.0:9292").rpartition(":")
+        server = fleet.make_server(engine, (host or "0.0.0.0", int(port)), token,
+                                   certfile=args.certfile or "", keyfile=args.keyfile or "")
+        scheme = "https" if args.certfile else "http"
+        print(f"Fleet hub '{fleet.node_name(engine)}' on {scheme}://{host or '0.0.0.0'}:{port}. "
+              f"On each node: immunity fleet join {scheme}://THIS-MACHINE:{port}")
+        if not args.certfile:
+            print("No certificate was given: what nodes send can be read on the way. Use --certfile, "
+                  "or a network nobody else is on.")
+        hub = server.hub  # type: ignore[attr-defined]
+        stop = threading.Event()
+
+        def own() -> None:      # what the hub itself decides reaches the nodes without waiting for one to call
+            while not stop.wait(2.0):
+                try:
+                    hub.collect()
+                except Exception:
+                    pass
+        threading.Thread(target=own, daemon=True).start()
+        try:
+            server.serve_forever(poll_interval=0.5)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            stop.set()
+            server.server_close()
+        return 0
+    if not args.url:
+        print("immunity: fleet join needs the hub's address, for example https://hub.internal:9292", file=sys.stderr)
+        return 2
+    print(f"Node '{fleet.node_name(engine)}' keeps in step with {args.url}. Ctrl+C stops.")
+    try:
+        fleet.join(engine, args.url, cafile=args.cafile or "", report=print)
+    except KeyboardInterrupt:
+        pass
     return 0
 
 
@@ -582,6 +633,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dashboard", type=int, metavar="PORT")
 
     add("hook", cmd_hook, "Claude Code hook entry point (reads the hook JSON on stdin)")
+    p = add("fleet", cmd_fleet, "several machines, one defence: serve (the hub), join URL (a node), status")
+    p.add_argument("action", choices=["serve", "join", "status"])
+    p.add_argument("url", nargs="?", help="for join: the hub's address")
+    p.add_argument("--listen", help="for serve: HOST:PORT (default 0.0.0.0:9292)")
+    p.add_argument("--certfile", help="for serve: a certificate, to answer over https")
+    p.add_argument("--keyfile", help="for serve: its key, if not in the same file")
+    p.add_argument("--cafile", help="for join: the certificate authority that signed the hub's certificate")
     p = add("edge", cmd_edge, "print the policy an edge in front of the engine enforces (see docs/edge.md)")
     p.add_argument("action", choices=["policy"])
     p.add_argument("--out", help="write it to this file instead")
