@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlsplit
 
-from .normalize import has_null, norm_path, norm_text, path_template, truncate
+from .normalize import has_null, norm_text, path_details, path_template, truncate
 
 # In this order: ``_secrets`` joins their values, and two processes should build the same text.
 SECRET_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie")
@@ -540,7 +540,9 @@ def _http_event(
 ) -> Event:
     lowered = {str(k).lower(): truncate(str(v), 2048) for k, v in headers.items()}
     raw_path, raw_query = split_target(target)
-    path, path_clean = norm_path(raw_path)
+    path, path_clean, path_has_null = path_details(raw_path)
+    # For absolute targets, fragments and queries keep checking the entire original target.
+    target_has_null = path_has_null if target == raw_path else has_null(target)
     # Rules see the query whole. What is kept of it is another matter, as with a body.
     query_sent, query_kept = _query(raw_query)
     query = norm_text(query_sent, plus=True)
@@ -593,7 +595,7 @@ def _http_event(
         # A zero byte in what a request says is a way to cut a text short where one reader stops and
         # the next does not. In a file, or in a body that is not called text, it is what such data
         # is made of: every image has one in its first few bytes.
-        "has_null": has_null(target) or _says_null(
+        "has_null": target_has_null or _says_null(
             inspected[:4096] if said or called_text else inspected[:4096].replace("\x00", "")),
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.

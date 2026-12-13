@@ -127,6 +127,18 @@ class ToolCalls(unittest.TestCase):
 class Cost(unittest.TestCase):
     """No request may cost the reader a thousand times what an ordinary one does."""
 
+    def test_only_reuse_the_decoded_path_when_it_is_the_entire_target(self):
+        from dynamic_immunity import normalize
+        with mock.patch.object(normalize, "decode_layers", wraps=normalize.decode_layers) as decode:
+            target = "/r%C3%A9sum%C3%A9/%2500"
+            view = http_event("GET", target, {}).view
+            self.assertTrue(view["has_null"])
+            self.assertEqual(view["path_clean"], "/résumé/\x00")
+            self.assertEqual(decode.call_args_list.count(mock.call(target)), 1)
+        for target in ("/plain", "/plain?q=%2500", "/plain#%00", "https://example.test/q?x=%00", "/&#37;00"):
+            view = http_event("GET", target, {}).view
+            self.assertEqual(view["has_null"], normalize.has_null(target))
+
     def test_writing_systems_keep_their_marks(self):
         for text in ("plain", "한글 텍스트", "Tiếng Việt ế ệ ữ", "e\u0301\u0302\u0303", "ภาษาไทย ก็ ที่ น้ำ", "हिन्दी क्षत्रिय",
                      "العَرَبِيَّة", "a" + "\u0301" * 30, "ｶﾞ" * 40):

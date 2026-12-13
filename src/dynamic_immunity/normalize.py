@@ -134,7 +134,15 @@ def norm_path(path: str) -> tuple[str, str]:
     The first form lets traversal rules see ``..``; the second is what the
     upstream server will most likely resolve.
     """
-    decoded = decode_layers(path or "/").replace("\\", "/")
+    raw, cleaned, _ = path_details(path)
+    return raw, cleaned
+
+
+def path_details(path: str) -> tuple[str, str, bool]:
+    """Return both path forms and the null check from a single decoding pass."""
+    decoded = decode_layers(path or "/")
+    contains_null = "\x00" in decoded
+    decoded = decoded.replace("\\", "/")
     decoded = unicodedata.normalize("NFKC", cap_marks(decoded))
     decoded = re.sub(r"/{2,}", "/", decoded)
     if not decoded.startswith("/"):
@@ -142,7 +150,7 @@ def norm_path(path: str) -> tuple[str, str]:
     cleaned = posixpath.normpath(decoded)
     if decoded.endswith("/") and cleaned != "/":
         cleaned += "/"
-    return decoded.lower(), cleaned.lower()
+    return decoded.lower(), cleaned.lower(), contains_null
 
 
 def tokens(text: str) -> list[str]:
