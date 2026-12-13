@@ -158,5 +158,6 @@ if __name__ == "__main__":
     require(2 <= args.sessions <= 96 and args.sessions % 2 == 0 and os.name == "posix" and os.geteuid() != 0)
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as directory_name:
-        print(json.dumps(run(Path(directory_name).resolve(), args.redis.resolve(strict=True), args.sessions),
+        # Ubuntu installs a multicall binary. Its invocation name must remain redis-server.
+        print(json.dumps(run(Path(directory_name).resolve(), args.redis.absolute(), args.sessions),
                          indent=2, sort_keys=True))

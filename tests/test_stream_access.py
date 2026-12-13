@@ -47,7 +47,7 @@ class Draft(unittest.TestCase):
         engine, self.clock = make_engine()
         self.addCleanup(engine.store.close)
         with patch.object(fleet, "directory") as read:
-            self.root = setup(engine.home.parent, share=False)
+            self.root = setup(engine.home.parent, share=False).resolve(strict=True)
             read.assert_not_called()
         self.path = self.root/"inventory.json"
         self.cfg = service.read(self.path)["catalogs"][0]
@@ -123,13 +123,12 @@ class Draft(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "Unix socket permissions")
     def test_socket_and_key_privacy_before_any_network_activity(self):
         path = self.root/"local.sock"
-        data = {"server": "portal.apps.example.invalid", "port": 8443, "loopback": False}
         self.root.chmod(0o750)
-        with self.assertRaises(ValueError), stream_transport.client(data, self.root, path):
+        with self.assertRaisesRegex(ValueError, "private directory"), stream_transport.private_socket(path):
             self.fail()
         self.root.chmod(0o700)
         path.write_text("do not replace")
-        with self.assertRaises(ValueError), stream_transport.client(data, self.root, path):
+        with self.assertRaises(ValueError), stream_transport.private_socket(path):
             self.fail()
         self.assertEqual(path.read_text(), "do not replace")
         for name in ("client.pem", "gateway-ca.pem", "client.key"):

@@ -46,6 +46,7 @@ jobs:
           python scripts/mesh_lab.py "${args[@]}"
           python scripts/mesh_lab.py "${args[@]}" --dynamic
           python scripts/mesh_directory_lab.py --envoy "$tools/envoy" --ansible /usr/bin/ansible-inventory
+          ls -l /usr/bin/redis-server
           python scripts/stream_tls_lab.py --redis /usr/bin/redis-server --sessions 32
           python benchmarks/mesh.py --size 256 --rounds 2
 
