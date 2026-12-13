@@ -33,7 +33,14 @@ def approved_revision(config, request):
     return decision if type(decision) is int and decision > 0 else None
 
 
-def _ask(config, request, *, receipt=False):
+def command_verdict(config, tenant, event):
+    """A veto and a transport failure both refuse dispatch. Only the former is a verified decision."""
+    request = {"tenant": tenant, "system": config["system"], "contract": config["contract"],
+               "actor": event["actor"], "target": event["event"], "event": event}
+    return _ask(config, request, command=True)
+
+
+def _ask(config, request, *, receipt=False, command=False):
     connection = None
     try:
         key = secret(config["key_env"])
@@ -46,6 +53,12 @@ def _ask(config, request, *, receipt=False):
         connection = HTTPConnection("127.0.0.1", config["port"], timeout=.5)
         connection.request("GET", "/check", headers={"X-DI-Nonce": nonce, "X-DI-Context": encoded, "X-DI-Proof": proof})
         response = connection.getresponse()
+        if command:
+            version = int(response.getheader("X-DI-Revision", ""))
+            require(0 < version < 2**53 and response.status in (204, 403))
+            expected = mac(key, ["command-v1", proof, response.status, version])
+            require(hmac.compare_digest(response.getheader("X-DI-Command", ""), expected))
+            return {"denied": response.status == 403, "revision": version}
         expected = mac(key, ["verdict-v1", proof, 204])
         require(response.status == 204 and hmac.compare_digest(response.getheader("X-DI-Proof", ""), expected))
         if receipt:

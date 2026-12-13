@@ -112,6 +112,8 @@ def directory(gate, group, actor, fingerprint):
         require(envoy.TARGET in gate.site.active["targets"])
         channels = set()
         for channel in allowed:
+            if not set(gate.opts["routes"][channel]["targets"]) <= set(gate.site.active["targets"]):
+                continue
             try:
                 envoy.verify_actor(actor, plan["clients"][channel])
             except ValueError:
@@ -142,7 +144,8 @@ def admit(gate, group, alias, actor, *, fingerprint=None, expected=None):
         access = gate.streams[group]
         channel, ref, since, until = gate.current["members"][key]
         route = gate.opts["routes"][channel]
-        require(route["catalog"] == group and "stream" in route and envoy.TARGET in gate.site.active["targets"])
+        require(route["catalog"] == group and "stream" in route)
+        require(set(route["targets"]) <= set(gate.site.active["targets"]))
         require(since <= gate.site.clock() < until)
         plan = access["plan"]
         envoy.verify_actor(actor, plan["clients"][channel])

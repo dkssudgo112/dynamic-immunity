@@ -452,6 +452,28 @@ class Enrollment(unittest.TestCase):
         self.assertFalse(client.permits(cfg, "service.read", actor="user"))
         self.assertGreater(worker.guard.status()["observations"]["drift"], 0)
 
+    def test_signed_command_result_binds_contract_release_health_and_verdict(self):
+        self.deploy()
+        worker = self.roles["site"]
+        service = gates.server(site.Endpoint(worker), 0, signed_only=True)
+        thread = threading.Thread(target=service.serve_forever, args=(.02,), daemon=True)
+        thread.start()
+        self.addCleanup(service.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(service.shutdown)
+        cfg = {"port": service.server_port, "system": "ledger", "contract": worker.profile["contract"],
+               "key_env": "DI_SITE_CLIENT"}
+        for bad in (False, True):
+            event = dict(record("user", int(worker.clock()), "export", bad, bad), event="service.export", actor="user")
+            self.assertEqual(client.command_verdict(cfg, "lab", event), {"revision": 1, "denied": bad})
+        for change in ({"system": "different"}, {"contract": "0"*64}, {"key_env": "DI_PANEL_KEY"}):
+            self.assertIs(client.command_verdict(dict(cfg, **change), "lab", event), False)
+        self.assertIs(client.command_verdict(cfg, "other", event), False)
+        self.assertIs(client.command_verdict(cfg, "lab", dict(event, actor="other")), False)
+        self.advance()
+        expired = dict(record("user", int(worker.clock()), "export"), event="service.export", actor="user")
+        self.assertIs(client.command_verdict(cfg, "lab", expired), False)
+
     def test_automatic_refresh_feedback_schedule_and_pinned_configuration(self):
         work = self.roles["designer"]
         raw = self.path / "designer.json"

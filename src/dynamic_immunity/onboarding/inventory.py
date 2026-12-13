@@ -12,7 +12,7 @@ from contextlib import closing
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
-from ..control import adapters, service
+from ..control import adapters, commands, service
 from ..control.model import (
     FACTS,
     FUTURE,
@@ -619,15 +619,29 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         elif require_gates and item["stage"] in GOOD and not item.get("gate", {}).get("recent_checks"):
             item["stage"] = "gate_unverified"
         if item.get("format") == "stream":
+            if not item.get("gate") or item.get("command_checks", {}).get("expires", 0) <= now:
+                item.pop("command_checks", None)
+            access = owners[item["id"]].cfg["access"]
+            rule = access["plan"].get("inspection", {}).get(item.get("channel"))
+            if rule and item.get("gate"):
+                gate["unchecked_targets"] = sorted(set(commands.operation_scope(rule)) - gate["target_at"].keys())
             if not item.get("gate") or item.get("stream_backend", {}).get("expires", 0) <= now:
                 item.pop("stream_backend", None)
             if item["stage"] in GOOD and "stream_backend" in item and not item["stream_backend"]["opened"]:
                 item["stage"] = "stream_backend_error"
             elif require_gates and item["stage"] in GOOD and "stream_backend" not in item:
                 item["stage"] = "awaiting_backend"
+            elif rule and item["stage"] in GOOD:
+                counts = item.get("command_checks", {})
+                if counts.get("adapter_unavailable"):
+                    item["stage"] = "command_policy_unavailable"
+                elif require_gates and (not counts.get("seen") or gate.get("unchecked_targets")
+                                        or (rule["mode"] == "gate" and not counts.get("verified"))):
+                    item["stage"] = "awaiting_commands"
     stages = Counter(r["stage"] for r in systems)
     healthy = sum(stages[k] for k in GOOD)
-    observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"] + stages["awaiting_backend"]
+    observed = healthy + sum(stages[key] for key in (
+        "gate_unverified", "awaiting_checks", "awaiting_backend", "awaiting_commands"))
     expires = min([now + max(60, 2 * (interval or 30))] +
                   [r["telemetry"]["expires"] for r in systems if "telemetry" in r] +
                   [r["backup"]["valid_until"] for r in systems if r["stage"] in GOOD and
@@ -636,8 +650,10 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                   [min(s["gate"]["health_at"] + 31, s["gate"].get("expires", now + 31))
                    for s in systems if "gate" in s] +
                   [s["stream_backend"]["expires"] for s in systems if "stream_backend" in s] +
+                  [s["command_checks"]["expires"] for s in systems if "command_checks" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets)
-                   if r["stage"] in (*GOOD, "gate_unverified", "awaiting_checks", "awaiting_backend", "stream_backend_error")])
+                   if r["stage"] in (*GOOD, "gate_unverified", "awaiting_checks", "awaiting_backend",
+                                     "stream_backend_error", "awaiting_commands", "command_policy_unavailable")])
     problems = sum(g["stage"] != "ready" for g in groups)
     guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
     delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
@@ -689,6 +705,13 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "stream_listed": sum(s.get("format") == "stream" for s in systems),
               "stream_checked": sum(s.get("format") == "stream" and "gate" in s for s in systems),
               "stream_opened": sum(s.get("stream_backend", {}).get("opened", False) for s in systems),
+              "stream_command_observers": sum(s.get("command_checks", {}).get("mode") == "observe"
+                                               and bool(s["command_checks"]["seen"]) for s in systems),
+              "stream_command_gates": sum(s.get("command_checks", {}).get("mode") == "gate"
+                                          and bool(s["command_checks"]["verified"])
+                                          and not s["command_checks"]["adapter_unavailable"]
+                                          and bool(set(s["gate"]["target_at"]) - {"service.access"})
+                                          for s in systems),
               "stream_backend_errors": stages["stream_backend_error"],
               "stream_emitted": sum(g.get("emitted", 0) for g in stream_reports),
               "stream_pending": sum(g.get("pending", 0) for g in stream_reports),
@@ -811,6 +834,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                     "mesh_published", "mesh_publication_errors",
                     "mesh_pending", "mesh_delivery_errors",
                     "stream_listed", "stream_checked", "stream_opened", "stream_backend_errors",
+                    "stream_command_observers", "stream_command_gates",
                     "stream_emitted", "stream_pending", "stream_delivery_errors",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
@@ -853,6 +877,7 @@ def status(engine, history=False):
                       desktops=0, desktops_checked=0, desktops_opened=0,
                       mesh_listed=0, mesh_http_checked=0, mesh_tcp_checked=0, mesh_published=0,
                       stream_listed=0, stream_checked=0, stream_opened=0, stream_backend_errors=0,
+                      stream_command_observers=0, stream_command_gates=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         report["stages"] = {report["stage"]: report["total"]}
         for guard in report.get("guards", []):
@@ -860,6 +885,7 @@ def status(engine, history=False):
         for item in report["systems"]:
             item.update(previous_stage=item["stage"], stage=report["stage"], reachable=False)
             item.pop("gate", None)
+            item.pop("command_checks", None)
             if "desktop" in item:
                 item["desktop"].pop("last_opened", None)
                 item["desktop"].pop("openings", None)

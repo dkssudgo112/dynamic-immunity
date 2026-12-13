@@ -197,6 +197,19 @@ class Coverage(unittest.TestCase):
                 store.put(key, flags.get(key, False))
         return self.poll(peers=self.peers)
 
+    def test_stream_backend_and_command_evidence_are_independently_required(self):
+        row = self.peer()
+        self.group["profiles"]["reports"][0]["targets"].append("service.read")
+        row["stage"] = "awaiting_commands"
+        self.assertEqual(self.collect()["gaps"], {"missing_checks": 1})
+        row["gate"]["target_at"]["service.read"] = self.clock.now
+        self.assertEqual(self.collect()["checked"], 1)
+        row["stage"] = "command_policy_unavailable"
+        self.assertEqual(self.collect()["gaps"], {"command_policy_unavailable": 1})
+        row["stage"] = "observing"
+        row["stream_backend"].clear()
+        self.assertEqual(self.collect()["gaps"], {"awaiting_backend": 1})
+
     def test_local_read_only_peer_needs_a_live_gate_and_backend_and_matching_generation(self):
         row = self.peer()
         self.assertEqual(self.poll(peers=self.peers)["stage"], "unverified")

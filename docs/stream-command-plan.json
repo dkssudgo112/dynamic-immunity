@@ -1,0 +1,95 @@
+{
+  "listen": "127.0.0.1",
+  "port": 8443,
+  "clients": {
+    "sales": "staff.example.invalid",
+    "records": "staff.example.invalid",
+    "caches": "staff.example.invalid"
+  },
+  "channels": {
+    "sales": {
+      "socket_dir": "/run/db-gateway"
+    },
+    "records": {
+      "postgres_dir": "/run/postgres-services",
+      "port": 5432
+    },
+    "caches": {
+      "suffix": "cache.internal.example.invalid",
+      "port": 6380,
+      "loopback": false
+    }
+  },
+  "inspection": {
+    "caches": {
+      "protocol": "redis",
+      "mode": "observe",
+      "max_batch": 2,
+      "reads_per_second": 100,
+      "namespaces": {
+        "orders": {
+          "prefix": "ord:",
+          "commands": [
+            "GET",
+            "SET",
+            "MGET",
+            "DEL"
+          ]
+        },
+        "finance": {
+          "prefix": "fin:",
+          "commands": [
+            "GET",
+            "MGET"
+          ]
+        }
+      }
+    },
+    "records": {
+      "mode": "observe",
+      "protocol": "postgresql",
+      "statements": {
+        "c1bc001e1cc73c0d686346b6c3cc8b0861ed6cb1d117633cedea4055adfbe493": {
+          "target": "service.read",
+          "resource": "amounts",
+          "units": 1
+        },
+        "dfff63ccba8709a39138c3654369b596cc888703b6de020421ef404593a94084": {
+          "target": "service.read",
+          "resource": "amounts",
+          "units": 1
+        }
+      },
+      "max_batch": 5,
+      "reads_per_second": 3
+    },
+    "sales": {
+      "mode": "observe",
+      "protocol": "mysql",
+      "statements": {
+        "c1bc001e1cc73c0d686346b6c3cc8b0861ed6cb1d117633cedea4055adfbe493": {
+          "target": "service.read",
+          "resource": "amounts",
+          "units": 1
+        },
+        "9c7e5bd4d757c32e9fcb5c49a334f80e32e06923b029968cc1629874ce25608f": {
+          "target": "service.read",
+          "resource": "amounts",
+          "units": 1
+        },
+        "1c914dc1d2cb828fc569243bfaa1315ae9759f598623d8df0521da88059824e7": {
+          "target": "service.admin",
+          "resource": "amounts",
+          "units": 1
+        },
+        "e385382cfe041d2cd4d8db3ee067a2e6e312bf589937a4add1227eb461e7a5d4": {
+          "target": "service.admin",
+          "resource": "amounts",
+          "units": 1
+        }
+      },
+      "max_batch": 5,
+      "reads_per_second": 3
+    }
+  }
+}

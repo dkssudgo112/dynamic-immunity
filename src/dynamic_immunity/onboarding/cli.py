@@ -227,6 +227,13 @@ def run(args):
         if args.task == "coverage-config":
             emit(scope.configure(args))
             return 0
+        if args.task == "statement-id":
+            import hashlib
+            from ..control.commands import MAX_FRAME
+            data = sys.stdin.buffer.read(MAX_FRAME + 1)
+            require(0 < len(data) <= MAX_FRAME and b"\0" not in data)
+            emit({"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+            return 0
         if args.task == "stream-config":
             emit(stream_access.prepare(args))
             if sys.stdin.isatty():

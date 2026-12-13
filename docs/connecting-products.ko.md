@@ -88,7 +88,7 @@ immunity --home observer onboard coverage --gaps --resolve reference/scope.json
     "targets":["service.access"],"backend":true,"require_generation":true}]}}]}
 ```
 
-[지원 명부](managed-assets.ko.md)를 최대 32개 그룹, 자산 4,096개, 경로 16,384개까지 비교한다. `backend`는 스트림의 실제 연결 기록까지 요구한다. `checked`는 선언한 모든 경로가 충족되고 적어도 한 작업이 확인된 자산 수다. `observe_only`는 관측만 요구한 자산이다. `met`은 선언한 요건의 충족을 뜻하며 모든 업무의 성공을 보장하지 않는다. 최초 설정 시 승인한 경로의 전체 목록과 독립적인 제품 측 결과를 대조한다.
+[지원 명부](managed-assets.ko.md)를 최대 32개 그룹, 자산 4,096개, 경로 16,384개까지 비교한다. `backend`는 스트림의 실제 연결 기록까지 요구한다. [명령 검사](stream-commands.ko.md)를 켠 경우 `service.access`와 함께 `service.read`, `service.write` 등 필요한 작업을 `targets`에 지정할 수 있다. `checked`는 선언한 모든 경로가 충족되고 적어도 한 작업이 확인된 자산 수다. `observe_only`는 관측만 요구한 자산이다. `met`은 선언한 요건의 충족을 뜻하며 모든 업무의 성공을 보장하지 않는다. 최초 설정 시 승인한 경로의 전체 목록과 독립적인 제품 측 결과를 대조한다.
 
 명부가 갑자기 비면 직전 자산과 요구 작업을 유지하고 `unverified`를 기록한다. 같은 설정으로 다시 확인한다. 범위 변경 시 이력은 분리된다. `coverage --history`는 최근 비교 256회 내의 해당 범위와 최대 90 UTC 일의 합계를 표시한다. 일별 개수는 매 확인 시점의 합이므로 평균에는 `polls`를 사용한다. 대시보드와 Prometheus의 `immunity_coverage_assets`, `immunity_coverage_operations`, `immunity_coverage_verified`에서 집계치를 확인한다. 운영자가 허용한 지속 수집에서만 `--interval 30` 등을 사용한다. `--scope` 없이 다시 수집하면 현재 비교 결과를 지운다.
 

@@ -236,6 +236,15 @@ class Endpoint:
     def check(self, request):
         if "operation" in request:
             return self.guard.operation(request)
+        if "contract" in request:
+            exact(request, ("target", "actor", "tenant", "system", "event", "contract"))
+            require(all(request[k] == self.guard.profile[k] for k in ("tenant", "system", "contract")))
+            with self.guard.store.atomic():
+                slot = self.guard.sync()
+                require(self.guard.active and self.guard.active["mode"] == "gate" and not self.guard.canary
+                        and slot["healthy"] and slot["high"] == self.guard.active["revision"]
+                        and 0 <= self.guard.clock() - slot["end"] < 30, "no healthy command policy")
+                return self.guard.check(request["event"], actor=request["actor"], target=request["target"])
         exact(request, ("target", "actor", "tenant", "system", "event"))
         require(all(request[key] == self.guard.profile[key] for key in ("tenant", "system")))
         return self.guard.check(request["event"], actor=request["actor"], target=request["target"])

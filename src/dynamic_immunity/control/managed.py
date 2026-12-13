@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from ..onboarding import catalogs, guacamole, membership, mesh, receiver, stream_access, virtualization
-from . import adapters, desktops, envoy, guest_feedback, service, stream, stream_transport
+from . import adapters, command_guard, commands, desktops, envoy, guest_feedback, service, stream, stream_transport
 from .model import (
     FUTURE,
     HEX,
@@ -120,8 +120,9 @@ def _settings(cfg):
             exact(route, ("catalog", "targets", "stream"))
             access = options["streams"][route["catalog"]]
             require(access["node"] == cfg["node"] and key in access["plan"]["channels"])
-            require(src["domain"] == "service" and route["targets"] == [envoy.TARGET])
-            require(src["format"] == "json" and src["map"] == mesh.FACTS
+            inspector = access["plan"].get("inspection", {}).get(key)
+            require(src["domain"] == "service" and route["targets"] == commands.operation_scope(inspector))
+            require(src["format"] == "json" and src["map"] == commands.facts(inspector)
                     and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
         elif "gateway" in route:
             exact(route, ("catalog", "targets", "gateway"))
@@ -150,6 +151,10 @@ def _settings(cfg):
     adapters.validate_ingress(cfg)
     keys = [secret(cfg["identity_env"]), *(secret(src["key_env"]) for src in cfg["sources"].values()),
             *(secret(key) for key in options["credentials"].values())]
+    for group in options.get("streams", {}).values():
+        for rule in group["plan"].get("inspection", {}).values():
+            if "adapter" in rule:
+                require(secret(rule["adapter"]["key_env"]) not in keys, "use a dedicated product-check key")
     require(len(keys) == len(set(keys)), "use separate attestation and evidence secrets")
     require(not hosts.intersection(gateways))
     for _, entry in gateways.values():
@@ -187,6 +192,10 @@ class Managed:
         if self.brokers:
             desktops.setup(site.store)
         self.streams = self.opts.get("streams", {})
+        self.inspections = {k: rule for access in self.streams.values()
+                            for k, rule in access["plan"].get("inspection", {}).items()}
+        if self.inspections:
+            command_guard.setup(site.store)
         self.stream_stats = Sessions()
         if self.gateways or self.streams:
             envoy.setup(site.store)
@@ -304,6 +313,8 @@ class Managed:
         if self.streams:
             value["streams"] = self.stream_stats.snapshot()
             value["stream_backends"] = self.stream_stats.report(assigned, revision, now)
+        if self.inspections:
+            value["command_checks"] = command_guard.receipts(site.store, assigned, revision, now)
         for product in self.feeds:
             value[product+"_feedback"] = guest_feedback.receipt(
                 site.store, assigned, self.opts["routes"], now, product=product)
@@ -371,16 +382,16 @@ class Managed:
         raw = {k: request.get(k) for k in SUBJECTS}
         return self._record(channel, ref, target, raw)
 
-    def _record(self, channel, ref, target, raw):
+    def _record(self, channel, ref, target, raw, *, veto=False):
         ids = adapters.identities_for(self.site.cfg, self.channels[channel], raw, ref)
         result = self.site._decide(target, ids, None)
-        denied = result["decision"] != "pass"
+        denied = veto or result["decision"] != "pass"
         revision = self.site.active["revision"]
         now = int(self.site.clock())
         self.site.store._run("""INSERT INTO managed_checks VALUES(?,?,?,?,1,?)
             ON CONFLICT(member,revision,target) DO UPDATE SET last_at=excluded.last_at,
             total=total+1,denied=denied+excluded.denied""", (ref, revision, target, now, int(denied)))
-        return {"decision": result["decision"], "revision": revision}
+        return {"decision": "deny" if denied else "pass", "revision": revision}
 
     def _hypervisor(self, request, fingerprint):
         """Only the approved host can attest a local login and a guest in its current signed directory."""

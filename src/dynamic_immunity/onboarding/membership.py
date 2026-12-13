@@ -87,6 +87,7 @@ def _receipt(packet, expected, now):
     require(isinstance(packet.get("sql_windows", {}), dict))
     require(isinstance(packet.get("desktop_openings", {}), dict))
     require(isinstance(packet.get("stream_backends", {}), dict))
+    require(isinstance(packet.get("command_checks", {}), dict))
     return packet
 
 
@@ -100,6 +101,21 @@ def _attach_window(proof, item, key, ref, now_ms):
     require(all(type(value) is int and value >= 0 for value in counts) and 1 <= sum(counts) <= 32)
     item["sql_window"] = {k: v for k, v in report.items() if k != "ref"}
     item["sql_window"]["until_ms"] = min(end, 1000 * proof["until"])
+
+
+def _attach_commands(proof, item, key, policy, now):
+    from ..control.command_guard import COUNTS
+
+    at, values = proof["command_checks"][key]
+    require(type(at) is int and now-WINDOW < at <= now)
+    require(isinstance(values, list) and len(values) == len(COUNTS))
+    require(all(type(v) is int and v >= 0 for v in values))
+    counts = dict(zip(COUNTS, values))
+    require(counts["adapter_unavailable"] <= 1 and counts["adapter_denied"] <= counts["adapter_checks"])
+    require(all(counts[k] <= counts["seen"] for k in COUNTS if k != "invalid_frames"))
+    require(policy["mode"] == "gate" or not counts["verified"])
+    item["command_checks"] = dict(counts, at=at, expires=min(proof["until"], at + WINDOW),
+                                  protocol=policy["protocol"], mode=policy["mode"])
 
 
 def _attach(info, item, key, seq, now):
@@ -159,6 +175,15 @@ def publish(engine, forwarding, systems, assets, owners, *, dynamic=()):
                 try:
                     _attach(proof, item, key, ref, now)
                     observed.add(key)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                if item.get("format") == "stream" and key in proof.get("command_checks", {}):
+                    try:
+                        policy = owners[key].cfg["access"]["plan"]["inspection"][channel]
+                        _attach_commands(proof, item, key, policy, now)
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        pass
+                try:
                     if item.get("format") == "stream" and key in proof.get("stream_backends", {}):
                         current, at, opened = proof["stream_backends"][key]
                         require(current == ref and type(at) is int and now-WINDOW < at <= now and type(opened) is bool)
@@ -279,12 +304,15 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
                 require(node == catalog["mesh"]["node"] and "service.access" in targets)
                 routes[channel].update(targets=["service.access"], gateway=catalog["mesh"])
             if catalog["kind"] == "stream":
+                from ..control import commands
                 from . import stream_access
                 access = catalog["access"]
                 stream_access.validate_access(access, {listener["port"]})
-                require(node == access["node"] and "service.access" in targets)
+                required = commands.operation_scope(access["plan"].get("inspection", {}).get(channel))
+                require(node == access["node"] and set(required) <= set(targets),
+                        "the site must cover every configured stream operation")
                 streams[catalog["id"]] = access
-                routes[channel].update(targets=["service.access"], stream=stream_access.binding(access))
+                routes[channel].update(targets=required, stream=stream_access.binding(access))
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")

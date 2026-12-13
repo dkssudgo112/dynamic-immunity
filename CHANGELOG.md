@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [opt-in command inspection](docs/stream-commands.md) for Redis, PostgreSQL and MySQL session channels. Check batches, read rates and prepared executions before forwarding. Separate observations, verified operation receipts and signed product decisions. [Reproduce the native service checks](scripts/command_lab.py).
+
 - Allow explicitly selected [individual inventory sources](docs/inventory.md) to sign the same evidence separately for central review and local enforcement. Reject reused keys and conflicting trust zones for the same audit feed. Skip unrelated records in mixed native logs.
 - Report recent checks and outstanding signed monitor targets per operation. Expire cached results with the supporting site and backend evidence. [Verify all 46 eligible callbacks](scripts/coverage_lab.py) against a reference list.
 - Inspect bounded prefixes of large and streamed middleware requests and replay their contents. Keep site credentials out of MCP child processes and Defender CLIs. Include checkouts under CI build directories in dependency inventory and source review.

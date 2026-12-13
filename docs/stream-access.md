@@ -67,6 +67,8 @@ cache,cache-tier,20261203
 
 The directory cannot supply a destination URL or port. Keep socket folders free of symlinks and group or world writes. For remote backends present a dedicated client certificate and require an exact service DNS SAN. A channel with `loopback: true` also verifies the server name. Each client certificate must have one SAN matching a single label beneath the configured DNS suffix or one workload ID below a SPIFFE URI prefix.
 
+For Redis or SQL traffic, review the optional [inspection plan](stream-commands.md) before generating any profiles.
+
 ## 2. Prepare and inspect an inactive directory
 
 ```bash
@@ -141,7 +143,7 @@ immunity --home OBSERVER onboard connections --history
 
 When an authenticated independent signal causes the approved policy to deny an actor on a service, the site marks matching sessions for closure before acknowledging it. Periodic checks run about once a second. Each grant lasts at most three seconds. Directory updates also incur polling and publishing delay. A signed roster lasts at most 30 seconds. Policy revision changes, invalid signatures, stale health or replacement can end a connection. Already transmitted data and committed operations cannot be recalled. Review retry semantics.
 
-Pilot allowed work, native denials, selective revocation and recovery. Preserve previous application settings. To roll back, stop new sessions, restore the reviewed route and verify both permitted and denied operations. Clients can use Unix sockets or [Windows named pipes](windows-stream.md). Each listener process allows at most 256 concurrent connections including pending handshakes, subject to OS descriptor and path limits. This path does not support half-close semantics, UDP or inspecting individual commands in a stream.
+Pilot allowed work, native denials, selective revocation and recovery. Preserve previous application settings. To roll back, stop new sessions, restore the reviewed route and verify both permitted and denied operations. Clients can use Unix sockets or [Windows named pipes](windows-stream.md). Each listener process allows at most 256 concurrent connections including pending handshakes, subject to OS descriptor and path limits. Half-close semantics and UDP are unsupported. Enable [command inspection](stream-commands.md) on selected Redis, PostgreSQL or MySQL channels to check individual operations.
 
 ## Reproduce the trials
 

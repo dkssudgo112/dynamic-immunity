@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 from test_engine import make_engine, tearDownModule  # noqa: F401
 from test_mesh import ACTOR, NOW, PLAN, ROSTER, SENSOR, A, B
 
-from dynamic_immunity.control import managed, node, release, service, stream_transport
+from dynamic_immunity.control import commands, managed, node, release, service, stream_transport
 from dynamic_immunity.control import stream_access as access
 from dynamic_immunity.control.model import canonical, check_policy, digest
 from dynamic_immunity.onboarding import cli, fleet, inventory, mesh, stream_access, stream_agent, wizard
@@ -25,9 +25,11 @@ def plan():
     return dict(deepcopy(PLAN), clients={"front": "staff.example.invalid", "data": "staff.example.invalid"})
 
 
-def setup(root, share=True, readers=None):
+def setup(root, share=True, readers=None, inspection=None):
     (root/"roster.json").write_bytes(canonical(ROSTER))
     policy = plan()
+    if inspection:
+        policy["inspection"] = inspection
     if readers is not None:
         policy["readers"] = readers
     (root/"plan.json").write_bytes(canonical(policy))
@@ -144,6 +146,7 @@ class Draft(unittest.TestCase):
 
 class Site(unittest.TestCase):
     readers = None
+    inspection = None
 
     def setUp(self):
         self.engine, self.clock = make_engine()
@@ -151,7 +154,7 @@ class Site(unittest.TestCase):
         self.addCleanup(local.store.close)
         self.addCleanup(self.engine.store.close)
         self.clock.now = NOW
-        self.root = setup(self.engine.home.parent, readers=self.readers)
+        self.root = setup(self.engine.home.parent, readers=self.readers, inspection=self.inspection)
         self.path = self.root/"inventory.json"
         self.cfg = service.read(self.path)["catalogs"][0]
         self.forward = service.read(self.root/"collector.json")
@@ -166,10 +169,10 @@ class Site(unittest.TestCase):
         self.assertEqual(self.poll()["stream_listed"], 2)
         exchange = self.engine.home/"connections"
         self.central = exchange/"central.jsonl"
-        targets = ["service.access"]
         group = self.cfg["access"]
-        routes = {k: {"catalog": "branch", "targets": targets, "stream": stream_access.binding(group)}
-                  for k in ("front", "data")}
+        routes = {k: {"catalog": "branch", "targets": commands.operation_scope((self.inspection or {}).get(k)),
+                      "stream": stream_access.binding(group)} for k in ("front", "data")}
+        targets = sorted({t for route in routes.values() for t in route["targets"]})
         opts = {"exchange": str(exchange), "source": {"dns_suffix": "example.invalid", "port": 8444},
                 "routes": routes, "credentials": auth, "streams": {"branch": group},
                 "sensors": {SENSOR: {"source": "outside", "channels": ["front", "data"]}}}

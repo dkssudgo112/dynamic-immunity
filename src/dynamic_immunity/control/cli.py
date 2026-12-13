@@ -62,6 +62,8 @@ def register(parent):
     command("session-review", "inspect an exact session request locally", "identifier").add_argument(
         "--match-actor", action="store_true", help="read an actor object from stdin and check its identity")
     command("history", "show the latest site deployment and action receipts")
+    command("command-samples", "read private unlabelled command projections for review", "channel").add_argument(
+        "--limit", type=int, default=100)
     command("ack", "record a local bridge receipt", "identifier").add_argument("outcome", choices=("applied", "failed"))
     command("ticket", "issue a one-use recovery ticket", "request", "key")
     command("restore-points", "list eligible snapshots for a scoped recovery job", "job")
@@ -214,6 +216,9 @@ def _execute(args):
         return result
 
     site = node.Node(store, config, engine.clock)
+    if op == "command-samples":
+        from . import command_guard
+        return command_guard.samples(site, args.channel, args.limit)
     if op.startswith("restore-"):
         from . import recovery
         require(args.config, "use an explicit recovery site file")

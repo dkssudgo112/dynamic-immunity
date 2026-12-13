@@ -59,7 +59,7 @@ flowchart LR
 | 영역 | 수집할 수 있는 근거 | 실제 차단 지점과 남은 연동 |
 |---|---|---|
 | 웹·API | `modsecurity`의 규칙 ID와 신뢰한 시각·주체, `json` | 기존 프록시·WAF에 [nginx auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html) 검사 추가. 실제 nginx에서 검증. [Envoy 외부 인가](mesh.ko.md)에서 상호 TLS를 사용하는 HTTP 요청과 TCP 연결을 검사한다 |
-| 장기 TCP 세션 | 서명 명부, 상호 TLS와 독립 센서 | [클라이언트 자동 등록과 세션 철회](stream-access.ko.md). PostgreSQL·MySQL·Redis에서 확인했다. 제품 내부 권한을 유지한다 |
+| 장기 TCP 세션 | 서명 명부, 상호 TLS와 독립 센서 | [클라이언트 자동 등록과 세션 철회](stream-access.ko.md). PostgreSQL·MySQL·Redis는 [명령별 검사](stream-commands.ko.md)를 선택할 수 있다. 제품 내부 권한을 유지한다 |
 | AI 도구·MCP | 위반 및 도구 변경을 `json`으로 정규화 | 기존 Python 엔진의 `agent.control_client`가 일반 도구와 MCP 권한을 검사. Claude 훅과 MCP 프록시에서 테스트 |
 | VDI | [Guacamole 연결 명부와 터널 개설 신호](guacamole.ko.md), [Azure Virtual Desktop WVDConnections](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/wvdconnections) 형식의 `avd` | 전용 Guacamole 브로커에서 직접 연결 전에 검사한다. Azure와 기타 제품의 실행 전 검사는 별도로 연동한다. [기존 세션 종료 절차](sessions.ko.md)는 별도 승인을 받는다 |
 | IAM·PAM | `aws-iam`, `ocsf`, 인증 시스템이 제공한 `json` | 로그인·권한 부여·특권 사용 전 검사. 기존 세션을 끝내려면 해당 제품의 관리 연동이 필요 |

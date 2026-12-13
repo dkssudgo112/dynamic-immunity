@@ -89,11 +89,13 @@ def directory(root, plan, *roles):
     return setup, manifest
 
 
-def configure(root, port, pgport, *, publish=False):
+def configure(root, port, pgport, *, publish=False, inspection=None):
     identities(root)
     plan = {"listen": HOST, "port": port, "clients": {"sales": CLIENTS, "records": CLIENTS},
             "channels": {"sales": {"socket_dir": str(root/"mysql")},
                          "records": {"postgres_dir": str(root), "port": pgport}}}
+    if inspection:
+        plan["inspection"] = inspection
     roster(root)
     readers = ["--reader", str(root/"east.pem")+"=sales,records",
                "--reader", str(root/"west.pem")+"=sales"] if publish else []
@@ -107,6 +109,8 @@ def configure(root, port, pgport, *, publish=False):
         report = command("stream-profile", manifest, member, root/(member+".json"), "--sha256", setup["digest"],
                          "--loopback")
         require(not report["active"])
+    if inspection:
+        roster(root, billing="first")
     return service.read(manifest)["catalogs"][0]
 
 

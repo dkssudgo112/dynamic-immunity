@@ -5,7 +5,7 @@ import ipaddress
 import re
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from ..control import service
+from ..control import commands, service
 from ..control.model import HEX, digest, exact, require
 from . import catalogs, fleet, mesh, mesh_routes, receiver, sources, virtualization
 
@@ -22,7 +22,7 @@ def validate_access(access, reserved=()):
     require(receiver.DNS.fullmatch(suffix) and len(suffix) < 190)
     plan = access["plan"]
     fields = ("listen", "port", "channels", "clients")
-    exact(plan, (*fields, "readers") if "readers" in plan else fields)
+    require(isinstance(plan, dict) and set(fields) <= set(plan) <= set(fields) | {"readers", "inspection"})
     require(type(plan["listen"]) is str)
     address = ipaddress.IPv4Address(plan["listen"])
     require(not address.is_multicast and not address.is_unspecified and not address.is_reserved)
@@ -31,6 +31,14 @@ def validate_access(access, reserved=()):
     channels = plan["channels"]
     require(isinstance(channels, dict) and 1 <= len(channels) <= 128)
     exact(plan["clients"], channels)
+    selected = plan.get("inspection", {})
+    require(isinstance(selected, dict) and selected.keys() <= channels.keys())
+    for channel, policy in selected.items():
+        commands.validate(policy)
+        require(not policy.get("share_findings") or access["share_attempts"],
+                "sharing findings needs explicit stream sharing")
+        if "postgres_dir" in channels[channel]:
+            require(policy["protocol"] == "postgresql")
     if "readers" in plan:
         readers = plan["readers"]
         require(isinstance(readers, dict) and 1 <= len(readers) <= 256)
@@ -99,6 +107,7 @@ def validate_groups(groups, options):
 
 
 def register(add):
+    add("statement-id", "hash exact SQL bytes from stdin for a reviewed stream contract")
     cmd = add("stream-config", "prepare continuous checks for TCP sessions including server-first services",
               "tenant", "group", "directory")
     mesh.directory_options(cmd)
@@ -139,6 +148,10 @@ def prepare(args):
         profiles[role] = {"domain": "service", "signal": {"channel": channel, "map": mesh.FACTS}}
     access = {"node": args.node, "share_attempts": args.share_attempts, "service_suffix": args.service_suffix,
               "plan": service.read(args.plan)}
+    validate_access(access)
+    for profile in profiles.values():
+        signal = profile["signal"]
+        signal["map"] = commands.facts(access["plan"].get("inspection", {}).get(signal["channel"]))
     if getattr(args, "reader", None):
         plan = access["plan"]
         require("readers" not in plan)
@@ -153,6 +166,8 @@ def prepare(args):
            "source": {"stream": digest(access)}, "roster": mesh.roster_for(args), "group_by": "tls.sni", "max_age": 60}
     validate(cfg)
     draft = mesh.write_config(args, cfg, access["plan"]["channels"], {})
+    if access["plan"].get("inspection"):
+        draft["inspection"] = {key: commands.summary(rule) for key, rule in access["plan"]["inspection"].items()}
     return dict(draft, tls_directory="stream-"+args.group, port=access["plan"]["port"],
                 publishes_private_names="readers" in access["plan"])
 

@@ -28,7 +28,7 @@ def validate_path(rule):
     require(isinstance(targets, list) and len(set(targets)) == len(targets))
     require(all(t in TARGETS and t.startswith(rule["domain"]+".") for t in targets))
     require(type(rule.get("backend", False)) is bool)
-    require(not rule.get("backend") or ("catalog" in rule and targets == ["service.access"]))
+    require(not rule.get("backend") or ("catalog" in rule and "service.access" in targets))
     name(rule.get("observer", LOCAL))
     if "catalog" in rule:
         require(set(rule) <= shared | {"catalog", "channel", "parts", "require_generation"})

@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from ..control import service
+from ..control import commands, service
 from ..control.model import HEX, digest, exact, name, require
 from . import catalogs, fleet, oauth, receiver, sources, virtualization
 
@@ -69,7 +69,10 @@ def validate_directory(cfg, expected):
     for role, profile in cfg["profiles"].items():
         fleet.label(role)
         key, _ = fleet.channel(cfg, role)
-        require(profile == {"domain": "service", "signal": {"channel": key, "map": FACTS}})
+        expected_map = FACTS
+        if cfg["kind"] == "stream":
+            expected_map = commands.facts(cfg["access"]["plan"].get("inspection", {}).get(key))
+        require(profile == {"domain": "service", "signal": {"channel": key, "map": expected_map}})
         channels.add(key)
     require(channels == set(expected))
 
@@ -113,6 +116,8 @@ def load(batch, root, now):
                 batch.mesh_names[catalogs.identifier(batch.tenant, batch.group, [alias])] = alias
             mode = "stream" if cfg["kind"] == "stream" else cfg["mesh"]["modes"][channel]
             member.mesh = {"mode": mode, "at": now}
+            if mode == "stream" and (rule := cfg["access"]["plan"].get("inspection", {}).get(channel)):
+                member.mesh["inspection"] = commands.summary(rule)
         member.level = "metadata"
 
 

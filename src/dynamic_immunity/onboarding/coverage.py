@@ -17,12 +17,14 @@ ACTIONS = {
     "generation_mismatch": "refresh_generation", "generation_unverified": "bind_generation",
     "channel_mismatch": "check_assignment", "domain_mismatch": "review_operation_domain",
     "unverified_gate": "connect_site_monitor", "missing_checks": "verify_operations",
+    "command_policy_unavailable": "check_product_policy",
     "awaiting_backend": "verify_backend", "stream_backend_error": "restore_backend",
     "listed_only": "connect_evidence", "previous_generation": "collect_fresh_evidence",
     "observer_capacity": "split_observer", "observer_expired": "refresh_observer",
     "invalid_system_id": "map_catalog_member", "stale": "restore_collection",
 }
-GOOD = {"observing", "idle", "awaiting_checks", "gate_unverified", "awaiting_backend", "stream_backend_error"}
+GOOD = {"observing", "idle", "awaiting_checks", "gate_unverified", "awaiting_backend",
+        "awaiting_commands", "stream_backend_error", "command_policy_unavailable"}
 OK = {"observed", "checked"}
 
 
@@ -137,7 +139,7 @@ def _resolve(result, check, item, now):
     if result["missing"]:
         return "missing_checks" if item.get("gate") else "unverified_gate"
     backend = item.get("stream_backend", {})
-    if stage == "stream_backend_error":
+    if stage in ("stream_backend_error", "command_policy_unavailable"):
         return stage
     if rule.get("backend"):
         if not (item.get("format") == "stream" and backend.get("opened") is True

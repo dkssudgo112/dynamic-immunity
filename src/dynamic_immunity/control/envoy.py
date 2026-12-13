@@ -99,15 +99,16 @@ def record_attempt(gate, policy, channel, ref, actor, *, product):
     return gate._record(channel, ref, TARGET, {"actor": actor, "session": None})
 
 
-def sample(gate, channel, ref, actor, *, share, product):
+def sample(gate, channel, ref, actor, *, share, product, marker="access"):
     site, now = gate.site, gate.site.clock()
-    # One access fact per actor, service generation and time window. Check every request independently.
+    # One fact of each kind per actor, service generation and time window. Keep existing access IDs.
     bucket = int(now) // SAMPLE_SECONDS
-    mark = mac(secret(site.cfg["identity_env"]), ["mesh-sample-v1", ref, actor, bucket])
+    scope = ["mesh-sample-v1", ref, actor, bucket]
+    mark = mac(secret(site.cfg["identity_env"]), scope if marker == "access" else scope + [marker])
     store = site.store
     store._run("DELETE FROM mesh_samples WHERE bucket<?", (bucket,))
     if store._run("INSERT OR IGNORE INTO mesh_samples VALUES(?,?)", (mark, bucket)).rowcount:
-        event = adapters.normalize(site.cfg, channel, {"event": "access", "actor": actor, "id": mark,
+        event = adapters.normalize(site.cfg, channel, {"event": marker, "actor": actor, "id": mark,
                                    "time": int(now)}, member=ref)
         frame = adapters.seal(site.cfg, event)
         result = stream.accept(site.store, site.cfg, [frame], now)

@@ -120,6 +120,7 @@ def server(site, port, *, signed_only=False):
         def do_GET(self):
             code = 403
             proof = ""
+            command_revision = None
             try:
                 if monitor and self.path == "/status":
                     require(self.command == "GET" and "Transfer-Encoding" not in self.headers)
@@ -151,12 +152,17 @@ def server(site, port, *, signed_only=False):
                                 for key, allowed in clients.items()))
                     request = dict({k: self.header(k) for k in SUBJECTS}, target=target)
                 result = site.check(request)
+                if proof and "event" in request and "contract" in request and not result.get("schema_drift"):
+                    command_revision = result.get("revision")
                 if result["decision"] == "pass":
                     code = 204
             except Exception:
                 # Unavailable guard, wrong credentials and malformed contexts all veto the request.
                 pass
             self.send_response(code)
+            if type(command_revision) is int and command_revision > 0:
+                self.send_header("X-DI-Revision", str(command_revision))
+                self.send_header("X-DI-Command", mac(signing, ["command-v1", proof, code, command_revision]))
             if code == 204 and proof:
                 self.send_header("X-DI-Proof", mac(signing, ["verdict-v1", proof, code]))
                 revision = result.get("revision")

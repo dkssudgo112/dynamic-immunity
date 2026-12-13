@@ -1,0 +1,27 @@
+{
+  "mysql": {
+    "blocked_updates": 1,
+    "inspected": 9,
+    "prepared_reads": 2,
+    "prepared_reads_blocked": 1,
+    "row_unchanged": true
+  },
+  "postgresql": {
+    "blocked_updates": 1,
+    "inspected": 5,
+    "prepared_reads": 2,
+    "prepared_reads_blocked": 1,
+    "row_unchanged": true
+  },
+  "redis": {
+    "blocked_commands_at_redis": 0,
+    "fragment_and_pipeline": true,
+    "inspected": 8,
+    "learned_denials": 1,
+    "mixed_namespace_deletes_blocked": 1,
+    "native_mtls": true,
+    "other_principal_preserved": true,
+    "oversize_batches_blocked": 1
+  },
+  "scope": "Disposable native servers, synthetic data, review labels, approvals and soak clock"
+}

@@ -26,7 +26,7 @@ from dynamic_immunity.control.model import canonical, require
 PRIVATE = "backend.example.invalid"
 
 
-def configure(root, port, backend):
+def configure(root, port, backend, *, inspection=None):
     tls = identities(root)
     issue(root, "upstream", "gateway.ops.example.invalid")
     for ext in (".key", ".pem"):
@@ -35,6 +35,8 @@ def configure(root, port, backend):
     shutil.copyfile(root/"redis/ca.pem", tls/"upstream-ca.pem")
     plan = {"listen": HOST, "port": port, "clients": {"data": CLIENTS},
             "channels": {"data": {"suffix": PRIVATE, "port": backend, "loopback": True}}}
+    if inspection:
+        plan["inspection"] = {"data": inspection}
     (root/"items.csv").write_text("id,role,created\ncache,app,one\n")
     _, manifest = directory(root, plan, "--role", "app=data")
     return service.read(manifest)["catalogs"][0]
@@ -59,7 +61,7 @@ def ping(pair):
         return False
 
 
-def run(root, server, count):
+def prepare_redis(root):
     db = root/"redis"
     db.mkdir(mode=0o700)
     certificates(db)
@@ -69,6 +71,11 @@ def run(root, server, count):
     conf.write_text(f'bind 127.0.0.1\nport 0\ntls-port {back}\ntls-auth-clients yes\n'
                     f'tls-cert-file {db}/cache.pem\ntls-key-file {db}/cache.key\ntls-ca-cert-file {root}/ca.pem\n'
                     f'unixsocket {db}/cache.sock\nunixsocketperm 700\nrequirepass {password}\nsave ""\nappendonly no\n')
+    return db, conf, password, front, back
+
+
+def run(root, server, count):
+    db, conf, password, front, back = prepare_redis(root)
     with deployment(root, roles={"data": "service.access"}, active={"cache": "data"}, peers=[],
                     sensor_fact="network.alert", targets=["service.access"], examples=examples,
                     mesh=lambda folder, _: configure(folder, front, back)) as trial:

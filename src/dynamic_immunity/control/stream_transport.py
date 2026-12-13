@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ..onboarding import catalogs, sources
 from ..onboarding.stream_access import DIRECTORY, LIST_PROTOCOL, SESSION_PROTOCOL, validate_profile
-from . import stream_access
+from . import command_guard, command_wire, stream_access
 from .model import canonical, require
 
 LIMIT = 256  # Includes incomplete handshakes across all listeners in this process.
@@ -250,7 +250,21 @@ async def _serve_session(gate, current, group, upstream, front):
         stats.backend(session, gate.site.clock(), opened=True)
         stats.add("active")
         try:
-            await _exchange(front, back, live.allowed)
+            inspection = gate.inspections.get(session.channel)
+            if inspection is None:
+                await _exchange(front, back, live.allowed)
+            else:
+                async def authorize(operation):
+                    require(live.allowed())
+                    if not await asyncio.to_thread(command_guard.check, gate, session, operation):
+                        raise PermissionError("command denied")
+                    return True
+
+                try:
+                    await command_wire.exchange(front, back, live.allowed, inspection, authorize, _copy)
+                except (ValueError, asyncio.LimitOverrunError):
+                    if live.allowed():
+                        await asyncio.to_thread(command_guard.invalid, gate, session)
         finally:
             stats.detach(session)
             current.discard(live)
