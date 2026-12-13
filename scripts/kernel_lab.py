@@ -4,10 +4,15 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
+from unittest.mock import patch
+
+from extension_lab import deployment, keys, linux_client
 
 from dynamic_immunity.control.model import require
 from dynamic_immunity.onboarding import kernel
@@ -55,6 +60,39 @@ def guest_python(fs):
     shutil.copy(src.parent / "src/dynamic_immunity/onboarding/file_gate.py", lab)
 
 
+def execute_guest(root, command):
+    # The VM cannot reach any host network. Relay only the two expected synthetic UIDs.
+    with patch.dict(os.environ, DI_PANEL_KEY=secrets.token_hex(32), DI_SITE_CLIENT=secrets.token_hex(32)), \
+            deployment(root, keys(root), "linux-open") as (sdk, port, agent):
+        client = linux_client(sdk, port)
+        log, verdicts = bytearray(), []
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+            timer = threading.Timer(180, proc.kill)
+            timer.start()
+            try:
+                for line in proc.stdout:
+                    log.extend(line)
+                    if line.strip() in (b"DI_OPEN 1001", b"DI_OPEN 1002"):
+                        uid = line.split()[1].decode("ascii")
+                        allow = client.before_openFile(uid, {"tier": "restricted", "trusted": uid == "1001"})
+                        verdicts.append((uid, allow))
+                        proc.stdin.write(b"1" if allow else b"0")
+                        proc.stdin.flush()
+            finally:
+                timer.cancel()
+                if proc.poll() is None:
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+        print(log[-2048:].decode("ascii", "replace"))
+        require(proc.returncode == 0 and verdicts == [("1001", True), ("1002", False)], "missing gate decision")
+        counts = agent.guard.status()["observations"]
+        require(counts["total"] == 2 and counts["denied"] == 1 and counts["drift"] == 0)
+        print("SIGNED_SITE_OK revision=1 permitted=1 denied=1 drift=0")
+        return bytes(log).replace(b"\r", b"")
+
+
 def run(root, image, headers):
     require(os.geteuid() != 0, "run the build and virtual machine without privileges")
     here = Path(__file__).resolve().parents[1] / "drivers" / "linux"
@@ -78,13 +116,10 @@ def run(root, image, headers):
     with ramdisk.open("wb") as output:
         subprocess.run(["cpio", "--null", "-o", "--format=newc", "--owner=0:0"], cwd=fs, input=names,
                        stdout=output, check=True, timeout=10)
-    result = subprocess.run(["qemu-system-x86_64", "-nodefaults", "-no-reboot", "-display", "none",
-                             "-monitor", "none", "-serial", "stdio", "-nic", "none", "-accel", "tcg",
-                             "-m", "768M", "-cpu", "max", "-kernel", str(image), "-initrd", str(ramdisk),
-                             "-append", "console=ttyS0 quiet panic=1 rdinit=/init"],
-                            timeout=180, stdout=subprocess.PIPE, check=True)
-    log = result.stdout.replace(b"\r", b"")
-    print(log[-2048:].decode("ascii", "replace"))
+    log = execute_guest(root, ["qemu-system-x86_64", "-nodefaults", "-no-reboot", "-display", "none",
+                               "-monitor", "none", "-serial", "stdio", "-nic", "none", "-accel", "tcg",
+                               "-m", "768M", "-cpu", "max", "-kernel", str(image), "-initrd", str(ramdisk),
+                               "-append", "console=ttyS0 quiet panic=1 rdinit=/init"])
     require(b"GUEST_OK\n" in log, "guest boot, module lifecycle or cleanup failed")
     require(b"FANOTIFY_OK permitted=1 denied=1" in log, "file permission gate did not run")
     data = log.split(b"BEGIN_DI\n", 1)[1].split(b"END_DI\n", 1)[0]

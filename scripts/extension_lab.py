@@ -1,4 +1,4 @@
-"""Four signed product rollouts with a simulated soak clock, real plugin processes and loopback transport."""
+"""Signed product rollouts with a simulated soak clock, real plugin processes and loopback transport."""
 from __future__ import annotations
 
 import importlib.util
@@ -137,6 +137,13 @@ def hook_lab(kind, sdk, port):
     return {"accepted": 1, "refused": 1, "product": "synthetic host callback"}
 
 
+def linux_client(sdk, port):
+    src = importlib.util.spec_from_file_location("lab_linux_product", sdk / "product.py")
+    module = importlib.util.module_from_spec(src)
+    src.loader.exec_module(module)
+    return module.Product(None, gate_env="DI_SITE_CLIENT", port=port, authorize=lambda *args: True)
+
+
 def framed_lab(sdk, port):
     src = importlib.util.spec_from_file_location("lab_generated_product", sdk / "product.py")
     module = importlib.util.module_from_spec(src)
@@ -195,10 +202,7 @@ def run(root):
                 elif kind == "framed":
                     result = framed_lab(sdk, port)
                 elif kind == "linux-open":
-                    src = importlib.util.spec_from_file_location("lab_linux_product", sdk / "product.py")
-                    module = importlib.util.module_from_spec(src)
-                    src.loader.exec_module(module)
-                    product = module.Product(None, gate_env="DI_SITE_CLIENT", port=port, authorize=lambda *a: True)
+                    product = linux_client(sdk, port)
                     require(product.before_openFile("1000", body(kind, True, True)))
                     require(not product.before_openFile("1001", body(kind, True, False)))
                     result = {"product": "signed local callback, kernel opens exercised separately in Linux"}

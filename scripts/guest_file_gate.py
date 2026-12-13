@@ -1,7 +1,10 @@
 """Run only in the isolated initramfs. Both users have ordinary read access in this test."""
 import os
+import select
 import subprocess
 import sys
+import termios
+import tty
 
 sys.path.insert(0, "/lab")
 from file_gate import Gate
@@ -15,7 +18,18 @@ seen = []
 
 def check(uid):
     seen.append(uid)
-    return uid == 1001
+    # This serial link exists only inside the network-free lab. Each decision comes from
+    # the generated client and signed site on the host. The guest holds no signing key.
+    with open("/dev/ttyS0", "r+b", buffering=0) as serial:
+        previous = termios.tcgetattr(serial)
+        try:
+            tty.setraw(serial)
+            serial.write(f"DI_OPEN {uid}\n".encode("ascii"))
+            if not select.select([serial], [], [], 8)[0]:
+                raise TimeoutError("no decision received")
+            return serial.read(1) == b"1"
+        finally:
+            termios.tcsetattr(serial, termios.TCSANOW, previous)
 
 
 with Gate(path) as gate:
