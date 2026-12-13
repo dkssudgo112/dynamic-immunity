@@ -45,8 +45,6 @@ class Routes:
         self.ca = sources.local(root, cfg["client_ca"])
         self.pem = sources.local(root, cfg["server_pem"])
         require(os.name == "nt" or self.pem.stat().st_mode & 0o077 == 0, "use a private server PEM")
-        _safe(self.ca)
-        _safe(self.pem)
         self.services, self.clients = cfg["services"], {}
         require(isinstance(self.services, dict) and 1 <= len(self.services) <= 16)
         ports, backends = set(), set()
@@ -86,6 +84,10 @@ class Routes:
         return path
 
     def generate(self, directory):
+        # Only the generated HAProxy configuration embeds server-local paths.
+        # A review machine can inspect and sign the same path-independent contract.
+        _safe(self.ca)
+        _safe(self.pem)
         path = self.directory(directory)
         path.mkdir(mode=0o700, parents=True, exist_ok=False)
         lines = ["global", "    maxconn 1024", "    nbthread 2", "", "defaults", "    mode tcp",

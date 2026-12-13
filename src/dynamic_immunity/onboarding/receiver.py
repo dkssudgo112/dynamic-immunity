@@ -394,10 +394,6 @@ class Listener(socketserver.ThreadingTCPServer):
         super().server_close()
 
 
-def binding(root, tenant, cfg):
-    return digest([str(root), tenant, {k: v for k, v in cfg.items() if k != "bindings"}])
-
-
 @contextmanager
 def serving(engine, path, tenant=None):
     """An explicit command owns these listeners. Read-only inventory checks never open a port."""
@@ -414,7 +410,7 @@ def serving(engine, path, tenant=None):
         queues, nodes = {}, []
         for cfg in specs:
             if cfg["kind"] in KINDS:
-                route = binding(root, tenant, cfg)
+                route = catalogs.source_binding(root, tenant, cfg)
                 queue = Queue(engine, tenant, cfg, route)
                 server = stack.enter_context(Listener(queue, root))
                 queues[cfg["id"]] = queue

@@ -32,7 +32,7 @@ class Receiver(unittest.TestCase):
 
     def configure(self, cfg):
         self.manifest.write_bytes(canonical({"tenant": "lab", "catalogs": [cfg]}))
-        return receiver.Queue(self.engine, "lab", cfg, receiver.binding(self.base, "lab", cfg))
+        return receiver.Queue(self.engine, "lab", cfg, catalogs.source_binding(self.base, "lab", cfg))
 
     def read(self, queue=None):
         return inventory.reconcile(self.engine, self.manifest, listeners={"appliances": queue or self.queue})
@@ -154,6 +154,21 @@ class Receiver(unittest.TestCase):
             self.queue.accept("other.unit.invalid", canonical([self.row]))
         self.assertEqual(len(self.pending()), 1)
         self.assertEqual(self.submit()["duplicates"], 1)
+
+    @unittest.skipUnless(os.name == "posix", "creating symlinks can require privileges on Windows")
+    def test_aliases_share_one_binding_but_a_different_directory_does_not(self):
+        real = self.base / "physical"
+        real.mkdir()
+        alias = self.base / "alias"
+        alias.symlink_to(real, target_is_directory=True)
+        bound = catalogs.source_binding(alias, "lab", self.cfg)
+        self.assertEqual(bound, catalogs.source_binding(real.resolve(), "lab", self.cfg))
+        self.assertNotEqual(bound, catalogs.source_binding(self.base, "lab", self.cfg))
+        queue = receiver.Queue(self.engine, "lab", self.cfg, bound)
+        queue.accept(self.host, canonical([self.row]))
+        (real / "manifest.json").write_bytes(self.manifest.read_bytes())
+        report = inventory.reconcile(self.engine, alias / "manifest.json", listeners={"appliances": queue})
+        self.assertEqual(report["observing"], 1)
 
     def test_changed_listener_requires_restart(self):
         self.cfg["source"] = {"dns_suffix": "other.invalid"}

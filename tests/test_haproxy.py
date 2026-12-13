@@ -99,6 +99,16 @@ class Binding(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.routes()
 
+    def test_portable_contract_does_not_relax_generated_path_validation(self):
+        ref = self.root / "private key.pem"
+        (self.root / "bundle.pem").rename(ref)
+        self.data["server_pem"] = ref.name
+        routes = self.routes()
+        self.assertNotIn(ref.name, json.dumps(routes.specification(True)))
+        with self.assertRaisesRegex(ValueError, "simple absolute"):
+            routes.generate(self.root / "edge")
+        self.assertFalse((self.root / "edge").exists())
+
     @unittest.skipUnless(os.name == "posix", "HAProxy uses a private Unix socket")
     def test_socket_ownership_and_unknown_client(self):
         if len(str(self.root.resolve())) > 74 or " " in str(self.root):

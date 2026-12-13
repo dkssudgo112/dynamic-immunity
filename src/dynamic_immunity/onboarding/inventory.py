@@ -326,8 +326,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         if not engine.store.get("connections"):
             engine.store.put("connections", previous)
     if listeners:
-        from .receiver import KINDS, binding
-        routes = {c["id"]: binding(root, tenant, c) for c in cfg["catalogs"] if c["kind"] in KINDS}
+        from .receiver import KINDS
+        routes = {c["id"]: catalogs.source_binding(root, tenant, c) for c in cfg["catalogs"] if c["kind"] in KINDS}
         require(routes == {k: queue.binding for k, queue in listeners.items()}, "restart changed listener configuration")
     extra, owners, groups, batches = catalogs.load(root, cfg, engine.store, int(engine.clock()), FAILURES,
                                                   listeners, _monitor)

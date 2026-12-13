@@ -466,8 +466,13 @@ def _haproxy(batch, root, now, monitor):
                                "revision": batch.gate["revision"]}
 
 
+def source_binding(root, tenant, cfg):
+    """Directory aliases must identify the same trust boundary for both admission and polling."""
+    return digest([str(root.resolve(strict=True)), tenant, {k: v for k, v in cfg.items() if k != "bindings"}])
+
+
 def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
-    binding = digest([str(root), tenant, {k: v for k, v in cfg.items() if k != "bindings"}])
+    binding = source_binding(root, tenant, cfg)
     prior = previous if previous.get("binding") == binding else {}
     batch = Batch(tenant, cfg, binding, prior)
     require(cfg.get("domain", "service") in OPERATIONS)
