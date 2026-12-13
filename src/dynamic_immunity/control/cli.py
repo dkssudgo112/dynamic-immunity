@@ -8,9 +8,11 @@ import subprocess
 import sys
 import threading
 import time
+from http.client import HTTPException
+from pathlib import Path
 
 from . import adapters, gates, node, policy, release, service, stream
-from .model import MAX_BODY, Refused, canonical, parse, require
+from .model import MAX_BODY, Refused, canonical, digest, parse, require
 from .service import read
 
 
@@ -25,6 +27,8 @@ def register(parent):
         return parser
 
     command("collect", "normalize and sign local JSON lines from stdin", "source")
+    command("session-collect", "sign active session evidence for the central collector only", "source")
+    command("session-ingest", "accept one signed central session snapshot, including empty snapshots", "source")
     command("ingest", "verify a batch of up to 256 signed JSON lines from stdin")
     command("tick", "consume signed events and process cases or local containment")
     command("cases", "show recent cross-domain cases")
@@ -40,6 +44,12 @@ def register(parent):
     command("attest", "sign successful canary observations", "key")
     command("status", "show current local deployment and last tick")
     command("actions", "show pending site-specific leases")
+    sessions = command("sessions", "observe session directories or process explicitly approved responses")
+    sessions.add_argument("--interval", type=int, help="repeat until stopped, at least five seconds")
+    command("session-status", "show recent pseudonymous session action receipts")
+    command("session-reconcile", "read back an unconfirmed action with an exact identity from stdin", "identifier")
+    command("session-review", "inspect an exact session request locally", "identifier").add_argument(
+        "--match-actor", action="store_true", help="read an actor object from stdin and check its identity")
     command("history", "show the latest site deployment and action receipts")
     command("ack", "record a local bridge receipt", "identifier").add_argument("outcome", choices=("applied", "failed"))
     command("ticket", "issue a one-use recovery ticket", "request", "key")
@@ -97,6 +107,12 @@ def _execute(args):
     engine = None if args.config else _engine(args)
     config = read(args.config) if args.config else engine.config.get("control", {})
     require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op == "session-collect":
+        from .sessions import collect
+        root = Path(args.config).resolve().parent if args.config else engine.home.resolve()
+        for frame in collect(config, root, args.source, time.time()):
+            _emit(frame)
+        return
     if op == "collect":
         adapters.validate_ingress(config)
         for row in _incoming():
@@ -127,6 +143,9 @@ def _execute(args):
             require(len(data) < 256, "use a spool for large batches")
             data.append(frame)
         return stream.accept(store, config, data, now)
+    if op == "session-ingest":
+        from .sessions import ingest
+        return ingest(store, config, args.source, _incoming(), now)
     if op in ("cases", "label", "learn", "candidate", "tick", "status") and not config.get("node"):
         require(config.get("audience") == "central", "central destination required")
         stream.bind(store, config)
@@ -148,6 +167,35 @@ def _execute(args):
         return result
 
     site = node.Node(store, config, engine.clock)
+    if op in ("sessions", "session-status", "session-review", "session-reconcile"):
+        from . import sessions
+        if op == "session-status":
+            return sessions.status(store)
+        outbox = _outbox(engine)
+        if op == "session-review":
+            actor = parse(sys.stdin.buffer.read(2049), 2048) if args.match_actor else None
+            return sessions.review(site, outbox, args.identifier, actor)
+        root = Path(args.config).resolve().parent if args.config else engine.home.resolve()
+        if op == "session-reconcile":
+            identity = parse(sys.stdin.buffer.read(2049), 2048)
+            return sessions.reconcile(site, outbox, root, args.identifier, identity)
+        require(args.interval is None or 5 <= args.interval <= 3600)
+        pin = digest(config)
+        def pinned():
+            if args.config:
+                return Path(args.config).resolve().parent == root and digest(read(args.config)) == pin
+            current = read(root / "config.json").get("control", {})
+            return digest({"enabled": False, **current}) == pin
+        try:
+            while True:
+                result = sessions.tick(site, outbox, root, pinned)
+                outbox.pump(deliver_only=True)
+                if args.interval is None:
+                    return result
+                _emit(result)
+                time.sleep(args.interval)
+        except KeyboardInterrupt:
+            return
     if op == "serve":
         return _serve(site, args)
     if op == "tick":
@@ -185,11 +233,13 @@ def run(args):
         result = _execute(args)
         if result is not None and args.operation != "gerrit":
             _emit(result)
+        if args.operation == "session-reconcile":
+            return 0 if result.get("state") == "reconciled" else 1
         if args.operation in ("check", "gerrit"):
             return 0 if result.get("decision") == "pass" else 1
-        return 1 if args.operation == "tick" and result.get("errors") else 0
+        return 1 if args.operation in ("tick", "sessions") and result and result.get("errors") else 0
     except (ValueError, KeyError, OSError, OverflowError, IndexError, AttributeError, RecursionError,
-            sqlite3.Error, TypeError, csv.Error, subprocess.SubprocessError) as exc:
+            sqlite3.Error, TypeError, csv.Error, HTTPException, subprocess.SubprocessError) as exc:
         message = str(exc) if isinstance(exc, Refused) else "invalid input or local operation failed"
         print("control: " + message, file=sys.stderr)
         return 2

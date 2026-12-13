@@ -4,8 +4,20 @@ from __future__ import annotations
 import secrets
 
 from . import release, stream
-from .model import (IMMUTABLE, RECOVERY, SUBJECTS, TARGETS, digest, exact,
-                    follows, name, require, secret, subject)
+from .model import (
+    IMMUTABLE,
+    PRESENCE,
+    RECOVERY,
+    SUBJECTS,
+    TARGETS,
+    digest,
+    exact,
+    follows,
+    name,
+    require,
+    secret,
+    subject,
+)
 from .policy import assess, samples
 
 
@@ -54,7 +66,11 @@ def restrictions(policy, signals, targets, now):
         matched = stream.evidence(signals, clause)
         if not matched:
             continue
-        deadline = min(int(now), max(v["time"] for v in matched)) + policy["ttl"]
+        # Polling a live session must never renew a restriction based on old evidence.
+        signals_at = [v["time"] for v in matched if v["fact"] not in PRESENCE]
+        if not signals_at:
+            continue
+        deadline = min(int(now), max(signals_at)) + policy["ttl"]
         if deadline <= now:
             continue
         for target in sorted(set(policy["targets"]) & set(targets)):

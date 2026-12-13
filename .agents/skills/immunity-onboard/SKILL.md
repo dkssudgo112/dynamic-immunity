@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+접속 중인 사용자나 데스크톱이 대상이면 [세션 운영 가이드](../../../docs/sessions.ko.md)를 따른다. `onboard session-config`로 조회 전용 현장 파일을 만들고, 실제 제품의 계정과 신뢰 구역을 확인한다. 세션별 승인 전에 영향받는 앱과 같은 사람의 다른 로그인을 구분한다. `unconfirmed`는 자동 재실행하지 않는다. `session-reconcile`로 해당 세션만 재조회한다.
+
 장비가 먼저 연결하는 환경은 [상호 TLS 수신기와 TCP 검사](../../../docs/ingress.ko.md)를 따른다. 수신 포트는 명시한 환경에서만 연다. `receive`의 발신자 인증서 범위와 `ship`의 전송 필드를 확인하고, 계정 연결은 공통 신원 체계를 신뢰할 수 있을 때만 설정한다. HAProxy 설정 생성, 정책 승인, 실제 트래픽 경로 변경을 구분한다. 접속 허용을 제품 내부 작업 전체의 승인으로 해석하지 않는다.
 
 공용 감사 기록이나 관리 시스템이 있으면 [그룹 자동 등록](../../../docs/catalogs.ko.md)의 `catalogs`를 사용한다. 목록 등재, 상태 표본, 감사 기록과 실제 정책 검사를 분리해 확인한다. Kubernetes의 `pod-config`는 적용 전 초안이며, 네임스페이스·승인 계약·인증서·고장 시 복구 경로를 검증한다. 운영자의 배포 요청 없이 클러스터에 설치하지 않는다.

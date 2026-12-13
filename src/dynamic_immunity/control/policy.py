@@ -5,7 +5,7 @@ from itertools import combinations
 
 from ..immune import hyper
 from ..immune.program import Invalid
-from .model import FACTS, HEX, check_policy, digest, exact, follows, require
+from .model import FACTS, HEX, PRESENCE, check_policy, digest, exact, follows, require
 
 
 def samples(rows):
@@ -77,7 +77,7 @@ def _candidate(positive, normal, learner):
         if not all(any(terms - row == {t} for row in allowed) for t in terms):
             continue
         hits = {i for i, row in enumerate(incidents) if terms <= row}
-        if len(hits) >= 2:
+        if len(hits) >= 2 and set(terms) - set(PRESENCE):
             yield sorted(terms), hits, origin
 
 

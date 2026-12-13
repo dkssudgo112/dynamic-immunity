@@ -41,6 +41,11 @@ immunity --home .immunity/observer onboard connections --history
 | `kubernetes` | 한 네임스페이스의 `pods`, `deployments`, `services`, `statefulsets` 또는 `daemonsets` | 기본은 [메타데이터 목록](https://kubernetes.io/docs/reference/using-api/api-concepts/#metadata-only-fetches). Pod는 아래 절차로 개별 검사까지 확인 |
 | `govc`, `vcenter` | VM 관리 객체 ID | 전원 상태를 조회한 시각과 결과 |
 | `azure-vdi` | Azure Virtual Desktop 호스트 풀의 세션 호스트 | 마지막 하트비트와 상태. 세션 인가나 사용자 연결 종료는 포함하지 않음 |
+| `keycloak` | 지정한 렐름에서 접두사가 일치하는 앱별 활성 로그인 수 | `session_count`는 앱이 여럿인 로그인을 한 번만 집계 |
+| `azure-sessions` | 호스트 풀·세션 호스트·슬롯·시작 시각 | 세션별 상태. 실제 Azure 테넌트 미검증 |
+| `app-iam`, `app-pam`, `app-vdi` | 관리 API를 제공하는 사내 앱 | 앱별 활성 세션 수 |
+
+[세션 운영 가이드](sessions.ko.md)에서 `onboard session-config`로 기존 목록을 조회 전용 설정으로 옮기는 방법과 별도 승인 후의 단일 세션 조치를 설명한다.
 
 `listed`는 목록에만 있는 자산이다. `catalog_metrics`는 최신 상태 표본이 있는 수, `catalog_events`는 최신 이벤트를 확인한 수다. `observing`에는 두 종류와 개별 입력의 관찰 수가 포함된다. `recent_gate_checks`는 실제로 작동 중인 검사 지점을 별도로 집계한다. `--require-gates`로 모든 자산의 최근 현장 검사를 요구할 수 있다. 목록 조회가 실패하면 이전 자산을 `catalog_error`로 유지하고 재시도한다. 빈 목록이나 일부 레코드 거부도 전체 성공으로 표시하지 않는다.
 

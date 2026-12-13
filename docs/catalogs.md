@@ -41,6 +41,11 @@ Use up to 64 catalogs, 4,096 total assets, 512 events per member per poll. Group
 | `govc` | VM managed object ID | A fixed `folder` such as `/DC0/vm/team`. The operator pins the absolute govc executable and its extracted SHA-256 outside the catalog with `DI_GOVC_BIN` and `DI_GOVC_SHA256`. Provide `origin`, `ca`, `username_env` and `key_env` in `source`. Only the power state property is requested |
 | `vcenter` | VM managed object ID | HTTPS and `key_env` with a read-only API session. Set `legacy: true` for the older REST envelope |
 | `azure-vdi` | Lowercase pool name, lowercase session host name | `subscription`, `resource_group` and `pool`. Use `https://management.azure.com` and a dedicated bearer token. Last heartbeat and service state only |
+| `keycloak` | Realm and client ID | Active logins per selected client and a distinct session count for the catalog |
+| `azure-sessions` | Pool, session host, slot and creation time | Individual desktop session states. API fixtures only |
+| `app-iam`, `app-pam`, `app-vdi` | Provider kind and application | Active count from a product-owned session API |
+
+See [the session guide](sessions.md) for read-only site preparation from these catalogs and the separate, approval-bound response worker.
 
 Manage fixed keys externally. Direct GET uses the [inventory credential rules](inventory.md). CA files are relative to the private manifest. Change `max_age` for sources with low reporting frequency. A failed or inconsistent listing retains previous IDs in `catalog_error`. Append-only logs retain membership across polls. Use a roster when accurate removals matter.
 

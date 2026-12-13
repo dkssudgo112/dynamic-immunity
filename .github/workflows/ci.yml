@@ -51,6 +51,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Verify a single approved sign-out on an isolated Keycloak realm
+        run: |
+          curl -fsSL --proto '=https' --retry 3 --max-time 180 -o "$RUNNER_TEMP/keycloak.tar.gz" https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.tar.gz
+          echo "dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f  $RUNNER_TEMP/keycloak.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/keycloak.tar.gz" -C "$RUNNER_TEMP"
+          python scripts/session_lab.py "$RUNNER_TEMP/keycloak-26.8.2"
+        env:
+          PYTHONPATH: src
       - name: Verify pinned Jenkins and Gerrit releases and exercise local hooks
         run: |
           curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/jenkins.war" https://get.jenkins.io/war-stable/2.580.3/jenkins.war

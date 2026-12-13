@@ -124,6 +124,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 ## What it protects, and how you attach it
 
+**Active logins** can be [discovered and reviewed individually](docs/sessions.md). A signed policy links a session to independent risk evidence. The site worker acts on one approved session and checks the outcome. [Local Keycloak and application tests](benchmarks/results/session-lab.json) preserved the same user's other login. Azure Virtual Desktop has API fixture coverage only.
+
 **Outbound-only sites** can [send Syslog, OTLP logs or projected application events over mutual TLS](docs/ingress.md). The receiver enrolls authenticated sources automatically. A local HAProxy agent checks new TCP connections for services that cannot run a custom hook. The [two-server Redis test](benchmarks/results/haproxy-model.json) exercised certificate grants, a learned veto and native authentication.
 
 **Connect a management feed once** to [enroll multiple assets automatically](docs/catalogs.md). New OpenTelemetry services and Jenkins jobs appear on the next poll. Approved Kubernetes admission can check new or updated Pods in the selected namespace. The [API server lab](benchmarks/results/kubernetes-lab.json) verified two objects against their actual gate revisions and confirmed that a refused object was absent.

@@ -26,7 +26,8 @@ TARGETS = tuple(f"{d}.{a}" for d, actions in OPERATIONS.items() for a in actions
 # Facts are evidence, never commands. Only a configured sensor can assert a fact of its own domain.
 SIGNALS = {
     "web": ("anomaly", "sensitive"), "agent": ("violation",), "mcp": ("drift",),
-    "vdi": ("risk", "new_session"), "iam": ("risk", "privilege"), "pam": ("risk", "privilege"),
+    "vdi": ("risk", "new_session", "active"), "iam": ("risk", "privilege", "active"),
+    "pam": ("risk", "privilege", "active"),
     "host": ("process", "file", "syscall", "egress", "module"), "network": ("unusual", "alert", "egress"),
     "database": ("bulk", "sensitive", "admin"), "virtualization": ("console", "configuration", "snapshot"),
     "gerrit": ("ref", "permission", "merge", "plugin", "access", "delete"),
@@ -35,7 +36,9 @@ SIGNALS = {
     "recovery": ("change", "restore", "delete"),
     "service": ("anomaly", "privilege", "access", "change", "bulk"),
 }
-FACTS = tuple(f"{d}.{s}" for d, signals in SIGNALS.items() for s in signals)
+# Existing learner bit positions must remain stable when adding session evidence.
+PRESENCE = ("iam.active", "vdi.active", "pam.active")
+FACTS = tuple(f"{d}.{s}" for d, signals in SIGNALS.items() for s in signals if s != "active") + PRESENCE
 WINDOW = 300
 FUTURE = 5
 MAX_BODY = 65536
@@ -135,6 +138,7 @@ def check_policy(policy):
         require(isinstance(c, list) and 2 <= len(c) <= 6)
         require(all(f in FACTS for f in c) and c == sorted(set(c)))
         require(len({f.split(".")[0] for f in c}) >= 2, "two domains required")
+        require(set(c) - set(PRESENCE), "session presence alone cannot justify containment")
     require(clauses == sorted(clauses) and len(set(map(tuple, clauses))) == len(clauses))
     return policy
 

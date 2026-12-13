@@ -694,6 +694,8 @@ class Defender:
         action = payload.get("action")
         if action == "control":
             return {"approval": resolved["id"], "done": False, "note": "independent approval signature required"}
+        if action == "single-session":
+            return {"approval": resolved["id"], "done": False, "note": "the site session worker rechecks the grant"}
         if action == "release" and payload.get("principal"):
             released = self.engine.release(str(payload["principal"]))
             return {"approval": resolved["id"], "done": released, "released": payload["principal"],

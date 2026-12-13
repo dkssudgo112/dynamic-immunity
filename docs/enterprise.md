@@ -1,5 +1,7 @@
 # Enterprise policy learning and local enforcement
 
+For active logins, see [session directories and approved responses](sessions.md). Central evidence collection and local response use separate audiences. Presence facts alone cannot trigger a restriction.
+
 [한국어 운영 가이드와 전체 실험](enterprise.ko.md) · [Code](../src/dynamic_immunity/control/) · [Tests](../tests/test_control.py) · [Measurements](../benchmarks/results/enterprise.json)
 
 The opt-in control plane correlates pseudonymous evidence from independently configured products. An existing AI-authored learner proposes new combinations of signals. A local authorization point can veto an operation without waiting for a model or central service. A pass always leaves the product's own permissions in force.

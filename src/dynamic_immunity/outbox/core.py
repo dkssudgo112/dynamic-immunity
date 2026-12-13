@@ -274,6 +274,12 @@ class Outbox:
         self._expire(now)
         return self._resolve(str(approval_id), word, actor, route, now)
 
+    def withdraw(self, approval_id: str) -> bool:
+        """End a pending request when its issuing worker can no longer honor it. Preserve prior decisions."""
+        now = self.clock()
+        self._expire(now)
+        return self._resolve(approval_id, "withdrawn", "", "worker", now)
+
     @staticmethod
     def verify(approval: dict[str, Any]) -> bool:
         """Recompute the payload hash. False means the row changed after the request was made: do not execute it."""
@@ -328,13 +334,13 @@ class Outbox:
         return listing
 
     # ── the pump ──────────────────────────────────────────
-    def pump(self, *, inbox: Any = None) -> list[dict[str, Any]]:
+    def pump(self, *, inbox: Any = None, deliver_only: bool = False) -> list[dict[str, Any]]:
         """Deliver queued messages, poll channels for decisions, expire old requests.
 
         Returns the approvals resolved since the last call, each exactly once,
         including those resolved through ``decide``. A channel that is down
         never makes this raise: its error is kept as ``last_error`` and the
-        other channels carry on.
+        other channels carry on. A worker using deliver_only leaves all decision receipts for the inbox owner.
         """
         if not self._pump_lock.acquire(blocking=False):
             return []
@@ -345,6 +351,8 @@ class Outbox:
             if self._poll(now):
                 self._deliver(now)  # post the results right away
             self._prune(now)
+            if deliver_only:
+                return []
             if inbox is None:
                 return self._collect()
             with self.store.atomic():
@@ -379,8 +387,9 @@ class Outbox:
         targets = [row["channel"] for row in rows if row["channel"] in self._channels]
         if not targets:
             return
-        if decision == "expired":
-            body = "No decision before the deadline. Treated as denied."
+        if decision in ("expired", "withdrawn"):
+            body = ("No decision before the deadline. Treated as denied." if decision == "expired"
+                    else "The worker withdrew this request. It can no longer be approved.")
             fields = {"decision": decision}
         else:
             body = f"{decision.capitalize()} by {neutralize(by, 80)} ({via})."

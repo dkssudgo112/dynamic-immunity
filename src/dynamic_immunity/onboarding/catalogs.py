@@ -10,9 +10,9 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import parse_qsl, quote, urlencode, urlsplit
+from urllib.parse import urlencode
 
-from ..control import adapters, service
+from ..control import adapters, service, session_products
 from ..control.model import HEX, OPERATIONS, canonical, digest, exact, name, parse, require, secret
 from . import discovery, oauth, sources
 
@@ -20,7 +20,7 @@ MAX_MEMBERS = 4096
 GROUP = re.compile(r"[a-z][a-z0-9_-]{0,30}")
 NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
-DOMAINS = {"kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
+DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
            "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
@@ -371,43 +371,47 @@ def _vcenter(batch, get, now):
 def _azure(batch, get):
     cfg = batch.cfg
     require(set(cfg) <= COMMON | {"subscription", "resource_group", "pool"})
-    require(cfg["source"]["origin"].rstrip("/") == "https://management.azure.com")
-    require(re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", cfg["subscription"]))
-    for value in (cfg["resource_group"], cfg["pool"]):
-        require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ .()-]{0,88}", value))
-    path = ("/subscriptions/" + cfg["subscription"] + "/resourceGroups/" + quote(cfg["resource_group"], safe="") +
-            "/providers/Microsoft.DesktopVirtualization/hostPools/" + quote(cfg["pool"], safe="") + "/sessionHosts")
-    version = "2024-04-03"
-    params, seen = {"api-version": version}, set()
-    for _ in range(32):
-        page = get(path, params)
-        for item in page["value"]:
-            pool, host = item["name"].split("/")
-            require(pool.lower() == cfg["pool"].lower())
-            parts = [pool.lower(), host.lower()]
-            key = identifier(batch.tenant, batch.group, parts)
-            require(key not in batch.members)
-            properties = item["properties"]
-            state = properties["status"]
-            require(isinstance(state, str) and 0 < len(state) <= 64)
-            if not properties.get("lastHeartBeat"):
-                batch.put(parts, level="metadata", stage="listed")
+    path = session_products.arm_path(cfg) + "/sessionHosts"
+    for item in session_products.arm_pages(get, path):
+        pool, host = item["name"].split("/")
+        require(pool.lower() == cfg["pool"].lower())
+        parts = [pool.lower(), host.lower()]
+        key = identifier(batch.tenant, batch.group, parts)
+        require(key not in batch.members)
+        properties = item["properties"]
+        state = properties["status"]
+        require(isinstance(state, str) and 0 < len(state) <= 64)
+        if not properties.get("lastHeartBeat"):
+            batch.put(parts, level="metadata", stage="listed")
+            continue
+        row = {"event": state, "asset": key, "time": properties["lastHeartBeat"]}
+        batch.put(parts, row, level="metric", stage="" if state == "Available" else "target_unavailable")
+
+
+def _sessions(batch, root, now):
+    cfg = batch.cfg
+    directory = session_products.Directory(root, cfg)
+    apps, entries = directory.list()
+    batch.sessions = len(entries)
+    if directory.kind == "keycloak" or directory.kind in session_products.APPLICATIONS:
+        counts = dict.fromkeys(apps, 0)
+        for session in entries:
+            if session.state != "active":
                 continue
-            row = {"event": state, "asset": key, "time": properties["lastHeartBeat"]}
-            batch.put(parts, row, level="metric", stage="" if state == "Available" else "target_unavailable")
-        link = page.get("nextLink")
-        if not link:
-            return
-        require(isinstance(link, str) and link not in seen and len(link) <= 4096)
-        seen.add(link)
-        target = urlsplit(link)
-        require(target.scheme == "https" and target.netloc == "management.azure.com" and
-                target.path == path and not target.fragment)
-        parts = parse_qsl(target.query, keep_blank_values=True, strict_parsing=True, max_num_fields=8)
-        params = dict(parts)
-        require(len(params) == len(parts) and params.get("api-version") == version and
-                set(params) <= {"api-version", "pageSize", "initialSkip", "isDescending", "$skiptoken"})
-    raise ValueError("too many session host pages")
+            for uid, _ in session.applications:
+                if uid in counts:
+                    counts[uid] += 1
+        for uid, client in apps.items():
+            parts = [cfg.get("realm", directory.kind), client]
+            key = identifier(batch.tenant, batch.group, parts)
+            row = {"asset": key, "time": now, "event": "online" if counts[uid] else "idle", "count": counts[uid]}
+            batch.put(parts, row, level="metric", scope=digest(uid))
+    else:
+        for session in entries:
+            parts = [cfg["pool"].lower(), session.host.lower(), session.sid, session.started]
+            key = identifier(batch.tenant, batch.group, parts)
+            row = {"asset": key, "time": now, "event": session.state}
+            batch.put(parts, row, level="metric", scope=session.handle(directory))
 
 
 def _jenkins(batch, get):
@@ -480,6 +484,8 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     require(isinstance(cfg.get("bindings", {}), dict))
     if listener is not None:
         listener.fetch(batch)
+    elif cfg["kind"] in session_products.KINDS:
+        _sessions(batch, root, now)
     elif cfg["kind"] == "haproxy":
         require(set(cfg) <= COMMON)
         _haproxy(batch, root, now, monitor)
@@ -523,6 +529,8 @@ def load(root, cfg, store, now, failures, listeners=None, monitor=None):
         require(len(assets) + len(entries) <= MAX_MEMBERS, "catalog inventory too large")
         reports.append({"id": group, "stage": stage, "members": len(entries), "rejected": batch.rejected,
                         "admission_refusals": batch.refusals})
+        if hasattr(batch, "sessions"):
+            reports[-1]["session_count"] = batch.sessions
         if hasattr(batch, "stats"):
             reports[-1]["receiver"] = batch.stats
         batches.append((slot, batch))

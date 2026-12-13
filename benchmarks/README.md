@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [Session lab](../scripts/session_lab.py) | [One permitted sign-out, unaffected parallel logins, app access before and after](results/session-lab.json) | OpenSSH, plus Java 21 and a verified Keycloak 26.8.2 distribution for the second product |
 | [Push and connection labs](../docs/inventory-labs.md) | [Authenticated Syslog and OTLP](results/receiver-lab.json), [HAProxy with Redis](results/haproxy-lab.json), [model-authored field selection](results/haproxy-model.json) | See the lab guide for local dependencies and optional model calls |
 | [Management integrations](../docs/inventory-labs.md) | [Shared feeds, new services, metric outages and simulated VM state](results/catalog-lab.json) and [real Kubernetes admission and object receipts](results/kubernetes-lab.json) | Pinned local tools, OpenSSL, OpenSSH |
 | [Inventory](inventory.py) | [1,024 synthetic assets, isolated faults, 16-domain delivery and two shadow generations](results/inventory.json) | `PYTHONPATH=src python benchmarks/inventory.py`, local by default |

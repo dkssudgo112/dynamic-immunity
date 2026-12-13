@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
-from .adapters import verify, validate_ingress
-from .model import SUBJECTS, WINDOW, canonical, digest, name, require
+from .adapters import validate_ingress, verify
+from .model import PRESENCE, SUBJECTS, WINDOW, canonical, digest, name, require
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS control_events(
@@ -141,7 +141,7 @@ def process(store, tenant, now, consume=None, limit=256):
                 consume(pivot, linked)
                 continue
             facts = sorted({v["fact"] for v in linked})
-            if not evidence(linked, facts):
+            if not set(facts) - set(PRESENCE) or not evidence(linked, facts):
                 continue
             first = min(v["time"] for v in linked)
             last = max(v["time"] for v in linked)

@@ -37,6 +37,9 @@ def register(parser):
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
+    plan = add("session-config", "prepare an observation-only site copy from session catalogs",
+               "inventory", "site", "output")
+    plan.add_argument("--zone", help="also prepare inactive presence sources in this real trust zone")
     ship = add("ship", "deliver projected local records to a private mTLS receiver", "config")
     ship.add_argument("--interval", type=int, help="read and retry every N seconds (10 or more)")
     add("haproxy-spec", "emit a contract for a reviewed set of TCP services", "routes").add_argument(
@@ -165,6 +168,9 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "session-config":
+            emit(setup.session_config(args.inventory, args.site, args.output, args.zone))
+            return 0
         if args.task in ("haproxy-spec", "haproxy-config", "haproxy-agent"):
             routes = haproxy.Routes(args.routes)
             if args.task == "haproxy-spec":

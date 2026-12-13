@@ -6,12 +6,15 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 
 | Evidence | Exercised | Boundary |
 |---|---|---|
+| [Live sessions](../benchmarks/results/session-lab.json) | Keycloak 26.8.2 introspection and a SQLite-backed app's HTTP checks. Both preserved a parallel login by the same person and a second user | Disposable local services with synthetic risk signals, approvals and soak periods. Azure and commercial PAM products were not used |
 | [Product results](../benchmarks/results/vendor-lab.json) | Jenkins 2.580.3 and Gerrit 3.14.6. Two checks per product. One accepted, one refused. Server API readback and a distinct authenticated gate monitor | Actual local servers. Synthetic training, role approvals and accelerated soak. Trusted freestyle jobs and Gerrit SSH pushes only |
 | [Infrastructure results](../benchmarks/results/infrastructure-lab.json) | Two reconciliation passes over ten local sources, with a byte comparison after a real backup and restore | Read-only observation. Linux, SQLite and restore use lab-produced JSON records. The QEMU VNC socket accepts a connection without requesting a screen. No commercial VDI broker or enterprise failover was tested |
 | [Generated callbacks](../benchmarks/results/operation-coverage.json) | 46 eligible targets across 15 domains. 138 allowed, 46 vetoed, 184 native denials preserved. Seven reserved targets refused by the ordinary adapter contract | Synthetic applications, real generated SDKs, local signed decisions, simulated approvals. Independent recovery is tested in [control tests](../tests/test_control.py) |
 | [Inventory benchmark](../benchmarks/results/inventory.json) | 1,024 synthetic exports. Three broken or stale assets left 1,021 observing, then 1,024 after repair. All 16 mapped domains signed and linked, zero frames replayed. Two author calls for two designs | Local files and SQLite on one host. Five repeat timings exclude network and training. Source IDs differ between training and replay, but the scenarios come from the same generator. No production accuracy estimate |
 
 ## Reproduce without external inference
+
+Run `python scripts/session_lab.py` for the HTTP application and add the path to an unpacked Keycloak 26.8.2 release for both tests. Use OpenSSH and Java 21. The [integration job](../.github/workflows/ci.yml) checks the release digest before starting an isolated realm. [Configuration and trust boundaries](sessions.md).
 
 The [inbound lab](../scripts/receiver_lab.py) runs an isolated sender and receiver, restarts the receiver after an acknowledgement, resends the record and verifies the resulting inventory. The [recorded run](../benchmarks/results/receiver-lab.json) used OpenTelemetry Collector 0.167.0 and rsyslog 8.2610.0 over mutual TLS. It observed four sources, retained no raw log bodies and refused a CA-signed client without an authorized DNS identity. The sender counters in the report start after the receiver restart.
 

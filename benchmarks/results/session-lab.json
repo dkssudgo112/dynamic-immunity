@@ -1,0 +1,28 @@
+{
+  "application": {
+    "after_http": [
+      403,
+      200,
+      200
+    ],
+    "before_http": [
+      200,
+      200,
+      200
+    ],
+    "reference_grants_access": false,
+    "scope": "owner-installed local SQLite application and real HTTP, synthetic users and approvals"
+  },
+  "keycloak": {
+    "account_wide_logout": false,
+    "discovered_apps": 2,
+    "parallel_session_same_user_active": true,
+    "pending_before_approval": true,
+    "repeated_actions": 0,
+    "scope": "loopback Keycloak, synthetic users, risk, approvals and soak, real signed policy",
+    "sessions_after": 2,
+    "sessions_before": 3,
+    "target_token_active": false,
+    "unrelated_token_active": true
+  }
+}
