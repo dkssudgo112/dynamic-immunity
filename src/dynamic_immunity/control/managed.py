@@ -8,12 +8,13 @@ import sqlite3
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from ..onboarding import catalogs, guacamole, membership, mesh, receiver, virtualization
-from . import adapters, desktops, envoy, guest_feedback, service, stream
+from ..onboarding import catalogs, guacamole, membership, mesh, receiver, stream_access, virtualization
+from . import adapters, desktops, envoy, guest_feedback, service, stream, stream_transport
 from .model import (
     FUTURE,
     HEX,
@@ -32,6 +33,7 @@ from .model import (
     require,
     secret,
 )
+from .stream_access import Sessions
 
 FAILURES = (ValueError, TypeError, KeyError, IndexError, OverflowError, AttributeError, RecursionError,
             OSError, sqlite3.Error, subprocess.SubprocessError, HTTPException)
@@ -85,7 +87,9 @@ def _consume(site, path, expected, previous):
 def _settings(cfg):
     require(cfg["node"] == cfg["audience"] != cfg["canary"] and not cfg.get("spool"))
     options = cfg["fleet_gate"]
-    require(set(options) <= {"exchange", "credentials", "routes", "source", "sensors"})
+    require(set(options) <= {"exchange", "credentials", "routes", "source", "sensors", "streams"})
+    if "streams" in options:
+        stream_access.validate_groups(options["streams"], options)
     require(isinstance(options["routes"], dict) and options["routes"])
     require(1 <= len(options["routes"]) <= 128)
     channels, hosts, gateways = {}, set(), {}
@@ -112,6 +116,13 @@ def _settings(cfg):
                     and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
             require(broker["cert_sha256"] not in hosts)
             hosts.add(broker["cert_sha256"])
+        elif "stream" in route:
+            exact(route, ("catalog", "targets", "stream"))
+            access = options["streams"][route["catalog"]]
+            require(access["node"] == cfg["node"] and key in access["plan"]["channels"])
+            require(src["domain"] == "service" and route["targets"] == [envoy.TARGET])
+            require(src["format"] == "json" and src["map"] == mesh.FACTS
+                    and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
         elif "gateway" in route:
             exact(route, ("catalog", "targets", "gateway"))
             gateway = route["gateway"]
@@ -175,7 +186,9 @@ class Managed:
                       if any(r.get(role, {}).get(flag) for r in self.opts["routes"].values())]
         if self.brokers:
             desktops.setup(site.store)
-        if self.gateways:
+        self.streams = self.opts.get("streams", {})
+        self.stream_stats = Sessions()
+        if self.gateways or self.streams:
             envoy.setup(site.store)
         for product in self.feeds:
             guest_feedback.setup(site.store, product=product)
@@ -284,6 +297,9 @@ class Managed:
             value["sql_windows"] = {assigned[ref][0]: info for ref, info in self._sql_last.items()}
         if self.brokers:
             value["desktop_openings"] = desktops.report(site, assigned, revision, now)
+        if self.streams:
+            value["streams"] = self.stream_stats.snapshot()
+            value["stream_backends"] = self.stream_stats.report(assigned, revision, now)
         for product in self.feeds:
             value[product+"_feedback"] = guest_feedback.receipt(
                 site.store, assigned, self.opts["routes"], now, product=product)
@@ -331,7 +347,7 @@ class Managed:
 
     def _product(self, request, peer, issued):
         route = self.opts["routes"][request["channel"]]
-        require(not {"hypervisor", "broker", "gateway"}.intersection(route), "use the pinned product endpoint")
+        require(not {"hypervisor", "broker", "gateway", "stream"}.intersection(route), "use the pinned product endpoint")
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
         member = peer.removesuffix(suffix)
@@ -453,32 +469,41 @@ class Managed:
         frame = adapters.seal(self.site.cfg, event)
         result = stream.accept(self.site.store, self.site.cfg, [frame], self.site.clock())
         self._drain()
+        # Reconcile the authenticated, member-scoped subject before acknowledging the sensor.
+        if ("stream" in self.opts["routes"][channel] and event["actor"]
+                and self.site._decide(envoy.TARGET, event, None)["decision"] == "deny"):
+            self.stream_stats.revoke(event["actor"])
         return {"decision": "recorded", "accepted": result["accepted"]}
 
-    def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0,
-               hypervisor=False, desktop=False, gateway=False):
+    @contextmanager
+    def transaction(self):
         with self.lock:
             if not self.current or self._version() != self.version:
                 require(self.refresh()["stage"] == "ready")
             site = self.site
             with site.store.atomic():
-                self._health()
+                slot = self._health()
                 self._drain()
-                if gateway:
-                    response = envoy.authorize(self, request, fingerprint)
-                elif desktop:
-                    response = desktops.handle(self, request, fingerprint)
-                elif hypervisor:
-                    response = self._hypervisor(request, fingerprint)
-                elif signal:
-                    response = self._signal(request, fingerprint)
-                else:
-                    require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts
-                            and fingerprint not in self.brokers and fingerprint not in self.gateways)
-                    response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
-                                else self._operate(request, peer, issued))
+                yield slot
                 self._health()
-                return dict(response, request=digest(request))
+
+    def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0,
+               hypervisor=False, desktop=False, gateway=False):
+        with self.transaction():
+            if gateway:
+                response = envoy.authorize(self, request, fingerprint)
+            elif desktop:
+                response = desktops.handle(self, request, fingerprint)
+            elif hypervisor:
+                response = self._hypervisor(request, fingerprint)
+            elif signal:
+                response = self._signal(request, fingerprint)
+            else:
+                require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts
+                        and fingerprint not in self.brokers and fingerprint not in self.gateways)
+                response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
+                            else self._operate(request, peer, issued))
+            return dict(response, request=digest(request))
 
     def server(self, root):
         return receiver.Listener(self, root, handler=Handler)
@@ -521,14 +546,20 @@ def serve(site, root, interval, emit, pinned):
     require(.1 <= interval <= 5)
     gate = Managed(site, pinned=pinned)
     previous = None
-    with gate.server(root) as server, envoy.serving(gate, root):
+    with gate.server(root) as server, envoy.serving(gate, root), stream_transport.serving(gate, root) as sessions:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             while True:
                 require(pinned(), "restart after config change")
+                if sessions:
+                    sessions.check()
                 result = gate.refresh()
-                summary = {k: v for k, v in result.items() if k != "until"}
+                if sessions:
+                    result["streams"] = gate.stream_stats.snapshot()
+                summary = {k: v for k, v in result.items() if k not in ("until", "streams")}
+                if sessions:
+                    summary["streams"] = {k: v for k, v in result["streams"].items() if k != "rechecks"}
                 if summary != previous:
                     emit(result)
                     previous = summary

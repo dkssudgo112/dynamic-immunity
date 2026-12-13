@@ -52,12 +52,7 @@ def project(attributes, policy):
     require(0 < len(peer.certificate) <= 24576)
     actor, _ = certificate(unquote_to_bytes(peer.certificate))
     require(actor == peer.principal and len(actor) <= 256)
-    clients = policy["clients"]
-    if clients.startswith("spiffe://"):
-        require(actor.startswith(clients) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,62}", actor[len(clients):]))
-    else:
-        require(receiver.DNS.fullmatch(actor) and actor.endswith("."+clients)
-                and catalogs.NAMESPACE.fullmatch(actor.removesuffix("."+clients)))
+    verify_actor(actor, policy["clients"])
     service = attributes.tls_session.sni
     suffix = "." + policy["service_suffix"]
     require(receiver.DNS.fullmatch(service) and service.endswith(suffix))
@@ -75,6 +70,15 @@ def project(attributes, policy):
     return {"member": member, "actor": actor, "mode": mode}
 
 
+def verify_actor(actor, clients):
+    require(len(actor) <= 256)
+    if clients.startswith("spiffe://"):
+        require(actor.startswith(clients) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,62}", actor[len(clients):]))
+    else:
+        require(receiver.DNS.fullmatch(actor) and actor.endswith("."+clients)
+                and catalogs.NAMESPACE.fullmatch(actor.removesuffix("."+clients)))
+
+
 def authorize(gate, request, fingerprint):
     """Caller holds the health-checked transaction. The directory selects the channel, never the peer."""
     exact(request, ("member", "actor", "mode", "ref"))
@@ -87,8 +91,16 @@ def authorize(gate, request, fingerprint):
     require(since <= now < until and TARGET in site.active["targets"])
     require(request["ref"] == (ref if policy["dynamic"] else None), "stale or unbound Envoy route")
     require(policy["modes"][channel] == request["mode"] and gate.opts["routes"][channel]["gateway"] == policy)
-    actor = request["actor"]
-    identity = {"actor": actor, "session": None}
+    return record_attempt(gate, policy, channel, ref, request["actor"], product="mesh")
+
+
+def record_attempt(gate, policy, channel, ref, actor, *, product):
+    sample(gate, channel, ref, actor, share=policy["share_attempts"], product=product)
+    return gate._record(channel, ref, TARGET, {"actor": actor, "session": None})
+
+
+def sample(gate, channel, ref, actor, *, share, product):
+    site, now = gate.site, gate.site.clock()
     # One access fact per actor, service generation and time window. Check every request independently.
     bucket = int(now) // SAMPLE_SECONDS
     mark = mac(secret(site.cfg["identity_env"]), ["mesh-sample-v1", ref, actor, bucket])
@@ -99,10 +111,9 @@ def authorize(gate, request, fingerprint):
                                    "time": int(now)}, member=ref)
         frame = adapters.seal(site.cfg, event)
         result = stream.accept(site.store, site.cfg, [frame], now)
-        if result["accepted"] and policy["share_attempts"]:
-            guest_feedback.queue(site.store, ref, frame, product="mesh")
+        if result["accepted"] and share:
+            guest_feedback.queue(site.store, ref, frame, product=product)
         gate._drain()
-    return gate._record(channel, ref, TARGET, identity)
 
 
 def _check(gate, req, context):

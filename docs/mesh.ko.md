@@ -109,7 +109,7 @@ immunity --home OBSERVER onboard connections --history
 
 서명 명부는 최대 30초 동안 유효하다. 등록 정보가 바뀌면 이전 동적 경로를 거부한다. 경로 발행에 실패하면 해당 그룹의 작업 허용을 철회한다. 동적 그룹은 최대 1,024개 경로, 고정 설정은 최대 512개 로컬 서비스, 생성한 프록시는 동시 접속 1,024개를 기준으로 한다. 용량을 넘기기 전에 그룹과 프록시를 분리한다.
 
-[HTTP 요청](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter)과 [클라이언트가 먼저 데이터를 보내는 TCP 접속](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/network_filters/ext_authz_filter)을 검사한다. 기존 TCP 연결의 이후 명령이나 DB 내부 권한을 검사하지 않는다. 서버가 먼저 인사를 보내는 프로토콜은 별도 연동이 필요하다. 시범 적용 전에 기존 경로를 보관한다. 되돌릴 때는 신규 접속을 중지하고 검토한 이전 구성으로 복구한 뒤 정상 업무와 거부 동작을 재확인한다.
+[HTTP 요청](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter)과 [클라이언트가 먼저 데이터를 보내는 TCP 접속](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/network_filters/ext_authz_filter)을 검사한다. 기존 TCP 연결의 이후 명령이나 DB 내부 권한을 검사하지 않는다. 서버가 먼저 응답하거나 이미 열린 연결을 철회해야 하는 경우 [13번 세션 검사](stream-access.ko.md)를 별도 경로로 준비한다. 시범 적용 전에 기존 경로를 보관한다. 되돌릴 때는 신규 접속을 중지하고 검토한 이전 구성으로 복구한 뒤 정상 업무와 거부 동작을 재확인한다.
 
 ## 5. 검증 범위
 

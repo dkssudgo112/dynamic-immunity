@@ -31,6 +31,7 @@ from . import (
     receiver,
     setup,
     sql_views,
+    stream_access,
     virtualization,
     wizard,
     workflow,
@@ -51,6 +52,7 @@ def register(parser):
     virtualization.register(add)
     guacamole.register(add)
     mesh.register(add)
+    stream_access.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -206,14 +208,34 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "stream-config":
+            emit(stream_access.prepare(args))
+            if sys.stdin.isatty():
+                print("Verify the directory with onboard stream-check, then review TLS and the site policy. "
+                      "No listener has started. See docs/stream-access.md.", file=sys.stderr)
+            return 0
+        if args.task == "stream-profile":
+            emit(stream_access.profile(args))
+            return 0
+        if args.task == "stream-agent-profile":
+            emit(stream_access.agent_profile(args))
+            return 0
+        if args.task == "stream-agent":
+            from . import stream_agent
+            stream_agent.run(args, emit)
+            return 0
+        if args.task == "stream-socket":
+            stream_access.run_socket(args, emit)
+            return 0
         if args.task == "mesh-config":
             emit(mesh.prepare(args))
             if sys.stdin.isatty():
                 print("Verify the scope with onboard mesh-check, then review the TLS, site policy and "
                       "Envoy filters. No listener has started. See docs/mesh.md.", file=sys.stderr)
             return 0
-        if args.task == "mesh-check":
-            report = mesh.inspect(args.inventory, int(time.time()))
+        if args.task in ("mesh-check", "stream-check"):
+            kind = "stream" if args.task == "stream-check" else "envoy"
+            report = mesh.inspect(args.inventory, int(time.time()), kind=kind)
             emit(report)
             return 0 if report["stage"] == "ready" else 2
         if args.task == "mesh-proxy":

@@ -22,6 +22,8 @@ For local QEMU hosts, [enroll guests and veto selected libvirt permissions](virt
 
 For applications behind a common ingress, [publish routes and check HTTP and TCP admission through Envoy](mesh.md).
 
+For services requiring authorization throughout a connection, [use the dedicated session listener and per-account agents](stream-access.md).
+
 For a dedicated remote desktop broker, [enroll Guacamole JDBC connections and verify tunnel handoff](guacamole.md).
 
 ```bash

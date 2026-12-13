@@ -22,7 +22,7 @@ NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
            "velero": "backup", "velero-restores": "recovery", "host-audit": "host", "sql": "database",
-           "libvirt": "virtualization", "guacamole": "vdi", "envoy": "service",
+           "libvirt": "virtualization", "guacamole": "vdi", "envoy": "service", "stream": "service",
            "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network", "restic": "backup"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
@@ -529,7 +529,7 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     elif cfg["kind"] == "guacamole":
         from . import guacamole
         guacamole.load(batch, root, now)
-    elif cfg["kind"] == "envoy":
+    elif cfg["kind"] in ("envoy", "stream"):
         from . import mesh
         mesh.load(batch, root, now)
     elif cfg["kind"] == "restic":

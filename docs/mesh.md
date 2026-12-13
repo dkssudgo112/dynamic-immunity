@@ -96,7 +96,7 @@ Every operation is checked. The site records at most one `service.access` signal
 
 Signed membership lasts at most 30 seconds. Dynamic checks reject previous generations and a publication failure withdraws the affected directory. Each dynamic group supports up to 1,024 routes. Fixed configurations allow 512 local services. The generated proxy sets a 1,024 active downstream connection limit. Partition larger deployments.
 
-The checks cover [HTTP requests](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter) and [client-first TCP connections](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/network_filters/ext_authz_filter). Commands on established TCP sessions, database permissions and server-first protocols need separate integration. Retain the previous configuration for recovery. To roll back, drain new traffic, restore that configuration and check allowed and rejected work.
+The checks cover [HTTP requests](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter) and [client-first TCP connections](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/network_filters/ext_authz_filter). For server greetings and withdrawal of established connections, use [option 13](stream-access.md) on a dedicated endpoint. Keep product permissions in place. Retain the previous configuration for recovery. To roll back, drain new traffic, restore that configuration and check allowed and rejected work.
 
 ## 5. Repeat the trial
 

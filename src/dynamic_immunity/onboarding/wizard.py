@@ -71,14 +71,20 @@ def start(args):
           "  9  Prepare protected views for direct database clients\n"
           " 10  Enroll local QEMU virtual machines through libvirt\n"
           " 11  Enroll Apache Guacamole desktops from a JDBC directory\n"
-          " 12  Protect HTTP and TCP services behind an Envoy gateway", file=sys.stderr)
+          " 12  Protect HTTP and TCP services behind an Envoy gateway\n"
+          " 13  Protect long-lived or server-first TCP sessions with continuous access checks", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"), "unknown connection type")
+    require(kind in {str(n) for n in range(1, 14)}, "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind not in ("4", "9"):
         args.tenant = _ask("Organization ID")
-    if kind == "12":
+    if kind == "13":
+        from .stream_access import prompt
+        prompt(args, _ask)
+        warning = "Prepare an inactive directory and session policy without starting any listener?"
+        task = "stream-config"
+    elif kind == "12":
         from .mesh import prompt
         prompt(args, _ask)
         warning = "Write an inactive inventory, signing template and filters without connecting to the services?"

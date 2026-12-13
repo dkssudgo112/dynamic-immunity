@@ -269,7 +269,7 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.desktop:
                 report.update(desktop=dict(member.desktop), domain="vdi", format="guacamole")
             if member.mesh:
-                report.update(mesh=member.mesh, domain="service", format="envoy")
+                report.update(mesh=member.mesh, domain="service", format=batch.cfg["kind"])
             if batch.cfg["kind"] == "host-audit":
                 report.update(host=member.host, domain="host", format="native", records=len(member.rows),
                               reachable=bool(member.host) and member.stage != "agent_stale")
@@ -505,9 +505,16 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
             item["stage"] = "gate_unverified"
         elif require_gates and item["stage"] in GOOD and not item.get("gate"):
             item["stage"] = "gate_unverified"
+        if item.get("format") == "stream":
+            if not item.get("gate") or item.get("stream_backend", {}).get("expires", 0) <= now:
+                item.pop("stream_backend", None)
+            if item["stage"] in GOOD and "stream_backend" in item and not item["stream_backend"]["opened"]:
+                item["stage"] = "stream_backend_error"
+            elif require_gates and item["stage"] in GOOD and "stream_backend" not in item:
+                item["stage"] = "awaiting_backend"
     stages = Counter(r["stage"] for r in systems)
     healthy = sum(stages[k] for k in GOOD)
-    observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"]
+    observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"] + stages["awaiting_backend"]
     expires = min([now + max(60, 2 * (interval or 30))] +
                   [r["telemetry"]["expires"] for r in systems if "telemetry" in r] +
                   [r["backup"]["valid_until"] for r in systems if r["stage"] in GOOD and
@@ -515,12 +522,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                   [r["backup"]["expires"] for r in systems if r.get("backup", {}).get("check") == "verified"] +
                   [min(s["gate"]["health_at"] + 31, s["gate"].get("expires", now + 31))
                    for s in systems if "gate" in s] +
+                  [s["stream_backend"]["expires"] for s in systems if "stream_backend" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
     problems = sum(g["stage"] != "ready" for g in groups)
     guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
     delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
     desktop_reports = [g["desktop_feedback"] for g in guards if "desktop_feedback" in g]
     mesh_reports = [g["mesh_feedback"] for g in guards if "mesh_feedback" in g]
+    stream_reports = [g["stream_feedback"] for g in guards if "stream_feedback" in g]
     routes = [entry for g in guards for entry in g.get("mesh_routes", [])]
     signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
@@ -559,6 +568,13 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "desktop_pending": sum(g.get("pending", 0) for g in desktop_reports),
               "desktop_delivery_errors": sum(bool(g.get("error")) for g in desktop_reports),
               "mesh_listed": sum(s.get("format") == "envoy" for s in systems),
+              "stream_listed": sum(s.get("format") == "stream" for s in systems),
+              "stream_checked": sum(s.get("format") == "stream" and "gate" in s for s in systems),
+              "stream_opened": sum(s.get("stream_backend", {}).get("opened", False) for s in systems),
+              "stream_backend_errors": stages["stream_backend_error"],
+              "stream_emitted": sum(g.get("emitted", 0) for g in stream_reports),
+              "stream_pending": sum(g.get("pending", 0) for g in stream_reports),
+              "stream_delivery_errors": sum(bool(g.get("error")) for g in stream_reports),
               "mesh_published": sum(r.get("published", 0) for r in routes),
               "mesh_publication_errors": sum(bool(r.get("error")) for r in routes),
               "mesh_http_checked": sum(s.get("mesh", {}).get("mode") == "http" and "gate" in s for s in systems),
@@ -583,9 +599,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         report["guards"] = guards
         report["monitored"] += sum("guard_site" in item for item in systems)
         if (delivery_errors or report["desktop_delivery_errors"] or report["mesh_delivery_errors"]
-                or report["mesh_publication_errors"]):
+                or report["mesh_publication_errors"] or report["stream_delivery_errors"]):
             report["stage"] = "attention"
-        elif any(report[k+"_pending"] for k in ("guest", "desktop", "mesh")) and report["stage"] == "connected":
+        elif any(report[k+"_pending"] for k in ("guest", "desktop", "mesh", "stream")) and report["stage"] == "connected":
             report["stage"] = "draining"
     with engine.store.atomic():
         if outbox:
@@ -595,7 +611,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                               "Check the private Envoy discovery directory and approved route limits. "
                               "The affected directory has been withdrawn from admission.",
                               severity="warning", dedupe="mesh-publication-" + tenant)
-            for product, title in (("guest", "Virtual machine"), ("desktop", "Desktop"), ("mesh", "Gateway")):
+            for product, title in (("guest", "Virtual machine"), ("desktop", "Desktop"), ("mesh", "Gateway"),
+                                   ("stream", "TCP session")):
                 field = product + "_feedback"
                 old_losses = {g["node"]: g.get(field, {}).get("lost", 0) for g in previous.get("guards", [])}
                 for guard in guards:
@@ -667,6 +684,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                     "mesh_listed", "mesh_http_checked", "mesh_tcp_checked", "mesh_emitted",
                     "mesh_published", "mesh_publication_errors",
                     "mesh_pending", "mesh_delivery_errors",
+                    "stream_listed", "stream_checked", "stream_opened", "stream_backend_errors",
+                    "stream_emitted", "stream_pending", "stream_delivery_errors",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -686,7 +705,12 @@ def status(engine, history=False):
     for item in report["systems"]:
         if invalid or stopped or item.get("sql_window", {}).get("until_ms", 0) <= now_ms:
             item.pop("sql_window", None)
+        if invalid or stopped or item.get("stream_backend", {}).get("expires", 0)*1000 <= now_ms:
+            item.pop("stream_backend", None)
     report["database_window_reports"] = sum("sql_window" in item for item in report["systems"])
+    for guard in report.get("guards", []):
+        if invalid or stopped or guard.get("streams", {}).get("until", 0) <= engine.clock():
+            guard.pop("streams", None)
     if invalid or stopped or report["expires"] <= engine.clock():
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
@@ -695,6 +719,7 @@ def status(engine, history=False):
                       guests=0, guests_checked=0, guests_running=0, guests_paused=0, guests_crashed=0,
                       desktops=0, desktops_checked=0, desktops_opened=0,
                       mesh_listed=0, mesh_http_checked=0, mesh_tcp_checked=0, mesh_published=0,
+                      stream_listed=0, stream_checked=0, stream_opened=0, stream_backend_errors=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         for item in report["systems"]:
             if "telemetry" in item:

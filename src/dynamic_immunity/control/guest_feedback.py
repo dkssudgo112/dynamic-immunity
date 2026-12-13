@@ -12,6 +12,7 @@ FEEDS = {
     "guest": ("hypervisor", "share_attempts"),
     "desktop": ("broker", "share_sessions"),
     "mesh": ("gateway", "share_attempts"),
+    "stream": ("stream", "share_attempts"),
 }
 
 
@@ -79,7 +80,9 @@ def collect(engine, proof, eligible, owners, forward, grant, now, *, product="gu
             continue
         channel, _, since, _ = eligible[key]
         cfg = owners[key].cfg
-        if product == "mesh":
+        if product == "stream":
+            require(cfg["kind"] == "stream" and cfg["access"]["share_attempts"] is True)
+        elif product == "mesh":
             require(cfg["kind"] == "envoy" and cfg["mesh"]["share_attempts"] is True)
         elif product == "desktop":
             require(cfg["kind"] == "guacamole" and cfg["broker"]["share_sessions"] is True)

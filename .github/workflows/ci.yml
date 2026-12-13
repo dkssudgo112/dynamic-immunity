@@ -46,6 +46,7 @@ jobs:
           python scripts/mesh_lab.py "${args[@]}"
           python scripts/mesh_lab.py "${args[@]}" --dynamic
           python scripts/mesh_directory_lab.py --envoy "$tools/envoy" --ansible /usr/bin/ansible-inventory
+          python scripts/stream_tls_lab.py --redis /usr/bin/redis-server --sessions 32
           python benchmarks/mesh.py --size 256 --rounds 2
 
   remote-desktops:
@@ -107,6 +108,10 @@ jobs:
           test -x "$pg_bin/postgres"
           test -x /usr/sbin/mysqld
           python scripts/database_lab.py --postgres-bin "$pg_bin" --mysql-base /usr --rounds 24
+      - name: Check server greetings, native permissions and revocation at both database servers
+        run: python scripts/stream_lab.py --postgres-bin "$(pg_config --bindir)" --mysql-base /usr
+      - name: Exercise two native client agents, scoped socket updates and a live policy site restart
+        run: python scripts/stream_agent_lab.py --postgres-bin "$(pg_config --bindir)" --mysql-base /usr
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,0 +1,18 @@
+{
+  "after_join": 3,
+  "after_removal": 1,
+  "after_risk": 2,
+  "directory_induced_database_connections": 0,
+  "initial_sockets": 1,
+  "original_clients_survived_site_restart": true,
+  "outage_paths_removed_ms": 328.895,
+  "private_socket_cleanup": true,
+  "published_on_client_without_restart_ms": 986.339,
+  "readers_isolated": true,
+  "recovered_after_site_restart_ms": 1016.25,
+  "removed_path_ms": 995.427,
+  "risk_path_removed_ms": 1000.076,
+  "scope": "CLI fleet-serve and two independent stream-agent processes, real MySQL and PostgreSQL",
+  "simulated": "isolated CSV directory, sensor alert, approvals and initial pilot clock",
+  "stale_generation_rejected": true
+}

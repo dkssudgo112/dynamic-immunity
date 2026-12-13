@@ -2,6 +2,8 @@
 
 제품별 코드 변경 없이 프록시에서 접속을 제한하려면 [Envoy 자동 경로와 권한 검사](mesh.ko.md)를 사용한다. Kubernetes Service 명부에는 `kind: kubernetes-services`와 관리자가 지정한 역할 라벨을 쓴다.
 
+같은 관리 명부에서 개별 계정의 로컬 접속 경로를 자동으로 만들고 열린 TCP 세션을 철회하려면 [장기 연결 안내](stream-access.ko.md)를 참고한다.
+
 공유 로그를 별도로 변환하기 어려운 Windows·Linux·macOS 장비는 [운영체제 직접 수집](host-audit.ko.md)을 사용한다. `host-bind`로 명부의 자산 ID와 장비 인증서를 연결한다.
 
 실제 작업 검사와 장비별 확인서는 [현장 검사 설정](managed-gates.ko.md)을 따른다. `fleet-config`에 `--guard`를 추가하고 제품의 인증된 작업 경로를 연결해야 한다.

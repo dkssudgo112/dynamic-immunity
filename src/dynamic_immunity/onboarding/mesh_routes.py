@@ -26,6 +26,10 @@ def validate(settings, gate):
     require(type(port) is int and 1 <= port <= 65535 and port != oauth.origin(gate["origin"]).port)
     channels = plan["channels"]
     require(isinstance(channels, dict) and channels.keys() == gate["modes"].keys())
+    validate_destinations(channels, gate["service_suffix"], {port, oauth.origin(gate["origin"]).port})
+
+
+def validate_destinations(channels, suffix, reserved):
     for channel in channels.values():
         if "socket_dir" in channel:
             exact(channel, ("socket_dir",))
@@ -34,8 +38,8 @@ def validate(settings, gate):
             exact(channel, ("suffix", "port", "loopback"))
             require(type(channel["port"]) is int and 1 <= channel["port"] <= 65535)
             require(type(channel["loopback"]) is bool and receiver.DNS.fullmatch(channel["suffix"]))
-            require(channel["suffix"] != gate["service_suffix"] and len(channel["suffix"]) < 190)
-            require(not channel["loopback"] or channel["port"] not in (port, oauth.origin(gate["origin"]).port))
+            require(channel["suffix"] != suffix and len(channel["suffix"]) < 190)
+            require(not channel["loopback"] or channel["port"] not in reserved)
 
 
 def cluster(target, alias, upstream, tls):

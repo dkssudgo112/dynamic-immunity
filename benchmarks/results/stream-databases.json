@@ -1,0 +1,39 @@
+{
+  "closed_at_database_ms": {
+    "expired_directory": 1022.9,
+    "name_reused": 997.479,
+    "removed": 992.996,
+    "risk_two_sessions_after_ack": 0.237,
+    "stalled_site": 3005.155
+  },
+  "long_lived_queries": {
+    "mysql": {
+      "median_ms": 0.379,
+      "p95_ms": 0.42,
+      "queries": 60
+    },
+    "postgresql": {
+      "median_ms": 0.185,
+      "p95_ms": 0.214,
+      "queries": 60
+    }
+  },
+  "native_permissions_preserved": true,
+  "new_generation_admitted": true,
+  "other_user_same_service_preserved": true,
+  "same_user_other_service_preserved": true,
+  "scope": "Two local database servers, native clients via private Unix sockets and mutual TLS",
+  "shared_access_samples": 3,
+  "signal_ack_ms": 4.04,
+  "simulated": "directory changes, independent risk event, approvals and policy clock",
+  "site_counters": {
+    "active": 0,
+    "backend_errors": 0,
+    "expired": 1,
+    "opened": 6,
+    "rechecks": 9,
+    "refused": 4,
+    "revoked": 5
+  },
+  "unauthorized_backend_opens": 0
+}

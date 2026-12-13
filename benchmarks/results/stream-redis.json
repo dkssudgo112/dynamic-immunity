@@ -1,0 +1,27 @@
+{
+  "all_selected_closed_after_ack_ms": 5.825,
+  "denied_backend_connections": 0,
+  "invalid_signature_closed_ms": 267.151,
+  "median_ms": 0.113,
+  "mismatched_service_certificate_detected": true,
+  "p95_ms": 0.15,
+  "pings_before_withdrawal": 480,
+  "recovered_without_restart": true,
+  "scope": "Local Redis requiring mTLS and native authentication, gateway mTLS, two identities",
+  "selected_pings_accepted_after_ack": 0,
+  "sessions": 96,
+  "signal_ack_ms": 4.997,
+  "simulated": "directory, approvals, policy clock and independent risk signal",
+  "site_counters": {
+    "active": 0,
+    "backend_errors": 2,
+    "expired": 0,
+    "opened": 96,
+    "rechecks": 48,
+    "refused": 2,
+    "revoked": 96
+  },
+  "unavailable_backend_detected": true,
+  "unrelated_sessions_preserved": 48,
+  "withdrawn_under_load": 48
+}

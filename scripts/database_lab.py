@@ -56,7 +56,7 @@ def server(root, cmd, env, ready, *, postgres=False):
 
 
 @contextmanager
-def cluster(root, driver, args):
+def cluster(root, driver, args, *, session_gateway=False):
     root.mkdir(mode=0o700)
     certificates(root)
     (root / "server.key").chmod(0o600)
@@ -66,13 +66,26 @@ def cluster(root, driver, args):
                 "PGREQUIREPEER", "PGLOADBALANCEHOSTS"):
         require(key not in os.environ, "run the lab with a clean database client environment")
     data, sock = root / "data", root / "s"
+    if session_gateway:
+        sock = root / "billing.sock"
     require(len(os.fsencode(sock)) <= 84, "use a short private TMPDIR for Unix sockets")
     kwargs = {"cwd": root, "env": env, "timeout": 100, "capture_output": True}
     if driver == "postgresql":
         import psycopg
         tools = args.postgres_bin.resolve(strict=True)
-        subprocess.run([tools / "initdb", "-U", "postgres", "-A", "trust", "--auth-host=scram-sha-256",
-                        "--encoding=UTF8", "-D", data], check=True, **kwargs)
+        auth = ["-A", "trust", "--auth-host=scram-sha-256"]
+        credentials = {}
+        if session_gateway:
+            # Never expose a trust-authenticated Unix socket through a session gateway.
+            credentials["password"] = secrets.token_hex(32)
+            bootstrap = root/"bootstrap"
+            bootstrap.write_text(credentials["password"]+"\n")
+            bootstrap.chmod(0o600)
+            auth = ["-A", "scram-sha-256", "--pwfile", bootstrap]
+        subprocess.run([tools / "initdb", "-U", "postgres", *auth, "--encoding=UTF8", "-D", data],
+                       check=True, **kwargs)
+        if session_gateway:
+            bootstrap.unlink()
         cmd = [tools / "postgres", "-D", data, "-k", root, "-h", HOST, "-p", str(port),
                "-c", "ssl=on", "-c", "ssl_cert_file=" + str(root / "server.pem"),
                "-c", "ssl_key_file=" + str(root / "server.key"), "-c", "log_statement=none"]
@@ -82,7 +95,7 @@ def cluster(root, driver, args):
                                env=env, capture_output=True, timeout=5, check=False).returncode == 0
         def admin(database="postgres"):
             return psycopg.connect(host=str(root), port=port, user="postgres", dbname=database,
-                                   sslmode="disable", autocommit=True)
+                                   sslmode="disable", autocommit=True, **credentials)
         with server(root, cmd, env, ready, postgres=True):
             yield port, admin
     else:

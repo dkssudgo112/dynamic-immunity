@@ -11,7 +11,7 @@ from ..control.model import FACTS, OPERATIONS, WINDOW, canonical, digest, exact,
 from . import discovery, sources
 
 MAX_ASSETS = 4096
-MANAGED = ("fleet", "host-audit", "sql", "libvirt", "guacamole", "envoy")
+MANAGED = ("fleet", "host-audit", "sql", "libvirt", "guacamole", "envoy", "stream")
 PAGE = 128
 SYS_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -364,6 +364,9 @@ def channels(cfg, root=None):
         if catalog["kind"] == "envoy":
             from . import mesh
             mesh.validate(catalog)
+        if catalog["kind"] == "stream":
+            from . import stream_access
+            stream_access.validate(catalog)
         for role, options in catalog["profiles"].items():
             if "signal" not in options:
                 continue

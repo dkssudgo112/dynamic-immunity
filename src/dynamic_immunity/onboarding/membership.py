@@ -85,6 +85,7 @@ def _receipt(packet, expected, now):
     require(isinstance(packet["checks"], dict))
     require(isinstance(packet.get("sql_windows", {}), dict))
     require(isinstance(packet.get("desktop_openings", {}), dict))
+    require(isinstance(packet.get("stream_backends", {}), dict))
     return packet
 
 
@@ -149,6 +150,11 @@ def publish(engine, forwarding, systems, assets, owners, *, dynamic=()):
                 try:
                     _attach(proof, item, key, ref, now)
                     observed.add(key)
+                    if item.get("format") == "stream" and key in proof.get("stream_backends", {}):
+                        current, at, opened = proof["stream_backends"][key]
+                        require(current == ref and type(at) is int and now-WINDOW < at <= now and type(opened) is bool)
+                        item["stream_backend"] = {"at": at, "opened": opened,
+                                                  "expires": min(at + WINDOW, proof["until"])}
                     if member.desktop and key in proof.get("desktop_openings", {}):
                         current, at, total = proof["desktop_openings"][key]
                         require(current == ref and type(at) is int and now-WINDOW < at <= now)
@@ -161,8 +167,13 @@ def publish(engine, forwarding, systems, assets, owners, *, dynamic=()):
                  "channels": digest(grant["sources"]), "nonce": nonce, "members": eligible,
                  "identity": mac(secret(forwarding["identity_env"]), ["roster-identity-v1", tenant, node, nonce]),
                  "spool": watermark(folder / ("site-" + node + ".jsonl"))}
+        # Plain service aliases are opt-in, local to this site's signed file, and never returned in receipts.
+        names = {key: owners[key].mesh_names[key] for key in eligible
+                 if owners[key].cfg["kind"] == "stream" and "readers" in owners[key].cfg["access"]["plan"]}
+        if names:
+            value["stream_names"] = names
         feedback = {}
-        for product in ("guest", "desktop", "mesh"):
+        for product in ("guest", "desktop", "mesh", "stream"):
             field = product + "_feedback"
             if not proof or field not in proof:
                 continue
@@ -172,6 +183,11 @@ def publish(engine, forwarding, systems, assets, owners, *, dynamic=()):
                     engine, proof, eligible, owners, forwarding, grant, now, product=product)
             except (ValueError, KeyError, OSError, TypeError, IndexError, AttributeError):
                 feedback[field] = {"error": True}
+        if proof and isinstance(proof.get("streams"), dict):
+            from ..control.stream_access import METRICS
+            stats = proof["streams"]
+            if set(stats) == set(METRICS) and all(type(v) is int and v >= 0 for v in stats.values()):
+                feedback["streams"] = dict(stats, at=proof["at"], until=proof["until"])
         routes = []
         for cfg, batch in dynamic:
             if cfg["mesh"]["node"] != node:
@@ -220,7 +236,7 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
     pins = fleet.channels(manifest, root)
     grant = destinations[node]
     require(grant == fleet._destination(cfg["tenant"], node, list(grant["sources"]), pins))
-    routes = {}
+    routes, streams = {}, {}
     for catalog in manifest["catalogs"]:
         if catalog["kind"] not in fleet.MANAGED or "profiles" not in catalog:
             continue
@@ -253,12 +269,22 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
             if catalog["kind"] == "envoy":
                 require(node == catalog["mesh"]["node"] and "service.access" in targets)
                 routes[channel].update(targets=["service.access"], gateway=catalog["mesh"])
+            if catalog["kind"] == "stream":
+                from . import stream_access
+                access = catalog["access"]
+                stream_access.validate_access(access, {listener["port"]})
+                require(node == access["node"] and "service.access" in targets)
+                streams[catalog["id"]] = access
+                routes[channel].update(targets=["service.access"], stream=stream_access.binding(access))
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")
     receiver._trust(parent, listener)
     require(cfg.get("identity_env") and Path(exchange).resolve(strict=True).is_dir())
     options = {"exchange": str(Path(exchange).resolve()), "credentials": auth, "routes": routes, "source": listener}
+    if streams:
+        stream_access.validate_groups(streams, options)
+        options["streams"] = streams
     if sensors:
         rules = service.read(sources.local(parent, sensors))
         require(isinstance(rules, list) and 1 <= len(rules) <= 128)

@@ -4,6 +4,8 @@
 
 [운영체제 감사 기록](host-audit.ko.md)은 7번, [PostgreSQL·MySQL 자동 등록](databases.ko.md)은 8번, [직접 접속용 DB 뷰](database-views.ko.md)는 9번, [Linux QEMU 가상 머신](virtualization.ko.md)은 10번, [Apache Guacamole 원격 데스크톱](guacamole.ko.md)은 11번, [Envoy를 통한 여러 서비스 연결](mesh.ko.md)은 12번을 선택한다.
 
+서버가 먼저 응답하거나 접속 중에도 권한을 확인해야 하는 업무는 13번 [장기 TCP 연결과 자동 등록](stream-access.ko.md)을 선택한다.
+
 여러 자산이나 감사 로그 폴더를 연결하려면 [자산 목록 자동 연결](inventory.ko.md)부터 시작한다.
 
 업무 시스템이 기록하는 사건 형식과 실행 전 권한 검사 지점이 서로 다를 수 있다. `immunity onboard`는 등록된 자료를 읽어 기존 어댑터를 확인하고, 맞지 않으면 새 변환 함수를 만든다. 이 함수는 제품이 보낸 작업을 내부 작업 번호로 바꾼다. 계정과 시각은 별도의 코드가 검증하고, 차단 여부는 검증을 통과한 정책이 결정한다.

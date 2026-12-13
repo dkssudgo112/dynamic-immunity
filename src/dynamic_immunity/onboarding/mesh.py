@@ -30,18 +30,21 @@ def validate_gate(gate):
     require(type(gate["share_attempts"]) is bool)
     suffix = gate["service_suffix"]
     require(receiver.DNS.fullmatch(suffix) and len(suffix) < 190)
-    clients = gate["clients"]
+    validate_clients(gate["clients"], suffix)
+    origin = oauth.origin(gate["origin"])
+    require(origin.scheme == "https" and origin.port and receiver.DNS.fullmatch(origin.hostname))
+    modes = gate["modes"]
+    require(isinstance(modes, dict) and 1 <= len(modes) <= 128)
+    require(all(CHANNEL.fullmatch(k) and v in ("http", "tcp") for k, v in modes.items()))
+
+
+def validate_clients(clients, suffix):
     if clients.startswith("spiffe://"):
         domain, _, path = clients[9:].partition("/")
         require(receiver.DNS.fullmatch(domain) and re.fullmatch(r"(?:[a-z0-9][a-z0-9._-]*/)+", path))
         require(len(clients) <= 190)
     else:
         require(receiver.DNS.fullmatch(clients) and clients != suffix and len(clients) < 190)
-    origin = oauth.origin(gate["origin"])
-    require(origin.scheme == "https" and origin.port and receiver.DNS.fullmatch(origin.hostname))
-    modes = gate["modes"]
-    require(isinstance(modes, dict) and 1 <= len(modes) <= 128)
-    require(all(CHANNEL.fullmatch(k) and v in ("http", "tcp") for k, v in modes.items()))
 
 
 def validate(cfg):
@@ -56,6 +59,10 @@ def validate(cfg):
         mesh_routes.validate(cfg["discovery"], gate)
     require(cfg["group_by"] == "destination.principal" and
             cfg["source"] == {"envoy": digest([gate, cfg.get("discovery")])})
+    validate_directory(cfg, gate["modes"])
+
+
+def validate_directory(cfg, expected):
     roster = cfg["roster"]
     require(roster["kind"] in ROSTERS)
     if roster["kind"] in ("netbox", "servicenow", "kubernetes-services"):
@@ -74,36 +81,43 @@ def validate(cfg):
             required = ("kind", "file", "key", "role")
             exact(roster, (*required, "incarnation") if "incarnation" in roster else required)
         require(roster["file"] and not Path(roster["file"]).anchor and ".." not in Path(roster["file"]).parts)
-    require(isinstance(cfg["profiles"], dict) and len(cfg["profiles"]) == len(gate["modes"]))
+    require(isinstance(cfg["profiles"], dict) and len(cfg["profiles"]) == len(expected))
     channels = set()
     for role, profile in cfg["profiles"].items():
         fleet.label(role)
         key, _ = fleet.channel(cfg, role)
         require(profile == {"domain": "service", "signal": {"channel": key, "map": FACTS}})
         channels.add(key)
-    require(channels == set(gate["modes"]))
+    require(channels == set(expected))
 
 
 def load(batch, root, now):
     cfg = batch.cfg
-    validate(cfg)
+    if cfg["kind"] == "stream":
+        from . import stream_access
+        stream_access.validate(cfg)
+    else:
+        validate(cfg)
     entries = fleet.directory(root, cfg, catalogs._reader)
     batch.mesh_names = {}
     for alias, (_, member) in fleet.assign(batch, entries, now).items():
         if member.profile:
             channel = cfg["profiles"][member.profile]["signal"]["channel"]
-            if not catalogs.NAMESPACE.fullmatch(alias):
+            if not catalogs.NAMESPACE.fullmatch(alias) or (cfg["kind"] == "stream" and alias == stream_access.DIRECTORY):
                 member.stage = "unusable_service_id"
-            elif cfg["mesh"]["dynamic"]:
+            elif ((cfg["kind"] == "envoy" and cfg["mesh"]["dynamic"])
+                  or (cfg["kind"] == "stream" and "readers" in cfg["access"]["plan"])):
                 batch.mesh_names[catalogs.identifier(batch.tenant, batch.group, [alias])] = alias
-            member.mesh = {"mode": cfg["mesh"]["modes"][channel], "at": now}
+            mode = "stream" if cfg["kind"] == "stream" else cfg["mesh"]["modes"][channel]
+            member.mesh = {"mode": mode, "at": now}
         member.level = "metadata"
 
 
-def inspect(path, now):
+def inspect(path, now, *, kind="envoy"):
     root, cfg = sources.inventory(path, None)
     require(not cfg["systems"] and len(cfg["catalogs"]) == 1)
     spec, = cfg["catalogs"]
+    require(spec["kind"] == kind)
     batch = catalogs.Batch(name(cfg["tenant"]), spec, catalogs.source_binding(root, cfg["tenant"], spec), {})
     load(batch, root, now)
     eligible = sum(not m.stage for m in batch.members.values())
@@ -154,15 +168,19 @@ def fragments(gate, tls_dir):
     return data
 
 
-def register(add):
-    cmd = add("mesh-config", "prepare fleet admission for an approved Envoy service directory", "tenant", "group",
-              "directory")
+def directory_options(cmd):
     selection = cmd.add_mutually_exclusive_group(required=True)
     selection.add_argument("--roster", help="approved roster JSON, paths relative to the new inventory")
     selection.add_argument("--namespace", help="one Kubernetes namespace")
     for key in ("api", "ca", "key-env"):
         cmd.add_argument("--" + key)
     cmd.add_argument("--role-label", default=LABEL)
+
+
+def register(add):
+    cmd = add("mesh-config", "prepare fleet admission for an approved Envoy service directory", "tenant", "group",
+              "directory")
+    directory_options(cmd)
     cmd.add_argument("--discovery", help="approved channel-to-backend rules for automatic Envoy discovery")
     cmd.add_argument("--role", action="append", required=True, metavar="ROLE=CHANNEL:http|tcp")
     for key in ("node", "zone", "proxy-cert", "service-suffix", "clients", "origin", "tls-dir"):
@@ -175,7 +193,7 @@ def register(add):
     proxy.add_argument("--tls-dir", required=True)
 
 
-def prepare(args):
+def roster_for(args):
     if args.namespace:
         require(not args.roster and args.api and args.ca and args.key_env and catalogs.NAMESPACE.fullmatch(args.namespace))
         roster = {"kind": "kubernetes-services", "namespace": args.namespace, "role_label": args.role_label,
@@ -183,6 +201,11 @@ def prepare(args):
     else:
         require(args.roster and not any((args.api, args.ca, args.key_env)) and args.role_label == LABEL)
         roster = service.read(args.roster)
+    return roster
+
+
+def prepare(args):
+    roster = roster_for(args)
     modes, profiles = {}, {}
     for item in args.role:
         role, sep, route = item.partition("=")
@@ -200,6 +223,12 @@ def prepare(args):
     cfg["source"] = {"envoy": digest([gate, cfg.get("discovery")])}
     validate(cfg)
     files = fragments(gate, args.tls_dir)
+    draft = write_config(args, cfg, modes, {} if gate["dynamic"] else files)
+    return dict(draft, ports={"grpc": oauth.origin(args.origin).port},
+                filters=sorted(set(modes.values())), dynamic=gate["dynamic"])
+
+
+def write_config(args, cfg, channels, files):
     tenant = name(args.tenant)
     output = Path(args.directory)
     require(not output.exists() and not output.is_symlink())
@@ -209,16 +238,14 @@ def prepare(args):
         folder.mkdir(mode=0o700)
         inventory = folder/"inventory.json"
         fleet._write(inventory, {"tenant": tenant, "catalogs": [cfg], "forward": "collector.json"})
-        draft = fleet.prepare(inventory, folder/"collector.json", [args.node+"="+",".join(sorted(modes))], [args.node])
+        draft = fleet.prepare(inventory, folder/"collector.json", [args.node+"="+",".join(sorted(channels))], [args.node])
         for key, value in files.items():
-            if not gate["dynamic"]:
-                fleet._write(folder/("envoy-"+key+".json"), value)
+            fleet._write(folder/("envoy-"+key+".json"), value)
         folder.rename(output)
-    return dict(draft, digest=digest(cfg), ports={"grpc": oauth.origin(args.origin).port},
-                filters=sorted(set(modes.values())), dynamic=gate["dynamic"])
+    return dict(draft, digest=digest(cfg))
 
 
-def prompt(args, ask):
+def prompt_directory(args, ask):
     args.group = ask("Managed group", "services")
     args.directory = ask("New private output directory")
     args.role_label = LABEL
@@ -231,6 +258,10 @@ def prompt(args, ask):
         args.role_label = ask("Trusted role label", LABEL)
     else:
         args.roster = ask("Approved NetBox, ServiceNow, Ansible or local roster JSON")
+
+
+def prompt(args, ask):
+    prompt_directory(args, ask)
     args.role = ask("Space-separated role mappings, for example web=front:http databases=data:tcp").split()
     args.node = ask("Managed site node")
     args.zone = ask("Gateway trust zone")
