@@ -1,0 +1,11 @@
+{
+  "confirmed_removals_after_recovery": 1,
+  "eligible_during_invalid_snapshot": 0,
+  "guests": 4096,
+  "initial_ms": 130.459,
+  "median_warm_ms": 151.401,
+  "native_checks": 0,
+  "scope": "Synthetic UUIDs and state, disk SQLite and signed roster. Excludes libvirt and operation time.",
+  "signed_bytes": 508374,
+  "warm_rounds": 5
+}

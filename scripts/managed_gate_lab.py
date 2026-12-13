@@ -53,7 +53,7 @@ def panel(prefix):
 
 @contextmanager
 def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True,
-               host_input=None, database_group=None, follow_wall=False):
+               host_input=None, database_group=None, follow_wall=False, hypervisor=None):
     trust = keys(root)
     certificates(root, client_dns="sensor." + DOMAIN)
     for alias in ("server", "review"):
@@ -74,8 +74,8 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
     profiles = {code: {"domain": fact.partition(".")[0], "signal": {"channel": code, "map": {"alert": fact}}}
                 for code, fact in roles.items()}
     def update():
-        if database_group:
-            return  # Real database membership and audit data are owned by the disposable SQL server.
+        if database_group or hypervisor:
+            return  # The disposable server owns the actual resource list.
         save("roster.json", [{"id": k, "role": role} for k, role in active.items()])
         if not host_input:
             save("events.json", [{"key": k, "event": "alert", "actor": actor, "session": "login",
@@ -87,6 +87,9 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         host_input.configure(group)
     if database_group:
         group = database_group
+    port = available_port()
+    if hypervisor:
+        group = hypervisor(root, port)
     save("inventory.json", {"tenant": "lab", "forward": "collector.json", "catalogs": [group]})
     save("site.json", {**trust, "node": "office", "audience": "office", "targets": targets,
         "identity_env": "DI_FLEET_IDENTITY", "sources": {"edge": {"format": "json", "zone": "network",
@@ -116,7 +119,6 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         now += 31
         pilot.probe(examples("pilot"))
         proof = pilot.attest(root / "witness.key")
-        port = available_port()
         directory = home / "connections"
         directory.mkdir(mode=0o700)
         membership.prepare(path, root / "site.json", root / "office.json", directory,

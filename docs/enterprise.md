@@ -18,6 +18,8 @@ On Windows the signer prefers the OpenSSH installation bundled with Git for Wind
 
 For PostgreSQL and MySQL, [enroll a server and protect reviewed SQLAlchemy operations](databases.md) or use [database views for direct clients](database-views.md). Additional grants and other paths need separate controls.
 
+For local QEMU hosts, [enroll guests and veto selected libvirt permissions](virtualization.md). A host certificate covers the reviewed catalog. Individual guests need no certificate.
+
 ```bash
 PYTHONPATH=src python -m dynamic_immunity arena --surface enterprise
 PYTHONPATH=src python scripts/enterprise_lab.py

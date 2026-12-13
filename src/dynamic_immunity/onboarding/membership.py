@@ -155,9 +155,18 @@ def publish(engine, forwarding, systems, assets, owners):
                  "channels": digest(grant["sources"]), "nonce": nonce, "members": eligible,
                  "identity": mac(secret(forwarding["identity_env"]), ["roster-identity-v1", tenant, node, nonce]),
                  "spool": watermark(folder / ("site-" + node + ".jsonl"))}
+        feedback = {}
+        if proof and "guest_feedback" in proof:
+            from ..control import guest_feedback
+            try:
+                value["guest_ack"], feedback = guest_feedback.collect(
+                    engine, proof, eligible, owners, forwarding, grant, now)
+            except (ValueError, KeyError, OSError, TypeError, IndexError, AttributeError):
+                feedback = {"error": True}
         seal(folder / ("roster-" + node + ".json"), ROSTER, auth["roster_env"], value)
         engine.store.put(slot, {"seq": value["seq"], "digest": digest(value)})
         summaries.append({"node": node, "eligible": len(eligible), "recent_checks": observed,
+                          **({"guest_feedback": feedback} if feedback else {}),
                           "receipt_verified": bool(proof), "expires": now + TTL})
     return summaries
 
@@ -205,6 +214,13 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
             routes[channel] = {"catalog": catalog["id"], "targets": targets}
             if catalog["kind"] == "sql":
                 routes[channel]["sql_views"] = True
+            if catalog["kind"] == "libvirt":
+                from . import virtualization
+                hook = catalog["roster"]["hook"]
+                require(node == hook["node"])
+                required = sorted({virtualization.target(p) for p in hook["permissions"]})
+                require(set(required) <= set(targets), "the site must cover every selected libvirt operation")
+                routes[channel].update(targets=required, hypervisor=hook)
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")

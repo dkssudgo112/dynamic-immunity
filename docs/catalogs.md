@@ -4,6 +4,8 @@ A [managed directory](managed-assets.md) uses `kind` of `fleet` for mixed asset 
 
 For data pushed by devices or collectors and for HAProxy service coverage see [push sources and TCP admission](ingress.md).
 
+For local `qemu:///system` catalogs and per-user native authorization see [libvirt on Linux](virtualization.md).
+
 [한국어와 상세 설정](catalogs.ko.md) · [Inventory basics](inventory.md) · [Local evidence](inventory-labs.md)
 
 Use the `catalogs` array in the private inventory to enroll multiple assets from one managed source. Static `systems` and catalogs can coexist. The operator chooses each management scope, fixed endpoint and reader credential. Returned names, links and labels cannot create commands or authorize new destinations. Keep the inventory, signing configuration, reviewed cases and audit delivery under separate access controls.

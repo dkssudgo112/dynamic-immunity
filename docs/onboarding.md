@@ -2,7 +2,7 @@
 
 `immunity onboard` offers a single adapter, [new or existing Collector](telemetry.md), [management directory](managed-assets.md), [backup repository](recovery.md) or inventory pass. Use option 1 or `immunity onboard wizard` for the adapter flow below.
 
-Choose option 7 for [native host audit](host-audit.md), 8 for [PostgreSQL and MySQL catalogs](databases.md) or 9 for [direct database client views](database-views.md).
+Choose option 7 for [native host audit](host-audit.md), 8 for [PostgreSQL and MySQL catalogs](databases.md), 9 for [direct database client views](database-views.md) or 10 for [local QEMU virtual machines](virtualization.md).
 
 For a CMDB export, multiple product feeds or an audit directory, start with [inventory reconciliation](inventory.md).
 

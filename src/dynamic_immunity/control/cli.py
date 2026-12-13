@@ -47,6 +47,7 @@ def register(parent):
     fleet = command("fleet-serve", "check product actions against a signed, live directory over mutual TLS")
     fleet.add_argument("--interval", type=float, default=1)
     command("fleet-check", "check a product action using the local workload certificate and JSON on stdin")
+    command("libvirt-serve", "run the local deny-only polkit relay").add_argument("--sha256", required=True)
     sql = command("database-serve", "refresh short direct SQL permissions for one reviewed view plan")
     sql.add_argument("--sha256", required=True, help="independently reviewed worker digest")
     sql.add_argument("--interval", type=float, default=1)
@@ -124,6 +125,10 @@ def _execute(args):
     engine = None if args.config else _engine(args)
     config = read(args.config) if args.config else engine.config.get("control", {})
     require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op == "libvirt-serve":
+        from .hypervisor import serve
+        require(args.config and sys.platform == "linux", "libvirt relay requires Linux and a private configuration")
+        return serve(args.config, args.sha256, _emit)
     if op == "database-serve":
         from .sql_windows import serve
         require(args.config, "use a private database view worker file")

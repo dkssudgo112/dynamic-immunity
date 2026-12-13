@@ -68,14 +68,20 @@ def start(args):
           "  6  Check an inventory or a directory of audit exports once\n"
           "  7  Prepare a Windows, Linux and macOS audit receiver and host profile\n"
           "  8  Connect a PostgreSQL or MySQL catalog with a read-only account\n"
-          "  9  Prepare protected views for direct database clients", file=sys.stderr)
+          "  9  Prepare protected views for direct database clients\n"
+          " 10  Enroll local QEMU virtual machines through libvirt", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9"), "unknown connection type")
+    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"), "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind not in ("4", "9"):
         args.tenant = _ask("Organization ID")
-    if kind == "9":
+    if kind == "10":
+        from .virtualization import prompt
+        prompt(args, _ask)
+        warning = "Write inactive libvirt settings without connecting or changing policy?"
+        task = "libvirt-config"
+    elif kind == "9":
         from .sql_views import prompt
         prompt(args, _ask)
         warning = "Draft SQL and worker files for DBA review without connecting, granting access or issuing keys?"

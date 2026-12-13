@@ -29,6 +29,7 @@ from . import (
     receiver,
     setup,
     sql_views,
+    virtualization,
     wizard,
     workflow,
 )
@@ -45,6 +46,7 @@ def register(parser):
     collector.register(add)
     databases.register(add)
     sql_views.register(add)
+    virtualization.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -200,6 +202,20 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "libvirt-config":
+            draft = virtualization.prepare(args)
+            emit(draft)
+            if sys.stdin.isatty():
+                print("On the approved Linux host, run onboard libvirt-check with the new inventory.json. "
+                      "Check the visible VM list against the administrator's inventory.", file=sys.stderr)
+                if draft["guard"]:
+                    print("The rule is inactive. Review the relay certificate, signed site policy and polkit "
+                          "rule order on a pilot host first. See docs/virtualization.md.", file=sys.stderr)
+            return 0
+        if args.task == "libvirt-check":
+            report = virtualization.inspect(args.inventory, int(time.time()))
+            emit(report)
+            return 0 if report["stage"] == "ready" else 2
         if args.task == "database-config":
             emit(databases.prepare(args))
             if sys.stdin.isatty():

@@ -146,19 +146,25 @@ def _send(engine, cfg, system, rows, now, sent, *, member=None):
             continue
         frames.append(adapters.seal(cfg, event))
         recent[event["id"]] = event["time"]
-    if frames:
-        filename = "central.jsonl" if cfg["audience"] == "central" else "site-" + name(cfg["audience"]) + ".jsonl"
-        path = engine.home / "connections" / filename
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        require(not path.parent.is_symlink() and not path.is_symlink(), "invalid destination")
-        payload = b"".join(canonical(frame) + b"\n" for frame in frames)
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0),
-                               0o600), "ab") as f:
-            require(os.fstat(f.fileno()).st_size + len(payload) <= 128 * 1024 * 1024, "rotate evidence spool")
-            f.write(payload)
-            f.flush()
-            os.fsync(f.fileno())
+    append_frames(engine, cfg, frames)
     return len(frames), stale, dict(list(recent.items())[-2048:])
+
+
+def append_frames(engine, cfg, frames):
+    """Return only after all signed frames are durable. Callers manage their own acknowledgements."""
+    if not frames:
+        return
+    filename = "central.jsonl" if cfg["audience"] == "central" else "site-" + name(cfg["audience"]) + ".jsonl"
+    path = engine.home / "connections" / filename
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    require(not path.parent.is_symlink() and not path.is_symlink(), "invalid destination")
+    payload = b"".join(canonical(frame) + b"\n" for frame in frames)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0),
+                           0o600), "ab") as f:
+        require(os.fstat(f.fileno()).st_size + len(payload) <= 128 * 1024 * 1024, "rotate evidence spool")
+        f.write(payload)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def _monitor(settings, tenant, system, domain, now, *, services=False):
@@ -258,6 +264,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.database:
                 report.update(database=member.database, domain="database", format="sql", records=len(member.rows))
                 panel = None
+            if member.guest:
+                report.update(guest=member.guest, domain="virtualization", format="libvirt")
             if batch.cfg["kind"] == "host-audit":
                 report.update(host=member.host, domain="host", format="native", records=len(member.rows),
                               reachable=bool(member.host) and member.stage != "agent_stale")
@@ -268,6 +276,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                     report["channel"] = channel
             if member.stage:
                 report["stage"] = member.stage
+                return report
+            if member.guest:
+                report.update(stage="observing", latest=member.guest["at"], last_success=now)
                 return report
             if member.database and not member.rows:
                 activity = member.database.get("activity")
@@ -494,6 +505,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                    for s in systems if "gate" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
     problems = sum(g["stage"] != "ready" for g in groups)
+    guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
+    delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
     signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
               "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
@@ -516,6 +529,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "backup_failed": stages["sample_failed"],
               "backup_missing": stages["snapshot_missing"], "backup_regressed": stages["snapshot_regressed"],
               "backup_job_failures": stages["backup_failed"], "backup_expired": stages["backup_expired"],
+              "guests": sum(bool(s.get("guest")) for s in systems),
+              "guests_checked": sum(bool(s.get("guest")) and bool(s.get("gate")) for s in systems),
+              "guests_running": sum(s.get("guest", {}).get("state") == "running" for s in systems),
+              "guests_paused": sum(s.get("guest", {}).get("state") == "paused" for s in systems),
+              "guests_crashed": stages["guest_crashed"],
+              "guest_attempts": sum(g.get("emitted", 0) for g in guest_reports),
+              "guest_pending": sum(g.get("pending", 0) for g in guest_reports),
+              "guest_delivery_errors": delivery_errors,
               "restore_job_failures": stages["restore_failed"],
               "listed": stages["listed"], "metric_sources": sum(s.get("level") == "metric" for s in systems),
               "catalog_events": sum(s.get("level") in ("event", "audit")
@@ -532,9 +553,20 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     if guards:
         report["guards"] = guards
         report["monitored"] += sum("guard_site" in item for item in systems)
+        if delivery_errors:
+            report["stage"] = "attention"
+        elif report["guest_pending"] and report["stage"] == "connected":
+            report["stage"] = "draining"
     with engine.store.atomic():
         if outbox:
             old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}
+            old_losses = {g["node"]: g.get("guest_feedback", {}).get("lost", 0) for g in previous.get("guards", [])}
+            for guard in guards:
+                feed = guard.get("guest_feedback", {})
+                if feed.get("error") or feed.get("lost", 0) > old_losses.get(guard["node"], 0):
+                    outbox.notify("control", "Virtual machine evidence needs review",
+                                  "Check site receipt integrity, the queue and the central evidence spool.",
+                                  severity="warning", dedupe="guest-feedback-" + guard["node"])
             publishing = {s["id"] for s in previous["systems"] if "sql_window" in s}
             for system in systems:
                 if system["id"] in publishing and "sql_window" not in system:
@@ -591,6 +623,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
                     "database_listed", "database_metrics", "database_surges", "database_feeds", "database_checked",
                     "database_window_reports",
+                    "guests", "guests_checked", "guests_running", "guests_paused", "guests_crashed",
+                    "guest_attempts", "guest_pending", "guest_delivery_errors",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -616,6 +650,7 @@ def status(engine, history=False):
                       reachable=0, attention=report["total"], healthy_gates=0,
                       recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
                       telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0,
+                      guests=0, guests_checked=0, guests_running=0, guests_paused=0, guests_crashed=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         for item in report["systems"]:
             if "telemetry" in item:

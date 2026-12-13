@@ -1,0 +1,25 @@
+{
+  "central_intents_checked": 7,
+  "definition_removal_verified": true,
+  "display": true,
+  "joined_without_restart": true,
+  "members_checked": 3,
+  "native_veto_preserved": true,
+  "other_actor_allowed": true,
+  "other_vm_allowed": true,
+  "relay_outage_refused": true,
+  "replayed_as_duplicates": 7,
+  "risk": "real hypervisor request plus a simulated network observation, test approvals and pilot timing",
+  "scope": "libvirt QEMU TCG and polkit in a disposable offline Linux guest",
+  "selected_request_refused": true,
+  "snapshot": true,
+  "stale_roster_refused": true,
+  "suspend_ms": {
+    "includes": "setpriv, virsh and nested software emulation",
+    "native_median": 176.62,
+    "samples_per_path": 3,
+    "with_relay_median": 515.45
+  },
+  "unlisted_refused": true,
+  "unprivileged_relay": true
+}

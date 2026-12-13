@@ -1,0 +1,12 @@
+polkit.addRule(function(action, subject) {
+  if (action.id.indexOf("org.libvirt.") !== 0) return;
+  if (subject.user === "root") return polkit.Result.YES;
+  if (subject.user !== "east" && subject.user !== "west") return polkit.Result.NO;
+  if (action.id === "org.libvirt.api.domain.start") return polkit.Result.NO;
+  if (["org.libvirt.api.domain.snapshot","org.libvirt.api.domain.screenshot","org.libvirt.api.domain.delete"].indexOf(action.id) >= 0) return polkit.Result.YES;
+  if (action.id === "org.libvirt.unix.manage" || action.id === "org.libvirt.api.domain.suspend" ||
+      action.id === "org.libvirt.api.connect.getattr" || action.id === "org.libvirt.api.connect.read" ||
+      action.id === "org.libvirt.api.domain.getattr" || action.id === "org.libvirt.api.domain.read" ||
+      action.id === "org.libvirt.api.connect.search-domains" || action.id === "org.libvirt.api.connect.write")
+    return polkit.Result.YES;
+});

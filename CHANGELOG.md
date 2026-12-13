@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enroll [local QEMU guests](docs/virtualization.md) through libvirt. Check selected domain permissions for one Linux group against a signed roster and site policy. Keep central sharing optional. Run native libvirt, polkit and virsh in an offline CI guest.
+
 - Prepare [database views for direct clients](docs/database-views.md) and per-login checks for excess privileges. Scope each permission to a live worker session and at most five seconds. Track publication separately from application checks. Exercise native psql and mysql clients and JDBC prepared statements in CI.
 
 - Discover [PostgreSQL and MySQL databases](docs/databases.md) with a read-only catalog grant. Measure aggregate activity and notify on surges. Bind managed SQLAlchemy operations to database generations and recheck pending writes at commit.

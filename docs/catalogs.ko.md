@@ -110,6 +110,8 @@ API 서버의 최종 성공 기록에 남은 웹훅 이름, 계약 해시, 객�
 
 ## 가상화와 VDI
 
+- [`libvirt`](virtualization.ko.md)는 승인된 Linux 호스트의 `qemu:///system`에서 실행 중이거나 꺼진 VM을 UUID별로 추적한다. `--prefix`는 관찰에만 쓴다. 호스트 전체를 승인하면 별도 검토 후 polkit으로 지정한 그룹의 작업을 검사할 수 있다.
+
 - `govc` 그룹에는 `folder`에 `/DC0/vm/Team` 같은 범위를 지정한다. `source`에는 고정 HTTPS `origin`, `ca`, `username_env`, `key_env`를 지정한다. 두 계정 변수명은 `DI_PRODUCT_`로 시작한다. 운영자가 검증한 [govc](https://github.com/vmware/govmomi/tree/main/govc) 실행 파일의 절대 경로와 **압축 해제된 파일**의 SHA-256을 각각 `DI_GOVC_BIN`과 `DI_GOVC_SHA256`에 별도로 지정한다. 프로그램은 지정한 폴더의 VM 전원 상태 한 속성만 조회하고 세션은 저장하지 않는다.
 - `vcenter`는 고정 HTTPS `origin`과 `key_env`의 전용 API 세션을 사용한다. 기본은 [VM 목록 API](https://developer.broadcom.com/xapis/vsphere-automation-api/latest/api/vcenter/vm/get/)이며 구형 응답은 `legacy: true`로 선택한다. 비밀번호로 새 세션을 만들지 않는다.
 - `azure-vdi`는 `subscription`, `resource_group`, `pool`을 지정한다. `source.origin`은 `https://management.azure.com`, `key_env`에는 읽기 전용 Bearer 토큰의 변수명을 둔다. [세션 호스트 목록 API](https://learn.microsoft.com/en-us/rest/api/desktopvirtualization/session-hosts/list?view=rest-desktopvirtualization-2024-04-03)에서 허용된 풀과 경로가 같은 다음 페이지만 조회한다. `max_age`는 하트비트 간격에 맞춘다. 두 REST 방식의 토큰 수명과 갱신은 외부에서 관리한다.

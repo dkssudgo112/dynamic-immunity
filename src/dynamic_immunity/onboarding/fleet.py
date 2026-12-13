@@ -11,7 +11,7 @@ from ..control.model import FACTS, OPERATIONS, WINDOW, canonical, digest, exact,
 from . import discovery, sources
 
 MAX_ASSETS = 4096
-MANAGED = ("fleet", "host-audit", "sql")
+MANAGED = ("fleet", "host-audit", "sql", "libvirt")
 PAGE = 128
 SYS_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -341,6 +341,9 @@ def channels(cfg, root=None):
         if catalog["kind"] == "sql":
             from .databases import validate
             validate(catalog)
+        if catalog["kind"] == "libvirt":
+            from . import virtualization
+            virtualization.validate(catalog)
         for role, options in catalog["profiles"].items():
             if "signal" not in options:
                 continue

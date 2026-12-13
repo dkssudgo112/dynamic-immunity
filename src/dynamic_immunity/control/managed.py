@@ -12,8 +12,8 @@ from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from ..onboarding import catalogs, membership, receiver
-from . import adapters, service, stream
+from ..onboarding import catalogs, membership, receiver, virtualization
+from . import adapters, guest_feedback, service, stream
 from .model import (
     FUTURE,
     HEX,
@@ -88,10 +88,21 @@ def _settings(cfg):
     require(set(options) <= {"exchange", "credentials", "routes", "source", "sensors"})
     require(isinstance(options["routes"], dict) and options["routes"])
     require(1 <= len(options["routes"]) <= 128)
-    channels = {}
+    channels, hosts = {}, set()
     for key, route in options["routes"].items():
         src = cfg["sources"][name(key)]
-        if "sql_views" in route:
+        if "hypervisor" in route:
+            exact(route, ("catalog", "targets", "hypervisor"))
+            hook = route["hypervisor"]
+            virtualization.validate_hook(hook)
+            require(hook["node"] == cfg["node"] and hook["channel"] == key and src["domain"] == "virtualization")
+            require(src["format"] == "json" and not src.get("fields") and not src.get("link_actors"))
+            require(set(src["map"]) <= set(hook["permissions"]) and src["map"])
+            require(all(virtualization.fact(p) == v for p, v in src["map"].items()))
+            require(route["targets"] == sorted({virtualization.target(p) for p in hook["permissions"]}))
+            require(hook["cert_sha256"] not in hosts)
+            hosts.add(hook["cert_sha256"])
+        elif "sql_views" in route:
             exact(route, ("catalog", "targets", "sql_views"))
             require(route["sql_views"] is True and src["domain"] == "database")
         else:
@@ -110,7 +121,7 @@ def _settings(cfg):
             *(secret(key) for key in options["credentials"].values())]
     require(len(keys) == len(set(keys)), "use separate attestation and evidence secrets")
     sensors = options.get("sensors", {})
-    require(isinstance(sensors, dict) and len(sensors) <= 128)
+    require(isinstance(sensors, dict) and len(sensors) <= 128 and not hosts.intersection(sensors))
     for fingerprint, sensor in sensors.items():
         require(HEX.fullmatch(fingerprint))
         exact(sensor, ("source", "channels"))
@@ -132,6 +143,10 @@ class Managed:
         self.channels = _settings(cfg)
         self.node, self.tenant = cfg["node"], cfg["tenant"]
         self.opts = cfg["fleet_gate"]
+        self.hosts = {r["hypervisor"]["cert_sha256"]: k for k, r in self.opts["routes"].items() if "hypervisor" in r}
+        self.sharing = any(r.get("hypervisor", {}).get("share_attempts") for r in self.opts["routes"].values())
+        if self.sharing:
+            guest_feedback.setup(site.store)
         self.cfg = {"kind": "managed", "source": self.opts["source"]}
         self.auth = self.opts["credentials"]
         folder = Path(self.opts["exchange"]).resolve(strict=True)
@@ -175,6 +190,8 @@ class Managed:
                     "superseded membership snapshot")
             if version != self.version or signature != high.get("digest"):
                 _consume(site, self.spool, data["spool"], high.get("spool"))
+                if self.sharing:
+                    guest_feedback.confirm(site.store, data.get("guest_ack", []))
             require(version == self._version(), "concurrent inventory update")
             site.store.put("managed_head", {"seq": data["seq"], "digest": signature, "spool": data["spool"]})
         self.current, self.version, self.binding = data, version, signature
@@ -233,6 +250,8 @@ class Managed:
                     del records[ref]
         if self._sql_last:
             value["sql_windows"] = {assigned[ref][0]: info for ref, info in self._sql_last.items()}
+        if self.sharing:
+            value["guest_feedback"] = guest_feedback.receipt(site.store, assigned, self.opts["routes"], now)
         membership.seal(self.receipts, membership.RECEIPT, self.auth["receipt_env"], value)
         return {"stage": "ready", "revision": revision, "members": len(assigned), "checked": len(checks),
                 "rejected_connections": self.failures, "until": value["until"]}
@@ -277,6 +296,7 @@ class Managed:
 
     def _product(self, request, peer, issued):
         route = self.opts["routes"][request["channel"]]
+        require("hypervisor" not in route, "use the pinned hypervisor endpoint")
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
         member = peer.removesuffix(suffix)
@@ -294,6 +314,9 @@ class Managed:
         route, ref, _ = self._product(request, peer, issued)
         require(target in route["targets"] and target in self.site.active["targets"])
         raw = {k: request.get(k) for k in SUBJECTS}
+        return self._record(channel, ref, target, raw)
+
+    def _record(self, channel, ref, target, raw):
         ids = adapters.identities_for(self.site.cfg, self.channels[channel], raw, ref)
         result = self.site._decide(target, ids, None)
         denied = result["decision"] != "pass"
@@ -303,6 +326,31 @@ class Managed:
             ON CONFLICT(member,revision,target) DO UPDATE SET last_at=excluded.last_at,
             total=total+1,denied=denied+excluded.denied""", (ref, revision, target, now, int(denied)))
         return {"decision": result["decision"], "revision": revision}
+
+    def _hypervisor(self, request, fingerprint):
+        """Only the approved host can attest a local login and a guest in its current signed directory."""
+        exact(request, ("tenant", "node", "channel", "nonce", "binding", "permission", "member", "actor"))
+        channel = request["channel"]
+        require(self.hosts.get(fingerprint) == channel)
+        route = self.opts["routes"][channel]
+        hook = route["hypervisor"]
+        member, actor, permission = request["member"], request["actor"], request["permission"]
+        require(request["binding"] == digest(hook) and permission in hook["permissions"])
+        require(virtualization.UUID.fullmatch(member) and virtualization.ACCOUNT.fullmatch(actor))
+        target = virtualization.target(permission)
+        require(target in route["targets"] and target in self.site.active["targets"])
+        ref, _, _ = self._entry(request, member)
+        # A polkit callback attests intent, never a successful operation or a training label.
+        now = self.site.clock()
+        data = {"event": permission, "time": int(now), "actor": actor, "id": request["nonce"]}
+        event = adapters.normalize(self.site.cfg, channel, data, member=ref)
+        if event:
+            frame = adapters.seal(self.site.cfg, event)
+            result = stream.accept(self.site.store, self.site.cfg, [frame], now)
+            if result["accepted"] and hook["share_attempts"]:
+                guest_feedback.queue(self.site.store, ref, frame)
+            self._drain()
+        return self._record(channel, ref, target, {"actor": actor, "session": None})
 
     def _sql_window(self, request, peer, issued, valid_until, fingerprint):
         """Return a short, identity-bound projection. Never count a refresh as a product operation."""
@@ -372,7 +420,8 @@ class Managed:
         self._drain()
         return {"decision": "recorded", "accepted": result["accepted"]}
 
-    def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0):
+    def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0,
+               hypervisor=False):
         with self.lock:
             if not self.current or self._version() != self.version:
                 require(self.refresh()["stage"] == "ready")
@@ -380,10 +429,12 @@ class Managed:
             with site.store.atomic():
                 self._health()
                 self._drain()
-                if signal:
+                if hypervisor:
+                    response = self._hypervisor(request, fingerprint)
+                elif signal:
                     response = self._signal(request, fingerprint)
                 else:
-                    require(fingerprint not in self.opts.get("sensors", {}))
+                    require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts)
                     response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
                                 else self._operate(request, peer, issued))
                 self._health()
@@ -400,7 +451,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         gate = self.server.queue
         try:
-            require(self.path in ("/v1/check", "/v1/evidence", "/v1/sql-window") and self.command == "POST")
+            require(self.path in ("/v1/check", "/v1/evidence", "/v1/sql-window", "/v1/libvirt")
+                    and self.command == "POST")
             size, = self.headers.get_all("Content-Length", [])
             media, = self.headers.get_all("Content-Type", [])
             require(size.isdecimal() and 0 < int(size) <= 8192 and "Transfer-Encoding" not in self.headers
@@ -410,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
             decision = gate.handle(parse(raw, 8192), self.connection.peer_name, self.connection.valid_from,
                                    hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest(),
                                    signal=self.path == "/v1/evidence", sql_views=self.path == "/v1/sql-window",
-                                   valid_until=self.connection.valid_until)
+                                   valid_until=self.connection.valid_until, hypervisor=self.path == "/v1/libvirt")
             code, body = (403 if decision["decision"] == "deny" else 200), canonical(decision)
         except FAILURES:
             gate.add("rejected")

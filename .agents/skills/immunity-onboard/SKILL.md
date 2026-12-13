@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+Linux에서 QEMU를 사용하는 경우 [libvirt 연결 가이드](../../../docs/virtualization.ko.md)를 따른다. `libvirt-config`로 지정한 접두사 범위부터 준비하고 `libvirt-check`로 관리자가 승인한 목록과 대조한다. 호스트 전체와 운영 그룹을 승인한 경우에만 실행 전 거부 규칙을 준비한다. 명부, 실제 권한 검사와 작업 결과를 구분하고 `--share-attempts`는 별도 동의가 있을 때만 쓴다. 운영 권한, 인증서, polkit 규칙 순서를 확인하고 격리된 호스트에서 기존 권한 거부와 장애 시 영향을 먼저 검증한다.
+
 PostgreSQL·MySQL은 [데이터베이스 연결 가이드](../../../docs/databases.ko.md)를 사용한다. `database-config`로 승인한 범위만 준비하고 `database-check`로 읽기 권한을 확인한다. 목록, 통계, 감사 기록과 실행 전 검사 건수를 나눠 보고한다. `database-apps`는 등록한 세대별로 비공개 파일을 생성한다. 인증서 발급과 배포는 운영자의 기존 절차를 지키고, 직접 접속까지 보호된 것으로 집계하지 않는다.
 
 직접 접속은 [계정별 DB 뷰 안내](../../../docs/database-views.ko.md)에 따라 `database-views`로 검토용 SQL만 준비한다. 전용 로그인, 원본 테이블의 별도 권한과 뷰 소유자의 권한을 확인한다. 운영자 승인 없이 설치하거나 권한을 변경하지 않는다. `check-*.sql`은 해당 계정으로 실행한다. `database_window_reports`는 갱신 보고 수로만 설명하며 개별 SQL의 실행 또는 커밋 확인으로 해석하지 않는다.

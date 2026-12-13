@@ -58,6 +58,14 @@ class Client:
         require(result["decision"] == "recorded" and result["accepted"] in (0, 1))
         return result
 
+    def hypervisor(self, binding, actor, member, permission):
+        answer = self._post("/v1/libvirt", {"binding": binding, "actor": actor,
+                                           "member": member, "permission": permission})
+        exact(answer, ("decision", "request", "revision"))
+        require(answer["decision"] in ("pass", "deny")
+                and type(answer["revision"]) is int and answer["revision"] > 0)
+        return answer
+
     def sql_window(self, member, actors, write, plan, applied):
         result = self._post("/v1/sql-window", {"expected_member": member, "actors": actors, "write": write,
                                                 "plan": plan, "applied": applied})
