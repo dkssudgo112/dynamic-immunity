@@ -28,8 +28,7 @@ from dynamic_immunity.events import Event
 from dynamic_immunity.store import Store
 
 # ``IMMUNITY_EDGE`` names another build, for example one that is being worked on elsewhere.
-BINARY = Path(os.environ.get("IMMUNITY_EDGE") or
-              Path(__file__).resolve().parent.parent / "edge" / "target" / "release" / "immunity-edge")
+BINARY = Path(os.environ.get("IMMUNITY_EDGE") or edge.release_binary())
 _TEMPORARY: list[str] = []
 _JUDGES: list["Judge"] = []
 FIELDS = ("action", "stage", "principal", "event_id", "danger", "total", "delay_ms", "decoy", "observed", "spared",
@@ -57,7 +56,8 @@ class Judge:
         if home != self.engine.home and not alerts.exists():
             self.engine.home.mkdir(parents=True, exist_ok=True)
             own.touch()
-            os.symlink(own, alerts)     # what the edge reports is found where the test looks
+            # Avoid requiring Windows developer mode to create a symlink.
+            (os.link if os.name == "nt" else os.symlink)(own, alerts)
         return home
 
     def _publish(self) -> bool:
@@ -128,6 +128,7 @@ class Judge:
                 self.process.wait(timeout=5)
             except (OSError, subprocess.TimeoutExpired):
                 self.process.kill()
+                self.process.wait()
             if self.process.stdout is not None:
                 self.process.stdout.close()
             self.process = None
@@ -149,7 +150,15 @@ def close_all() -> None:
 
 def install() -> Callable[[], None]:
     """Route server requests of every ``Engine`` to the Rust engine. Returns the function that undoes it."""
-    store_init, evaluate, feedback = Store.__init__, Engine.evaluate, Engine.feedback
+    store_init, store_close = Store.__init__, Store.close
+    evaluate, feedback = Engine.evaluate, Engine.feedback
+
+    def close(self: Store) -> None:
+        # A test may delete its SQLite home immediately after closing it.
+        for judge in _JUDGES:
+            if judge.engine.store is self:
+                judge.close()
+        store_close(self)
 
     def init(self: Store, path: Any, *args: Any, **kwargs: Any) -> None:
         if str(path) == ":memory:":     # a store only this process can see is one the edge cannot share
@@ -171,11 +180,13 @@ def install() -> Callable[[], None]:
             feedback(self, event_id, status=status, ok=ok)
 
     Store.__init__ = init  # type: ignore[method-assign]
+    Store.close = close  # type: ignore[method-assign]
     Engine.evaluate = judged_by_the_edge  # type: ignore[method-assign]
     Engine.feedback = reported_to_the_edge  # type: ignore[method-assign]
 
     def uninstall() -> None:
         Store.__init__ = store_init  # type: ignore[method-assign]
+        Store.close = store_close  # type: ignore[method-assign]
         Engine.evaluate = evaluate  # type: ignore[method-assign]
         Engine.feedback = feedback  # type: ignore[method-assign]
         close_all()

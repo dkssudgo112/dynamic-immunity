@@ -292,6 +292,38 @@ class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
 class OneCommand(unittest.TestCase):
     """``immunity authz --engine edge``: the same command, the same port, the edge judging."""
 
+    def test_owned_listeners_exit_when_the_writer_disappears(self):
+        for command in (["check"], ["proxy", "--upstream", "http://127.0.0.1:1"]):
+            with self.subTest(mode=command[0]), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                cfg.init_home(home, SETTINGS)
+                engine = Engine(home)
+                try:
+                    edge.write(edge.snapshot(engine), home / "edge" / "policy.json")
+                finally:
+                    engine.store.close()
+                port = free_port()
+                child = subprocess.Popen([str(BINARY), command[0], "--parent-stdin", *command[1:],
+                                          "--home", str(home), "--listen", f"127.0.0.1:{port}"],
+                                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+                try:
+                    deadline = time.monotonic() + 15
+                    while True:
+                        self.assertIsNone(child.poll())
+                        try:
+                            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                            break
+                        except OSError:
+                            self.assertLess(time.monotonic(), deadline)
+                            time.sleep(0.05)
+                    child.stdin.close()
+                    self.assertEqual(child.wait(timeout=10), 0)
+                finally:
+                    child.stdin.close()
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait()
+
     def test_the_edge_judges_and_goes_when_the_command_goes(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
