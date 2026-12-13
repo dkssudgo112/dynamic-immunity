@@ -27,6 +27,10 @@ jobs:
         run: python scripts/host_lab.py
         env:
           PYTHONPATH: src
+      - name: Verify a device-scoped read decision after a second independent observation
+        run: python scripts/host_gate_lab.py
+        env:
+          PYTHONPATH: src
 
   test:
     runs-on: ${{ matrix.os }}
@@ -138,8 +142,25 @@ jobs:
           PYTHONPATH: src
       - name: Verify pinned Jenkins and Gerrit releases and exercise local hooks
         run: |
-          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/jenkins.war" https://get.jenkins.io/war-stable/2.580.3/jenkins.war
-          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/gerrit.war" https://repo.maven.apache.org/maven2/com/google/gerrit/gerrit-war/3.14.6/gerrit-war-3.14.6.war
+          set -euo pipefail
+          function fetch_product_release() {
+            local name="$1"
+            shift
+            for url in "$@"; do
+              echo "Fetching $name from $url"
+              if curl -fsSL --proto '=https' --retry 2 --retry-max-time 60 --max-time 120 -o "$RUNNER_TEMP/$name.war" "$url"; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          # Both labs check the same pinned SHA-256 before executing either artifact.
+          fetch_product_release jenkins \
+            https://repo.jenkins-ci.org/releases/org/jenkins-ci/main/jenkins-war/2.580.3/jenkins-war-2.580.3.war \
+            https://get.jenkins.io/war-stable/2.580.3/jenkins.war
+          fetch_product_release gerrit \
+            https://gerrit-releases.storage.googleapis.com/gerrit-3.14.6.war \
+            https://repo.maven.apache.org/maven2/com/google/gerrit/gerrit-war/3.14.6/gerrit-war-3.14.6.war
           python scripts/vendor_lab.py --jenkins "$RUNNER_TEMP/jenkins.war" --gerrit "$RUNNER_TEMP/gerrit.war"
           python scripts/managed_vendor_lab.py --jenkins "$RUNNER_TEMP/jenkins.war" --gerrit "$RUNNER_TEMP/gerrit.war"
         env:

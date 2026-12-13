@@ -24,7 +24,7 @@ from dynamic_immunity.control import managed, node, policy, release, service
 from dynamic_immunity.control.managed_client import Client
 from dynamic_immunity.control.model import canonical, require
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.onboarding import fleet, inventory, membership
+from dynamic_immunity.onboarding import fleet, inventory, membership, receiver
 from dynamic_immunity.outbox import Outbox
 from dynamic_immunity.store import Store
 
@@ -35,6 +35,7 @@ def issue(root, alias, dns):
     def run(*args):
         subprocess.run(["openssl", *args], cwd=root, capture_output=True, timeout=15, check=True)
     (root / "ext.cnf").write_text(f"basicConstraints=critical,CA:FALSE\nextendedKeyUsage=clientAuth\n"
+                                  "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\n"
                                   f"subjectAltName=DNS:{dns}\n")
     run("req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", alias + ".key", "-out", alias + ".csr",
         "-subj", "/CN=disposable")
@@ -51,13 +52,16 @@ def panel(prefix):
 
 
 @contextmanager
-def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True):
+def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True,
+               host_input=None):
     trust = keys(root)
     certificates(root, client_dns="sensor." + DOMAIN)
     for alias in ("server", "review"):
         (root / (alias + ".key")).chmod(0o600)
     for alias in peers:
         issue(root, alias, alias + ".branch." + DOMAIN)
+        if host_input:
+            issue(root, "endpoint-"+alias, alias + ".reports." + DOMAIN)
     now = int(time.time()) - 62
     def clock():
         return now
@@ -70,12 +74,15 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
                 for code, fact in roles.items()}
     def update():
         save("roster.json", [{"id": k, "role": role} for k, role in active.items()])
-        save("events.json", [{"key": k, "event": "alert", "actor": actor, "session": "login",
-                              "time": clock()} for k in active])
-    save("inventory.json", {"tenant": "lab", "forward": "collector.json", "catalogs": [{
-        "id": "branch", "kind": "fleet", "zone": "application", "group_by": "/key",
-        "roster": {"kind": "records", "file": "roster.json", "key": "/id", "role": "/role"},
-        "source": {"file": "events.json"}, "profiles": profiles}]})
+        if not host_input:
+            save("events.json", [{"key": k, "event": "alert", "actor": actor, "session": "login",
+                                  "time": clock()} for k in active])
+    group = {"id": "branch", "kind": "fleet", "zone": "application", "group_by": "/key",
+             "roster": {"kind": "records", "file": "roster.json", "key": "/id", "role": "/role"},
+             "source": {"file": "events.json"}, "profiles": profiles}
+    if host_input:
+        host_input.configure(group)
+    save("inventory.json", {"tenant": "lab", "forward": "collector.json", "catalogs": [group]})
     save("site.json", {**trust, "node": "office", "audience": "office", "targets": targets,
         "identity_env": "DI_FLEET_IDENTITY", "sources": {"edge": {"format": "json", "zone": "network",
         "domain": sensor_fact.partition(".")[0], "key_env": "DI_SENSOR_EDGE", "map": {"alert": sensor_fact}}}})
@@ -116,9 +123,13 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         site.probe(examples("site"))
         now += 31
         require(site.probe(examples("site"))["status"]["healthy"])
+        listeners = stack.enter_context(receiver.serving(engine, path)) if host_input else None
         def poll():
-            return inventory.reconcile(engine, path, require_gates=True)
+            return inventory.reconcile(engine, path, require_gates=True, listeners=listeners)
         update()
+        if host_input:
+            require(poll()["host_waiting"] == len(active))
+            host_input.send(root, engine, group, active)
         initial = poll()
         require(initial["observing"] == len(active) and not initial["recent_gate_checks"])
         gate = managed.Managed(site)

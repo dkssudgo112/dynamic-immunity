@@ -82,6 +82,10 @@ Only confirmed active roles can send. The first poll populates the directory. A 
 
 To forward evidence, define a role's approved `signal` and follow [signed channel setup](managed-assets.md). An example after independent validation of the provider and semantics is `{"domain":"host","signal":{"channel":"endpoint","map":{"agent.id-711":"host.process"}}}`. The fixture event 711 has no intrinsic security meaning. Signed mappings can select named Windows provider IDs or Linux service unit `warning` and `error` events. Heartbeats, forwarded log entries, arbitrary process identifiers and macOS subsystem names do not become signed security facts.
 
+After a reassignment or a recent removal and rejoin, issue a new client certificate whose validity starts after the new membership takes effect. Revoke retired keys separately through the organization's PKI. Use distinct credentials for reporting and product checks.
+
+For pre-operation checks, follow [workload admission](managed-gates.md) using a managed `host-audit` group. In the [local file access trial](../benchmarks/results/host-gate.json), a Windows XML fixture and an independent simulated network observation together vetoed an application read on only the selected host. The application owns the check. This does not install an OS-wide file filter.
+
 ## Interpret health
 
 | Report | Meaning |

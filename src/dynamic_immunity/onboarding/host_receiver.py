@@ -81,7 +81,7 @@ def validate(cfg):
             fleet.channel(cfg, role)
 
 
-def _system(queue, peer, now):
+def _system(queue, peer, now, issued):
     cfg = queue.cfg
     if "roster" not in cfg:
         return catalogs.identifier(queue.tenant, cfg["id"], [peer]), "", 0
@@ -92,12 +92,15 @@ def _system(queue, peer, now):
     require(records and not queue.store.get("inventory_invalid"), "host not in active directory")
     grant, = records
     require(0 <= now - grant["checked"] < min(cfg["max_age"], WINDOW) and grant["since"] <= now)
+    if grant["since"]:
+        require(issued is not None and grant["since"] <= issued <= now + FUTURE,
+                "reissue the reporting certificate after a directory reassignment")
     return key, grant["scope"], grant["since"]
 
 
-def project(queue, peer, data, now):
+def project(queue, peer, data, now, issued):
     cfg = queue.cfg
-    key, scope, since = _system(queue, peer, now)
+    key, scope, since = _system(queue, peer, now, issued)
     body = parse(data, service.FILE_LIMIT)
     require(isinstance(body, list) and len(body) == 1)
     packet = body[0]

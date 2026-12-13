@@ -82,6 +82,10 @@ immunity --home observer-state onboard receive observer/managed.json --interval 
 
 사건을 중앙이나 현장에 전달하려면 승인된 역할에만 `signal`을 지정한 후 [서명 채널 설정](managed-assets.ko.md)을 적용한다. 예를 들어 업무 담당자가 특정 공급자의 이벤트 의미를 확인한 경우에만 `{"domain":"host","signal":{"channel":"endpoint","map":{"agent.id-711":"host.process"}}}` 같은 형식을 사용한다. 테스트 코드 711 자체에는 실제 보안 의미가 없다. 공급자가 정해진 Windows 이벤트 ID와 Linux 시스템 서비스의 `warning` 또는 `error`만 연결할 수 있다. 일반 메시지, 하트비트, 중계 로그, macOS 하위 시스템 이름은 서명된 호스트 경보로 승격하지 않는다.
 
+역할 또는 장비 세대가 바뀌거나 최근 삭제한 ID가 다시 올라오면 이전 인증서도 거부한다. 서버에 새 소속이 반영된 뒤 클라이언트 인증서의 유효 시작 시각을 확인해 다시 발급한다. 송신기와 제품의 작업 검사기는 각자 전용 인증서를 사용한다. 폐기한 키는 조직의 PKI 절차로 별도로 철회한다.
+
+현장 작업을 연결하려면 [역할별 검사기 설정](managed-gates.ko.md)에서 `host-audit` 그룹이 포함된 명부를 사용한다. [로컬 파일 읽기 실험](../benchmarks/results/host-gate.json)에서는 합성 Windows XML과 독립된 네트워크 시험 신호가 같은 장비에 들어왔을 때 해당 앱의 읽기만 거부했다. 두 번째 장비는 계속 읽을 수 있었다. 이 실험은 운영체제 전체의 파일 접근을 제어하지 않는다.
+
 ## 4. 상태 해석
 
 | 상태 또는 수치 | 의미 |

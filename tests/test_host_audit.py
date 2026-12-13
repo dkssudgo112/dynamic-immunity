@@ -109,8 +109,8 @@ class Endpoint(unittest.TestCase):
         binding = catalogs.source_binding(self.root, "lab", self.cfg)
         self.queue = receiver.Queue(self.engine, "lab", self.cfg, binding, root=self.root)
 
-    def push(self, data=None, peer=PEER):
-        return self.queue.accept(peer, model.canonical([packet() if data is None else data]))
+    def push(self, data=None, peer=PEER, issued=NOW):
+        return self.queue.accept(peer, model.canonical([packet() if data is None else data]), issued=issued)
 
     def poll(self, **kw):
         result = inventory.reconcile(self.engine, self.manifest, listeners={"hosts": self.queue}, **kw)
@@ -196,7 +196,9 @@ class Endpoint(unittest.TestCase):
         with self.assertRaises(model.Refused):
             self.push()
         self.clock.now += 2
-        self.push(packet(NOW+2))
+        with self.assertRaises(model.Refused):
+            self.push(packet(NOW+2))
+        self.push(packet(NOW+2), issued=NOW+2)
         self.assertEqual(self.poll()["reporting_hosts"], 1)
         self.roster.write_bytes(model.canonical([self.extra]))
         self.assertEqual(len(self.poll()["removed"]), 1)
@@ -306,7 +308,7 @@ class Endpoint(unittest.TestCase):
         self.clock.now += 5
         event = packet(self.clock.now)
         event["channels"]["audit"]["events"][0]["time"] = NOW-15
-        self.push(event)
+        self.push(event, issued=self.clock.now)
         report = self.poll()
         self.assertEqual(report["catalog_events"], 0)
         self.assertEqual(report["reporting_hosts"], 1)

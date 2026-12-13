@@ -1,0 +1,9 @@
+{
+  "before_second_signal": "allowed",
+  "hosts_with_operation_receipts": 2,
+  "input": "fixture Windows XML",
+  "other_host_read": "allowed",
+  "removed_host_refused": true,
+  "scope": "local file application, mTLS, simulated network signal, approvals and soak",
+  "targeted_read": "refused"
+}

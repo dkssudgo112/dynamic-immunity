@@ -190,13 +190,13 @@ class Queue:
         with self.lock:
             self.counts[field] += amount
 
-    def project(self, peer, data, signal=None, content_type="application/json"):
+    def project(self, peer, data, signal=None, content_type="application/json", *, issued=None):
         cfg, now = self.cfg, int(self.clock())
         _allowed(peer, cfg["source"])
         if cfg["kind"] == "telemetry":
             return telemetry.project(self, peer, data, signal, content_type, now)
         if cfg["kind"] == "host-audit":
-            return host_receiver.project(self, peer, data, now)
+            return host_receiver.project(self, peer, data, now, issued)
         identity = mac(self.key, [self.tenant, cfg["id"], peer])
         rows = []
         for parts, item, source in _records(cfg["kind"], cfg, data):
@@ -242,8 +242,8 @@ class Queue:
                 raise Busy()
         return fresh
 
-    def accept(self, peer, data, signal=None, content_type="application/json"):
-        rows = self.project(peer, data, signal, content_type)
+    def accept(self, peer, data, signal=None, content_type="application/json", *, issued=None):
+        rows = self.project(peer, data, signal, content_type, issued=issued)
         if not rows:
             return {"accepted": 0, "duplicates": 0}
         if self.cfg["kind"] == "host-audit":
@@ -387,7 +387,8 @@ class Web(BaseHTTPRequestHandler):
                 require(len(data) <= service.FILE_LIMIT)
             else:
                 require(encodings == ["identity"])
-            result = queue.accept(self.connection.peer_name, data, signal, content_type)
+            result = queue.accept(self.connection.peer_name, data, signal, content_type,
+                                  issued=self.connection.valid_from)
         except telemetry.Unsupported:
             queue.add("rejected")
             return self._reply(415, {"error": "unsupported encoding"})

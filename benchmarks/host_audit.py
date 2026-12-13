@@ -40,7 +40,7 @@ def run(root, size):
                   "platform": inputs[alias]["os"], "profile": digest(inputs), "at": clock,
                   "nonce": digest([index, phase]), "gap": False, "channels": {alias: {
                       "status": "ready", "events": [{"time": clock, "id": digest([phase,index]), "code": "info"}]}}}
-        return queue.accept(f"pc-{index}.clients.invalid", canonical([packet]))
+        return queue.accept(f"pc-{index}.clients.invalid", canonical([packet]), issued=clock)
     def drain():
         start = time.perf_counter()
         for step in range(size//128 + 2):
