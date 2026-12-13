@@ -665,6 +665,17 @@ class ProxyCase(EngineCase):
 
 
 class EndToEnd(ProxyCase):
+    def test_child_does_not_inherit_the_site_client_key_even_in_observe_mode(self):
+        command = [sys.executable, "-c",
+                   "import os,sys; sys.exit(0 if 'SITE_AUTH' not in os.environ "
+                   "and os.getenv('PRODUCT_SETTING') == 'kept' else 1)"]
+        with mock.patch.dict(os.environ, SITE_AUTH="x" * 32, PRODUCT_SETTING="kept"):
+            for mode in ("observe", "enforce"):
+                engine = self.make_engine(mode=mode, agent={"control_client": {"key_env": "SITE_AUTH",
+                                                                               "actor": "operator", "port": 1}})
+                self.assertEqual(run_proxy(engine, "fake", command, stdin=io.BytesIO(), stdout=io.BytesIO()), 0)
+                self.assertIn("SITE_AUTH", os.environ)
+
     def test_allowed_call_is_forwarded_and_feedback_recorded(self):
         self.start()
         self.assertEqual(set(self.tools(1)), {"echo", "big", "fetch_page", "read_file", "send_message"})

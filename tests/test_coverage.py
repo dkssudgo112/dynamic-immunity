@@ -243,6 +243,27 @@ class Coverage(unittest.TestCase):
             self.assertEqual(api.overview()["coverage"]["checked"], 0)
             self.engine.store.put(flag, False)
 
+    def test_cached_comparison_expires_with_peer_health_receipt_or_backend(self):
+        row = self.peer()
+        api = Api(self.engine)
+        for field, key, delta in (("gate", "health_at", -30), ("gate", "expires", 1),
+                                  ("stream_backend", "expires", 1), ("stream_backend", "at", -299)):
+            with self.subTest(source=field, key=key):
+                old = row[field][key]
+                row[field][key] = self.clock.now + delta
+                self.assertEqual(self.collect()["stage"], "met")
+                self.clock.now += 1
+                self.assertEqual(coverage.status(self.engine)["summary"]["stage"], "expired")
+                self.assertEqual(inventory.status(self.engine)["coverage"]["checked"], 0)
+                self.assertIn("immunity_coverage_verified 0", api.metrics())
+                self.clock.now -= 1
+                row[field][key] = old
+        self.assertEqual(self.collect()["stage"], "met")
+        self.clock.now -= 6
+        self.assertEqual(inventory.status(self.engine)["stage"], "expired")
+        self.assertEqual(coverage.status(self.engine)["summary"]["checked"], 0)
+        self.assertIn("immunity_coverage_verified 0", api.metrics())
+
     def test_cli_prepares_inactive_bundle_and_reads_summary_without_names(self):
         home = self.engine.home.parent / "observer"
         def invoke(*args):

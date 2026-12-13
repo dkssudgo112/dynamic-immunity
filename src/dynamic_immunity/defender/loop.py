@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import notify
+from .. import notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
 from . import authors, prompts
@@ -41,8 +41,7 @@ DEFAULTS = {
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "evolve": 21600},
 }
-SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity", "vendor",
-             ".next", "target", ".tox", ".mypy_cache", "ai-keys", ".aws", ".ssh", ".gnupg", ".kube"}
+SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
             "nginx", "route", "url", "view", "controller", "handler", "auth", "login", "admin", "upload", "config",
             "settings", "server", "app", "main", "mcp", "prompt")
@@ -51,9 +50,7 @@ PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "p
 def pack_files(root: Path, budget: int = 120_000, *, exclude=()) -> str:
     """Text of the files most likely to matter for a defensive review, for providers that cannot read files."""
     scored: list[tuple[int, int, Path]] = []
-    for path in root.rglob("*"):
-        if path.is_symlink() or not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
-            continue
+    for path in project.files(root, SKIP_DIRS):
         try:
             full = path.resolve(strict=True)
             if not full.is_relative_to(root.resolve()) or any(full.is_relative_to(p) for p in exclude):

@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 from test_engine import make_engine, tearDownModule  # noqa: F401
 
 from dynamic_immunity import cli
-from dynamic_immunity.control import gates, model, service, stream
+from dynamic_immunity.control import adapters, gates, model, service, stream
 from dynamic_immunity.demo import extensions, onboarding
 from dynamic_immunity.onboarding import inventory, sources
 from dynamic_immunity.store import Store
@@ -256,6 +256,87 @@ class Inventory(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.connect(*assets, forward="collector.json")
 
+    def test_mixed_audit_stream_advances_past_nonmatches_without_counting_them_as_fresh(self):
+        log = self.root / "postgres.jsonl"
+        audit = {"message": "AUDIT: SESSION,1,1,READ,SELECT,TABLE,logs,private",
+                 "timestamp": self.record["time"], "user": "private-user"}
+        other = dict(audit, message="server checkpoint")
+        cfg = {"tenant": "org", "audience": "central", "identity_env": "DI_ID", "sources": {
+            "db": {"format": "pgaudit", "domain": "database", "zone": "finance",
+                   "key_env": "DI_DB", "map": {"SELECT": "database.sensitive"}}}}
+        self.put("collector.json", cfg)
+
+        def poll(*rows):
+            with log.open("ab") as file:
+                for row in rows:
+                    file.write(model.canonical(row) + b"\n")
+            return self.connect({"id": "db", "source": {"file": log.name}}, forward="collector.json")["systems"][0]
+
+        self.assertEqual(poll(other)["stage"], "waiting_for_events")
+        first = poll(other, audit, dict(audit, message="AUDIT: SESSION,1,2,WRITE,UPDATE,TABLE,logs,private"))
+        self.assertEqual((first["filtered"], first["unmapped"], first["emitted"]), (1, 1, 1))
+        self.clock.now += model.WINDOW
+        self.assertEqual(poll(dict(other, timestamp=self.clock()))["stage"], "stale")
+        self.assertEqual(poll(dict(audit, timestamp=self.clock()))["emitted"], 1)
+        contents = (self.engine.home / "connections/central.jsonl").read_text()
+        self.assertEqual(len(contents.splitlines()), 2)
+        self.assertNotIn("private", contents)
+
+    def test_individual_sites_have_separate_keys_and_retry_only_the_failed_output(self):
+        sources = {"web": {"domain": "web", "zone": "front", "format": "json", "map": {"read": "web.anomaly"},
+                           "key_env": "DI_WEB"},
+                   "db": {"domain": "database", "zone": "data", "format": "json", "map": {"read": "database.bulk"},
+                          "key_env": "DI_DB"}}
+        cfg = {"tenant": "org", "audience": "central", "identity_env": "DI_ID", "sources": sources,
+               "site_keys": {"east": {"web": "DI_EAST"}, "west": {"web": "DI_WEST"}}}
+        self.put("collector.json", cfg)
+        assets = [{"id": k, "source": {"file": k + ".jsonl"}} for k in sources]
+        for asset in assets:
+            (self.root / asset["source"]["file"]).write_bytes(model.canonical(self.record) + b"\n")
+        folder = self.engine.home / "connections"
+        blocked = folder / "site-west.jsonl"
+        blocked.mkdir(parents=True)
+        with patch.dict(os.environ, DI_EAST=secrets.token_hex(32), DI_WEST=secrets.token_hex(32)):
+            first = self.connect(*assets, forward="collector.json")
+            self.assertEqual(first["stages"], {"delivery_error": 1, "observing": 1})
+            self.assertEqual(first["systems"][0]["site_emitted"], {"east": 1})
+            blocked.rmdir()
+            second = self.connect(*assets, forward="collector.json")
+            self.assertEqual(second["systems"][0]["site_emitted"], {"east": 0, "west": 1})
+            self.assertEqual(second["systems"][0]["emitted"], 0)
+            self.assertEqual(len((folder / "central.jsonl").read_bytes().splitlines()), 2)
+            east = json.loads((folder / "site-east.jsonl").read_bytes())
+            west = json.loads(blocked.read_bytes())
+            self.assertEqual(east["event"], west["event"])
+            self.assertNotIn("private-user", json.dumps(west))
+            receiver = {"tenant": "org", "audience": "east",
+                        "sources": {"web": dict(sources["web"], key_env="DI_EAST")}}
+            self.assertEqual(adapters.verify(receiver, east, self.clock())["source"], "web")
+            for wrong in (cfg, dict(receiver, audience="west")):
+                with self.assertRaises(model.Refused):
+                    adapters.verify(wrong, east, self.clock())
+            with self.assertRaises(model.Refused):
+                adapters.verify(receiver, west, self.clock())
+
+    def test_individual_routes_cannot_multiply_trust_or_reuse_authority(self):
+        source = {"domain": "web", "zone": "front", "format": "json", "map": {"read": "web.anomaly"},
+                  "key_env": "DI_WEB"}
+        cfg = {"tenant": "org", "audience": "central", "identity_env": "DI_ID", "sources": {"web": source}}
+        self.put("web.json", self.record)
+        web = {"id": "web", "source": {"file": "web.json"}}
+        for route in ({"central": {"web": "DI_DB"}}, {"a": {"unknown": "DI_DB"}}, {"a": {"web": "DI_WEB"}},
+                      {"site/name": {"web": "DI_DB"}}, {"a": {"web": "DI_ID"}},
+                      {"a": {"web": "DI_DB"}, "b": {"web": "DI_DB"}}):
+            self.put("collector.json", dict(cfg, site_keys=route))
+            with self.assertRaises(model.Refused):
+                self.connect(web, forward="collector.json")
+        cfg["sources"]["db"] = dict(source, domain="database", zone="data", key_env="DI_DB",
+                                    map={"read": "database.bulk"})
+        self.put("collector.json", cfg)
+        with self.assertRaises(model.Refused):
+            self.connect(web, {"id": "db", "source": {"file": "./web.json"}}, forward="collector.json")
+        self.assertFalse((self.engine.home / "connections").exists())
+
     def test_later_reviewed_panel_automatically_enrolls_and_old_days_expire(self):
         reviewed = self.root.parent / "reviewed"
         reviewed.mkdir()
@@ -339,6 +420,26 @@ class Inventory(unittest.TestCase):
                 def run(**changes):
                     return self.one({"file": "live.json"}, monitor=dict(settings, **changes))
                 self.assertEqual(run()["gate"]["denied"], 1)
+                self.assertEqual(inventory.status(self.engine)["checked_by_target"], {})
+                body["targets"] = ["service.read", "service.export", "service.write"]
+                body["observations"]["target_at"] = {"service.read": self.clock(),
+                                                          "service.write": self.clock() - 299}
+                self.assertEqual(run()["gate"]["unchecked_targets"], ["service.export"])
+                saved = inventory.status(self.engine)
+                self.assertEqual(saved["checked_by_target"], {"service.read": 1, "service.write": 1})
+                self.assertEqual(saved["unchecked_by_target"], {"service.export": 1})
+                self.clock.now += 1
+                expired = inventory.status(self.engine, history=True)
+                self.assertEqual(expired["stage"], "expired")
+                self.assertEqual(expired["checked_by_target"], {})
+                self.assertEqual(expired["recent_gate_checks"], 0)
+                self.assertNotIn("gate", expired["systems"][0])
+                self.assertEqual(expired["history"][0]["checked_by_target"]["service.write"], 1)
+                self.assertEqual(list(run()["gate"]["target_at"]), ["service.read"])
+                self.assertEqual(inventory.status(self.engine)["unchecked_by_target"],
+                                 {"service.write": 1, "service.export": 1})
+                with patch.dict(body["observations"]["target_at"], {"database.read": self.clock() - 1}):
+                    self.assertEqual(run()["stage"], "gate_unverified")
                 with closing(HTTPConnection("127.0.0.1", http.server_port)) as client:
                     client.request("GET", "/status")
                     self.assertEqual(client.getresponse().status, 403)

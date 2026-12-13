@@ -106,10 +106,10 @@ class CliProvider(Provider):
 
     def _run(self, argv: list[str], stdin: str, cwd: Path, timeout: int) -> str:
         env = dict(self.env)
-        # Product credentials and AI session tokens must never become CLI inputs.
+        # Keep local collectors, site checks and fleet signing out of model subprocesses.
         for key in list(env):
-            if key.upper().startswith("DI_PRODUCT_") or key.upper() in (
-                    "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
+            if key.upper().startswith("DI_") or key.upper() in (
+                    "IMMUNITY_FLEET_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
                 del env[key]
         claude_key = env.pop("IMMUNITY_CLAUDE_CLI_API_KEY", None)
         if self.name == "claude":
@@ -337,6 +337,7 @@ class HttpProvider(Provider):
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
+            exc.close()
             raise ProviderError(f"{self.name} returned HTTP {exc.code}") from None
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
             raise ProviderError(f"{self.name} request failed: {type(exc).__name__}") from None
@@ -422,6 +423,9 @@ class Roster:
         from .gateway import Gateway
         self.config = dict(config.get("defender") or {})
         self.env = dict(os.environ if env is None else env)
+        site = (config.get("agent") or {}).get("control_client")
+        if isinstance(site, dict) and isinstance(site.get("key_env"), str):
+            self.env.pop(site["key_env"], None)
         self.gateway = Gateway(self.config, store, self.env)
         self.scope = scope
         self.unavailable: dict[str, str] = {}

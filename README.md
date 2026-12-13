@@ -152,7 +152,7 @@ Run `immunity demo dashboard` to explore incidents and pending approvals in a te
 
 - **One product.** Run `immunity onboard` to select or generate an adapter from reviewed examples. Pair API requests with audit records to generate a client, collector, and pre-operation hooks. The defaults are local generation and observation. Check available hooks with `immunity onboard plugins`.
 - **No built-in connector.** Run `immunity onboard skill . --agent codex` inside the application workspace. Choose `--agent claude` for Claude Code or `--agent agy` for Antigravity. The [immunity-connect skill](docs/connecting-products.md) guides the agent through writing a private integration and checking that fresh events arrive.
-- **Multiple assets.** Supply an [inventory or audit directory](docs/inventory.md). Compare `observing` for fresh records with `recent_gate_checks` for healthy sites reporting recent operation checks.
+- **Multiple assets.** Supply an [inventory or audit directory](docs/inventory.md). Compare `observing` for fresh records with `recent_gate_checks` for healthy sites reporting recent operation checks. Inspect `checked_by_target` for the operations those checks covered. Use an [independent reference list](docs/connecting-products.md) to find missing systems and operations.
 
 <details>
 <summary>Choose an integration path and inspect local test results</summary>

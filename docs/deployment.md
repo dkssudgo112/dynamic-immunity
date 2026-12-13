@@ -66,9 +66,10 @@ immunity defender run
 
 ### What is read of a body
 
-The proxy and the middleware see request bodies. The endpoint behind nginx does not.
+The proxy and middleware can inspect a body. The authorization endpoint behind nginx receives only the request metadata.
 
-- The first 64 KB of a body are read, whatever its content type says, and about 16,000 characters of that are matched against rules. What comes after is not looked at.
+- The reader inspects up to the first 64 KiB, subject to `server.max_inspect_bytes`, and matches about 16,000 normalized characters. Larger requests still get a prefix check.
+- The [ASGI middleware](../src/dynamic_immunity/adapters/asgi.py) reads [HTTP body messages](https://asgi.readthedocs.io/en/stable/specs/www.html#request-receive-event) even without a content length. The [WSGI middleware](../src/dynamic_immunity/adapters/wsgi.py) respects the [input boundary](https://peps.python.org/pep-3333/#input-and-error-streams) in `CONTENT_LENGTH`. Without a length, it reads only if the server sets `wsgi.input_terminated`. Both replay consumed bytes before the application reads the remainder. Set request timeouts at the serving layer.
 - The fields of a form (`x-www-form-urlencoded`, `multipart/form-data`) and the top level of a JSON body are parameters like those of the query. A rule that names a parameter finds it in any of them.
 - A file in a `multipart` form counts as the name it was sent under. Its content is not read: an upload is not a parameter, and rules written for text would misjudge a document. An application that parses uploaded files as input (JSON sent as a file part, for one) is not covered there.
 - A part is a file only if it is written the way HTTP clients write one: lines that end in CR LF, one `Content-Disposition` line with `name` and a `filename` that is not empty, each once. Applications read anything else differently from each other, so anything else is read as a field, header included. A client library that writes file parts some other way has its uploads read as text, and refused if they hold zero bytes.
@@ -128,6 +129,7 @@ Wrap the real server command:
 - A definition that reads like instructions to the model is held from the start.
 - Proxies started by the same agent share one session, so a read through one server followed by a send through another is seen as one flow.
 - List servers you trust in `agent.trusted_mcp`. Only for those is returned content treated as trusted and a `readOnlyHint` believed.
+- When [site authorization](enterprise.md#trust-and-integration-contract) is configured, the proxy removes the variable named by `agent.control_client.key_env` from the [child environment](https://docs.python.org/3/library/subprocess.html#subprocess.Popen) in both modes. Provision the MCP server with only its own credentials. Other variables may still be inherited.
 
 ## The host
 

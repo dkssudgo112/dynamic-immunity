@@ -305,6 +305,9 @@ class Enrollment(unittest.TestCase):
         self.deploy()
         request["at"] = int(worker.clock())
         self.assertEqual(endpoint.check(request)["decision"], "pass")
+        observed = endpoint.telemetry()
+        self.assertEqual(observed["observations"]["target_at"], {"service.export": int(worker.clock())})
+        self.assertEqual(set(observed["targets"]), set(SPEC["targets"]))
         for change in ({"contract": "other"}, {"system": "other"}, {"tenant": "other"}, {"target": "service.read"},
                        {"operation": "writeEntry"}, {"actor": ""}, {"at": int(worker.clock()) - 6}):
             with self.assertRaises(model.Refused):
@@ -439,6 +442,7 @@ class Enrollment(unittest.TestCase):
         args = {"actor": "user", "target": "service.export"}
         ordinary = record("user", at, "export")
         self.assertTrue(client.permits_record(cfg, ordinary, **args))
+        self.assertEqual(worker.guard.status()["observations"]["target_at"], {"service.export": at})
         for change in ({"system": "other"}, {"tenant": "different"}, {"key_env": "DI_PANEL_KEY"}):
             self.assertFalse(client.permits_record({**cfg, **change}, ordinary, **args))
         self.assertFalse(client.permits_record(cfg, record("user", at, "export", True, True), **args))

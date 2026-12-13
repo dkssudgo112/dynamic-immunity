@@ -18,6 +18,7 @@ from ..control.model import (
     FUTURE,
     HEX,
     OPERATIONS,
+    TARGETS,
     WINDOW,
     canonical,
     digest,
@@ -108,11 +109,44 @@ def _observe(state, rows, kinds):
             "new_types": len(unseen)}
 
 
+def _individual_sites(forwarding, systems):
+    """Only explicit, operator-owned systems may send to ordinary site spools.
+
+    Reuse the exact central mapping and identity binding. Never write a plain
+    sensor frame to a managed roster's separately verified spool.
+    """
+    routes = forwarding.get("site_keys", {})
+    managed = forwarding.get("fleet_sites", {})
+    require(isinstance(routes, dict) and len(routes) + len(managed) <= 16
+            and routes.keys().isdisjoint(managed), "use separate managed and ordinary site names")
+    if not routes:
+        return {}
+    sources = forwarding["sources"]
+    keys = {secret(forwarding["identity_env"])}
+    for grant in (forwarding, *managed.values()):
+        keys.update(secret(s["key_env"]) for s in grant["sources"].values())
+    for guard in forwarding.get("guards", {}).values():
+        keys.update(secret(env) for env in guard.values())
+    destinations = {}
+    for node, mapping in routes.items():
+        require(re.fullmatch("[a-z][a-z0-9_-]{0,30}", node) and node != "central", "invalid site name")
+        require(isinstance(mapping, dict) and mapping and mapping.keys() <= systems & sources.keys(),
+                "select approved individual sources per site")
+        selected = {}
+        for system, env in mapping.items():
+            key = secret(env)
+            require(key not in keys, "use a separate key for each destination and channel")
+            keys.add(key)
+            selected[system] = dict(sources[system], key_env=env)
+        destinations[node] = {"tenant": forwarding["tenant"], "audience": node, "sources": selected}
+    return destinations
+
+
 def _forward(root, cfg, systems):
     forwarding = service.read(sources.local(root, cfg["forward"]))
     require(forwarding["tenant"] == cfg["tenant"] and forwarding["audience"] == "central"
             and forwarding["identity_env"] and forwarding["sources"], "collector scope mismatch")
-    pins = fleet.channels(cfg, root)
+    pins = fleet.channels(cfg, root, individual=forwarding["sources"])
     require(not systems.intersection(pins), "fleet channels and individual assets must be distinct")
     require(all(forwarding["sources"].get(k) == v for k, v in pins.items()), "review changed fleet bindings")
     require(all("fleet" not in v or k in pins for k, v in forwarding["sources"].items()),
@@ -123,24 +157,24 @@ def _forward(root, cfg, systems):
         group, _, suffix = absent.partition(".")
         require(group in groups and re.fullmatch("[0-9a-f]{24}", suffix), "collector scope mismatch")
     forwarding["sources"] = {k: v for k, v in forwarding["sources"].items() if k in systems or k in pins}
-    if not forwarding["sources"]:
+    if not forwarding["sources"] and not forwarding.get("site_keys"):
         return {}
     adapters.validate_ingress(forwarding)
     fleet.validate_sites(forwarding, pins)
     membership.credentials(forwarding)
+    forwarding["individual_sites"] = _individual_sites(forwarding, {a["id"] for a in cfg["systems"]})
     for src in forwarding["sources"].values():
         require(src["map"] and all(fact in FACTS and fact.startswith(src["domain"] + ".")
                                    for fact in src["map"].values()), "invalid signal map")
     return forwarding
 
 
-def _send(engine, cfg, system, rows, now, sent, *, member=None):
+def _send(engine, cfg, events, now, sent):
     """A replay after a crash has the same event ID. Sign and append only to the pinned recipient's file."""
     recent = {key: at for key, at in sent.items() if now - WINDOW < at}
     frames, stale = [], 0
-    for row in rows:
-        event = adapters.normalize(cfg, system, row, member=member)
-        if not event or event["id"] in recent:
+    for event in events:
+        if event["id"] in recent:
             continue
         if not now - WINDOW < event["time"] <= now + FUTURE:
             stale += 1
@@ -192,12 +226,21 @@ def _monitor(settings, tenant, system, domain, now, *, services=False):
     require(not recent or not counts["drift"])
     result = {"revision": data["active"], "recent_checks": recent, "health_at": data["health_at"],
               "checks": counts["total"] if recent else 0, "denied": counts["denied"] if recent else 0}
+    # A legacy monitor can report aggregate checks without naming any particular operation.
     if recent:
         times = counts.get("target_at", {})
-        require(isinstance(times, dict) and all(t.startswith(domain+".") and type(at) is int
+        require(isinstance(times, dict) and all(t in TARGETS and t.startswith(domain+".") and type(at) is int
                 and 0 < at <= counts["last_check"] for t, at in times.items()))
         result.update(target_at={k: v for k, v in times.items() if now-WINDOW < v},
-                      object_checked_at=counts["last_check"], node=data["node"])
+                      object_checked_at=counts["last_check"], node=data["node"],
+                      expires=counts["last_check"] + WINDOW)
+    if "targets" in data:
+        targets = data["targets"]
+        require(isinstance(targets, list) and targets and all(
+            t in TARGETS and t.startswith(domain + ".") for t in targets))
+        checked = result.get("target_at", {})
+        require(checked.keys() <= set(targets))
+        result["unchecked_targets"] = sorted(set(targets) - checked.keys())
     if services:
         result["services"] = counts.get("services", {}) if counts.get("revision") == data["active"] else {}
     return result
@@ -359,6 +402,14 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                         and policy["mapping"]["time"] == [mapping["time"], mapping["milliseconds"]],
                         "reviewed examples disagree with the observed identity or clock")
             report["stage"] = "mapping_required"
+        if signal and not policy and rows:
+            # Native feeds can contain several record types. For example, a
+            # PostgreSQL log can include ordinary messages between pgAudit rows.
+            # Skip nonmatches just as 'control collect' does. Do not let them
+            # refresh the observed timestamp or conceal drift in a learned schema.
+            selected = [row for row in rows if adapters.extract(signal, row) is not None]
+            report.update(filtered=len(rows) - len(selected), records=len(selected))
+            rows = selected
         since = attached.since if attached else member.since if role else 0
         if since and rows:
             # A snapshot may include earlier records from a prior owner of the same directory ID.
@@ -402,16 +453,19 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             report["activity"] = _observe(state, rows, kinds)
             if signal:
                 report["stage"] = "delivery_error"
+                # Each destination uses the same approved mapping and identity
+                # key. Only the audience and signature change between files.
+                events = [event for row in rows if (event := adapters.normalize(
+                    forwarding, channel, row, member=member_ref)) is not None]
+                report["unmapped"] = len(rows) - len(events)
                 destinations = [forwarding]
-                if role:
-                    destinations.extend({**v, "identity_env": forwarding["identity_env"]}
-                                        for v in forwarding.get("fleet_sites", {}).values() if channel in v["sources"])
+                routes = forwarding.get("fleet_sites" if role else "individual_sites", {})
+                destinations.extend(v for v in routes.values() if channel in v["sources"])
                 for destination in destinations:
                     audience = destination["audience"]
                     key = "sent" if audience == "central" else "sent:" + audience
                     try:
-                        count, stale, state[key] = _send(
-                            engine, destination, channel, rows, now, state.get(key, {}), member=member_ref)
+                        count, stale, state[key] = _send(engine, destination, events, now, state.get(key, {}))
                     except FAILURES as exc:
                         report.setdefault("delivery_errors", {})[audience] = type(exc).__name__
                         continue
@@ -541,6 +595,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     now = int(engine.clock())
     window_now = int(engine.clock()*1000)
     for item, asset in zip(systems, assets):
+        gate = item.get("gate", {})
+        if gate.get("target_at"):
+            gate["expires"] = min(gate.get("expires", now + WINDOW), min(gate["target_at"].values()) + WINDOW)
         if item.get("sql_window", {}).get("until_ms", 0) <= window_now:
             item.pop("sql_window", None)
         sample = item.get("backup", {})
@@ -551,14 +608,15 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
             sample.update(check="expired")
             item["stage"] = "sample_pending"
             item.pop("gate", None)
-        if item["stage"] in (*GOOD, "awaiting_checks") and item["latest"] <= now - asset.get("max_age", WINDOW):
+        if item["stage"] in (*GOOD, "awaiting_checks", "gate_unverified") and (
+                item["latest"] <= now - asset.get("max_age", WINDOW)):
             item.pop("gate", None)
             item["stage"] = "stale"
         elif (item.get("gate", {}).get("health_at", now) < now - 30
               or item.get("gate", {}).get("expires", now + 1) <= now):
             item.pop("gate")
             item["stage"] = "gate_unverified"
-        elif require_gates and item["stage"] in GOOD and not item.get("gate"):
+        elif require_gates and item["stage"] in GOOD and not item.get("gate", {}).get("recent_checks"):
             item["stage"] = "gate_unverified"
         if item.get("format") == "stream":
             if not item.get("gate") or item.get("stream_backend", {}).get("expires", 0) <= now:
@@ -578,7 +636,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                   [min(s["gate"]["health_at"] + 31, s["gate"].get("expires", now + 31))
                    for s in systems if "gate" in s] +
                   [s["stream_backend"]["expires"] for s in systems if "stream_backend" in s] +
-                  [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
+                  [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets)
+                   if r["stage"] in (*GOOD, "gate_unverified", "awaiting_checks", "awaiting_backend", "stream_backend_error")])
     problems = sum(g["stage"] != "ready" for g in groups)
     guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
     delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
@@ -587,6 +646,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     stream_reports = [g["stream_feedback"] for g in guards if "stream_feedback" in g]
     routes = [entry for g in guards for entry in g.get("mesh_routes", [])]
     signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
+    checked = Counter(t for r in systems if r.get("gate", {}).get("recent_checks")
+                      for t in r["gate"].get("target_at", {}))
+    unchecked = Counter(t for r in systems for t in r.get("gate", {}).get("unchecked_targets", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
               "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
               "telemetry_traces": signals["traces"], "telemetry_gaps": stages["telemetry_gap"],
@@ -599,7 +661,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                                      for s in systems if s["stage"] in (*GOOD, "gate_unverified")),
               "database_feeds": sum(bool(s.get("database", {}).get("authorized")) and s["stage"] in
                                     (*GOOD, "gate_unverified") for s in systems),
-              "database_checked": sum(bool(s.get("database")) and bool(s.get("gate")) for s in systems),
+              "database_checked": sum(bool(s.get("database")) and bool(s.get("gate", {}).get("recent_checks"))
+                                      for s in systems),
               "database_window_reports": sum("sql_window" in s for s in systems),
               "host_readers_down": stages["reader_unavailable"], "host_gaps": stages["audit_gap"],
               "host_stale": stages["agent_stale"], "host_waiting": stages["awaiting_agent"],
@@ -649,6 +712,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                    ("admission" in owners[a["id"]].cfg or owners[a["id"]].cfg["kind"] == "haproxy")) for a in assets),
               "healthy_gates": sum("gate" in r for r in systems),
               "recent_gate_checks": sum(bool(r.get("gate", {}).get("recent_checks")) for r in systems),
+              "checked_by_target": dict(checked), "unchecked_by_target": dict(unchecked),
               "stage": "connected" if assets and healthy == len(assets) and not problems else "attention"}
     if guards:
         report["guards"] = guards
@@ -763,32 +827,42 @@ def status(engine, history=False):
     require(report and "expires" in report, "no completed inventory pass")
     invalid = engine.store.get("inventory_invalid")
     stopped = engine.store.get("receiver_stopped")
-    now_ms = int(engine.clock()*1000)
+    now = engine.clock()
+    now_ms = int(now * 1000)
+    expired = invalid or stopped or not coverage.current(report, now)
     for item in report["systems"]:
-        if invalid or stopped or item.get("sql_window", {}).get("until_ms", 0) <= now_ms:
+        if expired or item.get("sql_window", {}).get("until_ms", 0) <= now_ms:
             item.pop("sql_window", None)
-        if invalid or stopped or item.get("stream_backend", {}).get("expires", 0)*1000 <= now_ms:
+        if expired or item.get("stream_backend", {}).get("expires", 0)*1000 <= now_ms:
             item.pop("stream_backend", None)
     report["database_window_reports"] = sum("sql_window" in item for item in report["systems"])
-    if (summary := report.get("coverage")) and (
-            invalid or stopped or min(report["expires"], summary["expires"]) <= engine.clock()):
+    if (summary := report.get("coverage")) and (expired or not coverage.current(summary, now)):
         coverage.expire(summary, "expired")
         if report["stage"] == "connected":
             report["stage"] = "attention"
     for guard in report.get("guards", []):
-        if invalid or stopped or guard.get("streams", {}).get("until", 0) <= engine.clock():
+        if expired or guard.get("streams", {}).get("until", 0)*1000 <= now_ms:
             guard.pop("streams", None)
-    if invalid or stopped or report["expires"] <= engine.clock():
+    if expired:
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
-                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
+                      recent_gate_checks=0, checked_by_target={}, unchecked_by_target={},
+                      catalog_events=0, catalog_metrics=0, backup_verified=0,
                       telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0,
                       guests=0, guests_checked=0, guests_running=0, guests_paused=0, guests_crashed=0,
                       desktops=0, desktops_checked=0, desktops_opened=0,
                       mesh_listed=0, mesh_http_checked=0, mesh_tcp_checked=0, mesh_published=0,
                       stream_listed=0, stream_checked=0, stream_opened=0, stream_backend_errors=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
+        report["stages"] = {report["stage"]: report["total"]}
+        for guard in report.get("guards", []):
+            guard.update(receipt_verified=False, recent_checks=0, eligible=0)
         for item in report["systems"]:
+            item.update(previous_stage=item["stage"], stage=report["stage"], reachable=False)
+            item.pop("gate", None)
+            if "desktop" in item:
+                item["desktop"].pop("last_opened", None)
+                item["desktop"].pop("openings", None)
             if "telemetry" in item:
                 item["telemetry"].update(fresh=[], expired=True)
             if item.get("backup", {}).get("check") == "verified":

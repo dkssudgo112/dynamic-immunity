@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Allow explicitly selected [individual inventory sources](docs/inventory.md) to sign the same evidence separately for central review and local enforcement. Reject reused keys and conflicting trust zones for the same audit feed. Skip unrelated records in mixed native logs.
+- Report recent checks and outstanding signed monitor targets per operation. Expire cached results with the supporting site and backend evidence. [Verify all 46 eligible callbacks](scripts/coverage_lab.py) against a reference list.
+- Inspect bounded prefixes of large and streamed middleware requests and replay their contents. Keep site credentials out of MCP child processes and Defender CLIs. Include checkouts under CI build directories in dependency inventory and source review.
+- Release shared in-memory SQLite connections when their store goes away and close failed Fleet and model HTTP responses before retrying.
+
 - Add [AI setup and gateway](docs/ai-gateway.md) with named model profiles, private credential references, verification, ordered role routes, loopback-only and offline modes, tool permissions, and shared daily spending limits. Treat an empty provider list as disabled.
 
 - Ship [immunity-connect](docs/connecting-products.md) for application workspaces. Test new mappings offline and verify live exports and fixed audit reads. Compare independent asset lists against per-operation evidence across trusted observers.

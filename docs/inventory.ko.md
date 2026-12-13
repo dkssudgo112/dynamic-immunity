@@ -33,6 +33,8 @@ immunity --home .immunity/observer onboard connections --history
 | `design`, `shadow` | 어댑터 작성자, 개정 번호, 생성 경로, 새 입력에서의 제한 예상 수와 형식 변화. 업무 결과 라벨이 없으면 정확도를 계산할 수 없음 |
 | `monitored`, `healthy_gates` | 상태 확인을 요청한 자산 수와 해당 계약의 일반 배포 노드가 최근 30초 내 정상으로 확인된 수 |
 | `recent_gate_checks` | 위 노드 중 같은 버전이 최근 5분 내 실제 작업 검사 요청을 받은 수. 한 번의 호출로 모든 접근 경로를 확인할 수는 없음 |
+| `checked_by_target` | 실제 검사한 작업별 자산 수. 같은 자산에서 조회를 여러 번 해도 `database.read`에 한 번만 집계한다. 거부한 검사도 포함한다 |
+| `unchecked_by_target` | 서명된 제품 모니터가 선언한 작업 중 5분 내 검사 증거가 없는 작업별 자산 수. 작업 목록을 제공하지 않는 구버전이나 미등록 자산의 누락은 [독립 명부와 비교](connecting-products.ko.md)한다 |
 | `attention`, `stages` | 확인이 필요한 자산 수와 사유. `source_error`는 입력·인증, `mapping_required`는 필드 대응, `design_error`는 표본·작성자, `schema_drift`는 형식 변경, `stale`은 오래된 자료를 확인 |
 
 `--require-gates`를 붙이면 모든 자산에 정상인 현장 엔진과 최근 작업 검사가 있어야 종료 코드 0을 받는다. 기본값은 관찰 연결을 검증한다. 요청한 상태 확인이 실패하거나 목록이 비었거나 미해결 항목이 있으면 단발 실행은 2를 반환한다. 반복 모드는 다음 주기에 재시도한다. `onboard connections`는 저장된 마지막 결과만 읽는다. `expired` 또는 `inventory_error`이면 세부 항목은 과거 기록이다. `--history`는 최근 256회 요약과 최대 90일의 UTC 일별 관측 건수를 제공한다. 일별 `observing / total`은 조회한 자산 건수 기준이다. 점검 자체가 멈춘 동안의 시간을 가동 시간으로 계산하지 않는다.
@@ -73,3 +75,27 @@ immunity --home .immunity/observer onboard connections --history
 JSON 목록 최상위에 `"forward":"collector.json"`을 지정한다. [수집기 설정](enterprise.ko.md#설치와-데이터-계약)의 `tenant`, `identity_env`, `audience: central`과 소스별 `format`, `zone`, `key_env`, `domain`, `map`이 필요하다. 소스 이름은 시스템 ID와 일치시킨다. 관찰기에서 명시적으로 허용한 신호만 가명 처리하고 서명해 `connections/central.jsonl`에 추가한다. 최근 5분을 벗어난 신호는 전송하지 않는다.
 
 중앙 홈에는 신원 가명화 키를 주지 않는다. 서명된 파일만 별도로 전달해 `control.spool`로 지정하고 중앙 Defender를 실행한다. 파일 하나에는 작성자 하나만 둔다. 전달 확인 후 주기적으로 교체한다. 128MiB에 도달하면 기록을 중단하고 `delivery_error`를 표시한다. 전송 도중 재시작해도 중앙 수신기가 같은 ID를 중복 처리하지 않는다. 오류·복구·제거와 새 작업 알림은 설정된 [알림 채널](../README.ko.md#알림과-승인)의 심각도 설정을 따른다.
+
+### 개별 시스템의 현장 전달
+
+명부의 `systems`에 직접 등록한 자산은 기본적으로 중앙에만 전달한다. 이미 승인한 현장 정책에도 같은 신호가 필요하다면 수집기 전용 파일에 `site_keys`를 추가한다. 예를 들어 현장 `office`에 두 소스만 허용하는 `collector.json`은 다음과 같다.
+
+```json
+{
+  "tenant": "example",
+  "audience": "central",
+  "identity_env": "DI_IDENTITY",
+  "sources": {
+    "identity": {"format":"json","domain":"iam","zone":"login","key_env":"DI_CENTRAL_IAM","map":{"risk":"iam.risk"}},
+    "billing": {"format":"json","domain":"database","zone":"finance","key_env":"DI_CENTRAL_DB","map":{"bulk":"database.bulk"}}
+  },
+  "site_keys": {"office": {"identity":"DI_OFFICE_IAM","billing":"DI_OFFICE_DB"}}
+}
+```
+
+1. 두 원본은 독립적인 기록이어야 한다. 같은 파일을 다른 경로로 지정해도 서로 다른 신뢰 구역으로 쓸 수 없다. 가명화 키와 소스·수신자별 서명 키는 각각 다른 난수로 준비한다. 파일에는 환경변수 이름만 넣는다.
+2. 기존 [현장 노드 설정](enterprise.ko.md#설치와-데이터-계약)에서 `node`와 `audience`는 `office`로 맞춘다. 허용한 소스의 형식·영역·구역·매핑과 가명화 키를 일치시키고 각 `key_env`에 현장용 이름을 쓴다. 중앙은 중앙 전용 서명 키만 받는다. 수집기 설정 파일 자체를 배포하지 않는다.
+3. `onboard connect`가 쓰는 `connections/central.jsonl`과 `connections/site-office.jsonl`을 각 수신자의 전용 `spool` 경로로 전달한다. 파일 운반과 순환은 운영자가 맡는다. `site_keys`와 `fleet_sites`의 현장 이름을 분리한다. 관리 명부 전용 파일에는 일반 신호를 섞지 않는다.
+4. `emitted`와 `site_emitted.office`는 수집기가 파일에 쓴 건수다. `filtered`는 형식 필터에서 제외된 기록, `unmapped`는 신호로 승인되지 않은 작업이다. `delivery_errors`가 있으면 해당 수신자 파일의 디스크와 권한을 확인하고 다시 수집한다. 서명 검증과 수신 건수는 각 노드의 `control status`에서 확인한다. 정책 적용은 별도로 실제 제품에서 확인한다.
+
+신호 공유를 중단하려면 해당 소스를 `site_keys`에서 제거한다. 이미 작성한 자료, 배포한 정책과 기한이 남은 제한은 각각 별도로 관리한다. 입력 파일의 이전 위치까지 다시 읽지는 않는다.

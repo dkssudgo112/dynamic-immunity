@@ -345,6 +345,19 @@ class StoreCloseCase(unittest.TestCase):
                 store.close()
                 shared.close()
 
+    def test_temporary_memory_store_releases_its_shared_connection(self):
+        import gc
+        import sqlite3
+
+        store = Store(":memory:")
+        store.put("temporary", True)
+        handle = store.conn
+        self.assertIs(store.conn, handle)
+        del store
+        gc.collect()
+        with self.assertRaises(sqlite3.ProgrammingError):
+            handle.execute("SELECT 1")
+
     def test_close_reaches_connections_opened_on_other_threads(self):
         import sqlite3
         import threading

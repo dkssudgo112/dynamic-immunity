@@ -52,6 +52,25 @@ class Authors(unittest.TestCase):
         with patch.object(providers.CliProvider, "available", return_value=(True, "fake")):
             self.assertEqual([p.name for p in self.route(provider="defender").providers], ["codex", "agy"])
 
+    def test_model_error_closes_the_response_before_fallback(self):
+        from urllib.error import HTTPError
+
+        error = HTTPError("https://model.invalid", 503, "unavailable", {}, io.BytesIO(b"private"))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(providers.ProviderError, "HTTP 503"):
+                providers.OpenAICompatible(env={})._post("https://model.invalid", {}, {}, 1)
+        self.assertTrue(error.closed)
+
+    def test_defender_cli_does_not_inherit_site_authority(self):
+        env = {"PATH": "bin", "DI_IDENTITY": "private", "DI_RECEIPT_TEST": "private",
+               "DI_FLEET_SOURCE": "private", "IMMUNITY_FLEET_TOKEN": "private", "APP_GUARD_KEY": "private"}
+        config = {"agent": {"control_client": {"key_env": "APP_GUARD_KEY"}}, "defender": {"providers": []}}
+        roster = providers.Roster(config, env)
+        with patch.object(subprocess, "run", return_value=Mock(returncode=0, stdout="ok")) as run:
+            providers.CliProvider(env=roster.env)._run(["model"], "job", Path.cwd(), 10)
+        self.assertEqual(run.call_args.kwargs["env"], {"PATH": "bin"})
+        self.assertIn("APP_GUARD_KEY", env)
+
     def test_cli_scratch_flags_environment_and_output_protocols(self):
         fake = {"PATH": "bin", "HOME": "/operator", "UNRELATED_SECRET": "private",
                 "DI_PANEL_KEY": "private", "ANTHROPIC_API_KEY": "private", "OPENAI_API_KEY": "private",

@@ -220,8 +220,9 @@ class Fleet(unittest.TestCase):
         result = fleet.Link(self.a, fleet.http_sender(url, TOKEN, "a"), "a").step()
         self.assertGreater(result["sent"], 0)
         self.assertEqual(self.request(self.hub_engine, "/", "203.0.113.5").stage, "blocked")
-        with self.assertRaisesRegex(ValueError, "403"):
+        with self.assertRaisesRegex(ValueError, "403") as rejected:
             fleet.Link(self.b, fleet.http_sender(url, "x" * 40, "b"), "b").step()
+        self.assertTrue(rejected.exception.__cause__.closed)
 
         body = json.dumps({"node": "b", "seq": 1, "push": {}, "have": {}}).encode()
 
@@ -230,8 +231,10 @@ class Fleet(unittest.TestCase):
                 "X-Immunity-Node": node, "X-Immunity-Time": when,
                 "X-Immunity-Signature": fleet.sign(TOKEN, when, node, signed_body)})
             try:
-                return urllib.request.urlopen(request, timeout=5).status
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    return response.status
             except urllib.error.HTTPError as exc:
+                exc.close()
                 return exc.code
         current = repr(time.time())
         self.assertEqual(post(current, "b", body, body), 200)

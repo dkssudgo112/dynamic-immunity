@@ -26,6 +26,11 @@ GOOD = {"observing", "idle", "awaiting_checks", "gate_unverified", "awaiting_bac
 OK = {"observed", "checked"}
 
 
+def current(snapshot, now):
+    """Do not revive cached observations after a wall clock rollback."""
+    return snapshot["at"] <= now + FUTURE and now < snapshot["expires"]
+
+
 def _peers(engine, requested):
     paths, seen = {}, set()
     if engine.store.path != ":memory:":
@@ -123,14 +128,23 @@ def _resolve(result, check, item, now):
         return "observed" if result["observed"] else "listed_only"
     result["confirmed"] = {op: proof[op] for op in result["required"] if op in proof}
     result["missing"] = sorted(set(result["required"])-result["confirmed"].keys())
+    if result["confirmed"]:
+        # A peer can retain a directory longer than its signed receipts. Cache a
+        # comparison only while every fact supporting its counts is still valid.
+        gate = item["gate"]
+        end = min(gate["health_at"] + 31, min(result["confirmed"].values()) + WINDOW)
+        result["expires"] = min(end, gate.get("expires", end))
     if result["missing"]:
         return "missing_checks" if item.get("gate") else "unverified_gate"
     backend = item.get("stream_backend", {})
     if stage == "stream_backend_error":
         return stage
-    if rule.get("backend") and not (item.get("format") == "stream" and backend.get("opened") is True
-            and backend["expires"] > now and max(check.since, now-WINDOW+1) <= backend["at"] <= now+FUTURE):
-        return "awaiting_backend"
+    if rule.get("backend"):
+        if not (item.get("format") == "stream" and backend.get("opened") is True
+                and type(backend.get("at")) is int and type(backend.get("expires")) is int
+                and backend["expires"] > now and max(check.since, now-WINDOW+1) <= backend["at"] <= now+FUTURE):
+            return "awaiting_backend"
+        result["expires"] = min(result["expires"], backend["expires"], backend["at"] + WINDOW)
     return "checked"
 
 
@@ -171,7 +185,7 @@ def compare(engine, plan, local, peers):
             counts["required_operations"] += len(result["required"])
             counts["confirmed_operations"] += len(result["confirmed"])
             if result["confirmed"]:
-                expires = min(expires, min(result["confirmed"].values()) + WINDOW)
+                expires = min(expires, result["expires"])
             if result["stage"] not in OK and not asset.problem:
                 reasons[result["stage"]] += 1
         if asset.problem:
@@ -255,7 +269,7 @@ def public_summary(engine):
     if not summary:
         return None
     if (engine.store.get("inventory_invalid") or engine.store.get("receiver_stopped")
-            or summary["expires"] <= engine.clock()):
+            or not current(summary, engine.clock())):
         expire(summary, "expired")
     return {k: summary[k] for k in ("stage", "at", "expected", "checked", "observe_only", "needs_review",
                                     "required_operations", "confirmed_operations", "unmatched", "unlisted_exports")}
@@ -267,8 +281,9 @@ def status(engine, *, gaps=False, history=False, resolve=None):
         detail = engine.store.get("coverage_detail")
         require(detail and detail["summary"] == report.get("coverage"), "connect with --scope before checking coverage")
         summary = detail["summary"]
+        now = engine.clock()
         if (engine.store.get("inventory_invalid") or engine.store.get("receiver_stopped")
-                or min(report["expires"], summary["expires"]) <= engine.clock()):
+                or not current(report, now) or not current(summary, now)):
             expire(summary, "expired")
             for row in detail["assets"]:
                 row.update(stage="expired", next="refresh_observer", paths=[])

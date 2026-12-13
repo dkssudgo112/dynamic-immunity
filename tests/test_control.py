@@ -160,7 +160,7 @@ class Signed(Isolated):
         self.assertFalse(result["done"])
         return release.approve(packet, self.trust, self.outbox, ticket, self.keys["approval"], self.clock())
 
-    def deploy(self):
+    def deploy(self, *, with_evidence=True):
         granted = self.reviewed()
         pilot = release.publish(granted, self.trust, self.keys["publication"], self.clock())
         self.pilot.install(pilot)
@@ -170,7 +170,8 @@ class Signed(Isolated):
         proof = self.pilot.attest(self.keys["witness"])
         artifact = release.publish(granted, self.trust, self.keys["publication"], self.clock(), proof)
         self.live.install(artifact)
-        self.alert(self.live)
+        if with_evidence:
+            self.alert(self.live)
         return artifact
 
     def alert(self, site):
@@ -334,6 +335,50 @@ class Signed(Isolated):
         self.deploy()
         self.assertEqual(status(headers), 403)
         self.assertEqual(status({**headers, "X-DI-Actor": "bob"}), 204)
+
+    def test_individual_inventory_enforces_offline_and_central_review_is_independent(self):
+        from dynamic_immunity.adapters.claude_code import handle
+        from dynamic_immunity.control import service
+        from dynamic_immunity.onboarding import inventory
+
+        self.deploy(with_evidence=False)
+        observer, _ = make_engine()
+        observer.clock = self.clock
+        self.addCleanup(observer.store.close)
+        root = observer.home.parent
+        keys, systems = {}, []
+        for name, source in self.live.cfg["sources"].items():
+            source["key_env"] = keys[name] = "DI_SITE_" + name.upper()
+            systems.append({"id": name, "source": {"file": name + ".json"}})
+            (root / (name + ".json")).write_bytes(model.canonical({
+                "event": "high", "time": int(self.clock()), "actor": "alex", "notes": "never transmitted"}))
+        (root / "collector.json").write_bytes(model.canonical(dict(self.config, site_keys={"site": keys})))
+        manifest = root / "systems.json"
+        manifest.write_bytes(model.canonical({"tenant": "example", "systems": systems, "forward": "collector.json"}))
+        tool = {"hook_event_name": "PreToolUse", "session_id": "session", "tool_name": "Read",
+                "tool_input": {"file_path": "README.md"}}
+        with patch.dict(os.environ, {k: secrets.token_hex() for k in keys.values()}):
+            settings = {"key_env": "DI_GATE", "port": self.proxy(), "actor": "alex"}
+            self.engine.config["agent"]["control_client"] = settings
+            self.assertIsNone(handle(tool, self.engine))
+            report = inventory.reconcile(observer, manifest)
+            self.assertEqual(report["recent_gate_checks"], 0)
+            self.assertEqual(sum(row["site_emitted"]["site"] for row in report["systems"]), 3)
+            folder = observer.home / "connections"
+            self.live.cfg["spool"] = str(folder / "site-site.jsonl")
+            self.assertEqual(service.local_tick(self.live)["input"]["accepted"], 3)
+            self.assertEqual(handle(tool, self.engine)["hookSpecificOutput"]["permissionDecision"], "deny")
+            settings["actor"] = "bob"
+            self.assertIsNone(handle(tool, self.engine))
+            settings["actor"] = "alex"
+        central = self.memory()
+        cfg = dict(self.config, spool=str(folder / "central.jsonl"))
+        del cfg["identity_env"]
+        self.assertEqual(service.spool(central, cfg, self.clock())["accepted"], 3)
+        self.assertEqual(len(stream.process(central, "example", self.clock())["cases"]), 1)
+        self.assertFalse(stream.examples(central, "example"))
+        self.clock.now += 120
+        self.assertIsNone(handle(tool, self.engine))
 
     def test_signed_sidecar_hooks_for_agent_and_mcp(self):
         from dynamic_immunity.adapters.claude_code import handle

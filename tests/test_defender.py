@@ -297,6 +297,23 @@ class Worker(unittest.TestCase):
 
 
 class AdvisoriesAndSurvey(unittest.TestCase):
+    def test_ci_checkout_is_visible_but_private_and_generated_files_are_not(self):
+        from dynamic_immunity.feeds import osv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "build" / "checkout"
+            root.mkdir(parents=True)
+            (root / "requirements.txt").write_text("sample==1.0")
+            for folder in ("build", "node_modules", ".immunity", ".git", ".SSH", "ai-keys", ".kube", ".aws"):
+                (root / folder).mkdir()
+                (root / folder / "requirements.txt").write_text("ignored==1.0")
+            for file in (".env", ".env.local", "client.key", "server.pem"):
+                (root / file).write_text("private fixture")
+            self.assertEqual([p["name"] for p in osv.inventory(root)], ["sample"])
+            self.assertEqual(pack_files(root), "=== requirements.txt ===\nsample==1.0")
+            self.assertEqual(pack_files(root / ".immunity"), "")
+            self.assertEqual(osv.inventory(root / ".git"), [])
+
     def test_advisory_becomes_a_temporary_rule(self):
         rule = {"title": "block export of arbitrary paths", "surface": "server",
                 "match": {"all": [{"field": "path_clean", "op": "startswith", "value": "/api/v4/unsafe-export"}]}}

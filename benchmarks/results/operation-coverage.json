@@ -3,6 +3,7 @@
   "domains": {
     "agent": {
       "allowed": 3,
+      "monitor_confirmed": 1,
       "native_denials_preserved": 4,
       "operations": [
         "tool"
@@ -11,6 +12,7 @@
     },
     "backup": {
       "allowed": 3,
+      "monitor_confirmed": 1,
       "native_denials_preserved": 4,
       "operations": [
         "write"
@@ -19,6 +21,7 @@
     },
     "cloud": {
       "allowed": 12,
+      "monitor_confirmed": 4,
       "native_denials_preserved": 16,
       "operations": [
         "read",
@@ -30,6 +33,7 @@
     },
     "database": {
       "allowed": 12,
+      "monitor_confirmed": 4,
       "native_denials_preserved": 16,
       "operations": [
         "read",
@@ -41,6 +45,7 @@
     },
     "gerrit": {
       "allowed": 18,
+      "monitor_confirmed": 6,
       "native_denials_preserved": 24,
       "operations": [
         "read",
@@ -54,6 +59,7 @@
     },
     "host": {
       "allowed": 12,
+      "monitor_confirmed": 4,
       "native_denials_preserved": 16,
       "operations": [
         "execute",
@@ -65,6 +71,7 @@
     },
     "iam": {
       "allowed": 9,
+      "monitor_confirmed": 3,
       "native_denials_preserved": 12,
       "operations": [
         "login",
@@ -75,6 +82,7 @@
     },
     "jenkins": {
       "allowed": 12,
+      "monitor_confirmed": 4,
       "native_denials_preserved": 16,
       "operations": [
         "build",
@@ -86,6 +94,7 @@
     },
     "mcp": {
       "allowed": 3,
+      "monitor_confirmed": 1,
       "native_denials_preserved": 4,
       "operations": [
         "call"
@@ -94,6 +103,7 @@
     },
     "network": {
       "allowed": 6,
+      "monitor_confirmed": 2,
       "native_denials_preserved": 8,
       "operations": [
         "connect",
@@ -103,6 +113,7 @@
     },
     "pam": {
       "allowed": 9,
+      "monitor_confirmed": 3,
       "native_denials_preserved": 12,
       "operations": [
         "checkout",
@@ -113,6 +124,7 @@
     },
     "service": {
       "allowed": 15,
+      "monitor_confirmed": 5,
       "native_denials_preserved": 20,
       "operations": [
         "access",
@@ -125,6 +137,7 @@
     },
     "vdi": {
       "allowed": 6,
+      "monitor_confirmed": 2,
       "native_denials_preserved": 8,
       "operations": [
         "connect",
@@ -134,6 +147,7 @@
     },
     "virtualization": {
       "allowed": 12,
+      "monitor_confirmed": 4,
       "native_denials_preserved": 16,
       "operations": [
         "console",
@@ -145,6 +159,7 @@
     },
     "web": {
       "allowed": 6,
+      "monitor_confirmed": 2,
       "native_denials_preserved": 8,
       "operations": [
         "request",
@@ -154,6 +169,7 @@
     }
   },
   "eligible": 46,
+  "monitor_confirmed": 46,
   "native_denials_preserved": 184,
   "reserved_refused": [
     "backup.delete",

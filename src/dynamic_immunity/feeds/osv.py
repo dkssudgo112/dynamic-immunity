@@ -15,11 +15,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from .. import project
 from ..engine import Engine
 from . import sbom
 
 API = "https://api.osv.dev"
-SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity"}
 Fetch = Callable[[str, dict[str, Any] | None], dict[str, Any]]
 _PIN = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*==\s*([A-Za-z0-9][A-Za-z0-9.!+_-]*)")
 _LOCK = re.compile(r'name\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"')
@@ -34,9 +34,7 @@ def inventory(root: Path) -> list[dict[str, str]]:
         found.setdefault(key, {"name": name, "version": version, "ecosystem": ecosystem,
                                "source": source.name})
 
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or any(part in SKIP for part in path.parts):
-            continue
+    for path in sorted(project.files(root)):
         name = path.name.lower()
         try:
             if name.startswith("requirements") and name.endswith(".txt"):

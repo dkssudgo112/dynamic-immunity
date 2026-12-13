@@ -245,6 +245,88 @@ class AuthzCase(unittest.TestCase):
 
 
 class InProcessCase(unittest.TestCase):
+    def test_wsgi_inspects_a_prefix_and_replays_the_stream_up_to_its_boundary(self):
+        engine, _ = make_engine(server={"max_inspect_bytes": 12})
+        self.addCleanup(engine.store.close)
+        seen = []
+
+        def app(environ, start_response):
+            stream = environ["wsgi.input"]
+            seen.append(stream.read(2) + stream.readline() + b"".join(stream))
+            start_response("200 OK", [])
+            return [b"ok"]
+
+        def run(data, terminated=False):
+            stream = io.BytesIO(data if terminated else data + b"next request")
+            env = {"REQUEST_METHOD": "POST", "PATH_INFO": "/upload", "CONTENT_TYPE": "text/plain",
+                   "HTTP_USER_AGENT": BROWSER["User-Agent"], "wsgi.input": stream}
+            if terminated:
+                env["wsgi.input_terminated"] = True
+            else:
+                env["CONTENT_LENGTH"] = str(len(data))
+            response = []
+            list(wsgi.ImmunityMiddleware(app, engine)(env, lambda status, headers: response.append(status)))
+            return response[0], stream.tell()
+
+        ordinary = b"a line across the boundary\nrest\n"
+        for terminated in (False, True):
+            self.assertEqual(run(ordinary, terminated), ("200 OK", len(ordinary)))
+            self.assertEqual(run(b"invalid\x00" + ordinary, terminated), ("403 Forbidden", 12))
+        self.assertEqual(seen, [ordinary, ordinary])
+        with mock.patch.object(engine, "evaluate", side_effect=RuntimeError):
+            self.assertEqual(run(ordinary), ("200 OK", len(ordinary)))
+            self.assertEqual(seen[-1], ordinary)
+
+    def test_wsgi_does_not_pull_an_unframed_input_stream(self):
+        stream = mock.Mock()
+        for value in ("", "invalid", "0"):
+            self.assertEqual(wsgi._inspect({"wsgi.input": stream, "CONTENT_LENGTH": value}, 1024), b"")
+        stream.read.assert_not_called()
+
+    def test_asgi_inspects_unlengthened_and_large_bodies_then_replays_unread_bytes(self):
+        engine, _ = make_engine(server={"max_inspect_bytes": 8})
+        self.addCleanup(engine.store.close)
+        seen = []
+
+        async def run(data, headers=(), padding=0):
+            queue = [{"type": "http.request", "more_body": True}] * padding + [
+                {"type": "http.request", "body": data[:3], "more_body": True},
+                {"type": "http.request", "body": data[3:], "more_body": True},
+                {"type": "http.request", "body": b"tail"}]
+            statuses = []
+
+            async def receive():
+                return queue.pop(0)
+
+            async def send(message):
+                if "status" in message:
+                    statuses.append(message["status"])
+
+            async def app(scope, replay, send):
+                self.assertEqual(len(queue), 1)
+                body = b""
+                while True:
+                    message = await replay()
+                    body += message.get("body", b"")
+                    if not message.get("more_body"):
+                        break
+                seen.append(body)
+                await send({"type": "http.response.start", "status": 200})
+
+            scope = {"type": "http", "method": "POST", "path": "/upload",
+                     "headers": [(b"content-type", b"text/plain"), *headers]}
+            await asgi.ImmunityMiddleware(app, engine)(scope, receive, send)
+            return statuses[0], len(queue)
+
+        data = b"first chunk and more"
+        self.assertEqual(asyncio.run(run(data, padding=256)), (200, 0))
+        for headers in ([], [(b"content-length", b"24")]):
+            self.assertEqual(asyncio.run(run(b"first\x00chunk and more", headers)), (403, 1))
+        self.assertEqual(seen, [data + b"tail"])
+        with mock.patch.object(engine, "evaluate", side_effect=RuntimeError):
+            self.assertEqual(asyncio.run(run(data)), (200, 0))
+            self.assertEqual(seen[-1], data + b"tail")
+
     def test_wsgi(self):
         engine, _ = make_engine()
         seen = []

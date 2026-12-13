@@ -497,6 +497,7 @@ def http_sender(url: str, token: str, node: str, *, cafile: str = "", timeout: f
             with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
                 return json.loads(response.read(MAX_BODY + 1))
         except urllib.error.HTTPError as exc:
+            exc.close()
             raise ValueError(f"the hub answered {exc.code}") from exc
 
     return send

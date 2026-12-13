@@ -7,7 +7,7 @@ import re
 import secrets
 
 from ..control import gates, service
-from ..control.model import HEX, WINDOW, canonical, digest, exact, mac, name, require, secret
+from ..control.model import HEX, TARGETS, WINDOW, canonical, digest, exact, mac, name, require, secret
 
 TTL = 30
 MAX_SPOOL = 128 * 1024 * 1024
@@ -106,7 +106,8 @@ def _attach(info, item, key, seq, now):
     ref, checked, total, denied, targets = info["checks"][key]
     require(ref == seq and type(checked) is int and now - WINDOW < checked <= now)
     require(type(total) is int and type(denied) is int and total > 0 and 0 <= denied <= total)
-    require(isinstance(targets, list) and targets and all(t.startswith(item["domain"] + ".") for t in targets))
+    require(isinstance(targets, list) and targets and all(
+        t in TARGETS and t.startswith(item["domain"] + ".") for t in targets))
     times = info.get("target_times", {}).get(key, [checked] if len(targets) == 1 else None)
     target_at = {}
     if times is not None:

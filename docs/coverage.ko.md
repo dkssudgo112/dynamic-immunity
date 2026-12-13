@@ -4,6 +4,45 @@
 
 **관리 명부에 신규 자산이 올라오면 승인한 역할과 연결 방식에 따라 등록할 수 있다.** 수집기, 인증서, 접근 권한과 실제 업무가 통과할 검사 지점의 최초 설정은 필요하다. 지원 범위는 제품 이름과 업무 동작을 함께 봐야 한다. 예를 들어 Gerrit의 브랜치 삭제 거부를 확인했어도 프로젝트 권한 변경까지 검사한다는 뜻은 아니다.
 
+## 전체 연동 지도
+
+기본 엔진은 요청과 도구 호출을 실행 전에 판정한다. Defender는 사건과 정상 업무를 비교해 규칙을 제안한다. 웹과 에이전트 규칙은 재현 시험과 관찰을 거친다. 여러 시스템의 신호를 결합하는 기업용 정책은 검토자가 분류한 사례로 학습하고 독립 검증, 서명과 시범 배포를 거친다. 두 경로 모두 제품 자체의 권한 검사를 유지한다.
+
+| 기본 시스템을 연결하는 위치 | 무엇을 할 수 있나 | 확인할 한계 |
+|---|---|---|
+| [HTTP 프록시와 애플리케이션](deployment.md#servers) | Python·Rust 프록시, nginx 등의 외부 인가 요청, Python WSGI·ASGI 미들웨어, 직접 호출하는 `Engine.evaluate`와 `feedback` | 외부 인가 요청에서는 원본 본문과 실제 응답을 알 수 없다. 본문 검사 범위는 [배포 가이드](deployment.md#what-is-read-of-a-body)를 따른다 |
+| [Claude Code와 MCP](deployment.md#ai-agents) | 도구 실행 전 훅, 실행 후 결과, 표준 입출력 MCP 프록시, 도구 정의 변경 검토 | 연결한 세션과 프록시를 통과하는 작업만 검사한다 |
+| [호스트 센서](../src/dynamic_immunity/sensors/) | SSH·nginx 인증 실패와 카나리아 파일 변경을 현장 엔진에 반영한다 | 로그와 파일 상태는 발생 후에 읽는다 |
+| [공급망과 패치](deployment.md#security-updates) | 의존성·SBOM과 권고를 대조하고 등록된 업데이트나 격리된 코드 패치를 검토한다 | 적용과 복구에는 승인과 제품별 결과 확인이 필요하다 |
+| [운영과 정책 공유](fleet.md) | 대시보드·Prometheus, [알림과 승인 채널](channels.md), Fleet 허브·백신 팩으로 사건과 정책을 공유한다 | 채널 승인과 기업 정책 서명은 별도 절차다 |
+
+[기업용 계약](../src/dynamic_immunity/control/model.py)에는 **16개 영역, 53개 작업, 51개 신호**가 있다. 작업 이름은 영역과 동작을 점으로 이은 값이다. 예를 들어 `database.read`를 확인해도 `database.export`에는 자체 검사 기록이 필요하다. 아래의 모든 작업은 해당 제품이 신뢰하는 실행 지점에 연결해야 효력이 있다.
+
+| 영역 | 계약에 정의된 동작 | 구현된 연결 지점과 현장에 남는 일 |
+|---|---|---|
+| `web` | `request`, `admin` | 인증을 마친 프록시의 `/check` 또는 앱의 `client.permits`. 관리 작업 구분은 서비스가 맡는다 |
+| `agent` | `tool` | Claude Code 훅과 Python 도구 판정에 `agent.control_client`를 지정한다 |
+| `mcp` | `call` | MCP 호출은 `agent.tool`과 `mcp.call`을 모두 검사한다 |
+| `vdi` | `connect`, `session` | [Guacamole](guacamole.ko.md) 터널 개설과 [세션별 승인 조치](sessions.ko.md)를 구분한다 |
+| `iam` | `login`, `grant`, `session` | Keycloak·사내 앱은 개별 세션을 조회·조치한다. 로그인과 권한 부여에는 제품 내부의 인가 훅이 필요하다 |
+| `pam` | `checkout`, `elevate`, `session` | Vault 감사 입력과 사내 PAM 세션을 연결한다. 자격 증명 대여·권한 상승은 실행 전 검사 지점이 필요하다 |
+| `host` | `execute`, `file`, `syscall`, `egress` | [호스트 감사](host-audit.ko.md), Linux 파일 열기 훅과 모듈 감시가 있다. 전역 통제는 OS·EDR 연동에 달려 있다 |
+| `network` | `connect`, `egress` | HAProxy는 새 TCP 연결을 검사한다. 송신 통제는 방화벽·프록시의 집행 지점에 연결한다 |
+| `database` | `read`, `write`, `admin`, `export` | SQLite 인가 함수, SQLAlchemy 실행·커밋, 계정별 DB 뷰가 있다. DB 뷰 권한 갱신 횟수와 개별 SQL 실행 횟수를 분리한다 |
+| `virtualization` | `console`, `configure`, `snapshot`, `delete` | [libvirt·polkit](virtualization.ko.md)에서 설정한 권한을 검사한다. vCenter 명부 조회는 관측에 해당한다 |
+| `gerrit` | `read`, `push`, `merge`, `permissions`, `plugin`, `delete` | 수신·ref 변경 훅은 `push`에 연결된다. 병합, 삭제와 설정 변경 등은 별도 인가 지점에서 확인한다 |
+| `jenkins` | `build`, `configure`, `deploy`, `credentials` | 내장 배포 훅은 `deploy`를 담당한다. 나머지는 관리자가 통제하는 플러그인이나 공통 라이브러리에 연결한다 |
+| `cloud` | `read`, `write`, `grant`, `delete` | Kubernetes Pod 생성·갱신은 `cloud.write`에 연결된다. CloudTrail은 감사 자료를 제공한다 |
+| `backup` | `write`, `delete`, `retention`, `restore` | 백업 상태와 표본 검증, 삭제·보존 변경 거부, 별도 서명 후 격리 복원을 제공한다 |
+| `recovery` | `configure`, `failover`, `restore`, `delete` | 삭제는 거부한다. 복구·전환·설정 변경은 일회성 복구 승인이 필요하며 실제 전환은 제품이 수행한다 |
+| `service` | `access`, `read`, `write`, `admin`, `export` | Envoy와 장기 TCP 세션은 `access`, 일반 Git 수신 플러그인은 `write`를 사용한다. 사내 앱은 OpenAPI·SDK·바이너리 브리지·콜백으로 연결한다 |
+
+[입력 필드 맵 28개](../src/dynamic_immunity/control/adapters.py)는 WAF·nginx, Falco·Tetragon, Suricata, Windows·Linux 로그, Git·CI, IAM·PAM, VDI·가상화, 클라우드, DB·백업과 범용 JSON·OCSF 기록을 해석한다. 별도로 [공용 명부](managed-assets.ko.md), [수신기](ingress.ko.md), [OpenTelemetry](telemetry.ko.md)에서 자산과 신호를 받는다. 제품 수는 형식 수와 일치하지 않는다.
+
+한 제품씩 등록해도 [중앙과 현장에 독립적으로 서명](inventory.ko.md#개별-시스템의-현장-전달)할 수 있다. `onboard connections`의 `checked_by_target`에서 작업별 최근 검사 자산 수를 본다. 미등록 자산까지 찾으려면 독립적인 기준 명부를 준비해 `onboard connect INVENTORY --scope SCOPE`와 `onboard coverage --gaps`를 실행한다.
+
+[콜백 시험](../scripts/coverage_lab.py)은 15개 영역의 일반 작업 46개를 차례대로 실행하며 매번 서명된 현장 상태와 기준 명부를 대조한다. [실행 결과](../benchmarks/results/operation-coverage.json)에서 46개 작업 모두 검사 기록을 확인했다. 허용 138건, 정책 거부 46건, 제품 자체 권한 거부 유지 184건이다. 나머지 7개는 고정 거부 3개와 복구 승인 전용 4개로 일반 콜백 등록을 거부한다. 합성 입력과 임시 키로 확인한 결과다.
+
 ## 어떤 동작을 확인했나
 
 시험은 로컬 또는 CI의 격리된 프로세스에서 수행했다. 실제 제품을 사용한 시험에도 합성 업무, 위험 신호, 시범 시간이나 모의 승인이 포함된다. 각 행의 링크에서 조건과 원본 결과를 확인할 수 있다.

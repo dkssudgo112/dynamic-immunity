@@ -14,10 +14,56 @@ from typing import Any, Callable, Iterable
 
 from .. import notify
 from ..engine import Engine
-from ..events import http_event
+from ..events import INSPECTED_BYTES, http_event
 from .common import client_address
 
 MAX_TARPITS = 32
+
+
+class _Replay(io.RawIOBase):
+    """Replay inspected bytes, then stream the remaining request without reading past its boundary."""
+
+    def __init__(self, prefix: bytes, original: Any, remaining: int | None) -> None:
+        self.prefix = io.BytesIO(prefix)
+        self.original = original
+        self.remaining = remaining
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        count = self.prefix.readinto(buffer)
+        if count or self.remaining == 0:
+            return count
+        size = len(buffer) if self.remaining is None else min(len(buffer), self.remaining)
+        data = self.original.read(size)
+        if self.remaining is not None:
+            self.remaining -= len(data)
+        buffer[:len(data)] = data
+        return len(data)
+
+
+def _inspect(environ: dict[str, Any], limit: int) -> bytes:
+    # Without either boundary, reading from the WSGI socket can block indefinitely.
+    value = environ.get("CONTENT_LENGTH")
+    length = None
+    if value:
+        try:
+            length = int(value)
+        except (ValueError, TypeError):
+            pass
+    if length is None and not environ.get("wsgi.input_terminated"):
+        return b""
+    size = limit if length is None else min(length, limit)
+    if size <= 0:
+        return b""
+    stream = environ["wsgi.input"]
+    prefix = stream.read(size)
+    remaining = None if length is None else length - len(prefix)
+    if prefix:
+        environ["wsgi.input"] = (io.BytesIO(prefix) if remaining == 0 else
+                                 io.BufferedReader(_Replay(prefix, stream, remaining)))
+    return prefix
 
 
 class ImmunityMiddleware:
@@ -31,11 +77,8 @@ class ImmunityMiddleware:
     def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
         engine = self.engine
         try:
-            limit = int(engine.config["server"]["max_inspect_bytes"])
-            length = int(environ.get("CONTENT_LENGTH") or 0)
-            body = environ["wsgi.input"].read(length) if 0 < length <= limit else b""
-            if body:
-                environ["wsgi.input"] = io.BytesIO(body)  # hand the application an unread stream
+            limit = min(INSPECTED_BYTES, int(engine.config["server"]["max_inspect_bytes"]))
+            body = _inspect(environ, limit)
             headers = {key[5:].replace("_", "-").title(): value for key, value in environ.items()
                        if key.startswith("HTTP_")}
             if environ.get("CONTENT_TYPE"):

@@ -229,7 +229,7 @@ class Endpoint:
         with self.guard.store.atomic():
             slot = self.guard.sync()
             status = self.guard.status()
-            return {**{k: self.guard.profile[k] for k in ("tenant", "system", "contract", "domain")},
+            return {**{k: self.guard.profile[k] for k in ("tenant", "system", "contract", "domain", "targets")},
                     **{k: status[k] for k in ("node", "active", "high", "healthy", "mode", "observations")},
                     "pilot": self.guard.canary, "health_at": slot.get("end")}
 

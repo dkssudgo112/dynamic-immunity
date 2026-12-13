@@ -156,8 +156,8 @@ class _Connection(sqlite3.Connection):
     """A subclass only so that connections can be weakly referenced; the built-in type cannot be."""
 
 
-class _ThreadConnection:
-    """The thread's local slot owns the handle independently of SQLite's reference cycles."""
+class _ConnectionHolder:
+    """The store or thread owns a handle independently of SQLite's reference cycles."""
 
     def __init__(self, connection: _Connection):
         self.connection = connection
@@ -174,7 +174,7 @@ class Store:
         self._local = threading.local()
         if not read_only and self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self._memory_conn: sqlite3.Connection | None = None
+        self._memory: _ConnectionHolder | None = None
         self._lock = threading.RLock()
         # Track handles weakly so close() can also reach other live workers.
         self._open: weakref.WeakSet[_Connection] = weakref.WeakSet()
@@ -203,12 +203,12 @@ class Store:
     @property
     def conn(self) -> sqlite3.Connection:
         if self.path == ":memory:":
-            if self._memory_conn is None:
-                self._memory_conn = self._connect()
-            return self._memory_conn
+            if self._memory is None:
+                self._memory = _ConnectionHolder(self._connect())
+            return self._memory.connection
         holder = getattr(self._local, "holder", None)
         if holder is None:
-            holder = _ThreadConnection(self._connect())
+            holder = _ConnectionHolder(self._connect())
             self._local.holder = holder
         return holder.connection
 
@@ -285,7 +285,7 @@ class Store:
                 except sqlite3.Error:
                     pass
             self._open = weakref.WeakSet()
-            self._memory_conn = None
+            self._memory = None
             self._local = threading.local()
 
     # ── key/value ─────────────────────────────────────────

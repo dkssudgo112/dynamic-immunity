@@ -50,23 +50,46 @@ def callbacks(engine, root, domain, operations, trust):
     spec = service.read(engine.home / item["design"]["directory"] / "spec.json")
     require(spec["mode"] == "observe" and item["design"]["kit"])
     # Only the disposable lab creates a second contract with synthetic approval and a simulated soak.
-    with deployment(root, trust, domain, dict(spec, mode="gate"), panel) as (sdk, port, worker):
+    monitor = "DI_MONITOR_LAB"
+    with deployment(root, trust, domain, dict(spec, mode="gate"), panel, monitor) as (sdk, port, worker):
+        # Declare the expected operations independently of what the generated client calls.
+        targets = [domain + "." + op for op in operations]
+        (root / "expected.json").write_bytes(canonical([{"id": domain, "role": "app"}]))
+        reference = root / "scope.json"
+        reference.write_bytes(canonical({"tenant": "lab", "groups": [{"id": "products", "roster": {
+            "kind": "records", "file": "expected.json", "key": "/id", "role": "/role"},
+            "profiles": {"app": [{"system": True, "domain": domain, "targets": targets}]}}]}))
+        asset["monitor"] = {"key_env": monitor, "port": port, "contract": worker.profile["contract"],
+                            "node": worker.cfg["node"]}
+        manifest.write_bytes(canonical({"tenant": "lab", "systems": [asset]}))
+
+        def verify(completed):
+            report = inventory.reconcile(engine, manifest, require_gates=True, scope=reference)
+            summary = report["coverage"]
+            require(summary["required_operations"] == len(targets) and summary["confirmed_operations"] == completed)
+            require(report["checked_by_target"] == dict.fromkeys(targets[:completed], 1))
+            require(report["unchecked_by_target"] == dict.fromkeys(targets[completed:], 1))
+            require((summary["stage"] == "met") == (report["stage"] == "connected") == (completed == len(targets)))
+
+        verify(0)
         loader = importlib.util.spec_from_file_location("fixture", sdk / "product.py")
         module = importlib.util.module_from_spec(loader)
         loader.loader.exec_module(module)
         app = module.Product(None, port=port, gate_env="DI_SITE_CLIENT",
                              authorize=lambda actor, op, body: actor == "member")
-        for op in operations:
+        for index, op in enumerate(operations, 1):
             before = getattr(app, "before_do_" + op)
             for scope in ("own", "all"):
                 for approved in (False, True):
                     data = {"scope": scope, "reviewed": approved}
                     require(before("member", data) == (scope == "own" or approved))
                     require(not before("other", data))
+            verify(index)
         counters = worker.guard.status()["observations"]
         require(counters["total"] == len(operations) * 4 and counters["denied"] == len(operations)
                 and counters["drift"] == 0)
         return {"allowed": counters["total"] - counters["denied"], "vetoed": counters["denied"],
+                "monitor_confirmed": len(targets),
                 "native_denials_preserved": len(operations) * 4, "operations": operations}
 
 
@@ -91,12 +114,14 @@ def exercise(root):
         require(total + len(excluded) == len(TARGETS))
         return {"scope": "synthetic application callbacks, real local signatures and SDK, simulated approvals and soak",
                 "eligible": total, "reserved_refused": excluded, "domains": domains,
-                **{k: sum(d[k] for d in domains.values()) for k in ("allowed", "vetoed", "native_denials_preserved")}}
+                **{k: sum(d[k] for d in domains.values())
+                   for k in ("allowed", "vetoed", "native_denials_preserved", "monitor_confirmed")}}
     finally:
         engine.store.close()
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
-            "DI_PANEL_KEY": secrets.token_hex(32), "DI_SITE_CLIENT": secrets.token_hex(32)}):
+            "DI_PANEL_KEY": secrets.token_hex(32), "DI_SITE_CLIENT": secrets.token_hex(32),
+            "DI_MONITOR_LAB": secrets.token_hex(32)}):
         print(json.dumps(exercise(Path(tmp)), indent=2, sort_keys=True))

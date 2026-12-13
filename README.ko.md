@@ -152,7 +152,7 @@ immunity arena --surface enterprise --seed 1
 
 - **제품 하나를 연결할 때** `immunity onboard`에서 검토한 업무 표본으로 어댑터를 찾거나 생성합니다. API 요청과 감사 기록을 짝지어 제공하면 클라이언트·수집기·실행 전 검사 함수도 만들 수 있습니다. 기본값은 로컬 생성과 관찰 모드입니다. 지원하는 훅은 `immunity onboard plugins`에서 확인하세요.
 - **기본 연동이 없는 제품은** 제품 폴더에서 `immunity onboard skill . --agent codex`를 실행하세요. Claude Code는 `--agent claude`, Antigravity는 `--agent agy`를 선택합니다. [immunity-connect 스킬](docs/connecting-products.ko.md)이 연동 코드를 작성하고 새 이벤트 수신까지 확인하도록 에이전트를 안내합니다.
-- **여러 자산을 연결할 때** [관리 명부나 감사 기록 폴더](docs/inventory.ko.md)를 지정합니다. 최신 기록을 읽은 자산 수(`observing`)와 정상 상태인 현장 엔진에서 최근 실제 작업을 검사한 자산 수(`recent_gate_checks`)를 구분해 확인하세요.
+- **여러 자산을 연결할 때** [관리 명부나 감사 기록 폴더](docs/inventory.ko.md)를 지정합니다. `onboard connections`에서 최신 기록을 읽은 자산 수(`observing`)와 최근 작업을 검사한 자산 수(`recent_gate_checks`)를 확인하세요. [16개 영역의 53개 작업](docs/coverage.ko.md#전체-연동-지도) 중 어떤 작업을 실제로 검사했는지는 `checked_by_target`에 표시됩니다.
 
 <details>
 <summary>보유한 인프라에 맞는 연결 방법과 로컬 시험 결과 보기</summary>

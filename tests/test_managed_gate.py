@@ -99,11 +99,24 @@ class Checks(unittest.TestCase):
         report = self.poll()
         self.assertEqual(report["stage"], "connected")
         self.assertEqual(report["recent_gate_checks"], 4)
+        self.assertEqual(report["checked_by_target"], {"database.read": 2, "host.file": 1, "vdi.session": 1})
         self.assertEqual(sum(row["gate"]["denied"] for row in report["systems"]), 4)
         self.assertEqual(report["monitored"], 4)
         for value in ["private-operator", "private-session", "alpha", "beta"]:
             for content in [json.dumps(report), self.gate.roster.read_text(), self.gate.receipts.read_text()]:
                 self.assertNotIn(value, content)
+
+    def test_expiration_clears_both_receipt_and_member_coverage(self):
+        self.check("alpha")
+        self.gate.refresh()
+        self.assertEqual(self.poll()["checked_by_target"], {"database.read": 1})
+        self.clock.now += membership.TTL
+        report = inventory.status(self.observer, history=True)
+        self.assertEqual(report["stage"], "expired")
+        self.assertFalse(report["guards"][0]["receipt_verified"])
+        self.assertFalse(report["guards"][0]["recent_checks"])
+        self.assertFalse(any("gate" in r or r["reachable"] for r in report["systems"]))
+        self.assertEqual(report["history"][0]["checked_by_target"], {"database.read": 1})
 
     def test_enrollment_is_not_coverage_and_unchecked_members_do_not_inherit_receipts(self):
         self.assertEqual(self.first["recent_gate_checks"], 0)

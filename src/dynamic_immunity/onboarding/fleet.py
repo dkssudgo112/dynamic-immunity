@@ -349,8 +349,15 @@ def _feed_key(source, root):
     return digest(source)
 
 
-def channels(cfg, root=None):
+def channels(cfg, root=None, *, individual=None):
     result, zones = {}, {}
+    # The same audit export cannot establish two independent trust zones, even
+    # when it is also referenced by a directory profile or a different filename.
+    for asset in cfg.get("systems", []):
+        if individual and asset["id"] in individual:
+            zone = name(individual[asset["id"]]["zone"])
+            feed = _feed_key(asset["source"], root)
+            require(zones.setdefault(feed, zone) == zone, "one audit feed has one trust zone")
     for catalog in cfg.get("catalogs", []):
         if catalog["kind"] not in MANAGED or "profiles" not in catalog:
             continue

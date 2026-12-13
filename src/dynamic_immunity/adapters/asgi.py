@@ -11,11 +11,12 @@ event loop is never blocked by a database write.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from typing import Any, Awaitable, Callable
 
 from .. import notify
 from ..engine import Engine
-from ..events import http_event
+from ..events import INSPECTED_BYTES, http_event
 from .common import client_address, combined
 
 Scope = dict[str, Any]
@@ -35,25 +36,28 @@ class ImmunityMiddleware:
             await self.app(scope, receive, send)
             return
         engine = self.engine
-        limit = int(engine.config["server"]["max_inspect_bytes"])
-        headers = combined((k.decode("latin-1"), v.decode("latin-1")) for k, v in scope.get("headers", []))
-        length = int(headers.get("content-length") or 0)
+        limit = min(INSPECTED_BYTES, int(engine.config["server"]["max_inspect_bytes"]))
+        headers = combined((k.decode("latin-1").lower(), v.decode("latin-1")) for k, v in scope.get("headers", []))
 
-        # Read the body once (when it is small enough to inspect), then replay it to the application.
-        messages: list[dict[str, Any]] = []
-        body = b""
-        if 0 < length <= limit:
-            while True:
-                message = await receive()
-                messages.append(message)
-                if message["type"] != "http.request":
-                    break
-                body += message.get("body", b"")
-                if not message.get("more_body"):
-                    break
+        # ASGI frames the decoded body even when there is no Content-Length.
+        # Keep the entire crossing message for replay, but inspect only its prefix.
+        messages: deque[dict[str, Any]] = deque()
+        body = bytearray()
+        while len(body) < limit:
+            message = await receive()
+            messages.append(message)
+            if message["type"] != "http.request":
+                break
+            body.extend(message.get("body", b"")[:limit - len(body)])
+            if not message.get("more_body") or len(body) >= limit:
+                break
+            if len(messages) >= 128:
+                # Bound retained frames even for a stream of empty chunks.
+                messages.clear()
+                messages.append({"type": "http.request", "body": bytes(body), "more_body": True})
 
         async def replay() -> dict[str, Any]:
-            return messages.pop(0) if messages else await receive()
+            return messages.popleft() if messages else await receive()
 
         loop = asyncio.get_running_loop()
         try:
@@ -62,7 +66,7 @@ class ImmunityMiddleware:
                 target += "?" + scope["query_string"].decode("latin-1")
             client = scope.get("client") or ("0.0.0.0", 0)
             ip = client_address(client[0], headers.get("x-forwarded-for", ""), engine.config["server"])
-            event = http_event(scope.get("method", "GET"), target, headers, body, ip)
+            event = http_event(scope.get("method", "GET"), target, headers, bytes(body), ip)
             decision = await loop.run_in_executor(None, engine.evaluate, event)
         except Exception as exc:  # fail open
             notify.emit(engine.home, "guard-failure", {"where": "asgi", "error": type(exc).__name__})

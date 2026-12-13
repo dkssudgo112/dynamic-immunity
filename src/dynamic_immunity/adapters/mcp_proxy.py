@@ -637,8 +637,16 @@ def run_proxy(engine: Any, server_name: str, command: list[str], *, session: str
     try:
         # which() finds launchers such as "npx" on Windows, where the real file is "npx.cmd".
         argv = [shutil.which(command[0]) or command[0], *command[1:]]
+        # Only the proxy authenticates checks. The product must never inherit its site credential.
+        control = (engine.config.get("agent") or {}).get("control_client")
+        env = None
+        if control:
+            if not isinstance(control, dict) or not isinstance(control.get("key_env"), str):
+                raise ValueError("invalid site client key reference")
+            env = os.environ.copy()
+            env.pop(control["key_env"], None)
         child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                 stderr=None if stderr is None else subprocess.PIPE)
+                                 stderr=None if stderr is None else subprocess.PIPE, env=env)
     except (OSError, ValueError, IndexError) as exc:
         log(f"cannot start the server {list(command)[:1]}: {exc!r}")
         return 127
