@@ -4,6 +4,7 @@ import io
 import json
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -48,6 +49,26 @@ class Persistent(unittest.TestCase):
 
 
 class SensorRecovery(Persistent):
+    def test_scheduled_once_releases_its_lease_but_respects_a_live_owner(self):
+        def once():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(cli.main(["--home", str(self.home), "defender", "once"]), 0)
+            return json.loads(buf.getvalue())
+
+        self.log.touch()
+        worker = Defender(self.engine)
+        for index in range(4):
+            if index:
+                append(self.log, failure(f"192.0.2.{100 + index}"))
+            worker.inbox.put("sensors")
+            report = once()
+            self.assertEqual(report["handled"][0]["result"]["log_matches"], int(bool(index)))
+        other = {"owner": "live", "ts": time.time()}
+        self.engine.store.put("defender_worker", other)
+        self.assertIn("skipped", once())
+        self.assertEqual(self.engine.store.get("defender_worker"), other)
+
     def test_first_watch_ignores_old_data_but_each_one_shot_worker_resumes(self):
         append(self.log, failure("192.0.2.1"))
         self.assertEqual(self.poll()["log_matches"], 0)

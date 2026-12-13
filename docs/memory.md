@@ -32,6 +32,8 @@ immunity outcomes --days 30 --daily
 
 ## Resume safely
 
+Scheduled `immunity defender once` processes release their inbox lease on completion. They skip recovery when a different worker holds a live lease. The initial run can register a timer before its first sensor poll is due.
+
 A configured host log starts at EOF on first registration. Later polls use a home-specific key derived from the path and pattern, a file identity, hashes of the prefix and cursor boundary, a byte offset and partial-line state. Each poll reads at most 1 MiB per file and applies up to 128 live matches. A revision check rejects a competing reader's stale batch. The SQLite transaction commits the cursor and event writes together. External alert delivery is separate.
 
 Unavailable files keep their previous position. Replacement or truncation increments the gap counter and restarts from the beginning of the new file. Deleted data cannot be reconstructed. After a gap longer than `sensors.max_resume_age_seconds` (default 3,600), pre-existing matches count as historical evidence without raising a current client's risk. This uses elapsed time since the last successful poll, independent of timestamp formats in the log.
