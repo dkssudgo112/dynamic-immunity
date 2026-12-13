@@ -63,8 +63,9 @@ http {
     server = stack.enter_context(running(web, [nginx, "-p", str(web) + "/", "-c", str(web / "nginx.conf")],
                                         environment(web)))
     wait_for(server, lambda: b"Active connections" in fetch(http_port, "/stub_status"))
-    db = stack.enter_context(running(cache, [redis, "--bind", "127.0.0.1", "--port", str(cache_port),
-                                            "--save", "", "--appendonly", "no"], environment(cache)))
+    settings = cache / "redis.conf"
+    settings.write_text(f'bind 127.0.0.1\nport {cache_port}\nsave ""\nappendonly no\ndaemonize no\n')
+    db = stack.enter_context(running(cache, [redis, settings], environment(cache)))
     wait_for(db, lambda: port_open(cache_port))
     require(fetch(http_port, "/orders") == b"ok")
     with socket.create_connection(("127.0.0.1", cache_port), timeout=2) as connection:
@@ -223,8 +224,10 @@ def exercise(root, program, nginx, redis):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for argument in ("otel", "nginx", "redis"):
+    for argument in ("otel", "nginx"):
         parser.add_argument("--" + argument, type=lambda p: Path(p).resolve(strict=True), required=True)
+    # Ubuntu packages use a multicall binary. Resolving the link can invoke the database checker.
+    parser.add_argument("--redis", type=lambda p: Path(p).absolute(), required=True)
     args = parser.parse_args()
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as tmp:

@@ -165,6 +165,7 @@ jobs:
           tools="$RUNNER_TEMP/management"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends nginx-core redis-server
+          /usr/bin/redis-server --version
           python scripts/telemetry_lab.py --otel "$tools/otelcol-contrib" --nginx /usr/sbin/nginx --redis /usr/bin/redis-server
           python -m venv "$RUNNER_TEMP/otel-venv"
           py="$RUNNER_TEMP/otel-venv/bin/python"
