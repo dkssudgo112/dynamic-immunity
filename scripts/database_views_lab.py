@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
+import select
 import signal
 import subprocess
 import sys
@@ -23,6 +25,39 @@ from dynamic_immunity.control.model import canonical, require
 from dynamic_immunity.onboarding import databases, sql_views
 
 DB = "tenant_a"
+JDBC = {
+    "postgresql": ("postgresql-42.7.15.jar", "9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881"),
+    "mysql": ("mysql-connector-j-26.10.0.jar", "cef70caf532833c9ab8f41f74773ce22c08bf503fad215c9c2ee1e9db87e759e"),
+}
+
+
+@contextmanager
+def jdbc(directory, root, driver, port, passwords):
+    """Reuse two independent JDBC connections and their prepared statements throughout the trial."""
+    filename, expected = JDBC[driver]
+    jar = (directory / filename).resolve(strict=True)
+    require(hashlib.sha256(jar.read_bytes()).hexdigest() == expected, "unexpected JDBC driver digest")
+    env = {"PATH": os.environ["PATH"], "HOME": str(root), "TMPDIR": str(root), "LC_ALL": "C"}
+    source = Path(__file__).resolve().with_name("DatabaseViewClient.java")
+    subprocess.run(["javac", "-proc:none", "-d", str(root), str(source)], env=env, cwd=root,
+                   capture_output=True, timeout=30, check=True)
+    cmd = ["java", "-Xmx96m", "-Duser.home=" + str(root), "-Djava.io.tmpdir=" + str(root), "-cp",
+           os.pathsep.join([str(root), str(jar)]), "DatabaseViewClient", driver, str(port), str(root/"server-ca.pem")]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env=env, cwd=root) as proc:
+        def exchange(step):
+            data = passwords["di_east"]+"\n"+passwords["di_west"] if step == "ready" else step
+            proc.stdin.write((data+"\n").encode())
+            proc.stdin.flush()
+            require(select.select([proc.stdout], [], [], 12)[0] and proc.stdout.readline(64).strip() == step.encode(),
+                    "JDBC trial failed during " + step)
+        try:
+            exchange("ready")
+            yield exchange
+            require(proc.wait(timeout=8) == 0, "JDBC shutdown failed")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
 
 
 def rules(driver):
@@ -233,6 +268,7 @@ def exercise(folder, driver, args):
             run("SELECT * FROM " + sql_views.window_table(settings), denied=True)
             run("UPDATE di_east_edit SET id=8 WHERE id=1", denied=True)
             run("DELETE FROM di_east_edit WHERE id=1", denied=True)
+            probe = stack.enter_context(jdbc(args.jdbc, root, driver, port, passwords)) if args.jdbc else None
             worker = stack.enter_context(closing(sql_windows.Writer(dest, settings, pin)))
             first = worker.tick()
             require(first.get("editable") == 2, "window not published")
@@ -243,6 +279,8 @@ def exercise(folder, driver, args):
             run("UPDATE di_east_edit SET amount=43 WHERE id=1")
             require(query(admin, DB, "SELECT amount FROM ledger") == [(43,)])
             require(run("SELECT amount FROM di_west", "di_west") == "43")
+            if probe:
+                probe("open")
             measured = latency(root, roster, passwords, worker, args.rounds)
             require(worker.tick()["stage"] == "published")
             with (snapshot(root, roster, passwords, "di_east") as visible,
@@ -253,6 +291,8 @@ def exercise(folder, driver, args):
                 require(blocked.get("editable") == 1 and blocked["hidden"] == 1)
                 require(visible() == 0, "revoked transaction snapshot still exposed rows")
                 require(other_visible() == 1, "unrelated transaction lost access")
+            if probe:
+                probe("restricted")
             require(run("SELECT COUNT(*) FROM di_east") == "0")
             run("UPDATE di_east_edit SET amount=77 WHERE id=1")
             require(query(admin, DB, "SELECT amount FROM ledger") == [(43,)])
@@ -271,6 +311,9 @@ def exercise(folder, driver, args):
             time.sleep(5.1)
             require(gate.refresh()["checked"] == 0 and poll()["database_window_reports"] == 0)
             prefix = f"SET SESSION timestamp = {before}; " if driver == "mysql" else ""
+            if probe:
+                probe("expired")
+                require(query(admin, DB, "SELECT amount FROM ledger") == [(51,)])
             require(run(prefix + "SELECT COUNT(*) FROM di_west", "di_west") == "0")
             require(worker.tick()["stage"] == "published")
             require(run("SELECT COUNT(*) FROM di_west", "di_west") == "1")
@@ -285,6 +328,7 @@ def exercise(folder, driver, args):
             install(admin, settings, dest/"withdraw.sql", remove=True)
             run("SELECT * FROM di_west", "di_west", denied="withdrawn")
     return {"driver": driver, "version": version, "native_client": "psql" if driver == "postgresql" else "mysql",
+            **({"jdbc_prepared_statements": JDBC[driver][0]} if args.jdbc else {}),
             "scope": "disposable database grants, simulated approvals, independent risk signals and pilot time",
             "authorized_write": True, "restricted_update_rows": 0, "other_actor_updated": True,
             "previous_snapshot_hidden": True, "unrelated_snapshot_preserved": True,
@@ -298,6 +342,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--rounds", type=int, default=51)
+    parser.add_argument("--jdbc", type=Path, help="also exercise pinned JDBC drivers from this directory")
     for flag in ("postgres-bin", "mysql-base", "mysql-libs", "psql", "mysql"):
         parser.add_argument("--" + flag, type=Path)
     options = parser.parse_args()

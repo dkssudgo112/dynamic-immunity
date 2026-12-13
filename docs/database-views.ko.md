@@ -85,6 +85,8 @@ UPDATE di_east_edit SET amount = 43 WHERE id = 1;
 
 [격리 시험 결과](../benchmarks/results/database-views.json)에서 실제 `psql`과 `mysql`로 가입·조회·수정·권한 회수를 확인했다. 모의 감사 신호와 독립 네트워크 신호를 결합한 뒤 기존 트랜잭션의 조회 결과가 0행이었고 다른 계정은 계속 읽고 수정했다. 별도 연결로 저장한 값을 확인했다. 승인·시범 관찰과 위험 자료는 합성했다.
 
+추가 JDBC 시험은 독립된 [Java 클라이언트](../scripts/DatabaseViewClient.java)가 두 연결에서 같은 준비 문장을 재사용한다. [PostgreSQL JDBC](https://jdbc.postgresql.org/documentation/ssl/) 42.7.15와 [MySQL Connector/J](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-security.html) 26.10.0에서 서버 인증을 켜고, 갱신 전·후와 만료 후의 조회 및 수정 행 수를 확인한다. Java 앱에는 Dynamic Immunity 라이브러리를 설치하지 않는다. JDK 21과 두 드라이버를 준비한 뒤 아래 명령에 `--jdbc JAR_DIRECTORY`를 추가한다. [CI 설정](../.github/workflows/ci.yml)의 파일명과 시험 코드에 고정한 SHA-256을 사용한다. 표의 지연 수치는 별도의 드라이버 측정값이다.
+
 | macOS arm64, 1행 조회 각 301회 | 원본 중앙값 | 보호 뷰 중앙값 | 원본 p95 | 보호 뷰 p95 |
 |---|---:|---:|---:|---:|
 | PostgreSQL 18.7 | 44.75µs | 77.42µs | 55.88µs | 85.54µs |

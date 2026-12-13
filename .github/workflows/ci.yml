@@ -27,10 +27,28 @@ jobs:
           test -x "$pg_bin/postgres"
           test -x /usr/sbin/mysqld
           python scripts/database_lab.py --postgres-bin "$pg_bin" --mysql-base /usr --rounds 24
-      - name: Check direct psql and mysql clients, transaction visibility, expiry and withdrawal
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Check native clients and prepared JDBC statements through expiry and withdrawal
         run: |
           set -euo pipefail
-          python scripts/database_views_lab.py --postgres-bin "$(pg_config --bindir)" --mysql-base /usr
+          mkdir "$RUNNER_TEMP/jdbc"
+          function fetch_jdbc_driver() {
+            local artifact="$1"
+            local destination="$RUNNER_TEMP/jdbc/$(basename "$artifact")"
+            for base in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+              if curl -fsSL --proto '=https' --retry 2 --max-time 45 "$base/$artifact" -o "$destination"; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          # The fixture verifies the pinned SHA-256 of each driver before starting its JVM.
+          fetch_jdbc_driver org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar
+          fetch_jdbc_driver com/mysql/mysql-connector-j/26.10.0/mysql-connector-j-26.10.0.jar
+          python scripts/database_views_lab.py --postgres-bin "$(pg_config --bindir)" --mysql-base /usr --jdbc "$RUNNER_TEMP/jdbc"
 
   native-audit:
     strategy:

@@ -65,3 +65,5 @@ python scripts/database_views_lab.py --postgres-bin /path/to/postgresql/bin \
 ```
 
 Use the standard [database trial prerequisites](databases.md) and native client executables. The lab provisions only disposable loopback servers, verifies the official clients and open transactions, and checks stored values independently. Approval, pilot timing and risk signals are simulated. [Timings](../benchmarks/results/database-views.json) alternate two warm driver sessions for a single row. They exclude login, policy refresh, network distance and concurrency.
+
+For an additional test, add `--jdbc JAR_DIRECTORY` with JDK 21, [PostgreSQL JDBC](https://jdbc.postgresql.org/documentation/ssl/) 42.7.15 and [MySQL Connector/J](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-security.html) 26.10.0. See the [CI workflow](../.github/workflows/ci.yml) for the artifact paths. The fixture verifies the driver digests before launching an independent [Java client](../scripts/DatabaseViewClient.java). Two TLS connections reuse prepared statements while permissions change and expire. The timing table uses separate driver sessions.
