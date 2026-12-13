@@ -46,7 +46,7 @@ immunity --home .immunity/hub onboard connections --history
 `receive`가 수신과 자산 등록을 함께 수행한다. 일반 `connect`는 수신 포트를 열지 않는다. 그룹마다 하나의 TCP 포트를 지정한다. 한 프로세스에 수신 그룹은 최대 8개, 그룹당 동시 연결은 최대 32개다. 송신 인증서에는 DNS SAN이 정확히 하나 있어야 한다. 와일드카드와 접미사 자체는 허용하지 않는다. 발급 권한이 넓은 CA를 그대로 신뢰하지 말고 지정한 이름만 허용하려면 `peers`를 둔다.
 
 - [Syslog](https://www.rfc-editor.org/rfc/rfc5425)는 TLS에서 길이를 바이트 단위로 앞에 붙이는 방식만 지원한다. [RFC 5424](https://www.rfc-editor.org/rfc/rfc5424)의 버전 1 헤더와 시간대가 있는 시각이 필요하다. [rsyslog](https://docs.rsyslog.com/doc/configuration/modules/omfwd.html)에서는 `omfwd`, `TCP_Framing="octet-counted"`, `RSYSLOG_SyslogProtocol23Format`을 사용한다. 호스트명과 본문을 버리고 승인한 MSGID 또는 `syslog.시설번호.심각도`를 남긴다. 인증된 중계기 한 대가 여러 장비 로그를 대신 보내면 그 중계기 하나로 보인다. 개별 장비 구분이 중요하면 장비마다 인증서를 별도로 발급한다.
-- [OTLP/HTTP](https://opentelemetry.io/docs/specs/otlp/)는 `POST /v1/logs`에 JSON과 선택적 gzip을 사용한다. [Collector의 HTTP 내보내기](https://github.com/open-telemetry/opentelemetry-collector/tree/main/exporter/otlphttpexporter)에서 `encoding: json`을 선택한다. 서비스 네임스페이스와 이름을 구분하며 `instances: true`를 설정하면 인스턴스도 구분한다. gRPC, 바이너리 Protobuf, 지표, 추적 데이터는 이 입력의 범위 밖이다.
+- `otlp-http`는 [OTLP/HTTP](https://opentelemetry.io/docs/specs/otlp/)의 `POST /v1/logs`에서 JSON과 선택적 gzip을 받는다. Collector의 HTTP 내보내기 설정에 `encoding: json`을 쓴다. 서비스 네임스페이스와 이름을 구분하며 `instances: true`를 설정하면 인스턴스도 구분한다. 로그·지표·추적을 함께 관찰하거나 Protobuf를 받으려면 [`telemetry` 그룹](telemetry.ko.md)을 사용한다. 해당 그룹의 ID, 수신 한도, Collector를 통한 gRPC 연결은 별도 절차를 따른다.
 - `events-http`는 `POST /v1/events`에 `time`과 `event`를 포함한 객체의 배열을 보낸다. 원격 입력이 라벨, 실행 명령이나 주소를 지정할 수 없다. `codes`의 승인한 코드만 평문으로 유지하고 나머지는 키 기반 지문으로 바꾼다. `flags`에 명시한 항목은 필수 불리언이다. 시간은 UTC 초 또는 시간대가 있는 ISO 시각을 사용한다.
 
 ## 2. 장비 쪽 전송기

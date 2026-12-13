@@ -28,7 +28,7 @@ from ..control.model import (
     require,
     secret,
 )
-from . import catalogs, discovery, enrollment, fleet, membership, sources, workflow
+from . import catalogs, discovery, enrollment, fleet, membership, sources, telemetry, workflow
 
 FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
 GOOD = ("observing", "idle")
@@ -190,6 +190,15 @@ def _monitor(settings, tenant, system, domain, now, *, services=False):
     return result
 
 
+def _verify_monitor(report, asset, tenant, engine):
+    if "monitor" in asset and report["stage"] in GOOD:
+        observed = report["stage"]
+        report["stage"] = "gate_unverified"
+        report["gate"] = _monitor(asset["monitor"], tenant, asset["id"], report["domain"], int(engine.clock()))
+        report["stage"] = observed if report["gate"]["recent_checks"] else "awaiting_checks"
+    return report
+
+
 def _validate(asset):
     require(set(asset) <= {"id", "source", "domain", "design", "max_age", "monitor"})
     require(isinstance(asset["source"], dict))
@@ -241,6 +250,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
         if batch is not None:
             member = batch.members[system]
             report.update(catalog=batch.group, level=member.level, reachable=not batch.failed)
+            if batch.cfg["kind"] == "telemetry":
+                telemetry.report(batch, asset, report, now, max_age)
+                return _verify_monitor(report, asset, tenant, engine)
             if member.backup:
                 report.update(backup=member.backup)
             if role:
@@ -358,11 +370,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 if "checks" in proof:
                     report["gate"].update(checks=proof["checks"], denied=proof["denied"])
                 report["stage"] = observed if recent else "awaiting_checks"
-        elif "monitor" in asset and report["stage"] in GOOD:
-            observed = report["stage"]
-            report["stage"] = "gate_unverified"
-            report["gate"] = _monitor(asset["monitor"], tenant, system, report["domain"], int(engine.clock()))
-            report["stage"] = observed if report["gate"]["recent_checks"] else "awaiting_checks"
+        else:
+            _verify_monitor(report, asset, tenant, engine)
         if outbox and report.get("activity", {}).get("new_types"):
             outbox.notify("control", "New operations observed", f"Review new activity on {system} locally.",
                           severity="info", dedupe="activity-" + system)
@@ -395,6 +404,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     extra, owners, groups, batches = catalogs.load(root, cfg, engine.store, int(engine.clock()), FAILURES,
                                                   listeners, _monitor)
     for (_, batch), summary in zip(batches, groups):
+        if batch.cfg["kind"] == "telemetry":
+            telemetry.validate(batch.cfg)
         if "admission" in batch.cfg and not batch.failed:
             settings = dict(batch.cfg["admission"])
             system = settings.pop("system")
@@ -407,6 +418,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
     require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "fleet"),
             "use the approved fleet channels for directory members")
+    require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "telemetry"),
+            "telemetry does not attest identities or supply signed facts")
     before = {a["id"]: a["stage"] for a in previous["systems"]}
     # Bound simultaneous network reads and memory. All model calls, cursors and spool writes stay serialized.
     systems = []
@@ -446,6 +459,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     healthy = sum(stages[k] for k in GOOD)
     observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"]
     expires = min([now + max(60, 2 * (interval or 30))] +
+                  [r["telemetry"]["expires"] for r in systems if "telemetry" in r] +
                   [r["backup"]["valid_until"] for r in systems if r["stage"] in GOOD and
                    "valid_until" in r.get("backup", {})] +
                   [r["backup"]["expires"] for r in systems if r.get("backup", {}).get("check") == "verified"] +
@@ -453,7 +467,11 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                    for s in systems if "gate" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
     problems = sum(g["stage"] != "ready" for g in groups)
+    signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
+              "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
+              "telemetry_traces": signals["traces"], "telemetry_gaps": stages["telemetry_gap"],
+              "telemetry_errors": stages["telemetry_errors"],
               "backup_attempts": sum(g.get("backup", {}).get("attempts", 0) for g in groups),
               "backup_verified": sum(s.get("backup", {}).get("check") == "verified" for s in systems),
               "backup_failed": stages["sample_failed"],
@@ -500,6 +518,12 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                 listeners[batch.group].finish(batch, pending)
             if not batch.failed and batch.group not in retry:
                 engine.store.put(slot, batch.state())
+        if listeners:
+            report["telemetry_pending"] = sum(g.get("receiver", {}).get("pending", 0)
+                                              for g in groups if g["id"] in listeners and
+                                              listeners[g["id"]].cfg["kind"] == "telemetry")
+            if report["telemetry_pending"] and report["stage"] == "connected":
+                report["stage"] = "draining"
         engine.store.put("connections", report)
         engine.store.put("inventory_invalid", False)
         engine.store.put("receiver_stopped", False)
@@ -511,6 +535,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
         bucket["polls"] += 1
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
+                    "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
                     "backup_job_failures", "backup_expired", "restore_job_failures",
                     "listed", "metric_sources", "catalog_events", "catalog_metrics", "catalog_errors"):
@@ -527,8 +552,11 @@ def status(engine, history=False):
     if invalid or stopped or report["expires"] <= engine.clock():
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
-                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0)
+                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
+                      telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0)
         for item in report["systems"]:
+            if "telemetry" in item:
+                item["telemetry"].update(fresh=[], expired=True)
             if item.get("backup", {}).get("check") == "verified":
                 item["backup"]["check"] = "expired"
         for group in report.get("catalogs", []):

@@ -57,6 +57,74 @@ def _ask(question, default=""):
     return line.strip() or default
 
 
+def start(args):
+    """Interactive routing only. Each branch uses the same code as its unattended command."""
+    print("Dynamic Immunity | Choose a first connection. Keep passwords and private keys out of this wizard.\n"
+          "  1  Design a product adapter from reviewed examples\n"
+          "  2  Prepare a new OpenTelemetry Collector and receiver\n"
+          "  3  Add selected pipelines from an existing Collector\n"
+          "  4  Draft profiles from an approved management directory\n"
+          "  5  Pin a Restic repository for observation\n"
+          "  6  Check an inventory or a directory of audit exports once", file=sys.stderr)
+    kind = _ask("Connection", "1")
+    require(kind in ("1", "2", "3", "4", "5", "6"), "unknown connection type")
+    if kind == "1":
+        return "wizard"
+    if kind != "4":
+        args.tenant = _ask("Organization ID")
+    if kind == "6":
+        args.inventory = _ask("Authorized inventory or export directory")
+        args.interval, args.reviewed, args.require_gates, args.provider = None, None, False, "local"
+        warning = "Run this inventory once, including its configured reads, designs, delivery and notifications?"
+        task = "connect"
+    elif kind == "4":
+        args.inventory = _ask("Local inventory file with approved directory grants")
+        args.output = _ask("New private draft path beside that file")
+        warning = "Query the configured directories and save observation profiles?"
+        task = "fleet-draft"
+    elif kind == "5":
+        args.group = _ask("Group ID", "backups")
+        args.source = _ask("Local repository source JSON with environment variable names")
+        args.output = _ask("New private inventory path beside that file")
+        args.tag = _ask("Authorized snapshot tag")
+        args.max_age = int(_ask("Maximum backup age in seconds", "86400"))
+        warning = "Read the repository ID using the configured grant and save a draft?"
+        task = "restic-draft"
+    else:
+        from .collector import COMPONENT, _base, _config
+        from .telemetry import SIGNALS
+        args.group = _ask("Group ID", "apps")
+        args.directory = _ask("New private output directory")
+        args.endpoint = _ask("Observer HTTPS origin including port")
+        args.listen = _ask("Observer bind IPv4 address", "127.0.0.1")
+        args.peer = _ask("Authorized client certificate DNS name")
+        args.instances = _ask("Require an instance ID for every source?", "no").lower() in ("yes", "y")
+        args.max_age, args.retire_after, args.member_limit = 300, 0, 512
+        args.error_limit, args.required = 0, []
+        args.http_port, args.grpc_port, args.host = None, None, None
+        args.redis, args.nginx, args.attach, args.pipeline, args.all_pipelines = [], [], None, [], False
+        if kind == "3":
+            args.attach = _ask("Existing local Collector YAML or JSON file")
+            config = _config(_base(args.attach)[0])
+            pipelines = config["service"]["pipelines"]
+            require(isinstance(pipelines, dict) and 0 < len(pipelines) <= 256)
+            choices = [k for k in pipelines if COMPONENT.fullmatch(k) and k.split("/")[0] in SIGNALS]
+            require(choices, "no supported pipelines")
+            print("Selectable pipelines  " + ", ".join(choices), file=sys.stderr)
+            args.pipeline = _ask("Names allowed to send to the observer, separated by spaces").split()
+            require(args.pipeline and set(args.pipeline) <= set(choices), "unknown or empty pipeline selection")
+        else:
+            args.host = _ask("Optional host alias to collect local CPU and memory metrics") or None
+            args.nginx = _ask("Optional local nginx metrics sources, space-separated ALIAS=PORT").split()
+            args.redis = _ask("Optional local Redis sources, space-separated ALIAS=PORT").split()
+        print("After deployment, selected telemetry will travel to the observer over mutual TLS. "
+              "Review data minimization and certificate files first.", file=sys.stderr)
+        warning = "Write inactive settings? No processes or listeners will be started."
+        task = "telemetry-config"
+    require(_ask(warning, "no").lower() in ("yes", "y"), "setup cancelled")
+    return task
+
+
 def _save(path, obj):
     gates.atomic_write(path, (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode())
 

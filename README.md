@@ -124,6 +124,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 ## What it protects, and how you attach it
 
+**If your products already share an OpenTelemetry Collector**, run `immunity onboard` and choose the pipelines allowed to send to the observer. New services enroll on first export. Track missing logs, metrics and traces separately from actual policy checks. [Collector setup and overlays](docs/telemetry.md) · [nginx, Redis and Git trial](benchmarks/results/telemetry-lab.json)
+
 **Check operations on newly enrolled devices** using [signed membership and mutual TLS](docs/managed-gates.md). The site verifies the current directory and each workload certificate before checking the operation. Local trials cover [Git and SQLite](benchmarks/results/managed-gate.json) and [Jenkins and Gerrit](benchmarks/results/managed-vendor.json). HTTP listeners can use `--prepare` to wait for approved example checks before accepting traffic.
 
 **Start with an existing directory.** [Connect NetBox, Ansible, ServiceNow or an internal CMDB](docs/managed-assets.md). `immunity onboard fleet-draft` prepares role-based observation settings. A new member joins the shared audit feed at the next poll and can send approved signals to central and site workers. In a [local SQLite trial](benchmarks/results/fleet-gate.json), evidence from newly enrolled assets restricted one existing connection while another user's query succeeded.

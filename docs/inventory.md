@@ -1,5 +1,7 @@
 # Connect an authorized inventory
 
+For OpenTelemetry, [connect existing pipelines or create a Collector](telemetry.md). Observe services from logs, metrics and traces, then verify enforcement independently.
+
 Use [role-based enrollment](managed-assets.md) when one authoritative directory manages multiple system types. It supports new members without per-asset signing configurations.
 
 See [automatic enrollment from management feeds](catalogs.md) for shared audit logs, CMDB joins, Kubernetes admission, VM power state and VDI heartbeat checks.

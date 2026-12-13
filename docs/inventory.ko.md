@@ -1,5 +1,7 @@
 # 기업 자산을 한 번에 연결하기
 
+이미 OpenTelemetry를 사용한다면 [Collector 파이프라인 연결](telemetry.ko.md)을 이용한다. 한 경로에서 여러 서비스의 로그·지표·추적을 관찰하고 별도 검사기로 실제 적용 여부를 확인한다.
+
 장비를 역할별로 관리한다면 [NetBox·ServiceNow·Ansible·사내 명부에서 자동 연결](managed-assets.ko.md)을 사용한다. 새 자산을 역할별 학습 자료와 중앙·현장 수집 설정에 연결하는 방법을 설명한다.
 
 여러 서비스가 한 수집기나 관리 서버를 쓰면 [관리 시스템에서 자동 등록](catalogs.ko.md)을 먼저 확인한다. 공통 로그 분리, CMDB 대조, Kubernetes 검사, VM·VDI 상태 수집을 지원한다.

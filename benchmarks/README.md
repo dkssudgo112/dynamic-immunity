@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [OTLP](telemetry.py) | [4,096 services, three signals, restart and replay](results/telemetry.json), [Collector and Git](results/telemetry-lab.json), [Python SDK](results/telemetry-sdk.json) | `PYTHONPATH=src:scripts python benchmarks/telemetry.py` with OpenSSL. [Integration labs](../docs/inventory-labs.md) |
 | [Backup metadata](backup.py) | [12,288 synthetic snapshots](results/backup.json) across 4,096 assets. Includes removal, rollback and reconnect checks. Separate [Restic restore](results/recovery-lab.json) and [Velero](results/velero-lab.json) tests | `PYTHONPATH=src python benchmarks/backup.py`. See [integration dependencies](../docs/inventory-labs.md) for actual services |
 | [Workload checks](managed_gate.py) | [Signed directory and mTLS operation latency](results/managed-gate-bench.json), [site startup](results/managed-site.json), [Git and SQL](results/managed-gate.json), [JVM servers](results/managed-vendor.json) | `PYTHONPATH=src:scripts python benchmarks/managed_gate.py`. [Lab dependencies](../docs/inventory-labs.md) |
 | [Startup preparation](../scripts/prepare_lab.py) | [Normal and restricted backend deliveries](results/prepare-lab.json) before and after contract preparation | `PYTHONPATH=src python scripts/prepare_lab.py` |

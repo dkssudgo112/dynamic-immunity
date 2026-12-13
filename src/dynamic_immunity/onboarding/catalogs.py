@@ -89,6 +89,8 @@ class Batch:
 
     def asset(self, key):
         binding = self.cfg.get("bindings", {}).get(key, {})
+        if self.cfg["kind"] == "telemetry":
+            binding = {k: v for k, v in binding.items() if k in ("domain", "max_age", "monitor")}
         require(set(binding) <= {"design", "monitor", "domain", "max_age"})
         require("domain" not in binding or self.cfg["kind"] not in DOMAINS or
                 binding["domain"] == DOMAINS[self.cfg["kind"]])
@@ -488,7 +490,10 @@ def _haproxy(batch, root, now, monitor):
 
 def source_binding(root, tenant, cfg):
     """Directory aliases must identify the same trust boundary for both admission and polling."""
-    return digest([str(root.resolve(strict=True)), tenant, {k: v for k, v in cfg.items() if k != "bindings"}])
+    excluded = {"bindings"}
+    if cfg.get("kind") == "telemetry":
+        excluded.update(("required", "max_age", "error_limit", "retire_after"))
+    return digest([str(root.resolve(strict=True)), tenant, {k: v for k, v in cfg.items() if k not in excluded}])
 
 
 def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):

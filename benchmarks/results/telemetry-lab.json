@@ -1,0 +1,37 @@
+{
+  "after_join": {
+    "attention": 0,
+    "observing": 5,
+    "recent_gate_checks": 0,
+    "telemetry_logs": 1,
+    "telemetry_metrics": 4,
+    "telemetry_traces": 2
+  },
+  "after_restart": {
+    "idle": 5
+  },
+  "approval": "synthetic with simulated soak",
+  "before_first_data": 3,
+  "first": {
+    "attention": 0,
+    "observing": 4,
+    "recent_gate_checks": 0,
+    "telemetry_logs": 1,
+    "telemetry_metrics": 4,
+    "telemetry_traces": 1
+  },
+  "git_gate": {
+    "after": "connected",
+    "before_checks": "attention",
+    "checked": 2,
+    "denied": 1,
+    "monitor_stopped": "gate_unverified",
+    "ref_preserved": true
+  },
+  "overlay": {
+    "previous_exports": 2,
+    "selected": 1,
+    "unselected": 0
+  },
+  "scope": "loopback Collector, host CPU and memory, nginx and Redis metrics, synthetic app signals"
+}

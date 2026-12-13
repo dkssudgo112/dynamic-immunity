@@ -1,0 +1,29 @@
+{
+  "after_resuming_one": {
+    "observing": 1,
+    "stale": 4095
+  },
+  "drain_ms": 1620.18,
+  "drain_passes": 24,
+  "new_on_replay": 0,
+  "observations": 12288,
+  "observing": 4096,
+  "pending": 0,
+  "post_ms": 789.97,
+  "python": "3.14.2",
+  "receipts": 96,
+  "recent_gate_checks": 0,
+  "replay_ms": 344.04,
+  "requests": 96,
+  "resources": 4096,
+  "scope": "loopback mTLS and gzip, synthetic OTLP, on-disk observer, simulated expiry only",
+  "signals": [
+    "logs",
+    "metrics",
+    "traces"
+  ],
+  "simulated_signal_loss": {
+    "stale": 4095,
+    "telemetry_gap": 1
+  }
+}

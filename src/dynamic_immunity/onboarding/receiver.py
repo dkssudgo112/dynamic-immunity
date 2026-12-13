@@ -19,9 +19,9 @@ from http.server import BaseHTTPRequestHandler
 
 from ..control import adapters, service
 from ..control.model import FUTURE, MAX_BODY, OPERATIONS, WINDOW, canonical, digest, mac, name, parse, require, secret
-from . import catalogs, discovery, sources
+from . import catalogs, discovery, sources, telemetry
 
-KINDS = ("syslog-tls", "otlp-http", "events-http")
+KINDS = ("syslog-tls", "otlp-http", "events-http", "telemetry")
 MAX_ROWS = 512
 CAPACITY = 32768
 PER_PEER = 4096
@@ -41,6 +41,10 @@ SCHEMA = (
     "CREATE INDEX IF NOT EXISTS incoming_member ON incoming_events(channel,member)",
     "CREATE INDEX IF NOT EXISTS incoming_time ON incoming_events(channel,ts)",
     "CREATE INDEX IF NOT EXISTS incoming_pending ON incoming_events(channel,attempts,seq) WHERE body IS NOT NULL",
+    """CREATE TABLE IF NOT EXISTS telemetry_receipts(
+       channel TEXT NOT NULL, peer TEXT NOT NULL, digest TEXT NOT NULL, ts INTEGER NOT NULL,
+       PRIMARY KEY(channel,peer,digest))""",
+    "CREATE INDEX IF NOT EXISTS telemetry_expiry ON telemetry_receipts(channel,ts)",
 )
 
 
@@ -144,8 +148,11 @@ class Queue:
         self.store, self.clock = engine.store, engine.clock
         self.tenant, self.cfg, self.binding = name(tenant), cfg, binding
         require(catalogs.GROUP.fullmatch(cfg["id"]) and cfg["kind"] in KINDS)
-        require(cfg.get("domain", "service") in OPERATIONS and
-                set(cfg) <= catalogs.COMMON | {"codes", "flags", "instances", "member_limit", "trusted_actor_env"})
+        require(cfg.get("domain", "service") in OPERATIONS)
+        if cfg["kind"] == "telemetry":
+            telemetry.validate(cfg)
+        else:
+            require(set(cfg) <= catalogs.COMMON | {"codes", "flags", "instances", "member_limit", "trusted_actor_env"})
         self.identity = None
         if "trusted_actor_env" in cfg:
             require(cfg["kind"] != "syslog-tls" and cfg["source"].get("peers")
@@ -156,7 +163,7 @@ class Queue:
         require(isinstance(cfg.get("bindings", {}), dict))
         require(type(cfg.get("max_age", WINDOW)) is int and 10 <= cfg.get("max_age", WINDOW) <= 31536000)
         require(type(cfg.get("instances", False)) is bool)
-        require(not cfg.get("instances") or cfg["kind"] == "otlp-http")
+        require(not cfg.get("instances") or cfg["kind"] in ("otlp-http", "telemetry"))
         for key, limit in (("codes", 256), ("flags", 12)):
             choices = cfg.get(key, [])
             require(isinstance(choices, list) and len(choices) <= limit and all(CODE.fullmatch(x) for x in choices))
@@ -178,9 +185,11 @@ class Queue:
         with self.lock:
             self.counts[field] += amount
 
-    def project(self, peer, data):
+    def project(self, peer, data, signal=None, content_type="application/json"):
         cfg, now = self.cfg, int(self.clock())
         _allowed(peer, cfg["source"])
+        if cfg["kind"] == "telemetry":
+            return telemetry.project(self, peer, data, signal, content_type, now)
         identity = mac(self.key, [self.tenant, cfg["id"], peer])
         rows = []
         for parts, item, source in _records(cfg["kind"], cfg, data):
@@ -213,31 +222,55 @@ class Queue:
         require(0 < len(rows) <= MAX_ROWS)
         return rows
 
-    def accept(self, peer, data):
-        rows = self.project(peer, data)
+    def _reserve(self, rows):
+        # Keep one replay marker for an entire OTLP request, even when it contains hundreds of resources.
+        marker = (self.binding, rows[0][1], rows.receipt, max(r[4] for r in rows))
+        self.store._run("DELETE FROM telemetry_receipts WHERE channel=? AND ts<=?",
+                        (self.binding, int(self.clock()) - WINDOW))
+        fresh = self.store._run("INSERT OR IGNORE INTO telemetry_receipts VALUES (?,?,?,?)", marker).rowcount
+        if fresh:
+            count = self.store._all("SELECT count(*) AS total, sum(peer=?) AS own FROM telemetry_receipts "
+                                    "WHERE channel=?", (marker[1], self.binding))[0]
+            if count["total"] > CAPACITY or count["own"] > PER_PEER:
+                raise Busy()
+        return fresh
+
+    def accept(self, peer, data, signal=None, content_type="application/json"):
+        rows = self.project(peer, data, signal, content_type)
+        if not rows:
+            return {"accepted": 0, "duplicates": 0}
         store = self.store
+        grouped = self.cfg["kind"] == "telemetry"
         with store.atomic():
-            store._run("DELETE FROM incoming_events WHERE channel=? AND ts<=? AND body IS NULL",
-                       (self.binding, int(self.clock()) - WINDOW))
+            replay = grouped and not self._reserve(rows)
+            if not grouped:
+                store._run("DELETE FROM incoming_events WHERE channel=? AND ts<=? AND body IS NULL",
+                           (self.binding, int(self.clock()) - WINDOW))
             added = 0
-            for record in rows:
+            for record in (() if replay else rows):
                 added += store._run("INSERT OR IGNORE INTO incoming_events"
                                     "(channel,peer,member,fingerprint,ts,body) VALUES(?,?,?,?,?,?)", record).rowcount
             if added:
                 total = store._all("SELECT count(*) AS n FROM incoming_events WHERE channel=?", (self.binding,))[0]
                 own = store._all("SELECT count(*) AS n FROM incoming_events WHERE channel=? AND peer=?",
                                  (self.binding, rows[0][1]))[0]
-                if total["n"] > CAPACITY or own["n"] > PER_PEER:
+                per_peer = max(PER_PEER, self.member_limit * 3) if grouped else PER_PEER
+                if total["n"] > CAPACITY or own["n"] > per_peer:
                     raise Busy()
                 members = {v["member"] for v in store._all(
                     "SELECT DISTINCT member FROM incoming_events WHERE channel=?", (self.binding,))}
                 prior = store.get("catalog_" + digest([self.tenant, self.cfg["id"]]), {})
                 if prior.get("binding") == self.binding:
                     members.update(prior["members"])
+                if self.cfg["kind"] == "telemetry":
+                    members.update(self.cfg.get("bindings", {}))
                 if len(members) > self.member_limit:
                     raise Busy()
         self.add("accepted", added)
         self.add("duplicates", len(rows) - added)
+        if getattr(rows, "rejected", 0):
+            self.add("rejected", rows.rejected)
+            return {"accepted": added, "duplicates": len(rows) - added, "rejected": rows.rejected}
         return {"accepted": added, "duplicates": len(rows) - added}
 
     def fetch(self, batch):
@@ -253,6 +286,8 @@ class Queue:
         require(len(batch.members) <= catalogs.MAX_MEMBERS)
         batch.cursor = {"file": self.binding, "offset": max([batch.prior.get("cursor", {}).get("offset", 0),
                                                          *(entry["seq"] for entry in entries)])}
+        if self.cfg["kind"] == "telemetry":
+            telemetry.merge(batch, int(self.clock()))
         with self.lock:
             batch.stats = dict(self.counts)
         batch.stats["pending"] = self.store._all("SELECT count(*) AS n FROM incoming_events "
@@ -261,7 +296,10 @@ class Queue:
     def finish(self, batch, retry):
         committed = 0
         for seq, member in batch.pending:
-            if member in retry:
+            if self.cfg["kind"] == "telemetry":
+                self.store._run("DELETE FROM incoming_events WHERE channel=? AND seq=?", (self.binding, seq))
+                committed += 1
+            elif member in retry:
                 self.store._run("UPDATE incoming_events SET attempts=attempts+1 WHERE channel=? AND seq=?",
                                 (self.binding, seq))
             else:
@@ -278,9 +316,18 @@ class Web(BaseHTTPRequestHandler):
         pass
 
     def _reply(self, code, value):
-        payload = canonical(value)
+        otlp = self.server.queue.cfg["kind"] in ("otlp-http", "telemetry")
+        binary = otlp and self.headers.get_content_type() == telemetry.PROTO
+        if code == 200 and otlp and value.get("rejected"):
+            payload = telemetry.partial(telemetry.ROUTES[self.path], value["rejected"], binary)
+        elif code != 200 and otlp:
+            status = {400: 3, 415: 12, 429: 8, 503: 14}[code]
+            # google.rpc.Status with just field 1 (code). Do not echo rejected data to the sender.
+            payload = bytes((8, status)) if binary else canonical({"code": status, "message": value["error"]})
+        else:
+            payload = b"" if binary else canonical(value)
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", telemetry.PROTO if binary else "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "close")
@@ -291,14 +338,21 @@ class Web(BaseHTTPRequestHandler):
 
     def do_POST(self):
         queue = self.server.queue
-        otlp = queue.cfg["kind"] == "otlp-http"
+        otlp = queue.cfg["kind"] in ("otlp-http", "telemetry")
         try:
-            require(self.path == ("/v1/logs" if otlp else "/v1/events"))
-            require(self.headers.get_content_type() == "application/json")
+            signal = None
+            require(len(self.headers.get_all("Content-Type", [])) == 1)
+            content_type = self.headers.get_content_type()
+            if queue.cfg["kind"] == "telemetry":
+                signal = telemetry.ROUTES[self.path]
+            else:
+                require(self.path == ("/v1/logs" if otlp else "/v1/events"))
+                require(content_type == "application/json")
             lengths = self.headers.get_all("Content-Length", [])
             encodings = self.headers.get_all("Content-Encoding", ["identity"])
             require("Transfer-Encoding" not in self.headers and len(lengths) == len(encodings) == 1)
-            require(lengths[0].isdecimal() and 0 < int(lengths[0]) <= service.FILE_LIMIT)
+            minimum = 0 if signal and content_type == telemetry.PROTO else 1
+            require(lengths[0].isdecimal() and minimum <= int(lengths[0]) <= service.FILE_LIMIT)
             size = int(lengths[0])
             data = self.rfile.read(size)
             require(len(data) == size)
@@ -308,7 +362,10 @@ class Web(BaseHTTPRequestHandler):
                 require(len(data) <= service.FILE_LIMIT)
             else:
                 require(encodings == ["identity"])
-            result = queue.accept(self.connection.peer_name, data)
+            result = queue.accept(self.connection.peer_name, data, signal, content_type)
+        except telemetry.Unsupported:
+            queue.add("rejected")
+            return self._reply(415, {"error": "unsupported encoding"})
         except Busy:
             queue.add("full")
             return self._reply(429, {"error": "capacity"})
@@ -318,7 +375,7 @@ class Web(BaseHTTPRequestHandler):
         except BAD:
             queue.add("rejected")
             return self._reply(400, {"error": "invalid batch"})
-        self._reply(200, {} if otlp else result)
+        self._reply(200, {} if otlp and not result.get("rejected") else result)
 
 
 class Syslog(socketserver.StreamRequestHandler):

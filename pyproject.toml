@@ -25,6 +25,7 @@ dependencies = []
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=1.0"]
+telemetry = ["opentelemetry-proto>=1.46.1,<2", "PyYAML>=6.0.2,<7"]
 
 [project.urls]
 Homepage = "https://github.com/dkssudgo112/dynamic-immunity"

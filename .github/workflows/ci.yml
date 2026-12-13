@@ -43,6 +43,7 @@ jobs:
           python benchmarks/managed_assets.py --size 128 --rounds 2
           python benchmarks/inventory.py --size 128 --rounds 2
           python benchmarks/backup.py --size 128 --rounds 2
+          PYTHONPATH=src:scripts python benchmarks/telemetry.py --size 256 --batch 64
         env:
           PYTHONPATH: src
 
@@ -129,6 +130,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -154,6 +157,20 @@ jobs:
           python scripts/catalog_lab.py --otel "$tools/otelcol-contrib" --prometheus "$tools/prometheus-3.17.0.linux-amd64/prometheus" --vcsim "$tools/vcsim"
           python scripts/kubernetes_lab.py "$tools/controller-tools/envtest"
           python scripts/velero_lab.py "$tools/controller-tools/envtest" "$tools/velero-v1.19.0-linux-amd64/velero"
+        env:
+          PYTHONPATH: src
+      - name: Exercise OTLP services, optional SDK transports and signed Git checks on loopback
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/management"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nginx-core redis-server
+          python scripts/telemetry_lab.py --otel "$tools/otelcol-contrib" --nginx /usr/sbin/nginx --redis /usr/bin/redis-server
+          python -m venv "$RUNNER_TEMP/otel-venv"
+          py="$RUNNER_TEMP/otel-venv/bin/python"
+          "$py" -m pip install --only-binary=:all: --require-hashes -r .github/telemetry-ci.txt
+          "$py" -m unittest discover -s tests -p test_telemetry.py
+          "$py" scripts/telemetry_sdk_lab.py "$tools/otelcol-contrib"
         env:
           PYTHONPATH: src
       - name: Prepare isolated rsyslog, HAProxy and Redis fixtures

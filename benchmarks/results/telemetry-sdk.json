@@ -1,0 +1,23 @@
+{
+  "assets_over_error_limit": 2,
+  "input": [
+    "grpc-through-collector",
+    "direct-protobuf-mtls"
+  ],
+  "instances": 2,
+  "per_instance": {
+    "error_observations": 2,
+    "failed_sql_inserts": 1,
+    "logs": 3,
+    "spans": 3
+  },
+  "remaining": 0,
+  "report": {
+    "attention": 2,
+    "observing": 0,
+    "recent_gate_checks": 0,
+    "telemetry_logs": 2,
+    "telemetry_metrics": 2,
+    "telemetry_traces": 2
+  }
+}

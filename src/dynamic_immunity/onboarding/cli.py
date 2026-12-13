@@ -15,6 +15,7 @@ from . import (
     admission,
     backups,
     catalogs,
+    collector,
     discovery,
     fleet,
     haproxy,
@@ -38,6 +39,7 @@ def register(parser):
             p.add_argument(field)
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    collector.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
     repo = add("restic-draft", "pin one authorized backup repository", "tenant", "group", "source", "output")
@@ -187,10 +189,27 @@ def run(args):
             if not sys.stdin.isatty():
                 emit({"stage": "setup_required", "next": "immunity onboard wizard --help"})
                 return 2
-            parser = argparse.ArgumentParser()
-            wizard.options(parser)
-            args = parser.parse_args([], namespace=args)
-            args.task = "wizard"
+            args.task = wizard.start(args)
+            if args.task == "wizard":
+                parser = argparse.ArgumentParser()
+                wizard.options(parser)
+                args = parser.parse_args([], namespace=args)
+        if args.task == "telemetry-config":
+            emit(collector.prepare(args))
+            if sys.stdin.isatty():
+                print("Review plan.json, observer/inventory.json and collector/collector.yaml. "
+                      "Use onboard telemetry-check before launching the Collector and onboard receive.",
+                      file=sys.stderr)
+            return 0
+        if args.task == "telemetry-check":
+            emit(collector.check(args.directory, args.base))
+            return 0
+        if args.task == "telemetry-bind":
+            emit(collector.bind(args.inventory, args.output, args.site))
+            return 0
+        if args.task == "telemetry-id":
+            emit(collector.member(args.tenant, args.group, parse(sys.stdin.buffer.read(16385), 16384), args.instances))
+            return 0
         if args.task == "restic-draft":
             emit(backups.draft(args.tenant, args.group, args.source, args.output, args.tag, args.max_age))
             return 0
