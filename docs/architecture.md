@@ -85,6 +85,8 @@ These stages apply to web and agent rules. [Enterprise releases](#enterprise-con
 
 ## Learning algorithms
 
+[Memory dreaming](dreaming.md) runs off the request path. It consolidates recent evidence, tests promising past methods on separate synthetic panels and can nominate one candidate within the next search budget. The daily record, collection checkpoint and monthly counters commit together in the installation's SQLite store.
+
 A rule determines what to refuse. A learner determines how to discover rules. The research procedure determines which change to the learner to try next.
 
 1. [Defensive experiments](../src/dynamic_immunity/immune/evolution.py) compare candidate rules with recorded evidence and operator-defined workflows. The default worker schedules a round every six hours. The [Arena](arena.md) and synthetic exercises can run when there is no live traffic.

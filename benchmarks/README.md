@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [Memory dreaming](../scripts/dreaming_lab.py) | [Six simulated years](results/dreaming.json), restarts, duplicate sweeps, retention and independent re-evaluation | `PYTHONPATH=src python scripts/dreaming_lab.py` |
 | [Endpoint directory](host_audit.py) | [4,096 members, repeated ingestion, replacement and expiry](results/host-audit.json), [native macOS event](results/host-macos.json) | `PYTHONPATH=src python benchmarks/host_audit.py`. See [OS fixture](../docs/host-audit.md) |
 | [OTLP](telemetry.py) | [4,096 services, three signals, restart and replay](results/telemetry.json), [Collector and Git](results/telemetry-lab.json), [Python SDK](results/telemetry-sdk.json) | `PYTHONPATH=src:scripts python benchmarks/telemetry.py` with OpenSSL. [Integration labs](../docs/inventory-labs.md) |
 | [Backup metadata](backup.py) | [12,288 synthetic snapshots](results/backup.json) across 4,096 assets. Includes removal, rollback and reconnect checks. Separate [Restic restore](results/recovery-lab.json) and [Velero](results/velero-lab.json) tests | `PYTHONPATH=src python benchmarks/backup.py`. See [integration dependencies](../docs/inventory-labs.md) for actual services |

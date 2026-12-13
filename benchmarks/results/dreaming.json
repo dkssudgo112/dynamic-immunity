@@ -1,0 +1,14 @@
+{
+  "source": "simulated clock and practice data in a temporary SQLite home",
+  "days": 2192,
+  "successful_sweeps": 2192,
+  "duplicate_sweeps_skipped": 2192,
+  "database_reopens": 70,
+  "lessons_confirmed": 60,
+  "lessons_withdrawn": 60,
+  "method_nominated_after_search_reset_day": 373,
+  "retained_daily_receipts": 367,
+  "retained_months": 60,
+  "live_rules_created": 0,
+  "sqlite_integrity": "ok"
+}

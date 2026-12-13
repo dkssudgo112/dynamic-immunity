@@ -108,6 +108,8 @@ immunity arena --surface enterprise --seed 1
 
 **더 빨라진 학습기도 탈락할 수 있습니다.** 재시험에서 기존 학습기가 잡던 사례를 하나라도 놓치면 전체 점수가 높아져도 채택하지 않습니다. [평가 코드](src/dynamic_immunity/immune/hyper.py)는 이전 버전에서 정상 처리한 업무와 기업 환경을 모사한 사례도 다시 확인합니다. 합성 실험 결과만으로 운영 규칙을 활성화하지 않습니다.
 
+**[메모리 드리밍](docs/dreaming.ko.md)**은 여러 날에 걸쳐 반복된 문제와 이후의 반대 근거를 비교합니다. 상세 실험 기록이 만료된 뒤에도 검증해 둔 방법을 꺼내 현행 방법과 다시 시험할 수 있습니다. 추천은 다음 연구에만 쓰이며 실제 적용에는 별도 검증이 필요합니다.
+
 ### 학습된 규칙의 검증 절차
 
 기록된 사고를 잡아내더라도 정상 사용자를 막으면 규칙을 기각하거나 적용 범위를 좁힙니다. 관찰을 통과한 규칙은 다른 설치본에 백신 팩으로 공유할 수 있습니다. 받는 쪽에서도 그곳의 정상 업무 사례로 다시 검증합니다. [규칙 수명주기](docs/rules.md#lifecycle)
@@ -119,6 +121,7 @@ immunity arena --surface enterprise --seed 1
 | [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
 | 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
 | [수집 재개 위치와 연구·실험 이력](docs/memory.ko.md) | `immunity memory` · `immunity memory --kind experiment` |
+| 반복되는 문제, 보관한 연구 방법, 월별 추세 | `immunity dream` · `immunity dream --months` |
 
 `check-normal`은 `immunity keep add`로 등록한 정상 요청과 관찰 중이거나 활성화된 HTTP 차단 규칙이 모두 있어야 실행됩니다. 새 설치에서는 먼저 데모로 검증 과정을 확인하세요.
 

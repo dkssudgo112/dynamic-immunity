@@ -6,6 +6,8 @@ Each installation keeps its own collection checkpoints and experiment history in
 
 ## Inspect progress
 
+Use [memory dreaming](dreaming.md) to inspect recurring problems, independent retests and long-term trends. `immunity memory --kind dream` lists the daily receipts.
+
 Use the same home as the worker. These commands open the database read-only.
 
 ```bash

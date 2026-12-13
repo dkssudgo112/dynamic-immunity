@@ -108,6 +108,8 @@ With Defender running, the default schedule tests defenses every six hours. [Are
 
 **What would disqualify a faster learner?** If it misses a case the current learner caught on the replay set, it fails even if its overall score improves. The [evaluation code](src/dynamic_immunity/immune/hyper.py) also checks previously preserved workflows and synthetic enterprise scenarios. Synthetic results alone cannot activate a production rule.
 
+**[Memory dreaming](docs/dreaming.md)** compares recurring failures with later evidence across days. The worker can bring a previously successful method back for a fresh comparison, even after its detailed experiment log expires. A recommendation can change what the worker tests next. Every release still requires its own checks.
+
 ### The immune cycle
 
 A rule that catches a recorded incident can still interfere with legitimate work. The engine can narrow its scope or reject it. Operators can share eligible rules as vaccine packs. The receiving site replays them against its own evidence before adoption. [Rule lifecycle](docs/rules.md#lifecycle)
@@ -119,6 +121,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
 | [Collection checkpoints and research history](docs/memory.md) | `immunity memory` · `immunity memory --kind experiment` |
+| Recurring problems, retained methods and monthly trends | `immunity dream` · `immunity dream --months` |
 
 `check-normal` needs both an ordinary request registered with `immunity keep add` and a learned HTTP deny rule that is active or under observation. On a fresh installation, use the demo to see how validation works.
 

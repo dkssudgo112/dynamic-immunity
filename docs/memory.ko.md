@@ -24,6 +24,8 @@ flowchart TD
 
 ## 운영자가 확인하는 방법
 
+[메모리 드리밍](dreaming.ko.md)에서 반복되는 문제, 보관한 연구 방법과 월별 추세를 확인할 수 있다. `immunity memory --kind dream`은 일별 처리 결과를 보여준다.
+
 실행 중인 서비스와 같은 설치 디렉터리를 지정한다. 다음은 현재 폴더의 `.immunity`를 사용하는 예시다.
 
 ```bash

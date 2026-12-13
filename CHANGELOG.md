@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [memory dreaming](docs/dreaming.md) for recurring issues, bounded method recall, independent transfer tests and monthly trends. Renew worker leases during long tasks, recover interrupted jobs under the new owner, and reject stale acknowledgements.
+
 - Inspect reviewed Redis and Valkey scripts, transactions, Memcached text commands, SQL parameters and bounded responses. Add [native ACL previews, server counters and in-process driver checks](docs/stream-commands.md#without-a-session-gateway). Verify on [five disposable servers](benchmarks/results/stream-commands.json).
 
 - Add [opt-in command inspection](docs/stream-commands.md) for Redis, PostgreSQL and MySQL session channels. Check batches, read rates and prepared executions before forwarding. Separate observations, verified operation receipts and signed product decisions. [Reproduce the native service checks](scripts/command_lab.py).
