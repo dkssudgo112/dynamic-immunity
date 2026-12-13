@@ -22,7 +22,7 @@ NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
            "velero": "backup", "velero-restores": "recovery", "host-audit": "host", "sql": "database",
-           "libvirt": "virtualization", "guacamole": "vdi",
+           "libvirt": "virtualization", "guacamole": "vdi", "envoy": "service",
            "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network", "restic": "backup"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
@@ -48,6 +48,7 @@ class Member:
     database: dict = field(default_factory=dict)
     guest: dict = field(default_factory=dict)
     desktop: dict = field(default_factory=dict)
+    mesh: dict = field(default_factory=dict)
 
 
 class Batch:
@@ -198,7 +199,7 @@ def _reader(root, cfg):
     context = None
     if "ca" in source:
         context = ssl.create_default_context(cafile=str(sources.local(root, source["ca"])))
-    if cfg["kind"] in ("kubernetes", "vcenter", "azure-vdi", "velero", "velero-restores"):
+    if cfg["kind"] in ("kubernetes", "kubernetes-services", "vcenter", "azure-vdi", "velero", "velero-restores"):
         require(host.scheme == "https" and "key_env" in source and source.get("auth", "bearer") == "bearer")
     def get(path, params=None, accept="application/json", *, total=False):
         query = "?" + urlencode(params) if params else ""
@@ -217,6 +218,15 @@ def _kubernetes(batch, get):
     namespace = cfg["namespace"]
     require(NAMESPACE.fullmatch(namespace), "use an explicit namespace")
     resource = cfg.get("resource", "pods")
+    for meta in kubernetes_metadata(get, namespace, resource):
+        parts = [namespace, resource, meta["name"]]
+        require(identifier(batch.tenant, batch.group, parts) not in batch.members, "duplicate object")
+        batch.put(parts, level="metadata", stage="listed", scope=digest(meta["uid"]))
+
+
+def kubernetes_metadata(get, namespace, resource):
+    """Read one resourceVersion and reject mixed pages or accidentally returned specifications."""
+    require(NAMESPACE.fullmatch(namespace))
     prefix = {"pods": "/api/v1", "deployments": "/apis/apps/v1", "statefulsets": "/apis/apps/v1",
               "daemonsets": "/apis/apps/v1", "services": "/api/v1"}[resource]
     path = f"{prefix}/namespaces/{namespace}/{resource}"
@@ -232,9 +242,7 @@ def _kubernetes(batch, get):
         for obj in page["items"]:
             meta = obj["metadata"]
             require(meta["namespace"] == namespace and meta["uid"] and not set(obj).intersection({"spec", "status"}))
-            parts = [namespace, resource, meta["name"]]
-            require(identifier(batch.tenant, batch.group, parts) not in batch.members, "duplicate object")
-            batch.put(parts, level="metadata", stage="listed", scope=digest(meta["uid"]))
+            yield meta
         cursor = metadata.get("continue")
         if not cursor:
             return
@@ -521,6 +529,9 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     elif cfg["kind"] == "guacamole":
         from . import guacamole
         guacamole.load(batch, root, now)
+    elif cfg["kind"] == "envoy":
+        from . import mesh
+        mesh.load(batch, root, now)
     elif cfg["kind"] == "restic":
         # Changes to a sample or schedule must not erase a repository's high water marks.
         batch.repository = digest([tenant, cfg["id"], cfg["source"]["id"], cfg["tag"]])

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enroll [HTTP and TCP services behind Envoy](docs/mesh.md) by role from Kubernetes Services, NetBox, ServiceNow, Ansible or local directories. Publish private filesystem discovery resources and test service generation checks against a disposable Kubernetes API, HTTP app and Redis.
+
 - Discover [Guacamole desktop connections](docs/guacamole.md) from PostgreSQL and MySQL. Build a dedicated authorization extension, check direct connections and verify the opening receipt before returning the tunnel. Exercise both providers with a live VNC display in CI.
 
 - Enroll [local QEMU guests](docs/virtualization.md) through libvirt. Check selected domain permissions for one Linux group against a signed roster and site policy. Keep central sharing optional. Run native libvirt, polkit and virsh in an offline CI guest.

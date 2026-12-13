@@ -70,14 +70,20 @@ def start(args):
           "  8  Connect a PostgreSQL or MySQL catalog with a read-only account\n"
           "  9  Prepare protected views for direct database clients\n"
           " 10  Enroll local QEMU virtual machines through libvirt\n"
-          " 11  Enroll Apache Guacamole desktops from a JDBC directory", file=sys.stderr)
+          " 11  Enroll Apache Guacamole desktops from a JDBC directory\n"
+          " 12  Protect HTTP and TCP services behind an Envoy gateway", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"), "unknown connection type")
+    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"), "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind not in ("4", "9"):
         args.tenant = _ask("Organization ID")
-    if kind == "11":
+    if kind == "12":
+        from .mesh import prompt
+        prompt(args, _ask)
+        warning = "Write an inactive inventory, signing template and filters without connecting to the services?"
+        task = "mesh-config"
+    elif kind == "11":
         from .guacamole import prompt
         prompt(args, _ask)
         warning = "Write a private draft without connecting, installing an extension or modifying access?"

@@ -1,5 +1,7 @@
 # Connect new managed assets by role
 
+To publish routes and check access without product-specific code, use [Envoy gateway enrollment](mesh.md). Kubernetes Service directories use `kind: kubernetes-services` and an administrator-managed role label.
+
 For Windows, Linux and macOS devices with individual certificates, [native audit collection](host-audit.md) pairs the certificate with the inventory ID using `host-bind`.
 
 See [workload admission and check receipts](managed-gates.md) to add `--guard` to a site and attach product callbacks.

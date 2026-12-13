@@ -8,6 +8,8 @@ For local `qemu:///system` catalogs and per-user native authorization see [libvi
 
 For Guacamole JDBC directories see [desktop enrollment and tunnel admission](guacamole.md).
 
+For managed HTTP and TCP services, [connect Envoy to a Kubernetes namespace or another approved directory](mesh.md).
+
 [한국어와 상세 설정](catalogs.ko.md) · [Inventory basics](inventory.md) · [Local evidence](inventory-labs.md)
 
 Use the `catalogs` array in the private inventory to enroll multiple assets from one managed source. Static `systems` and catalogs can coexist. The operator chooses each management scope, fixed endpoint and reader credential. Returned names, links and labels cannot create commands or authorize new destinations. Keep the inventory, signing configuration, reviewed cases and audit delivery under separate access controls.

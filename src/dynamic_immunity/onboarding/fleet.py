@@ -11,7 +11,7 @@ from ..control.model import FACTS, OPERATIONS, WINDOW, canonical, digest, exact,
 from . import discovery, sources
 
 MAX_ASSETS = 4096
-MANAGED = ("fleet", "host-audit", "sql", "libvirt", "guacamole")
+MANAGED = ("fleet", "host-audit", "sql", "libvirt", "guacamole", "envoy")
 PAGE = 128
 SYS_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -159,6 +159,20 @@ def _records(root, roster):
         yield Entry(asset_id(discovery.get(entry, roster["key"])), label(discovery.get(entry, roster["role"])), version)
 
 
+def _services(roster, get):
+    from . import catalogs
+    exact(roster, ("kind", "source", "namespace", "role_label"))
+    key = roster["role_label"]
+    require(re.fullmatch(r"(?:[a-z0-9][a-z0-9.-]{0,251}/)?[A-Za-z0-9][A-Za-z0-9_.-]{0,62}", key))
+    uids = set()
+    for meta in catalogs.kubernetes_metadata(get, roster["namespace"], "services"):
+        uid, alias = label(meta["uid"]), label(meta["name"])
+        require(uid not in uids and catalogs.NAMESPACE.fullmatch(alias))
+        uids.add(uid)
+        role = meta.get("labels", {}).get(key)
+        yield Entry(alias, label(role) if role else None, uid, not meta.get("deletionTimestamp"))
+
+
 def directory(root, cfg, reader, *, preview=False):
     roster, roles = cfg["roster"], cfg["profiles"]
     require(isinstance(roles, dict) and len(roles) <= 128 and (preview or roles))
@@ -179,7 +193,7 @@ def directory(root, cfg, reader, *, preview=False):
     else:
         require("key_env" in roster["source"] and roster["source"].get("auth", "bearer") == "bearer")
         get = reader(root, roster)
-        records = {"netbox": _netbox, "servicenow": _servicenow}[kind](roster, get)
+        records = {"netbox": _netbox, "servicenow": _servicenow, "kubernetes-services": _services}[kind](roster, get)
     entries = {}
     for item in records:
         require(item.key not in entries and len(entries) < MAX_ASSETS, "duplicate or oversized management list")
@@ -347,6 +361,9 @@ def channels(cfg, root=None):
         if catalog["kind"] == "guacamole":
             from . import guacamole
             guacamole.validate(catalog)
+        if catalog["kind"] == "envoy":
+            from . import mesh
+            mesh.validate(catalog)
         for role, options in catalog["profiles"].items():
             if "signal" not in options:
                 continue

@@ -2,7 +2,7 @@
 
 `immunity onboard`의 첫 화면에서 제품 어댑터 설계, [새 수집기와 기존 파이프라인](telemetry.ko.md), [관리 명부](managed-assets.ko.md), [백업](recovery.ko.md), 감사 기록 폴더 중 시작 경로를 고른다. 아래의 단일 시스템 설계는 1번 또는 `immunity onboard wizard`로 실행한다.
 
-[운영체제 감사 기록](host-audit.ko.md)은 7번, [PostgreSQL·MySQL 자동 등록](databases.ko.md)은 8번, [직접 접속용 DB 뷰](database-views.ko.md)는 9번, [Linux QEMU 가상 머신](virtualization.ko.md)은 10번, [Apache Guacamole 원격 데스크톱](guacamole.ko.md)은 11번을 선택한다.
+[운영체제 감사 기록](host-audit.ko.md)은 7번, [PostgreSQL·MySQL 자동 등록](databases.ko.md)은 8번, [직접 접속용 DB 뷰](database-views.ko.md)는 9번, [Linux QEMU 가상 머신](virtualization.ko.md)은 10번, [Apache Guacamole 원격 데스크톱](guacamole.ko.md)은 11번, [Envoy를 통한 여러 서비스 연결](mesh.ko.md)은 12번을 선택한다.
 
 여러 자산이나 감사 로그 폴더를 연결하려면 [자산 목록 자동 연결](inventory.ko.md)부터 시작한다.
 

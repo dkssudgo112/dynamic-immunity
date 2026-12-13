@@ -1,0 +1,77 @@
+{
+  "dynamic": {
+    "automatic_routes": true,
+    "backend_counters_verified": true,
+    "checks": {
+      "http": {
+        "checks": 55,
+        "denied": 2
+      },
+      "tcp": {
+        "checks": 56,
+        "denied": 1
+      }
+    },
+    "end_to_end_median_ms": {
+      "http": 2.702,
+      "tcp": 2.131
+    },
+    "expired_roster_refused": true,
+    "mixed_load": {
+      "median_ms": 3.448,
+      "ok": 40,
+      "p95_ms": 4.531,
+      "rounds": 40,
+      "workers": 4
+    },
+    "permitted_rounds_per_protocol": 30,
+    "redis_auth_preserved": true,
+    "removed_service_refused": true,
+    "replayed_duplicates": 4,
+    "reused_name_isolated": true,
+    "role_and_member_scoped": true,
+    "scope": "Envoy v3, real Kubernetes API and etcd, HTTP application and authenticated Redis",
+    "service_added_without_restart": true,
+    "shared_facts": 4,
+    "simulated": "risk notifications, approval and pilot clock, no Kubernetes workloads or network scan",
+    "site_outage_refused": true
+  },
+  "fixed": {
+    "automatic_routes": false,
+    "backend_counters_verified": true,
+    "checks": {
+      "http": {
+        "checks": 55,
+        "denied": 2
+      },
+      "tcp": {
+        "checks": 55,
+        "denied": 1
+      }
+    },
+    "end_to_end_median_ms": {
+      "http": 2.385,
+      "tcp": 2.297
+    },
+    "expired_roster_refused": true,
+    "mixed_load": {
+      "median_ms": 4.221,
+      "ok": 40,
+      "p95_ms": 5.961,
+      "rounds": 40,
+      "workers": 4
+    },
+    "permitted_rounds_per_protocol": 30,
+    "redis_auth_preserved": true,
+    "removed_service_refused": true,
+    "replayed_duplicates": 4,
+    "reused_name_isolated": true,
+    "role_and_member_scoped": true,
+    "scope": "Envoy v3, real Kubernetes API and etcd, HTTP application and authenticated Redis",
+    "service_added_without_restart": true,
+    "shared_facts": 4,
+    "simulated": "risk notifications, approval and pilot clock, no Kubernetes workloads or network scan",
+    "site_outage_refused": true
+  },
+  "measurement": "macOS ARM64 loopback, Envoy 1.40.2, new TLS connections. Mixed load alternates 20 HTTP requests and 20 authenticated Redis connections across four workers. This includes upstream work and TLS."
+}

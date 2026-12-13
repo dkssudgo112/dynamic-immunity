@@ -78,6 +78,8 @@ printf '%s\n' '["payments","ledger"]' | immunity onboard member-id office apps
 
 ## Kubernetes에서 새 Pod도 자동 검사하기
 
+Service 명부와 접속 전 검사에는 [Envoy 경로 자동 등록](mesh.ko.md)을 사용한다. 아래 절차는 Pod 생성·변경을 처리한다.
+
 관리자가 한 번 연결한 네임스페이스에서 이후 생성·변경하는 코어 v1 Pod를 검사한다. API 서버가 인증하고 인가한 요청에서 사용자와 컨테이너 설정을 추출한다. 일반·초기화·임시 컨테이너에 대해 이미지 다이제스트 고정, 루트 파일시스템 읽기 전용, 비루트 실행 설정을 계산한다. 이 값은 요청에 선언된 설정이다. 실행 중인 프로세스의 상태를 측정하는 기능은 포함하지 않는다.
 
 1. `immunity onboard pod-spec office cluster office --gate`로 조직, 시스템, 네임스페이스에 묶인 계약을 만든다. `--gate`는 별도 심사에 쓸 계약을 정한다. 운영 승인을 대신하지 않는다. [승인과 시범 적용](onboarding.ko.md#4-독립-검증과-관리자-승인)을 거쳐 일반 노드가 이 계약의 서명된 정책을 적용했는지 확인한다.

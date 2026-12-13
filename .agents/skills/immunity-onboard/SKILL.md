@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+공통 프록시에서 여러 제품을 연결하려면 [Envoy 운영 가이드](../../../docs/mesh.ko.md)를 사용한다. `mesh-config`로 비활성 설정을 준비하고 `mesh-check`로 역할과 범위를 대조한다. 백엔드 도메인과 포트, 전용 소켓 폴더, 인증서, 신뢰할 역할 라벨을 검토한다. 자동 경로를 사용하면 수집기가 Envoy 설정을 갱신한다. 목록, 경로 파일 발행, 최근 검사, 애플리케이션 작업 성공을 각각 구분한다. 업무용 프록시 전환 전에 격리 환경에서 경로 철회와 장애 동작을 확인한다.
+
 원격 데스크톱은 [Guacamole 연결 가이드](../../../docs/guacamole.ko.md)를 따른다. `guacamole-check`로 읽기 전용 명부부터 대조한다. 전용 브로커에서만 운영자 검토 후 `guacamole-build`로 비활성 JAR을 만든다. 그룹·공유 접속 거부, TLS와 기존 권한 유지, 대상 VNC 서버에서의 수신 여부를 시범 환경에서 확인한다. 터널 개설과 실제 사용자 작업을 구분한다. 중앙 공유에는 별도 동의가 필요하다.
 
 Linux에서 QEMU를 사용하는 경우 [libvirt 연결 가이드](../../../docs/virtualization.ko.md)를 따른다. `libvirt-config`로 지정한 접두사 범위부터 준비하고 `libvirt-check`로 관리자가 승인한 목록과 대조한다. 호스트 전체와 운영 그룹을 승인한 경우에만 실행 전 거부 규칙을 준비한다. 명부, 실제 권한 검사와 작업 결과를 구분하고 `--share-attempts`는 별도 동의가 있을 때만 쓴다. 운영 권한, 인증서, polkit 규칙 순서를 확인하고 격리된 호스트에서 기존 권한 거부와 장애 시 영향을 먼저 검증한다.

@@ -24,6 +24,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+mesh = ["grpcio>=1.78,<2", "protobuf>=5.29,<8", "cryptography>=45"]
 anthropic = ["anthropic>=1.0"]
 telemetry = ["opentelemetry-proto>=1.46.1,<2", "PyYAML>=6.0.2,<7"]
 databases = ["psycopg[binary]>=3.3.3,<4", "mysql-connector-python>=9.6,<27", "SQLAlchemy>=2.0.45,<2.1"]

@@ -110,7 +110,7 @@ def _attach(info, item, key, seq, now):
                     "node": info["node"], "expires": min(info["until"], checked + WINDOW)}
 
 
-def publish(engine, forwarding, systems, assets, owners):
+def publish(engine, forwarding, systems, assets, owners, *, dynamic=()):
     """One observer per home. Publish no membership for missing, unhealthy, stale or unassigned assets."""
     folder = engine.home / "connections"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -126,7 +126,7 @@ def publish(engine, forwarding, systems, assets, owners):
             proof = _receipt(packet, previous.get("digest"), now)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             proof = None
-        eligible, observed = {}, 0
+        eligible, observed = {}, set()
         for item, asset in zip(systems, assets):
             channel, key = item.get("channel"), item["id"]
             if channel not in grant["sources"] or not item.get("assigned"):
@@ -148,7 +148,7 @@ def publish(engine, forwarding, systems, assets, owners):
             if proof and key in proof["checks"]:
                 try:
                     _attach(proof, item, key, ref, now)
-                    observed += 1
+                    observed.add(key)
                     if member.desktop and key in proof.get("desktop_openings", {}):
                         current, at, total = proof["desktop_openings"][key]
                         require(current == ref and type(at) is int and now-WINDOW < at <= now)
@@ -162,20 +162,35 @@ def publish(engine, forwarding, systems, assets, owners):
                  "identity": mac(secret(forwarding["identity_env"]), ["roster-identity-v1", tenant, node, nonce]),
                  "spool": watermark(folder / ("site-" + node + ".jsonl"))}
         feedback = {}
-        for product in ("guest", "desktop"):
+        for product in ("guest", "desktop", "mesh"):
             field = product + "_feedback"
             if not proof or field not in proof:
                 continue
             from ..control import guest_feedback
             try:
                 value[product+"_ack"], feedback[field] = guest_feedback.collect(
-                    engine, proof, eligible, owners, forwarding, grant, now, desktop=product == "desktop")
+                    engine, proof, eligible, owners, forwarding, grant, now, product=product)
             except (ValueError, KeyError, OSError, TypeError, IndexError, AttributeError):
                 feedback[field] = {"error": True}
+        routes = []
+        for cfg, batch in dynamic:
+            if cfg["mesh"]["node"] != node:
+                continue
+            from . import mesh_routes
+            try:
+                count = mesh_routes.publish(folder, cfg, batch, eligible)
+                routes.append({"id": cfg["id"], "published": count})
+            except (ValueError, KeyError, OSError, TypeError, IndexError, AttributeError):
+                # A proxy may retain its last valid LDS/CDS pair. Revoke this group in the signed list.
+                for key in list(eligible):
+                    if key.partition(".")[0] == cfg["id"]:
+                        del eligible[key]
+                routes.append({"id": cfg["id"], "error": True})
         seal(folder / ("roster-" + node + ".json"), ROSTER, auth["roster_env"], value)
         engine.store.put(slot, {"seq": value["seq"], "digest": digest(value)})
-        summaries.append({"node": node, "eligible": len(eligible), "recent_checks": observed,
+        summaries.append({"node": node, "eligible": len(eligible), "recent_checks": len(eligible.keys() & observed),
                           **feedback,
+                          **({"mesh_routes": routes} if routes else {}),
                           "receipt_verified": bool(proof), "expires": now + TTL})
     return summaries
 
@@ -235,6 +250,9 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
                 require(node == catalog["broker"]["node"] and "vdi.connect" in targets)
                 routes[channel].update(targets=["vdi.connect"], broker=catalog["broker"],
                                        binding=guacamole.binding(cfg["tenant"], catalog))
+            if catalog["kind"] == "envoy":
+                require(node == catalog["mesh"]["node"] and "service.access" in targets)
+                routes[channel].update(targets=["service.access"], gateway=catalog["mesh"])
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")

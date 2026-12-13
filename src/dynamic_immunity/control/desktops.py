@@ -68,7 +68,7 @@ def handle(gate, request, fingerprint):
     frame = adapters.seal(site.cfg, event)
     require(stream.accept(store, site.cfg, [frame], now)["accepted"] == 1)
     if broker["share_sessions"]:
-        guest_feedback.queue(store, ref, frame, desktop=True)
+        guest_feedback.queue(store, ref, frame, product="desktop")
     gate._drain()
     store._run("""INSERT INTO desktop_openings VALUES(?,?,?,1)
         ON CONFLICT(member,revision) DO UPDATE SET last_at=excluded.last_at,total=total+1""",

@@ -20,6 +20,8 @@ For PostgreSQL and MySQL, [enroll a server and protect reviewed SQLAlchemy opera
 
 For local QEMU hosts, [enroll guests and veto selected libvirt permissions](virtualization.md). A host certificate covers the reviewed catalog. Individual guests need no certificate.
 
+For applications behind a common ingress, [publish routes and check HTTP and TCP admission through Envoy](mesh.md).
+
 For a dedicated remote desktop broker, [enroll Guacamole JDBC connections and verify tunnel handoff](guacamole.md).
 
 ```bash

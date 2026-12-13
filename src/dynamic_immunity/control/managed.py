@@ -12,8 +12,8 @@ from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from ..onboarding import catalogs, guacamole, membership, receiver, virtualization
-from . import adapters, desktops, guest_feedback, service, stream
+from ..onboarding import catalogs, guacamole, membership, mesh, receiver, virtualization
+from . import adapters, desktops, envoy, guest_feedback, service, stream
 from .model import (
     FUTURE,
     HEX,
@@ -88,7 +88,7 @@ def _settings(cfg):
     require(set(options) <= {"exchange", "credentials", "routes", "source", "sensors"})
     require(isinstance(options["routes"], dict) and options["routes"])
     require(1 <= len(options["routes"]) <= 128)
-    channels, hosts = {}, set()
+    channels, hosts, gateways = {}, set(), {}
     for key, route in options["routes"].items():
         src = cfg["sources"][name(key)]
         if "hypervisor" in route:
@@ -112,6 +112,16 @@ def _settings(cfg):
                     and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
             require(broker["cert_sha256"] not in hosts)
             hosts.add(broker["cert_sha256"])
+        elif "gateway" in route:
+            exact(route, ("catalog", "targets", "gateway"))
+            gateway = route["gateway"]
+            mesh.validate_gate(gateway)
+            require(gateway["node"] == cfg["node"] and key in gateway["modes"])
+            require(src["domain"] == "service" and route["targets"] == [envoy.TARGET])
+            require(src["format"] == "json" and src["map"] == mesh.FACTS
+                    and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
+            identity = gateway["cert_sha256"]
+            require(gateways.setdefault(identity, (route["catalog"], gateway)) == (route["catalog"], gateway))
         elif "sql_views" in route:
             exact(route, ("catalog", "targets", "sql_views"))
             require(route["sql_views"] is True and src["domain"] == "database")
@@ -130,6 +140,11 @@ def _settings(cfg):
     keys = [secret(cfg["identity_env"]), *(secret(src["key_env"]) for src in cfg["sources"].values()),
             *(secret(key) for key in options["credentials"].values())]
     require(len(keys) == len(set(keys)), "use separate attestation and evidence secrets")
+    require(not hosts.intersection(gateways))
+    for _, entry in gateways.values():
+        for key in entry["modes"]:
+            require(options["routes"][key].get("gateway") == entry)
+    hosts.update(gateways)
     sensors = options.get("sensors", {})
     require(isinstance(sensors, dict) and len(sensors) <= 128 and not hosts.intersection(sensors))
     for fingerprint, sensor in sensors.items():
@@ -154,15 +169,16 @@ class Managed:
         self.node, self.tenant = cfg["node"], cfg["tenant"]
         self.opts = cfg["fleet_gate"]
         self.hosts = {r["hypervisor"]["cert_sha256"]: k for k, r in self.opts["routes"].items() if "hypervisor" in r}
-        self.sharing = any(r.get("hypervisor", {}).get("share_attempts") for r in self.opts["routes"].values())
-        if self.sharing:
-            guest_feedback.setup(site.store)
+        self.gateways = {r["gateway"]["cert_sha256"]: r for r in self.opts["routes"].values() if "gateway" in r}
         self.brokers = {r["broker"]["cert_sha256"] for r in self.opts["routes"].values() if "broker" in r}
-        self.share_desktops = any(r.get("broker", {}).get("share_sessions") for r in self.opts["routes"].values())
+        self.feeds = [product for product, (role, flag) in guest_feedback.FEEDS.items()
+                      if any(r.get(role, {}).get(flag) for r in self.opts["routes"].values())]
         if self.brokers:
             desktops.setup(site.store)
-        if self.share_desktops:
-            guest_feedback.setup(site.store, desktop=True)
+        if self.gateways:
+            envoy.setup(site.store)
+        for product in self.feeds:
+            guest_feedback.setup(site.store, product=product)
         self.cfg = {"kind": "managed", "source": self.opts["source"]}
         self.auth = self.opts["credentials"]
         folder = Path(self.opts["exchange"]).resolve(strict=True)
@@ -206,10 +222,8 @@ class Managed:
                     "superseded membership snapshot")
             if version != self.version or signature != high.get("digest"):
                 _consume(site, self.spool, data["spool"], high.get("spool"))
-                if self.sharing:
-                    guest_feedback.confirm(site.store, data.get("guest_ack", []))
-                if self.share_desktops:
-                    guest_feedback.confirm(site.store, data.get("desktop_ack", []), desktop=True)
+                for product in self.feeds:
+                    guest_feedback.confirm(site.store, data.get(product+"_ack", []), product=product)
             require(version == self._version(), "concurrent inventory update")
             site.store.put("managed_head", {"seq": data["seq"], "digest": signature, "spool": data["spool"]})
         self.current, self.version, self.binding = data, version, signature
@@ -268,13 +282,11 @@ class Managed:
                     del records[ref]
         if self._sql_last:
             value["sql_windows"] = {assigned[ref][0]: info for ref, info in self._sql_last.items()}
-        if self.sharing:
-            value["guest_feedback"] = guest_feedback.receipt(site.store, assigned, self.opts["routes"], now)
         if self.brokers:
             value["desktop_openings"] = desktops.report(site, assigned, revision, now)
-        if self.share_desktops:
-            value["desktop_feedback"] = guest_feedback.receipt(
-                site.store, assigned, self.opts["routes"], now, desktop=True)
+        for product in self.feeds:
+            value[product+"_feedback"] = guest_feedback.receipt(
+                site.store, assigned, self.opts["routes"], now, product=product)
         membership.seal(self.receipts, membership.RECEIPT, self.auth["receipt_env"], value)
         return {"stage": "ready", "revision": revision, "members": len(assigned), "checked": len(checks),
                 "rejected_connections": self.failures, "until": value["until"]}
@@ -319,7 +331,7 @@ class Managed:
 
     def _product(self, request, peer, issued):
         route = self.opts["routes"][request["channel"]]
-        require("hypervisor" not in route and "broker" not in route, "use the pinned product endpoint")
+        require(not {"hypervisor", "broker", "gateway"}.intersection(route), "use the pinned product endpoint")
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
         member = peer.removesuffix(suffix)
@@ -444,7 +456,7 @@ class Managed:
         return {"decision": "recorded", "accepted": result["accepted"]}
 
     def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0,
-               hypervisor=False, desktop=False):
+               hypervisor=False, desktop=False, gateway=False):
         with self.lock:
             if not self.current or self._version() != self.version:
                 require(self.refresh()["stage"] == "ready")
@@ -452,7 +464,9 @@ class Managed:
             with site.store.atomic():
                 self._health()
                 self._drain()
-                if desktop:
+                if gateway:
+                    response = envoy.authorize(self, request, fingerprint)
+                elif desktop:
                     response = desktops.handle(self, request, fingerprint)
                 elif hypervisor:
                     response = self._hypervisor(request, fingerprint)
@@ -460,7 +474,7 @@ class Managed:
                     response = self._signal(request, fingerprint)
                 else:
                     require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts
-                            and fingerprint not in self.brokers)
+                            and fingerprint not in self.brokers and fingerprint not in self.gateways)
                     response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
                                 else self._operate(request, peer, issued))
                 self._health()
@@ -507,7 +521,7 @@ def serve(site, root, interval, emit, pinned):
     require(.1 <= interval <= 5)
     gate = Managed(site, pinned=pinned)
     previous = None
-    with gate.server(root) as server:
+    with gate.server(root) as server, envoy.serving(gate, root):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

@@ -268,6 +268,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 report.update(guest=member.guest, domain="virtualization", format="libvirt")
             if member.desktop:
                 report.update(desktop=dict(member.desktop), domain="vdi", format="guacamole")
+            if member.mesh:
+                report.update(mesh=member.mesh, domain="service", format="envoy")
             if batch.cfg["kind"] == "host-audit":
                 report.update(host=member.host, domain="host", format="native", records=len(member.rows),
                               reachable=bool(member.host) and member.stage != "agent_stale")
@@ -279,8 +281,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.stage:
                 report["stage"] = member.stage
                 return report
-            if member.guest or member.desktop:
-                report.update(stage="observing", latest=(member.guest or member.desktop)["at"], last_success=now)
+            current = member.guest or member.desktop or member.mesh
+            if current:
+                report.update(stage="observing", latest=current["at"], last_success=now)
                 return report
             if member.database and not member.rows:
                 activity = member.database.get("activity")
@@ -472,7 +475,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     guards = []
     if forwarding.get("guards"):
         require(interval is None or interval < membership.TTL, "poll more often than the signed membership lifetime")
-        guards = membership.publish(engine, forwarding, systems, assets, owners)
+        dynamic = [(spec, batch) for spec, (_, batch) in zip(cfg["catalogs"], batches)
+                   if spec["kind"] == "envoy" and "discovery" in spec]
+        guards = membership.publish(engine, forwarding, systems, assets, owners, dynamic=dynamic)
+        failed = {r["id"] for guard in guards for r in guard.get("mesh_routes", []) if r.get("error")}
+        for record in systems:
+            if record.get("catalog") in failed:
+                record.pop("gate", None)
+                record["stage"] = "mesh_publication_failed"
     now = int(engine.clock())
     window_now = int(engine.clock()*1000)
     for item, asset in zip(systems, assets):
@@ -510,6 +520,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
     delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
     desktop_reports = [g["desktop_feedback"] for g in guards if "desktop_feedback" in g]
+    mesh_reports = [g["mesh_feedback"] for g in guards if "mesh_feedback" in g]
+    routes = [entry for g in guards for entry in g.get("mesh_routes", [])]
     signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
               "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
@@ -546,6 +558,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "desktop_emitted": sum(g.get("emitted", 0) for g in desktop_reports),
               "desktop_pending": sum(g.get("pending", 0) for g in desktop_reports),
               "desktop_delivery_errors": sum(bool(g.get("error")) for g in desktop_reports),
+              "mesh_listed": sum(s.get("format") == "envoy" for s in systems),
+              "mesh_published": sum(r.get("published", 0) for r in routes),
+              "mesh_publication_errors": sum(bool(r.get("error")) for r in routes),
+              "mesh_http_checked": sum(s.get("mesh", {}).get("mode") == "http" and "gate" in s for s in systems),
+              "mesh_tcp_checked": sum(s.get("mesh", {}).get("mode") == "tcp" and "gate" in s for s in systems),
+              "mesh_emitted": sum(g.get("emitted", 0) for g in mesh_reports),
+              "mesh_pending": sum(g.get("pending", 0) for g in mesh_reports),
+              "mesh_delivery_errors": sum(bool(g.get("error")) for g in mesh_reports),
               "restore_job_failures": stages["restore_failed"],
               "listed": stages["listed"], "metric_sources": sum(s.get("level") == "metric" for s in systems),
               "catalog_events": sum(s.get("level") in ("event", "audit")
@@ -562,14 +582,20 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     if guards:
         report["guards"] = guards
         report["monitored"] += sum("guard_site" in item for item in systems)
-        if delivery_errors or report["desktop_delivery_errors"]:
+        if (delivery_errors or report["desktop_delivery_errors"] or report["mesh_delivery_errors"]
+                or report["mesh_publication_errors"]):
             report["stage"] = "attention"
-        elif (report["guest_pending"] or report["desktop_pending"]) and report["stage"] == "connected":
+        elif any(report[k+"_pending"] for k in ("guest", "desktop", "mesh")) and report["stage"] == "connected":
             report["stage"] = "draining"
     with engine.store.atomic():
         if outbox:
             old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}
-            for product, title in (("guest", "Virtual machine"), ("desktop", "Desktop")):
+            if report["mesh_publication_errors"]:
+                outbox.notify("control", "Service routing update failed",
+                              "Check the private Envoy discovery directory and approved route limits. "
+                              "The affected directory has been withdrawn from admission.",
+                              severity="warning", dedupe="mesh-publication-" + tenant)
+            for product, title in (("guest", "Virtual machine"), ("desktop", "Desktop"), ("mesh", "Gateway")):
                 field = product + "_feedback"
                 old_losses = {g["node"]: g.get(field, {}).get("lost", 0) for g in previous.get("guards", [])}
                 for guard in guards:
@@ -638,6 +664,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                     "guest_attempts", "guest_pending", "guest_delivery_errors",
                     "desktops", "desktops_checked", "desktops_opened", "desktop_emitted",
                     "desktop_pending", "desktop_delivery_errors",
+                    "mesh_listed", "mesh_http_checked", "mesh_tcp_checked", "mesh_emitted",
+                    "mesh_published", "mesh_publication_errors",
+                    "mesh_pending", "mesh_delivery_errors",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -665,6 +694,7 @@ def status(engine, history=False):
                       telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0,
                       guests=0, guests_checked=0, guests_running=0, guests_paused=0, guests_crashed=0,
                       desktops=0, desktops_checked=0, desktops_opened=0,
+                      mesh_listed=0, mesh_http_checked=0, mesh_tcp_checked=0, mesh_published=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         for item in report["systems"]:
             if "telemetry" in item:

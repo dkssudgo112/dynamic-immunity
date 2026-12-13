@@ -16,7 +16,7 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity is an open-source security engine that protects web services and AI agents in real time and learns new rules from incidents.**
+**Dynamic Immunity is an open-source security engine that checks access to web services, AI agents and enterprise systems in real time. It learns new rules by comparing incidents with normal work.**
 
 A local engine checks web requests and AI tool calls without waiting for a model. In the background, the AI defender compares incidents with ordinary work and proposes rules. The [enterprise control plane](docs/enterprise.md) can link VDI, identity, network and host signals to temporarily restrict a specific account's database exports or Git pushes at connected sites.
 
@@ -159,6 +159,7 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 | Databases | [PostgreSQL and MySQL](docs/databases.md) · [Direct clients](docs/database-views.md) · [SQLite](docs/enterprise.md) | Use onboarding option 8 for discovery and 9 for account-specific views. Native and JDBC clients can read and update approved columns. Integrated SQLAlchemy apps [recheck pending writes](benchmarks/results/database-lab.json) at commit. |
 | Git, Gerrit and Jenkins | [Receive hooks and pre-operation checks](docs/enterprise.md#trust-and-integration-contract) | [Local product tests](docs/inventory-labs.md) rejected branch deletion in Git and Gerrit and an unapproved Jenkins deployment. Merges and permission changes require their own checks. |
 | Remote desktops | [Apache Guacamole](docs/guacamole.md) | Option 11 enrolls PostgreSQL and MySQL directory entries. A dedicated broker checks access before connecting and again at tunnel handoff. [Live VNC trial](benchmarks/results/desktop-lab.json) |
+| Services behind a gateway | [Envoy and managed directories](docs/mesh.md) | Option 12 checks HTTP requests and TCP connections by role. A [Kubernetes and Redis trial](benchmarks/results/mesh-lab.json) adds and removes routes on a running gateway. |
 | VDI, IAM, PAM, hosts and networks | [Collectors and site nodes](docs/enterprise.md) | Link identity records and alerts from products such as Falco, Tetragon and Suricata using account, session and device evidence. |
 | Windows, Linux and macOS | [Native audit readers and directory matching](docs/host-audit.md) | Enroll endpoints with individual certificates and a shared profile. Distinguish quiet inputs, missing agents, failed readers and coverage gaps. |
 | Virtualization and cloud | [QEMU and libvirt](docs/virtualization.md) · [Other management APIs](docs/enterprise.md) | Choose option 10 for automatic VM enrollment on a Linux host. An [offline trial](benchmarks/results/virtualization-lab.json) checks suspend, snapshot, screenshot and definition removal per user and VM. |

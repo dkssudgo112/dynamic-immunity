@@ -25,6 +25,7 @@ from . import (
     inventory,
     kernel,
     kit,
+    mesh,
     oauth,
     plugins,
     receiver,
@@ -49,6 +50,7 @@ def register(parser):
     sql_views.register(add)
     virtualization.register(add)
     guacamole.register(add)
+    mesh.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -204,6 +206,19 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "mesh-config":
+            emit(mesh.prepare(args))
+            if sys.stdin.isatty():
+                print("Verify the scope with onboard mesh-check, then review the TLS, site policy and "
+                      "Envoy filters. No listener has started. See docs/mesh.md.", file=sys.stderr)
+            return 0
+        if args.task == "mesh-check":
+            report = mesh.inspect(args.inventory, int(time.time()))
+            emit(report)
+            return 0 if report["stage"] == "ready" else 2
+        if args.task == "mesh-proxy":
+            emit(mesh.proxy(args))
+            return 0
         if args.task == "guacamole-config":
             emit(guacamole.prepare(args))
             if sys.stdin.isatty():

@@ -1,0 +1,14 @@
+{
+  "cold_ms": 78.295,
+  "eligible_during_bad_directory": 0,
+  "median_warm_ms": 74.635,
+  "members": 1024,
+  "published_after_conflict": 1023,
+  "real_checks": 0,
+  "retained_during_bad_directory": 1024,
+  "role_conflict_update_ms": 77.141,
+  "scope": "Generated ansible-inventory JSON, disk SQLite, signed roster and xDS file publication. Excludes Envoy configuration loading, network traffic and request time.",
+  "unchanged_files_rewritten": 0,
+  "warm_rounds": 5,
+  "xds_bytes": 2438996
+}
