@@ -153,7 +153,13 @@ class Guard:
         self.store.put(self.prefix + "observations", counters)
 
     def operation(self, request):
-        exact(request, ("tenant", "system", "contract", "actor", "target", "at", "operation", "body"))
+        fields = ("tenant", "system", "contract", "actor", "target", "at", "operation", "body")
+        dry_run = "dry_run" in request
+        exact(request, (*fields, "dry_run") if dry_run else fields)
+        if dry_run:
+            require(request["dry_run"] is True and request["operation"] == "admitPod"
+                    and request["target"] == "cloud.write"
+                    and self.profile["interface"]["plugin"]["id"].startswith("pod-"))
         require(all(self.profile[k] == request[k] for k in ("tenant", "system", "contract")))
         actor, target, op = request["actor"], request["target"], request["operation"]
         require(type(actor) is str and actor and actor.isprintable() and actor == actor.strip() and len(actor) <= 128)
@@ -170,7 +176,8 @@ class Guard:
                 drift = deny = True
             result = {"decision": "deny" if deny else "pass", "schema_drift": drift,
                       "novel": drift, "revision": self.active["revision"]}
-            self._count(result)
+            if not dry_run:
+                self._count(result)
             return result
 
     def evidence(self, event, *, actor, target, destination, source):

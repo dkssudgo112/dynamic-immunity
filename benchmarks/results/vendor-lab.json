@@ -1,6 +1,7 @@
 {
   "gerrit-review": {
     "authenticated_monitor": true,
+    "auto_discovered_projects": 1,
     "delete_refused": true,
     "detected": "gerrit-commit",
     "gate": {
@@ -16,6 +17,7 @@
   },
   "jenkins-deploy": {
     "authenticated_monitor": true,
+    "auto_discovered_jobs": 2,
     "builds": [
       "SUCCESS",
       "FAILURE"

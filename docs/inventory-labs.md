@@ -13,6 +13,15 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 
 ## Reproduce without external inference
 
+Two additional [management feed labs](catalogs.md) exercise automatic enrollment. The [collector results](../benchmarks/results/catalog-lab.json) cover OpenTelemetry Collector 0.167.0, Prometheus 3.17.0 and the govmomi 0.56.2 vSphere simulator. The [Kubernetes results](../benchmarks/results/kubernetes-lab.json) use an isolated kube-apiserver 1.37.0 and etcd 3.7.0, real TLS and OpenSSH keys, synthetic approval and a simulated soak. The lab creates no worker nodes and starts no containers. The REST interfaces for Azure Virtual Desktop and vCenter have [response contract tests](../tests/test_catalogs.py) only. The [vendor lab](../scripts/vendor_lab.py) also verifies automatic enrollment of two Jenkins jobs and one Gerrit project.
+
+Use verified release binaries in an isolated environment. Place govc and vcsim in the same directory. The Kubernetes lab needs OpenSSL with `-addext` and OpenSSH. The [CI job](../.github/workflows/ci.yml) records the exact Linux amd64 hashes and paths.
+
+```bash
+PYTHONPATH=src python scripts/catalog_lab.py --otel "$OTELCOL_CONTRIB" --prometheus "$PROMETHEUS" --vcsim "$VCSIM"
+PYTHONPATH=src python scripts/kubernetes_lab.py "$ENVTEST_DIRECTORY"
+```
+
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests -p test_inventory.py
 PYTHONPATH=src python benchmarks/inventory.py

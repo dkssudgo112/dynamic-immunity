@@ -184,7 +184,7 @@ class Connector:
     def collect(self, arguments=None):
         return collect(self.binding, self.origin, self.read_env, arguments)
 
-    def _permit(self, operation, actor, raw):
+    def _permit(self, operation, actor, raw, *, dry_run=False, receipt=False):
         action = self.binding["interface"]["operations"][operation]
         require(type(actor) is str and actor and actor.isprintable() and actor.strip() == actor and len(actor) <= 128)
         body = parse(raw, 4096)
@@ -194,6 +194,11 @@ class Connector:
             return False
         request = {k: self.binding[k] for k in ("tenant", "system", "contract")}
         request.update(target=action["target"], actor=actor, operation=operation, body=body, at=int(time.time()))
+        if dry_run:
+            require(dry_run is True and operation == "admitPod" and action["method"] == "HOOK")
+            request["dry_run"] = True
+        if receipt:
+            return client.approved_revision(self.config, request)
         return client.permits_operation(self.config, request)
 
     def before(self, operation, actor, body):
@@ -202,6 +207,9 @@ class Connector:
             return self._permit(operation, actor, canonical(body))
         except Exception:  # noqa: BLE001 - an application authorization failure must also veto
             return False
+
+    def admit_pod(self, actor, body, *, dry_run):
+        return self._permit("admitPod", actor, canonical(body), dry_run=dry_run, receipt=True)
 
     def call(self, operation, actor, body):
         # Freeze the exact bytes before either decision. Native checks never receive a mutable shared object.

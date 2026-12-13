@@ -143,7 +143,17 @@ def observe(root, port, path, expected, gate, worker, credential=None):
         entry, = report["systems"]
         require(report["observing"] == 1 and entry["format"] == expected, "readback " + entry["stage"])
         require(report["recent_gate_checks"] == 1 and entry["gate"]["denied"] == 1, "monitor " + entry["stage"])
-        return entry["format"]
+        group = {"id": "controller", "kind": binding["domain"], "source": {"origin": f"http://127.0.0.1:{port}"}}
+        if credential:
+            group["source"].update(key_env="DI_PRODUCT_LAB", auth="basic")
+        else:
+            group["prefix"] = "sample"
+        manifest.write_bytes(canonical({"tenant": "lab", "catalogs": [group]}))
+        with patch.dict(os.environ, {"DI_PRODUCT_LAB": credential or ""}):
+            listing = inventory.reconcile(engine, manifest)
+        require((listing["observing"], listing["listed"]) == ((2, 0) if credential else (0, 1)),
+                "catalog did not enumerate all approved fixtures")
+        return entry["format"], listing["total"]
     finally:
         engine.store.close()
 
@@ -178,7 +188,7 @@ def jenkins(root, war, sdk, gate, worker):
         detected = observe(root, port, "/job/release-yes/1/api/json", "jenkins-build", gate, worker,
                            "operator:" + env["LAB_PASSWORD"])
     return {"version": "2.580.3", "builds": [item["result"] for item in results], "deployments": 1,
-            "detected": detected}
+            "detected": detected[0], "auto_discovered_jobs": detected[1]}
 
 
 def gerrit(root, war, sdk, gate, worker):
@@ -245,7 +255,7 @@ def gerrit(root, war, sdk, gate, worker):
         require(head == git("-C", repo, "rev-parse", "HEAD").strip())
         detected = observe(root, http, "/projects/sample/commits/" + head.decode(), "gerrit-commit", gate, worker)
     return {"version": "3.14.6", "updated": True, "delete_refused": True, "ref_preserved": True,
-            "detected": detected}
+            "detected": detected[0], "auto_discovered_projects": detected[1]}
 
 
 def main():

@@ -156,6 +156,10 @@ def server(site, port, *, signed_only=False):
             self.send_response(code)
             if code == 204 and proof:
                 self.send_header("X-DI-Proof", mac(signing, ["verdict-v1", proof, code]))
+                revision = result.get("revision")
+                if type(revision) is int and revision > 0 and request.get("operation") == "admitPod":
+                    self.send_header("X-DI-Revision", str(revision))
+                    self.send_header("X-DI-Release", mac(signing, ["release-v1", proof, code, revision]))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", "0")
             self.end_headers()

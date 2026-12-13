@@ -59,6 +59,37 @@ jobs:
         env:
           PYTHONPATH: src
 
+  management-integrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Verify pinned management tools before extraction
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/management"
+          cd "$RUNNER_TEMP/management"
+          function download_verified_release() {
+            curl -fsSL --proto '=https' --retry 2 --max-time 150 -o archive.tgz "https://github.com/$1"
+            echo "$2  archive.tgz" | "${3:-sha256sum}" -c -
+            tar -xzf archive.tgz
+          }
+          download_verified_release kubernetes-sigs/controller-tools/releases/download/envtest-v1.37.0/envtest-v1.37.0-linux-amd64.tar.gz 1d1c453633b72c161a5d5a886cde7ac850be1a2ac796a9e1d4ffacacc64868295bdd2d57aa66cd0c158f5ce510f5dfe3fbc61ac21bd3dcfb875bd70658aa663a sha512sum
+          download_verified_release open-telemetry/opentelemetry-collector-releases/releases/download/v0.167.0/otelcol-contrib_0.167.0_linux_amd64.tar.gz d18d46290e760f6bdd3bed1a5d867e3431609532f429976d70082f37418872b8
+          download_verified_release prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+          download_verified_release vmware/govmomi/releases/download/v0.56.2/govc_Linux_x86_64.tar.gz 12889f30e42e868487041f6628e9789606c80e13a194fb37c099abffc92d5a59
+          download_verified_release vmware/govmomi/releases/download/v0.56.2/vcsim_Linux_x86_64.tar.gz 4c79fd49d94ffdb7a9095350ff71f38e77e90036bd0bc26b50362219ac88fd13
+      - name: Exercise collectors and namespace admission on loopback
+        run: |
+          tools="$RUNNER_TEMP/management"
+          python scripts/catalog_lab.py --otel "$tools/otelcol-contrib" --prometheus "$tools/prometheus-3.17.0.linux-amd64/prometheus" --vcsim "$tools/vcsim"
+          python scripts/kubernetes_lab.py "$tools/controller-tools/envtest"
+        env:
+          PYTHONPATH: src
+
   edge:
     # The edge (Rust) and the engine (Python) must read requests, evaluate rules and decide alike, on
     # every Python the engine runs on. The Python tests above skip those comparisons because the edge

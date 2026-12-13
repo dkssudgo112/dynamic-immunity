@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [Management integrations](../docs/inventory-labs.md) | [Shared feeds, new services, metric outages and simulated VM state](results/catalog-lab.json) and [real Kubernetes admission and object receipts](results/kubernetes-lab.json) | Pinned local tools, OpenSSL, OpenSSH |
 | [Inventory](inventory.py) | [1,024 synthetic assets, isolated faults, 16-domain delivery and two shadow generations](results/inventory.json) | `PYTHONPATH=src python benchmarks/inventory.py`, local by default |
 | [Product and operation labs](../docs/inventory-labs.md) | [Jenkins and Gerrit](results/vendor-lab.json), [ten infrastructure sources](results/infrastructure-lab.json), [46 generated callback targets](results/operation-coverage.json) | See the lab guide for pinned inputs and test scope |
 | [Extension lab](../scripts/extension_lab.py) | [Five local integrations](results/extension-lab.json) using independent signing roles, a simulated observation clock, Git and binary loopback. [Model field projection](results/framed-author.json) is a separate recorded trial. | `PYTHONPATH=src python scripts/extension_lab.py`, POSIX, Git, OpenSSH |

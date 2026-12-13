@@ -1,0 +1,23 @@
+{
+  "otel": {
+    "after_addition": 3,
+    "initial": 2,
+    "raw_log_in_store": false,
+    "replayed_records": 0
+  },
+  "prometheus": {
+    "down_detected": true,
+    "observed": [
+      2,
+      1,
+      2
+    ],
+    "recovered": true,
+    "targets": 2
+  },
+  "scope": "real loopback management processes with synthetic monitored workloads",
+  "vcsim": {
+    "simulator": "govmomi vcsim",
+    "vm_states": 4
+  }
+}

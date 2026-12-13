@@ -1,0 +1,14 @@
+{
+  "allowed_creates": 2,
+  "denied_object_absent": true,
+  "dry_run_counted": false,
+  "duplicate_refusals": 0,
+  "mutual_tls": true,
+  "registered": [
+    1,
+    2
+  ],
+  "rejected_creates": 1,
+  "scope": "local kube-apiserver and etcd, no worker nodes, synthetic approval and soak",
+  "verified_objects": 2
+}

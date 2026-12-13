@@ -1,5 +1,7 @@
 # 기업 자산을 한 번에 연결하기
 
+여러 서비스가 한 수집기나 관리 서버를 쓰면 [관리 시스템에서 자동 등록](catalogs.ko.md)을 먼저 확인한다. 공통 로그 분리, CMDB 대조, Kubernetes 검사, VM·VDI 상태 수집을 지원한다.
+
 [English](inventory.md) · [제품별 배포와 승인](onboarding.ko.md) · [기존 연결 지점](enterprise.ko.md) · [실험 재현](inventory-labs.md)
 
 `immunity onboard connect`는 관리자가 지정한 자산 목록이나 감사 기록 폴더를 반복해서 읽는다. 제품을 식별하고, 기록의 최신성과 작업 유형을 확인한다. 검토된 업무 사례를 추가하면 어댑터와 정책을 설계해 실제 입력에 대조한다. 승인된 현장 엔진이 최근에 호출됐는지도 따로 확인할 수 있다.

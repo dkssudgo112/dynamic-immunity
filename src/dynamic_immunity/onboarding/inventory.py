@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import re
 import secrets
 import sqlite3
 from collections import Counter
@@ -27,7 +28,7 @@ from ..control.model import (
     require,
     secret,
 )
-from . import discovery, enrollment, sources, workflow
+from . import catalogs, discovery, enrollment, sources, workflow
 
 FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
 GOOD = ("observing", "idle")
@@ -108,7 +109,15 @@ def _observe(state, rows, kinds):
 def _forward(root, cfg, systems):
     forwarding = service.read(sources.local(root, cfg["forward"]))
     require(forwarding["tenant"] == cfg["tenant"] and forwarding["audience"] == "central"
-            and forwarding["identity_env"] and set(forwarding["sources"]) <= systems, "collector scope mismatch")
+            and forwarding["identity_env"] and forwarding["sources"], "collector scope mismatch")
+    # A retired member must not suspend unrelated collectors. Keep dormant pins out of the active key set.
+    groups = {c["id"] for c in cfg.get("catalogs", [])}
+    for absent in set(forwarding["sources"]) - systems:
+        group, _, suffix = absent.partition(".")
+        require(group in groups and re.fullmatch("[0-9a-f]{24}", suffix), "collector scope mismatch")
+    forwarding["sources"] = {k: v for k, v in forwarding["sources"].items() if k in systems}
+    if not forwarding["sources"]:
+        return {}
     adapters.validate_ingress(forwarding)
     for src in forwarding["sources"].values():
         require(src["map"] and all(fact in FACTS and fact.startswith(src["domain"] + ".")
@@ -184,7 +193,7 @@ def _remote(root, tenant, asset):
     return sources.read(root, asset["source"], tenant, asset["id"], {})
 
 
-def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending):
+def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending, batch):
     store, system = engine.store, asset["id"]
     now = int(engine.clock())
     slot = "connector_" + digest([tenant, system])
@@ -201,8 +210,16 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
               "records": 0, "last_success": state.get("last_success"), "emitted": 0}
     try:
         max_age = _validate(asset)
-        rows, cursor, rejected = (pending.result() if pending else
-                                  sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
+        if batch is not None:
+            member = batch.members[system]
+            report.update(catalog=batch.group, level=member.level, reachable=not batch.failed)
+            if member.stage:
+                report["stage"] = member.stage
+                return report
+            rows, cursor, rejected = member.rows, batch.cursor, 0
+        else:
+            rows, cursor, rejected = (pending.result() if pending else
+                                      sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
         report.update(reachable=True, records=len(rows), rejected=rejected, stage="mapping_required")
         policy = None
         if "design" in asset or panel:
@@ -211,8 +228,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if "design" not in asset:
                 design_root = reviewed
                 asset = dict(asset, design={"training": review_name})
-            if "file" in asset["source"]:
-                live = sources.local(root, asset["source"]["file"])
+            live_source = asset["source"] if batch is None else batch.cfg["source"]
+            if "file" in live_source:
+                live = sources.local(root, live_source["file"])
                 for kind in ("training", "feedback"):
                     if kind in asset["design"]:
                         require(not live.samefile(sources.local(design_root, asset["design"][kind])),
@@ -263,7 +281,16 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 report["last_success"] = state["last_success"] = now
         state["cursor"] = cursor
         store.put(slot, state)
-        if "monitor" in asset and report["stage"] in GOOD:
+        if batch and system in batch.receipts and report["stage"] in GOOD:
+            observed = report["stage"]
+            report["stage"] = "gate_unverified"
+            proof = batch.receipts[system]
+            if batch.gate and proof["revision"] == batch.gate["revision"]:
+                recent = batch.gate["recent_checks"] and now - WINDOW < proof["at"] <= now + FUTURE
+                report["gate"] = {"revision": proof["revision"], "recent_checks": recent,
+                                  "health_at": batch.gate["health_at"], "object_checked_at": proof["at"]}
+                report["stage"] = observed if recent else "awaiting_checks"
+        elif "monitor" in asset and report["stage"] in GOOD:
             observed = report["stage"]
             report["stage"] = "gate_unverified"
             report["gate"] = _monitor(asset["monitor"], tenant, system, report["domain"], int(engine.clock()))
@@ -287,13 +314,24 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     require(isinstance(assets, list) and len(assets) <= 4096, "invalid inventory")
     ids = {name(a["id"]) for a in assets}
     require(len(ids) == len(assets), "duplicate system id")
-    forwarding = _forward(root, cfg, ids) if "forward" in cfg else {}
     with engine.store.atomic():
         previous = engine.store.get("connections", {"tenant": tenant, "systems": []})
         require(previous["tenant"] == tenant and engine.store.get("adapter_home_role") in (None, "designer"),
                 "use a separate inventory home")
         if not engine.store.get("connections"):
             engine.store.put("connections", previous)
+    extra, owners, groups, batches = catalogs.load(root, cfg, engine.store, int(engine.clock()), FAILURES)
+    for (_, batch), summary in zip(batches, groups):
+        if "admission" in batch.cfg and not batch.failed:
+            settings = dict(batch.cfg["admission"])
+            system = settings.pop("system")
+            try:
+                batch.gate = _monitor(settings, tenant, system, "cloud", int(engine.clock()))
+            except FAILURES:
+                summary["stage"] = "gate_unverified"
+    assets = assets + extra
+    require(len(assets) <= 4096 and len(ids | set(owners)) == len(assets), "duplicate or excessive catalog assets")
+    forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
     before = {a["id"]: a["stage"] for a in previous["systems"]}
     # Bound simultaneous network reads and memory. All model calls, cursors and spool writes stay serialized.
     systems = []
@@ -302,9 +340,10 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
             group = assets[offset:offset + 8]
             pending = {a["id"]: pool.submit(_remote, root, tenant, a) for a in group
                        if isinstance(a.get("source"), dict) and {"url", "spec"}.intersection(a["source"])}
-            systems.extend(_sync(engine, outbox, root, tenant, a, forwarding, provider, reviewed, pending.get(a["id"]))
+            systems.extend(_sync(engine, outbox, root, tenant, a, forwarding, provider, reviewed,
+                                 pending.get(a["id"]), owners.get(a["id"]))
                            for a in group)
-    removed = sorted(set(before) - ids)
+    removed = sorted(set(before) - ids - set(owners))
     now = int(engine.clock())
     for item, asset in zip(systems, assets):
         if item["stage"] in (*GOOD, "awaiting_checks") and item["latest"] <= now - asset.get("max_age", WINDOW):
@@ -321,30 +360,47 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     expires = min([now + max(60, 2 * (interval or 30))] +
                   [s["gate"]["health_at"] + 31 for s in systems if "gate" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
-    report = {"tenant": tenant, "at": now, "expires": expires,
+    problems = sum(g["stage"] != "ready" for g in groups)
+    report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
+              "listed": stages["listed"], "metric_sources": sum(s.get("level") == "metric" for s in systems),
+              "catalog_events": sum(s.get("level") in ("event", "audit")
+                                    and s["stage"] in (*GOOD, "gate_unverified", "awaiting_checks") for s in systems),
+              "catalog_metrics": sum(s.get("level") == "metric"
+                                     and s["stage"] in (*GOOD, "gate_unverified", "awaiting_checks") for s in systems),
               "total": len(assets), "observing": observed, "attention": len(assets) - healthy,
               "reachable": sum(r["reachable"] for r in systems), "stages": dict(stages), "systems": systems,
-              "removed": removed, "monitored": sum("monitor" in a for a in assets),
+              "removed": removed, "monitored": sum("monitor" in a or (a["id"] in owners and
+                                                  "admission" in owners[a["id"]].cfg) for a in assets),
               "healthy_gates": sum("gate" in r for r in systems),
               "recent_gate_checks": sum(bool(r.get("gate", {}).get("recent_checks")) for r in systems),
-              "stage": "connected" if assets and healthy == len(assets) else "attention"}
+              "stage": "connected" if assets and healthy == len(assets) and not problems else "attention"}
     with engine.store.atomic():
         if outbox:
+            old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}
+            for g in groups:
+                if g["stage"] != "ready" and old.get(g["id"]) != g["stage"]:
+                    outbox.notify("control", "Inventory catalog needs review", f"Check catalog {g['id']} locally.",
+                                  severity="warning", dedupe="catalog-" + digest([tenant, g["id"], now]))
             for key, stage in [(s["id"], s["stage"]) for s in systems] + [(k, "removed") for k in removed]:
                 if stage != before.get(key) and (stage not in GOOD or before.get(key) not in (*GOOD, None)):
                     outbox.notify("control", "Inventory connection changed", f"Check {key} locally. State {stage}.",
                                   severity="info" if stage in GOOD else "warning",
                                   dedupe="connection-" + digest([tenant, key, stage, now]))
+        retry = {s["catalog"] for s in systems if "catalog" in s and s["stage"] == "delivery_error"}
+        for slot, batch in batches:
+            if not batch.failed and batch.group not in retry:
+                engine.store.put(slot, batch.state())
         engine.store.put("connections", report)
         engine.store.put("inventory_invalid", False)
         history = engine.store.get("connection_history", [])
-        sample = {k: v for k, v in report.items() if k not in ("systems", "removed")}
+        sample = {k: v for k, v in report.items() if k not in ("systems", "removed", "catalogs")}
         engine.store.put("connection_history", ([sample] + history)[:256])
         day = now // 86400
         daily = {k: v for k, v in engine.store.get("connection_daily", {}).items() if int(k) > day - 90}
         bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
         bucket["polls"] += 1
-        for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks"):
+        for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
+                    "listed", "metric_sources", "catalog_events", "catalog_metrics", "catalog_errors"):
             bucket[key] = bucket.get(key, 0) + report[key]
         engine.store.put("connection_daily", daily)
     return report
@@ -357,7 +413,7 @@ def status(engine, history=False):
     if invalid or report["expires"] <= engine.clock():
         report.update(stage="inventory_error" if invalid else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
-                      recent_gate_checks=0)
+                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0)
     if history:
         report["history"] = engine.store.get("connection_history", [])
         report["daily"] = list(engine.store.get("connection_daily", {}).values())

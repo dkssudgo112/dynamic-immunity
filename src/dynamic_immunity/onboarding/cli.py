@@ -10,7 +10,7 @@ import time
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
-from . import discovery, inventory, kernel, kit, oauth, plugins, setup, wizard, workflow
+from . import admission, catalogs, discovery, inventory, kernel, kit, oauth, plugins, setup, wizard, workflow
 
 
 def register(parser):
@@ -21,6 +21,19 @@ def register(parser):
             p.add_argument(field)
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
+    spec = add("pod-spec", "write a namespace-scoped registration to stdout", "tenant", "system", "namespace")
+    spec.add_argument("--gate", action="store_true", help="prepare the contract for independent approval")
+    config = add("pod-config", "emit an inactive Kubernetes webhook manifest", "spec", "namespace")
+    config.add_argument("--origin", required=True)
+    config.add_argument("--server-ca", required=True)
+    hook = add("pod-admission", "serve authenticated reviews against an approved local gate", "spec", "namespace")
+    hook.add_argument("--listen", default="127.0.0.1")
+    hook.add_argument("--port", type=int, required=True)
+    hook.add_argument("--site-port", type=int, required=True)
+    hook.add_argument("--site-key-env", default="DI_SITE_CLIENT")
+    for opt in ("cert", "key", "client-ca", "client-cert"):
+        hook.add_argument("--" + opt, required=True)
     connect = add("connect", "reconcile an authorized inventory or audit export directory", "inventory")
     connect.add_argument("--tenant", help="required for a CSV inventory or directory of audit exports")
     connect.add_argument("--reviewed", help="trusted, separate directory with optional SYSTEM.json training panels")
@@ -126,6 +139,21 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "pod-spec":
+            emit(admission.specification(args.tenant, args.system, args.namespace, args.gate))
+            return 0
+        if args.task == "pod-config":
+            emit(admission.configuration(service.read(args.spec), args.namespace, args.origin, args.server_ca))
+            return 0
+        if args.task == "pod-admission":
+            keys = ("listen", "port", "cert", "key", "client_ca", "client_cert", "site_port", "site_key_env")
+            with admission.server(service.read(args.spec), args.namespace,
+                                  **{k: getattr(args, k) for k in keys}) as http:
+                http.serve_forever()
+            return 0
+        if args.task == "member-id":
+            emit({"id": catalogs.identifier(args.tenant, args.group, parse(sys.stdin.buffer.read(8193), 8192))})
+            return 0
         if args.task == "plugins":
             emit(plugins.catalog(args.manifest))
             return 0

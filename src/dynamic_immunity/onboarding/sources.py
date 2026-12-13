@@ -63,12 +63,14 @@ def inventory(path, tenant):
             entries.append(dict(item, source={k: v for k, v in row.items() if v}))
         return path.parent, {"tenant": name(tenant), "systems": entries}
     cfg = service.read(path)
-    require(isinstance(cfg, dict) and set(cfg) <= {"tenant", "systems", "forward"})
+    require(isinstance(cfg, dict) and set(cfg) <= {"tenant", "systems", "forward", "catalogs"})
+    require("systems" in cfg or "catalogs" in cfg, "provide systems or catalogs")
+    cfg.setdefault("systems", [])
     require(tenant is None or tenant == cfg["tenant"], "organization mismatch")
     return path.parent, cfg
 
 
-def _lines(path, previous):
+def _lines(path, previous, *, containers=False):
     """Resume a live log across restarts, truncations and file replacements. Wait for a complete final line."""
     batch, rejected = [], 0
     with path.open("rb") as f:
@@ -83,10 +85,11 @@ def _lines(path, previous):
             pos = f.tell()
             if pos - offset >= LIMIT:
                 break
-            line = f.readline(MAX_BODY + 1)
+            maximum = LIMIT if containers else MAX_BODY
+            line = f.readline(maximum + 1)
             if not line:
                 break
-            if skipping or len(line) > MAX_BODY:
+            if skipping or len(line) > maximum:
                 rejected += int(not skipping)
                 skipping = not line.endswith(b"\n")
                 continue
@@ -94,7 +97,8 @@ def _lines(path, previous):
                 f.seek(pos)
                 break
             try:
-                batch.append(discovery.check_record(parse(line)))
+                row = parse(line, maximum)
+                batch.append(row if containers else discovery.check_record(row))
             except (ValueError, RecursionError):
                 rejected += 1
         new = {"file": token, "offset": f.tell(), "prefix": service._prefix(f, f.tell()), "skip": skipping}
@@ -133,21 +137,33 @@ def _api(source):
     require(not parsed.fragment and parsed.path.startswith("/") and not parsed.path.startswith("//")
             and not parsed.query and url == parsed.scheme + "://" + parsed.netloc + parsed.path,
             "use a fixed product URL or a registered API collector")
-    headers = {"Accept": "application/json"}
+    return request(host, parsed.path, source)
+
+
+def request(host, path, source, *, accept="application/json", context=None, vcenter=False):
+    """One GET. Endpoint and query are built by the trusted connector, never by a discovery response."""
+    headers = {"Accept": accept}
     auth = source.get("auth", "bearer" if "key_env" in source else "none")
     require(auth in ("basic", "bearer", "none") and (auth != "none") == ("key_env" in source))
     if auth != "none":
         require(oauth.KEY.fullmatch(source["key_env"]), "use a dedicated product key")
         token = secret(source["key_env"])
         require(all(33 <= c <= 126 for c in token))
-        if auth == "basic":
+        if vcenter:
+            require(auth == "bearer" and path in ("/api/vcenter/vm", "/rest/vcenter/vm"))
+            headers["vmware-api-session-id"] = token.decode("ascii")
+        elif auth == "basic":
             require(b":" in token)
             headers["Authorization"] = "Basic " + base64.b64encode(token).decode("ascii")
         else:
             headers["Authorization"] = "Bearer " + token.decode("ascii")
-    conn = (HTTPSConnection if host.scheme == "https" else HTTPConnection)(host.hostname, host.port, timeout=5)
+    if host.scheme == "https":
+        conn = HTTPSConnection(host.hostname, host.port, timeout=5, context=context)
+    else:
+        require(context is None and host.hostname == "127.0.0.1")
+        conn = HTTPConnection(host.hostname, host.port, timeout=5)
     with closing(conn):
-        conn.request("GET", parsed.path, headers=headers)
+        conn.request("GET", path, headers=headers)
         with conn.getresponse() as response:
             require(response.status == 200, "product read declined")
             kind = response.getheader("Content-Type", "").split(";")[0].lower().strip()

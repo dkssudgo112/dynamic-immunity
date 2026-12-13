@@ -27,7 +27,13 @@ def permits_operation(config, request):
     return _ask(config, request)
 
 
-def _ask(config, request):
+def approved_revision(config, request):
+    """Return the authenticated revision of this exact admission decision, or None on any failure."""
+    decision = _ask(config, request, receipt=True)
+    return decision if type(decision) is int and decision > 0 else None
+
+
+def _ask(config, request, *, receipt=False):
     connection = None
     try:
         key = secret(config["key_env"])
@@ -41,7 +47,13 @@ def _ask(config, request):
         connection.request("GET", "/check", headers={"X-DI-Nonce": nonce, "X-DI-Context": encoded, "X-DI-Proof": proof})
         response = connection.getresponse()
         expected = mac(key, ["verdict-v1", proof, 204])
-        return response.status == 204 and hmac.compare_digest(response.getheader("X-DI-Proof", ""), expected)
+        require(response.status == 204 and hmac.compare_digest(response.getheader("X-DI-Proof", ""), expected))
+        if receipt:
+            version = int(response.getheader("X-DI-Revision", ""))
+            require(0 < version < 2**53 and hmac.compare_digest(
+                response.getheader("X-DI-Release", ""), mac(key, ["release-v1", proof, 204, version])))
+            return version
+        return True
     except Exception:
         return False
     finally:

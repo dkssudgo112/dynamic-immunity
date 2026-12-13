@@ -1,5 +1,7 @@
 # Connect an authorized inventory
 
+See [automatic enrollment from management feeds](catalogs.md) for shared audit logs, CMDB joins, Kubernetes admission, VM power state and VDI heartbeat checks.
+
 [한국어 가이드와 설정 예시](inventory.ko.md) · [Local lab evidence](inventory-labs.md) · [Approval and rollout](onboarding.md)
 
 Run one watcher in a private observer home per tenant. Give it a directory of audit exports, a trusted JSON inventory, or a CSV export of the CMDB. No address scanning or implicit credential discovery takes place. Protect the inventory like a collector configuration. Only an operator should be able to change destinations, grants and training paths.
