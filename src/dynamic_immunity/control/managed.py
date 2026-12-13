@@ -259,13 +259,18 @@ class Managed:
         return ref, since
 
     def _operate(self, request, peer, issued):
-        exact(request, ("tenant", "node", "channel", "target", "actor", "session", "nonce"))
+        fields = ("tenant", "node", "channel", "target", "actor", "session", "nonce")
+        exact(request, (*fields, "expected_member") if "expected_member" in request else fields)
         channel, target = request["channel"], request["target"]
         route = self.opts["routes"][channel]
         require(target in route["targets"] and target in self.site.active["targets"])
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
-        ref, since = self._entry(request, peer.removesuffix(suffix))
+        member = peer.removesuffix(suffix)
+        # Product bindings may narrow the certificate identity, never replace it.
+        if "expected_member" in request:
+            require(request["expected_member"] == member)
+        ref, since = self._entry(request, member)
         require(issued >= since, "reissue the client certificate after a directory reassignment")
         raw = {k: request.get(k) for k in SUBJECTS}
         ids = adapters.identities_for(self.site.cfg, self.channels[channel], raw, ref)

@@ -171,7 +171,7 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
     require(grant == fleet._destination(cfg["tenant"], node, list(grant["sources"]), pins))
     routes = {}
     for catalog in manifest["catalogs"]:
-        if catalog["kind"] not in ("fleet", "host-audit") or "profiles" not in catalog:
+        if catalog["kind"] not in fleet.MANAGED or "profiles" not in catalog:
             continue
         if catalog["kind"] == "host-audit":
             from .host_receiver import validate

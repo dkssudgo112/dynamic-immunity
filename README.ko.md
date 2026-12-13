@@ -156,7 +156,7 @@ immunity --home .immunity/observer onboard connections --history
 |---|---|---|
 | 웹 서비스·API | [리버스 프록시, nginx, WSGI·ASGI](docs/deployment.md#servers) | 요청을 전달하기 전에 검사합니다. nginx `auth_request` 경로에서는 본문을 읽지 않습니다. |
 | Claude Code·MCP | [도구 호출 훅과 MCP 프록시](docs/deployment.md#ai-agents) | 세션의 이전 작업을 함께 보고 확인을 요청하거나 호출을 거부합니다. 승인한 MCP 도구 정의가 바뀌면 재검토할 수 있습니다. |
-| 데이터베이스 | [SQLite 연결과 DB 감사 로그](docs/enterprise.ko.md#제품별-연동-범위) | 보호한 SQLite 연결에서 SQL을 검사합니다. 다른 DB의 직접 접속 경로에는 DB 프록시나 인가 훅이 필요합니다. |
+| 데이터베이스 | [PostgreSQL·MySQL 자동 등록과 접근 검사](docs/databases.ko.md) · [SQLite](docs/enterprise.ko.md#제품별-연동-범위) | `immunity onboard` 8번으로 등록하고 통계 급증을 알립니다. 연동한 SQLAlchemy 앱의 조회·수정·내보내기와 쓰기 커밋을 검사합니다. [실제 DB 시험](benchmarks/results/database-lab.json) |
 | Git·Gerrit·Jenkins | [서버 수신 훅과 작업 전 검사](docs/enterprise.ko.md#지속-운영과-제품-통제) | [로컬 제품 시험](docs/inventory-labs.md)에서 Git·Gerrit의 브랜치 삭제와 Jenkins의 미승인 배포를 거부했습니다. 병합과 권한 변경은 별도 검사가 필요합니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
 | Windows·Linux·macOS 장비 | [운영체제 감사 로그와 장비 명부](docs/host-audit.ko.md) | 장비별 인증서와 공통 설정으로 등록합니다. 기록이 없는 상태와 수집기 중단, 읽기 오류, 누락을 구분합니다. |

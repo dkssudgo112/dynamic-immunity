@@ -156,7 +156,7 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 |---|---|---|
 | Web services and APIs | [Reverse proxy, nginx, WSGI or ASGI](docs/deployment.md#servers) | Check requests before forwarding. The nginx `auth_request` path cannot inspect the body. |
 | Claude Code and MCP | [Tool hooks and MCP proxy](docs/deployment.md#ai-agents) | Use session context to ask or deny. Hold changed tool definitions for review. |
-| Databases | [SQLite connection and audit adapters](docs/enterprise.md) | Check SQL on a protected SQLite connection. Other databases need a proxy or authorization hook on each direct access path. |
+| Databases | [PostgreSQL and MySQL](docs/databases.md) · [SQLite](docs/enterprise.md) | Choose option 8 in `immunity onboard` to enroll databases and track activity surges. Integrated SQLAlchemy applications check reads, writes, exports and pending write commits. [Live database trial](benchmarks/results/database-lab.json) |
 | Git, Gerrit and Jenkins | [Receive hooks and pre-operation checks](docs/enterprise.md#trust-and-integration-contract) | [Local product tests](docs/inventory-labs.md) rejected branch deletion in Git and Gerrit and an unapproved Jenkins deployment. Merges and permission changes require their own checks. |
 | VDI, IAM, PAM, hosts and networks | [Collectors and site nodes](docs/enterprise.md) | Link identity records and alerts from products such as Falco, Tetragon and Suricata using account, session and device evidence. |
 | Windows, Linux and macOS | [Native audit readers and directory matching](docs/host-audit.md) | Enroll endpoints with individual certificates and a shared profile. Distinguish quiet inputs, missing agents, failed readers and coverage gaps. |

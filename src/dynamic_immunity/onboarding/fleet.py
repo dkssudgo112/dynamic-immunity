@@ -11,6 +11,7 @@ from ..control.model import FACTS, OPERATIONS, WINDOW, canonical, digest, exact,
 from . import discovery, sources
 
 MAX_ASSETS = 4096
+MANAGED = ("fleet", "host-audit", "sql")
 PAGE = 128
 SYS_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -234,6 +235,14 @@ def load(batch, root, now, reader, otel, *, directory_only=False):
         require(set(cfg) <= {"kind", "id", "profiles", "roster", "source", "group_by", "format", "max_age", "zone"})
     require(("source" in cfg) == ("group_by" in cfg) and ("source" in cfg or "format" not in cfg))
     entries = directory(root, cfg, reader)
+    index = assign(batch, entries, now)
+    if "source" in cfg and not directory_only:
+        _audit(root, batch, index, otel)
+
+
+def assign(batch, entries, now):
+    """Bind each complete directory snapshot to the current roles and resource generations."""
+    cfg = batch.cfg
     # A valid but empty result can also mean the reader lost visibility. Never retire an entire fleet silently.
     require(entries or not batch.prior.get("members"), "directory became empty")
     coverage = {"assigned": 0, "inactive": 0, "unmapped": 0, "conflicts": 0, "changed": 0,
@@ -275,8 +284,7 @@ def load(batch, root, now, reader, otel, *, directory_only=False):
             batch.assignments[key] = {"retired": old.get("retired", now)}
     require(len(batch.assignments) <= 3 * MAX_ASSETS, "too much recent directory turnover")
     batch.coverage = coverage
-    if "source" in cfg and not directory_only:
-        _audit(root, batch, index, otel)
+    return index
 
 def channel(cfg, role):
     """One collector grant per approved profile. Directory fields cannot choose keys, maps or trust zones."""
@@ -328,8 +336,11 @@ def _feed_key(source, root):
 def channels(cfg, root=None):
     result, zones = {}, {}
     for catalog in cfg.get("catalogs", []):
-        if catalog["kind"] not in ("fleet", "host-audit") or "profiles" not in catalog:
+        if catalog["kind"] not in MANAGED or "profiles" not in catalog:
             continue
+        if catalog["kind"] == "sql":
+            from .databases import validate
+            validate(catalog)
         for role, options in catalog["profiles"].items():
             if "signal" not in options:
                 continue

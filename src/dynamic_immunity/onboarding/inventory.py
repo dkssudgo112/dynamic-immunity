@@ -255,6 +255,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 return _verify_monitor(report, asset, tenant, engine)
             if member.backup:
                 report.update(backup=member.backup)
+            if member.database:
+                report.update(database=member.database, domain="database", format="sql", records=len(member.rows))
+                panel = None
             if batch.cfg["kind"] == "host-audit":
                 report.update(host=member.host, domain="host", format="native", records=len(member.rows),
                               reachable=bool(member.host) and member.stage != "agent_stale")
@@ -265,6 +268,15 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                     report["channel"] = channel
             if member.stage:
                 report["stage"] = member.stage
+                return report
+            if member.database and not member.rows:
+                activity = member.database.get("activity")
+                report.update(stage="observing" if activity else "idle", latest=member.database["at"], last_success=now)
+                if activity and outbox and activity["surge"]:
+                    outbox.notify("control", "Database activity increased",
+                                  f"Check {system} locally. Aggregate activity exceeded the configured minimum "
+                                  "and four times the recent median.", severity="warning",
+                                  dedupe="database-rate-" + digest([tenant, system, now // 3600]))
                 return report
             if member.host and not member.rows:
                 report.update(stage="idle", latest=member.host["at"], last_success=member.host["at"])
@@ -361,6 +373,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             report.update(state["details"])
             if batch and member.host:
                 report["latest"] = member.host["at"]
+            if batch and member.database:
+                report["latest"] = member.database["at"]
             if now - report["latest"] >= max_age:
                 report["stage"] = "stale"
             else:
@@ -426,7 +440,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     require(len(assets) <= 4096 and len(ids | set(owners)) == len(assets), "duplicate or excessive catalog assets")
     forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
     require(not any(k in forwarding.get("sources", {}) for k, b in owners.items()
-                    if b.cfg["kind"] in ("fleet", "host-audit")),
+                    if b.cfg["kind"] in fleet.MANAGED),
             "use the approved fleet channels for directory members")
     require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "telemetry"),
             "telemetry does not attest identities or supply signed facts")
@@ -483,6 +497,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "telemetry_traces": signals["traces"], "telemetry_gaps": stages["telemetry_gap"],
               "telemetry_errors": stages["telemetry_errors"],
               "reporting_hosts": sum(bool(s.get("host")) and s["reachable"] for s in systems),
+              "database_listed": sum(bool(s.get("database")) and s["reachable"] for s in systems),
+              "database_metrics": sum("activity" in s.get("database", {}) and s["stage"] in
+                                      (*GOOD, "gate_unverified") for s in systems),
+              "database_surges": sum(bool(s.get("database", {}).get("activity", {}).get("surge"))
+                                     for s in systems if s["stage"] in (*GOOD, "gate_unverified")),
+              "database_feeds": sum(bool(s.get("database", {}).get("authorized")) and s["stage"] in
+                                    (*GOOD, "gate_unverified") for s in systems),
+              "database_checked": sum(bool(s.get("database")) and bool(s.get("gate")) for s in systems),
               "host_readers_down": stages["reader_unavailable"], "host_gaps": stages["audit_gap"],
               "host_stale": stages["agent_stale"], "host_waiting": stages["awaiting_agent"],
               "backup_attempts": sum(g.get("backup", {}).get("attempts", 0) for g in groups),
@@ -557,6 +579,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
         bucket["polls"] += 1
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
+                    "database_listed", "database_metrics", "database_surges", "database_feeds", "database_checked",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -576,7 +599,8 @@ def status(engine, history=False):
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
                       recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
-                      telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0)
+                      telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0,
+                      database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         for item in report["systems"]:
             if "telemetry" in item:
                 item["telemetry"].update(fresh=[], expired=True)

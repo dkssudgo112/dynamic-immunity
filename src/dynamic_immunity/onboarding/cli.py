@@ -16,6 +16,7 @@ from . import (
     backups,
     catalogs,
     collector,
+    databases,
     discovery,
     fleet,
     haproxy,
@@ -41,6 +42,7 @@ def register(parser):
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     collector.register(add)
+    databases.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -196,6 +198,19 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "database-config":
+            emit(databases.prepare(args))
+            if sys.stdin.isatty():
+                print("Review the catalog, TLS CA and reader environment. Run onboard database-check "
+                      "with this inventory before scheduling onboard connect.", file=sys.stderr)
+            return 0
+        if args.task == "database-apps":
+            emit(databases.applications(args, int(time.time())))
+            return 0
+        if args.task == "database-check":
+            report = databases.check(args.inventory, int(time.time()))
+            emit(report)
+            return 0 if report["stage"] == "ready" else 2
         if args.task == "host-config":
             emit(host_agent.prepare(args))
             if sys.stdin.isatty():

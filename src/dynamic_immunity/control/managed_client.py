@@ -36,16 +36,19 @@ class Client:
                         (response.status == 200) == (result["decision"] != "deny"))
                 return result
 
-    def check(self, target, *, actor=None, session=None):
+    def check(self, target, *, actor=None, session=None, expected_member=None):
         require(target in TARGETS)
-        result = self._post("/v1/check", {"target": target, "actor": actor, "session": session})
+        request = {"target": target, "actor": actor, "session": session}
+        if expected_member is not None:
+            request["expected_member"] = expected_member
+        result = self._post("/v1/check", request)
         exact(result, ("decision", "revision", "request"))
         require(result["decision"] in ("pass", "deny") and type(result["revision"]) is int and result["revision"] > 0)
         return result
 
-    def permits(self, target, *, actor=None, session=None):
+    def permits(self, target, *, actor=None, session=None, expected_member=None):
         try:
-            return self.check(target, actor=actor, session=session)["decision"] == "pass"
+            return self.check(target, actor=actor, session=session, expected_member=expected_member)["decision"] == "pass"
         except (ValueError, OSError, TypeError, KeyError, AttributeError, HTTPException):
             return False
 
@@ -60,3 +63,8 @@ class Client:
         from .gates import _authorized_database
         require(type(actor) in (int, str) and str(actor).strip())
         return _authorized_database(path, lambda target: self.permits(target, actor=actor))
+
+    def sqlalchemy(self, root, connection, statements, actor):
+        """Create a SQLAlchemy 2 engine scoped to one authorized PostgreSQL or MySQL database generation."""
+        from .sql_gate import guarded_engine
+        return guarded_engine(self, root, connection, statements, actor)

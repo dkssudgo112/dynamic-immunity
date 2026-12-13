@@ -53,7 +53,7 @@ def panel(prefix):
 
 @contextmanager
 def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True,
-               host_input=None):
+               host_input=None, database_group=None):
     trust = keys(root)
     certificates(root, client_dns="sensor." + DOMAIN)
     for alias in ("server", "review"):
@@ -73,6 +73,8 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
     profiles = {code: {"domain": fact.partition(".")[0], "signal": {"channel": code, "map": {"alert": fact}}}
                 for code, fact in roles.items()}
     def update():
+        if database_group:
+            return  # Real database membership and audit data are owned by the disposable SQL server.
         save("roster.json", [{"id": k, "role": role} for k, role in active.items()])
         if not host_input:
             save("events.json", [{"key": k, "event": "alert", "actor": actor, "session": "login",
@@ -82,6 +84,8 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
              "source": {"file": "events.json"}, "profiles": profiles}
     if host_input:
         host_input.configure(group)
+    if database_group:
+        group = database_group
     save("inventory.json", {"tenant": "lab", "forward": "collector.json", "catalogs": [group]})
     save("site.json", {**trust, "node": "office", "audience": "office", "targets": targets,
         "identity_env": "DI_FLEET_IDENTITY", "sources": {"edge": {"format": "json", "zone": "network",

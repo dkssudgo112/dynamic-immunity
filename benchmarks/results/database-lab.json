@@ -1,0 +1,82 @@
+{
+  "environment": "macOS arm64, CPython 3.14.2, SQLAlchemy 2.0.59, psycopg 3.3.10, MySQL Connector/Python 26.10.0",
+  "method": "scripts/database_lab.py --rounds 201 with both local servers",
+  "timing": "Sequential warm pooled read, one row, managed mTLS check, database TLS and commit. Excludes onboarding, polling, network distance and concurrent load.",
+  "trials": [
+    {
+      "autocommit_refused": true,
+      "blocked_repeated_select": true,
+      "catalog_outage_withdraws_guard": true,
+      "checked_members": 2,
+      "denied_at_policy": 4,
+      "driver": "postgresql",
+      "generated_profiles": 2,
+      "generation_changed": true,
+      "joined_live": true,
+      "native_counter_advanced": true,
+      "new_certificate_admitted": true,
+      "other_database_read_confirmed": true,
+      "physical_recreation": true,
+      "prefix_matches": 1,
+      "revocation_checked": true,
+      "rolled_back_pending_write": true,
+      "scope": "loopback TLS, fixture identities, signals, approval and soak",
+      "sensitive_fields_in_report_or_exchange": false,
+      "stale_feed_rejected": true,
+      "targets": [
+        "database.export",
+        "database.read",
+        "database.write"
+      ],
+      "unrelated_actor_write_confirmed": true,
+      "version": [
+        "PostgreSQL",
+        "18.7"
+      ],
+      "warm_read_ms": {
+        "median": 1.819,
+        "n": 201,
+        "p95": 1.962
+      },
+      "wrong_ca_rejected": true,
+      "wrong_workload_rejected": true
+    },
+    {
+      "autocommit_refused": true,
+      "blocked_repeated_select": true,
+      "catalog_outage_withdraws_guard": true,
+      "checked_members": 2,
+      "denied_at_policy": 4,
+      "driver": "mysql",
+      "generated_profiles": 2,
+      "generation_changed": true,
+      "joined_live": true,
+      "native_counter_advanced": true,
+      "new_certificate_admitted": true,
+      "other_database_read_confirmed": true,
+      "physical_recreation": true,
+      "prefix_matches": 1,
+      "revocation_checked": true,
+      "rolled_back_pending_write": true,
+      "scope": "loopback TLS, fixture identities, signals, approval and soak",
+      "sensitive_fields_in_report_or_exchange": false,
+      "stale_feed_rejected": true,
+      "targets": [
+        "database.export",
+        "database.read",
+        "database.write"
+      ],
+      "unrelated_actor_write_confirmed": true,
+      "version": [
+        "8.4.13"
+      ],
+      "warm_read_ms": {
+        "median": 2.11,
+        "n": 201,
+        "p95": 2.247
+      },
+      "wrong_ca_rejected": true,
+      "wrong_workload_rejected": true
+    }
+  ]
+}

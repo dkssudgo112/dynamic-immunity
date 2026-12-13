@@ -66,14 +66,40 @@ def start(args):
           "  4  Draft profiles from an approved management directory\n"
           "  5  Pin a Restic repository for observation\n"
           "  6  Check an inventory or a directory of audit exports once\n"
-          "  7  Prepare a Windows, Linux and macOS audit receiver and host profile", file=sys.stderr)
+          "  7  Prepare a Windows, Linux and macOS audit receiver and host profile\n"
+          "  8  Connect a PostgreSQL or MySQL catalog with a read-only account", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6", "7"), "unknown connection type")
+    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8"), "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind != "4":
         args.tenant = _ask("Organization ID")
-    if kind == "7":
+    if kind == "8":
+        from .databases import PORTS
+        args.group = _ask("Group ID", "dbs")
+        args.output = _ask("New private inventory JSON file")
+        args.driver = _ask("Driver (postgresql or mysql)", "postgresql")
+        require(args.driver in PORTS)
+        args.host = _ask("Approved database server host")
+        args.port = int(_ask("Port", str(PORTS[args.driver])))
+        args.catalog = _ask("Database for catalog reads")
+        args.prefix = _ask("Literal database name prefix")
+        args.ca = _ask("Server CA file beside the inventory", "server-ca.pem")
+        args.username_env = _ask("Reader username environment variable name", "DI_PRODUCT_DB_USER")
+        args.key_env = _ask("Reader password environment variable name", "DI_PRODUCT_DB_PASSWORD")
+        args.max_age, args.channel, args.zone, args.map = 120, None, None, []
+        args.activity, args.notify_above = False, 0
+        if _ask("Use an existing trusted di_directory and di_events projection?", "no").lower() in ("yes", "y"):
+            args.zone = _ask("Trust zone")
+            args.channel = _ask("Dedicated channel")
+            args.map = _ask("Reviewed space-separated mappings EVENT=database.FACT").split()
+            require(args.map)
+        elif _ask("Include read-only aggregate activity counters?", "no").lower() in ("yes", "y"):
+            args.activity = True
+            args.notify_above = int(_ask("Minimum operations per second for surge notices (0 disables)", "0"))
+        warning = "Write this inactive inventory without opening the database?"
+        task = "database-config"
+    elif kind == "7":
         args.group = _ask("Group ID", "hosts")
         args.directory = _ask("New private output directory")
         args.endpoint = _ask("Observer HTTPS origin including port")

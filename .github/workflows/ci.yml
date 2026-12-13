@@ -9,6 +9,25 @@ permissions:
   contents: read
 
 jobs:
+  native-databases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Exercise real PostgreSQL and MySQL with trusted loopback TLS and signed application checks
+        run: |
+          set -euo pipefail
+          python -m pip install '.[databases]'
+          pg_bin="$(pg_config --bindir)"
+          test -x "$pg_bin/postgres"
+          test -x /usr/sbin/mysqld
+          python scripts/database_lab.py --postgres-bin "$pg_bin" --mysql-base /usr --rounds 24
+
   native-audit:
     strategy:
       fail-fast: false
