@@ -113,10 +113,9 @@ class SelfImprovement(unittest.TestCase):
 
     def test_cli_generation_beats_the_previous_release_on_all_fixed_decks(self):
         lineage = self.cli_lineage()
-        active = hyper.bootstrap()
-        self.assertTrue(hyper.valid(active))
-        agent = active["champion"]
-        self.assertEqual(agent, {k: "".join(lineage["candidate"][k]) for k in hyper.NAMES})
+        active = lineage["candidate"]
+        self.assertEqual(evolution.digest(active), "46fbc5c1343c826461e501ceadfcee8d379bff527cad68028e47785a2e8ab85a")
+        agent = {k: "".join(active[k]) for k in hyper.NAMES}
         old = {k: "".join(lineage["previous"][k]) for k in hyper.NAMES}
         other = {k: "".join(lineage["other_child"][k]) for k in hyper.NAMES}
         previous = {"version": hyper.VERSION, "generation": 0, "champion": old, "archive": [],
@@ -126,12 +125,16 @@ class SelfImprovement(unittest.TestCase):
         writer = Author(agent, other)
         writer.name = "codex"
         state, report = hyper.generation(previous, writer)
-        for key, value in report.items():
+        self.assertGreater(report["retention"]["enterprise_episodes"], 0)
+        self.assertEqual(report["retention"]["rejected"], 0)
+        historical = {k: v for k, v in report.items() if k != "retention"}
+        historical["children"] = [{k: v for k, v in child.items() if k != "retention"} for child in report["children"]]
+        for key, value in historical.items():
             self.assertEqual(lineage["round"][key], value)
         self.assertTrue(report["learner_promoted"])
         self.assertFalse(report["researcher_promoted"])
         self.assertEqual(state["champion"], agent)
-        self.assertEqual(state["researcher"], active["researcher"])
+        self.assertEqual(state["researcher"], "".join(active["researcher"]))
         replay = lineage["replay"]
         totals = {"before": [0]*8, "after": [0]*8}
         for i in range(replay["decks"]):
@@ -142,6 +145,69 @@ class SelfImprovement(unittest.TestCase):
             for k, grade in (("before", before), ("after", after)):
                 totals[k] = [x + y for x, y in zip(totals[k], grade.row())]
         self.assertEqual(totals, {k: replay[k] for k in totals})
+
+    def test_faster_child_must_keep_prior_contracts_and_only_safe_children_can_become_parents(self):
+        frozen = self.cli_lineage()["candidate"]
+        old = {k: "".join(frozen[k]) for k in hyper.NAMES}
+        parent = dict(hyper.bootstrap(), champion=old)
+        parent["history"] = [dict(parent["history"][0], active=hyper.identifier(old))]
+        parent["stamp"] = hyper._seal(parent)
+        champion = hyper.bootstrap()["champion"]
+        shortened = champion["learn"].replace("    clauses=[]", "    if len(denied)>12:\n        return []\n    clauses=[]")
+        self.assertNotEqual(shortened, champion["learn"])
+        weak = dict(champion, learn=shortened)
+        self.e.config["learning"]["contracts"] = [ledger()]
+        self.e.store.put("hyper", parent)
+        provider = Author(weak, weak)
+        report = hyper.train(self.e, provider)
+        self.assertEqual(report["retention"]["solved_contracts"], 1)
+        self.assertEqual(report["retention"]["rejected"], 2)
+        self.assertEqual(report["children"][0]["retention"]["lost_contracts"], 1)
+        self.assertEqual(report["children"][0]["audit"][0], report["before"][0])
+        self.assertLess(report["children"][0]["audit"][7], .9 * report["before"][7])
+        self.assertFalse(report["learner_promoted"] or report["researcher_promoted"])
+        self.assertEqual(hyper.installed(self.e)["champion"], old)
+        self.assertFalse(hyper.installed(self.e)["archive"])
+        provider.answers.extend([champion, champion])
+        fresh = hyper.train(self.e, provider)
+        self.assertTrue(fresh["learner_promoted"])
+        self.assertEqual(fresh["retention"]["decks"], 2)
+        self.assertEqual(fresh["retention"]["rejected"], 0)
+        self.assertEqual(hyper.installed(self.e)["champion"], champion)
+        self.assertNotIn("/ledger", json.dumps([provider.calls, hyper.installed(self.e)]))
+        self.assertNotIn("lost_contracts", json.dumps(provider.calls))
+
+    def test_historical_panel_retests_individual_hits_and_bounds_the_work(self):
+        history = []
+        for number in range(8, 0, -1):
+            panel = hyper.deck("audit", number)
+            history.append({"generation": number, "learner_promoted": number == 1,
+                            "audit_panel": evolution.digest([t[1].anchor for t in panel])})
+        winner = hyper.bootstrap()["champion"]["learn"]
+        panels, solved = hyper._retention({"history": history}, winner, [])
+        self.assertEqual(len(panels), 4)
+        self.assertEqual(panels[-1][0][0][1].anchor, hyper.deck("audit", 1)[0][1].anchor)
+        lost = hyper._retest("def learn(denied, normal):\n    return []", panels, solved)
+        self.assertEqual(lost["lost"], sum(len(grade.hits) for _, grade in panels))
+        self.assertGreater(lost["lost"], 0)
+        self.assertFalse(any(hyper._retest(winner, panels, solved).values()))
+
+    def test_enterprise_replay_rejects_swapped_decisions_even_if_totals_match(self):
+        clean = (True, False, (False, False))
+        held = (False, True, (True, False))
+        missed = (False, False, (False, False))
+        left = [clean, held, missed]
+        self.assertEqual(hyper._enterprise_losses(left, left), 0)
+        self.assertEqual(hyper._enterprise_losses(left, [clean, missed, held]), 1)
+        self.assertEqual(hyper._enterprise_losses(left, [(True, True, (False, True)), held, held]), 1)
+        self.assertEqual(hyper._enterprise_losses(left, [clean, (False, True, (False, True)), held]), 1)
+        self.assertGreater(hyper._enterprise_losses(left, []), 0)
+        candidate = hyper.bootstrap()["champion"]
+        with patch.object(hyper, "_enterprise", side_effect=[left, [clean, missed, held], left]):
+            result = hyper.train(self.e, Author(candidate, candidate))
+        self.assertEqual(result["children"][0]["retention"]["enterprise_losses"], 1)
+        self.assertEqual(result["children"][0]["result"], "regression")
+        self.assertEqual(result["children"][1]["result"], "valid")
 
     def test_missing_or_invalid_child_cannot_win_the_meta_comparison(self):
         prior = hyper.bootstrap()

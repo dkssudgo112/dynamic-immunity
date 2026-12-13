@@ -1,0 +1,71 @@
+{
+  "categorical": {
+    "covered": 300,
+    "errors": 0,
+    "missed": 0,
+    "normal": 7640,
+    "solved": 60
+  },
+  "classroom": {
+    "decisions": "18e9de76a18fd0a32c2090f47b812c5636903c458827c2795db183b05fdfe1f5",
+    "decks": 32,
+    "harm": 0,
+    "hits": 1313,
+    "invalid": 0,
+    "misses": 0,
+    "phase": "replay",
+    "steps": 519641
+  },
+  "enterprise": {
+    "contained": 2007,
+    "detected": 2160,
+    "incidents": 2880,
+    "interruptions": 0,
+    "metrics": "2472f6b25887353b95f159e671eed0102045edc09d01b3aca62b0a6e9c9c5b1e",
+    "normal": 2880,
+    "seeds": 20
+  },
+  "learner": "4672265a648a681a",
+  "source": "synthetic, installed learner and current context validation, no traffic or model calls",
+  "sparse": [
+    {
+      "false_positives": 2,
+      "harmful_rules": 1,
+      "hits": 56,
+      "missed": 1710,
+      "normal": 7110,
+      "normals": 12,
+      "perfect": 22,
+      "proposals": 25,
+      "purpose": "development",
+      "start": 94098210,
+      "tasks": 200
+    },
+    {
+      "false_positives": 37,
+      "harmful_rules": 10,
+      "hits": 918,
+      "missed": 25979,
+      "normal": 106132,
+      "normals": 12,
+      "perfect": 299,
+      "proposals": 330,
+      "purpose": "evaluation",
+      "start": 101031300,
+      "tasks": 3000
+    },
+    {
+      "false_positives": 7,
+      "harmful_rules": 4,
+      "hits": 5732,
+      "missed": 21685,
+      "normal": 23946,
+      "normals": 40,
+      "perfect": 814,
+      "proposals": 967,
+      "purpose": "evaluation",
+      "start": 102843200,
+      "tasks": 3000
+    }
+  ]
+}

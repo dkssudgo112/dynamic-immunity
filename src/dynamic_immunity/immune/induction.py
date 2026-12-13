@@ -86,6 +86,7 @@ def context_supported(denied: list[Facts], normals: list[Facts], terms: Facts, m
     if any(len(v) > 64 for v in denied + normals):
         return False
     pairs = mode != "single"
+    sparse = False
     if mode == "adaptive":
         witnesses = {term: 0 for term in terms}
         for row in rows:
@@ -93,6 +94,7 @@ def context_supported(denied: list[Facts], normals: list[Facts], terms: Facts, m
             for term in terms:
                 witnesses[term] += frozenset({term}) in changes
         pairs = any(2 * count < len(rows) for count in witnesses.values())
+        sparse = any(count < 2 for count in witnesses.values())
 
     def key(atom: Atom) -> tuple[str, str]:
         return atom[0], atom[1].partition("=")[0]
@@ -102,6 +104,24 @@ def context_supported(denied: list[Facts], normals: list[Facts], terms: Facts, m
     for i, row in enumerate(rows):
         for atom in row:
             supports[atom] = supports.get(atom, 0) | (1 << i)
+    if sparse:
+        # A single contrast cannot distinguish a short explanation from a stricter one
+        # if a category was constant on the restricted side but varied in normal work.
+        common = frozenset.intersection(*rows) - terms
+        varying = {key(a) for normal in normals for a in normal if a not in common}
+        if any(atom[0] == "args" and key(atom) in varying for atom in common):
+            return False
+        # Two recurring contexts can each be familiar but unsupported together. Look
+        # beyond one-term near misses, counting each distinct normal context once.
+        absent = set()
+        for normal in set(normals):
+            context = sorted(a for a in normal if key(a) not in chosen and supports.get(a, 0).bit_count() >= 2)
+            for left, right in itertools.combinations(context, 2):
+                if key(left) == key(right) or supports[left] & supports[right]:
+                    continue
+                if (left, right) in absent:
+                    return False
+                absent.add((left, right))
     for normal in normals:
         if len(terms - normal) != 1:
             continue

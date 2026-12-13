@@ -103,6 +103,24 @@ class Comparison(unittest.TestCase):
         normal.append(facts("scope=one", "format=note", "area=north"))
         self.assertFalse(induction.context_supported(rows, normal, required, "adaptive"))
 
+    def test_weak_contrasts_with_a_hidden_category_or_unseen_pair_need_more_evidence(self):
+        def facts(*items):
+            return frozenset(("args", item) for item in items)
+        terms = facts("access=all", "copy=full")
+        contexts = [facts("team=one", "plan=a", "slot=1"), facts("team=one", "plan=a", "slot=2"),
+                    facts("team=two", "plan=b", "slot=1"), facts("team=two", "plan=b", "slot=2")]
+        rows = [terms | c for c in contexts]
+        normal = [facts("access=all") | contexts[0], facts("copy=full") | contexts[0]]
+        self.assertTrue(induction.context_supported(rows, normal, terms, "adaptive"))
+        new = [facts("team=one", "plan=b", "slot=1"), facts("team=one", "plan=b", "slot=2")]
+        self.assertFalse(induction.context_supported(rows, normal+new, terms, "adaptive"))
+        self.assertTrue(induction.context_supported(rows, normal+new[:1]*2, terms, "adaptive"))
+        more = [facts("access=all") | contexts[1], facts("copy=full") | contexts[1]]
+        self.assertTrue(induction.context_supported(rows, normal+new+more, terms, "adaptive"))
+        constant = [r | facts("region=east") for r in rows]
+        single = [r | facts("region=east") for r in normal] + [facts("region=west")]
+        self.assertFalse(induction.context_supported(constant, single, terms, "adaptive"))
+
     def test_a_fresh_audit_can_revoke_a_previously_promoted_plan(self):
         saved, _ = research.step({}, 1, [])
         actual = research.score

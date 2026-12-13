@@ -18,7 +18,9 @@ def archive():
     record = json.loads(LINEAGE.read_text(encoding="utf-8"))
     parent = {k: "".join(v) for k, v in record["earlier"].items()}
     control = {k: "".join(v) for k, v in record["control_child"].items()}
-    champion = hyper.bootstrap()["champion"]
+    # Replay the exact historical winner. New installations can ship a newer learner.
+    frozen = json.loads(LINEAGE.with_name("agent-cli-lineage.json").read_bytes())["previous"]
+    champion = {k: "".join(frozen[k]) for k in hyper.NAMES}
     for agent, expected in zip((control, champion), record["rounds"][-1]["children"]):
         if hyper.identifier(agent) != expected["child"]:
             raise ValueError("the stored program does not match its evaluation")

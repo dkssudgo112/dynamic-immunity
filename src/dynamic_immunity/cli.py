@@ -104,6 +104,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     if authored := defender.get("authorship"):
         print(f"AI generation {authored['generation']} · learner changed {authored['learner_promoted']} · "
               f"research procedure changed {authored['researcher_promoted']}")
+        if replay := authored.get("retention"):
+            print(f"Regression checks · {replay['decks']} past panels · {replay['solved_contracts']} solved local "
+                  f"contracts · {replay['rejected']} candidates rejected")
     if practice := defender.get("practice"):
         misses, total = practice["got_through_last_day"]
         remaining, archived = practice["open_at_end"]

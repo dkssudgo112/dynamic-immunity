@@ -73,7 +73,7 @@ def _episodes(seed):
             yield key, clean, events, target, subject, rng.randint(0, 2), rng.randint(1, 4)
 
 
-def _measure(current, trials):
+def _measure(current, trials, decisions=None):
     counts = Counter(incidents=0, detected=0, contained=0, normal=0, interruptions=0,
                      downtime_seconds=0, data_preserved=0, backup_preserved=0, affected_systems=0)
     detected, response, isolation = [], [], []
@@ -99,6 +99,8 @@ def _measure(current, trials):
         for operation, when in gates:
             vetoes.append(any(a["target"] == operation and a["subject"] in (subject, "session")
                                and signal + delay <= when < a["until"] for a in actions))
+        if decisions is not None:
+            decisions.append((clean, signal is not None, tuple(vetoes)))
         if clean:
             counts["normal"] += 1
             counts["interruptions"] += any(vetoes)
@@ -130,7 +132,7 @@ def _measure(current, trials):
     return counts
 
 
-def evaluate(seed=1, generations=8, learner=None):
+def evaluate(seed=1, generations=8, learner=None, *, decisions=None):
     """Prioritize weak families on a development panel, then open the final exercises exactly once."""
     if learner is None:
         agent = hyper.bootstrap().get("champion")
@@ -158,7 +160,7 @@ def evaluate(seed=1, generations=8, learner=None):
         history.append(record)
     trials = list(_episodes(seed))
     return {"surface": "enterprise", "source": "synthetic", "seed": seed, "episodes": len(trials),
-            "baseline": _measure(None, trials), "evolved": _measure(current, trials), "rounds": history,
+            "baseline": _measure(None, trials), "evolved": _measure(current, trials, decisions), "rounds": history,
             "policy_digest": digest(current), "domains": sorted({f.split(".")[0] for s, _ in WORK.values() for f in s})}
 
 

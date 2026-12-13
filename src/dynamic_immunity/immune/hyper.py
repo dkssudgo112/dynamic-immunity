@@ -287,7 +287,74 @@ def _author(provider, archive, guide, history, feedback, stalled):
 NAMES = ("learn", "revise")
 
 
-def generation(previous, provider, *, pressure=None, blocked=()):
+def _preserves_contract(program, case):
+    """Use the same restricted learner and matcher as the live path. Never return examples to a writer."""
+    try:
+        proposed, _ = propose(case, program)
+    except Invalid:
+        return False
+    if not proposed:
+        return False
+    rule = Rule.from_dict(dict(proposed[0], id="retention"))
+    return all(rule.matches(row) for row in case.deny) and not any(rule.matches(row) for row in case.allow)
+
+
+def _retention(previous, source, contracts):
+    """Replay at most four old decks. Include a past promotion even after several uneventful rounds."""
+    panels = []
+    history = previous.get("history", [])
+    recent = [record for record in history if "audit_panel" in record]
+    chosen = recent[:3]
+    earlier = next((r for r in recent[3:] if r["learner_promoted"]), None)
+    if earlier:
+        chosen.append(earlier)
+    for record in chosen:
+        tasks = deck("audit", record["generation"])
+        if record["audit_panel"] == evolution.digest([t[1].anchor for t in tasks]):
+            panels.append(tasks)
+    if len(panels) < 4 and any("qualification" in r for r in history):
+        panels.append(deck("bootstrap", 0))
+    program = Program(source, "learn")
+    solved = [case for case in contracts if case.surface == "server" and _preserves_contract(program, case)]
+    return [(tasks, grade(source, tasks)) for tasks in panels], solved
+
+
+def _retest(source, panels, solved):
+    """Compare individual decisions on the same panel. Extra hits cannot compensate for a forgotten case."""
+    program = Program(source, "learn")
+    lost = harm = invalid = 0
+    for tasks, baseline in panels:
+        candidate = grade(source, tasks)
+        lost += len(baseline.hits - candidate.hits)
+        harm += candidate.harm
+        invalid += candidate.invalid
+    return {"lost": lost, "harm": harm, "invalid": invalid,
+            "lost_contracts": sum(not _preserves_contract(program, case) for case in solved)}
+
+
+def _enterprise(source, seed):
+    from ..control import arena
+    decisions = []
+    learner = evolution.digest(source)[:16], Program(source, "learn")
+    arena.evaluate(seed, learner=learner, decisions=decisions)
+    return decisions
+
+
+def _enterprise_losses(before, after):
+    if not before or len(before) != len(after):
+        return 1
+    losses = 0
+    for (normal, detected, stops), (clean, signal, current) in zip(before, after):
+        if normal != clean or len(stops) != len(current):
+            return 1
+        if normal:
+            losses += int(any(current) or (signal and not detected))
+        else:
+            losses += int((detected and not signal) or any(a and not b for a, b in zip(stops, current)))
+    return losses
+
+
+def generation(previous, provider, *, pressure=None, blocked=(), contracts=()):
     """A researcher earns publication by improving the next child on an independent panel."""
     last = previous if valid(previous) else {}
     n = last.get("generation", 0) + 1
@@ -352,11 +419,19 @@ def generation(previous, provider, *, pressure=None, blocked=()):
     # cannot confer a win on its rival's improvement procedure.
     tested = {}
     best = None
+    panels, solved = _retention(last, champion["learn"], contracts) if proposals else ([], [])
+    enterprise = _enterprise(champion["learn"], n) if proposals else []
     for i, entry, score in proposals:
         measured = grade(entry["agent"]["learn"], audit)
         records[i]["audit"] = measured.row()
         if measured.invalid or measured.harm:
             records[i]["result"] = "failed_audit"
+            continue
+        replay = _retest(entry["agent"]["learn"], panels, solved)
+        replay["enterprise_losses"] = _enterprise_losses(enterprise, _enterprise(entry["agent"]["learn"], n))
+        records[i]["retention"] = replay
+        if any(replay.values()):
+            records[i]["result"] = "regression"
             continue
         tested[i] = (entry, measured)
         if score.beats(before) and measured.beats(control) and (best is None or measured.beats(tested[best][1])):
@@ -380,6 +455,11 @@ def generation(previous, provider, *, pressure=None, blocked=()):
               "researcher": evolution.digest(guide)[:16], "rollback": rollback, "children": records,
               "selection_panel": evolution.digest([t[1].anchor for t in selection]),
               "audit_panel": evolution.digest([t[1].anchor for t in audit])}
+    if proposals:
+        record["retention"] = {"decks": len(panels), "hits": sum(len(g.hits) for _, g in panels),
+                               "enterprise_episodes": len(enterprise),
+                               "solved_contracts": len(solved),
+                               "rejected": sum(child["result"] == "regression" for child in records)}
     state = {"generation": n, "version": VERSION, "champion": champion, "researcher": guide,
              "challenger": challenger or (pending if not tested else None), "archive": list(saved.values())[:MAX_ARCHIVE],
              "history": ([record] + last.get("history", []))[:16]}
@@ -393,7 +473,7 @@ def bootstrap():
     try:
         raw = json.loads(Path(__file__).with_name("initial_agent.json").read_text(encoding="utf-8"))
         agent = {key: "".join(raw[key]) for key in NAMES}
-        if evolution.digest(raw) != "46fbc5c1343c826461e501ceadfcee8d379bff527cad68028e47785a2e8ab85a":
+        if evolution.digest(raw) != "8dc7ded890bc633c19ef9ac295b2ee27c103efc951d84c85323dec09cbca7679":
             return {}
         scores = [grade(agent["learn"], deck("bootstrap", n)) for n in range(3)]
         if any(s.invalid or s.harm or any(s.misses) for s in scores):
@@ -440,6 +520,7 @@ def train(engine, provider):
 
     previous = installed(engine)
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
+                               contracts=evolution.contracts(engine),
                                blocked=engine.store.get("hyper_revoked", []))
     record["provider"] = provider.name
     if isinstance(getattr(provider, "attempts", None), list):
