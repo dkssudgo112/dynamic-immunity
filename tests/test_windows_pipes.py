@@ -144,6 +144,11 @@ class WindowsClient(unittest.IsolatedAsyncioTestCase):
             try:
                 folder.publish({"finance": binding}, time.time()+20)
                 entry = windows_pipes.lookup(self.path, "finance", digest(profile))
+                with (self.path/windows_pipes.INDEX).open("rb") as held:
+                    loop = asyncio.get_running_loop()
+                    loop.call_later(.03, held.close)
+                    await folder.update({"finance": binding}, time.time()+20)
+                self.assertEqual(windows_pipes.lookup(self.path, "finance", digest(profile))["name"], entry["name"])
                 cmd = """
 $p = [IO.Pipes.NamedPipeClientStream]::new('.', $env:DI_TRIAL_NAME, [IO.Pipes.PipeDirection]::InOut)
 $p.Connect(5000)

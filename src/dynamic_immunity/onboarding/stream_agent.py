@@ -139,7 +139,7 @@ async def _follow(profile, directory, tls, interval, emit, windows):
                 except (OSError, ValueError):
                     continue
             if windows:
-                windows.publish(live, 0 if failed else packet["until"])
+                await windows.update(live, 0 if failed else packet["until"])
             state = {"listed": len(requested), "pipes" if windows else "sockets": len(live),
                      "unavailable": len(requested)-len(live),
                      "stage": "withdrawn" if failed else "ready" if len(live) == len(requested) else "attention"}

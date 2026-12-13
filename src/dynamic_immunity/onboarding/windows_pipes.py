@@ -278,6 +278,17 @@ class Index:
         gates.atomic_write(self.path, canonical(record))
         self.security.private(self.path)
 
+    async def update(self, live, until):
+        # An application briefly holding the old file without FILE_SHARE_DELETE can block replace.
+        for delay in (.01, .02, .04, .08, None):
+            try:
+                self.publish(live, until)
+                return
+            except PermissionError as exc:
+                if delay is None or getattr(exc, "winerror", None) not in (5, 32, 33):
+                    raise
+            await asyncio.sleep(delay)
+
 
 @contextmanager
 def owner(directory, tls, profile):

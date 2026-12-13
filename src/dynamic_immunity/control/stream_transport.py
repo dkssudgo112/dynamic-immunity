@@ -357,10 +357,12 @@ def serving(gate, root):
     with ExitStack() as stack:
         for group, access in gate.streams.items():
             plan = access["plan"]
+            directory = sources.local(Path(root).resolve(strict=True), "stream-"+group, directory=True)
             if any("windows_pipe" in row for row in plan["channels"].values()):
                 from ..onboarding import windows_pipes
-                windows_pipes.Security()
-            directory = sources.local(Path(root).resolve(strict=True), "stream-"+group, directory=True)
+                private = windows_pipes.Security()
+                for entry in (directory, directory/"gateway.pem", directory/"gateway.key", directory/"clients-ca.pem"):
+                    private.private(entry)
             ingress = _ingress(directory, access["service_suffix"], "readers" in plan)
             upstream = None
             if any("suffix" in row for row in plan["channels"].values()):

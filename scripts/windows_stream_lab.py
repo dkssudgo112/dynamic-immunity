@@ -283,5 +283,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         windows_pipes.initialize(base/"mysql")
+        windows_pipes.initialize(base/"trial")
         with cluster(base/"mysql", args.mysqld) as (database, label):
-            print(json.dumps(asyncio.run(exercise(base, args.mysqld, database, label)), sort_keys=True, indent=2))
+            print(json.dumps(asyncio.run(exercise(base/"trial", args.mysqld, database, label)), sort_keys=True, indent=2))
