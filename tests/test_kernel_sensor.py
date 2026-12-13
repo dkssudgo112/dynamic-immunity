@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from test_engine import make_engine, tearDownModule  # noqa: F401
 
 from dynamic_immunity.control import adapters, model, stream
-from dynamic_immunity.onboarding import kernel
+from dynamic_immunity.onboarding import file_gate, kernel
 
 
 def sample(cursor=2, epoch="0123456789abcdef"):
@@ -18,6 +18,26 @@ def sample(cursor=2, epoch="0123456789abcdef"):
 
 
 class Sensor(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "needs POSIX descriptors")
+    def test_registration_uses_a_readable_regular_file_and_closes_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve() / "document"
+            path.write_bytes(b"fixture")
+            api = Mock()
+            api.fanotify_init.return_value = os.open(os.devnull, os.O_RDONLY)
+            def inspect(group, flags, mask, descriptor, pathname):
+                self.assertIsNone(pathname)
+                self.assertEqual(os.read(descriptor, 7), b"fixture")
+                return -1
+            api.fanotify_mark.side_effect = inspect
+            with patch.object(file_gate.sys, "platform", "linux"), patch.object(file_gate.ctypes, "CDLL", return_value=api):
+                gate = file_gate.Gate(path)
+                with self.assertRaisesRegex(OSError, "fanotify_mark"):
+                    gate.__enter__()
+                self.assertEqual((gate.handle, gate.group), (-1, -1))
+                with self.assertRaises(ValueError):
+                    file_gate.Gate(path.parent).__enter__()
+
     def test_bounded_ring_loss_reload_and_deduplication(self):
         first = kernel.events(sample())
         self.assertEqual(first["events"][0]["module"], "fixture")

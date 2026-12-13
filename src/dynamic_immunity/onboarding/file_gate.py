@@ -27,10 +27,10 @@ def identity(pid):
     return None
 
 
-def _checked(result):
+def _checked(result, operation):
     if result < 0:
         number = ctypes.get_errno()
-        raise OSError(number, "fanotify unavailable or insufficient privileges")
+        raise OSError(number, operation + " failed: " + os.strerror(number))
     return result
 
 
@@ -46,13 +46,19 @@ class Gate:
 
     def __enter__(self):
         libc = ctypes.CDLL(None, use_errno=True)
-        self.handle = os.open(self.path, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
+        expected = os.stat(self.path, follow_symlinks=False)
+        if not stat.S_ISREG(expected.st_mode):
+            raise ValueError("a single regular file is required")
+        # A null-path fanotify_mark uses fdget(), which rejects O_PATH descriptors on Linux 6.8.
+        self.handle = os.open(self.path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOFOLLOW)
         try:
             self.inode = os.fstat(self.handle)
-            if not stat.S_ISREG(self.inode.st_mode):
-                raise ValueError("a single regular file is required")
-            self.group = _checked(libc.fanotify_init(CLOEXEC | CONTENT | NONBLOCK, os.O_RDONLY | os.O_CLOEXEC))
-            _checked(libc.fanotify_mark(self.group, MARK_ADD, ctypes.c_uint64(OPEN_PERM), self.handle, None))
+            if not os.path.samestat(self.inode, expected):
+                raise OSError("file changed before registration")
+            self.group = _checked(libc.fanotify_init(CLOEXEC | CONTENT | NONBLOCK, os.O_RDONLY | os.O_CLOEXEC),
+                                  "fanotify_init")
+            _checked(libc.fanotify_mark(self.group, MARK_ADD, ctypes.c_uint64(OPEN_PERM), self.handle, None),
+                     "fanotify_mark")
             return self
         except BaseException:
             self.__exit__()
