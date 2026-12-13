@@ -51,11 +51,13 @@ def certificates(root, *, client_dns=None):
         subprocess.run(["openssl", *args], cwd=root, capture_output=True, timeout=20, check=True)
     run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", "ca.key", "-out", "ca.pem",
         "-subj", "/CN=IsolatedInventoryLab", "-addext", "basicConstraints=critical,CA:TRUE",
-        "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+        "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-addext", "subjectKeyIdentifier=hash")
     for name, cn, usage in (("server", "/CN=localhost", "serverAuth"), ("hook", "/CN=localhost", "serverAuth"),
                             ("review", "/CN=review", "clientAuth"),
                             ("fixture", "/CN=fixture/O=system:masters", "clientAuth")):
         opts = "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+        # macOS LibreSSL does not add these extensions by default. Keep strict TLS validation enabled.
+        opts += "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\n"
         opts += "extendedKeyUsage=" + usage + "\n"
         if usage == "serverAuth":
             opts += "subjectAltName=IP:127.0.0.1,DNS:localhost\n"

@@ -1,0 +1,14 @@
+{
+  "acked_before_loss": 1,
+  "duplicates_after_restart": 1,
+  "native_events": 1,
+  "os": "linux",
+  "quiet_heartbeat": true,
+  "raw_text_in_store": false,
+  "reader_check_sent": false,
+  "removed_device_refused": true,
+  "roster_added": 1,
+  "source": "systemd journal",
+  "stored_events": 1,
+  "waiting_without_agent": 1
+}

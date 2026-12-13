@@ -98,4 +98,4 @@ immunity --home observer-state onboard receive observer/managed.json --interval 
 
 수신 확인을 받지 못하면 같은 묶음을 재전송한다. 수신기는 동일 장비의 최근 묶음 식별자를 확인해 중복 집계를 막는다. 한 장비당 5분에 최대 64개 묶음, 그룹당 미처리 최대 32,768개, 한 번에 최대 128개 장비를 처리한다. `host_pending`이 남아 있으면 대기열을 계속 처리한다. 그룹 기본 한도는 512대이고 `--member-limit`으로 4,096대까지 지정할 수 있다. 전체 관찰 홈의 자산 한도는 4,096개다.
 
-[실험 범위와 재현 방법](inventory-labs.md)에서 실제 OS 로그 시험과 모의 장비 성능 측정을 구분한다.
+[Windows](../benchmarks/results/host-windows.json)와 [Ubuntu](../benchmarks/results/host-linux.json)는 일회용 GitHub 실행기에서, [macOS](../benchmarks/results/host-macos.json)는 로컬에서 실제 OS 로그로 시험했다. [명부 규모 시험](../benchmarks/results/host-audit.json)은 합성 장비 4,096대와 디스크 저장소를 사용했다. [실험 범위와 재현 방법](inventory-labs.md)을 함께 확인한다.
