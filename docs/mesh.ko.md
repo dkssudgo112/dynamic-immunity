@@ -122,4 +122,6 @@ PYTHONPATH=src python scripts/mesh_directory_lab.py --envoy /path/to/envoy --ans
 
 [Ansible 실행 시험](../benchmarks/results/mesh-ansible.json)은 `ansible-inventory --list`로 격리된 명부를 만들고 한 Envoy 프로세스에서 연결 대상을 2개, 64개, 32개로 변경한다. 각각 다른 응답을 보내는 로컬 HTTP 서비스 32개와 TCP 서비스 32개의 목적지를 대조한다. 32개를 제외한 뒤에는 해당 요청이 백엔드에 도달하지 않았고 남은 서비스는 정상적으로 응답했다.
 
+[NetBox HTTPS 시험](../benchmarks/results/mesh-netbox.json)은 실제 읽기 계정으로 지정된 사이트의 장비 목록을 조회했다. 최초 등록, 추가, 역할 변경과 삭제의 네 시점에서 HTTP·TCP 역할을 대조했다. 이 시험에서 장비 자체에 접속한 건수는 0건이다. 서버 초기화 뒤 인증된 첫 목록 조회를 따로 확인하고, 이후 수집은 운영 코드의 5초 제한을 그대로 사용한다.
+
 [실제 연동 시험](../scripts/mesh_lab.py)은 격리된 Kubernetes API 서버와 etcd, Envoy 1.40.2, HTTP 앱, 인증을 요구하는 Redis를 사용한다. 동적 경로에서는 HTTP 백엔드의 상호 TLS와 Redis 전용 Unix 소켓을 확인한다. 업무와 위험 신호, 승인, 시범 시간은 시험용이다. 실제 Kubernetes 워커나 기업망을 사용하지 않았다. [1,024건 시험](../benchmarks/results/mesh-directory.json)은 모의 Ansible 명부의 서명·파일 발행을 측정한다.

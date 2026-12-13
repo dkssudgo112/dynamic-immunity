@@ -5,28 +5,48 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
-from contextlib import ExitStack, contextmanager, redirect_stdout
+from contextlib import ExitStack, closing, contextmanager, redirect_stdout
+from http.client import HTTPSConnection
 from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
+from kubernetes_lab import certificates
+
 from dynamic_immunity import config
 from dynamic_immunity.control import service
 from dynamic_immunity.control.model import canonical, require
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.onboarding import fleet, inventory
+from dynamic_immunity.onboarding import fleet, inventory, mesh
 from dynamic_immunity.store import Store
 
 
 class Quiet(WSGIRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def ready_directory(root, web, site_id, grant, device_id):
+    """Wait for Django's first full URL resolution and authenticated list, outside the product read deadline."""
+    started = time.monotonic()
+    tls = ssl.create_default_context(cafile=str(root/"ca.pem"))
+    with closing(HTTPSConnection("127.0.0.1", web.server_port, timeout=45, context=tls)) as client:
+        client.request("GET", f"/api/dcim/devices/?site_id={site_id}&fields=id&limit=1",
+                       headers={"Accept": "application/json", "Authorization": "Bearer "+grant})
+        with client.getresponse() as response:
+            require(response.status == 200, "NetBox fixture did not accept its scoped reader")
+            body = json.loads(response.read(65536))
+            require(body["count"] == 1 and [v["id"] for v in body["results"]] == [device_id],
+                    "unexpected NetBox fixture scope")
+    return round(1000*(time.monotonic()-started), 3)
 
 
 def port():
@@ -61,6 +81,7 @@ def server(cmd, root, env, ready):
 def product(root, pg, redis, netbox):
     """Only the fixture process creates records. The HTTP client receives a restricted reader grant."""
     env = {"HOME": str(root), "TMPDIR": str(root), "LANG": "C", "PATH": os.environ["PATH"]}
+    certificates(root, client_dns="gateway.admission.example.invalid")
     pgport, cache = port(), port()
     subprocess.run([pg / "initdb", "-D", root / "db", "-U", "fixture", "--encoding=UTF8", "--locale=C",
                     "--auth-local=trust", "--auth-host=reject"], cwd=root, env=env, check=True,
@@ -119,12 +140,17 @@ def product(root, pg, redis, netbox):
         grant = token.get_auth_header_prefix().removeprefix("Bearer ") + token.token
         stack.enter_context(patch.dict(os.environ, {"DI_PRODUCT_NETBOX": grant}))
         web = stack.enter_context(make_server("127.0.0.1", 0, get_wsgi_application(), handler_class=Quiet))
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(root/"server.pem", root/"server.key")
+        web.socket = tls.wrap_socket(web.socket, server_side=True)
+        web.base_environ["HTTPS"] = "on"
         worker = Thread(target=web.serve_forever, daemon=True)
         worker.start()
         stack.callback(worker.join, 2)
         stack.callback(web.shutdown)
-        source = {"origin": f"http://127.0.0.1:{web.server_port}", "key_env": "DI_PRODUCT_NETBOX"}
-        yield {"kind": "netbox", "site_id": site.pk, "source": source}, first, outside, vm, register
+        warmup = ready_directory(root, web, site.pk, grant, first.pk)
+        source = {"origin": f"https://127.0.0.1:{web.server_port}", "ca": "ca.pem", "key_env": "DI_PRODUCT_NETBOX"}
+        yield {"kind": "netbox", "site_id": site.pk, "source": source}, first, outside, vm, register, warmup
 
 
 def ansible_export(root, command, added=False):
@@ -147,7 +173,8 @@ def ansible_export(root, command, added=False):
 
 def exercise(root, opts):
     ansible_export(root, opts.ansible)
-    with product(root, opts.pg, opts.redis, opts.netbox) as (roster, first, outside, vm, register), ExitStack() as stack:
+    with product(root, opts.pg, opts.redis, opts.netbox) as fixture, ExitStack() as stack:
+        roster, first, outside, vm, register, warmup = fixture
         def group(key, directory, roles):
             return {"kind": "fleet", "id": key, "roster": directory, "zone": "private", "profiles": roles,
                     "source": {"file": key + ".json"}, "group_by": "/directory_id"}
@@ -166,6 +193,24 @@ def exercise(root, opts):
         (root / "directories.json").write_bytes(canonical({"tenant": "lab", "catalogs": preview}))
         draft = fleet.draft(root / "directories.json", root / "observe.json")
         require(sum(c["members"] for c in draft["catalogs"]) == 3 and not draft["active"])
+        # Reuse the real management scope with a gateway enrollment profile. Do not contact any listed device.
+        gateway = root / "gateway"
+        (root/"roster.json").write_bytes(canonical(devices["roster"]))
+        result = mesh.prepare(argparse.Namespace(
+            tenant="lab", group="branch", directory=gateway, namespace=None, api=None, ca=None, key_env=None,
+            role_label=mesh.LABEL, roster=root/"roster.json", node="office", zone="network", discovery=None,
+            role=["databases=data:tcp", "workstations=desktop:http"], origin="https://site.example.invalid:9444",
+            service_suffix="services.example.invalid", clients="staff.example.invalid", proxy_cert=root/"review.pem",
+            share_attempts=False, tls_dir="/etc/di/tls"))
+        require(not result["active"])
+        shutil.copyfile(root/"ca.pem", gateway/"ca.pem")
+
+        def verify_roles(*expected):
+            preview = mesh.inspect(gateway/"inventory.json", int(time.time()))
+            require(preview["stage"] == "ready" and preview["checks"] == 0 and preview["total"] == len(expected))
+            require(sorted(v["mode"] for v in preview["services"]) == sorted(expected))
+
+        verify_roles("tcp")
         require("forward" not in service.read(root / "observe.json"))
         manifest = root / "systems.json"
         manifest.write_bytes(canonical({"tenant": "lab", "catalogs": [devices, guests, apps],
@@ -207,6 +252,7 @@ def exercise(root, opts):
         initial = check(3, 3)
         require(initial["total"] == 3 and initial["stage"] == "connected")
         added = register("new-workstation")
+        verify_roles("tcp", "http")
         ansible_export(root, opts.ansible, added=True)
         feed("devices", first.pk, added.pk)
         feed("applications", "api.local", "portal.local")
@@ -222,6 +268,7 @@ def exercise(root, opts):
         require(check(5, 0)["stage"] == "connected")
         first.role = added.role
         first.save()
+        verify_roles("http", "http")
         remapped = check(4, 0)
         require(remapped["catalogs"][0]["fleet"]["changed"] == 1)
         time.sleep(1.1)
@@ -229,10 +276,12 @@ def exercise(root, opts):
         feed("devices", first.pk, added.pk)
         require(check(5, 2)["stage"] == "connected")
         added.delete()
+        verify_roles("http")
         feed("devices", first.pk)
         final = check(4, 0)
         require(len(final["removed"]) == 1 and final["stage"] == "connected")
-        return {"scope": "local NetBox REST devices and VMs, static Ansible inventory, synthetic audit feed",
+        return {"scope": "local NetBox HTTPS devices and VMs, static Ansible inventory, synthetic audit feed",
+                "first_authenticated_list_ms": warmup, "mesh_role_snapshots_verified": 4,
                 "drafted_profiles": 3, "initial": 3, "after_enrollment": 5, "after_retirement": 4,
                 "unlisted_events_rejected": 1,
                 "still_observing_during_netbox_failure": 2, "retired_during_failure": 0,

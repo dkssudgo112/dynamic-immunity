@@ -3,7 +3,7 @@ FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-common && \
     echo 'create_main_cluster = false' >> /etc/postgresql-common/createcluster.conf && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    postgresql-15 redis-server && rm -rf /var/lib/apt/lists/*
+    openssl postgresql-15 redis-server && rm -rf /var/lib/apt/lists/*
 COPY netbox.tgz /tmp/
 RUN mkdir /opt/netbox && tar -xzf /tmp/netbox.tgz -C /opt/netbox --strip-components=1 && \
     sed 's/psycopg\[c,pool\]/psycopg[binary,pool]/' /opt/netbox/requirements.txt > /tmp/requirements.txt && \
