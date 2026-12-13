@@ -522,7 +522,7 @@ def train(engine, provider):
 
     previous = installed(engine)
     focus = None
-    if engine.config.get("dreaming", {}).get("share_research_focus") is True:
+    if dreaming.enabled(engine) and engine.config.get("dreaming", {}).get("share_research_focus") is True:
         focus = dreaming.advice(engine).get("topic")
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
                                contracts=evolution.contracts(engine), focus=focus,

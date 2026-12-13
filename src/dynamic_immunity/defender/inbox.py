@@ -51,17 +51,32 @@ class Inbox:
         )
         return cursor.rowcount > 0
 
-    def claim(self) -> dict[str, Any] | None:
+    def claim(self, owner: str | None = None) -> dict[str, Any] | None:
         rows = self.store._all("SELECT * FROM inbox WHERE state = 'pending' ORDER BY "
                                "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 ELSE 2 END, "
                                "id LIMIT 1")
         if not rows:
             return None
         row = dict(rows[0])
+        where, params = "", [row["id"], row["attempts"]]
+        if owner is not None:
+            lease = self.store.get("defender_worker", {})
+            if lease.get("owner") != owner:
+                return None
+            where = " AND EXISTS (SELECT 1 FROM kv WHERE key='defender_worker' AND value=?)"
+            params.append(json.dumps(lease))
         if not self.store._run("UPDATE inbox SET state='running', attempts=attempts+1 "
-                               "WHERE id=? AND state='pending' AND attempts=?", (row["id"], row["attempts"])).rowcount:
+                               "WHERE id=? AND state='pending' AND attempts=?" + where, params).rowcount:
             return None
-        row["payload"] = json.loads(row["payload"])
+        try:
+            row["payload"] = json.loads(row["payload"])
+            if not isinstance(row["payload"], dict):
+                raise ValueError
+        except (ValueError, RecursionError):
+            self.store._run("UPDATE inbox SET state='failed',result='invalid payload',done_at=? "
+                            "WHERE id=? AND state='running' AND attempts=?",
+                            (self.clock(), row["id"], row["attempts"] + 1))
+            return None
         row["attempts"] += 1
         return row
 
@@ -86,6 +101,15 @@ class Inbox:
     def counts(self) -> dict[str, int]:
         rows = self.store._all("SELECT state, COUNT(*) AS n FROM inbox GROUP BY state")
         return {r["state"]: r["n"] for r in rows}
+
+    def health(self) -> dict[str, Any]:
+        now = self.clock()
+        worker = self.store.get("defender_worker", {})
+        oldest = self.store._all("SELECT MIN(ts) AS ts FROM inbox WHERE state='pending'")[0]["ts"]
+        age = now - worker["ts"] if worker else None
+        return {"lease": "idle" if age is None else "stale" if abs(age) >= LOCK_STALE else "held",
+                "heartbeat_age_seconds": age,
+                "oldest_pending_seconds": max(now - oldest, 0) if oldest is not None else None}
 
     def recent(self, limit: int = 20) -> list[dict[str, Any]]:
         rows = self.store._all("SELECT id, kind, state, ts, done_at, result FROM inbox ORDER BY id DESC LIMIT ?",
@@ -142,10 +166,10 @@ class Inbox:
         return [dict(r) for r in self.store._all("SELECT name, kind, every, next_at FROM timers ORDER BY next_at")]
 
     # ── one worker at a time ──────────────────────────────
-    def acquire(self, owner: str) -> bool:
+    def acquire(self, owner: str, *, recovering: bool = False) -> bool:
         now = self.clock()
         current = self.store.get("defender_worker")
-        if current and current.get("owner") != owner and now - current.get("ts", 0) < LOCK_STALE:
+        if current and current.get("owner") != owner and abs(now - current.get("ts", 0)) < LOCK_STALE:
             return False
         # Compare with the lease we read, including its timestamp. A worker
         # that won a simultaneous takeover cannot be overwritten.
@@ -154,7 +178,7 @@ class Inbox:
                 "INSERT INTO kv(key,value) VALUES('defender_worker',?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE kv.value=?",
                 (json.dumps({"owner": owner, "ts": now}), json.dumps(current)))
-            if row.rowcount and (not current or current.get("owner") != owner):
+            if row.rowcount and (recovering or not current or current.get("owner") != owner):
                 self.recover()
             return bool(row.rowcount)
 
@@ -162,6 +186,8 @@ class Inbox:
         current = self.store.get("defender_worker")
         if not current or current.get("owner") != owner:
             return False
+        if 0 <= self.clock() - current["ts"] < LOCK_STALE / 4:
+            return True
         row = self.store._run("UPDATE kv SET value=? WHERE key='defender_worker' AND value=?",
                               (json.dumps({"owner": owner, "ts": self.clock()}), json.dumps(current)))
         return bool(row.rowcount) or self.store.get("defender_worker", {}).get("owner") == owner

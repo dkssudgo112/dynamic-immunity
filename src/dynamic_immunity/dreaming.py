@@ -7,8 +7,10 @@ a safety check, release an update, or initiate a model call.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from itertools import islice
 
 from . import memory
 
@@ -19,6 +21,8 @@ WINDOW = 28                 # completed UTC days
 FRESH = 7                   # maximum age of corroboration
 PAGE = 128                  # per source per day, oldest days cannot starve recent ones
 MONTHS = 60
+LIBRARY_DAYS = 730
+MAX_METHODS = 16
 MONTHLY = "dreaming_months_v1"
 TOPICS = ("precision", "coverage", "transfer", "collection", "recovery")
 RESEARCH = TOPICS[:3]
@@ -33,7 +37,8 @@ TASKS = {"precision": "retest_normal_workflows", "coverage": "retest_missed_case
 
 
 def enabled(engine) -> bool:
-    return (engine.config.get("dreaming", {}).get("enabled", True) is True
+    settings = engine.config.get("dreaming", {})
+    return (isinstance(settings, dict) and settings.get("enabled", True) is True
             and engine.config.get("learning", {}).get("enabled", True) is True)
 
 
@@ -71,11 +76,25 @@ def _evidence(kind, row, data):
 
 
 def _read(store, kind, start):
+    # High-volume sources need only the presence of each outcome. Index
+    # lookups keep a burst of successful events from hiding a failure.
     if kind in ("operator", "runtime"):
-        return store._all(
-            "SELECT identity AS ref,kind AS subject,verdict AS result,'{}' AS metrics FROM defense_outcomes "
-            "WHERE source=? AND ts>=? AND ts<? ORDER BY ts DESC,rowid DESC LIMIT ?",
-            (kind, start, start + DAY, PAGE + 1))
+        rows = []
+        for name in OUTCOMES:
+            for verdict in ("failed", "ok"):
+                rows.extend(store._all(
+                    "SELECT identity AS ref,kind AS subject,verdict AS result,'{}' AS metrics FROM defense_outcomes "
+                    "WHERE source=? AND kind=? AND verdict=? AND ts>=? AND ts<? LIMIT 1",
+                    (kind, name, verdict, start, start + DAY)))
+        return rows
+    if kind in ("sensor", "feed"):
+        states = ("unavailable", "rotated", "historical", "ok") if kind == "sensor" else ("partial", "ok")
+        rows = []
+        for state in states:
+            rows.extend(store._all(
+                "SELECT '' AS subject,result,'{}' AS metrics FROM memory_journal "
+                "WHERE kind=? AND result=? AND ts>=? AND ts<? LIMIT 1", (kind, state, start, start + DAY)))
+        return rows
     # Do not load arbitrary payloads, even if a local source has become malformed.
     return store._all(
         "SELECT seq AS ref,substr(subject,1,80) AS subject,substr(result,1,40) AS result,"
@@ -92,7 +111,7 @@ def light(store, day):
     """
     from .immune import frontier
     votes = {topic: defaultdict(dict) for topic in TOPICS}
-    components = defaultdict(set)
+    components, promoted = defaultdict(set), {}
     counts, incomplete, seen = Counter(), Counter(), set()
     for date in range(day - 1, max(-1, day - WINDOW - 1), -1):
         for kind in (*SOURCES, "operator", "runtime"):
@@ -125,6 +144,19 @@ def light(store, day):
                     continue
                 current = votes[topic][date]
                 current[channel] = current.get(channel, False) or problem
+                if channel == "classroom":
+                    assessment = data.get("methods")
+                    if isinstance(assessment, dict) and assessment.get("result") == "promoted":
+                        name, previous = assessment.get("active"), assessment.get("previous")
+                        audit = assessment.get("audit")
+                        if (isinstance(name, str) and name != "off" and name in frontier.PROGRAMS
+                                and isinstance(previous, str) and previous in frontier.PROGRAMS
+                                and name == assessment.get("candidate") and isinstance(audit, str)
+                                and re.fullmatch("[a-f0-9]{64}", audit)
+                                and all(_integer(assessment.get(k)) for k in ("harm", "errors", "before", "after"))
+                                and not assessment["harm"] and not assessment["errors"]
+                                and assessment["after"] > assessment["before"]):
+                            promoted.setdefault(name, (date, previous, audit))
                 if channel == "classroom" and isinstance(data.get("probes"), list):
                     for probe in data["probes"][:3]:
                         if not isinstance(probe, dict):
@@ -135,7 +167,7 @@ def light(store, day):
                                 and _integer(probe.get("extra")) and probe["extra"]):
                             for component in name.split("+"):
                                 components[component].add(date)
-    return {"scanned": dict(counts), "incomplete": dict(incomplete)}, votes, components
+    return {"scanned": dict(counts), "incomplete": dict(incomplete)}, votes, components, promoted
 
 
 def reflect(votes, day, suppressed):
@@ -173,7 +205,36 @@ def reflect(votes, day, suppressed):
                          "score": score, "reason": reason, "expires_at": (last + FRESH + 1) * DAY}
     return themes
 
-def _challenge(engine, day, components, topic):
+def _library(engine, day, prior, promoted):
+    """Only an independently published local method can earn a longer memory.
+
+    The transfer panel depends on the source audit, not today's date. Repeating
+    the sweep cannot sample a more favorable panel or extend its expiry.
+    """
+    from .immune import methods
+    blocked = engine.store.get("method_revoked", [])
+    kept = {name: row for name, row in prior.get("library", {}).items()
+            if row["expires_at"] > day * DAY and row["version"] == methods.VERSION
+            and methods._eligible(name, blocked)}
+    checked = {audit: stamp for audit, stamp in prior.get("checked", {}).items() if day - stamp <= WINDOW}
+    pending = ((k, v) for k, v in promoted.items() if v[2] not in checked)
+    for name, (stamp, previous, audit) in islice(pending, 2):
+        checked[audit] = stamp
+        if not methods._eligible(name, blocked) or not methods._eligible(previous, blocked):
+            continue
+        panel = methods._deck("memory-transfer", audit, "balanced")
+        before = methods.evaluate(previous, panel)
+        after = methods.evaluate(name, panel)
+        if (methods._safe(before, panel, previous) and methods._safe(after, panel, name)
+                and before["hits"] < after["hits"]):
+            kept[name] = {"day": stamp, "version": methods.VERSION, "previous": previous, "audit": audit,
+                          "panel": memory.fingerprint(after["keys"]), "gain": len(after["hits"] - before["hits"]),
+                          "expires_at": (stamp + LIBRARY_DAYS) * DAY}
+    ordered = sorted(kept, key=lambda k: (-kept[k]["day"], -kept[k]["gain"], k))
+    return {k: kept[k] for k in ordered[:MAX_METHODS]}, checked
+
+
+def _challenge(engine, day, components, topic, library):
     """Recombine past useful components, then challenge at most two in isolation."""
     from .immune import frontier, methods
     blocked = engine.store.get("method_revoked", [])
@@ -186,6 +247,12 @@ def _challenge(engine, day, components, topic):
     pairs, covers = supported(frontier.PAIRS), supported(frontier.COVERS)
     choices = [pair + "+" + cover for pair in pairs for cover in covers]
     choices = [name for name in choices if name != active and methods._eligible(name, blocked)]
+    recall = [name for name in library if name != active]
+    if recall:
+        # At least one slot for a verified older method. Rotate when there
+        # are several so a single recent candidate cannot monopolize review.
+        choices.insert(0, recall[day % len(recall)])
+        choices = list(dict.fromkeys(choices))
     if not choices:
         return {}
     panel = methods._deck("memory-validation", day, "precision" if topic == "precision" else "coverage")
@@ -198,7 +265,8 @@ def _challenge(engine, day, components, topic):
     for name in choices[:2]:
         score = methods.evaluate(name, panel)
         safe = methods._safe(score, panel, name) and baseline["hits"] <= score["hits"]
-        result["trials"].append({"program": name, "hits": len(score["hits"]), "preserved": safe})
+        result["trials"].append({"program": name, "hits": len(score["hits"]), "preserved": safe,
+                                 "source": "library" if name in library else "combination"})
         if safe and len(score["hits"]) > best:
             result["candidate"] = name
             best = len(score["hits"])
@@ -251,8 +319,9 @@ def advice(engine):
     trial = state.get("challenge", {})
     candidate = trial.get("candidate")
     blocked = engine.store.get("method_revoked", [])
-    if (candidate and methods._eligible(candidate, blocked) and
-            trial["baseline"] == methods.published(engine.store.get("evolution", {}).get("methods", {}), blocked)):
+    search = engine.store.get("evolution", {})
+    if (candidate and search.get("nomination_day") != state["day"] and methods._eligible(candidate, blocked)
+            and trial["baseline"] == methods.published(search.get("methods", {}), blocked)):
         hint.update(candidate=candidate, baseline=trial["baseline"])
     return hint
 
@@ -318,11 +387,11 @@ def run(engine, *, preview=False):
     day = int(now // DAY)
     revision = memory.source(store, "dream", "daily")
     prior = _snapshot(store)
-    if not preview and prior.get("day") == day:
+    if not preview and (prior.get("day") == day or revision["cursor"].get("day") == day):
         return {"skipped": "already consolidated", "day": day}
     if prior and prior["ts"] > now:
         return {"skipped": "clock moved backwards", "day": day}
-    counts, votes, components = light(store, day)
+    counts, votes, components, promoted = light(store, day)
     themes = reflect(votes, day, _suppressed(engine))
     deep = {}
     for topic, facts in themes.items():
@@ -336,8 +405,10 @@ def run(engine, *, preview=False):
     # Precision has priority. Continuity and recovery are review-only and
     # cannot steer the model or select an operation.
     focus = next((t for t in RESEARCH if t in deep), None)
-    challenge = _challenge(engine, day, components, focus) if focus else {}
+    library, checked = _library(engine, day, prior, promoted)
+    challenge = _challenge(engine, day, components, focus, library) if focus else {}
     snapshot = {"version": VERSION, "ts": now, "day": day, "light": counts, "rem": themes,
+                "library": library, "checked": checked,
                 "deep": deep, "focus": focus, "challenge": challenge,
                 "withdrawn": sorted(set(prior.get("deep", {})) - set(deep))}
     snapshot["digest"] = memory.fingerprint(snapshot)
@@ -346,7 +417,8 @@ def run(engine, *, preview=False):
     status = "partial" if counts["incomplete"] else "ok"
     with store.atomic():
         if not memory.advance(engine, "dream", "daily", revision, status,
-                              {"version": VERSION, "snapshot": snapshot["digest"]}, complete=status == "ok"):
+                              {"version": VERSION, "day": day, "snapshot": snapshot["digest"]},
+                              complete=status == "ok"):
             return {"skipped": "another worker published first", "day": day}
         store.put(KEY, snapshot)
         _summarize(engine, snapshot)

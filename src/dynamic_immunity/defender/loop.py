@@ -149,7 +149,7 @@ class Defender:
             if not self.inbox.renew(self.owner):
                 summary["skipped"] = "lease lost"
                 break
-            row = self.inbox.claim()
+            row = self.inbox.claim(self.owner)
             if row is None:
                 break
             try:
@@ -210,7 +210,7 @@ class Defender:
                         if self.settings.get("enabled", True):
                             if configured:
                                 configured = self.inbox.renew(self.owner)
-                            elif self.inbox.acquire(self.owner):
+                            elif self.inbox.acquire(self.owner, recovering=True):
                                 self.setup()
                                 configured = True
                             if configured:
@@ -348,7 +348,11 @@ class Defender:
         if kind == "dream":
             if not self.settings["timers"].get("dream"):
                 return {"skipped": "dream timer disabled"}
-            return dreaming.run(self.engine)
+            snapshot = dreaming.run(self.engine)
+            if "skipped" in snapshot:
+                return snapshot
+            return {"day": snapshot["day"], "focus": snapshot["focus"], "topics": sorted(snapshot["deep"]),
+                    "withdrawn": snapshot["withdrawn"], "incomplete": snapshot["light"]["incomplete"]}
         if kind == "drill":
             from ..immune import drill
             return drill.run(self.engine)
@@ -785,6 +789,6 @@ class Defender:
                 "authorship": self.engine.store.get("hyper_last"),
                 "control": self.engine.store.get("control_last"),
                 "practice": self.engine.store.get("arena_last"),
-                "dreaming": dreaming.health(self.engine),
+                "dreaming": dreaming.health(self.engine), "worker": self.inbox.health(),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

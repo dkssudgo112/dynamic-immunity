@@ -104,6 +104,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"mode: {status['mode']}   fever: {'yes' if status['fever'] else 'no'}   rules loaded: {status['rules']}")
     counts = status["principals"]
     print("clients: " + "  ".join(f"{ui.stage(s)} {counts[s]}" for s in ("normal", "watch", "quarantine", "blocked")))
+    if dream := defender.get("dreaming"):
+        active = ", ".join(dream["active"]) or "none"
+        print(f"Defense memory {dream['status']} · recurring themes {active}")
+    if worker := defender.get("worker"):
+        print(f"Worker lease {worker['lease']} · pending {defender['inbox'].get('pending', 0)} · "
+              f"failed {defender['inbox'].get('failed', 0)}")
     if defender.get("evolution"):
         study = defender["evolution"]
         print(f"Defense experiment {study['generation']} · {study['trials']} trials · "

@@ -93,7 +93,7 @@ def report(store, *, kind: str | None = None, subject: str | None = None, before
         cursor = json.loads(row.pop("cursor"))
         row["progress"] = {k: v for k, v in cursor.items() if k in (
             "offset", "backlog", "total", "historical", "gaps", "inventory", "matched", "detail_offset",
-            "errors", "notices", "details", "snapshot", "version")}
+            "errors", "notices", "details", "snapshot", "version", "day")}
         sources.append(row)
     totals = {r["kind"]: r["n"] for r in store._all(
         "SELECT kind,count(*) AS n FROM memory_journal WHERE " + condition + " GROUP BY kind", args)}

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS defense_outcomes (
 );
 CREATE INDEX IF NOT EXISTS outcome_time ON defense_outcomes(ts);
 CREATE INDEX IF NOT EXISTS outcome_source_time ON defense_outcomes(source, ts);
+CREATE INDEX IF NOT EXISTS outcome_evidence ON defense_outcomes(source, kind, verdict, ts);
 CREATE TABLE IF NOT EXISTS memory_sources (
     kind TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -166,6 +167,7 @@ CREATE INDEX IF NOT EXISTS journal_subject ON memory_journal(kind, subject, seq)
 CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
+CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
 CREATE TABLE IF NOT EXISTS fleet_verdicts (
     serial INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,

@@ -488,6 +488,8 @@ def _search(engine: Engine, state: dict[str, Any], reactive: bool) -> tuple[dict
     if hint:
         summary["memory"] = {"day": hint["day"], "topic": hint["topic"],
                              "candidate": comparison["memory_candidate"]}
+        if comparison["memory_candidate"]:
+            state["nomination_day"] = hint["day"]
     log.update(methods=comparison, exposure=context)
     if research.PLANS[saved["active"]] == induction.OPERATORS:
         summary["program"] = comparison["active"]
@@ -669,7 +671,8 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
                 scorecard["plans"] = [{key: row[key] for key in ("plan", "parents", "hits", "harm", "result")}
                                       for row in study["attempts"]]
                 scorecard["methods"] = {key: study["methods"][key] for key in
-                                        ("previous", "active", "candidate", "result", "before", "after", "harm")}
+                                        ("previous", "active", "candidate", "result", "before", "after", "harm",
+                                         "errors", "audit")}
                 scorecard["probes"] = [{k: row[k] for k in ("program", "extra", "qualified", "preserved")}
                                        for row in study["methods"]["attempts"]]
                 scorecard["focus"] = search["focus"]
