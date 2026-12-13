@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from contextlib import nullcontext
+from pathlib import Path
 
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
@@ -219,6 +220,13 @@ def run(args):
             return 0
         if args.task == "stream-agent-profile":
             emit(stream_access.agent_profile(args))
+            return 0
+        if args.task in ("stream-windows-init", "stream-endpoint"):
+            from . import windows_pipes
+            if args.task == "stream-windows-init":
+                emit(windows_pipes.initialize(Path(args.directory).absolute()))
+            else:
+                emit(windows_pipes.lookup(Path(args.directory).absolute(), args.member, args.sha256))
             return 0
         if args.task == "stream-agent":
             from . import stream_agent

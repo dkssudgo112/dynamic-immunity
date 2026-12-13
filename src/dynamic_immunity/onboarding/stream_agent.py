@@ -1,10 +1,10 @@
-"""Maintain account-private native sockets from a certificate-scoped directory. No administrator key on the client."""
+"""Maintain private native endpoints from a certificate-scoped directory. No administrator key on the client."""
 from __future__ import annotations
 
 import asyncio
 import os
 import time
-from contextlib import ExitStack, suppress
+from contextlib import ExitStack, nullcontext, suppress
 from functools import partial
 from pathlib import Path
 
@@ -89,10 +89,21 @@ class Binding:
 
 async def serve(profile, directory, tls, interval, emit):
     validate(profile)
-    require(1 <= interval <= 10 and os.name == "posix" and hasattr(os, "geteuid"))
-    info = directory.stat()
-    require(directory.is_dir() and directory.resolve() == directory and info.st_uid == os.geteuid()
-            and not info.st_mode & 0o077, "use an absolute private directory owned by this account")
+    require(type(interval) is int and 1 <= interval <= 10)
+    if os.name == "nt":
+        from . import windows_pipes
+        owner = windows_pipes.owner(directory, tls, profile)
+    else:
+        require(os.name == "posix" and hasattr(os, "geteuid"))
+        info = directory.stat()
+        require(directory.is_dir() and directory.resolve() == directory and info.st_uid == os.geteuid()
+                and not info.st_mode & 0o077, "use an absolute private directory owned by this account")
+        owner = nullcontext()
+    with owner as windows:
+        await _follow(profile, directory, tls, interval, emit, windows)
+
+
+async def _follow(profile, directory, tls, interval, emit, windows):
     require(virtualization.fingerprint(tls/"client.pem") == profile["client"])
     controls = stream_transport._context(tls, "client", "gateway-ca")
     controls.set_alpn_protocols([stream_access.LIST_PROTOCOL])
@@ -118,11 +129,19 @@ async def serve(profile, directory, tls, interval, emit):
                 if alias in live:
                     continue
                 try:
-                    live[alias] = Binding(directory, alias, pair, profile, service_tls, capacity)
+                    if windows:
+                        handler = partial(stream_transport._local, endpoint(profile, alias), service_tls,
+                                          expected=pair[1])
+                        live[alias] = windows.bind(pair, handler, capacity)
+                    else:
+                        live[alias] = Binding(directory, alias, pair, profile, service_tls, capacity)
                     changed += 1
                 except (OSError, ValueError):
                     continue
-            state = {"listed": len(requested), "sockets": len(live), "unavailable": len(requested)-len(live),
+            if windows:
+                windows.publish(live, 0 if failed else packet["until"])
+            state = {"listed": len(requested), "pipes" if windows else "sockets": len(live),
+                     "unavailable": len(requested)-len(live),
                      "stage": "withdrawn" if failed else "ready" if len(live) == len(requested) else "attention"}
             if state != last or changed:
                 emit(state)

@@ -1,0 +1,61 @@
+name: Windows service enrollment
+
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-stream.yml'
+      - 'pyproject.toml'
+      - 'scripts/windows_stream_lab.py'
+      - 'src/dynamic_immunity/control/stream*.py'
+      - 'src/dynamic_immunity/onboarding/stream*.py'
+      - 'src/dynamic_immunity/onboarding/windows_pipes.py'
+      - 'tests/test_windows_pipes.py'
+  pull_request:
+    paths:
+      - '.github/workflows/windows-stream.yml'
+      - 'pyproject.toml'
+      - 'scripts/windows_stream_lab.py'
+      - 'src/dynamic_immunity/control/stream*.py'
+      - 'src/dynamic_immunity/onboarding/stream*.py'
+      - 'src/dynamic_immunity/onboarding/windows_pipes.py'
+      - 'tests/test_windows_pipes.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  named-pipes:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the reviewed native Windows dependency
+        shell: pwsh
+        run: |
+          $hash = if ('${{ matrix.python }}' -eq '3.10') {
+            '5dbc35d2b5320dc07f25fa31269cfb767471002b17de5eb067d03da68c7cb2db'
+          } else {
+            'a4dd3a848290ef724347b19f301045831d8e802fa4464f491b98b1e0a081432e'
+          }
+          "pywin32==312 --hash=sha256:$hash" | Set-Content -Encoding ascii "$env:RUNNER_TEMP\pipe-deps.txt"
+          python -m pip install --require-hashes --only-binary=:all: -r "$env:RUNNER_TEMP\pipe-deps.txt"
+      - name: Check logon isolation, pipe I/O and the private client directory
+        env:
+          PYTHONPATH: src
+        shell: pwsh
+        run: |
+          openssl version
+          Get-ChildItem 'C:\Program Files\MySQL\*\bin\mysql*.exe' -ErrorAction SilentlyContinue | Select-Object Name
+          python -c "import win32pipe, win32security"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_windows_pipes.py' -v

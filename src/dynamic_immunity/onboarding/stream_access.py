@@ -103,7 +103,11 @@ def register(add):
                 "inventory", "cert", "output")
     agent.add_argument("--sha256", required=True)
     agent.add_argument("--loopback", action="store_true")
-    agent = add("stream-agent", "keep private local sockets in sync with an authenticated service list",
+    add("stream-windows-init", "create a new account-private Windows agent directory and TLS folder", "directory")
+    lookup = add("stream-endpoint", "read one live Windows service pipe from a private agent directory",
+                 "directory", "member")
+    lookup.add_argument("--sha256", required=True, help="reviewed stream-agent-profile digest")
+    agent = add("stream-agent", "synchronize Unix sockets or Windows pipes with an authenticated service list",
                 "profile", "directory")
     agent.add_argument("--sha256", required=True)
     agent.add_argument("--tls-dir", required=True)
