@@ -77,9 +77,8 @@ def validate_ingress(config):
         require(secret(config["identity_env"]) not in keys, "identity and signing keys must be separate")
 
 
-def normalize(config: dict, channel: str, row: dict) -> dict | None:
-    src = _source(config, channel)
-    tenant = name(config["tenant"])
+def extract(src, row):
+    """Read a local source record. Callers must never forward the unredacted result."""
     require(isinstance(row, dict), "expected event object")
     fmt = src["format"]
     _, marker, time_field, actor, session, asset = FORMATS[fmt]
@@ -105,27 +104,43 @@ def normalize(config: dict, channel: str, row: dict) -> dict | None:
         transaction = row.get("transaction", {})
         messages = transaction.get("messages", []) if isinstance(transaction, dict) else []
         if isinstance(messages, list) and messages:
-            identifiers = [str(_get(msg, "details.ruleId")) for msg in messages[:100]]
-            row = {**row, "rule_id": next((v for v in identifiers if v in src["map"]), None)}
+            ids = [_get(msg, "details.ruleId") for msg in messages[:100]]
+            identifiers = [str(v) for v in ids if type(v) in (str, int)]
+            if "map" in src:
+                selected = next((v for v in identifiers if v in src["map"]), None)
+            else:
+                # Discovery has no administrator map yet. Never guess between multiple rule IDs.
+                selected = identifiers[0] if len(messages) == len(identifiers) and len(set(identifiers)) == 1 else None
+            row = {**row, "rule_id": selected}
     paths = src.get("fields", {})
     selector = _get(row, paths.get("event", marker))
     if type(selector) not in (str, int):
         return None
+    return selector, _get(row, paths.get("time", time_field)), {
+        kind: _get(row, paths.get(kind, default)) for kind, default in zip(SUBJECTS, (actor, session, asset))}
+
+
+def normalize(config: dict, channel: str, row: dict) -> dict | None:
+    src = _source(config, channel)
+    tenant = name(config["tenant"])
+    values = extract(src, row)
+    if values is None:
+        return None
+    selector, timestamp, raw = values
     fact = src.get("map", {}).get(str(selector))
     if not fact:
         return None
     require(fact in FACTS and fact.partition(".")[0] == src["domain"], "invalid source mapping")
-    at = _time(_get(row, paths.get("time", time_field)), src.get("milliseconds", fmt == "ocsf"))
+    at = _time(timestamp, src.get("milliseconds", src["format"] == "ocsf"))
     key = secret(config["identity_env"])
     identities = {}
-    for kind, default in zip(SUBJECTS, (actor, session, asset)):
-        value = _get(row, paths.get(kind, default))
+    for kind, value in raw.items():
         if type(value) in (str, int):
             value = src.get("aliases", {}).get(kind, {}).get(str(value), value)
         identities[kind] = subject(key, tenant, kind, value)
     event = {"source": channel, "zone": src["zone"], "tenant": tenant, "time": at, "fact": fact, **identities}
     # Never trust an external ID as a database or deduplication key.
-    event["id"] = mac(key, ["event-v1", event, _get(row, paths.get("id", "id"))])
+    event["id"] = mac(key, ["event-v1", event, _get(row, src.get("fields", {}).get("id", "id"))])
     return check_event(event)
 
 

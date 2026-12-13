@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [`onboard_lab.py`](../scripts/onboard_lab.py) | Sign and replay two adapter generations on loopback. Compare [a new restriction](results/onboarding.json) and [a new operation code](results/onboarding-upgrade.json). The archived runs used a model. [Method and limits](../docs/onboarding.md) | `PYTHONPATH=src python scripts/onboard_lab.py --schema-change`, OpenSSH, about two minutes, local by default |
 | [`enterprise.py`](enterprise.py) | [Enterprise results](results/enterprise.json) across 20 synthetic runs plus on-disk checks after a signed rollout. Includes missed and late interventions. See [how to interpret the measurements](../docs/enterprise.md). | `PYTHONPATH=src python benchmarks/enterprise.py`, OpenSSH with Ed25519 signing |
 | `learning_robustness.py` | Scripted rule writers, careful and careless, against poisoning, veto and planted-sample cases on a server and an agent | nothing |
 | `live_writer.py` | The same server incident, with a connected model writing the rule | a connected model; each run is a handful of model calls |

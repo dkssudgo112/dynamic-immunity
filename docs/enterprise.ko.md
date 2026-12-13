@@ -8,6 +8,8 @@ VDI의 계정 위험 신호, 같은 사용자의 이례적인 네트워크 접�
 
 ## 바로 재현하기
 
+내장 어댑터가 없는 시스템은 [등록과 새 어댑터 생성](onboarding.ko.md)부터 시작할 수 있다. 제품 단위로 실행 전 검사를 붙이고, 검증한 제한 조건과 일치한 작업을 중앙의 여러 영역을 연결하는 근거로 전달할 수 있다.
+
 저장소 루트에서 Python 3.10 이상으로 실행한다. 첫 명령은 외부 통신, 계정, 운영 DB가 필요 없다. 뒤의 두 명령에는 Ed25519와 `ssh-keygen -Y sign/verify`를 지원하는 OpenSSH가 필요하다. Windows에서는 Program Files 아래 Git for Windows에 포함된 OpenSSH를 먼저 찾는다.
 
 ```bash

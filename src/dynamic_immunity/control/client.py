@@ -11,12 +11,23 @@ from .model import SUBJECTS, TARGETS, canonical, mac, require, secret
 
 def permits(config, target, **identities):
     """Trust only a fresh, signed response to this exact operation. No redirects or proxy discovery."""
+    if not set(identities) <= set(SUBJECTS):
+        return False
+    return _ask(config, {"target": target, **identities})
+
+
+def permits_record(config, event, *, actor, target):
+    """Bind a product's authenticated pre-operation context to the site's signed verdict."""
+    return _ask(config, {"target": target, "actor": actor, "event": event,
+                         "tenant": config.get("tenant"), "system": config.get("system")})
+
+
+def _ask(config, request):
     connection = None
     try:
         key = secret(config["key_env"])
         require(type(config["port"]) is int and 1 <= config["port"] <= 65535)
-        require(target in TARGETS and set(identities) <= set(SUBJECTS))
-        request = {"target": target, **identities}
+        require(request["target"] in TARGETS)
         encoded = base64.b64encode(canonical(request)).decode("ascii")
         require(len(encoded) <= 8192)
         nonce = secrets.token_hex(32)

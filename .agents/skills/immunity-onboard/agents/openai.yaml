@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dynamic Immunity 연동"
+  short_description: "새 시스템의 어댑터 생성과 검증 및 승인 배포를 지원합니다"
+  default_prompt: "$immunity-onboard 로 제공한 시스템 표본을 분석하고 어댑터 선정부터 시범 적용까지 진행해 줘."

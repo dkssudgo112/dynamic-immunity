@@ -86,7 +86,10 @@ def check_validation(packet, trust, now, *, installed=False):
     exact(packet, ("body", "validation"))
     body = packet["body"]
     exact(body, ("policy", "audit", "issued", "expires", "canary"))
-    check_policy(body["policy"])
+    # Registered product adapters have a separate, pinned contract. A normal
+    # control release must never substitute for an enrollment or vice versa.
+    if "registration" not in trust:
+        check_policy(body["policy"])
     require(body["policy"]["tenant"] == trust["tenant"] and body["canary"] == trust["canary"],
             "trust boundary mismatch")
     require(type(body["issued"]) is int and type(body["expires"]) is int
@@ -94,6 +97,10 @@ def check_validation(packet, trust, now, *, installed=False):
     if not installed:
         require(body["issued"] <= now < body["expires"], "outside deployment window")
     verify("validation", body, packet["validation"], trust)
+    if "registration" in trust:
+        from ..onboarding.trial import check_packet
+        check_packet(body, trust)
+        return body["policy"]
     audit = body["audit"]
     require(HEX.fullmatch(audit["dataset"]) and audit["after"]["detected"] > audit["before"]["detected"]
             and not audit["after"]["false_positive"] and not audit["after"]["missed"], "rejected audit")
@@ -104,6 +111,13 @@ def request(packet, trust, outbox, now):
     policy = check_validation(packet, trust, now)
     binding = digest(packet)
     payload = {"action": "control", "binding": binding, "revision": policy["revision"], "tenant": policy["tenant"]}
+    if "registration" in trust:
+        audit = packet["body"]["audit"]["after"]
+        system = policy["system"]
+        return outbox.request_approval("control", f"Review {system} adapter v{policy['revision']}",
+            f"Mode {policy['mode']}. Targets {', '.join(policy['targets'])}. Writer {policy['mapping']['author']}. "
+            f"Arena reviewed {audit['rows']} cases with {audit['false_positive']} false positives. "
+            f"Pilot {packet['body']['canary']}. Reviewed digest {binding}.", {**payload, "system": system})
     return outbox.request_approval("control", f"Review defence policy {policy['tenant']} v{policy['revision']}",
                                    f"Targets {', '.join(policy['targets'])}. Containment {policy['ttl']} seconds. "
                                    f"Canary {packet['body']['canary']}. Reviewed digest {binding}. "

@@ -87,6 +87,8 @@ class Defender:
         timers = dict(DEFAULTS["timers"])
         if (engine.config.get("control") or {}).get("enabled"):
             timers["control"] = 5
+        if engine.store.get("adapter_registry"):
+            timers["onboard"] = 60
         if any((engine.config.get("feeds") or {}).get(field)
                for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
@@ -96,6 +98,8 @@ class Defender:
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
+        if "onboard" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'onboard'")
         if "control" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'control'")
         for name, every in self.settings["timers"].items():
@@ -241,6 +245,11 @@ class Defender:
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
 
     def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
+        if kind == "onboard":
+            from ..onboarding.workflow import refresh
+            if not self.engine.config["learning"]["enabled"]:
+                return {"skipped": "learning disabled"}
+            return {"registrations": refresh(self.engine, self.outbox)}
         if kind == "control":
             from ..control.service import central
             cfg = self.engine.config.get("control") or {}

@@ -182,3 +182,37 @@ def report(result):
                      f"interrupted {row['interruptions']}/{row['normal']}, affected {row['mean_affected_systems']}, "
                      f"data preserved {row['data_preserved']}, backup preserved {row['backup_preserved']}")
     return "\n".join(lines)
+
+
+def replay_adapter(candidate, cases):
+    """Run raw product records through the real decoder and local decision function, with no site I/O."""
+    from ..onboarding.learning import evaluate
+    from ..onboarding.discovery import UNSAFE
+    counts = Counter(normal=0, detected=0, missed=0, false_positive=0, adapter_errors=0,
+                     unknown_normal=0, correct=0, binding_failures=0)
+    by_operation = Counter()
+    for row in cases:
+        params = (row["target"], row["time"])
+        try:
+            result = evaluate(candidate, row["event"], row["actor"], *params)
+        except UNSAFE:
+            counts["adapter_errors"] += 1
+            continue
+        # Verify the operation and actor independently, including on single-operation registrations.
+        other = next((op for op in candidate["targets"] if op != row["target"]), "")
+        for who, op in ((digest(row["actor"]) + "-other", row["target"]), (row["actor"], other)):
+            try:
+                evaluate(candidate, row["event"], who, op, row["time"])
+            except UNSAFE:
+                pass
+            else:
+                counts["binding_failures"] += 1
+        predicted = result["would_deny"]
+        incident = row["label"] == "incident"
+        if predicted == incident:
+            counts["correct"] += 1
+        counts[("detected" if predicted else "missed") if incident else
+               ("false_positive" if predicted else "normal")] += 1
+        counts["unknown_normal"] += int(not incident and result["novel"])
+        by_operation[row["target"]] += 1
+    return {**counts, "rows": len(cases), "operations": dict(by_operation)}

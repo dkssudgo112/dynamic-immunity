@@ -6,6 +6,8 @@ The opt-in control plane correlates pseudonymous evidence from independently con
 
 ## Try it locally
 
+For an unfamiliar product, start with [system registration and adapter generation](onboarding.md). Its local check can also emit authenticated evidence for cross-domain correlation.
+
 From the repository root with Python 3.10 or later, run these commands. The second and third require OpenSSH with Ed25519 and `ssh-keygen -Y`. No cloud provider, live account or API key is needed.
 
 On Windows the signer prefers the OpenSSH installation bundled with Git for Windows under Program Files. The SQLite adapter re-registers authorization before each execution, including repeated statements on [CPython 3.10](https://github.com/python/cpython/blob/3.10/Modules/_sqlite/cache.c#L83-L85).

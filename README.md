@@ -103,6 +103,7 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | What changes | How it improves | What has to pass |
 |---|---|---|
 | A defense rule | Find conditions that distinguish incidents from routine work. | Replay recorded incidents and test workflows that must keep working. |
+| A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
 | The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
 | The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
 
@@ -124,6 +125,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 ## What it protects, and how you attach it
 
 **Coverage depends on where you connect the guard.** Logs support investigation. A pre-operation check can veto an action. Ending an existing session or isolating a host requires a separate integration with the product that controls it.
+
+**Connecting a new product?** [Register reviewed examples](docs/onboarding.md) with `immunity onboard register designer.json`. The engine selects an existing reader or builds a new one, learns normal workflows and tests it in Arena. Registration starts in observation mode by default. [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
 
 | System | Integration | What it can do |
 |---|---|---|
@@ -204,6 +207,8 @@ The [enterprise Arena](benchmarks/results/enterprise.json) ran **5,760 synthetic
 Missing signals or mismatched identities accounted for 720 missed cases. In 153 more, detection came too late to intervene. Training and evaluation shared the same scenario families. These results cannot predict incident coverage or false positives in a real deployment.
 
 Separate local tests exercised nginx, Git receive hooks, SQLite, OPA, agent hooks and MCP. On macOS arm64, 10,000 warm in-process site checks took **27.71 µs at the median** and **31.04 µs at p95**. This excludes sensor delivery, HTTP and vendor action time. [Measurement details and limits](docs/enterprise.md#evidence-and-limits)
+
+In a separate [synthetic product upgrade](benchmarks/results/onboarding-upgrade.json), an OpenAI model rewrote the adapter for a new batch export code. The new adapter and policy classified **84 of 84** cases correctly, up from **56 of 84**. Run `python scripts/onboard_lab.py --schema-change` to exercise the same workflow with local generation and temporary keys. [Method and limits](docs/onboarding.md)
 
 <details>
 <summary>Reproduce the signed rollout, rollback and benchmark</summary>

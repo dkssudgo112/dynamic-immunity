@@ -70,6 +70,7 @@ def restrictions(policy, signals, targets, now):
 class Node:
     def __init__(self, store, settings, clock):
         self.store, self.cfg, self.clock = store, settings, clock
+        require("registration" not in settings, "registered adapters require a product guard")
         release.pins(settings)
         name(settings["node"])
         require(settings["audience"] == settings["node"], "wrong local destination")

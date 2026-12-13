@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add [system registration](docs/onboarding.md) with built-in or model-written operation adapters, reviewed workflow learning, independent Arena checks, signed pilot deployment and rollback. Periodically test equivalent lower-cost programs even without new traffic.
 - Add an opt-in [enterprise control plane](docs/enterprise.md) with authenticated multi-domain evidence, policy induction, independent approvals, staged signed releases, offline vetoes and local rollback. Exercise it with `immunity arena --surface enterprise` and the temporary CLI lab.
 
 - Close SQLite handles when a request thread exits, including when cyclic garbage collection is delayed. Added a loopback connection-lifetime regression test under a low descriptor limit.

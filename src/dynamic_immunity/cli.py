@@ -732,6 +732,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     from .control import cli as control
     control.register(add("control", control.run, "cross-domain evidence, policy validation and site enforcement"))
+    from .onboarding import cli as onboarding
+    onboarding.register(add("onboard", onboarding.run, "discover products, learn and qualify new adapters"))
 
     p = add("init", cmd_init, "create the data directory and check what is connected")
     p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")

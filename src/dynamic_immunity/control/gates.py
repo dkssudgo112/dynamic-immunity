@@ -83,7 +83,7 @@ def gerrit(site, argv):
     return site.check({"target": "gerrit.push", "actor": argv[index + 1]})
 
 
-def server(site, port):
+def server(site, port, *, signed_only=False):
     """HTTP auth_request for a local, authenticated proxy or product plugin. Never bind externally."""
     clients = {}
     for env, targets in site.cfg["clients"].items():
@@ -120,6 +120,7 @@ def server(site, port):
                     request = parse(base64.b64decode(encoded, validate=True), 8192)
                     require(request["target"] in clients[signing])
                 else:
+                    require(not signed_only, "signed context required")
                     credential = self.header("key").encode("ascii")
                     target = self.header("target")
                     require(any(hmac.compare_digest(credential, key) and target in allowed
