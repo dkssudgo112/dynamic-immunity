@@ -9,12 +9,11 @@ import argparse
 import copy
 import itertools
 import json
-import os
 import random
 from pathlib import Path
 from typing import Any
 
-from dynamic_immunity.defender.providers import OpenAICompatible
+from dynamic_immunity.defender.experiments import planner
 from dynamic_immunity.immune import evolution, normal_check
 from dynamic_immunity.immune.verify import example_view
 from dynamic_immunity.rules import Rule
@@ -112,8 +111,7 @@ def compare(seeds: int = 20) -> dict[str, Any]:
 
 
 def profiles(model: str, runs: int) -> dict[str, Any]:
-    provider = OpenAICompatible({"model": model, "max_tokens": 1024, "base_url": "https://api.openai.com/v1"},
-                                {"OPENAI_API_KEY": os.environ["OPENAI_API_KEY"]})
+    provider = planner("normal_check", model, 1024)
     selected = [normal_check.model_plan(provider) for _ in range(runs)]
     indices = [[evolution.CATALOG.index(profile) for profile in one] for one in selected]
     unique = set(itertools.chain.from_iterable(indices))

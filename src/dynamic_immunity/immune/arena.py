@@ -328,7 +328,7 @@ def model_attacker_provider(provider: str = "atlas", model: str = "", **settings
     return cls({"model": model, "max_tokens": 4096, **settings})
 
 
-def model_writer(binary: str = "", model: str = "", per_day: int = 1) -> Callable[[Engine], list[Any]]:
+def model_writer(binary: str = "", model: str = "", per_day: int = 1, *, store=None) -> Callable[[Engine], list[Any]]:
     """The defence's rule writer as a connected model.
 
     It is the investigation the AI defender runs in production: the model reads an incident through the
@@ -345,8 +345,8 @@ def model_writer(binary: str = "", model: str = "", per_day: int = 1) -> Callabl
     settings = {key: value for key, value in (("binary", binary), ("model", model)) if value}
 
     def write(engine: Engine) -> list[Any]:
-        roster = Roster(engine.config, providers=[ClaudeCli(settings, dict(os.environ))]) if settings \
-            else Roster(engine.config)
+        roster = Roster(engine.config, providers=[ClaudeCli(settings, dict(os.environ))] if settings else None,
+                        store=store or engine.store, scope="arena")
         results: list[Any] = []
         for incident in engine.store.incidents(limit=100):
             if len(results) >= per_day:

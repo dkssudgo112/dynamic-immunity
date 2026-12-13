@@ -1,0 +1,12 @@
+{
+  "attempts": 2,
+  "budgeted_usd": 0.02,
+  "extra_requests_after_cap_or_shutdown": 0,
+  "http_statuses": [
+    429,
+    200
+  ],
+  "scope": "separate CLI processes, loopback mock, synthetic key refs and estimated prices",
+  "secrets_in_installation_files": false,
+  "verified_after_rotation": true
+}

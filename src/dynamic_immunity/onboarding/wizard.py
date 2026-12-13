@@ -22,9 +22,9 @@ def options(parser):
     parser.add_argument("--plugin", help="bundled plugin ID or local manifest path")
     parser.add_argument("--sha256", help="reviewed canonical manifest digest")
     parser.add_argument("--source", help="audit GET operation ID for paired examples")
-    parser.add_argument("--provider", choices=("local", "defender", *authors.NAMES))
-    parser.add_argument("--fallback", action="append", choices=authors.NAMES, default=[])
-    parser.add_argument("--reviewer", choices=authors.NAMES)
+    parser.add_argument("--provider", help="local, defender, or an approved author")
+    parser.add_argument("--fallback", action="append", default=[])
+    parser.add_argument("--reviewer")
     parser.add_argument("--reviewer-model")
     parser.add_argument("--model")
     parser.add_argument("--calls-per-day", type=int, default=4)
@@ -35,6 +35,14 @@ def options(parser):
 
 
 def providers(engine, probe=None, model=None):
+    settings = engine.config.get("defender") or {}
+    if "gateway" in settings:
+        from ..defender.setup import probe_profile, status
+        require(not model, "choose models in the AI profile")
+        return probe_profile(engine, probe) if probe else status(engine)
+    if settings.get("providers") == []:
+        require(not probe, "AI disabled")
+        return {"providers": [], "model_calls": 0}
     defaults = (engine.config.get("defender") or {}).get("models") or {}
     models = {k: v for k, v in defaults.items() if k in authors.NAMES}
     if probe and model:
@@ -42,7 +50,7 @@ def providers(engine, probe=None, model=None):
     available = authors.inventory(models)
     if not probe:
         return {"providers": available, "model_calls": 0}
-    route = authors.adapter_route({"provider": probe, "models": models}, engine.store, engine.clock())
+    route = authors.adapter_route({"provider": probe, "models": models}, engine.store, engine.clock(), settings)
     try:
         answer, count = adapter.fit(SPEC, panel("probe"), route, attempts=1)
         return {"provider": answer["author"], "state": "verified", "model_calls": count}
@@ -299,8 +307,9 @@ def run(engine, outbox, args):
               ", ".join(p["name"] for p in choices if p["state"] == "unchecked"), file=sys.stderr)
         selected = _ask("Author (local, defender or provider name)", "local")
     selected = selected or "local"
-    require(selected in ("local", "defender", *authors.NAMES))
-    require(not args.fallback or selected in authors.NAMES, "fallback requires an explicit model provider")
+    names = engine.config.get("defender", {}).get("gateway", {}).get("profiles", authors.NAMES)
+    require(selected in ("local", "defender", *names))
+    require(not args.fallback or selected in names, "fallback requires an explicit model provider")
     if intent is None:
         reviewer = args.reviewer
         if interactive and not reviewer:
@@ -319,7 +328,7 @@ def run(engine, outbox, args):
     if args.reviewer_model:
         require("reviewer" in spec, "choose a reviewer first")
         config["models"] = {spec["reviewer"]: args.reviewer_model}
-    if interactive and not args.model and selected in ("openai", "google"):
+    if interactive and not args.model and selected in ("openai", "google") and "gateway" not in engine.config["defender"]:
         choice = _ask("Model ID (empty uses the provider environment)")
         if choice:
             config["model"] = choice

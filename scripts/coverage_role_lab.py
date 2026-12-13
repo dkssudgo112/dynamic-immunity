@@ -34,6 +34,9 @@ def exercise(root, provider="local", model=""):
         settings["defender"]["models"] = {provider: model}
     with closing(Store(home/"immunity.db")) as store:
         engine = Engine(home, config=settings, store=store, clock=lambda: now)
+        if provider != "local":
+            from dynamic_immunity.defender.experiments import attach
+            attach(engine)
         members = ["branch-a", "branch-b", "branch-c"]
         manifest = base/"inventory.json"
 

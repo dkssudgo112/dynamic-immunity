@@ -9,15 +9,15 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import os
 import random
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from dynamic_immunity import config
+from dynamic_immunity.defender.experiments import planner
 from dynamic_immunity.defender.loop import Defender
-from dynamic_immunity.defender.providers import OpenAICompatible, Roster, extract_json
+from dynamic_immunity.defender.providers import Roster, extract_json
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import evolution, research
@@ -57,8 +57,7 @@ def campaign(selector=None) -> dict[str, Any]:
 
 
 def model_runs(model: str, count: int = MODEL_RUNS) -> dict[str, Any]:
-    provider = OpenAICompatible({"model": model, "max_tokens": 180, "base_url": "https://api.openai.com/v1"},
-                                {"OPENAI_API_KEY": os.environ["OPENAI_API_KEY"]})
+    provider = planner("research", model, 180)
     sessions = []
     for _ in range(count):
         transcript = []

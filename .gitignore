@@ -12,6 +12,7 @@ venv/
 # Dynamic Immunity runtime data: never commit a live data directory
 .immunity/
 immunity.db*
+ai-keys/
 alerts.jsonl
 *.sha256.tmp
 edge/target/

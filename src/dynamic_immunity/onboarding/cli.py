@@ -11,7 +11,6 @@ from pathlib import Path
 
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
-from ..defender import authors
 from . import (
     admission,
     backups,
@@ -118,7 +117,7 @@ def register(parser):
                              help="read another trusted observer home for the same organization")
         connect.add_argument("--interval", type=int, default=10 if verb == "receive" else None,
                              help="watch and retry every N seconds (10 or more)")
-        connect.add_argument("--provider", choices=("local", "defender", *authors.NAMES), default="local",
+        connect.add_argument("--provider", default="local",
                              help="author for reviewed panels only (external providers may incur charges)")
     add("connections", "inspect inventory health without contacting products").add_argument(
         "--history", action="store_true", help="include the most recent 256 summaries and 90 UTC days of counts")
@@ -133,7 +132,7 @@ def register(parser):
     monitor.add_argument("--interval", type=int)
     monitor.add_argument("--frames", action="store_true", help="emit only control ingest frames")
     providers = add("providers", "check available authors without a prompt, or explicitly test one")
-    providers.add_argument("--probe", choices=authors.NAMES, help="make one synthetic author call")
+    providers.add_argument("--probe", help="make one synthetic author call")
     providers.add_argument("--model")
     add("kit", "generate the product-specific Python client, audit collector and hooks", "spec", "directory")
     pull = add("pull", "read unlabelled API or binary events into a private review inbox", "spec", "directory")

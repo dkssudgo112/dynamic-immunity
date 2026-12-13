@@ -59,8 +59,22 @@ def cmd_init(args: argparse.Namespace) -> int:
     overrides: dict[str, Any] = {}
     if args.mode:
         overrides["mode"] = args.mode
+    first = not (home / "config.json").exists()
+    if first:
+        overrides["defender"] = {"providers": []}
     cfg.init_home(home, overrides)
+    if args.ai or (first and not args.no_ai and sys.stdin.isatty() and
+                   input("Set up AI profiles and permissions now? [y/N] ").strip().lower() in ("y", "yes", "네")):
+        from .defender.setup import run
+        code = run(argparse.Namespace(task="setup", home=str(home)))
+        if code:
+            return code
+    elif args.no_ai:
+        from .defender.setup import run
+        if run(argparse.Namespace(task="off", home=str(home))):
+            return 2
     engine = Engine.open(home)
+    _OPENED.append(engine)
     print(f"Initialized {home}")
     if args.upstream:
         from .adapters.http_proxy import learn_self
@@ -68,12 +82,12 @@ def cmd_init(args: argparse.Namespace) -> int:
         if served:
             print("These decoy paths exist on your server and were switched off: " + ", ".join(served))
     from .defender.providers import Roster
-    roster = Roster(engine.config)
+    roster = Roster(engine.config, store=engine.store)
     if roster:
-        print("AI defender: connected to " + ", ".join(p.name for p in roster.providers))
+        print("AI profiles detected: " + ", ".join(p.name for p in roster.providers))
     else:
         print("AI defender: no model connected. Local rules and offline learning are available.")
-        print("  Connect one of: claude, codex, agy, gemini (CLI on PATH), or an API key. See docs/defender.md")
+        print("  Run immunity ai setup to connect a model and select its permissions.")
     if args.survey:
         return cmd_survey(argparse.Namespace(home=str(home), path=args.survey, json=False))
     return 0
@@ -128,7 +142,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         print("AI defender: " + ui.paint("on", "green") + "  (" + ", ".join(m["name"] for m in connected) +
               f")  runs today: {defender['runs_today']}")
     else:
-        print("AI defender: " + ui.paint("off", "red", "bold") + "  no model connected; built-in rules only")
+        print("AI defender: no verified model. Local rules and offline learning are available.")
     for model in defender["models"]:
         if model["state"] != "connected":
             print(ui.paint(f"  {model['name']}: {model['state']} ({model['detail']})", "grey"))
@@ -207,7 +221,7 @@ def _start_background(engine: Engine, args: argparse.Namespace) -> None:
         defender = _defender(engine)
         defender.start_thread(interval=5.0)
         names = [p.name for p in defender.roster.providers]
-        print("AI defender: " + (", ".join(names) if names else "no model connected (built-in rules only)"))
+        print("AI profiles: " + (", ".join(names) if names else "none, local rules and learning available"))
     if getattr(args, "dashboard", None):
         from .dashboard.server import start as start_dashboard
         port = start_dashboard(engine, _outbox(engine), port=args.dashboard)
@@ -516,8 +530,7 @@ def cmd_evolve(args: argparse.Namespace) -> int:
 
 def cmd_arena(args: argparse.Namespace) -> int:
     """Spar with a simulated attacker. A private copy of the rules, in memory; nothing live is touched."""
-    import os
-
+    from .defender.gateway import select
     from .immune import arena
 
     if args.surface == "enterprise":
@@ -530,13 +543,21 @@ def cmd_arena(args: argparse.Namespace) -> int:
     elif args.surface == "exfil":
         result = arena.spar_exfil()
     else:
-        writer = arena.model_writer(args.defender_binary, args.defender_model) if args.writer == "model" else None
+        source = _engine(args)
+        settings = source.config["defender"]
+        if "gateway" in settings and (args.defender_binary or args.defender_model):
+            _print({"error": "use the configured simulation route"})
+            return 2
+        writer = arena.model_writer(args.defender_binary, args.defender_model, store=source.store) \
+            if args.writer == "model" else None
         attacker_provider = None
         if args.attacker == "model":
             provider_name = args.attacker_provider or "atlas"
             model_name = args.attacker_model or ""
             try:
-                attacker_provider = arena.model_attacker_provider(provider_name, model_name)
+                legacy = None if "gateway" in settings else arena.model_attacker_provider(provider_name, model_name)
+                attacker_provider = select(settings, source.store, "arena", name=args.attacker_provider,
+                                           model=model_name, legacy=legacy)
             except ValueError as exc:
                 _print({"error": str(exc)})
                 return 2
@@ -545,7 +566,7 @@ def cmd_arena(args: argparse.Namespace) -> int:
                 _print({"error": f"attacker provider not available: {detail}"})
                 return 2
         result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed, writer=writer,
-                            notice=args.notice, source=_engine(args), attacker=args.attacker,
+                            notice=args.notice, source=source, attacker=args.attacker,
                             source_decoy=args.source_decoy, early=args.early,
                             attacker_provider=attacker_provider)
     if args.json:
@@ -568,17 +589,21 @@ def cmd_drill(args: argparse.Namespace) -> int:
 def cmd_check_normal(args: argparse.Namespace) -> int:
     import os
     import sqlite3
+    from types import SimpleNamespace
 
+    from .defender.gateway import select
     from .defender.providers import AnthropicApi, OpenAICompatible, ProviderError
     from .immune import normal_check
 
     if args.model and not args.provider:
         _print({"error": "--model requires --provider"})
         return 2
+    home = Path(args.home) if args.home else cfg.find_home()
+    settings = cfg.load(home)["defender"]
     provider = None
-    if args.provider == "anthropic":
+    if "gateway" not in settings and args.provider == "anthropic":
         provider = AnthropicApi({"model": args.model, "max_tokens": 1024, "effort": "low"})
-    elif args.provider == "atlas":
+    elif "gateway" not in settings and args.provider == "atlas":
         if not args.model:
             _print({"error": "--provider atlas requires --model"})
             return 2
@@ -590,14 +615,10 @@ def cmd_check_normal(args: argparse.Namespace) -> int:
             {"model": args.model, "max_tokens": 1024, "base_url": "https://api.atlascloud.ai/v1"},
             env={"OPENAI_API_KEY": key},
         )
-    if provider is not None:
-        available, detail = provider.available()
-        if not available:
-            _print({"error": detail})
-            return 2
-
-    home = Path(args.home) if args.home else cfg.find_home()
     try:
+        if args.provider:
+            provider = select(settings, SimpleNamespace(path=home/"immunity.db"), "normal_check",
+                              name=args.provider, model=args.model, legacy=provider)
         report = normal_check.check(home, provider=provider)
     except (OSError, ValueError, sqlite3.Error, ProviderError) as exc:
         _print({"error": str(exc)})
@@ -738,7 +759,7 @@ def cmd_patch(args: argparse.Namespace) -> int:
 
 def cmd_demo(args: argparse.Namespace) -> int:
     from .demo import run as run_demo
-    return run_demo(args.name, fast=not args.slow, live=args.live)
+    return run_demo(args.name, fast=not args.slow, live=args.live, owner=_engine(args) if args.live else None)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -756,8 +777,13 @@ def build_parser() -> argparse.ArgumentParser:
     control.register(add("control", control.run, "cross-domain evidence, policy validation and site enforcement"))
     from .onboarding import cli as onboarding
     onboarding.register(add("onboard", onboarding.run, "discover products, learn and qualify new adapters"))
+    from .defender import setup
+    setup.register(add("ai", setup.run, "configure models, credentials, roles, data access and budgets"))
 
     p = add("init", cmd_init, "create the data directory and check what is connected")
+    ai = p.add_mutually_exclusive_group()
+    ai.add_argument("--ai", action="store_true", help="run the interactive AI setup")
+    ai.add_argument("--no-ai", action="store_true", help="disable model calls and keep local learning")
     p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")
     p.add_argument("--mode", choices=["enforce", "observe"])
     p.add_argument("--survey", metavar="PATH", help="also let the AI defender review your code at PATH")
@@ -860,7 +886,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")
     p = add("check-normal", cmd_check_normal, "check learned rules for matches on operator-approved HTTP samples")
-    p.add_argument("--provider", choices=("anthropic", "atlas"), help="optionally plan more normal client profiles")
+    p.add_argument("--provider", help="defender for the configured normal_check route, or a profile")
     p.add_argument("--model", help="override the Anthropic model or specify an Atlas Cloud model ID")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
     p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise"), default="server")
@@ -935,7 +961,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
     try:
+        from .defender.providers import ProviderError
         return int(args.func(args) or 0)
+    except ProviderError as exc:
+        _print({"error": str(exc)})
+        return 2
     finally:
         # Close what the command opened. An open SQLite file stays locked on Windows.
         while _OPENED:

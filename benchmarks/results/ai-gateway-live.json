@@ -1,0 +1,44 @@
+{
+  "cost": "unpriced. CLI token usage unavailable.",
+  "model_list_request": "anthropic",
+  "profiles": [
+    {
+      "calls": 1,
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "tokens": {
+        "input": 45,
+        "output": 15
+      },
+      "verified": true
+    },
+    {
+      "calls": 1,
+      "model": "configured CLI default",
+      "provider": "codex",
+      "tokens": null,
+      "verified": true
+    },
+    {
+      "calls": 1,
+      "model": "gpt-5.4-mini",
+      "provider": "openai-responses",
+      "tokens": {
+        "input": 36,
+        "output": 14
+      },
+      "verified": true
+    },
+    {
+      "calls": 2,
+      "model": "gpt-5.4-mini",
+      "provider": "openai",
+      "tokens": {
+        "input": 76,
+        "output": 30
+      },
+      "verified": true
+    }
+  ],
+  "scope": "Live synthetic challenge only. No product data, tools, code review, deployment or user identifiers."
+}

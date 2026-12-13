@@ -42,6 +42,18 @@ immunity demo all
 immunity arena --surface enterprise --seed 1
 ```
 
+### Connect AI
+
+Start with `immunity init --ai` on a new installation or `immunity ai setup` in an existing home. The [AI gateway](docs/ai-gateway.md) offers 47 presets for signed-in CLIs, APIs, local inference and custom endpoints. Select a model, verify a synthetic challenge, assign roles and set data, action and budget permissions. Verification calls can incur charges.
+
+```bash
+immunity ai catalog
+immunity ai status
+immunity ai usage --days 7
+```
+
+`immunity ai off` stops model requests for this installation. Local checks and the qualified learner continue. [Live responses](benchmarks/results/ai-gateway-live.json) · [Loopback test](benchmarks/results/ai-gateway-lab.json)
+
 **Watch two people use the same export feature.** In the notes demo, the app initially accepts both requests. The defender compares repeated bulk exports with ordinary use, proposes a rule and observes its matches. Once the rule is active, it also catches the same bulk operation from a new address.
 
 | Action in the notes app | Before learning | After observation |

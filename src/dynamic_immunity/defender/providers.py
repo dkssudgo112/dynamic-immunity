@@ -418,14 +418,29 @@ class Roster:
     """The providers that are connected right now, and who does which job."""
 
     def __init__(self, config: Mapping[str, Any], env: Mapping[str, str] | None = None,
-                 providers: list[Provider] | None = None) -> None:
+                 providers: list[Provider] | None = None, *, store=None, scope=None) -> None:
+        from .gateway import Gateway
         self.config = dict(config.get("defender") or {})
         self.env = dict(os.environ if env is None else env)
+        self.gateway = Gateway(self.config, store, self.env)
+        self.scope = scope
         self.unavailable: dict[str, str] = {}
-        if providers is not None:
-            self.providers = list(providers)
+        self.providers = []
+        if self.gateway.managed:
+            for name in self.gateway.policy["profiles"]:
+                if scope and not self.gateway.allowed(name, scope):
+                    continue
+                client = self.gateway.client(name, scope)
+                ok, detail = client.available()
+                if ok:
+                    self.providers.append(client)
+                else:
+                    self.unavailable[name] = detail
             return
-        wanted = [n for n in self.config.get("providers") or ["auto"]]
+        if providers is not None:
+            self.providers = [self.gateway.client(p.name, scope, p) for p in providers]
+            return
+        wanted = self.config.get("providers", ["auto"])
         names = list(DEFAULT_ORDER) if "auto" in wanted else wanted
         models = self.config.get("models") or {}
         self.providers = []
@@ -439,7 +454,7 @@ class Roster:
             provider = cls(settings, self.env)
             ok, detail = provider.available()
             if ok:
-                self.providers.append(provider)
+                self.providers.append(self.gateway.client(name, scope, provider))
             else:
                 self.unavailable[name] = detail
 
@@ -447,7 +462,12 @@ class Roster:
         return bool(self.providers)
 
     def for_role(self, role: str) -> list[Provider]:
-        """Providers for a role: the configured ones first, then every other connected one as fallback."""
+        """Managed routes are closed lists. Keep legacy preference ordering for unconverted homes."""
+        if self.gateway.managed:
+            order = self.gateway.policy["routes"].get(self.scope or role, [])
+            return [p for name in order for p in self.providers if name == p.name]
+        if role == "advisory":
+            role = "investigate"
         preferred = (self.config.get("roles") or {}).get(role) or []
         chosen = [p for name in preferred for p in self.providers if p.name == name]
         return chosen + [p for p in self.providers if p not in chosen]
@@ -471,12 +491,14 @@ class Roster:
             exclude: str = "") -> Reply:
         errors = []
         for provider in self.usable(role):
-            if provider.name == exclude:
+            if self.gateway.identity(provider.name) == self.gateway.identity(exclude):
                 continue
             started = time.time()
             try:
                 text = provider.complete(system, prompt, role=role, timeout=timeout)
             except Refused as exc:
+                if self.gateway.managed:
+                    raise
                 errors.append(f"{provider.name}: {exc}")
                 continue
             except ProviderError as exc:
@@ -488,7 +510,7 @@ class Roster:
 
     def second_opinion(self, system: str, prompt: str, *, exclude: str, timeout: int = 180) -> Reply | None:
         """A reply from a different provider than ``exclude``, or None when only one is connected."""
-        if not any(p.name != exclude for p in self.usable("review")):
+        if not any(self.gateway.identity(p.name) != self.gateway.identity(exclude) for p in self.usable("review")):
             return None
         try:
             return self.ask("review", system, prompt, timeout=timeout, exclude=exclude)
@@ -496,7 +518,7 @@ class Roster:
             return None
 
     def explorer(self) -> Provider | None:
-        return next((p for p in self.for_role("survey") if p.can_explore), None)
+        return next((p for p in self.usable("survey") if p.can_explore), None)
 
     def patcher(self) -> Provider | None:
         return next((p for p in self.for_role("patch") if p.can_patch), None)
@@ -509,6 +531,10 @@ class Roster:
                  "state": "failing" if resting.get(p.name, 0.0) > now else "connected",
                  "detail": errors.get(p.name) if resting.get(p.name, 0.0) > now else (p.model or "default model")}
                 for p in self.providers]
+        for row, client in zip(rows, self.providers):
+            if row["state"] == "connected":
+                state = self.gateway.meter.health(client.verification).get("state")
+                row["state"] = "connected" if state == "verified" else state or "unchecked"
         rows += [{"name": n, "kind": REGISTRY[n].kind if n in REGISTRY else "?", "state": "not connected",
                   "detail": why} for n, why in self.unavailable.items()]
         return rows

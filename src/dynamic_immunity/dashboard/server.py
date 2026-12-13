@@ -48,6 +48,7 @@ class Api:
         connected = [m for m in defender["models"] if m["state"] == "connected"]
         return {"version": __version__, "now": time.time(), "engine": self.engine.status(),
                 "defender": {"models": defender["models"], "connected": len(connected),
+                             "gateway": defender["gateway"],
                              "runs_today": defender["runs_today"], "inbox": defender["inbox"]},
                 "isi": isi.compute(self.engine, models_connected=len(connected)),
                 "alerts": notify.recent(self.engine.home, 12)[::-1],
@@ -133,6 +134,12 @@ class Api:
                 lines.append(f'immunity_coverage_operations{{state="{field}"}} {report[field]}')
             lines += ["# HELP immunity_coverage_verified All declared requirements have fresh evidence.",
                       "# TYPE immunity_coverage_verified gauge", f'immunity_coverage_verified {int(report["stage"] == "met")}']
+        from ..defender.meter import Meter
+        usage = Meter(self.engine.store).usage()
+        for key in ("calls", "estimated_calls", "unpriced_calls", "cost_usd", "input", "output"):
+            lines.extend([f"# TYPE immunity_ai_daily_{key} gauge", f"immunity_ai_daily_{key} {usage[key]}"])
+        lines.extend(["# TYPE immunity_ai_daily_denied gauge",
+                      f"immunity_ai_daily_denied {sum(usage['denied'].values())}"])
         return "\n".join(lines) + "\n"
 
     def approvals(self) -> dict[str, Any]:

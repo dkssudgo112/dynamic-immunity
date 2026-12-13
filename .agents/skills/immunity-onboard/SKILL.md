@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+모델 연결은 [AI 설정 가이드](../../../docs/ai-gateway.ko.md)를 따른다. 같은 설치 홈에서 `immunity ai status`로 먼저 확인한다. 관리 모드에서는 `adapter`와 `adapter_review`의 허용 목록과 전송 권한, 예산을 지킨다. `--provider defender`로 작성기를 선택하고, 다른 프로필을 이용한 검토를 요청한 경우에만 `--reviewer`를 붙인다. `immunity ai test`는 실제 추론 비용이 발생할 수 있다.
+
 제품별 커넥터가 없는 사내 시스템은 [immunity-connect](../immunity-connect/SKILL.md)를 사용한다. `immunity onboard skill PROJECT --agent codex`로 대상 프로젝트에 배포할 수도 있다. 운영자가 승인한 표본, API 또는 SDK에서 연결 경로를 만들고, 실제 신규 수신과 미검증 작업을 나눠 보고한다. 14번에서 독립적인 기준 명부가 있으면 `connect --scope FILE`과 `coverage --gaps`를 사용한다. 누락을 자동으로 승인하거나 관측을 차단으로 집계하지 않는다.
 
 장기 TCP 연결이나 서버가 먼저 응답하는 업무는 [세션 등록 가이드](../../../docs/stream-access.ko.md)와 13번 메뉴를 사용한다. `stream-check`로 승인 명부를 먼저 대조하고 로컬 소켓의 인증 요구와 업무 권한을 확인한다. 기기별 자동 등록은 승인된 공개 인증서와 채널을 `--reader`로 지정한 경우에만 구성한다. 현장 서명 명부와 해당 클라이언트에 서비스 이름이 제공된다. 이름 공개와 중앙 표본 공유 승인을 분리한다. 실제 백엔드 접속, 기존 세션 철회, 다른 사용자의 업무 유지, 현장 재시작과 이전 경로 복구를 격리된 환경에서 확인한다.

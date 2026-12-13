@@ -170,7 +170,7 @@ RULE = {"title": "Bulk export of every user's notes", "surface": "server", "acti
                           {"field": "query", "op": "contains", "value": "scope=all"}]}}
 
 
-def demo_server(fast: bool = True, live: bool = False, hold: bool = False) -> int:
+def demo_server(fast: bool = True, live: bool = False, hold: bool = False, *, owner=None) -> int:
     """The main walk-through. With ``hold`` it ends by opening the dashboard on what just happened."""
     show = Stage(fast)
     clock = Clock()
@@ -203,7 +203,7 @@ def demo_server(fast: bool = True, live: bool = False, hold: bool = False) -> in
         show.title("3. The AI defender reads the incident")
         incident = engine.store.principal(f"ip:{attacker}")["incident"]
         if live:
-            roster = Roster(engine.config)
+            roster = Roster((owner or engine).config, store=(owner or engine).store, scope="demo")
             if not roster:
                 print("  No model is connected, so --live has nothing to use. Run without --live.")
                 return 1
@@ -341,7 +341,7 @@ def _hold_dashboard(engine: Engine, clock: Clock) -> None:
         pass
 
 
-def demo_agent(fast: bool = True, live: bool = False) -> int:
+def demo_agent(fast: bool = True, live: bool = False, *, owner=None) -> int:
     from ..adapters.mcp_proxy import McpGuard
 
     show = Stage(fast)
@@ -428,7 +428,7 @@ def demo_agent(fast: bool = True, live: bool = False) -> int:
     return 0
 
 
-def demo_cve(fast: bool = True, live: bool = False) -> int:
+def demo_cve(fast: bool = True, live: bool = False, *, owner=None) -> int:
     from ..ops import update
     from ..outbox import Outbox
 
@@ -458,7 +458,7 @@ def demo_cve(fast: bool = True, live: bool = False) -> int:
 
         show.title("2. The AI defender reads it and writes a temporary rule")
         if live:
-            roster = Roster(engine.config)
+            roster = Roster((owner or engine).config, store=(owner or engine).store, scope="demo")
             if not roster:
                 print("  No model is connected, so --live has nothing to use. Run without --live.")
                 return 1
@@ -499,19 +499,19 @@ def demo_cve(fast: bool = True, live: bool = False) -> int:
     return 0
 
 
-def demo_dashboard(fast: bool = True, live: bool = False) -> int:
-    return demo_server(fast=fast, live=live, hold=True)
+def demo_dashboard(fast: bool = True, live: bool = False, *, owner=None) -> int:
+    return demo_server(fast=fast, live=live, hold=True, owner=owner)
 
 
 DEMOS = {"server": demo_server, "agent": demo_agent, "cve": demo_cve, "dashboard": demo_dashboard}
 
 
-def run(name: str = "server", fast: bool = True, live: bool = False) -> int:
+def run(name: str = "server", fast: bool = True, live: bool = False, *, owner=None) -> int:
     names = ["server", "agent", "cve"] if name == "all" else [name]
     for index, demo in enumerate(names):
         if len(names) > 1:
             print(("\n" if index else "") + ui.paint(f"== demo: {demo} ==", "bold"))
-        code = DEMOS[demo](fast=fast, live=live)
+        code = DEMOS[demo](fast=fast, live=live, owner=owner)
         if code:
             return code
     return 0

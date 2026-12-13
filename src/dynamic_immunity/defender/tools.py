@@ -61,7 +61,9 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
 
 
 class Toolbox:
-    def __init__(self, engine: Engine, outbox: Any = None, *, cross_check: CrossCheck | None = None) -> None:
+    def __init__(self, engine: Engine, outbox: Any = None, *, cross_check: CrossCheck | None = None,
+                 grants=None) -> None:
+        self.grants = grants
         self.engine = engine
         self.outbox = outbox
         self.cross_check = cross_check
@@ -109,6 +111,10 @@ class Toolbox:
 
     def call(self, name: str, args: Any) -> dict[str, Any]:
         """Run a tool. Errors come back as data so the model can correct itself."""
+        permission = {"add_decoy": "contain", "raise_fever": "contain", "escalate": "contain",
+                      "propose_antibody": "propose", "notify_operator": "notify", "request_approval": "notify"}
+        if name in permission and self.grants and not self.grants(self.author, permission[name]):
+            return {"error": "this AI profile lacks the requested action permission"}
         if name not in self._tools:
             return {"error": f"unknown tool {name!r}", "tools": list(self._tools)}
         if not isinstance(args, dict):

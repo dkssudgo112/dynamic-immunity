@@ -27,9 +27,10 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import learning_robustness as lab  # noqa: E402
+
 from dynamic_immunity.defender import tools as defender_tools  # noqa: E402
+from dynamic_immunity.defender.experiments import live  # noqa: E402
 from dynamic_immunity.defender.loop import Defender  # noqa: E402
-from dynamic_immunity.defender.providers import Roster  # noqa: E402
 from dynamic_immunity.immune import lifecycle  # noqa: E402
 from dynamic_immunity.rules import Rule  # noqa: E402
 
@@ -75,11 +76,7 @@ def run_once(seed: int, coverage: str, provider: str, debug: bool = False, herri
 
         defender_tools.Toolbox._propose = recording
         try:
-            roster = Roster(engine.config)
-            chosen = [p for p in roster.providers if p.name == provider]
-            if not chosen:
-                raise SystemExit(f"provider {provider!r} is not connected; connected: {[p.name for p in roster.providers]}")
-            result = Defender(engine, Roster(engine.config, providers=chosen)).investigate(incident)
+            result = Defender(engine, live(provider)).investigate(incident)
         finally:
             defender_tools.Toolbox._propose = original
 

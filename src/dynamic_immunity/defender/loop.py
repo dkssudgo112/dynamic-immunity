@@ -42,25 +42,34 @@ DEFAULTS = {
                "arena": 86400, "evolve": 21600},
 }
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".immunity", "vendor",
-             ".next", "target", ".tox", ".mypy_cache"}
+             ".next", "target", ".tox", ".mypy_cache", "ai-keys", ".aws", ".ssh", ".gnupg", ".kube"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
             "nginx", "route", "url", "view", "controller", "handler", "auth", "login", "admin", "upload", "config",
             "settings", "server", "app", "main", "mcp", "prompt")
 
 
-def pack_files(root: Path, budget: int = 120_000) -> str:
+def pack_files(root: Path, budget: int = 120_000, *, exclude=()) -> str:
     """Text of the files most likely to matter for a defensive review, for providers that cannot read files."""
     scored: list[tuple[int, int, Path]] = []
     for path in root.rglob("*"):
-        if not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
+        if path.is_symlink() or not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
             continue
         try:
-            size = path.stat().st_size
+            full = path.resolve(strict=True)
+            if not full.is_relative_to(root.resolve()) or any(full.is_relative_to(p) for p in exclude):
+                continue
+            stat = path.stat()
+            if stat.st_nlink != 1:
+                continue
+            size = stat.st_size
         except OSError:
             continue
         if size == 0 or size > 60_000:
             continue
         name = path.name.lower()
+        if (".env" in name or name.endswith((".key", ".p12", ".pem", ".pfx", ".jks", ".keystore"))
+                or name.startswith(("id_rsa", "id_ed25519", "credentials", "secrets.", ".netrc", "immunity.db"))):
+            continue
         rank = next((i for i, key in enumerate(PRIORITY) if key in name), len(PRIORITY))
         scored.append((rank, size, path))
     parts, used = [], 0
@@ -80,7 +89,7 @@ class Defender:
     def __init__(self, engine: Engine, roster: Roster | None = None, outbox: Any = None,
                  owner: str | None = None) -> None:
         self.engine = engine
-        self.roster = roster if roster is not None else Roster(engine.config)
+        self.roster = roster if roster is not None else Roster(engine.config, store=engine.store)
         self.outbox = outbox
         self.inbox = Inbox(engine.store, engine.clock)
         self.settings = {**DEFAULTS, **(engine.config.get("defender") or {})}
@@ -281,7 +290,9 @@ class Defender:
                 self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
             return result
         if kind == "cycle":
-            reviewer = self.review_promotion if len(self.roster.providers) >= 2 else None
+            review = (bool(self.roster.gateway.policy["routes"].get("review")) if self.roster.gateway.managed
+                      else len(self.roster.providers) >= 2)
+            reviewer = self.review_promotion if review else None
             changed = lifecycle.cycle(self.engine, reviewer=reviewer)
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
@@ -327,8 +338,10 @@ class Defender:
         if not (options.get("enabled") and options.get("authored", True)
                 and options.get("strategy_search", True) and (manual or self.settings["timers"].get("evolve"))):
             return None
-        names = roles.get("research", ["openai", "anthropic"] if manual else [])
-        if not isinstance(names, list) or not names or any(n not in authors.NAMES for n in names):
+        gateway = self.roster.gateway
+        names = (gateway.policy["routes"].get("research", []) if gateway.managed else
+                 roles.get("research", ["openai", "anthropic"] if manual else []))
+        if not isinstance(names, list) or not names or (not gateway.managed and any(n not in authors.NAMES for n in names)):
             return None
         configured = {p.name: p for p in self.roster.usable("research")}
         allowed = [authors.isolated(configured[k]) for k in dict.fromkeys(names) if k in configured]
@@ -414,7 +427,7 @@ class Defender:
             return self._without_model(incident, "No model is connected" if not self.roster else
                                        "No model is available right now")
 
-        toolbox = Toolbox(self.engine, self.outbox, cross_check=self._cross_check)
+        toolbox = Toolbox(self.engine, self.outbox, cross_check=self._cross_check, grants=self.roster.gateway.grant)
         opening = toolbox.call("get_incident", {"incident": incident_id})
         steps: list[tuple[dict[str, Any], dict[str, Any]]] = []
         seen: Counter[str] = Counter()
@@ -471,7 +484,8 @@ class Defender:
                               actions=toolbox.actions, reviewed_events=latest["events"])
         notify.emit(self.engine.home, "verdict", {"incident": incident_id, "principal": incident["principal"],
                                                   **verdict, "actions": len(toolbox.actions), "by": providers})
-        if self.outbox is not None and (verdict["verdict"] == "attack" or toolbox.actions):
+        if (self.outbox is not None and (verdict["verdict"] == "attack" or toolbox.actions)
+                and self.roster.gateway.grant(self._author, "notify")):
             lines = [f"{a['tool']}: " + ", ".join(f"{k}={v}" for k, v in a.items() if k != "tool" and v is not None)
                      for a in toolbox.actions]
             self.outbox.notify("verdict", f"{verdict['verdict'].capitalize()} from {incident['principal']}",
@@ -570,7 +584,8 @@ class Defender:
             return {"quiet": False, "model": False, "error": str(exc)}
         known = {p["key"] for p in store.principals(limit=500)}
         queued = []
-        for principal in [str(p) for p in (answer.get("investigate") or [])][:3]:
+        inspect = answer.get("investigate") if self.roster.gateway.grant(reply.provider, "contain") else []
+        for principal in [str(p) for p in (inspect or [])][:3]:
             if principal not in known:
                 continue
             self.engine.escalate(principal, stage="watch", reason="named by patrol", source="defender")
@@ -580,14 +595,14 @@ class Defender:
                                source=f"patrol:{state['incident']}:{int(now)}")
                 queued.append(principal)
         note = str(answer.get("note", ""))[:600]
-        if note and not answer.get("quiet") and self.outbox is not None:
+        if note and not answer.get("quiet") and self.outbox is not None and self.roster.gateway.grant(reply.provider, "notify"):
             self.outbox.notify("patrol", "Patrol note", severity="info", untrusted=note, dedupe=f"patrol:{int(now // 900)}")
         return {"quiet": bool(answer.get("quiet")), "model": True, "queued": queued, "note": note}
 
     # ── advisories ────────────────────────────────────────
     def vaccinate(self, advisory: dict[str, Any]) -> dict[str, Any]:
         """Turn an advisory into temporary rules. Upgrading stays a human decision."""
-        if not self.roster.usable("investigate") or not self._spend():
+        if not self.roster.usable("advisory") or not self._spend():
             return {"advisory": advisory.get("id"), "rules": [], "model": False}
         profile = self.engine.store.get("self_profile") or {}
         prompt = json.dumps({
@@ -598,13 +613,13 @@ class Defender:
             "system_profile": {"stack": profile.get("stack", "unknown"), "routes": profile.get("routes", [])[:60]},
         }, ensure_ascii=False, indent=1)
         try:
-            reply = self.roster.ask("investigate", prompts.VACCINE_SYSTEM, prompt,
+            reply = self.roster.ask("advisory", prompts.VACCINE_SYSTEM, prompt,
                                     timeout=int(self.settings["step_timeout_seconds"]))
             answer = extract_json(reply.text)
         except ProviderError as exc:
             return {"advisory": advisory.get("id"), "rules": [], "error": str(exc)}
         accepted = []
-        if answer.get("applies"):
+        if answer.get("applies") and self.roster.gateway.grant(reply.provider, "propose"):
             for rule in (answer.get("rules") or [])[:3]:
                 if not isinstance(rule, dict):
                     continue
@@ -614,7 +629,7 @@ class Defender:
                                                  f"is upgraded")
                 if outcome["accepted"]:
                     accepted.append(outcome["id"])
-        if self.outbox is not None:
+        if self.outbox is not None and self.roster.gateway.grant(reply.provider, "notify"):
             self.outbox.notify(
                 "advisory", f"{advisory.get('id')} affects {advisory.get('package')} {advisory.get('version')}",
                 f"Temporary rules added: {len(accepted)}. Upgrade to: {advisory.get('fixed') or 'see advisory'}.",
@@ -629,15 +644,19 @@ class Defender:
         if not root.is_dir():
             return {"error": f"{root} is not a directory"}
         task = "Review the project in the current directory."
+        if not self.roster.usable("survey") or not self._spend():
+            return {"error": "no authorized survey route or daily runs exhausted"}
         explorer = self.roster.explorer()
         text, by = "", ""
-        if explorer is not None and self._spend():
+        if explorer is not None:
             try:
                 text, by = explorer.explore(prompts.SURVEY_SYSTEM, task, root, timeout=900), explorer.name
             except ProviderError as exc:
                 self.roster._rest(explorer, str(exc))
         if not text:
-            packed = pack_files(root)
+            excluded = self.roster.gateway.private_paths()
+            excluded.add(self.engine.home.resolve())
+            packed = pack_files(root, exclude=excluded)
             if not packed:
                 return {"error": "found no readable source or configuration files"}
             try:
@@ -658,6 +677,9 @@ class Defender:
                   "weaknesses": weaknesses, "notes": str(profile.get("notes", ""))[:1500], "root": str(root),
                   "by": by, "ts": self.engine.clock()}
         store.put("self_profile", stored)
+        if not self.roster.gateway.grant(by, "propose"):
+            return {"by": by, "stack": stored["stack"], "routes": len(stored["routes"]),
+                    "sensitive_prefixes": [], "weaknesses": weaknesses, "rules": [], "kept": 0}
         sensitive = sorted(set(store.get("sensitive_extra", [])) |
                            {p for p in clean(profile.get("sensitive_prefixes")) if p.startswith("/") and len(p) > 1})
         store.put("sensitive_extra", sensitive[:100])
@@ -712,6 +734,7 @@ class Defender:
 
     def status(self) -> dict[str, Any]:
         return {"enabled": bool(self.settings.get("enabled", True)), "models": self.roster.describe(),
+                "gateway": self.roster.gateway.summary(),
                 "last_feed": self.engine.store.get("feed_last"), "last_update": self.engine.store.get("update_last"),
                 "security_notices": self.engine.store.get("security_last", []),
                 "evolution": self.engine.store.get("evolution_last"),

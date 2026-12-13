@@ -218,7 +218,7 @@ def validate(policy):
     exact(projections, required)
     for op, projection in projections.items():
         exact(projection, ("paths", "outputs", "code", "author"))
-        require(projection["author"] in ("local", *authors.NAMES))
+        require(authors.attribution(projection["author"]))
         paths = projection["paths"]
         require(0 < len(paths) <= LIMIT and sorted(set(paths)) == paths)
         for path in paths:

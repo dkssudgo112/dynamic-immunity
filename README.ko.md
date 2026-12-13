@@ -42,6 +42,18 @@ immunity demo all
 immunity arena --surface enterprise --seed 1
 ```
 
+### AI 연결
+
+새 설치는 `immunity init --ai`, 기존 설치는 `immunity ai setup`으로 시작하세요. [AI 온보딩과 게이트웨이](docs/ai-gateway.ko.md)에서 CLI, 클라우드, 로컬 서버와 사내 API 등 47개 설정을 지원합니다. 모델과 인증 방법을 고르고 역할별 데이터 범위·도구 권한·예산을 지정합니다. 연결 시험은 실제 추론을 호출하며 요금이 발생할 수 있습니다.
+
+```bash
+immunity ai catalog
+immunity ai status
+immunity ai usage --days 7
+```
+
+`immunity ai off`는 해당 설치의 모델 요청을 중지합니다. 실시간 로컬 판정과 검증된 학습기는 계속 동작합니다. [실제 응답을 확인한 경로](benchmarks/results/ai-gateway-live.json)와 [모의 서버 시험](benchmarks/results/ai-gateway-lab.json)을 구분해 기록했습니다.
+
 **메모 앱에서 본인 자료만 내보내는 요청과 모든 사용자의 자료를 내보내는 요청을 비교해 보세요.** 처음에는 둘 다 통과합니다. 반복된 전체 내보내기 요청을 분석해 새 규칙을 만들고 관찰을 마치면, 다른 주소에서 같은 작업을 시도해도 차단합니다.
 
 | 메모 앱에서 한 작업 | 규칙 학습 전 | 관찰을 마친 후 |

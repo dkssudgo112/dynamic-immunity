@@ -4,7 +4,11 @@ The defender is the part of Dynamic Immunity that judges. The rule engine decide
 
 ## Connecting a model
 
-One connected provider is enough. `immunity status` and `immunity defender status` show what is connected and why anything is not.
+Use [the AI setup wizard](ai-gateway.md) to choose providers, test them and grant explicit per-role access. `immunity init --ai` configures a new installation. `immunity ai setup` uses an existing home. `immunity ai status` separates detected credentials from verified inference.
+
+### Legacy settings
+
+The following seven routes and fallback ordering describe homes **without** a `defender.gateway` policy. A new `init` without AI leaves providers empty. Managed profiles use their own strict routing and pricing.
 
 | Provider | What it needs | Used as |
 |---|---|---|
@@ -121,6 +125,8 @@ A defender that is fooled can therefore block something it should not have. Bloc
 Everything in the reflex layer works. Hostile events are still recorded and grouped, and model-free synthesis proposes substring rules from tokens that recur in hostile events and never in normal ones. Nobody judges incidents, writes advisory rules or reviews your code. `immunity status` shows this state as "AI defender: off".
 
 ## Model-authored research
+
+For managed profiles assign `research` with [AI setup](ai-gateway.md). The legacy provider configuration below applies to existing installations without a gateway. A missing managed research route keeps both scheduled and manual research calls off.
 
 The bundled learner and research policy are model-written programs. The learner converts anonymous categorical rows to proposed positive conditions. The research policy can compute an archive parent and the next instruction for the author. A proposed replacement policy must produce a better child in a paired comparison. The verifier, publication requirements, request path, credentials and operator approvals stay outside the mutable programs.
 

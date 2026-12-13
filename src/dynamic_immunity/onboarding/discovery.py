@@ -35,7 +35,7 @@ def contract(spec):
             and len(set(targets)) == len(targets), "invalid target scope")
     domains = {t.split(".")[0] for t in targets}
     if "reviewer" in spec:
-        authors.names([spec["reviewer"]])
+        require(spec["reviewer"] != "local" and authors.attribution(spec["reviewer"]))
     require(len(domains) == 1, "register one domain per source")
     require(not spec.get("format") or spec["format"] in adapters.FORMATS, "unsupported format hint")
     for key in ("actor", "time"):

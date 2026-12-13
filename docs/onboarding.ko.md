@@ -1,5 +1,7 @@
 # 새 시스템을 등록해 방어 어댑터를 학습시키기
 
+모델을 사용할 때는 먼저 같은 홈에서 [AI 게이트웨이](ai-gateway.ko.md)를 설정한다. `--provider defender`는 `adapter` 역할을 사용한다. 별도 작성자를 `adapter_review`에 배정한 뒤 `--reviewer 프로필명`으로 독립 검토를 선택한다. 기존 제공자별 인증 방법과 `defender.roles` 예제는 관리 프로필이 없는 홈에 적용된다.
+
 `immunity onboard`의 첫 화면에서 제품 어댑터 설계, [새 수집기와 기존 파이프라인](telemetry.ko.md), [관리 명부](managed-assets.ko.md), [백업](recovery.ko.md), 감사 기록 폴더 중 시작 경로를 고른다. 아래의 단일 시스템 설계는 1번 또는 `immunity onboard wizard`로 실행한다.
 
 [운영체제 감사 기록](host-audit.ko.md)은 7번, [PostgreSQL·MySQL 자동 등록](databases.ko.md)은 8번, [직접 접속용 DB 뷰](database-views.ko.md)는 9번, [Linux QEMU 가상 머신](virtualization.ko.md)은 10번, [Apache Guacamole 원격 데스크톱](guacamole.ko.md)은 11번, [Envoy를 통한 여러 서비스 연결](mesh.ko.md)은 12번을 선택한다.

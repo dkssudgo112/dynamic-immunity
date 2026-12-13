@@ -24,6 +24,8 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+bedrock = ["boto3>=1.35"]
+keyring = ["keyring>=25"]
 windows = ["pywin32>=311,<313; sys_platform == 'win32'"]
 mesh = ["grpcio>=1.78,<2", "protobuf>=5.29,<8", "cryptography>=45"]
 anthropic = ["anthropic>=1.0"]

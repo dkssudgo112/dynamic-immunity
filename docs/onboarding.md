@@ -10,6 +10,8 @@ For an unfamiliar product, install [the connection skill](connecting-products.md
 
 For a CMDB export, multiple product feeds or an audit directory, start with [inventory reconciliation](inventory.md).
 
+Use [AI setup](ai-gateway.md) in the same home to grant `adapter` and optionally `adapter_review`. Select `--provider defender` and optionally `--reviewer PROFILE`. Legacy provider and model overrides below apply to installations without managed profiles.
+
 [한국어 운영 가이드](onboarding.ko.md) · [Operator skill](../.agents/skills/immunity-onboard/SKILL.md) · [Implementation](../src/dynamic_immunity/onboarding/) · [Tests](../tests/test_onboarding.py)
 
 Dynamic Immunity can learn to read an unfamiliar product's JSON events. It identifies the account, time and operation, learns ordinary workflows and proposes restrictions backed by reviewed incidents. The product owner supplies the trustworthy events, authentication and a hook that can stop the operation. The adapter has no product credentials or authority to install that hook.

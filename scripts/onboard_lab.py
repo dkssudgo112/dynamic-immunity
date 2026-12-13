@@ -62,20 +62,32 @@ def run(root, provider="local", model="", *, schema_change=False, integration=Fa
             role_env["DI_PANEL_KEY"] = panel_key
         if role in ("site", "pilot"):
             role_env["DI_" + role.upper() + "_CLIENT"] = pilot_key if role == "pilot" else client_key
-        if role == "designer" and (provider != "local" or reviewer):
-            allowed = set(authors.COMMON)
-            for selected in (provider, reviewer):
-                allowed.update(authors.CREDENTIALS.get(selected, ()))
-                allowed.update({"openai": ("OPENAI_API_KEY",), "anthropic": ("ANTHROPIC_API_KEY",),
-                                "claude": ("IMMUNITY_CLAUDE_CLI_API_KEY",),
-                                "google": ("GEMINI_API_KEY", "GOOGLE_API_KEY")}.get(selected, ()))
-            role_env.update({k: v for k, v in os.environ.items() if k in allowed})
         cmd = [sys.executable, "-m", "dynamic_immunity", "--home", str(root / (role + "-home"))]
         if action == "approve":
             return cmd + ["approvals", "approve", args[0], "--by", "synthetic-reviewer"], role_env
         return cmd + ["onboard", action, str(root / (role + ".json")), *args], role_env
 
     def call(role, action="step", *args, expected=0):
+        if role == "designer" and (provider != "local" or reviewer):
+            from contextlib import closing
+
+            from dynamic_immunity import config
+            from dynamic_immunity.defender.experiments import attach
+            from dynamic_immunity.engine import Engine
+            from dynamic_immunity.onboarding import workflow
+            from dynamic_immunity.store import Store
+            home = root / "designer-home"
+            with closing(Store(home / "immunity.db")) as store:
+                worker = Engine(home, config=config.init_home(home), store=store)
+                attach(worker)
+                path = root / "designer.json"
+                if "gateway" in worker.config["defender"]:
+                    current = workflow.config_at(path)
+                    current.pop("model", None)
+                    write("designer.json", current)
+                if action == "register":
+                    return workflow.register(worker, path)
+                return workflow.Worker(worker, workflow.config_at(path)).tick()
         cmd, role_env = build(role, action, *args)
         result = subprocess.run(cmd, env=role_env, capture_output=True, timeout=400, check=False)
         require(result.returncode == expected, f"{role} {action} failed, exit {result.returncode}, "

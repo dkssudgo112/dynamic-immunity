@@ -210,6 +210,7 @@ jobs:
           immunity onboard skill app --agent claude
           test -s app/.agents/skills/immunity-connect/references/bridge.md
           cmp app/.agents/skills/immunity-connect/SKILL.md app/.claude/skills/immunity-connect/SKILL.md
+          python "$GITHUB_WORKSPACE/scripts/ai_gateway_lab.py"
 
   backup-recovery:
     runs-on: ubuntu-latest

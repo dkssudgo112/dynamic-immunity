@@ -145,7 +145,8 @@ function renderOverview(o) {
   $("fever").hidden = !o.engine.fever;
   const on = o.defender.connected > 0, names = o.defender.models.filter(m => m.state === "connected").map(m => m.name);
   $("defender").className = "pill " + (on ? "on" : "off");
-  $("defender-text").textContent = on ? "AI defender on · " + names.join(", ") + " · " + o.defender.runs_today + (o.defender.runs_today === 1 ? " run today" : " runs today") : "AI defender off · built-in rules only";
+  $("defender-text").textContent = on ? "AI verified · " + names.join(", ") :
+    (o.defender.models.some(m => m.state === "unchecked") ? "AI configured · verification pending" : "Local learning");
   $("score").textContent = Math.round(o.isi.score);
   $("ring").style.strokeDashoffset = 226 - 226 * o.isi.score / 100;
   const bars = $("bars"); clear(bars);
@@ -179,6 +180,13 @@ function renderOverview(o) {
       " · Still open after learning " + p.open_at_end.join("/") + " · Exam covered " + p.exam.join("/");
   }
   const measures = $("measurements"); clear(measures);
+  if (o.defender.gateway) {
+    const g = o.defender.gateway;
+    const price = g.unpriced_calls ? " · " + g.unpriced_calls + " unpriced" : "";
+    const cap = g.limits.daily_calls == null ? "" : " / " + g.limits.daily_calls;
+    measures.append(el("div", "", "AI · " + g.mode + " · " + g.calls + cap + " calls today (UTC) · " +
+      g.denied + " denied · $" + g.cost_usd.toFixed(4) + " budgeted" + price));
+  }
   if (o.authorship) {
     const a = o.authorship;
     measures.append(el("div", "", "AI generation " + a.generation + " · " +

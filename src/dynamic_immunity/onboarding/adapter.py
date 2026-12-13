@@ -136,7 +136,7 @@ def fit(spec, rows, provider=None, *, attempts=2, previous=None, factor=False):
             # An empty record must not map to a valid operation.
             require(program.run([0] * len(shape["columns"]), fuel=2048).value == [0])
             author = provider.name if provider else "local"
-            require(author in ("local", *authors.NAMES), "unknown adapter writer")
+            require(authors.attribution(author), "unknown adapter writer")
             count = len(provider.attempts) if isinstance(provider, authors.Route) else number + 1 if provider else 0
             return dict(shape, lookup={}, code=code, author=author), count
         except (ValueError, TypeError, OverflowError, SyntaxError, RecursionError, AttributeError):
@@ -165,7 +165,7 @@ def validate(mapping, profile):
         d.pointer(path)
         require(type(milliseconds) is bool and mapping["actor"] != path and columns
                 and not columns.intersection((mapping["actor"], path)))
-        require(mapping["author"] in ("local", *authors.NAMES) and mapping["lookup"] == {})
+        require(authors.attribution(mapping["author"]) and mapping["lookup"] == {})
         program = compile_adapter(mapping["code"])
         require(program.run([0] * len(columns), fuel=2048).value == [0], "decoder accepts an empty operation")
         if review:

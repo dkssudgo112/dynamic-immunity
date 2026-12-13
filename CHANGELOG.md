@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [AI setup and gateway](docs/ai-gateway.md) with named model profiles, private credential references, verification, ordered role routes, loopback-only and offline modes, tool permissions, and shared daily spending limits. Treat an empty provider list as disabled.
+
 - Ship [immunity-connect](docs/connecting-products.md) for application workspaces. Test new mappings offline and verify live exports and fixed audit reads. Compare independent asset lists against per-operation evidence across trusted observers.
 - Recheck past panels, solved local server contracts and individual enterprise episodes before publishing an authored learner. [Replay the new learner](benchmarks/retention.py) and inspect the trade-offs in sparse examples.
 

@@ -197,5 +197,5 @@ def init_home(home: Path, overrides: dict[str, Any] | None = None) -> dict[str, 
     path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
     gitignore = home / ".gitignore"
     if not gitignore.exists():
-        gitignore.write_text("immunity.db*\nconfig.json\n", encoding="utf-8")
+        gitignore.write_text("immunity.db*\nconfig.json\nai-keys/\n", encoding="utf-8")
     return load(home)

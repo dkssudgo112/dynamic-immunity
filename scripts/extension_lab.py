@@ -56,6 +56,9 @@ def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None, *, 
                 cfg["key"] = str(root / Path(cfg["key"]).name)
             home = folder / role
             engine = Engine(home, config=config.init_home(home), store=Store(":memory:"), clock=clock)
+            if role == "designer" and provider != "local":
+                from dynamic_immunity.defender.experiments import attach
+                attach(engine)
             stack.callback(engine.store.close)
             agents[role] = workflow.Worker(engine, cfg, Outbox(home, engine.config, engine.store, clock=clock))
         for label in ("training", "review", "pilot-cases", "site-cases"):
