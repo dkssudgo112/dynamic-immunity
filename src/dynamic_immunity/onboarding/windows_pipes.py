@@ -91,6 +91,8 @@ class Security:
             flags = sec.OWNER_SECURITY_INFORMATION | sec.DACL_SECURITY_INFORMATION
             sd = sec.GetFileSecurity(str(path), flags)
             require(sec.ConvertSidToStringSid(sd.GetSecurityDescriptorOwner()) in trusted)
+            # CPython's Windows mkdir(0700) grants OWNER RIGHTS (OW) to the owner verified above.
+            trusted.add("S-1-3-4")
             acl = sd.GetSecurityDescriptorDacl()
             require(acl is not None and acl.GetAceCount() > 0)
             for index in range(acl.GetAceCount()):

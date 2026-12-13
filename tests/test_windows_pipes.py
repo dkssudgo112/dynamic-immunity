@@ -79,6 +79,10 @@ class WindowsClient(unittest.IsolatedAsyncioTestCase):
         path.touch()
         self.security.private(path)
         sec = self.security.security
+        owned = sec.ConvertStringSecurityDescriptorToSecurityDescriptor(
+            "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)", 1)
+        sec.SetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION, owned)
+        self.security.private(path)
         sd = sec.ConvertStringSecurityDescriptorToSecurityDescriptor("D:P(A;;GR;;;WD)(A;;FA;;;OW)", 1)
         sec.SetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION, sd)
         with self.assertRaises(ValueError):
