@@ -42,3 +42,7 @@ memchr. Under MIT: rusqlite, libsqlite3-sys and zmij. Under Zlib: foldhash.
 libsqlite3-sys builds SQLite into the program; SQLite is in the public domain
 (https://sqlite.org/copyright.html). `cargo tree --manifest-path
 edge/Cargo.toml` lists what a build actually uses.
+
+The optional files under drivers/linux are separately licensed under
+GPL-2.0-only. Their license text is provided in drivers/linux/COPYING.
+The Python distribution does not include kernel module source or binaries.

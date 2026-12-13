@@ -10,7 +10,7 @@ import time
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
-from . import discovery, kit, setup, wizard, workflow
+from . import discovery, kernel, kit, setup, wizard, workflow
 
 
 def register(parser):
@@ -21,6 +21,12 @@ def register(parser):
             p.add_argument(field)
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    driver = add("driver", "generate the optional Linux sensor Kbuild project without loading it", "directory")
+    driver.add_argument("--sources", default="drivers/linux")
+    driver.add_argument("--capacity", type=int, default=128)
+    monitor = add("monitor", "consume the read-only Linux driver feed with a local allowlist", "config")
+    monitor.add_argument("--interval", type=int)
+    monitor.add_argument("--frames", action="store_true", help="emit only control ingest frames")
     providers = add("providers", "check available authors without a prompt, or explicitly test one")
     providers.add_argument("--probe", choices=authors.NAMES, help="make one synthetic author call")
     providers.add_argument("--model")
@@ -97,6 +103,9 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "driver":
+            emit(kernel.generate(args.directory, args.sources, args.capacity))
+            return 0
         if args.task == "kit":
             emit(kit.generate(service.read(args.spec), args.directory))
             return 0
@@ -118,6 +127,18 @@ def run(args):
             emit(discovery.identify(service.read(args.spec), service.read(args.samples)))
             return 0
         engine = _engine(args)
+        if args.task == "monitor":
+            require(args.interval is None or 1 <= args.interval <= 3600)
+            settings = service.read(args.config)
+            outbox = _outbox(engine)
+            while True:
+                report = kernel.monitor(engine, outbox, settings)
+                outbox.pump()
+                for row in report["frames"] if args.frames else [report]:
+                    emit(row)
+                if args.interval is None:
+                    return 0
+                time.sleep(args.interval)
         if args.task == "providers":
             report = wizard.providers(engine, args.probe, args.model)
             emit(report)

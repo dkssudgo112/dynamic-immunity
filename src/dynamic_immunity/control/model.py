@@ -27,7 +27,7 @@ TARGETS = tuple(f"{d}.{a}" for d, actions in OPERATIONS.items() for a in actions
 SIGNALS = {
     "web": ("anomaly", "sensitive"), "agent": ("violation",), "mcp": ("drift",),
     "vdi": ("risk", "new_session"), "iam": ("risk", "privilege"), "pam": ("risk", "privilege"),
-    "host": ("process", "file", "syscall", "egress"), "network": ("unusual", "alert", "egress"),
+    "host": ("process", "file", "syscall", "egress", "module"), "network": ("unusual", "alert", "egress"),
     "database": ("bulk", "sensitive", "admin"), "virtualization": ("console", "configuration", "snapshot"),
     "gerrit": ("ref", "permission", "merge", "plugin", "access", "delete"),
     "jenkins": ("build", "configuration", "deploy", "credential"),

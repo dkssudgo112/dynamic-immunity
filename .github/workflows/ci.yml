@@ -72,3 +72,25 @@ jobs:
           python scripts/enterprise_lab.py
         env:
           PYTHONPATH: src
+
+  linux-driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get a matching kernel image and headers from Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends linux-headers-virtual qemu-system-x86 busybox-static cpio
+          cd "$RUNNER_TEMP"
+          version="$(apt-cache depends linux-image-virtual | sed -n 's/.*Depends: linux-image-\([0-9].*-generic\)$/\1/p' | head -1)"
+          test -d "/lib/modules/$version/build"
+          apt-get download "linux-image-$version"
+          dpkg-deb -x linux-image-*.deb guest
+          chmod u+r "guest/boot/vmlinuz-$version"
+          echo "KERNEL_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify the generated driver in a disposable guest without networking
+        run: |
+          python3 scripts/kernel_lab.py "$RUNNER_TEMP/guest/boot/vmlinuz-$KERNEL_VERSION" "/lib/modules/$KERNEL_VERSION/build"
+        env:
+          PYTHONPATH: src
