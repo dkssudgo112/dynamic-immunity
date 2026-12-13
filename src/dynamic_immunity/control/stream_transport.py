@@ -69,6 +69,9 @@ def _identity(tls):
 
 async def _backend(destination, alias, tls):
     require(catalogs.NAMESPACE.fullmatch(alias))
+    if "windows_pipe" in destination:
+        from ..onboarding import windows_pipes
+        return await windows_pipes.backend(destination, alias)
     if "socket_dir" in destination or "postgres_dir" in destination:
         if "postgres_dir" in destination:
             folder = Path(destination["postgres_dir"])/alias
@@ -354,6 +357,9 @@ def serving(gate, root):
     with ExitStack() as stack:
         for group, access in gate.streams.items():
             plan = access["plan"]
+            if any("windows_pipe" in row for row in plan["channels"].values()):
+                from ..onboarding import windows_pipes
+                windows_pipes.Security()
             directory = sources.local(Path(root).resolve(strict=True), "stream-"+group, directory=True)
             ingress = _ingress(directory, access["service_suffix"], "readers" in plan)
             upstream = None

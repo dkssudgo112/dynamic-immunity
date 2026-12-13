@@ -55,7 +55,14 @@ jobs:
         shell: pwsh
         run: |
           openssl version
-          Get-ChildItem 'C:\Program Files\MySQL\*\bin\mysql*.exe' -ErrorAction SilentlyContinue | Select-Object Name
           python -c "import win32pipe, win32security"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_windows_pipes.py' -v
+      - name: Verify native MySQL client authorization, directory renewal and selective revocation
+        env:
+          PYTHONPATH: src
+        shell: pwsh
+        run: |
+          $server = Get-ChildItem 'C:\Program Files\MySQL\*\bin\mysqld.exe' -File | Select-Object -First 1
+          if (!$server) { throw 'MySQL server is missing from the runner image' }
+          python scripts/windows_stream_lab.py --mysqld $server.FullName

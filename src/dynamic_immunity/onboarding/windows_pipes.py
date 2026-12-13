@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import os
 import re
 import secrets
@@ -137,7 +138,59 @@ def lookup(directory, member, expected):
     return lookup_record(service.read(directory/INDEX), member, expected, time.time())
 
 
-async def _connection(loop, handle, handler, capacity):
+def _image(process):
+    from ctypes import wintypes
+    query = ctypes.WinDLL("kernel32", use_last_error=True).QueryFullProcessImageNameW
+    query.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    query.restype = wintypes.BOOL
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = wintypes.DWORD(len(buffer))
+    if not query(int(process), 0, buffer, ctypes.byref(length)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return buffer.value
+
+
+def _server_pipe(target, alias):
+    """Validate the OS identity of this single local server handle before exchanging application data."""
+    stream_access.validate_pipe(target)
+    require(catalogs.NAMESPACE.fullmatch(alias) and alias != stream_access.DIRECTORY)
+    sec = Security()
+    import win32api
+    import win32process
+
+    name = target["windows_pipe"].replace("{service}", alias)
+    with sec.checked():
+        # Read/write data and attributes only. Use anonymous SQOS and overlapped I/O.
+        handle = sec.file.CreateFile(PREFIX+name, 0x183, 0, None, 3, 0x40100000, None)
+        try:
+            pid = sec.pipe.GetNamedPipeServerProcessId(handle)
+            proc = win32api.OpenProcess(0x1000, False, pid)
+            try:
+                token = sec.security.OpenProcessToken(proc, 8)
+                try:
+                    sid, _ = sec.security.GetTokenInformation(token, sec.security.TokenUser)
+                    require(sec.security.ConvertSidToStringSid(sid) == target["server_sid"])
+                    require(os.path.normcase(_image(proc)) == os.path.normcase(target["server_image"]))
+                    require(win32process.GetExitCodeProcess(proc) == 259 and
+                            sec.pipe.GetNamedPipeServerProcessId(handle) == pid)
+                finally:
+                    token.Close()
+            finally:
+                proc.Close()
+            return handle
+        except BaseException:
+            handle.Close()
+            raise
+
+
+async def backend(destination, alias):
+    require(os.name == "nt")
+    from asyncio.windows_utils import PipeHandle
+    native = await asyncio.to_thread(_server_pipe, destination, alias)
+    return await _duplex(asyncio.get_running_loop(), PipeHandle(native.Detach()))
+
+
+async def _duplex(loop, handle):
     transport = None
     try:
         reader = asyncio.StreamReader()
@@ -146,14 +199,24 @@ async def _connection(loop, handle, handler, capacity):
         # Use the same IOCP transport as CPython's start_serving_pipe, with an explicit DACL on creation.
         transport = loop._make_duplex_pipe_transport(handle, protocol, ready)
         await ready
-        writer = asyncio.StreamWriter(transport, protocol, reader, loop)
-        with suppress(*stream_transport.FAILURES):
-            await handler((reader, writer))
-    finally:
+        return reader, asyncio.StreamWriter(transport, protocol, reader, loop)
+    except BaseException:
         if transport is not None:
             transport.abort()
         else:
             handle.close()
+        raise
+
+
+async def _connection(loop, handle, handler, capacity):
+    try:
+        with suppress(*stream_transport.FAILURES):
+            reader, writer = await _duplex(loop, handle)
+            try:
+                await handler((reader, writer))
+            finally:
+                writer.transport.abort()
+    finally:
         capacity.release()
 
 

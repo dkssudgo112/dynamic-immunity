@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import ipaddress
-from pathlib import Path, PurePosixPath
+import re
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ..control import service
 from ..control.model import HEX, digest, exact, require
@@ -42,9 +43,11 @@ def validate_access(access, reserved=()):
     for channel, clients in plan["clients"].items():
         require(mesh.CHANNEL.fullmatch(channel))
         mesh.validate_clients(clients, suffix)
-    ordinary = {k: v for k, v in channels.items() if "postgres_dir" not in v}
+    ordinary = {k: v for k, v in channels.items() if "postgres_dir" not in v and "windows_pipe" not in v}
     mesh_routes.validate_destinations(ordinary, suffix, {port, *reserved})
     for target in channels.values():
+        if "windows_pipe" in target:
+            validate_pipe(target)
         if "postgres_dir" in target:
             exact(target, ("postgres_dir", "port"))
             require(type(target["port"]) is int and 1 <= target["port"] <= 65535)
@@ -52,6 +55,20 @@ def validate_access(access, reserved=()):
         folder = target.get("socket_dir", target.get("postgres_dir"))
         if folder is not None:
             require(str(PurePosixPath(folder)) == folder and not folder.startswith("//"))
+
+
+def validate_pipe(target):
+    """A local service name may fill one slot. Its executable and Windows identity are operator pins."""
+    exact(target, ("windows_pipe", "server_image", "server_sid"))
+    pattern = target["windows_pipe"]
+    require(len(pattern) <= 160 and re.fullmatch(
+        r"[a-zA-Z0-9][a-zA-Z0-9_$-]{2,63}\{service\}(?:\\[a-zA-Z0-9_$-]{1,48}){0,4}", pattern))
+    path = target["server_image"]
+    image = PureWindowsPath(path)
+    require(re.fullmatch(r"[a-zA-Z]:", image.drive) and image.is_absolute() and str(image) == path
+            and image.suffix.lower() == ".exe" and all(re.fullmatch(r'[\w ().$+-]+', part)
+            and not part.endswith((" ", ".")) for part in image.parts[1:]))
+    require(re.fullmatch(r"S-1-5-(?:[0-9]{1,10}-){0,14}[0-9]{1,10}", target["server_sid"]))
 
 
 def validate(cfg):

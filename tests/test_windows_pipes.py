@@ -3,6 +3,7 @@ import asyncio
 import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -18,6 +19,18 @@ NOW = 1800000000
 
 
 class Directory(unittest.TestCase):
+    def test_only_one_local_service_slot_and_pinned_server_identity(self):
+        target = {"windows_pipe": "company-{service}", "server_sid": "S-1-5-21-77-22-11-1002",
+                  "server_image": r"C:\Program Files\Service\service.exe"}
+        stream_access.validate_pipe(target)
+        stream_access.validate_pipe(dict(target, windows_pipe=r"MSSQL${service}\sql\query"))
+        for bad in ({"windows_pipe": "{service}"}, {"windows_pipe": r"\\remote\pipe\db-{service}"},
+                    {"windows_pipe": "company-{service}{service}"}, {"windows_pipe": r"ops-{service}\..\db"},
+                    {"server_sid": "Everyone"}, {"server_image": r"\\remote\work\app.exe"},
+                    {"server_image": r"C:\local\..\other\app.exe"}, {"server_image": "app.exe"},
+                    {"server_image": "C:\\app.exe:other.exe"}, {"server": "remote"}):
+            with self.subTest(change=bad), self.assertRaises(ValueError):
+                stream_access.validate_pipe(dict(target, **bad))
     def test_endpoint_is_bound_to_profile_lifetime_and_service(self):
         record = {"format": windows_pipes.FORMAT, "profile": PROFILE, "until": NOW+12, "pipes": {"finance": NAME}}
         value = windows_pipes.lookup_record(record, "finance", PROFILE, NOW)
@@ -94,6 +107,20 @@ class WindowsClient(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(denied.exception.winerror, 5)
         finally:
             handle.close()
+
+    def test_backend_requires_the_approved_executable_and_token(self):
+        actual = {"windows_pipe": "di-{service}", "server_sid": self.security.account,
+                  "server_image": str(Path(sys.executable).resolve())}
+        for replacement in ({"server_sid": "S-1-5-21-0-0-0-12345"}, {"server_image": r"C:\other\service.exe"}, {}):
+            pipe = self.security.create(NAME, True)
+            try:
+                if replacement:
+                    with self.assertRaises(ValueError):
+                        windows_pipes._server_pipe(dict(actual, **replacement), "a"*40)
+                else:
+                    windows_pipes._server_pipe(actual, "a"*40).Close()
+            finally:
+                pipe.close()
 
     async def test_power_shell_client_receives_server_first_bytes_and_agent_unpublishes(self):
         tls = self.path/"tls"
