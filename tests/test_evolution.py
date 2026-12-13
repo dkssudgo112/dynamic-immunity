@@ -181,6 +181,18 @@ class Evolution(unittest.TestCase):
         rid, = outcome["proposed"]
         self.assertEqual(len(self.e.store.antibody(rid)["evidence"]), 3)
         self.assertEqual(self.e.store.antibody(rid)["state"], "observing")
+        self.clock.now = self.e.store.antibody(rid)["expires"] + 10
+        lifecycle.cycle(self.e)
+        self.assertFalse(evolution.run(self.e)["proposed"])  # no new observations yet
+        for sample in contract()["deny"]:
+            event = http_event("GET", sample[4:], BROWSER, b"", ip)
+            self.e.store.add_event(id=event.id, ts=self.clock(), surface="server", kind=event.kind,
+                                   principal="ip:" + ip, action="deny", danger=0, rules=[], stage="watch",
+                                   payload=event.to_json(), flagged=True, drill=False)
+        renewed, = evolution.run(self.e)["proposed"]
+        self.assertNotEqual(rid, renewed)
+        self.assertEqual(self.e.store.antibody(renewed)["signature"], self.e.store.antibody(rid)["signature"])
+        self.assertEqual(self.e.store.antibody(renewed)["state"], "observing")
 
     def test_scheduled_without_a_model(self):
         worker = Defender(self.e, Roster(self.e.config, providers=[]))

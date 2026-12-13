@@ -7,7 +7,7 @@ import subprocess
 from collections import defaultdict
 from typing import Any, Callable
 
-from .. import notify, outcomes
+from .. import memory, notify, outcomes
 from ..engine import Engine
 from ..ops import update
 from . import exposure, kev, nginx, osv
@@ -115,11 +115,14 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
          enqueue: Callable[[dict[str, Any]], None] | None = None, fetch: osv.Fetch | None = None,
          nginx_fetch: Callable[[], str] | None = None, flush: Callable[[], None] | None = None) -> dict[str, Any]:
     errors: list[str] = []
+    scans = {}
+    prior = {name: memory.source(engine.store, "feed", name) for name in ("osv", "nginx", "vendor", "kev")}
     groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     settings = engine.config.get("feeds", {}).get("nginx")
     notices = []
     applicable = []
     if settings:
+        matches = []
         try:
             matches = nginx.check(settings, nginx_fetch)
         except (ValueError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as exc:
@@ -136,6 +139,8 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                     if flush:
                         flush()
 
+        scans["nginx"] = {"inventory": 1, "matched": len(matches), "errors": len(errors)}
+
     def early_incident(rows: list[dict[str, Any]]) -> None:
         applicable.extend(rows)
         notice = _route(engine, outbox, "osv", rows, None)
@@ -145,18 +150,30 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                 flush()
 
     inventory = []
+    error_base, match_base = len(errors), len(applicable)
+    progress = {"detail_offset": prior["osv"]["cursor"].get("detail_offset", 0)}
     try:
         inventory = osv.configured(engine, errors=errors) if packages is None else packages
+        discovery_errors = len(errors) - error_base
         remote = inventory if engine.config["feeds"].get("osv_enabled", True) else []
-        for row in osv.query(remote, fetch=fetch, errors=errors, on_incident=early_incident):
+        for row in osv.query(remote, fetch=fetch, errors=errors, on_incident=early_incident, progress=progress):
             groups["osv", row["ecosystem"], row["package"], row["version"]].append(row)
     except (TypeError, AttributeError, KeyError, ValueError, OSError) as exc:
+        discovery_errors = 1
         errors.append(f"OSV check failed ({type(exc).__name__})")
     for key, group in sorted(groups.items(), key=lambda item: not any(osv.malicious_id(r) for r in item[1])):
         applicable.extend(group)
         item = _route(engine, outbox, key[0], group, enqueue)
         if item:
             notices.append(item)
+    inventory_errors = len(errors) - error_base
+    settings = engine.config.get("feeds", {})
+    if settings.get("osv_enabled", True) and (inventory or inventory_errors):
+        scans["osv"] = dict(progress, inventory=len(inventory), errors=inventory_errors,
+                            matched=len(applicable) - match_base,
+                            snapshot=memory.fingerprint(sorted((p["ecosystem"], p["name"], p["version"])
+                                                               for p in inventory)) if not discovery_errors else None)
+    error_base, match_base = len(errors), len(applicable)
     for row in exposure.vendor_matches(engine, inventory, errors):
         applicable.append(row)
         identity = _id(row)
@@ -173,10 +190,16 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
             outbox.notify("security.advisory", "Local vendor record matches an inventory item",
                           "Verify the affected installation and review the vendor guidance.",
                           untrusted=f"{row['package']} {row['version']} {row['id']}", severity="warning")
+    if settings.get("vendor_files"):
+        scans["vendor"] = {"inventory": len(inventory), "matched": len(applicable) - match_base,
+                           "errors": len(errors) - error_base + discovery_errors}
     # Recheck existing advisories, including those that became urgent since their original alert.
     priority = {}
     if engine.config.get("feeds", {}).get("kev") is True:
+        error_base = len(errors)
         priority = kev.correlate(engine, outbox, applicable, errors)
+        scans["kev"] = {"inventory": len(applicable), "matched": priority.get("matches") or 0,
+                        "errors": len(errors) - error_base or int(priority.get("status") != "available")}
     assets = exposure.snapshot(engine, applicable, inventory, priority, errors)
     errors = sorted(set(errors))
     if errors:
@@ -186,7 +209,13 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                           severity="warning", dedupe="feed.failure")
     summary = {"ts": engine.clock(), "new_advisories": sum(len(n["ids"]) for n in notices),
                "notices": notices, "errors": errors, "kev": priority, "exposure": assets}
-    engine.store.put("feed_last", summary)
-    if notices:
-        engine.store.put("security_last", notices[:12])
+    with engine.store.atomic():
+        engine.store.put("feed_last", summary)
+        if notices:
+            engine.store.put("security_last", notices[:12])
+        for source, counters in scans.items():
+            counters["notices"] = sum(n["source"] == source for n in notices)
+            status = "partial" if counters["errors"] else "ok"
+            if memory.advance(engine, "feed", source, prior[source], status, counters, complete=status == "ok"):
+                memory.record(engine, "feed", source, status, **counters)
     return summary

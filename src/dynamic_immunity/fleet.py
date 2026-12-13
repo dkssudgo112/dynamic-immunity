@@ -267,7 +267,7 @@ class Link:
         for key, local in mine.items():
             if local["rule"].get("fleet") and key not in held and local["state"] in ("active", "observing"):
                 local["state"], local["note"] = "retired", "withdrawn by the hub"
-                store.save_antibody(local)
+                store.save_antibody(local, retirement="fleet")
                 counted.pop(key, None)
                 disputed.pop(key, None)
         self.engine.bump_rules()

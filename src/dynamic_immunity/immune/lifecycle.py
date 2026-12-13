@@ -26,16 +26,51 @@ independent ones narrow the scope; five reject a rule that is still observing.
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from typing import Any, Callable
 
-from .. import notify
+from .. import memory, notify
 from ..engine import Engine
 from ..rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, anchored, capability_only, learned_rule_problems, lint, signature
-from .verify import also_refuses, replay_from_store
+from .verify import _view, also_refuses, replay_from_store
 
 Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
+
+
+def expire(engine: Engine, record: dict) -> bool:
+    """Only the clock can produce an expiry eligible for revalidation."""
+    now = engine.clock()
+    with engine.store.atomic():
+        updated = engine.store._run(
+            "UPDATE antibodies SET state='retired', retirement='ttl', note=?, rule=?, updated=? "
+            "WHERE id=? AND state IN ('active','observing') AND expires>0 AND expires<? AND updated=?",
+            ("expired without further matches", json.dumps(dict(record["rule"], state="retired")), now,
+             record["id"], now, record["updated"]))
+        if not updated.rowcount:
+            return False
+        memory.record(engine, "rule", record["signature"], "expired", rule=memory.rule_ref(record["id"]))
+    notify.emit(engine.home, "antibody", {"id": record["id"], "state": "retired",
+                                        "title": record["rule"].get("title", ""), "why": "expired without further matches"})
+    return True
+
+
+def fresh_evidence(engine: Engine, prior: dict, evidence: list[str]) -> list[str]:
+    """Use only independent, flagged local observations from after expiry."""
+    if (prior["state"] != "retired" or prior.get("retirement") != "ttl"
+            or prior["origin"] not in ("defender", "learned") or not prior["expires"]
+            or prior["rule"].get("_contract") or prior["rule"].get("fleet")):
+        return []
+    rule = Rule.from_dict(prior["rule"])
+    fresh = []
+    for event_id in dict.fromkeys(evidence):
+        row = engine.store.event(event_id)
+        if (row and row["flagged"] and not row["drill"] and row["surface"] == prior["surface"]
+                and prior["expires"] < row["ts"] <= engine.clock() and event_id not in prior["evidence"]
+                and rule.matches(_view(row["payload"]))):
+            fresh.append(event_id)
+    return fresh
 
 
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
@@ -85,9 +120,17 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
 
     sig = signature(data)
     existing = engine.store.antibody_by_signature(sig)
-    if existing is not None:
+    if existing and not preventive and not contract and origin in ("learned", "defender"):
+        fresh = fresh_evidence(engine, existing, evidence)
+    else:
+        fresh = []
+    if existing and not fresh:
         return {"accepted": existing["state"] in ("observing", "active"), "id": existing["id"],
                 "state": existing["state"], "reason": f"same rule already {existing['state']}", "replay": None}
+    if existing:
+        # A new generation has its own counters, observation window and audit identity.
+        data["id"] = "ab-" + uuid.uuid4().hex[:10]
+        evidence = fresh
 
     # Requests that are known to be legitimate: named by an operator, read from the application's code
     # by the survey, or listed by the defender with an earlier rule. A sample of traffic can be planted
@@ -150,7 +193,17 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         record["state"] = "rejected"
         record["note"] = reason
     record["rule"]["state"] = record["state"]
-    engine.store.save_antibody(record)
+    with engine.store.atomic():
+        if existing:
+            # Do not race a second proposal, withdrawal or operator veto.
+            claimed = engine.store._run(
+                "UPDATE antibodies SET retirement='superseded' WHERE id=? AND state='retired' AND retirement='ttl'",
+                (existing["id"],))
+            if not claimed.rowcount:
+                return _refused(data, "expired rule was already revisited or withdrawn")
+        engine.store.save_antibody(record)
+        memory.record(engine, "rule", sig, record["state"], rule=memory.rule_ref(record["id"]),
+                      previous=memory.rule_ref(existing["id"]) if existing else None, evidence=len(evidence))
     if passed:
         engine.bump_rules()
         notify.emit(engine.home, "antibody", {"id": record["id"], "state": "observing", "title": data["title"],
@@ -197,7 +250,7 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
         if contract_surface and (not contract or record["surface"] != contract_surface or record["evidence"]):
             continue
         if contract and contract not in current:
-            _set(engine, record, "retired", "operator contract changed or was removed")
+            _set(engine, record, "retired", "operator contract changed or was removed", retirement="contract")
             changed["expired"].append(record["id"])
             continue
         doubters = len(record["rule"].get("disputed_by", []))
@@ -208,8 +261,8 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                  f"matched normal traffic from {doubters} client(s) in good standing while observing")
             changed["rejected"].append(record["id"])
         elif record["expires"] and record["expires"] < now:
-            _set(engine, record, "retired", "expired without further matches")
-            changed["expired"].append(record["id"])
+            if expire(engine, record):
+                changed["expired"].append(record["id"])
         elif record["state"] == "observing" and now - record["observe_started"] >= wait:
             problem = conflict(engine, Rule.from_dict(record["rule"]))
             if problem:
@@ -254,11 +307,14 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
     return changed
 
 
-def _set(engine: Engine, record: dict[str, Any], state: str, note: str) -> None:
+def _set(engine: Engine, record: dict[str, Any], state: str, note: str, *, retirement: str = "") -> None:
     record["state"] = state
     record["rule"]["state"] = state
     record["note"] = note
-    engine.store.save_antibody(record)
+    with engine.store.atomic():
+        engine.store.save_antibody(record, retirement=retirement)
+        memory.record(engine, "rule", record["signature"], state, rule=memory.rule_ref(record["id"]),
+                      retirement=retirement)
     if state in ("active", "rejected"):
         from .. import outcomes
         outcomes.record(engine, "runtime", "rule", record["id"] + ":" + state,
@@ -299,7 +355,7 @@ def retire(engine: Engine, antibody_id: str, reason: str = "retired by operator"
     record = engine.store.antibody(antibody_id)
     if record is None:
         return False
-    _set(engine, record, "retired", reason)
+    _set(engine, record, "retired", reason, retirement="operator")
     engine.bump_rules()
     return True
 

@@ -516,7 +516,7 @@ def current(engine):
 
 def train(engine, provider):
     """Called only by the research worker, never by an incident, feed or synchronous guard."""
-    from .. import outcomes
+    from .. import memory, outcomes
 
     previous = installed(engine)
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
@@ -532,4 +532,14 @@ def train(engine, provider):
             return {"skipped": "another generation was published"}
         engine.store.put("hyper", state)
         engine.store.put("hyper_last", record)
+        # Persist scorecards beyond the working archive. Never copy model text,
+        # provider configuration or examples into the cross-run index.
+        for child in record["children"]:
+            metrics = {k: child[k] for k in ("role", "researcher", "parent", "child", "selection", "audit", "retention")
+                       if k in child}
+            memory.record(engine, "research", child.get("child", child["researcher"]), child["result"],
+                          generation=record["generation"], active=record["active"], previous=record["old"],
+                          audit_panel=record["audit_panel"], selection_panel=record["selection_panel"],
+                          promoted=record["learner_promoted"] and child.get("child") == record["active"],
+                          researcher_promoted=record["researcher_promoted"], rollback=record["rollback"], **metrics)
     return record

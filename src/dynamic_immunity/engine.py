@@ -203,9 +203,8 @@ class Engine:
                         rules.append(Rule.from_dict(data))
         for record in self.store.antibodies(states=("active", "observing")):
             if record["expires"] and record["expires"] < now:
-                record["state"] = "retired"
-                record["note"] = "expired without further matches"
-                self.store.save_antibody(record)
+                from .immune.lifecycle import expire
+                expire(self, record)
                 continue
             data = dict(record["rule"])
             data.update(id=record["id"], state=record["state"], origin=record["origin"])

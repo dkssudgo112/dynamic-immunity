@@ -69,6 +69,7 @@ CREATE INDEX IF NOT EXISTS events_flagged ON events (flagged, ts);
 CREATE TABLE IF NOT EXISTS antibodies (
     id TEXT PRIMARY KEY,
     state TEXT NOT NULL,
+    retirement TEXT NOT NULL DEFAULT '',
     origin TEXT NOT NULL,
     surface TEXT NOT NULL,
     rule TEXT NOT NULL,
@@ -143,6 +144,27 @@ CREATE TABLE IF NOT EXISTS defense_outcomes (
 );
 CREATE INDEX IF NOT EXISTS outcome_time ON defense_outcomes(ts);
 CREATE INDEX IF NOT EXISTS outcome_source_time ON defense_outcomes(source, ts);
+CREATE TABLE IF NOT EXISTS memory_sources (
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    checked REAL NOT NULL,
+    last_ok REAL,
+    status TEXT NOT NULL,
+    cursor TEXT NOT NULL,
+    PRIMARY KEY(kind, subject)
+);
+CREATE TABLE IF NOT EXISTS memory_journal (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    result TEXT NOT NULL,
+    metrics TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS journal_subject ON memory_journal(kind, subject, seq);
+CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
+CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE TABLE IF NOT EXISTS fleet_verdicts (
     serial INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,
@@ -186,6 +208,10 @@ class Store:
 
     def _migrate(self) -> None:
         """Bring a database written by an earlier version up to the current layout."""
+        if "retirement" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(antibodies)")}:
+            # Historical notes may contain operator or model text. Never infer
+            # permission to retry a retired rule from that text.
+            self.conn.execute("ALTER TABLE antibodies ADD COLUMN retirement TEXT NOT NULL DEFAULT ''")
         columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(corpus)")}
         for name in ("principal", "event"):
             if name not in columns:
@@ -440,12 +466,13 @@ class Store:
         return int(self._all(sql, params)[0]["n"])
 
     # ── antibodies ────────────────────────────────────────
-    def save_antibody(self, record: dict[str, Any]) -> None:
+    def save_antibody(self, record: dict[str, Any], *, retirement: str = "") -> None:
         now = time.time()
         self._run(
             "INSERT INTO antibodies (id, state, origin, surface, rule, signature, created, updated, expires, "
-            "observe_started, hits, hostile_matches, benign_matches, evidence, note) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            "observe_started, hits, hostile_matches, benign_matches, evidence, note, retirement) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            "retirement = excluded.retirement, "
             "state = excluded.state, rule = excluded.rule, updated = excluded.updated, expires = excluded.expires, "
             "observe_started = excluded.observe_started, hits = excluded.hits, "
             "hostile_matches = excluded.hostile_matches, benign_matches = excluded.benign_matches, "
@@ -453,7 +480,7 @@ class Store:
             (record["id"], record["state"], record["origin"], record["surface"], json.dumps(record["rule"]),
              record["signature"], record.get("created", now), now, record.get("expires", 0),
              record.get("observe_started", 0), record.get("hits", 0), record.get("hostile_matches", 0),
-             record.get("benign_matches", 0), json.dumps(record.get("evidence", [])), record.get("note", "")),
+             record.get("benign_matches", 0), json.dumps(record.get("evidence", [])), record.get("note", ""), retirement),
         )
 
     def antibodies(self, states: Iterable[str] | None = None) -> list[dict[str, Any]]:
@@ -470,7 +497,7 @@ class Store:
         return self._antibody_row(rows[0]) if rows else None
 
     def antibody_by_signature(self, signature: str) -> dict[str, Any] | None:
-        rows = self._all("SELECT * FROM antibodies WHERE signature = ? ORDER BY created DESC LIMIT 1", (signature,))
+        rows = self._all("SELECT * FROM antibodies WHERE signature = ? ORDER BY created DESC,rowid DESC LIMIT 1", (signature,))
         return self._antibody_row(rows[0]) if rows else None
 
     def bump_antibody(self, antibody_id: str, *, hostile: bool | None, expires: float | None = None) -> None:
@@ -697,7 +724,16 @@ class Store:
             (record["id"], record["package"], record["ecosystem"], record["version"], record.get("fixed", ""),
              record.get("summary", ""), record.get("severity", ""), time.time()),
         )
-        return cursor.rowcount > 0
+        if cursor.rowcount:
+            return True
+        # A previous bounded scan may have seen only the ID. Fill in local
+        # display fields on enrichment without reopening the notification.
+        if "summary" in record:
+            self._run("UPDATE advisories SET fixed=?, summary=?, severity=? WHERE id=? AND package=? "
+                      "AND ecosystem=? AND version=?",
+                      (record.get("fixed", ""), record["summary"], record.get("severity", ""), record["id"],
+                       record["package"], record["ecosystem"], record["version"]))
+        return False
 
     def advisories(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self._all("SELECT * FROM advisories ORDER BY ts DESC")]

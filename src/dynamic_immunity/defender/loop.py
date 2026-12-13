@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import notify
+from .. import memory, notify
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
 from . import authors, prompts
@@ -278,6 +278,9 @@ class Defender:
                 outcomes.record(self.engine, "runtime", "incident", incident["id"],
                                 "failed" if "error" in result else "unknown" if verdict in (None, "unreviewed")
                                 else "ok", family=family, seconds=elapsed)
+                memory.record(self.engine, "incident", memory.fingerprint(incident["id"]),
+                              "failed" if "error" in result else "unreviewed" if verdict in (None, "unreviewed")
+                              else "reviewed", surface=family, events=incident["events"], acted=acted)
                 if acted:
                     outcomes.record(self.engine, "runtime", "action", incident["id"], "ok",
                                     family=family, seconds=elapsed)
@@ -297,6 +300,7 @@ class Defender:
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
+                memory.prune(self.engine)
                 self.engine.store.put("outcome_prune_at", self.engine.clock() + outcomes.DAY)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
@@ -408,8 +412,12 @@ class Defender:
                    "extra_proposals": writer.proposed if writer else None,
                    "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
                    "open_examples": result["open_examples"][:5]}
-        self.engine.store.put("arena_last", summary)
         gaps = last["escaped"] or result["open_at_end"] or result["exam"][0] < result["exam"][1]
+        with self.engine.store.atomic():
+            self.engine.store.put("arena_last", summary)
+            memory.record(self.engine, "arena", "simulation", "gaps" if gaps else "ok",
+                          seed=int(now // 86400), exam=summary["exam"], remaining=summary["open_at_end"],
+                          rounds=len(result["generations"]), strategy=summary["strategy"])
         if self.outbox is not None and gaps:
             self.outbox.notify("arena", "Practice run found gaps in coverage",
                                f"Final round missed {last['escaped']} of {last['worked']}. "
