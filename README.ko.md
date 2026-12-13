@@ -124,6 +124,8 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 ## 보호 대상과 연결 방법
 
+**새 장비의 작업을 실행 전에 검사하려면** [현장 검사와 사전 준비](docs/managed-gates.ko.md)를 참고하세요. 운영자가 승인한 역할의 장비가 등록되면 현장 검사기가 서명된 목록과 장비 인증서를 대조합니다. [Git·SQLite](benchmarks/results/managed-gate.json)와 [Jenkins·Gerrit](benchmarks/results/managed-vendor.json)은 로컬 제품 시험으로 확인했습니다. HTTP 프록시는 `--prepare`로 정상·제한 업무 예시를 통과한 뒤 포트를 열 수 있습니다.
+
 **기존 관리 목록이 있다면** [NetBox·Ansible·ServiceNow·사내 CMDB 연동](docs/managed-assets.ko.md)부터 시작하세요. `immunity onboard fleet-draft`가 역할별 관찰 설정을 작성합니다. 같은 역할에 장비를 추가하면 다음 조회 때 공용 감사 기록과 연결하고, 승인한 신호만 중앙과 현장에 서명해 보낼 수 있습니다. [SQLite 실험](benchmarks/results/fleet-gate.json)에서 새 장비의 신호로 기존 연결의 조회를 제한하고 다른 사용자의 정상 업무를 유지했습니다.
 
 **이미 로그인한 사용자**는 [세션 관리 연결](docs/sessions.ko.md)에서 다룹니다. 새 로그인을 찾고 다른 구역의 위험 신호와 연결한 뒤, 담당자가 승인한 한 건만 조치합니다. [로컬 실험](benchmarks/results/session-lab.json)에서 Keycloak과 사내 앱 모두 같은 사용자의 다른 세션은 유지했습니다. Azure Virtual Desktop은 API 응답 형식으로 시험했고 실제 테넌트 검증은 남아 있습니다.

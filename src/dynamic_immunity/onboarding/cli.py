@@ -42,6 +42,15 @@ def register(parser):
     grants = add("fleet-config", "prepare pinned signing channels for approved management profiles", "inventory", "output")
     grants.add_argument("--site", action="append", default=[], metavar="NODE=CHANNEL[,CHANNEL]",
                         help="also sign selected channels separately for this site, repeatable")
+    grants.add_argument("--guard", action="append", default=[], metavar="NODE",
+                        help="publish a signed membership list and verify per-member check receipts for a selected site")
+    access = add("fleet-gate-config", "prepare an inactive site file for approved fleet channels",
+                 "inventory", "site", "output")
+    access.add_argument("--listen", default="127.0.0.1")
+    access.add_argument("--port", required=True, type=int)
+    for field in ("exchange", "cert", "key", "client-ca", "dns-suffix"):
+        access.add_argument("--" + field, required=True)
+    access.add_argument("--sensors", help="optional trusted local sensor grants file beside the site configuration")
     plan = add("session-config", "prepare an observation-only site copy from session catalogs",
                "inventory", "site", "output")
     plan.add_argument("--zone", help="also prepare inactive presence sources in this real trust zone")
@@ -177,7 +186,12 @@ def run(args):
             emit(fleet.draft(args.inventory, args.output))
             return 0
         if args.task == "fleet-config":
-            emit(fleet.prepare(args.inventory, args.output, args.site))
+            emit(fleet.prepare(args.inventory, args.output, args.site, args.guard))
+            return 0
+        if args.task == "fleet-gate-config":
+            from .membership import prepare
+            listener = {k: getattr(args, k) for k in ("cert", "key", "client_ca", "listen", "port", "dns_suffix")}
+            emit(prepare(args.inventory, args.site, args.output, args.exchange, listener, sensors=args.sensors))
             return 0
         if args.task == "session-config":
             emit(setup.session_config(args.inventory, args.site, args.output, args.zone))

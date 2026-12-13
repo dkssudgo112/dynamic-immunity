@@ -174,6 +174,25 @@ def extract(src, row):
         kind: _get(row, paths.get(kind, default)) for kind, default in zip(SUBJECTS, (actor, session, asset))}
 
 
+def identities_for(config, src, raw, member):
+    """Use the same identity binding for evidence and authenticated, pre-operation checks."""
+    require((member is not None) == ("fleet" in src), "fleet evidence requires a directory membership")
+    tenant = name(config["tenant"])
+    key = secret(config["identity_env"])
+    identities = {}
+    for kind, value in raw.items():
+        if type(value) in (str, int):
+            value = src.get("aliases", {}).get(kind, {}).get(str(value), value)
+        identities[kind] = subject(key, tenant, kind, value)
+    if member is not None:
+        require(HEX.fullmatch(member) and HEX.fullmatch(src["fleet"]))
+        identities["asset"] = mac(key, ["fleet-asset-v1", tenant, member])
+        for kind in ("session", "actor"):
+            if identities[kind] and (kind == "session" or not src["link_actors"]):
+                identities[kind] = mac(key, ["fleet-identity-v1", tenant, kind, member, identities[kind]])
+    return identities
+
+
 def normalize(config: dict, channel: str, row: dict, *, member=None) -> dict | None:
     src = _source(config, channel)
     require((member is not None) == ("fleet" in src), "fleet evidence requires a directory membership")
@@ -187,18 +206,8 @@ def normalize(config: dict, channel: str, row: dict, *, member=None) -> dict | N
         return None
     require(fact in FACTS and fact.partition(".")[0] == src["domain"], "invalid source mapping")
     at = _time(timestamp, src.get("milliseconds", src["format"] in MILLISECONDS))
+    identities = identities_for(config, src, raw, member)
     key = secret(config["identity_env"])
-    identities = {}
-    for kind, value in raw.items():
-        if type(value) in (str, int):
-            value = src.get("aliases", {}).get(kind, {}).get(str(value), value)
-        identities[kind] = subject(key, tenant, kind, value)
-    if member is not None:
-        require(HEX.fullmatch(member) and HEX.fullmatch(src["fleet"]))
-        identities["asset"] = mac(key, ["fleet-asset-v1", tenant, member])
-        for kind in ("session", "actor"):
-            if identities[kind] and (kind == "session" or not src["link_actors"]):
-                identities[kind] = mac(key, ["fleet-identity-v1", tenant, kind, member, identities[kind]])
     event = {"source": channel, "zone": src["zone"], "tenant": tenant, "time": at, "fact": fact, **identities}
     # Never trust an external ID as a database or deduplication key.
     event["id"] = mac(key, ["event-v1", event, _get(row, src.get("fields", {}).get("id", "id"))])

@@ -368,7 +368,7 @@ def _write(target, draft):
         f.write(data)
 
 
-def prepare(path, output, sites=()):
+def prepare(path, output, sites=(), guards=()):
     """Produce a pinned template locally without querying management APIs or resolving any secrets."""
     root, cfg = sources.inventory(path, None)
     pins = channels(cfg, root)
@@ -384,8 +384,12 @@ def prepare(path, output, sites=()):
         destinations[node] = _destination(draft["tenant"], node, names.split(","), pins)
     if destinations:
         draft["fleet_sites"] = destinations
+    if guards:
+        from .membership import grants
+        draft["guards"] = grants(draft["tenant"], destinations, guards)
     _write(target, draft)
     return {"stage": "prepared", "active": False, "identity_env": draft["identity_env"],
+            **({"guards": draft["guards"]} if guards else {}),
             "sites": {node: {k: v["key_env"] for k, v in grant["sources"].items()}
                       for node, grant in destinations.items()},
             "channels": {key: value["key_env"] for key, value in pins.items()}}

@@ -207,8 +207,12 @@ class Node:
     def _check_operation(self, request, ticket):
         self.sync()
         target = request.get("target")
-        require(target in self.cfg["targets"], "unregistered local target")
         ids = claims(self.cfg, request)
+        return self._decide(target, ids, ticket)
+
+    def _decide(self, target, ids, ticket):
+        """Caller holds the transaction and has derived identities from authenticated local context."""
+        require(target in self.cfg["targets"], "unregistered local target")
         require(ids[scope(target)], "missing trusted subject for this operation")
         if target in IMMUTABLE:
             return {"decision": "deny", "reason": "immutable"}

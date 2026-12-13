@@ -28,7 +28,7 @@ from ..control.model import (
     require,
     secret,
 )
-from . import catalogs, discovery, enrollment, fleet, sources, workflow
+from . import catalogs, discovery, enrollment, fleet, membership, sources, workflow
 
 FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
 GOOD = ("observing", "idle")
@@ -126,6 +126,7 @@ def _forward(root, cfg, systems):
         return {}
     adapters.validate_ingress(forwarding)
     fleet.validate_sites(forwarding, pins)
+    membership.credentials(forwarding)
     for src in forwarding["sources"].values():
         require(src["map"] and all(fact in FACTS and fact.startswith(src["domain"] + ".")
                                    for fact in src["map"].values()), "invalid signal map")
@@ -225,7 +226,7 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
     profile = batch.cfg["profiles"][role] if role else {}
     channel = profile["signal"]["channel"] if "signal" in profile else system
     signal = forwarding.get("sources", {}).get(channel)
-    membership = digest([tenant, system, asset["source"]["scope"]]) if role else None
+    member_ref = membership.reference(tenant, system, asset["source"]["scope"]) if role else None
     review_name = system + ".json"
     panel = reviewed / review_name if reviewed and not role and "design" not in asset else None
     if panel and not panel.exists():
@@ -318,7 +319,7 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                     key = "sent" if audience == "central" else "sent:" + audience
                     try:
                         count, stale, state[key] = _send(
-                            engine, destination, channel, rows, now, state.get(key, {}), member=membership)
+                            engine, destination, channel, rows, now, state.get(key, {}), member=member_ref)
                     except FAILURES as exc:
                         report.setdefault("delivery_errors", {})[audience] = type(exc).__name__
                         continue
@@ -416,12 +417,17 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                                  pending.get(a["id"]), owners.get(a["id"]))
                            for a in group)
     removed = sorted(set(before) - ids - set(owners))
+    guards = []
+    if forwarding.get("guards"):
+        require(interval is None or interval < membership.TTL, "poll more often than the signed membership lifetime")
+        guards = membership.publish(engine, forwarding, systems, assets, owners)
     now = int(engine.clock())
     for item, asset in zip(systems, assets):
         if item["stage"] in (*GOOD, "awaiting_checks") and item["latest"] <= now - asset.get("max_age", WINDOW):
             item.pop("gate", None)
             item["stage"] = "stale"
-        elif item.get("gate", {}).get("health_at", now) < now - 30:
+        elif (item.get("gate", {}).get("health_at", now) < now - 30
+              or item.get("gate", {}).get("expires", now + 1) <= now):
             item.pop("gate")
             item["stage"] = "gate_unverified"
         elif require_gates and item["stage"] in GOOD and not item.get("gate"):
@@ -430,7 +436,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     healthy = sum(stages[k] for k in GOOD)
     observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"]
     expires = min([now + max(60, 2 * (interval or 30))] +
-                  [s["gate"]["health_at"] + 31 for s in systems if "gate" in s] +
+                  [min(s["gate"]["health_at"] + 31, s["gate"].get("expires", now + 31))
+                   for s in systems if "gate" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
     problems = sum(g["stage"] != "ready" for g in groups)
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
@@ -446,6 +453,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "healthy_gates": sum("gate" in r for r in systems),
               "recent_gate_checks": sum(bool(r.get("gate", {}).get("recent_checks")) for r in systems),
               "stage": "connected" if assets and healthy == len(assets) and not problems else "attention"}
+    if guards:
+        report["guards"] = guards
+        report["monitored"] += sum("guard_site" in item for item in systems)
     with engine.store.atomic():
         if outbox:
             old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}

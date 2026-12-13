@@ -1,0 +1,375 @@
+"""Fleet-wide admission via workload certificates and an independent, healthy policy site."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import sqlite3
+import subprocess
+import threading
+import time
+from http.client import HTTPException
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+from ..onboarding import catalogs, membership, receiver
+from . import adapters, service, stream
+from .model import (
+    FUTURE,
+    HEX,
+    IMMUTABLE,
+    MAX_BODY,
+    PRESENCE,
+    RECOVERY,
+    SUBJECTS,
+    WINDOW,
+    canonical,
+    digest,
+    exact,
+    mac,
+    name,
+    parse,
+    require,
+    secret,
+)
+
+FAILURES = (ValueError, TypeError, KeyError, IndexError, OverflowError, AttributeError, RecursionError,
+            OSError, sqlite3.Error, subprocess.SubprocessError, HTTPException)
+
+
+def stamp(path):
+    require(not path.is_symlink())
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _frames(site, path, expected, previous):
+    """Match an exact signed spool before advancing. Old data is authenticated before being discarded."""
+    length, checksum = expected
+    require(type(length) is int and 0 <= length <= membership.MAX_SPOOL and HEX.fullmatch(checksum))
+    if not length:
+        require(membership.watermark(path) == expected)
+        return
+    offset, prefix = previous or (0, "")
+    with path.open("rb") as f:
+        data = f.read(membership.MAX_SPOOL + 1)
+    require(len(data) == length and hashlib.sha256(data).hexdigest() == checksum and data.endswith(b"\n"),
+            "evidence does not match the signed directory")
+    if offset and (length < offset or hashlib.sha256(memoryview(data)[:offset]).hexdigest() != prefix):
+        offset = 0
+    now = site.clock()
+    while offset < length:
+        end = data.index(b"\n", offset, offset + MAX_BODY + 1)
+        frame = parse(data[offset:end])
+        event = adapters.verify(site.cfg, frame, None)
+        require("fleet" in site.cfg["sources"][event["source"]] and event["time"] <= now + FUTURE)
+        if event["time"] > now - WINDOW:
+            yield frame
+        offset = end + 1
+
+
+def _consume(site, path, expected, previous):
+    frames = []
+    for frame in _frames(site, path, expected, previous):
+        frames.append(frame)
+        if len(frames) == 256:
+            stream.accept(site.store, site.cfg, frames, site.clock())
+            frames = []
+    if frames:
+        stream.accept(site.store, site.cfg, frames, site.clock())
+
+
+def _settings(cfg):
+    require(cfg["node"] == cfg["audience"] != cfg["canary"] and not cfg.get("spool"))
+    options = cfg["fleet_gate"]
+    require(set(options) <= {"exchange", "credentials", "routes", "source", "sensors"})
+    require(isinstance(options["routes"], dict) and options["routes"])
+    require(1 <= len(options["routes"]) <= 128)
+    channels = {}
+    for key, route in options["routes"].items():
+        src = cfg["sources"][name(key)]
+        exact(route, ("catalog", "targets"))
+        require(HEX.fullmatch(src["fleet"]) and catalogs.GROUP.fullmatch(route["catalog"]))
+        require(type(src["link_actors"]) is bool)
+        targets = route["targets"]
+        require(isinstance(targets, list) and targets and len(targets) == len(set(targets)))
+        require(all(t in cfg["targets"] and t.startswith(src["domain"] + ".")
+                    and t not in IMMUTABLE + RECOVERY for t in targets))
+        channels[key] = src
+    expected = membership.grants(cfg["tenant"], {cfg["node"]: {"sources": channels}}, [cfg["node"]])
+    require(options["credentials"] == expected[cfg["node"]])
+    adapters.validate_ingress(cfg)
+    keys = [secret(cfg["identity_env"]), *(secret(src["key_env"]) for src in cfg["sources"].values()),
+            *(secret(key) for key in options["credentials"].values())]
+    require(len(keys) == len(set(keys)), "use separate attestation and evidence secrets")
+    sensors = options.get("sensors", {})
+    require(isinstance(sensors, dict) and len(sensors) <= 128)
+    for fingerprint, sensor in sensors.items():
+        require(HEX.fullmatch(fingerprint))
+        exact(sensor, ("source", "channels"))
+        src = cfg["sources"][name(sensor["source"])]
+        require(src["format"] == "json" and "fleet" not in src and "fields" not in src
+                and not src.get("milliseconds") and not src.get("aliases"))
+        require(isinstance(sensor["channels"], list) and sensor["channels"])
+        require(all(channels[c]["zone"] != src["zone"] and channels[c]["domain"] != src["domain"]
+                    for c in sensor["channels"]), "independent sensor required")
+    return channels
+
+
+class Managed:
+    """Private site worker. The observer never receives policy signing keys or a product's client credentials."""
+
+    def __init__(self, site, *, pinned=lambda: True):
+        self.site = site
+        cfg = site.cfg
+        self.channels = _settings(cfg)
+        self.node, self.tenant = cfg["node"], cfg["tenant"]
+        self.opts = cfg["fleet_gate"]
+        self.cfg = {"kind": "managed", "source": self.opts["source"]}
+        self.auth = self.opts["credentials"]
+        folder = Path(self.opts["exchange"]).resolve(strict=True)
+        require(folder.is_dir())
+        self.roster = folder / ("roster-" + self.node + ".json")
+        self.spool = folder / ("site-" + self.node + ".jsonl")
+        self.receipts = folder / ("checks-" + self.node + ".json")
+        self.lock, self.pinned = threading.RLock(), pinned
+        self.current = self.version = None
+        self.failures = 0
+        site.store._run("""CREATE TABLE IF NOT EXISTS managed_checks(
+            member TEXT, revision INTEGER, target TEXT, last_at INTEGER, total INTEGER, denied INTEGER,
+            PRIMARY KEY(member, revision, target))""")
+
+    def add(self, field, amount=1):
+        with self.lock:
+            self.failures += amount
+
+    def _version(self):
+        return stamp(self.roster), stamp(self.spool)
+
+    def _load(self):
+        site, now = self.site, self.site.clock()
+        version = self._version()
+        data = membership.read(self.roster, membership.ROSTER, self.auth["roster_env"], self.tenant, self.node, now)
+        require(data["channels"] == digest(self.channels) and HEX.fullmatch(data["nonce"]))
+        require(hmac.compare_digest(data["identity"], mac(secret(site.cfg["identity_env"]),
+                ["roster-identity-v1", self.tenant, self.node, data["nonce"]])), "identity key mismatch")
+        require(type(data["seq"]) is int and data["seq"] > 0)
+        members = data["members"]
+        require(isinstance(members, dict) and len(members) <= catalogs.MAX_MEMBERS)
+        for key, (channel, ref, since, until) in members.items():
+            require(key.partition(".")[0] == self.opts["routes"][channel]["catalog"] and HEX.fullmatch(ref))
+            require(type(since) is int and type(until) is int and 0 <= since <= data["at"] < until
+                    <= data["at"] + membership.TTL)
+        signature = digest(data)
+        with site.store.atomic():
+            high = site.store.get("managed_head", {})
+            require(data["seq"] > high.get("seq", 0) or signature == high.get("digest"),
+                    "superseded membership snapshot")
+            if version != self.version or signature != high.get("digest"):
+                _consume(site, self.spool, data["spool"], high.get("spool"))
+            require(version == self._version(), "concurrent inventory update")
+            site.store.put("managed_head", {"seq": data["seq"], "digest": signature, "spool": data["spool"]})
+        self.current, self.version, self.binding = data, version, signature
+
+    def _health(self):
+        site, now = self.site, self.site.clock()
+        require(self.pinned() and self.current and 0 <= now - self.current["at"] < membership.TTL)
+        require(self.version == self._version(), "inventory changed")
+        slot = site.sync()
+        require(site.active and slot["healthy"] and not slot.get("rolled_back")
+                and slot["high"] == site.active["revision"] and 0 <= now - slot["end"] < membership.TTL)
+        require(site.store.get("managed_head", {}).get("digest") == self.binding)
+        if site.cfg.get("health_path"):
+            sample = service.read(site.cfg["health_path"])
+            require(sample["node"] == self.node and sample["ok"] is True and sample["revision"] == slot["high"]
+                    and type(sample["at"]) is int and slot["start"] <= sample["at"] <= now < sample["at"] + 30)
+        return slot
+
+    def _drain(self):
+        store, now = self.site.store, self.site.clock()
+        while store._all("SELECT 1 FROM control_events WHERE processed=0 AND ts<=? LIMIT 1", (now,)):
+            result = self.site.drain()
+            require(not result["over_budget"] and result["processed"], "incomplete site processing")
+        require(store.get("control_overflow", 0) <= now - WINDOW)
+        require(not store._all("SELECT 1 FROM control_audit WHERE kind='budget_exceeded' AND ts>? LIMIT 1",
+                               (now - WINDOW,)), "incomplete containment")
+
+    def _report(self, slot):
+        now, site, revision = int(self.site.clock()), self.site, slot["high"]
+        checks = {}
+        assigned = {entry[1]: (key, entry) for key, entry in self.current["members"].items()}
+        require(len(assigned) == len(self.current["members"]))
+        for row in site.store._all("SELECT * FROM managed_checks WHERE revision=? AND last_at>? ORDER BY target",
+                                   (revision, now - WINDOW)):
+            ref = row["member"]
+            if ref not in assigned:
+                continue
+            key, (channel, _, _, until) = assigned[ref]
+            if (until <= now or row["target"] not in self.opts["routes"][channel]["targets"]
+                    or row["target"] not in site.active["targets"]):
+                continue
+            count = checks.setdefault(key, [ref, 0, 0, 0, []])
+            count[1] = max(count[1], row["last_at"])
+            count[2] += row["total"]
+            count[3] += row["denied"]
+            count[4].append(row["target"])
+        value = {"tenant": self.tenant, "node": self.node, "at": now, "health_at": slot["end"],
+                 "until": min(self.current["at"], slot["end"]) + membership.TTL,
+                 "revision": revision, "roster": self.binding, "checks": checks}
+        membership.seal(self.receipts, membership.RECEIPT, self.auth["receipt_env"], value)
+        return {"stage": "ready", "revision": revision, "members": len(assigned), "checked": len(checks),
+                "rejected_connections": self.failures, "until": value["until"]}
+
+    def refresh(self):
+        with self.lock:
+            try:
+                require(self.pinned(), "restart after reconfiguration")
+                self._load()
+                result = service.local_tick(self.site)
+                require(not result["errors"])
+                self._drain()
+                slot = self._health()
+                self.site.store._run("DELETE FROM managed_checks WHERE revision!=? OR last_at<=?",
+                                     (slot["high"], self.site.clock() - WINDOW))
+                return self._report(slot)
+            except FAILURES as exc:
+                self.withdraw()
+                return {"stage": "unavailable", "error": type(exc).__name__}
+
+    def withdraw(self):
+        """Failure cannot keep advertising recent admission checks as healthy."""
+        with self.lock:
+            self.current = None
+            try:
+                self.receipts.unlink(missing_ok=True)
+            except OSError:
+                # If the receipt directory is also unavailable, its last signed proof expires independently.
+                self.failures += 1
+
+    def _entry(self, request, member_id):
+        require(request["tenant"] == self.tenant and request["node"] == self.node)
+        require(HEX.fullmatch(request["nonce"]))
+        channel = name(request["channel"])
+        catalog = self.opts["routes"][channel]["catalog"]
+        key = catalogs.identifier(self.tenant, catalog, [member_id])
+        assigned, ref, since, until = self.current["members"][key]
+        require(assigned == channel and since <= self.site.clock() < until)
+        return ref, since
+
+    def _operate(self, request, peer, issued):
+        exact(request, ("tenant", "node", "channel", "target", "actor", "session", "nonce"))
+        channel, target = request["channel"], request["target"]
+        route = self.opts["routes"][channel]
+        require(target in route["targets"] and target in self.site.active["targets"])
+        suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
+        require(peer.endswith(suffix))
+        ref, since = self._entry(request, peer.removesuffix(suffix))
+        require(issued >= since, "reissue the client certificate after a directory reassignment")
+        raw = {k: request.get(k) for k in SUBJECTS}
+        ids = adapters.identities_for(self.site.cfg, self.channels[channel], raw, ref)
+        result = self.site._decide(target, ids, None)
+        denied = result["decision"] != "pass"
+        revision = self.site.active["revision"]
+        now = int(self.site.clock())
+        self.site.store._run("""INSERT INTO managed_checks VALUES(?,?,?,?,1,?)
+            ON CONFLICT(member,revision,target) DO UPDATE SET last_at=excluded.last_at,
+            total=total+1,denied=denied+excluded.denied""", (ref, revision, target, now, int(denied)))
+        return {"decision": result["decision"], "revision": revision}
+
+    def _signal(self, request, fingerprint):
+        """A role's product cannot act as its own independent sensor."""
+        exact(request, ("tenant", "node", "channel", "member", "record", "nonce"))
+        sensor = self.opts["sensors"][fingerprint]
+        channel = request["channel"]
+        require(channel in sensor["channels"] and type(request["member"]) is str)
+        ref, since = self._entry(request, request["member"])
+        record = request["record"]
+        require(set(record) <= {"event", "time", "actor", "session", "id"} and type(record["time"]) is int)
+        require(since <= record["time"] <= self.site.clock() and record["time"] > self.site.clock() - WINDOW)
+        source = sensor["source"]
+        src = self.site.cfg["sources"][source]
+        primary = self.channels[channel]
+        # Only the directory can supply the asset. Keep the primary's per-member identity isolation.
+        scoped = dict(src, fleet=primary["fleet"], link_actors=primary["link_actors"])
+        cfg = dict(self.site.cfg, sources={source: scoped})
+        event = adapters.normalize(cfg, source, record, member=ref)
+        require(event and event["fact"] not in PRESENCE)
+        frame = adapters.seal(self.site.cfg, event)
+        result = stream.accept(self.site.store, self.site.cfg, [frame], self.site.clock())
+        self._drain()
+        return {"decision": "recorded", "accepted": result["accepted"]}
+
+    def handle(self, request, peer, issued, fingerprint, *, signal=False):
+        with self.lock:
+            if not self.current or self._version() != self.version:
+                require(self.refresh()["stage"] == "ready")
+            site = self.site
+            with site.store.atomic():
+                self._health()
+                self._drain()
+                if signal:
+                    response = self._signal(request, fingerprint)
+                else:
+                    require(fingerprint not in self.opts.get("sensors", {}))
+                    response = self._operate(request, peer, issued)
+                self._health()
+                return dict(response, request=digest(request))
+
+    def server(self, root):
+        return receiver.Listener(self, root, handler=Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        gate = self.server.queue
+        try:
+            require(self.path in ("/v1/check", "/v1/evidence") and self.command == "POST")
+            size, = self.headers.get_all("Content-Length", [])
+            media, = self.headers.get_all("Content-Type", [])
+            require(size.isdecimal() and 0 < int(size) <= 8192 and "Transfer-Encoding" not in self.headers
+                    and media.lower() == "application/json" and "Content-Encoding" not in self.headers)
+            raw = self.rfile.read(int(size))
+            require(len(raw) == int(size) and time.time() < self.connection.valid_until)
+            decision = gate.handle(parse(raw, 8192), self.connection.peer_name, self.connection.valid_from,
+                                   hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest(),
+                                   signal=self.path == "/v1/evidence")
+            code, body = (403 if decision["decision"] == "deny" else 200), canonical(decision)
+        except FAILURES:
+            gate.add("rejected")
+            code, body = 403, b""
+        self.send_response(code)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def serve(site, root, interval, emit, pinned):
+    require(.1 <= interval <= 5)
+    gate = Managed(site, pinned=pinned)
+    previous = None
+    with gate.server(root) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            while True:
+                require(pinned(), "restart after config change")
+                result = gate.refresh()
+                summary = {k: v for k, v in result.items() if k != "until"}
+                if summary != previous:
+                    emit(result)
+                    previous = summary
+                time.sleep(interval)
+        except KeyboardInterrupt:
+            return
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+            gate.withdraw()

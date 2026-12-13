@@ -86,6 +86,39 @@ def deployment(env):
     return env["DI_JENKINS_ACTOR"], body
 
 
+def managed_hook(client, identifier, argv):
+    """The product owns the operation and identity. A remote check can only add a veto."""
+    target = NATIVES[identifier][2]
+    if identifier == "linux-open":
+        from .file_gate import serve
+
+        class Host:
+            def __init__(self):
+                self.binding = {"mode": "gate"}
+
+            @staticmethod
+            def before_openFile(actor, body):
+                return body["trusted"] is True and client.permits(target, actor=actor)
+
+        serve(Host(), argv)
+        return False
+    if identifier == "gerrit-review":
+        actor, _ = gerrit(argv)
+    elif identifier == "git-receive":
+        require(not argv)
+        git_updates(sys.stdin.buffer)
+        actor = os.environ["DI_GIT_ACTOR"]
+    elif identifier == "jenkins-deploy":
+        require(not argv)
+        actor, context = deployment(os.environ)
+        if context["approval"] != "yes":
+            return False
+    else:
+        return False
+    require(actor and actor == actor.strip() and actor.isprintable())
+    return client.permits(target, actor=actor)
+
+
 def run(product):
     """Exit nonzero on every missing identity, malformed input, site failure or veto."""
     try:

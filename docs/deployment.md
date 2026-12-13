@@ -29,6 +29,8 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 0.0.0.0:8080 --dashboar
 
 ### Behind nginx, Envoy or Traefik
 
+For opt-in verification before listening, see [startup preparation and its limits](managed-gates.md#prepare-http-defenses-before-opening-a-listener). The authorization endpoint sees request headers only.
+
 ```bash
 immunity authz --listen 127.0.0.1:9191 --dashboard 9190
 immunity authz --print-nginx

@@ -211,9 +211,26 @@ def _start_background(engine: Engine, args: argparse.Namespace) -> None:
         print(f"Dashboard: http://127.0.0.1:{port}")
 
 
+def _prepare(engine, wait, *, surface="server", check_only=False, headers_only=False):
+    from .immune import prepare
+    try:
+        result = prepare.run(engine, wait, surface=surface, check_only=check_only, headers_only=headers_only,
+                             pinned=lambda: cfg.load(engine.home) == engine.config)
+    except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError) as exc:
+        result = {"stage": "invalid_configuration", "error": type(exc).__name__}
+    _print(result)
+    return 0 if result["stage"] == "ready" else 2
+
+
+def cmd_prepare(args: argparse.Namespace) -> int:
+    return _prepare(_engine(args), args.wait, surface=args.surface, check_only=args.check_only)
+
+
 def cmd_proxy(args: argparse.Namespace) -> int:
     from .adapters import http_proxy
     engine = _engine(args)
+    if getattr(args, "prepare", None) is not None and _prepare(engine, args.prepare):
+        return 2
     served = http_proxy.learn_self(engine, args.upstream)
     if served:
         print("Decoys switched off because your server serves these paths: " + ", ".join(served))
@@ -252,6 +269,8 @@ def cmd_authz(args: argparse.Namespace) -> int:
         print(authz.NGINX_SNIPPET)
         return 0
     engine = _engine(args)
+    if getattr(args, "prepare", None) is not None and _prepare(engine, args.prepare, headers_only=True):
+        return 2
     _start_background(engine, args)
     listen = _host_port(args.listen)
     # With --edge this process is the engine an edge in front asks, so it judges.
@@ -740,7 +759,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=["enforce", "observe"])
     p.add_argument("--survey", metavar="PATH", help="also let the AI defender review your code at PATH")
 
+    p = add("prepare", cmd_prepare, "learn and verify configured examples before accepting traffic")
+    p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")
+    p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
+    p.add_argument("--surface", choices=("server", "agent"), default="server")
     p = add("proxy", cmd_proxy, "guard a server by standing in front of it")
+    p.add_argument("--prepare", type=int, metavar="SECONDS", help="require contract checks before listening")
     p.add_argument("--upstream", required=True, help="for example http://127.0.0.1:8000")
     p.add_argument("--listen", default="0.0.0.0:8080")
     p.add_argument("--cert")
@@ -753,6 +777,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dashboard", type=int, metavar="PORT")
 
     p = add("authz", cmd_authz, "answer allow/deny for nginx auth_request, Traefik forwardAuth or Envoy ext_authz")
+    p.add_argument("--prepare", type=int, metavar="SECONDS", help="require header-only contracts before listening")
     p.add_argument("--listen", default="127.0.0.1:9191")
     p.add_argument("--edge", action="store_true",
                    help="keep edge/policy.json current and take in edge/passed.jsonl, for an edge in front")

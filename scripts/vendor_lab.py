@@ -98,6 +98,7 @@ import hudson.tasks.Shell
 def instance = Jenkins.get()
 def realm = new HudsonPrivateSecurityRealm(false)
 def operator = realm.createAccount('operator', System.getenv('LAB_PASSWORD'))
+def peer = System.getenv('LAB_SECOND') ? realm.createAccount('peer', System.getenv('LAB_SECOND')) : null
 instance.securityRealm = realm
 def auth = new FullControlOnceLoggedInAuthorizationStrategy()
 auth.allowAnonymousRead = false
@@ -108,10 +109,18 @@ try {
     for (approved in ['yes', 'no']) {
         def name = 'release-' + approved
         def task = instance.createProject(FreeStyleProject, name)
-        def cause = new Cause.UserIdCause()
-        assert cause.userId == 'operator'
+        def principal = (peer && approved == 'yes') ? peer : operator
+        def asUser = ACL.as2(principal.impersonate2())
+        def cause
+        try {
+            cause = new Cause.UserIdCause()
+            assert cause.userId == principal.id
+        } finally {
+            asUser.close()
+        }
+        def permission = peer ? 'yes' : approved
         task.buildersList.add(new Shell('#!/bin/sh\nset -eu\nexport DI_JENKINS_ACTOR=' + cause.userId +
-          '\nexport DI_DEPLOY_ENV=production DI_CHANGE_APPROVED=' + approved +
+          '\nexport DI_DEPLOY_ENV=production DI_CHANGE_APPROVED=' + permission +
           '\n"$LAB_HOOK"\ntouch "$JENKINS_HOME/$JOB_NAME.executed"\n'))
         task.save()
         assert task.scheduleBuild2(0, cause) != null
@@ -158,7 +167,7 @@ def observe(root, port, path, expected, gate, worker, credential=None):
         engine.store.close()
 
 
-def jenkins(root, war, sdk, gate, worker):
+def jenkins(root, war, sdk, gate, worker, *, managed=False):
     home = root / "controller"
     init = home / "init.groovy.d"
     init.mkdir(parents=True)
@@ -166,6 +175,8 @@ def jenkins(root, war, sdk, gate, worker):
     port = available_port()
     env = dict(_env(gate), HOME=str(root), JENKINS_HOME=str(home), LAB_HOOK=str(sdk / "di-jenkins"),
                LAB_PASSWORD=secrets.token_hex(32))
+    if managed:
+        env["LAB_SECOND"] = secrets.token_hex(32)
     cmd = java(root, war)
     cmd.insert(1, "-Djenkins.install.runSetupWizard=false")
     cmd += ["--httpListenAddress=127.0.0.1", "--httpPort=" + str(port)]
@@ -184,20 +195,25 @@ def jenkins(root, war, sdk, gate, worker):
             require((home / (name + ".executed")).exists() == (result == "SUCCESS"), "wrong deployment state")
             if result == "FAILURE":
                 log = fetch(port, url + "consoleText", {"Authorization": "Basic " + auth})
-                require(b"registered local gate" in log, "job failed outside the hook")
+                require((b"refused by the managed site" if managed else b"registered local gate") in log,
+                        "job failed outside the hook")
+        if managed:
+            return {"version": "2.580.3", "builds": [item["result"] for item in results],
+                    "native_change_approvals": 2, "deployments": 1}
         detected = observe(root, port, "/job/release-yes/1/api/json", "jenkins-build", gate, worker,
                            "operator:" + env["LAB_PASSWORD"])
     return {"version": "2.580.3", "builds": [item["result"] for item in results], "deployments": 1,
             "detected": detected[0], "auto_discovered_jobs": detected[1]}
 
 
-def gerrit(root, war, sdk, gate, worker):
+def gerrit(root, war, sdk, gate, worker, *, before_delete=None):
     site = root / "server"
     env = dict(_env(gate), HOME=str(root))
     def run(*cmd, denied=False):
         proc = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=100, check=False)
         if denied:
-            require(proc.returncode and b"registered local gate" in proc.stderr, "wrong rejection")
+            refused = b"refused by the managed site" if before_delete else b"registered local gate"
+            require(proc.returncode and refused in proc.stderr, "wrong rejection")
         elif proc.returncode:
             raise RuntimeError(f"{cmd[0]} failed at {cmd[-1]}")
         return proc.stdout
@@ -250,9 +266,13 @@ def gerrit(root, war, sdk, gate, worker):
         git("-C", repo, "commit", "--allow-empty", "-m", "Release")
         ref = "refs/heads/main"
         git("-C", repo, "push", "origin", "HEAD:" + ref)
+        if before_delete:
+            before_delete()
         git("-C", repo, "push", "origin", ":" + ref, denied=True)
         head = git("-C", repo, "ls-remote", "origin", ref).split()[0]
         require(head == git("-C", repo, "rev-parse", "HEAD").strip())
+        if before_delete:
+            return {"version": "3.14.6", "updated": True, "delete_refused": True, "ref_preserved": True}
         detected = observe(root, http, "/projects/sample/commits/" + head.decode(), "gerrit-commit", gate, worker)
     return {"version": "3.14.6", "updated": True, "delete_refused": True, "ref_preserved": True,
             "detected": detected[0], "auto_discovered_projects": detected[1]}

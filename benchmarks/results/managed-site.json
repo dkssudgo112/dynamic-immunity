@@ -1,0 +1,8 @@
+{
+  "checked": 2,
+  "new_member_denied_after_independent_signal": true,
+  "other_member_allowed": true,
+  "pre_activation_refused": true,
+  "scope": "separate CLI process, synthetic workload and pilot, real site observation",
+  "startup_seconds": 31.25
+}

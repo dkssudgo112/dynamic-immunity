@@ -340,13 +340,13 @@ class Listener(socketserver.ThreadingTCPServer):
     daemon_threads = False
     request_queue_size = 32
 
-    def __init__(self, queue, root):
+    def __init__(self, queue, root, *, handler=None):
         self.queue = queue
         self.slots = threading.BoundedSemaphore(32)
         self.lock = threading.Lock()
         self.opened = set()
         self.context, address = _trust(root, queue.cfg["source"])
-        super().__init__(address, Syslog if queue.cfg["kind"] == "syslog-tls" else Web)
+        super().__init__(address, handler or (Syslog if queue.cfg["kind"] == "syslog-tls" else Web))
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
@@ -370,6 +370,7 @@ class Listener(socketserver.ThreadingTCPServer):
         with self.context.wrap_socket(request, server_side=True) as conn:
             cert = conn.getpeercert()
             conn.peer_name = _peer(cert, self.queue.cfg["source"])
+            conn.valid_from = ssl.cert_time_to_seconds(cert["notBefore"])
             conn.valid_until = ssl.cert_time_to_seconds(cert["notAfter"])
             if self.queue.cfg["kind"] == "syslog-tls":
                 conn.settimeout(60)

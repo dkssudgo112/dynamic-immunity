@@ -6,6 +6,8 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [Workload checks](managed_gate.py) | [Signed directory and mTLS operation latency](results/managed-gate-bench.json), [site startup](results/managed-site.json), [Git and SQL](results/managed-gate.json), [JVM servers](results/managed-vendor.json) | `PYTHONPATH=src:scripts python benchmarks/managed_gate.py`. [Lab dependencies](../docs/inventory-labs.md) |
+| [Startup preparation](../scripts/prepare_lab.py) | [Normal and restricted backend deliveries](results/prepare-lab.json) before and after contract preparation | `PYTHONPATH=src python scripts/prepare_lab.py` |
 | [Managed assets](managed_assets.py) | [4,096 assets with two signed destinations](results/managed-assets.json), [new members reaching a SQL guard](results/fleet-gate.json), [NetBox and Ansible recovery](results/fleet-netbox.json) | `PYTHONPATH=src python benchmarks/managed_assets.py`. See [integration dependencies](../docs/inventory-labs.md) for the other labs |
 | [Session lab](../scripts/session_lab.py) | [One permitted sign-out, unaffected parallel logins, app access before and after](results/session-lab.json) | OpenSSH, plus Java 21 and a verified Keycloak 26.8.2 distribution for the second product |
 | [Push and connection labs](../docs/inventory-labs.md) | [Authenticated Syslog and OTLP](results/receiver-lab.json), [HAProxy with Redis](results/haproxy-lab.json), [model-authored field selection](results/haproxy-model.json) | See the lab guide for local dependencies and optional model calls |

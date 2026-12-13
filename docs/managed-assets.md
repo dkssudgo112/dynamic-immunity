@@ -1,5 +1,7 @@
 # Connect new managed assets by role
 
+See [workload admission and check receipts](managed-gates.md) to add `--guard` to a site and attach product callbacks.
+
 [한국어 운영 가이드](managed-assets.ko.md) · [Catalogs](catalogs.md) · [Site policy](enterprise.md) · [Lab evidence](inventory-labs.md)
 
 A `fleet` catalog joins an authorized directory with a shared audit feed. A new member of a reviewed role inherits its observation profile and can start sending signed facts at the next poll. The directory never selects credentials, commands, destinations, permission grants or model prompts. The separate [`immunity fleet` command](fleet.md) shares web defense across installations.

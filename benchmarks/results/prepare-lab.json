@@ -1,0 +1,19 @@
+{
+  "observation_seconds": 75,
+  "scope": "loopback Python HTTP proxy and service, synthetic contracts, fresh state per arm",
+  "start_during_observation": {
+    "backend_deliveries": 28,
+    "normal_allowed": 16,
+    "restricted_denied": 0,
+    "restricted_total": 12,
+    "startup_seconds": 0.21
+  },
+  "unready_listener_refused": true,
+  "wait_for_checks": {
+    "backend_deliveries": 16,
+    "normal_allowed": 16,
+    "restricted_denied": 12,
+    "restricted_total": 12,
+    "startup_seconds": 80.99
+  }
+}

@@ -519,7 +519,7 @@ def _replay(engine, cases, key, *, persist):
 
 
 def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: bool = False,
-        advisory: bool = False) -> dict[str, Any]:
+        advisory: bool = False, contract_surface: str | None = None) -> dict[str, Any]:
     from . import hyper, research
 
     learning = engine.config["learning"]
@@ -539,8 +539,11 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             engine.store.put("exposure_review", report)
         return report
     cases = [] if reactive else contracts(engine)
+    if contract_surface:
+        cases = [case for case in cases if case.surface == contract_surface]
     protected = cases[:]
-    cases.extend(_observed(engine, uncovered=adaptive))
+    if not contract_surface:
+        cases.extend(_observed(engine, uncovered=adaptive))
     if reactive and not cases:
         return {"skipped": "insufficient evidence"}
     state = engine.store.get("evolution", {})

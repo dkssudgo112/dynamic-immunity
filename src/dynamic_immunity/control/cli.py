@@ -12,7 +12,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from . import adapters, gates, node, policy, release, service, stream
-from .model import MAX_BODY, Refused, canonical, digest, parse, require
+from .model import MAX_BODY, Refused, canonical, digest, exact, parse, require
 from .service import read
 
 
@@ -44,6 +44,13 @@ def register(parent):
     command("attest", "sign successful canary observations", "key")
     command("status", "show current local deployment and last tick")
     command("actions", "show pending site-specific leases")
+    fleet = command("fleet-serve", "check product actions against a signed, live directory over mutual TLS")
+    fleet.add_argument("--interval", type=float, default=1)
+    command("fleet-check", "check a product action using the local workload certificate and JSON on stdin")
+    hook = command("fleet-hook", "run a trusted product callback through the mutual TLS gate")
+    hook.add_argument("product", choices=("git-receive", "gerrit-review", "jenkins-deploy", "linux-open"))
+    hook.add_argument("arguments", nargs=argparse.REMAINDER)
+    command("fleet-signal", "submit an independent sensor observation using its certificate and JSON on stdin")
     sessions = command("sessions", "observe session directories or process explicitly approved responses")
     sessions.add_argument("--interval", type=int, help="repeat until stopped, at least five seconds")
     command("session-status", "show recent pseudonymous session action receipts")
@@ -107,6 +114,20 @@ def _execute(args):
     engine = None if args.config else _engine(args)
     config = read(args.config) if args.config else engine.config.get("control", {})
     require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op in ("fleet-check", "fleet-signal", "fleet-hook"):
+        from .managed_client import Client
+        require(args.config)
+        client = Client(Path(args.config).resolve().parent, config)
+        if op == "fleet-hook":
+            from ..onboarding.native import managed_hook
+            args_list = args.arguments[1:] if args.arguments[:1] == ["--"] else args.arguments
+            return {"decision": "pass" if managed_hook(client, args.product, args_list) else "deny"}
+        body = parse(sys.stdin.buffer.read(8193), 8192)
+        if op == "fleet-check":
+            require(set(body) <= {"actor", "session", "target"})
+            return client.check(**body)
+        exact(body, ("member", "record"))
+        return client.signal(**body)
     if op == "session-collect":
         from .sessions import collect
         root = Path(args.config).resolve().parent if args.config else engine.home.resolve()
@@ -167,6 +188,12 @@ def _execute(args):
         return result
 
     site = node.Node(store, config, engine.clock)
+    if op == "fleet-serve":
+        from .managed import serve
+        require(args.config, "use an explicit site file")
+        root, pin = Path(args.config).resolve().parent, digest(config)
+        return serve(site, root, args.interval, _emit,
+                     lambda: Path(args.config).resolve().parent == root and digest(read(args.config)) == pin)
     if op in ("sessions", "session-status", "session-review", "session-reconcile"):
         from . import sessions
         if op == "session-status":
@@ -231,11 +258,13 @@ def _execute(args):
 def run(args):
     try:
         result = _execute(args)
-        if result is not None and args.operation != "gerrit":
+        if result is not None and args.operation not in ("gerrit", "fleet-hook"):
             _emit(result)
         if args.operation == "session-reconcile":
             return 0 if result.get("state") == "reconciled" else 1
-        if args.operation in ("check", "gerrit"):
+        if args.operation in ("check", "gerrit", "fleet-check", "fleet-hook"):
+            if args.operation == "fleet-hook" and result["decision"] != "pass":
+                print("Operation refused by the managed site.", file=sys.stderr)
             return 0 if result.get("decision") == "pass" else 1
         return 1 if args.operation in ("tick", "sessions") and result and result.get("errors") else 0
     except (ValueError, KeyError, OSError, OverflowError, IndexError, AttributeError, RecursionError,

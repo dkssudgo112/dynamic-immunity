@@ -1,0 +1,24 @@
+{
+  "gerrit-review": {
+    "checks": 2,
+    "delete_refused": true,
+    "denied": 1,
+    "ref_preserved": true,
+    "target": "gerrit.push",
+    "updated": true,
+    "version": "3.14.6"
+  },
+  "jenkins-deploy": {
+    "builds": [
+      "SUCCESS",
+      "FAILURE"
+    ],
+    "checks": 2,
+    "denied": 1,
+    "deployments": 1,
+    "native_change_approvals": 2,
+    "target": "jenkins.deploy",
+    "version": "2.580.3"
+  },
+  "scope": "disposable JVM servers, real TLS clients, synthetic cases, approvals and timing"
+}

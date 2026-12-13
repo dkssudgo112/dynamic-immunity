@@ -183,7 +183,8 @@ def _refused(data: dict[str, Any], reason: str) -> dict[str, Any]:
     return {"accepted": False, "id": data.get("id", ""), "state": "refused", "reason": reason, "replay": None}
 
 
-def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[str]]:
+def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface: str | None = None,
+          hold_promotions: bool = False) -> dict[str, list[str]]:
     """Advance every antibody one step. ``reviewer`` is an optional second opinion before promotion."""
     now = engine.clock()
     wait = engine.config["learning"]["observe_seconds"]
@@ -193,6 +194,8 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
     current = {digest(item) for item in learning.get("contracts", [])}
     for record in engine.store.antibodies(states=("observing", "active")):
         contract = record["rule"].get("_contract")
+        if contract_surface and (not contract or record["surface"] != contract_surface or record["evidence"]):
+            continue
         if contract and contract not in current:
             _set(engine, record, "retired", "operator contract changed or was removed")
             changed["expired"].append(record["id"])
@@ -212,6 +215,9 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None) -> dict[str, list[st
             if problem:
                 _set(engine, record, "rejected", problem)
                 changed["rejected"].append(record["id"])
+                continue
+            if hold_promotions:
+                changed["held"].append(record["id"])
                 continue
             if reviewer is not None:
                 agreed, why = reviewer(record)

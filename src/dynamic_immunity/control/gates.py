@@ -50,6 +50,10 @@ def guarded_database(site, path, actor):
     require({"database.read", "database.write", "database.admin"} <= set(site.cfg["targets"]),
             "all database authorizer operations must be registered")
     require(claims(site.cfg, {"actor": actor})["actor"], "trusted database actor required")
+    return _authorized_database(path, lambda target: site.check({"target": target, "actor": actor})["decision"] == "pass")
+
+
+def _authorized_database(path, permitted):
     # 3.10 enforces a minimum cache size even when zero was requested.
     connection = sqlite3.connect(path, cached_statements=0, factory=_GuardedConnection)
 
@@ -63,8 +67,7 @@ def guarded_database(site, path, actor):
         else:
             operation = "admin"
         try:
-            answer = site.check({"target": "database." + operation, "actor": actor})
-            if answer["decision"] == "pass":
+            if permitted("database." + operation):
                 return sqlite3.SQLITE_OK
         except Exception:
             pass

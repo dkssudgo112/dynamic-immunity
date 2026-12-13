@@ -1,0 +1,20 @@
+{
+  "git": {
+    "different_actor_push_accepted": true,
+    "push_checks": 3,
+    "ref_preserved_after_denial": true,
+    "scope": "disposable bare Git repository, synthetic identities and approvals"
+  },
+  "sqlite": {
+    "different_user_on_same_device_allowed": true,
+    "expired_membership_rejected": true,
+    "fresh_checks_before_requests": 0,
+    "joined_without_restart": true,
+    "members_checked": 2,
+    "removed_rejected": true,
+    "same_user_on_other_device_allowed": true,
+    "scope": "local mutual TLS, signed policy and SQLite, synthetic risk, approvals and soak",
+    "selected_connection_denied": true,
+    "unlisted_rejected": true
+  }
+}
