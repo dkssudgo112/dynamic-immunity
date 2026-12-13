@@ -1145,11 +1145,11 @@ class TheEdgeProxyAlone(unittest.TestCase):
         got = {}
 
         def client(name, first, drop=b"", drops=0):
-            started = time.time()
+            started = time.monotonic()
             received = b""
             with socket.create_connection(("127.0.0.1", self.port), timeout=1.0) as connection:
                 connection.sendall(first.replace(b"CLIENT", self.client.encode()))
-                while time.time() - started < 60:
+                while time.monotonic() - started < 60:
                     try:
                         piece = connection.recv(65536)
                     except socket.timeout:
@@ -1165,7 +1165,7 @@ class TheEdgeProxyAlone(unittest.TestCase):
                     if not piece:
                         break
                     received += piece
-            got[name] = (received, time.time() - started)
+            got[name] = (received, time.monotonic() - started)
 
         head = b"POST /upload HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\n"
         clients = [

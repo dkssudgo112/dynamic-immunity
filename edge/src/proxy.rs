@@ -467,6 +467,23 @@ const HEAD_AT_ONCE: usize = 8192;
 
 /// Read once, `most` bytes at most, waiting `wait` at most.
 fn read_within(client: &mut TcpStream, buffer: &mut Vec<u8>, most: usize, wait: Duration, waits: &mut Waits) -> Came {
+    until_timeout(wait, |left| read_once(client, buffer, most, left, waits))
+}
+
+/// Socket timers can wake slightly early. Only the original monotonic deadline ends the wait.
+fn until_timeout(wait: Duration, mut read: impl FnMut(Duration) -> Came) -> Came {
+    let started = Instant::now();
+    let mut left = wait;
+    while !left.is_zero() {
+        match read(left) {
+            Came::Nothing => left = wait.saturating_sub(started.elapsed()),
+            arrived => return arrived,
+        }
+    }
+    Came::Nothing
+}
+
+fn read_once(client: &mut TcpStream, buffer: &mut Vec<u8>, most: usize, wait: Duration, waits: &mut Waits) -> Came {
     if waits.0 != Some(wait) {
         if client.set_read_timeout(Some(wait)).is_err() {
             return Came::End;
@@ -1542,6 +1559,24 @@ fn splice(client: &TcpStream, upstream: &TcpStream) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn early_timer_wakeup_keeps_the_original_deadline() {
+        let mut waits = Vec::new();
+        let outcome = until_timeout(Duration::from_secs(10), |left| {
+            waits.push(left);
+            if waits.len() == 1 {
+                std::thread::sleep(Duration::from_millis(2));
+                Came::Nothing
+            } else {
+                Came::Bytes
+            }
+        });
+        assert!(matches!(outcome, Came::Bytes));
+        assert_eq!(waits.len(), 2);
+        assert!(waits[1] < waits[0]);
+        assert!(matches!(until_timeout(Duration::ZERO, |_| panic!("expired")), Came::Nothing));
+    }
 
     fn vetted(text: &str) -> Result<Framing, Refusal> {
         vet(&parse_head(text.as_bytes()))
