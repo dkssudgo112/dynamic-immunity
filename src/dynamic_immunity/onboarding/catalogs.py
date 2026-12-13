@@ -14,14 +14,15 @@ from urllib.parse import urlencode
 
 from ..control import adapters, service, session_products
 from ..control.model import HEX, OPERATIONS, canonical, digest, exact, name, parse, require, secret
-from . import discovery, fleet, oauth, sources
+from . import backups, discovery, fleet, oauth, sources, velero
 
 MAX_MEMBERS = 4096
 GROUP = re.compile(r"[a-z][a-z0-9_-]{0,30}")
 NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
-           "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network"}
+           "velero": "backup", "velero-restores": "recovery",
+           "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network", "restic": "backup"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
 
@@ -41,6 +42,7 @@ class Member:
     scope: str = ""
     profile: str = ""
     since: int = 0
+    backup: dict = field(default_factory=dict)
 
 
 class Batch:
@@ -82,6 +84,7 @@ class Batch:
 
     def state(self):
         return {"binding": self.binding, "members": sorted(self.members), "cursor": self.cursor,
+                **({"repository": self.repository} if hasattr(self, "repository") else {}),
                 "receipts": self.receipts, **({"assignments": self.assignments} if self.assignments else {})}
 
     def asset(self, key):
@@ -188,7 +191,7 @@ def _reader(root, cfg):
     context = None
     if "ca" in source:
         context = ssl.create_default_context(cafile=str(sources.local(root, source["ca"])))
-    if cfg["kind"] in ("kubernetes", "vcenter", "azure-vdi"):
+    if cfg["kind"] in ("kubernetes", "vcenter", "azure-vdi", "velero", "velero-restores"):
         require(host.scheme == "https" and "key_env" in source and source.get("auth", "bearer") == "bearer")
     def get(path, params=None, accept="application/json", *, total=False):
         query = "?" + urlencode(params) if params else ""
@@ -499,6 +502,12 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
         listener.fetch(batch)
     elif cfg["kind"] == "fleet":
         fleet.load(batch, root, now, _reader, _otel)
+    elif cfg["kind"] == "restic":
+        # Changes to a sample or schedule must not erase a repository's high water marks.
+        batch.repository = digest([tenant, cfg["id"], cfg["source"]["id"], cfg["tag"]])
+        if previous.get("repository") == batch.repository:
+            batch.prior = previous
+        backups.load(batch, root, now)
     elif cfg["kind"] in session_products.KINDS:
         _sessions(batch, root, now)
     elif cfg["kind"] == "haproxy":
@@ -512,6 +521,8 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
         get = _reader(root, cfg)
         if cfg["kind"] in ("prometheus", "vcenter"):
             {"prometheus": _prometheus, "vcenter": _vcenter}[cfg["kind"]](batch, get, now)
+        elif cfg["kind"] in ("velero", "velero-restores"):
+            velero.load(batch, get, now)
         else:
             {"kubernetes": _kubernetes, "jenkins": _jenkins, "gerrit": _gerrit,
              "azure-vdi": _azure}[cfg["kind"]](batch, get)
@@ -550,6 +561,8 @@ def load(root, cfg, store, now, failures, listeners=None, monitor=None):
             reports[-1]["fleet"] = batch.coverage
         if hasattr(batch, "stats"):
             reports[-1]["receiver"] = batch.stats
+        if hasattr(batch, "backup"):
+            reports[-1]["backup"] = batch.backup
         batches.append((slot, batch))
         owners.update({entry["id"]: batch for entry in entries})
         assets.extend(entries)

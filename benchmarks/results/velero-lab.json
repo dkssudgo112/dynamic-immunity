@@ -1,0 +1,17 @@
+{
+  "api": "velero.io/v1",
+  "before": {
+    "snapshot_missing": 2
+  },
+  "controller": "synthetic",
+  "mixed": {
+    "backup_failed": 1,
+    "observing": 2,
+    "restore_failed": 1
+  },
+  "namespace_grant": "list",
+  "next": {
+    "observing": 3,
+    "restore_failed": 1
+  }
+}

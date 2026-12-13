@@ -241,6 +241,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
         if batch is not None:
             member = batch.members[system]
             report.update(catalog=batch.group, level=member.level, reachable=not batch.failed)
+            if member.backup:
+                report.update(backup=member.backup)
             if role:
                 report.update(domain=profile["domain"], assigned=True)
                 if signal:
@@ -248,7 +250,7 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.stage:
                 report["stage"] = member.stage
                 return report
-            rows, cursor, rejected = member.rows, batch.cursor, 0
+            rows, cursor, rejected = member.rows, {} if member.backup else batch.cursor, 0
         else:
             rows, cursor, rejected = (pending.result() if pending else
                                       sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
@@ -423,6 +425,14 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         guards = membership.publish(engine, forwarding, systems, assets, owners)
     now = int(engine.clock())
     for item, asset in zip(systems, assets):
+        sample = item.get("backup", {})
+        if item["stage"] in GOOD and sample.get("valid_until", now + 1) <= now:
+            item["stage"] = "backup_expired"
+            item.pop("gate", None)
+        if sample.get("check") == "verified" and sample["expires"] <= now:
+            sample.update(check="expired")
+            item["stage"] = "sample_pending"
+            item.pop("gate", None)
         if item["stage"] in (*GOOD, "awaiting_checks") and item["latest"] <= now - asset.get("max_age", WINDOW):
             item.pop("gate", None)
             item["stage"] = "stale"
@@ -436,11 +446,20 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     healthy = sum(stages[k] for k in GOOD)
     observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"]
     expires = min([now + max(60, 2 * (interval or 30))] +
+                  [r["backup"]["valid_until"] for r in systems if r["stage"] in GOOD and
+                   "valid_until" in r.get("backup", {})] +
+                  [r["backup"]["expires"] for r in systems if r.get("backup", {}).get("check") == "verified"] +
                   [min(s["gate"]["health_at"] + 31, s["gate"].get("expires", now + 31))
                    for s in systems if "gate" in s] +
                   [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
     problems = sum(g["stage"] != "ready" for g in groups)
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
+              "backup_attempts": sum(g.get("backup", {}).get("attempts", 0) for g in groups),
+              "backup_verified": sum(s.get("backup", {}).get("check") == "verified" for s in systems),
+              "backup_failed": stages["sample_failed"],
+              "backup_missing": stages["snapshot_missing"], "backup_regressed": stages["snapshot_regressed"],
+              "backup_job_failures": stages["backup_failed"], "backup_expired": stages["backup_expired"],
+              "restore_job_failures": stages["restore_failed"],
               "listed": stages["listed"], "metric_sources": sum(s.get("level") == "metric" for s in systems),
               "catalog_events": sum(s.get("level") in ("event", "audit")
                                     and s["stage"] in (*GOOD, "gate_unverified", "awaiting_checks") for s in systems),
@@ -492,6 +511,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
         bucket["polls"] += 1
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
+                    "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
+                    "backup_job_failures", "backup_expired", "restore_job_failures",
                     "listed", "metric_sources", "catalog_events", "catalog_metrics", "catalog_errors"):
             bucket[key] = bucket.get(key, 0) + report[key]
         engine.store.put("connection_daily", daily)
@@ -506,7 +527,13 @@ def status(engine, history=False):
     if invalid or stopped or report["expires"] <= engine.clock():
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
-                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0)
+                      recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0)
+        for item in report["systems"]:
+            if item.get("backup", {}).get("check") == "verified":
+                item["backup"]["check"] = "expired"
+        for group in report.get("catalogs", []):
+            if "backup" in group:
+                group["backup"]["verified"] = 0
     if history:
         report["history"] = engine.store.get("connection_history", [])
         report["daily"] = list(engine.store.get("connection_daily", {}).values())

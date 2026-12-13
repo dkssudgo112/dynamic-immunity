@@ -60,6 +60,13 @@ def register(parent):
     command("history", "show the latest site deployment and action receipts")
     command("ack", "record a local bridge receipt", "identifier").add_argument("outcome", choices=("applied", "failed"))
     command("ticket", "issue a one-use recovery ticket", "request", "key")
+    command("restore-points", "list eligible snapshots for a scoped recovery job", "job")
+    command("restore-request", "request a quarantine restore with actor JSON on stdin", "job").add_argument(
+        "--snapshot", help="full eligible snapshot ID, defaults to the newest at request time")
+    command("restore-review", "inspect a local recovery plan and its approval", "identifier")
+    command("restore-sign", "sign a reviewed approval offline", "review", "key").add_argument("--digest", required=True)
+    command("restore-status", "inspect recovery claims and verified output receipts")
+    command("restore-worker", "process separately authorized recovery jobs").add_argument("--interval", type=int)
     command("check", "veto a trusted operation, returning exit code 1 for a denial", "request").add_argument("--ticket")
     command("gerrit", "synchronous ref-update or commit-received hook").add_argument("hook", nargs=argparse.REMAINDER)
     command("context", "encode the identity context for local OPA", "request")
@@ -148,6 +155,13 @@ def _execute(args):
         return release.publish(read(args.approved), config, args.key, time.time(), read(args.proof) if args.proof else None)
     if op == "ticket":
         return node.recovery_ticket(config, read(args.request), args.key, time.time())
+    if op == "restore-sign":
+        from . import recovery
+        require(args.config, "an independent trust file is required")
+        packet = read(args.review)
+        exact(packet, {"status", "statement", "digest"})
+        require(packet["status"] == "approved" and packet["digest"] == args.digest)
+        return recovery.sign(config, packet["statement"], args.digest, args.key, time.time())
 
     engine = engine or _engine(args)
     store, now = engine.store, engine.clock()
@@ -188,6 +202,35 @@ def _execute(args):
         return result
 
     site = node.Node(store, config, engine.clock)
+    if op.startswith("restore-"):
+        from . import recovery
+        require(args.config, "use an explicit recovery site file")
+        root, pin = Path(args.config).resolve().parent, digest(config)
+        outbox = _outbox(engine)
+        worker = recovery.Worker(site, outbox, root,
+                                 lambda: Path(args.config).resolve().parent == root and digest(read(args.config)) == pin)
+        if op == "restore-points":
+            return worker.points(args.job)
+        if op == "restore-review":
+            return worker.review(args.identifier)
+        if op == "restore-request":
+            result = worker.request(args.job, parse(sys.stdin.buffer.read(2049), 2048), args.snapshot)
+            outbox.pump(deliver_only=True)
+            return result
+        if op == "restore-status":
+            return worker.status()
+        require(op == "restore-worker" and (args.interval is None or 5 <= args.interval <= 3600))
+        try:
+            while True:
+                outbox.pump(deliver_only=True)
+                result = worker.tick()
+                outbox.pump(deliver_only=True)
+                if args.interval is None:
+                    return result
+                _emit(result)
+                time.sleep(args.interval)
+        except KeyboardInterrupt:
+            return
     if op == "fleet-serve":
         from .managed import serve
         require(args.config, "use an explicit site file")
@@ -266,7 +309,7 @@ def run(args):
             if args.operation == "fleet-hook" and result["decision"] != "pass":
                 print("Operation refused by the managed site.", file=sys.stderr)
             return 0 if result.get("decision") == "pass" else 1
-        return 1 if args.operation in ("tick", "sessions") and result and result.get("errors") else 0
+        return 1 if args.operation in ("tick", "sessions", "restore-worker") and result and result.get("errors") else 0
     except (ValueError, KeyError, OSError, OverflowError, IndexError, AttributeError, RecursionError,
             sqlite3.Error, TypeError, csv.Error, HTTPException, subprocess.SubprocessError) as exc:
         message = str(exc) if isinstance(exc, Refused) else "invalid input or local operation failed"

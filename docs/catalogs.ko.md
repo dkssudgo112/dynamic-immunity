@@ -39,6 +39,8 @@ immunity --home .immunity/observer onboard connections --history
 | `otlp` | 서비스 네임스페이스와 서비스 이름, 선택적으로 인스턴스 | [OTLP JSON 로그](https://opentelemetry.io/docs/specs/otlp/)의 시각, 이벤트 이름과 선택적 `user.id`. 본문은 폐기 |
 | `prometheus` | 지정한 job의 인스턴스 | [instant query](https://prometheus.io/docs/prometheus/latest/querying/api/)로 같은 시점의 `up`과 원본 표본 시각 조회. 수집 실패 시 `target_down` |
 | `jenkins` | 루트의 각 작업 | 완료된 마지막 빌드. 이력이 없거나 하위 폴더인 경우 대기 상태 |
+| `restic` | 저장소 ID, 호스트 이름과 정렬한 원본 경로 목록으로 식별한 백업 대상 | [암호화 저장소 연결](recovery.ko.md) 후 시점 후퇴·누락 감시와 선택 파일 검증 |
+| `velero`, `velero-restores` | 네임스페이스별 예약 작업 또는 복구 작업 | [백업·복구 상태](recovery.ko.md)에서 최근 결과, 부분 실패, 만료 확인 |
 | `gerrit` | 지정한 접두사의 [프로젝트](https://gerrit-review.googlesource.com/Documentation/rest-api-projects.html) | 읽을 수 있는 프로젝트 목록. 푸시 검사는 [별도 훅](extensions.ko.md)으로 확인 |
 | `kubernetes` | 한 네임스페이스의 `pods`, `deployments`, `services`, `statefulsets` 또는 `daemonsets` | 기본은 [메타데이터 목록](https://kubernetes.io/docs/reference/using-api/api-concepts/#metadata-only-fetches). Pod는 아래 절차로 개별 검사까지 확인 |
 | `govc`, `vcenter` | VM 관리 객체 ID | 전원 상태를 조회한 시각과 결과 |

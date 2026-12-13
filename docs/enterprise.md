@@ -1,5 +1,7 @@
 # Enterprise policy learning and local enforcement
 
+For backup services see [Restic file verification, signed quarantine restores and Velero job monitoring](recovery.md). Storage immutability and routing traffic to a recovered service remain independent operator controls.
+
 For active logins, see [session directories and approved responses](sessions.md). Central evidence collection and local response use separate audiences. Presence facts alone cannot trigger a restriction.
 
 [한국어 운영 가이드와 전체 실험](enterprise.ko.md) · [Code](../src/dynamic_immunity/control/) · [Tests](../tests/test_control.py) · [Measurements](../benchmarks/results/enterprise.json)

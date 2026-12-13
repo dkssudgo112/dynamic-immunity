@@ -13,6 +13,7 @@ from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
 from . import (
     admission,
+    backups,
     catalogs,
     discovery,
     fleet,
@@ -39,6 +40,14 @@ def register(parser):
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
+    repo = add("restic-draft", "pin one authorized backup repository", "tenant", "group", "source", "output")
+    repo.add_argument("--tag", required=True)
+    repo.add_argument("--max-age", type=int, default=86400)
+    samples = add("restic-config", "match known workloads and prepare verification grants offline",
+                  "inventory", "grants", "output")
+    samples.add_argument("--restore-site", nargs=2, metavar=("SITE", "COPY"))
+    samples.add_argument("--directory", default="quarantine")
+    samples.add_argument("--exchange", default="exchange")
     grants = add("fleet-config", "prepare pinned signing channels for approved management profiles", "inventory", "output")
     grants.add_argument("--site", action="append", default=[], metavar="NODE=CHANNEL[,CHANNEL]",
                         help="also sign selected channels separately for this site, repeatable")
@@ -182,6 +191,13 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "restic-draft":
+            emit(backups.draft(args.tenant, args.group, args.source, args.output, args.tag, args.max_age))
+            return 0
+        if args.task == "restic-config":
+            emit(backups.prepare(args.inventory, args.grants, args.output, args.restore_site,
+                                 args.directory, args.exchange))
+            return 0
         if args.task == "fleet-draft":
             emit(fleet.draft(args.inventory, args.output))
             return 0

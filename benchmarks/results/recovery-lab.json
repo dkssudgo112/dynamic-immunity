@@ -1,0 +1,23 @@
+{
+  "excluded_by_tag": 1,
+  "observed_workloads": 2,
+  "recovery": {
+    "duplicate_writes": 0,
+    "outcomes": {
+      "declined": 1,
+      "refused": 1,
+      "verified": 1
+    },
+    "pinned_snapshot": true,
+    "readback": {
+      "rows": 100,
+      "sum": 5050
+    }
+  },
+  "remote_requests": "GET/HEAD",
+  "tagged_snapshots": 3,
+  "verified_sample": [
+    "local",
+    "authenticated-https"
+  ]
+}

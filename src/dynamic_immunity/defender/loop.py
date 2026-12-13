@@ -692,7 +692,7 @@ class Defender:
             return {"approval": resolved.get("id"), "done": False, "error": "approved content changed after approval"}
         payload = resolved.get("payload") or {}
         action = payload.get("action")
-        if action == "control":
+        if action in ("control", "restore-plan"):
             return {"approval": resolved["id"], "done": False, "note": "independent approval signature required"}
         if action == "single-session":
             return {"approval": resolved["id"], "done": False, "note": "the site session worker rechecks the grant"}

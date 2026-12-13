@@ -37,6 +37,8 @@ Use up to 64 catalogs, 4,096 total assets, 512 events per member per poll. Group
 | `records` | One value at `group_by` | Shared audit feed. Optional complete JSON or CSV roster. Missing members wait for events and unlisted records are rejected. Match ID types exactly |
 | `otlp` | Service namespace (default `default`), service name, optionally instance ID with `instances: true` | [OTLP JSON](https://opentelemetry.io/docs/specs/otlp/) or newline-delimited envelopes. Drop log bodies and keep only the time, operation and optional actor |
 | `prometheus` | Job, instance | One named job, `up` and sample timestamp at the same evaluation time |
+| `restic` | Repository ID, hash of hostname and sorted source paths | [Encrypted local or HTTPS repository](recovery.md), one tag. Track snapshots and optionally verify selected files |
+| `velero`, `velero-restores` | Namespace, `schedule` or `restore`, object name | [Kubernetes list access](recovery.md) to schedules and their latest backups, or individual restore outcomes |
 | `jenkins` | Job name | Root jobs and last completed build. Unbuilt jobs and folders wait for events |
 | `gerrit` | Project name | Readable projects with the configured prefix. Metadata only |
 | `kubernetes` | Namespace, plural resource, name | One namespace. `resource` defaults to `pods`. Other options include `deployments`, `services`, `statefulsets` and `daemonsets`. Request metadata only |

@@ -157,7 +157,8 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 | Databases | [SQLite connection and audit adapters](docs/enterprise.md) | Check SQL on a protected SQLite connection. Other databases need a proxy or authorization hook on each direct access path. |
 | Git, Gerrit and Jenkins | [Receive hooks and pre-operation checks](docs/enterprise.md#trust-and-integration-contract) | [Local product tests](docs/inventory-labs.md) rejected branch deletion in Git and Gerrit and an unapproved Jenkins deployment. Merges and permission changes require their own checks. |
 | VDI, IAM, PAM, hosts and networks | [Collectors and site nodes](docs/enterprise.md) | Link identity records and alerts from products such as Falco, Tetragon and Suricata using account, session and device evidence. |
-| Virtualization, cloud, backup and recovery | [Management API integrations](docs/enterprise.md) | Restrict connected operations. Recovery requires a separate signature. Storage immutability must be enforced independently. |
+| Virtualization and cloud | [Management API integrations](docs/enterprise.md) | Restrict operations at connected enforcement points. |
+| Backup and recovery | [Restic and Velero enrollment](docs/recovery.md) | Report missing or older snapshots and failed jobs. Verify Restic samples periodically. An approved, independently signed restore writes selected files to a fresh private directory. [Local restore trial](benchmarks/results/recovery-lab.json) |
 
 ### On a server
 

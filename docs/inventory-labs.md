@@ -6,6 +6,9 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 
 | Evidence | Exercised | Boundary |
 |---|---|---|
+| [Encrypted restore](../benchmarks/results/recovery-lab.json) | Restic 0.20.0 and rest-server 0.15.0. Autodiscovery, repeated sample check, denial, modified signature, approved restore and read-only SQLite HTTP readback after removal of the original | Synthetic ledger and decisions, local HTTPS server. No production overwrite or traffic switch |
+| [Velero inventory](../benchmarks/results/velero-lab.json) | Velero 1.19.0 CRDs in an isolated Kubernetes API server. Namespace list privileges, missing jobs, partial failure, recovery on the next run, failed restore | Controller status fields are synthetic. No live Velero controller or volume restore |
+| [Backup metadata processing](../benchmarks/results/backup.json) | Three generations for 4,096 assets. Detect two changes, retain identities during failure and reconnect | Synthetic in-memory listing and on-disk observer. Excludes storage, networking and decryption |
 | [Directory checks](../benchmarks/results/managed-gate.json) and [separate site process](../benchmarks/results/managed-site.json) | Git server pre-receive and live SQLite checks over mutual TLS. Added an asset without restarting. A separate CLI process enforced the site observation window | Synthetic roles and accounts. Pilot time and approvals simulated. Workload checks cover only attached operations |
 | [Workload product hooks](../benchmarks/results/managed-vendor.json) | Jenkins with two native approvals and one site refusal. Gerrit accepted an update and retained the branch after a refused deletion | Real disposable servers and hooks. Synthetic events, role membership, policy approvals and time |
 | [Operation timing](../benchmarks/results/managed-gate-bench.json) | 46 eligible operations across 15 domains. Verified separate checks and seven reserved refusals | Real mutual TLS. Synthetic operation calls, in-memory site store. No per-vendor latency claim |
@@ -20,6 +23,8 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 | [Inventory benchmark](../benchmarks/results/inventory.json) | 1,024 synthetic exports. Three broken or stale assets left 1,021 observing, then 1,024 after repair. All 16 mapped domains signed and linked, zero frames replayed. Two author calls for two designs | Local files and SQLite on one host. Five repeat timings exclude network and training. Source IDs differ between training and replay, but the scenarios come from the same generator. No production accuracy estimate |
 
 ## Reproduce without external inference
+
+Use `python benchmarks/backup.py` for metadata processing. For [backup and recovery](recovery.md) run `python scripts/recovery_lab.py --restic "$RESTIC" --rest-server "$REST_SERVER"` with OpenSSL, OpenSSH and htpasswd on POSIX. Run `python scripts/velero_lab.py "$ENVTEST_DIRECTORY" "$VELERO"` against the unpacked envtest 1.37.0 tools. Both scripts use temporary local state and disposable credentials. The [workflow](../.github/workflows/ci.yml) pins Linux downloads.
 
 Run `python scripts/managed_gate_lab.py`, `python scripts/managed_site_lab.py` and `PYTHONPATH=src:scripts python benchmarks/managed_gate.py` with Git, OpenSSH and OpenSSL. For product checks use `scripts/managed_vendor_lab.py` with the same verified WAR arguments as `scripts/vendor_lab.py`. Run `python scripts/prepare_lab.py` for the initial traffic comparison. CI selects a shorter observation window for that check. [Operational requirements](managed-gates.md).
 

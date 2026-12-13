@@ -42,8 +42,37 @@ jobs:
           python scripts/prepare_lab.py --observe 5
           python benchmarks/managed_assets.py --size 128 --rounds 2
           python benchmarks/inventory.py --size 128 --rounds 2
+          python benchmarks/backup.py --size 128 --rounds 2
         env:
           PYTHONPATH: src
+
+  backup-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Verify backup tools and run an encrypted recovery on loopback
+        run: |
+          set -euo pipefail
+          if ! command -v htpasswd >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends apache2-utils
+          fi
+          mkdir "$RUNNER_TEMP/backup"
+          cd "$RUNNER_TEMP/backup"
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o restic.bz2 https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2
+          echo "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7  restic.bz2" | sha256sum -c -
+          bunzip2 restic.bz2
+          chmod +x restic
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o server.tgz https://github.com/restic/rest-server/releases/download/v0.15.0/rest-server_0.15.0_linux_amd64.tar.gz
+          echo "822e3d7211077305ec358a8c6548ef46307ae53f71bc6a4a6da72ac53e35e007  server.tgz" | sha256sum -c -
+          tar -xzf server.tgz --strip-components=1
+          PYTHONPATH="$GITHUB_WORKSPACE/src" python "$GITHUB_WORKSPACE/scripts/recovery_lab.py" --restic ./restic --rest-server ./rest-server
 
   managed-assets:
     runs-on: ubuntu-latest
@@ -118,11 +147,13 @@ jobs:
           download_verified_release prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
           download_verified_release vmware/govmomi/releases/download/v0.56.2/govc_Linux_x86_64.tar.gz 12889f30e42e868487041f6628e9789606c80e13a194fb37c099abffc92d5a59
           download_verified_release vmware/govmomi/releases/download/v0.56.2/vcsim_Linux_x86_64.tar.gz 4c79fd49d94ffdb7a9095350ff71f38e77e90036bd0bc26b50362219ac88fd13
+          download_verified_release vmware-tanzu/velero/releases/download/v1.19.0/velero-v1.19.0-linux-amd64.tar.gz 048d6965f152e9fe3e39e290caa3e8297009eaaa071946ff414417de20281ffe
       - name: Exercise collectors and namespace admission on loopback
         run: |
           tools="$RUNNER_TEMP/management"
           python scripts/catalog_lab.py --otel "$tools/otelcol-contrib" --prometheus "$tools/prometheus-3.17.0.linux-amd64/prometheus" --vcsim "$tools/vcsim"
           python scripts/kubernetes_lab.py "$tools/controller-tools/envtest"
+          python scripts/velero_lab.py "$tools/controller-tools/envtest" "$tools/velero-v1.19.0-linux-amd64/velero"
         env:
           PYTHONPATH: src
       - name: Prepare isolated rsyslog, HAProxy and Redis fixtures
