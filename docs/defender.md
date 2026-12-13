@@ -124,21 +124,23 @@ Everything in the reflex layer works. Hostile events are still recorded and grou
 
 The bundled learner and research policy are model-written programs. The learner converts anonymous categorical rows to proposed positive conditions. The research policy can compute an archive parent and the next instruction for the author. A proposed replacement policy must produce a better child in a paired comparison. The verifier, publication requirements, request path, credentials and operator approvals stay outside the mutable programs.
 
-To allow scheduled generation, merge these keys into an existing configuration and configure credentials through the chosen provider's environment. A connected OpenAI or Anthropic API role is required. No command-line agents are used in this loop. Scheduled generation is off unless the research role is explicitly assigned.
+To allow scheduled generation, merge these keys into an existing configuration. Keep your other providers and roles. Explicitly assign `research` to enable scheduled learner generation. A separate `adapter` role supplies the ordered authors for registration jobs using `"provider": "defender"`. See [model setup and product integration](onboarding.md#generate-a-product-client).
 
 ```json
 {
   "defender": {
-    "providers": ["openai"],
+    "providers": ["codex", "claude", "openai"],
     "models": {"openai": "gpt-5.4-mini"},
     "settings": {"openai": {"max_completion_tokens": 4800}},
-    "roles": {"research": ["openai"]}
+    "roles": {"research": ["codex", "openai"], "adapter": ["claude", "codex"]}
   },
   "learning": {"authored": true, "research_calls_per_day": 4}
 }
 ```
 
-A scheduled run reserves up to two calls from the research budget and counts actual attempts against the worker's shared limit. The research budget uses UTC days. This is a call limit, not a spending limit. A generation sends synthetic diagnostics, prior generated code and scores, and coarse counts of selected outcomes capped at 100 each. This boundary is specific to research. The ordinary incident review and advisory workflows have their own data flows.
+Each generation compares up to two children. Every attempted provider call, including fallback, counts against the UTC research budget and the worker's shared limit. Monitor charges at the provider. A generation sends synthetic diagnostics, prior generated code and scores, and coarse counts of selected outcomes capped at 100 each. The ordinary incident review and advisory workflows have their own data flows.
+
+The research route uses only explicitly listed authors. CLI authors run in empty temporary directories with a reduced environment and restricted tool settings. They still rely on their own accounts and home directories. Run them under a dedicated low-privilege identity. This route never calls the repository exploration or patch tools. Adapters have a separate call counter. Use `immunity onboard providers --probe codex` for a billable synthetic decoder check.
 
 - `immunity evolve --invent` requests a paid generation now. If no research role was specified, this explicit command can use a connected OpenAI or Anthropic API. It does not itself activate a firewall rule.
 - `immunity evolve --lineage` shows the source and recent decisions. Treat generated content as untrusted data. Never paste it into a shell.

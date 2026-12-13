@@ -6,6 +6,7 @@ import re
 
 from ..control import adapters
 from ..control.model import IMMUTABLE, RECOVERY, TARGETS, canonical, digest, exact, name, require
+from ..defender import authors
 
 # Only scalar categorical observations enter the model vocabulary. Paths are local.
 FIELD = re.compile(r"[A-Za-z_][a-zA-Z_0-9.-]{0,63}|0|[1-9][0-9]?")
@@ -23,6 +24,7 @@ def contract(spec):
     """The operator, never the model or OpenAPI document, grants a veto scope."""
     require(isinstance(spec, dict) and set(spec) <= {
         "tenant", "system", "mode", "targets", "fields", "openapi", "format", "actor", "time",
+        "reviewer", "integration",
     }, "invalid registration fields")
     tenant, system = name(spec["tenant"]), name(spec["system"])
     mode = spec.get("mode", "observe")
@@ -32,6 +34,8 @@ def contract(spec):
             all(t in TARGETS and t not in IMMUTABLE + RECOVERY for t in targets)
             and len(set(targets)) == len(targets), "invalid target scope")
     domains = {t.split(".")[0] for t in targets}
+    if "reviewer" in spec:
+        authors.names([spec["reviewer"]])
     require(len(domains) == 1, "register one domain per source")
     require(not spec.get("format") or spec["format"] in adapters.FORMATS, "unsupported format hint")
     for key in ("actor", "time"):
@@ -44,7 +48,11 @@ def contract(spec):
             pointer(field)
             require(not PRIVATE.search(field), "sensitive or outcome fields cannot be predictors")
         require(len(set(fields)) == len(fields))
-    return {"system": system, "tenant": tenant, "mode": mode, "targets": sorted(targets),
+    extras = {"reviewer": spec["reviewer"]} if "reviewer" in spec else {}
+    if "integration" in spec:
+        from .bridge import plan
+        extras["interface"] = plan(spec)
+    return {**extras, "system": system, "tenant": tenant, "mode": mode, "targets": sorted(targets),
             "domain": domains.pop(), "contract": digest(spec)}
 
 
@@ -115,7 +123,11 @@ def samples(rows, profile):
     require(isinstance(rows, list) and 1 <= len(rows) <= LIMIT, "expected 1 to 512 reviewed samples")
     seen = set()
     for item in rows:
-        exact(item, ("id", "actor", "time", "target", "label", "event"))
+        required = ("id", "actor", "time", "target", "label", "event")
+        exact(item, (*required, "request") if "interface" in profile else required)
+        if "interface" in profile:
+            from .bridge import pair
+            pair(item, profile["interface"])
         require(all(isinstance(item[k], str) and item[k].isprintable() and item[k].strip() == item[k]
                     and 1 <= len(item[k]) <= 128 for k in ("actor", "id")))
         require(item["label"] in ("normal", "incident") and item["target"] in profile["targets"])

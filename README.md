@@ -107,7 +107,7 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
 | The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
 
-The worker runs defensive experiments every six hours by default. **Arena** is an isolated environment for comparing candidates with existing defenses. Synthetic results alone cannot activate a production rule. The bundled, evaluated learner runs locally. Scheduled code generation requires [assigning an OpenAI or Anthropic API provider to the research role](docs/defender.md#model-authored-research) and may incur charges.
+The worker runs defensive experiments every six hours by default. **Arena** is an isolated environment for comparing candidates with existing defenses. Synthetic results alone cannot activate a production rule. The bundled, evaluated learner runs locally. Scheduled learner generation requires [assigning a CLI or API provider to the research role](docs/defender.md#model-authored-research) and may incur charges.
 
 ### The immune cycle
 
@@ -126,7 +126,9 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 **Coverage depends on where you connect the guard.** Logs support investigation. A pre-operation check can veto an action. Ending an existing session or isolating a host requires a separate integration with the product that controls it.
 
-**Connecting a new product?** [Register reviewed examples](docs/onboarding.md) with `immunity onboard register designer.json`. The engine selects an existing reader or builds a new one, learns normal workflows and tests it in Arena. Registration starts in observation mode by default. [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
+**Connecting a new product?** Run `immunity onboard` to select or generate an adapter from reviewed examples. Pair API requests with audit records to generate a product client, collector and pre-operation hooks. The defaults are local generation and observation.
+
+Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI and API configuration. Two providers can independently write decoders for the same task. The engine compares their answers. [Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
 
 | System | Integration | What it can do |
 |---|---|---|
@@ -209,6 +211,8 @@ Missing signals or mismatched identities accounted for 720 missed cases. In 153 
 Separate local tests exercised nginx, Git receive hooks, SQLite, OPA, agent hooks and MCP. On macOS arm64, 10,000 warm in-process site checks took **27.71 µs at the median** and **31.04 µs at p95**. This excludes sensor delivery, HTTP and vendor action time. [Measurement details and limits](docs/enterprise.md#evidence-and-limits)
 
 In a separate [synthetic product upgrade](benchmarks/results/onboarding-upgrade.json), an OpenAI model rewrote the adapter for a new batch export code. The new adapter and policy classified **84 of 84** cases correctly, up from **56 of 84**. Run `python scripts/onboard_lab.py --schema-change` to exercise the same workflow with local generation and temporary keys. [Method and limits](docs/onboarding.md)
+
+In a [Codex and Claude Code run](benchmarks/results/onboarding-cli.json), the generated client delivered one authorized export and stopped three requests before dispatch to a local product API. A [separate learner comparison](benchmarks/results/agent-cli-lineage.json) preserved the same classifications across 30 synthetic evaluation sets with 38.3% fewer interpreter steps. HTTP latency needs a separate measurement.
 
 <details>
 <summary>Reproduce the signed rollout, rollback and benchmark</summary>

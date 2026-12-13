@@ -14,7 +14,8 @@ from test_engine import make_engine, tearDownModule  # noqa: F401 - unittest mod
 
 from dynamic_immunity.control import adapters, arena, client, gates, model, node, release, stream
 from dynamic_immunity.defender.loop import Defender
-from dynamic_immunity.demo.onboarding import SPEC, panel, record
+from dynamic_immunity.defender.providers import OpenAICompatible
+from dynamic_immunity.demo.onboarding import SPEC, paired, panel, product_spec, record
 from dynamic_immunity.immune import hyper
 from dynamic_immunity.immune.program import Invalid, Program
 from dynamic_immunity.onboarding import adapter, discovery, learning, setup, site, trial, workflow
@@ -283,6 +284,50 @@ class Enrollment(unittest.TestCase):
         self.assertEqual(self.heartbeat("pilot", ok=False)["stage"], "rollback")
         self.assertEqual(self.tick("publisher")["stage"], "awaiting_pilot")
         self.assertIsNone(self.tick("site")["active"])
+
+    def use_api(self):
+        for role, worker in self.roles.items():
+            cfg = dict(self.configs[role], spec=product_spec())
+            self.roles[role] = workflow.Worker(worker.engine, cfg, worker.outbox)
+        for name in ("training", "review", "pilot-cases", "site-cases"):
+            self.write(name + ".json", paired(name))
+
+    def test_precall_binding_requires_active_signed_policy_and_fresh_identity(self):
+        self.use_api()
+        worker = self.roles["site"]
+        endpoint = site.Endpoint(worker)
+        row = next(row for row in paired("external")
+                   if row["target"] == "service.export" and row["label"] == "normal")
+        request = {k: worker.profile[k] for k in ("tenant", "system", "contract")}
+        request.update(row["request"], actor="member", target=row["target"], at=int(worker.clock()))
+        with self.assertRaises(model.Refused):
+            endpoint.check(request)
+        self.deploy()
+        request["at"] = int(worker.clock())
+        self.assertEqual(endpoint.check(request)["decision"], "pass")
+        for change in ({"contract": "other"}, {"system": "other"}, {"tenant": "other"}, {"target": "service.read"},
+                       {"operation": "writeEntry"}, {"actor": ""}, {"at": int(worker.clock()) - 6}):
+            with self.assertRaises(model.Refused):
+                endpoint.check({**request, **change})
+        request["body"]["report"].update(range="wide", approval="manual")
+        self.assertEqual(endpoint.check(request)["decision"], "deny")
+        request["body"] = {}
+        self.assertTrue(endpoint.check(request)["schema_drift"])
+        self.assertEqual(self.heartbeat("site", ok=False)["stage"], "rollback")
+        with self.assertRaises(model.Refused):
+            endpoint.check(request)
+
+    def test_validator_derives_projected_fields_and_rejects_changed_binding(self):
+        self.use_api()
+        self.tick("designer")
+        work = self.roles["designer"]
+        candidate = work._read("candidate")
+        projection = candidate["policy"]["projection"]["exportReport"]
+        projection["code"] = "def project(fields):\n    return [fields[1], fields[0]]"
+        work._write("candidate", candidate)
+        with self.assertRaisesRegex(model.Refused, "unverified request projection"):
+            self.tick("validator")
+        self.assertIsNone(work._read("validated"))
 
     def test_independent_panels_and_anti_tamper(self):
         designer = self.roles["designer"]
@@ -578,8 +623,8 @@ class Enrollment(unittest.TestCase):
         worker = self.roles["designer"]
         cfg.update(provider="openai", model="demo", calls_per_day=1)
         value = adapter.fit(SPEC, panel("a"))[0]["code"]
-        with patch.object(workflow.OpenAICompatible, "available", return_value=(True, "demo")), \
-                patch.object(workflow.OpenAICompatible, "complete", return_value=json.dumps({"code": value})) as produce:
+        with patch.object(OpenAICompatible, "available", return_value=(True, "demo")), \
+                patch.object(OpenAICompatible, "complete", return_value=json.dumps({"code": value})) as produce:
             self.assertEqual(worker.tick()["model_calls"], 1)
             self.assertEqual(worker.tick()["stage"], "unchanged")
             self.advance(21601)

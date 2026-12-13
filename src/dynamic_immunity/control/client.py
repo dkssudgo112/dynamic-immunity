@@ -22,6 +22,11 @@ def permits_record(config, event, *, actor, target):
                          "tenant": config.get("tenant"), "system": config.get("system")})
 
 
+def permits_operation(config, request):
+    """A generated hook signs the exact operation and payload checked by the registered site."""
+    return _ask(config, request)
+
+
 def _ask(config, request):
     connection = None
     try:

@@ -6,8 +6,9 @@ from pathlib import Path
 
 from ..control import gates, release, service
 from ..control.model import canonical, digest, name, require
+from ..defender.authors import adapter_route as writer
 from ..defender.inbox import Inbox
-from ..defender.providers import AnthropicApi, OpenAICompatible, ProviderError
+from ..defender.providers import ProviderError
 from ..immune import hyper
 from . import discovery as d
 from . import learning, site, trial
@@ -61,36 +62,6 @@ def site_config(config):
     require((config["role"] == "pilot") == (node == config["trust"]["canary"]), "role and node disagree")
     return {**config["trust"], "registration": d.contract(config["spec"]),
             "node": node, "panel_env": config["panel_env"]}
-
-
-def writer(config, store, now):
-    vendor = config.get("provider", "local")
-    if vendor == "local":
-        return None
-    require(vendor in ("openai", "anthropic"), "unsupported adapter writer")
-    settings = {"model": config.get("model", ""), "max_completion_tokens": 1800, "max_tokens": 1800}
-    # No tools or command-line sessions. A provider only sees the anonymous operation table.
-    if vendor == "openai":
-        settings["base_url"] = "https://api.openai.com/v1"
-        provider = OpenAICompatible(settings)
-    else:
-        provider = AnthropicApi(settings)
-    limit = config.get("calls_per_day", 2)
-    require(type(limit) is int and 1 <= limit <= 16, "bad writer budget")
-    class Budget:
-        name = vendor
-
-        def complete(self, system, prompt, **kwargs):
-            require(provider.available()[0], "adapter writer is unavailable")
-            day = int(now // 86400)
-            with store.atomic():
-                budget = store.get("adapter_calls", {})
-                count = budget.get("calls", 0) if budget.get("day") == day else 0
-                require(count < limit, "adapter writer budget exhausted")
-                store.put("adapter_calls", {"day": day, "calls": count + 1})
-            return provider.complete(system, prompt, **kwargs)
-
-    return Budget()
 
 
 class Worker:
@@ -163,8 +134,12 @@ class Worker:
         self.store.put(self.prefix + "last", result)
         return result
 
+    def _writer(self, now, reviewer=None):
+        return writer(self.cfg, self.store, now, self.engine.config.get("defender"), reviewer=reviewer)
+
     def _design(self):
         """Learning reruns on new reviewed observations and periodically exercises existing defenses."""
+        require(self.engine.config["learning"]["enabled"], "learning is disabled in this home")
         rows = self._training()
         dataset = digest(rows)
         now = int(self.clock())
@@ -178,7 +153,7 @@ class Worker:
             saved = self.store.get(self.prefix + "candidate")
             result = {"stage": "rehearsal", "revision": stamp.get("revision")}
             if saved:
-                provider = writer(self.cfg, self.store, now) if self.cfg.get("research") is True else None
+                provider = self._writer(now) if self.cfg.get("research") is True else None
                 metrics, better = trial.rehearse(self.spec, saved["policy"], rows, provider)
                 result.update(metrics)
                 if better and self._prior() == saved["policy"]:
@@ -196,18 +171,21 @@ class Worker:
         owner = self.store.get(self.prefix + "revision", 0)
         revision = max(owner, prior["revision"] if prior else 0) + 1
         learner = hyper.current(self.engine) if self.engine.config["learning"].get("authored", True) else None
-        provider = writer(self.cfg, self.store, now)
+        provider = self._writer(now)
+        reviewer = self._writer(now, self.profile["reviewer"]) if "reviewer" in self.profile else None
         attempt = digest([self.profile["contract"], dataset])
         require(attempt not in self.store.get(self.prefix + "hold", []),
                 "previously rejected evidence requires new reviewed cases")
         try:
             result, calls = trial.inspect_candidate(self.spec, rows, learner, provider, prior, revision,
-                                                    proposed_mapping=proposal)
+                                                    proposed_mapping=proposal, reviewer=reviewer)
         except trial.HeldOutFailure:
             self.store.put(self.prefix + "hold", ([attempt] + self.store.get(self.prefix + "hold", []))[:64])
             raise
         draft = result["policy"]
         report = {"stage": "candidate", "revision": revision, "candidate": digest(result),
+                  "reviewer": draft["mapping"].get("review", {}).get("author"),
+                  "projections": {op: item["author"] for op, item in draft.get("projection", {}).items()},
                   "author": draft["mapping"]["author"], "source_format": draft["mapping"]["format"],
                   "capabilities": d.capabilities(self.spec),
                   "adapter": digest(draft["mapping"]), "model_calls": calls + research_calls,
@@ -246,6 +224,7 @@ class Worker:
                 "expires": packet["body"]["expires"], "targets": policy["targets"], "adapter": mapping,
                 "normal_patterns": len(policy["normal"]), "conditions": decoded,
                 "optimization": audit.get("optimization"),
+                "interface": policy.get("interface"), "projection": policy.get("projection"),
                 "independent_before": audit["before"], "independent_after": audit["after"]}
 
     def renew(self):
@@ -382,6 +361,10 @@ def register(engine, path, outbox=None):
     config = config_at(path)
     require(config["role"] == "designer", "only design work can be registered with Defender")
     worker = Worker(engine, config, outbox)
+    registered = engine.store.get("adapter_registry", {})
+    require(len(registered) < 64 or worker.scope in registered, "registration limit")
+    # Do not enroll failed sign-ins or failed examples for unattended retries.
+    result = worker.tick()
     with engine.store.atomic():
         registry = engine.store.get("adapter_registry", {})
         registry[worker.scope] = {"path": path, "pin": digest(config)}
@@ -391,7 +374,7 @@ def register(engine, path, outbox=None):
         interval = (engine.config.get("defender", {}).get("timers") or {}).get("onboard", 60)
         if interval and interval > 0:
             Inbox(engine.store, engine.clock).schedule("onboard", "onboard", interval, first_in=interval)
-    return worker.tick()
+    return result
 
 
 def refresh(engine, outbox=None):

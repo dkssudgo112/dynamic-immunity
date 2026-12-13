@@ -1,11 +1,15 @@
 ---
 name: immunity-onboard
-description: Register a user-owned product in Dynamic Immunity, discover its log or OpenAPI format, generate or verify an adapter, or review a staged adapter rollout. Use for 신규 시스템 등록, 어댑터 생성, 변경된 이벤트 형식 검증 and pilot recovery. Ordinary HTTP proxy setup and general security advice are separate tasks.
+description: Register a user-owned product in Dynamic Immunity, select CLI or API authors, generate and verify an OpenAPI collector, product client or adapter, or review a staged rollout. Use for 신규 시스템 등록, 어댑터 생성, 제품 API 연동, 변경된 이벤트 형식 검증 and pilot recovery.
 ---
 
 # Dynamic Immunity 시스템 등록
 
-저장소의 [연동 안내](../../../docs/onboarding.ko.md)와 현재 설치의 `immunity onboard --help`를 기준으로 작업한다. 실제 제품의 관리 권한과 실험 범위를 먼저 구분한다.
+저장소의 [API 연결 방법](../../../docs/connectors.ko.md), [배포 안내](../../../docs/onboarding.ko.md)와 현재 설치의 `immunity onboard --help`를 기준으로 작업한다. 실제 제품의 관리 권한과 실험 범위를 먼저 구분한다.
+
+새 설정은 `immunity --home DESIGN_HOME onboard wizard PRIVATE_DIR --non-interactive`에 조직·제품·훈련 자료 옵션을 붙여 생성한다. `onboard providers`의 `unchecked`는 설치 상태만 뜻한다. 제공자 사용이 허용된 경우 `--probe`로 합성 입력을 검사한다. 사용자 지정 없이 다른 모델에 전송하지 않는다. 기존 로그인과 환경변수 이름을 이용하고 키 원문을 요청하지 않는다.
+
+요청과 감사 로그가 짝지어진 자료면 로컬 OpenAPI 명세를 사용한다. 생성한 SDK와 `project`의 필드 대응, 두 번째 해석기 결과를 검토한다. `pull`은 운영자가 지정한 주소와 읽기 키 이름으로만 실행한다. 결과는 미분류 상태로 보관한다. 연동 시험은 `python scripts/onboard_lab.py --integration --schema-change`로 재현한다.
 
 1. 운영자가 제공한 이벤트 배열로 `immunity onboard discover RECORDS`를 실행한다. 제공된 OpenAPI 3 JSON이 있으면 `--openapi FILE`을 더한다. 이 결과는 연동 힌트다. 임의 주소 탐색이나 자격 증명 수집을 시도하지 않는다.
 2. 신뢰할 수 있는 업무 결과와 인증 주체가 포함된 표본으로 `immunity onboard inspect SPEC TRAINING`을 실행한다. 기존 어댑터가 맞는지, 분류할 수 없는 작업과 충돌하는 필드가 있는지 확인한다. 예시가 없으면 로컬 `python scripts/onboard_lab.py --schema-change`로 먼저 구조를 검증할 수 있다. 데모 기록을 운영 근거로 쓰지 않는다.

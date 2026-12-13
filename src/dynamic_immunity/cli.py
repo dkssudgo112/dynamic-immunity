@@ -827,7 +827,7 @@ def build_parser() -> argparse.ArgumentParser:
     view.add_argument("--preview", action="store_true", help="evaluate candidates without submitting or remembering them")
     view.add_argument("--last", action="store_true", help="show the latest experiment and individual trials")
     view.add_argument("--research", action="store_true", help="show the last offline search comparison and audit")
-    view.add_argument("--invent", action="store_true", help="write and audit new learner and research code using an API")
+    view.add_argument("--invent", action="store_true", help="write and audit new code with a research provider")
     view.add_argument("--lineage", action="store_true", help="inspect the model-authored source and publication history")
     p = add("drill", cmd_drill, "self-test: replay past attacks and variants against the guard only")
     p.add_argument("--json", action="store_true")

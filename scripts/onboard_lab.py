@@ -1,4 +1,4 @@
-"""Two complete registration and release cycles on loopback. No external calls unless --provider is set."""
+"""Two loopback release cycles. External inference requires --provider or --reviewer."""
 from __future__ import annotations
 
 import argparse
@@ -15,8 +15,9 @@ from unittest.mock import patch
 
 from dynamic_immunity.control import client, gates, release
 from dynamic_immunity.control.model import canonical, require
-from dynamic_immunity.demo.onboarding import SPEC, panel, record
-from dynamic_immunity.onboarding import setup
+from dynamic_immunity.defender import authors
+from dynamic_immunity.demo.onboarding import SPEC, paired, panel, product_spec, record
+from dynamic_immunity.onboarding import kit, setup
 
 
 def _port():
@@ -25,7 +26,7 @@ def _port():
         return sock.getsockname()[1]
 
 
-def run(root, provider="local", model="", *, schema_change=False):
+def run(root, provider="local", model="", *, schema_change=False, integration=False, reviewer=None):
     env = {k: v for k, v in os.environ.items() if k in (
         "PATH", "SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PYTHONPATH",
         "PROGRAMFILES", "PROGRAMDATA", "USERPROFILE", "USERNAME", "COMSPEC", "SYSTEMDRIVE", "HOMEDRIVE", "HOMEPATH")}
@@ -41,10 +42,16 @@ def run(root, provider="local", model="", *, schema_change=False):
     def write(name, value):
         gates.atomic_write(root / name, canonical(value))
 
-    templates = setup.templates({"spec": SPEC, "trust": trust, "node": "site"})
+    spec = product_spec() if integration else dict(SPEC)
+    examples = paired if integration else panel
+    if reviewer:
+        spec["reviewer"] = reviewer
+    if integration:
+        kit.generate(spec, root / "sdk")
+    templates = setup.templates({"spec": spec, "trust": trust, "node": "site"})
     for role, cfg in templates.items():
         if role == "designer":
-            cfg.update(provider=provider, model=model, calls_per_day=4)
+            cfg.update(provider=provider, model=model, calls_per_day=10 if integration or reviewer else 4)
         if "key" in cfg:
             cfg["key"] = Path(cfg["key"]).stem
         write(role + ".json", cfg)
@@ -55,9 +62,14 @@ def run(root, provider="local", model="", *, schema_change=False):
             role_env["DI_PANEL_KEY"] = panel_key
         if role in ("site", "pilot"):
             role_env["DI_" + role.upper() + "_CLIENT"] = pilot_key if role == "pilot" else client_key
-        if role == "designer" and provider != "local":
-            variable = "OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY"
-            role_env[variable] = os.environ[variable]
+        if role == "designer" and (provider != "local" or reviewer):
+            allowed = set(authors.COMMON)
+            for selected in (provider, reviewer):
+                allowed.update(authors.CREDENTIALS.get(selected, ()))
+                allowed.update({"openai": ("OPENAI_API_KEY",), "anthropic": ("ANTHROPIC_API_KEY",),
+                                "claude": ("IMMUNITY_CLAUDE_CLI_API_KEY",),
+                                "google": ("GEMINI_API_KEY", "GOOGLE_API_KEY")}.get(selected, ()))
+            role_env.update({k: v for k, v in os.environ.items() if k in allowed})
         cmd = [sys.executable, "-m", "dynamic_immunity", "--home", str(root / (role + "-home"))]
         if action == "approve":
             return cmd + ["approvals", "approve", args[0], "--by", "synthetic-reviewer"], role_env
@@ -65,7 +77,7 @@ def run(root, provider="local", model="", *, schema_change=False):
 
     def call(role, action="step", *args, expected=0):
         cmd, role_env = build(role, action, *args)
-        result = subprocess.run(cmd, env=role_env, capture_output=True, timeout=155, check=False)
+        result = subprocess.run(cmd, env=role_env, capture_output=True, timeout=400, check=False)
         require(result.returncode == expected, f"{role} {action} failed, exit {result.returncode}, "
                 f"error class {result.stdout.decode('ascii', 'replace')[:160] if result.returncode else 'unexpected success'}")
         return json.loads(result.stdout) if action != "approve" else None
@@ -100,6 +112,9 @@ def run(root, provider="local", model="", *, schema_change=False):
                     results["batch_ordinary"] = allowed("export", alternate=True)
                     results["batch_restricted"] = allowed("export", alternate=True, broad=True, manual=True)
                     require(results["batch_ordinary"] and not results["batch_restricted"])
+                if integration:
+                    from onboard_product import exercise
+                    results["product"] = exercise(root, spec, port, client_key, generation)
                 return results
         finally:
             proc.terminate()
@@ -110,9 +125,9 @@ def run(root, provider="local", model="", *, schema_change=False):
         # Preserve previous human-reviewed examples while adding the second family.
         for tag, file in (("development", "training"), ("review", "review"),
                           ("pilot", "pilot-cases"), ("site", "site-cases")):
-            cases = panel(tag, gen, schema_change=schema_change)
+            cases = examples(tag, gen, schema_change=schema_change)
             if tag in ("pilot", "site"):
-                cases = {"1": panel(tag), str(gen): cases}
+                cases = {"1": examples(tag), str(gen): cases}
             write(file + ".json", cases)
         draft = call("designer", "register" if gen == 1 else "step")
         require(draft["stage"] == "candidate" and draft["revision"] == gen)
@@ -147,6 +162,8 @@ def run(root, provider="local", model="", *, schema_change=False):
             heartbeat("site", gen)
             require(call("site")["healthy"])
         summaries.append({"revision": gen, "author": draft["author"], "model_calls": draft["model_calls"],
+                          "review": candidate["policy"]["mapping"].get("review"),
+                          "projections": candidate["policy"].get("projection"),
                           "program": candidate["policy"]["mapping"]["code"],
                           "source_format": draft["source_format"], "adapter": draft["adapter"],
                           "normal_patterns": draft["normal_patterns"], "rules": draft["rules"],
@@ -165,12 +182,15 @@ def run(root, provider="local", model="", *, schema_change=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=("local", "openai", "anthropic"), default="local")
+    parser.add_argument("--provider", choices=("local", *authors.NAMES), default="local")
+    parser.add_argument("--reviewer", choices=authors.NAMES)
+    parser.add_argument("--integration", action="store_true", help="generate and test a real loopback HTTP client")
     parser.add_argument("--model")
     parser.add_argument("--schema-change", action="store_true", help="also change the product vocabulary in v2")
     args = parser.parse_args()
     if args.model is None:
         args.model = "gpt-5.4-mini" if args.provider == "openai" else ""
     with tempfile.TemporaryDirectory() as work:
-        result = run(Path(work), args.provider, args.model, schema_change=args.schema_change)
+        result = run(Path(work), args.provider, args.model, schema_change=args.schema_change,
+                     integration=args.integration, reviewer=args.reviewer)
     print(json.dumps(result, indent=2, sort_keys=True))

@@ -114,8 +114,11 @@ def request(packet, trust, outbox, now):
     if "registration" in trust:
         audit = packet["body"]["audit"]["after"]
         system = policy["system"]
+        peer = policy["mapping"].get("review", {}).get("author", "none")
+        bindings = sorted(policy.get("interface", {}).get("operations", {}))
         return outbox.request_approval("control", f"Review {system} adapter v{policy['revision']}",
             f"Mode {policy['mode']}. Targets {', '.join(policy['targets'])}. Writer {policy['mapping']['author']}. "
+            f"Second decoder {peer}. API operations {', '.join(bindings) or 'none'}. "
             f"Arena reviewed {audit['rows']} cases with {audit['false_positive']} false positives. "
             f"Pilot {packet['body']['canary']}. Reviewed digest {binding}.", {**payload, "system": system})
     return outbox.request_approval("control", f"Review defence policy {policy['tenant']} v{policy['revision']}",

@@ -12,6 +12,8 @@
 
 ## 먼저 로컬에서 실행하기
 
+처음 연결할 때는 `immunity onboard`로 대화형 설정을 시작할 수 있다. [모델 선택과 전용 API 클라이언트 생성](connectors.ko.md)에서 CLI별 인증, 교차검증, 원본 이벤트 수집과 제품 측 검사 함수 연결을 다룬다.
+
 저장소 루트에서 `python -m pip install -e .`로 설치한 뒤 다음 명령을 실행한다. Python 3.10 이상과 Ed25519 서명을 지원하는 OpenSSH가 필요하다.
 
 ```bash
@@ -212,4 +214,4 @@ if not permits_record(guard, raw_event, actor=authenticated_identity, target="se
 
 모델 호출 상한은 설계 홈별 UTC 일자 기준 기본 2회, 최대 16회다. 금액 한도는 제공자 쪽에서 관리한다. `onboard status`로 최근 정기 실험, 호출 예산과 적용 상태를 조회한다. `immunity --home DESIGN_HOME onboard remove REGISTRATION_ID`는 Defender의 예약 설계 작업만 해제한다. 별도로 실행한 `watch`, 배포된 방어, 원본과 감사 기록은 그대로 남는다.
 
-**운영 범위**는 등록한 JSON의 의미를 읽고 정책을 검증해 연결된 지점에서 판정하는 것까지다. 제품별 인증 플러그인, 커널 드라이버, 로그 수집 권한, 독립 상태 측정기, 계정별 파일 동기화는 운영 환경에서 제공해야 한다. 훈련 자료와 평가 자료가 같은 원인으로 오염되면 이 절차로 실제 안전성을 보증할 수 없다. [로그에서 제외할 데이터](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude)와 [모델의 도구 권한 제한](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)도 함께 검토한다.
+**운영 범위**에는 등록한 JSON과 [지원하는 OpenAPI 작업](connectors.ko.md)의 클라이언트·인증 헤더·수집기·검사 함수 생성이 포함된다. 제품별 추가 인증 플러그인, 커널 드라이버, 로그 수집 권한, 독립 상태 측정기, 계정별 파일 동기화는 운영 환경에서 제공해야 한다. 훈련 자료와 평가 자료가 같은 원인으로 오염되면 이 절차로 실제 안전성을 보증할 수 없다. [로그에서 제외할 데이터](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude)와 [모델의 도구 권한 제한](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)도 함께 검토한다.

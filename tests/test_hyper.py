@@ -84,8 +84,11 @@ class SelfImprovement(unittest.TestCase):
         result = json.loads((Path(__file__).parents[1] / "benchmarks/results/agent-lineage.json").read_text())
         earlier = {k: "".join(v) for k, v in result["earlier"].items()}
         control = {k: "".join(v) for k, v in result["control_child"].items()}
-        current = hyper.bootstrap()
-        self.assertTrue(hyper.valid(current))
+        # This comparison predates the CLI generation. Replay the original, frozen publication.
+        previous = self.cli_lineage()["previous"]
+        self.assertEqual(evolution.digest(previous), "cf8191aba4cbff1d1af5f5f6c704523edae0829139bba9f9ae35585a04d91387")
+        current = {"champion": {k: "".join(previous[k]) for k in hyper.NAMES},
+                   "researcher": "".join(previous["researcher"])}
         parent = {"version": hyper.VERSION, "generation": 2, "champion": earlier, "researcher": hyper.SEED_REVISE,
                   "challenger": current["researcher"], "archive": [], "history": []}
         parent["stamp"] = hyper._seal(parent)
@@ -103,6 +106,42 @@ class SelfImprovement(unittest.TestCase):
         again = Author(current["champion"], current["champion"])
         hyper.generation(state, again)
         self.assertEqual(again.calls[0]["researcher"], current["researcher"])
+
+    def cli_lineage(self):
+        path = Path(__file__).parents[1] / "benchmarks/results/agent-cli-lineage.json"
+        return json.loads(path.read_bytes())
+
+    def test_cli_generation_beats_the_previous_release_on_all_fixed_decks(self):
+        lineage = self.cli_lineage()
+        active = hyper.bootstrap()
+        self.assertTrue(hyper.valid(active))
+        agent = active["champion"]
+        self.assertEqual(agent, {k: "".join(lineage["candidate"][k]) for k in hyper.NAMES})
+        old = {k: "".join(lineage["previous"][k]) for k in hyper.NAMES}
+        other = {k: "".join(lineage["other_child"][k]) for k in hyper.NAMES}
+        previous = {"version": hyper.VERSION, "generation": 0, "champion": old, "archive": [],
+                    "researcher": "".join(lineage["previous"]["researcher"]), "challenger": old["revise"],
+                    "history": [{"learner_promoted": True}]}
+        previous["stamp"] = hyper._seal(previous)
+        writer = Author(agent, other)
+        writer.name = "codex"
+        state, report = hyper.generation(previous, writer)
+        for key, value in report.items():
+            self.assertEqual(lineage["round"][key], value)
+        self.assertTrue(report["learner_promoted"])
+        self.assertFalse(report["researcher_promoted"])
+        self.assertEqual(state["champion"], agent)
+        self.assertEqual(state["researcher"], active["researcher"])
+        replay = lineage["replay"]
+        totals = {"before": [0]*8, "after": [0]*8}
+        for i in range(replay["decks"]):
+            deck = hyper.deck(replay["phase"], i)
+            before, after = (hyper.grade(a["learn"], deck) for a in (old, agent))
+            self.assertTrue(after.beats(before))
+            self.assertEqual(before.hits, after.hits)
+            for k, grade in (("before", before), ("after", after)):
+                totals[k] = [x + y for x, y in zip(totals[k], grade.row())]
+        self.assertEqual(totals, {k: replay[k] for k in totals})
 
     def test_missing_or_invalid_child_cannot_win_the_meta_comparison(self):
         prior = hyper.bootstrap()

@@ -1,6 +1,7 @@
 """Operator entry points. Input records travel on stdin or through local files, never command-line values."""
 from __future__ import annotations
 
+import argparse
 import sqlite3
 import sys
 import threading
@@ -8,16 +9,26 @@ import time
 
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
-from . import discovery, setup, workflow
+from ..defender import authors
+from . import discovery, kit, setup, wizard, workflow
 
 
 def register(parser):
-    commands = parser.add_subparsers(dest="task", required=True)
+    commands = parser.add_subparsers(dest="task")
     def add(name, help_text, *fields):
         p = commands.add_parser(name, help=help_text)
         for field in fields:
             p.add_argument(field)
         return p
+    wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    providers = add("providers", "check available authors without a prompt, or explicitly test one")
+    providers.add_argument("--probe", choices=authors.NAMES, help="make one synthetic author call")
+    providers.add_argument("--model")
+    add("kit", "generate the product-specific Python client, audit collector and hooks", "spec", "directory")
+    pull = add("pull", "read unlabelled JSON events into a private review inbox", "spec", "directory")
+    pull.add_argument("--origin", required=True, help="operator-provided HTTPS origin or loopback test service")
+    pull.add_argument("--key-env", required=True, help="reader credential environment variable name")
+    pull.add_argument("--interval", type=int, help="repeat every N seconds, 10 or more")
     add("discover", "infer product and capabilities from an offline record array", "records").add_argument("--openapi")
     add("prepare", "write role templates to a new directory without secrets or activation", "intent", "directory")
     add("inspect", "validate a registration against reviewed samples with no model calls", "spec", "samples")
@@ -78,6 +89,25 @@ def _loop(worker, interval):
 def run(args):
     from ..cli import _engine, _outbox
     try:
+        if args.task is None:
+            if not sys.stdin.isatty():
+                emit({"stage": "setup_required", "next": "immunity onboard wizard --help"})
+                return 2
+            parser = argparse.ArgumentParser()
+            wizard.options(parser)
+            args = parser.parse_args([], namespace=args)
+            args.task = "wizard"
+        if args.task == "kit":
+            emit(kit.generate(service.read(args.spec), args.directory))
+            return 0
+        if args.task == "pull":
+            require(args.interval is None or 10 <= args.interval <= 86400, "invalid collector interval")
+            spec = service.read(args.spec)
+            while True:
+                emit(kit.snapshot(spec, args.origin, args.key_env, args.directory))
+                if args.interval is None:
+                    return 0
+                time.sleep(args.interval)
         if args.task == "discover":
             emit(discovery.discover(service.read(args.records), service.read(args.openapi) if args.openapi else None))
             return 0
@@ -88,6 +118,17 @@ def run(args):
             emit(discovery.identify(service.read(args.spec), service.read(args.samples)))
             return 0
         engine = _engine(args)
+        if args.task == "providers":
+            report = wizard.providers(engine, args.probe, args.model)
+            emit(report)
+            return 2 if report.get("state") == "check_failed" else 0
+        if args.task == "wizard":
+            report = wizard.run(engine, _outbox(engine), args)
+            if sys.stdin.isatty() and sys.stdout.isatty() and not args.non_interactive:
+                print(wizard.summary(report))
+            else:
+                emit(report)
+            return 2 if report["stage"] == "review_required" else 0
         if args.task == "list":
             registry = engine.store.get("adapter_registry", {})
             emit([{"id": k, "last": engine.store.get("onboard_" + k + "_last")} for k in sorted(registry)])

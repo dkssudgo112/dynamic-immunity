@@ -51,3 +51,35 @@ def panel(tag, generation=1, start=1_700_000_000, copies=4, *, schema_change=Fal
                 rows.append({"id": f"{tag}-{index}", "time": at, "actor": actor, "target": "service.export",
                              "label": "incident" if broad and manual else "normal", "event": event})
     return rows
+
+# Separate product-side names show why an event decoder alone cannot authorize an API request.
+ACTIONS = {"service.read": "readLedger", "service.write": "writeEntry", "service.export": "exportReport"}
+
+
+def product_spec():
+    scheme = {"securitySchemes": {"reader": {"type": "apiKey", "in": "header", "name": "X-API-Key"},
+                                  "service": {"type": "http", "scheme": "bearer"}}}
+    payload = {"content": {"application/json": {"schema": {"type": "object"}}}}
+    records = {"type": "object", "properties": {"entries": {"type": "array", "items": {"type": "object"}}}}
+    paths = {"/api/changes": {"get": {"operationId": "auditEvents", "security": [{"reader": []}],
+                                      "responses": {"200": {"content": {"application/json": {"schema": records}}}}}}}
+    for target, op in ACTIONS.items():
+        endpoint = {"operationId": op, "responses": {"200": {"description": "Success"}}}
+        if target != "service.read":
+            endpoint["requestBody"] = payload
+        paths["/api/" + op] = {"get" if target == "service.read" else "post": endpoint}
+    doc = {**SPEC["openapi"], "paths": paths, "security": [{"service": []}], "components": scheme}
+    return {**SPEC, "openapi": doc,
+            "integration": {"source": "auditEvents", "operations": {op: t for t, op in ACTIONS.items()}}}
+
+
+def paired(tag, generation=1, **kwargs):
+    rows = panel(tag, generation, **kwargs)
+    for r in rows:
+        e = r["event"]
+        body = {}
+        if r["target"] == "service.export":
+            body = {"report": {"range": e["scope"], "approval": e["pathway"]},
+                    "size": e["volume"], "window": e["period"]}
+        r["request"] = {"operation": ACTIONS[r["target"]], "body": body}
+    return rows

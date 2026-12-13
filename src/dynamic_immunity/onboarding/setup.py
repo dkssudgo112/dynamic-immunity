@@ -43,4 +43,7 @@ def prepare(intent, directory):
     path.mkdir(mode=0o700, parents=True, exist_ok=False)
     for role, config in configs.items():
         gates.atomic_write(path / (role + ".json"), (json.dumps(config, indent=2, sort_keys=True) + "\n").encode())
+    if "integration" in intent["spec"]:
+        from . import kit
+        kit.generate(intent["spec"], path / "sdk")
     return {"stage": "prepared", "roles": list(configs), "active": False}

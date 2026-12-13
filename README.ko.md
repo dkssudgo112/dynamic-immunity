@@ -107,7 +107,7 @@ immunity arena --surface enterprise --seed 1
 | 학습 알고리즘 `learn` | AI가 사례에서 규칙을 찾아내는 새 프로그램을 작성할 수 있습니다. | 제한된 해석기에서 이전 버전과 같은 문제를 풀고, 따로 보관한 문제로 다시 평가합니다. |
 | 연구 절차 `revise` | 이전 실험 성적을 이용해 다음에 개선할 코드와 연구 방향을 고릅니다. | 그 절차가 다음 세대에 만든 학습기의 성적으로 교체 여부를 정합니다. |
 
-Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 기존 방어와 새 후보를 비교하는 격리된 시험 환경입니다. 합성 실험 결과만으로 운영 규칙을 배포하지 않습니다. 이미 검증된 학습기는 로컬에서 실행됩니다. 새 코드의 정기 생성은 [연구 역할에 OpenAI 또는 Anthropic API를 지정](docs/defender.md#model-authored-research)해야 하며 비용이 발생할 수 있습니다.
+Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 기존 방어와 새 후보를 비교하는 격리된 시험 환경입니다. 합성 실험 결과만으로 운영 규칙을 배포하지 않습니다. 이미 검증된 학습기는 로컬에서 실행됩니다. 새 학습기를 주기적으로 작성하려면 [연구 역할에 CLI 또는 API를 지정](docs/defender.md#model-authored-research)합니다. 모델 사용량과 비용이 발생할 수 있습니다.
 
 ### 학습된 규칙의 검증 절차
 
@@ -126,7 +126,9 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 **어디까지 막을 수 있는지는 시스템이 제공하는 연결 지점에 달려 있습니다.** 로그를 받으면 사건을 분석할 수 있고, 실행 전 권한 검사에 연결하면 해당 작업을 거부할 수 있습니다. 이미 열린 세션을 끝내거나 호스트를 격리하려면 제품이 제공하는 실행 권한과 별도 연동이 필요합니다.
 
-**처음 연결하는 제품**은 [검토한 업무 표본과 설정](docs/onboarding.ko.md)을 준비하고 `immunity onboard register designer.json`으로 등록하세요. 엔진이 적합한 어댑터를 선택하거나 새로 작성하고, 정상 업무를 학습한 뒤 Arena에서 검증합니다. 새 등록은 기본적으로 관찰 모드에서 시작합니다. [시스템 등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
+**처음 연결하는 제품**은 `immunity onboard`로 등록하세요. 업무 표본에서 적합한 어댑터를 찾고, 새 형식이면 변환 코드를 작성합니다. API 요청과 감사 기록을 짝지어 제공하면 전용 클라이언트·수집기·실행 전 검사 함수도 생성합니다. 기본값은 로컬 생성과 관찰 모드입니다.
+
+`immunity onboard providers`로 Codex·Claude Code·agy·Gemini CLI와 API 설정을 확인할 수 있습니다. 두 모델을 지정하면 같은 자료에서 작업 해석 함수를 각각 작성하고 엔진이 결과를 대조합니다. [설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
 
 | 보호 대상 | 연결 지점 | 적용 범위 |
 |---|---|---|
@@ -209,6 +211,8 @@ Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니
 별도 로컬 시험에서 nginx, Git 수신 훅, SQLite, OPA, AI 도구 및 MCP의 판정을 확인했습니다. macOS arm64에서 현장 판정 1만 건의 중앙값은 **27.71µs**, 95백분위는 **31.04µs**였습니다. 센서 전달, HTTP 통신과 외부 장비의 적용 시간은 제외했습니다. [측정 방식과 한계](docs/enterprise.ko.md#실험-결과를-읽는-법)
 
 [합성 회계 시스템의 작업 형식 변경 실험](benchmarks/results/onboarding-upgrade.json)에서는 OpenAI 모델이 새 일괄 반출 코드에 맞춰 어댑터를 다시 작성했습니다. 어댑터와 정책을 함께 갱신한 결과 84건 중 정확히 판정한 사례가 **56건에서 84건**으로 늘었습니다. `python scripts/onboard_lab.py --schema-change`로 외부 모델 없이 같은 절차를 재현할 수 있습니다. [실험 방법과 한계](docs/onboarding.ko.md)
+
+[Codex와 Claude Code를 함께 사용한 실험](benchmarks/results/onboarding-cli.json)에서는 생성한 클라이언트가 허용된 반출 1건만 로컬 제품 서버로 전달하고 세 건을 전송 전에 막았습니다. 별도 [학습기 비교](benchmarks/results/agent-cli-lineage.json)에서 Codex가 작성한 새 학습기는 합성 평가 30묶음의 판정을 유지하면서 해석기 실행 단계를 38.3% 줄였습니다. 이 수치는 HTTP 처리 시간과 구분해야 합니다.
 
 <details>
 <summary>서명·시범 배포·롤백과 벤치마크 재현하기</summary>

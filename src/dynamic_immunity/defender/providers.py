@@ -107,6 +107,7 @@ class CliProvider(Provider):
     def _run(self, argv: list[str], stdin: str, cwd: Path, timeout: int) -> str:
         env = dict(self.env)
         env.pop("CLAUDECODE", None)  # lets a Claude Code session start a nested, separate one
+        isolated = self.settings.get("isolated_author")
         try:
             done = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", cwd=str(cwd), env=env, timeout=timeout)
@@ -114,6 +115,8 @@ class CliProvider(Provider):
             raise ProviderError(f"{self.name} timed out after {timeout}s") from exc
         except OSError as exc:
             raise ProviderError(f"{self.name} could not start: {exc}") from exc
+        if isolated and (done.returncode != 0 or len(done.stdout) > 256000):
+            raise ProviderError("author CLI failed or returned an oversized result")
         if done.returncode != 0 and not done.stdout.strip():
             raise ProviderError(f"{self.name} exited {done.returncode}: {done.stderr.strip()[-300:]}")
         return done.stdout
@@ -169,6 +172,10 @@ class CodexCli(CliProvider):
             out = Path(scratch) / "last-message.txt"
             argv = [self._binary(), "exec", "--sandbox", sandbox, "--skip-git-repo-check", "--ephemeral",
                     "--color", "never", "-o", str(out), "-C", str(cwd)]
+            if self.settings.get("isolated_author"):
+                argv += ["--ignore-user-config", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"']
+                for flag in ("shell_tool", "hooks", "apps", "multi_agent"):
+                    argv.extend(["--disable", flag])
             if self.model:
                 argv += ["-m", self.model]
             argv.append("-")
@@ -196,6 +203,8 @@ class GeminiCli(CliProvider):
     def _exec(self, system: str, prompt: str, cwd: Path, timeout: int) -> str:
         argv = [self._binary(), "-p", "Follow the instructions given on standard input.", "-o", "json",
                 "--approval-mode", "plan"]
+        if self.settings.get("isolated_author"):
+            argv += ["--extensions", "none"]
         if self.model:
             argv += ["-m", self.model]
         raw = self._run(argv, f"{system}\n\n{prompt}", cwd, timeout)
@@ -224,6 +233,10 @@ class AgyCli(CliProvider):
 
     def _exec(self, system: str, prompt: str, cwd: Path, timeout: int) -> str:
         argv = [self._binary(), "-p", f"{system}\n\n{prompt}", "--mode", "plan"]
+        if self.settings.get("isolated_author"):
+            argv += ["--sandbox", "--disable-slash-commands"]
+            if self.model:
+                argv += ["--model", self.model]
         return self._run(argv, "", cwd, timeout)
 
     def complete(self, system: str, prompt: str, *, role: str = "triage", timeout: int = 180) -> str:

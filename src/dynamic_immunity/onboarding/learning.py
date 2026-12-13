@@ -5,7 +5,7 @@ from collections import Counter
 
 from ..control.model import HEX, digest, exact, require
 from ..immune.program import Invalid
-from . import adapter
+from . import adapter, bridge
 from . import discovery as d
 
 FORMAT = "di.adapter.v1"
@@ -92,7 +92,7 @@ def _rules(records, learner):
     return chosen
 
 
-def build(spec, rows, mapping, revision, prior=None, learner=None):
+def build(spec, rows, mapping, revision, prior=None, learner=None, provider=None):
     profile = d.contract(spec)
     adapter.validate(mapping, profile)
     baseline = Counter()
@@ -110,6 +110,8 @@ def build(spec, rows, mapping, revision, prior=None, learner=None):
         rules[target] = _rules(records, learner)
     candidate = {"format": FORMAT, **profile, "revision": revision, "parent": digest(prior) if prior else "",
                  "mapping": mapping, "normal": dict(baseline), "rules": rules}
+    if "interface" in profile:
+        candidate["projection"] = bridge.fit(candidate, rows, provider, prior)
     follows(candidate, prior, profile)
     return candidate
 
@@ -131,7 +133,8 @@ def _predicates(policy):
 
 
 def check(policy, profile):
-    exact(policy, ("format", *profile.keys(), "revision", "parent", "mapping", "normal", "rules"))
+    keys = ("format", *profile.keys(), "revision", "parent", "mapping", "normal", "rules")
+    exact(policy, (*keys, "projection") if "interface" in profile else keys)
     require(policy["format"] == FORMAT and all(policy[k] == v for k, v in profile.items()),
             "registration scope mismatch")
     require(type(policy["revision"]) is int and 1 <= policy["revision"] < 2**53)
@@ -152,6 +155,8 @@ def check(policy, profile):
             require(isinstance(bits, str) and 1 <= len(bits) <= 24 and format(int(bits, 16), "x") == bits
                     and 2 <= int(bits, 16).bit_count() <= 6)
     current = _predicates(policy)
+    if "interface" in profile:
+        bridge.validate(policy)
     require(len(current) == sum(map(len, policy["rules"].values())))
     return policy
 
@@ -170,20 +175,26 @@ def preserves(policy, prior):
     require(set(prior["normal"]) <= set(policy["normal"]), "retain previously verified normal patterns")
 
 
-def evaluate(policy, record, actor, target, at):
-    """Pre-operation check. Context is supplied by the authenticated caller, not inferred from a model."""
-    require(target in policy["targets"] and type(actor) is str and type(at) is int, "bad operation scope")
-    decoded = adapter.decode(policy["mapping"], policy["targets"], record)
-    require(decoded["actor"] == actor and decoded["target"] == target and abs(decoded["time"] - at) <= 5,
-            "adapter and trusted operation disagree")
-    fields = decoded["fields"]
+def restricted(policy, fields, target):
     value = mask(fields)
     rules = [int(rule["mask"], 16) for rule in policy["rules"][target]]
     if 0 in fields and rules:
         unknown = sum(((1 << d.MAX_VALUES) - 1) << (i * d.MAX_VALUES)
                       for i, field in enumerate(fields) if not field)
         require(not any(rule & unknown for rule in rules), "missing or unknown policy field")
-    matched = any(value & rule == rule for rule in rules)
+    return any(value & rule == rule for rule in rules)
+
+
+def evaluate(policy, record, actor, target, at, request=None):
+    """Pre-operation check. Context is supplied by the authenticated caller, not inferred from a model."""
+    require(target in policy["targets"] and type(actor) is str and type(at) is int, "bad operation scope")
+    decoded = adapter.decode(policy["mapping"], policy["targets"], record)
+    require(decoded["actor"] == actor and decoded["target"] == target and abs(decoded["time"] - at) <= 5,
+            "adapter and trusted operation disagree")
+    fields = decoded["fields"]
+    if request is not None:
+        bridge.replay(policy, {"target": target, "request": request}, fields)
+    matched = restricted(policy, fields, target)
     normal = policy["normal"].get(signature(policy["mapping"], fields, target), 0)
     return {"decision": "deny" if matched and policy["mode"] == "gate" else "pass",
             "would_deny": matched, "normal_support": normal, "novel": not normal,

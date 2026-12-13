@@ -331,6 +331,8 @@ def generation(previous, provider, *, pressure=None, blocked=()):
         records.append(receipt)
         try:
             candidate, index = _author(provider, archive, source, history, feedback, stalled)
+            if hasattr(provider, "name"):
+                receipt["provider"] = provider.name
             token = identifier(candidate)
             if evolution.digest(candidate["learn"])[:16] in blocked:
                 raise Invalid("revoked")
@@ -391,7 +393,7 @@ def bootstrap():
     try:
         raw = json.loads(Path(__file__).with_name("initial_agent.json").read_text(encoding="utf-8"))
         agent = {key: "".join(raw[key]) for key in NAMES}
-        if evolution.digest(raw) != "cf8191aba4cbff1d1af5f5f6c704523edae0829139bba9f9ae35585a04d91387":
+        if evolution.digest(raw) != "46fbc5c1343c826461e501ceadfcee8d379bff527cad68028e47785a2e8ab85a":
             return {}
         scores = [grade(agent["learn"], deck("bootstrap", n)) for n in range(3)]
         if any(s.invalid or s.harm or any(s.misses) for s in scores):
@@ -440,6 +442,8 @@ def train(engine, provider):
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
                                blocked=engine.store.get("hyper_revoked", []))
     record["provider"] = provider.name
+    if isinstance(getattr(provider, "attempts", None), list):
+        record["attempts"] = provider.attempts[:]
     state["stamp"] = _seal(state)
     with engine.store.atomic():
         # Two concurrent workers must not overwrite a later study.

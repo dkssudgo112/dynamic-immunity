@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 FUEL = 200_000
 LIMIT = 192
-NAMES = {"learn": ["denied", "normal"], "revise": ["history"], "adapt": ["fields"]}
+NAMES = {"learn": ["denied", "normal"], "revise": ["history"], "adapt": ["fields"], "project": ["fields"]}
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.FloorDiv: operator.floordiv,
        ast.Mod: operator.mod, ast.BitAnd: operator.and_, ast.BitOr: operator.or_, ast.BitXor: operator.xor,
        ast.LShift: operator.lshift, ast.RShift: operator.rshift, ast.Pow: operator.pow}
@@ -112,6 +112,8 @@ class Program:
             check(action == "return" and type(value) is list)
             if self.name == "adapt":
                 check(len(value) == 1 and type(value[0]) is int and 0 <= value[0] <= 64)
+            elif self.name == "project":
+                check(1 <= len(value) <= 12 and all(type(v) is int and 0 <= v < 24 for v in value))
             elif self.name == "learn":
                 check(len(value) <= 6)
                 value = [integer(v) for v in value]

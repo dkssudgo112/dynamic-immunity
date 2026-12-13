@@ -7,6 +7,7 @@ from itertools import combinations
 
 from ..control import adapters
 from ..control.model import HEX, canonical, exact, parse, require
+from ..defender import authors
 from ..immune.program import Invalid, Program
 from . import discovery as d
 
@@ -100,8 +101,7 @@ def fit(spec, rows, provider=None, *, attempts=2, previous=None, factor=False):
         except ValueError:
             pass
 
-    author = "local" if provider is None else provider.name
-    require(author in ("local", "openai", "anthropic") and 1 <= attempts <= 3, "unknown adapter writer")
+    require(1 <= attempts <= 3, "invalid attempt count")
     width = len(shape["columns"])
     # Supply evidence of invariance without exposing a single product field or literal.
     stable = [i for i in range(width)
@@ -113,6 +113,8 @@ def fit(spec, rows, provider=None, *, attempts=2, previous=None, factor=False):
                "prefer_fields_constant_within_each_answer": stable}
     for number in range(attempts if provider else 1):
         if provider:
+            if number and isinstance(provider, authors.Route):
+                provider.retry()
             text = provider.complete(INSTRUCTIONS, canonical(payload).decode(), role="adapter", timeout=60)
         try:
             if provider:
@@ -133,15 +135,20 @@ def fit(spec, rows, provider=None, *, attempts=2, previous=None, factor=False):
                 continue
             # An empty record must not map to a valid operation.
             require(program.run([0] * len(shape["columns"]), fuel=2048).value == [0])
-            return dict(shape, lookup={}, code=code, author=author), number + 1 if provider else 0
+            author = provider.name if provider else "local"
+            require(author in ("local", *authors.NAMES), "unknown adapter writer")
+            count = len(provider.attempts) if isinstance(provider, authors.Route) else number + 1 if provider else 0
+            return dict(shape, lookup={}, code=code, author=author), count
         except (ValueError, TypeError, OverflowError, SyntaxError, RecursionError, AttributeError):
             payload["retry"] = "Invalid program or unsupported operation. Follow the grammar, unknown returns [0]."
     raise Invalid("adapter writer failed training checks")
 
 
 def validate(mapping, profile):
-    exact(mapping, ("format", "actor", "time", "columns", "lookup", "code", "author"))
     kind = mapping["format"]
+    review = kind == "generated" and "reviewer" in profile
+    fields = ("format", "actor", "time", "columns", "lookup", "code", "author")
+    exact(mapping, (*fields, "review") if review else fields)
     require(type(mapping["columns"]) is list and len(mapping["columns"]) <= d.MAX_COLUMNS)
     columns = set()
     for col in mapping["columns"]:
@@ -158,9 +165,14 @@ def validate(mapping, profile):
         d.pointer(path)
         require(type(milliseconds) is bool and mapping["actor"] != path and columns
                 and not columns.intersection((mapping["actor"], path)))
-        require(mapping["author"] in ("openai", "anthropic", "local") and mapping["lookup"] == {})
+        require(mapping["author"] in ("local", *authors.NAMES) and mapping["lookup"] == {})
         program = compile_adapter(mapping["code"])
         require(program.run([0] * len(columns), fuel=2048).value == [0], "decoder accepts an empty operation")
+        if review:
+            peer = mapping["review"]
+            exact(peer, ("author", "code"))
+            require(mapping["author"] != peer["author"] == profile["reviewer"], "second author required")
+            require(compile_adapter(peer["code"]).run([0] * len(columns), fuel=2048).value == [0])
     else:
         require(kind in adapters.FORMATS and adapters.FORMATS[kind][0] in ("", profile["domain"]))
         require(mapping["author"] == "builtin" and mapping["code"] == "" and mapping["actor"] == ""
@@ -168,6 +180,15 @@ def validate(mapping, profile):
         lut = mapping["lookup"]
         require(isinstance(lut, dict) and 1 <= len(lut) <= 64 and all(
             HEX.fullmatch(k) and type(v) is int and 1 <= v <= len(profile["targets"]) for k, v in lut.items()))
+
+
+def compare(mapping, targets, rows):
+    """Replay the second author's frozen solution offline. No reference code or holdout in its prompt."""
+    if "review" in mapping:
+        program = compile_adapter(mapping["review"]["code"])
+        for row in rows:
+            op = _invoke(program, d.vector(mapping, row["event"]), len(targets))
+            require(targets[op - 1] == row["target"], "second author failed independent replay")
 
 
 def decode(mapping, targets, record):
@@ -178,6 +199,9 @@ def decode(mapping, targets, record):
         path, ms = mapping["time"]
         at = adapters._time(d.get(record, path), ms)
         op = _invoke(compile_adapter(mapping["code"]), fields, len(targets))
+        if "review" in mapping:
+            other = _invoke(compile_adapter(mapping["review"]["code"]), fields, len(targets))
+            require(other == op, "independent decoders disagree")
         actor = str(who)
     else:
         actor, at, key = d.built_in(record, mapping["format"])

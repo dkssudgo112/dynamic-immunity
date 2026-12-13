@@ -24,7 +24,7 @@ from typing import Any
 from .. import notify
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
-from . import prompts
+from . import authors, prompts
 from .inbox import Inbox
 from .providers import ProviderError, Roster, extract_json
 from .tools import Toolbox, describe_event, wrap
@@ -327,41 +327,36 @@ class Defender:
         if not (options.get("enabled") and options.get("authored", True)
                 and options.get("strategy_search", True) and (manual or self.settings["timers"].get("evolve"))):
             return None
-        # No command-line agents or tool-capable sessions. Automatic paid
-        # research requires explicit assignment to this role.
         names = roles.get("research", ["openai", "anthropic"] if manual else [])
-        return next((p for p in self.roster.usable("research")
-                     if p.kind == "api" and p.name in names and p.name in ("openai", "anthropic")), None)
+        if not isinstance(names, list) or not names or any(n not in authors.NAMES for n in names):
+            return None
+        configured = {p.name: p for p in self.roster.usable("research")}
+        allowed = [authors.isolated(configured[k]) for k in dict.fromkeys(names) if k in configured]
+        return [p for p in allowed if authors.ready(p)] or None
 
     def invent(self, manual=False):
         from ..immune import hyper
 
-        provider = self._research_provider(manual)
-        if not provider:
-            return {"skipped": "no authorized research API or learning disabled"}
+        providers = self._research_provider(manual)
+        if not providers:
+            return {"skipped": "no authorized research provider or learning disabled"}
         store = self.engine.store
-        now = self.engine.clock()
-        day = int(now // 86400)
+        day = int(self.engine.clock() // 86400)
         maximum = min(32, int(self.engine.config["learning"].get("research_calls_per_day", 4)))
-        worker = self
 
-        class Budget:
-            name = provider.name
-
-            def complete(self, system, prompt, **kwargs):
-                with store.atomic():
-                    counts = store.get("research_budget", {})
-                    used = counts.get("calls", 0) if counts.get("day") == day else 0
-                    if used >= maximum or not worker._spend():
-                        raise ProviderError("research budget exhausted")
-                    store.put("research_budget", {"day": day, "calls": used + 1})
-                return provider.complete(system, prompt, **kwargs)
+        def reserve():
+            with store.atomic():
+                counts = store.get("research_budget", {})
+                used = counts.get("calls", 0) if counts.get("day") == day else 0
+                if used >= maximum or not self._spend():
+                    raise ProviderError("research budget exhausted")
+                store.put("research_budget", {"day": day, "calls": used + 1})
 
         counts = store.get("research_budget", {})
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         if maximum - used < (2 if hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
-        return hyper.train(self.engine, Budget())
+        return hyper.train(self.engine, authors.Route(providers, reserve))
 
     # ── budget ────────────────────────────────────────────
     def _spend(self) -> bool:

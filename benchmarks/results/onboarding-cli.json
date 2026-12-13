@@ -1,0 +1,182 @@
+{
+  "model": "",
+  "rollback_to": 1,
+  "rounds": [
+    {
+      "adapter": "804c8f29cf7bcc41a6334217b477fbb18bcaf54083dacfbfce7167f6031a573c",
+      "author": "codex",
+      "holdout": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 4,
+        "detected": 1,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 3,
+        "operations": {
+          "service.export": 2,
+          "service.read": 1,
+          "service.write": 1
+        },
+        "rows": 4,
+        "unknown_normal": 0
+      },
+      "independent_after": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 56,
+        "detected": 12,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 44,
+        "operations": {
+          "service.export": 32,
+          "service.read": 12,
+          "service.write": 12
+        },
+        "rows": 56,
+        "unknown_normal": 0
+      },
+      "independent_before": {
+        "correct": 0,
+        "unknown_normal": 56
+      },
+      "loopback_allowed": {
+        "new_pattern": true,
+        "ordinary_export": true,
+        "product": {
+          "collected": 1,
+          "delivered": 1,
+          "denied_before_dispatch": 3,
+          "new_pattern_allowed": true
+        },
+        "read": true,
+        "restricted_export": false
+      },
+      "model_calls": 3,
+      "normal_patterns": 11,
+      "observed_seconds": 63,
+      "program": "def adapt(fields):\n    if fields[3] == 1 and fields[4] == 2:\n        return [1]\n    if fields[3] == 2 and fields[4] == 1:\n        return [2]\n    if fields[3] == 2 and fields[4] == 2:\n        return [3]\n    return [0]",
+      "projections": {
+        "exportReport": {
+          "author": "codex",
+          "code": "def project(fields):\n    return [fields[0], fields[1]]",
+          "outputs": [
+            0,
+            2
+          ],
+          "paths": [
+            "/report/approval",
+            "/report/range",
+            "/size",
+            "/window"
+          ]
+        }
+      },
+      "review": {
+        "author": "claude",
+        "code": "def adapt(fields):\n    if fields[3] == 1 and fields[4] == 2:\n        return [1]\n    if fields[3] == 2 and fields[4] == 1:\n        return [2]\n    if fields[3] == 2 and fields[4] == 2:\n        return [3]\n    return [0]"
+      },
+      "revision": 1,
+      "rules": 1,
+      "source_format": "generated"
+    },
+    {
+      "adapter": "25e801e826484b4676a24726d9b7ac912edae91983fe0f3373aa068d003281b6",
+      "author": "codex",
+      "holdout": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 4,
+        "detected": 1,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 3,
+        "operations": {
+          "service.export": 2,
+          "service.read": 1,
+          "service.write": 1
+        },
+        "rows": 4,
+        "unknown_normal": 0
+      },
+      "independent_after": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 84,
+        "detected": 28,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 56,
+        "operations": {
+          "service.export": 60,
+          "service.read": 12,
+          "service.write": 12
+        },
+        "rows": 84,
+        "unknown_normal": 0
+      },
+      "independent_before": {
+        "adapter_errors": 16,
+        "binding_failures": 0,
+        "correct": 56,
+        "detected": 12,
+        "false_positive": 0,
+        "missed": 12,
+        "normal": 44,
+        "operations": {
+          "service.export": 44,
+          "service.read": 12,
+          "service.write": 12
+        },
+        "rows": 84,
+        "unknown_normal": 0
+      },
+      "loopback_allowed": {
+        "batch_ordinary": true,
+        "batch_restricted": false,
+        "new_pattern": false,
+        "ordinary_export": true,
+        "product": {
+          "collected": 1,
+          "delivered": 1,
+          "denied_before_dispatch": 3,
+          "new_pattern_allowed": false
+        },
+        "read": true,
+        "restricted_export": false
+      },
+      "model_calls": 3,
+      "normal_patterns": 14,
+      "observed_seconds": 32,
+      "program": "def adapt(fields):\n    if (fields[3] == 1 or fields[3] == 2) and fields[4] == 2:\n        return [1]\n    if fields[3] == 3 and fields[4] == 1:\n        return [2]\n    if fields[3] == 3 and fields[4] == 2:\n        return [3]\n    return [0]",
+      "projections": {
+        "exportReport": {
+          "author": "codex",
+          "code": "def project(fields):\n    return [fields[0], fields[3], fields[1], fields[2]]",
+          "outputs": [
+            0,
+            1,
+            2,
+            5
+          ],
+          "paths": [
+            "/report/approval",
+            "/report/range",
+            "/size",
+            "/window"
+          ]
+        }
+      },
+      "review": {
+        "author": "claude",
+        "code": "def adapt(fields):\n    if fields[3] == 1 or fields[3] == 2:\n        return [1]\n    if fields[3] == 3 and fields[4] == 1:\n        return [2]\n    if fields[3] == 3 and fields[4] == 2:\n        return [3]\n    return [0]"
+      },
+      "revision": 2,
+      "rules": 2,
+      "source_format": "generated"
+    }
+  ],
+  "schema_change": true,
+  "source": "synthetic records, separate local role processes, real OpenSSH and loopback HTTP"
+}

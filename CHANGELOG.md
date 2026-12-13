@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add guided and scripted onboarding, explicit CLI or API authors, optional independent decoder generation and a [product client, collector and authorization hooks](docs/onboarding.md#generate-a-product-client) for paired OpenAPI data. Verify two releases against a real loopback product API.
+- Bundle the [Codex-authored learner](benchmarks/results/agent-cli-lineage.json) after replaying both generations and 30 additional task sets. Keep the existing research procedure and saved local learning history.
+
 - Add [system registration](docs/onboarding.md) with built-in or model-written operation adapters, reviewed workflow learning, independent Arena checks, signed pilot deployment and rollback. Periodically test equivalent lower-cost programs even without new traffic.
 - Add an opt-in [enterprise control plane](docs/enterprise.md) with authenticated multi-domain evidence, policy induction, independent approvals, staged signed releases, offline vetoes and local rollback. Exercise it with `immunity arena --surface enterprise` and the temporary CLI lab.
 

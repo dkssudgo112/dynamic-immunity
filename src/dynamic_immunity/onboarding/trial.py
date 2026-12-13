@@ -6,7 +6,8 @@ from math import prod
 
 from ..control import arena, release
 from ..control.model import Refused, digest, exact, mac, require, secret
-from . import adapter, discovery, learning
+from ..defender import authors
+from . import adapter, bridge, discovery, learning
 
 
 class HeldOutFailure(Refused):
@@ -19,13 +20,27 @@ def good(report):
 
 
 def inspect_candidate(spec, rows, learner=None, provider=None, prior=None, revision=1, attempts=2,
-                      proposed_mapping=None):
+                      proposed_mapping=None, reviewer=None):
     profile = discovery.contract(spec)
     ordered = discovery.samples(rows, profile)
     train, holdout = learning.split(ordered)
     mapping, calls = adapter.fit(spec, train, provider, attempts=attempts,
                                  previous=proposed_mapping or (prior["mapping"] if prior else None))
-    policy = learning.build(spec, train, mapping, revision, prior, learner)
+    if "reviewer" in profile and mapping["format"] == "generated":
+        require(reviewer is not None, "a second code author is required")
+        old = prior and prior["mapping"]
+        saved = {**old, **old["review"]} if old and "review" in old else None
+        peer, extra = adapter.fit(spec, train, reviewer, attempts=attempts, previous=saved)
+        calls += extra
+        mapping["review"] = {"author": peer["author"], "code": peer["code"]}
+    count_before = len(provider.attempts) if isinstance(provider, authors.Route) else 0
+    policy = learning.build(spec, train, mapping, revision, prior, learner, provider)
+    if isinstance(provider, authors.Route):
+        calls += len(provider.attempts) - count_before
+    try:
+        adapter.compare(mapping, profile["targets"], ordered)
+    except discovery.UNSAFE as exc:
+        raise HeldOutFailure("second decoder failed replay") from exc
     result = {"policy": policy, "dataset": digest(ordered),
               "training": arena.replay_adapter(policy, train), "holdout": arena.replay_adapter(policy, holdout)}
     if not good(result["training"]) or not good(result["holdout"]):
@@ -43,7 +58,7 @@ def optimization(prior, proposal, rows):
     old, new = prior["mapping"], proposal["mapping"]
     if (old["format"] != "generated" or new["format"] != "generated" or old["code"] == new["code"]
             or any(new[k] != old[k] for k in ("columns", "actor", "time"))
-            or any(prior[k] != proposal[k] for k in ("rules", "normal"))):
+            or any(prior.get(k) != proposal.get(k) for k in ("rules", "normal", "projection"))):
         return None
     sizes = [len(column["values"]) + 1 for column in old["columns"]]
     if prod(sizes) > 4096:
@@ -66,6 +81,10 @@ def rehearse(spec, policy, rows, provider=None):
     if incumbent["format"] != "generated" or not good(before):
         return {"replay": before, "selected": "incumbent", "model_calls": 0}, None
     challenger, calls = adapter.fit(spec, train, provider, factor=True)
+    if "review" in incumbent:
+        if challenger["author"] == incumbent["review"]["author"]:
+            return {"replay": before, "selected": "incumbent", "model_calls": calls}, None
+        challenger["review"] = incumbent["review"]
     require(all(incumbent[k] == challenger[k] for k in ("columns", "format", "actor", "time")))
     proposal = dict(policy, mapping=challenger)
     after = arena.replay_adapter(proposal, rows)
@@ -82,6 +101,11 @@ def _participants(rows, profile, panel_key):
 
 def _covered(policy, panel, report):
     require(good(report), "Arena detected an operation error or policy regression")
+    adapter.compare(policy["mapping"], policy["targets"], panel)
+    if "interface" in policy:
+        for op in policy["interface"]["operations"]:
+            require(len({r["actor"] for r in panel if r["request"]["operation"] == op
+                         and r["label"] == "normal"}) >= 2, "operation needs independent normal cases")
     for op in policy["targets"]:
         normal = {r["actor"] for r in panel if r["target"] == op and r["label"] == "normal"}
         require(len(normal) >= 2, "need independent normal cases for each operation")
@@ -111,6 +135,12 @@ def validate(candidate, spec, training, external, trust, key, now, prior=None):
     panel = discovery.samples(external, profile)
     require(digest(known) == candidate["dataset"], "reviewed training set changed")
     train, held = learning.split(known)
+    adapter.compare(proposed["mapping"], profile["targets"], held)
+    if "interface" in profile:
+        expected = bridge.fit(proposed, train)
+        require(set(expected) == set(proposed["projection"]) and all(
+                {**value, "author": "local"} == expected[op] for op, value in proposed["projection"].items()),
+                "unverified request projection")
     # The signer derives selectors and baseline locally. Neither is accepted from model assertions.
     shape = discovery.schema(spec, train)
     require(all(proposed["mapping"][k] == v for k, v in shape.items()), "unapproved field projection")

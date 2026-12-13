@@ -194,7 +194,7 @@ def replay_adapter(candidate, cases):
     for row in cases:
         params = (row["target"], row["time"])
         try:
-            result = evaluate(candidate, row["event"], row["actor"], *params)
+            result = evaluate(candidate, row["event"], row["actor"], *params, request=row.get("request"))
         except UNSAFE:
             counts["adapter_errors"] += 1
             continue

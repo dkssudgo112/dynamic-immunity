@@ -47,9 +47,49 @@ immunity --home DESIGN_HOME onboard list
 
 `discover` accepts an array of native events. A local [OpenAPI 3 document](https://spec.openapis.org/oas/v3.1.1.html#operation-object) is optional. No server or reference is fetched. `register` infers observation targets when omitted and runs an initial Arena trial. The registered design job runs with `immunity --home DESIGN_HOME defender run`. A standalone `onboard watch designer.json` can also drive it. Run one design worker per home. Use `onboard remove ID` to unschedule Defender work only.
 
-The engine first checks [built-in readers](../src/dynamic_immunity/control/adapters.py) against the training rows. Otherwise it generates a new `adapt(fields)` function. Set `provider` and `model` on the designer to opt into OpenAI or Anthropic. The model receives anonymous integer examples and operation numbers. Field names, literals, actors, incident labels and API documents stay local. Calls are limited per design home per UTC day by `calls_per_day` (default 2, maximum 16). These limits do not cap charges across homes. The [value interpreter](../src/dynamic_immunity/immune/program.py) has a 2,048-step budget per call and no file, network or shell interface.
+The engine first checks [built-in readers](../src/dynamic_immunity/control/adapters.py) against the training rows. Otherwise it generates a new `adapt(fields)` function. The model receives anonymous integer examples and operation numbers. Field names, literals, actors, incident labels and API documents stay local. Calls are limited per design home per UTC day by `calls_per_day` (default 2 in a custom configuration, 4 in the wizard, maximum 16). These limits do not cap charges across homes. The [value interpreter](../src/dynamic_immunity/immune/program.py) has a 2,048-step budget per decoder call and no file, network or shell interface.
 
 Limit the system to one [operation domain](../src/dynamic_immunity/control/model.py), up to 16 operations, 512 examples per panel, 12 categorical fields and eight values per field. If needed, set `spec.actor`, `spec.time` and `spec.fields` to explicit paths such as `/trace/0/member`. The path syntax is a subset of [JSON Pointer](https://datatracker.ietf.org/doc/html/rfc6901). Keep only safe categories. Low-cardinality hashes and paths may reveal information.
+
+## Generate a product client
+
+Run `immunity onboard` in a terminal for guided setup. The [Korean walkthrough](connectors.ko.md) covers each role and includes a [paired example](../src/dynamic_immunity/demo/onboarding.py). Here is the local, non-interactive example.
+
+```bash
+immunity --home .immunity/lab onboard wizard .immunity/example --non-interactive --example --register
+immunity --home .immunity/lab onboard providers
+python scripts/onboard_lab.py --integration --schema-change
+```
+
+The wizard writes a private configuration, an observation candidate when requested and a generated Python SDK for paired OpenAPI examples. It refuses to overwrite an existing directory. A failed first trial leaves the files available for repair without scheduling retries. Correct the settings and run `onboard register` again.
+
+The provider inventory checks installation, required options and API configuration. `unchecked` means inference has yet to be tested. `immunity onboard providers --probe codex` makes one potentially billable call on synthetic data. CLI authors are `codex`, `claude`, `agy` and `gemini`. They run in empty directories with restricted CLI options. Use a dedicated account because CLI login state and parts of the user's home can still be accessible. To use a separate API key with Claude Code, supply `IMMUNITY_CLAUDE_CLI_API_KEY` to the designer. API authors are `openai`, `anthropic` and `google`. Use `--model` or `--reviewer-model` where required.
+
+```bash
+immunity --home DESIGN_HOME onboard wizard PRIVATE_DIR --non-interactive \
+  --tenant example --system ledger --training reviewed.json --openapi api.json \
+  --provider codex --fallback agy --reviewer claude --calls-per-day 6 --register
+```
+
+Only explicitly selected authors can spend the design budget. Failed attempts and fallback count too. The second provider independently decodes the same training examples without seeing the first solution. Both decoders must agree on the reviewed examples. Live disagreement triggers drift handling. To use the existing Defender configuration, set `--provider defender` and specify `defender.roles.adapter`. Scheduled learner generation has a separate [research role](defender.md#model-authored-research).
+
+Attach `request` to each row with `operation` (OpenAPI operation ID) and `body` (a JSON object). The wizard infers operation mappings from these pairs. Specify `--source` if more than one GET could provide audit data. A separate `project(fields)` program maps request fields to the policy's event columns. The validator independently derives the same indices. Ambiguous columns need explicit path mappings in `spec.integration.fields`. The [local compiler](../src/dynamic_immunity/onboarding/kit.py) creates actual Python methods for each operation. The generated module contains fixed client code and a binding manifest. Model programs run only through the restricted interpreter.
+
+For deployment, include the reviewed OpenAPI document, `integration`, `targets`, `mode` and any `reviewer` in the signed registration spec. Use `onboard prepare` or `onboard wizard PRIVATE_DIR --intent intent.json --training training.json --provider codex --non-interactive`. The application imports `Product` from the generated `sdk.product` module. Give it an operator-pinned origin, key names and a native authorization callback.
+
+```python
+from sdk.product import Product
+
+ledger = Product("https://ledger.example.org", service_env="LEDGER_SERVICE",
+                 gate_env="DI_SITE_CLIENT", port=9192, authorize=application_authorizes)
+result = ledger.call_exportReport(authenticated_actor, request_body)
+```
+
+The application implements `application_authorizes(actor, operation, body)`. A call requires both an explicit native grant and a signed local pass for the same frozen payload under the active gate contract. A separate `before_exportReport` hook supports an existing trusted client. Observation, a missing release or an unavailable guard prevents dispatch through this SDK. Keep the original application path during shadow evaluation.
+
+For a separate reader, `immunity onboard pull spec.json PRIVATE_INBOX --origin https://ledger.example.org --key-env LEDGER_READER` saves a private snapshot pending human labels. Add `--interval 60` to poll. Duplicate snapshots are ignored. Rotate the inbox after 128 files. Use distinct random keys of at least 32 bytes for the reader, service and local guard. Use static paths with GET or JSON object POST, PUT or PATCH, HTTP bearer or approved API key headers. Audit GET must return a JSON array or an object with one array property. The client ignores spec server URLs, refuses redirects and permits HTTP only on IPv4 loopback. Variable paths, query parameters, pagination and OAuth refresh need additional integration.
+
+The [recorded CLI run](../benchmarks/results/onboarding-cli.json) used Codex for both functions and Claude Code for the second decoder. Each generation delivered one ordinary export and withheld three forbidden or malformed operations from the loopback API. [Regression tests](../tests/test_product_kit.py) replay the programs without credentials.
 
 ## Approve and roll out
 

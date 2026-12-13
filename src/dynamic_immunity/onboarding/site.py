@@ -5,7 +5,7 @@ import time
 
 from ..control import adapters, release
 from ..control.model import FACTS, digest, exact, name, require
-from . import discovery, learning, trial
+from . import bridge, discovery, learning, trial
 
 
 def identity(profile):
@@ -138,14 +138,38 @@ class Guard:
                 result = {"decision": "deny" if self.active["mode"] == "gate" else "pass",
                           "would_deny": False, "revision": self.active["revision"], "target": target,
                           "schema_drift": True, "novel": True, "reason": "invalid operation binding"}
-            counters = self.store.get(self.prefix + "observations", {})
-            if counters.get("revision") != result["revision"]:
-                counters = {"revision": result["revision"], "total": 0, "novel": 0, "denied": 0, "drift": 0}
-            counters["total"] += 1
-            counters["novel"] += int(result["novel"])
-            counters["denied"] += int(result["decision"] == "deny")
-            counters["drift"] += int(result["schema_drift"])
-            self.store.put(self.prefix + "observations", counters)
+            self._count(result)
+            return result
+
+    def _count(self, result):
+        counters = self.store.get(self.prefix + "observations", {})
+        if counters.get("revision") != result["revision"]:
+            counters = {"revision": result["revision"], "total": 0, "novel": 0, "denied": 0, "drift": 0}
+        counters["total"] += 1
+        counters["novel"] += int(result["novel"])
+        counters["denied"] += int(result["decision"] == "deny")
+        counters["drift"] += int(result["schema_drift"])
+        self.store.put(self.prefix + "observations", counters)
+
+    def operation(self, request):
+        exact(request, ("tenant", "system", "contract", "actor", "target", "at", "operation", "body"))
+        require(all(self.profile[k] == request[k] for k in ("tenant", "system", "contract")))
+        actor, target, op = request["actor"], request["target"], request["operation"]
+        require(type(actor) is str and actor and actor.isprintable() and actor == actor.strip() and len(actor) <= 128)
+        require(type(request["at"]) is int and abs(request["at"] - int(self.clock())) <= 5)
+        with self.store.atomic():
+            self.sync()
+            require(self.active and self.active["mode"] == "gate", "no active gate")
+            require(self.active["interface"]["operations"][op]["target"] == target)
+            drift = False
+            try:
+                vector = bridge.request_vector(self.active, op, request["body"])
+                deny = learning.restricted(self.active, vector, target)
+            except discovery.UNSAFE:
+                drift = deny = True
+            result = {"decision": "deny" if deny else "pass", "schema_drift": drift,
+                      "novel": drift, "revision": self.active["revision"]}
+            self._count(result)
             return result
 
     def evidence(self, event, *, actor, target, destination, source):
@@ -186,6 +210,8 @@ class Endpoint:
                     "identity_env": worker.cfg["panel_env"]}
 
     def check(self, request):
+        if "operation" in request:
+            return self.guard.operation(request)
         exact(request, ("target", "actor", "tenant", "system", "event"))
         require(all(request[key] == self.guard.profile[key] for key in ("tenant", "system")))
         return self.guard.check(request["event"], actor=request["actor"], target=request["target"])
