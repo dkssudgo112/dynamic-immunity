@@ -141,7 +141,7 @@ immunity --home OBSERVER onboard connections --history
 
 When an authenticated independent signal causes the approved policy to deny an actor on a service, the site marks matching sessions for closure before acknowledging it. Periodic checks run about once a second. Each grant lasts at most three seconds. Directory updates also incur polling and publishing delay. A signed roster lasts at most 30 seconds. Policy revision changes, invalid signatures, stale health or replacement can end a connection. Already transmitted data and committed operations cannot be recalled. Review retry semantics.
 
-Pilot allowed work, native denials, selective revocation and recovery. Preserve previous application settings. To roll back, stop new sessions, restore the reviewed route and verify both permitted and denied operations. Local client sockets require Unix. Each listener process allows at most 256 concurrent connections including pending handshakes, subject to OS descriptor and path limits. This path does not support half-close semantics, UDP or inspecting individual commands in a stream.
+Pilot allowed work, native denials, selective revocation and recovery. Preserve previous application settings. To roll back, stop new sessions, restore the reviewed route and verify both permitted and denied operations. Clients can use Unix sockets or [Windows named pipes](windows-stream.md). Each listener process allows at most 256 concurrent connections including pending handshakes, subject to OS descriptor and path limits. This path does not support half-close semantics, UDP or inspecting individual commands in a stream.
 
 ## Reproduce the trials
 

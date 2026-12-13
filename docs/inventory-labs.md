@@ -6,6 +6,7 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 
 | Evidence | Exercised | Boundary |
 |---|---|---|
+| [Windows pipe agent](../benchmarks/results/windows-stream.json) | Two native MySQL sessions, write refusal, targeted withdrawal, same-name replacement and an empty directory followed by recovery. | Disposable Windows MySQL and local clients, test identities, synthetic risk and pilot decisions. |
 | [Native host collection](../scripts/host_lab.py) | [Windows Application](../benchmarks/results/host-windows.json), [Linux journal](../benchmarks/results/host-linux.json) and [macOS unified log](../benchmarks/results/host-macos.json). Actual event, lost acknowledgement, sender restart, quiet channel and removal | Disposable OS test record and temporary credentials. No fleet installation, identity directory deployment or kernel policy change |
 | [Endpoint directory scale](../benchmarks/results/host-audit.json) | 4,096 hosts and 8,192 observations, replay, revoked generation, removal and stale status | Synthetic identities and event packets, on-disk SQLite, simulated clock. No transport or product API latency |
 | [OpenTelemetry](../benchmarks/results/telemetry-lab.json) | Generated Collector, nginx and Redis plus host metrics. A new service joined without a restart. Existing file exporter kept both signals, new destination got only logs. Real Git update and refused deletion | Local processes, synthetic app data, approval and simulated rollout clock. Coverage disappeared when the monitor stopped |

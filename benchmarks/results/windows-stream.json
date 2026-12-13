@@ -1,0 +1,60 @@
+{
+  "revision": "ec9de8ea62af9c25f608637a058f5bdafa23076e",
+  "platform": "GitHub Actions windows-2025, disposable MySQL data directory, loopback only",
+  "trials": [
+    {
+      "confirmed_retirements": 1,
+      "continuous_queries": 18,
+      "native_sessions": 2,
+      "native_write_denied": true,
+      "new_generation_read": 42,
+      "other_session_unchanged": true,
+      "python": "3.10",
+      "recovery_preserved_active_restriction": true,
+      "remaining_pipe_withdrawal_ms": 969,
+      "reused_old_pipe_names": 0,
+      "risk_to_database_removal_ms": 62,
+      "scope": "Windows MySQL server, mysql.exe clients and native named pipes with loopback mTLS",
+      "simulated": "directory, risk, approvals and initial pilot timing",
+      "site": {
+        "active": 0,
+        "backend_errors": 0,
+        "expired": 0,
+        "opened": 5,
+        "rechecks": 3,
+        "refused": 0,
+        "revoked": 3
+      },
+      "unavailable_directory_preserved_asset": true,
+      "unavailable_withdrawal_ms": 1000,
+      "job": "https://github.com/dkssudgo112/dynamic-immunity/actions/runs/49128037787/job/151124330246"
+    },
+    {
+      "confirmed_retirements": 1,
+      "continuous_queries": 18,
+      "native_sessions": 2,
+      "native_write_denied": true,
+      "new_generation_read": 42,
+      "other_session_unchanged": true,
+      "python": "3.14",
+      "recovery_preserved_active_restriction": true,
+      "remaining_pipe_withdrawal_ms": 962.387,
+      "reused_old_pipe_names": 0,
+      "risk_to_database_removal_ms": 49.424,
+      "scope": "Windows MySQL server, mysql.exe clients and native named pipes with loopback mTLS",
+      "simulated": "directory, risk, approvals and initial pilot timing",
+      "site": {
+        "active": 0,
+        "backend_errors": 0,
+        "expired": 0,
+        "opened": 5,
+        "rechecks": 3,
+        "refused": 0,
+        "revoked": 3
+      },
+      "unavailable_directory_preserved_asset": true,
+      "unavailable_withdrawal_ms": 1031.062,
+      "job": "https://github.com/dkssudgo112/dynamic-immunity/actions/runs/49128037787/job/151124330074"
+    }
+  ]
+}

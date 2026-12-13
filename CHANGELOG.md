@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Enroll Windows named pipe clients](docs/windows-stream.md) with certificate-specific service directories and per-logon access. Verify the Windows backend image path and account, and exercise revocation and recovery using real MySQL clients on Windows Server 2025.
+
 - [Register server-first and long-lived sessions](docs/stream-access.md) from managed directories. A pinned client can follow membership changes through private Unix sockets. Verify live revocation, signed backend status and site restart with PostgreSQL, MySQL and Redis.
 
 - Enroll [HTTP and TCP services behind Envoy](docs/mesh.md) by role from Kubernetes Services, NetBox, ServiceNow, Ansible or local directories. Publish private filesystem discovery resources and test service generation checks against a disposable Kubernetes API, HTTP app and Redis.

@@ -124,6 +124,8 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 ## 보호 대상과 연결 방법
 
+[기업 시스템 연동 현황표](docs/coverage.ko.md)에서 제품별로 실제 확인한 동작과 남은 검증 범위, 다음 작업을 볼 수 있습니다.
+
 **여러 제품이 OpenTelemetry를 사용한다면** `immunity onboard`에서 기존 Collector의 파이프라인을 선택하세요. 선택한 경로로 들어오는 새 서비스를 자동 등록하고, 로그·지표·추적 중 필수 신호가 끊기면 알립니다. 수신 상태와 실제 방어 정책의 검사 기록은 따로 확인합니다. [기존 설정 유지와 새 수집기 구성](docs/telemetry.ko.md) · [nginx·Redis·Git 실험](benchmarks/results/telemetry-lab.json)
 
 **새 장비의 작업을 실행 전에 검사하려면** [현장 검사와 사전 준비](docs/managed-gates.ko.md)를 참고하세요. 운영자가 승인한 역할의 장비가 등록되면 현장 검사기가 서명된 목록과 장비 인증서를 대조합니다. [Git·SQLite](benchmarks/results/managed-gate.json)와 [Jenkins·Gerrit](benchmarks/results/managed-vendor.json)은 로컬 제품 시험으로 확인했습니다. HTTP 프록시는 `--prepare`로 정상·제한 업무 예시를 통과한 뒤 포트를 열 수 있습니다.
@@ -161,6 +163,7 @@ immunity --home .immunity/observer onboard connections --history
 | 원격 데스크톱 | [Apache Guacamole](docs/guacamole.ko.md) | 11번에서 PostgreSQL·MySQL 기반 연결을 자동 등록합니다. 전용 브로커는 연결 전 권한을 검사하고 터널이 열린 뒤 다시 확인합니다. [실제 VNC 화면 시험](benchmarks/results/desktop-lab.json) |
 | 여러 업무 서비스 | [Envoy와 관리 명부](docs/mesh.ko.md) | 12번에서 역할별로 HTTP 요청과 TCP 연결을 검사합니다. [Kubernetes와 Redis 시험](benchmarks/results/mesh-lab.json)에서 서비스를 추가·삭제해 실행 중인 프록시의 경로를 자동 갱신했습니다. |
 | 서버가 먼저 응답하는 서비스와 장기 연결 | [TCP 세션과 클라이언트 자동 등록](docs/stream-access.ko.md) | 13번에서 인증서별로 로컬 접속 경로를 발급하고 철회합니다. [두 계정의 DB 자동 등록](benchmarks/results/stream-agents.json) · [Redis 연결 96개](benchmarks/results/stream-redis.json) |
+| Windows 업무 프로그램 | [로그인 세션 전용 파이프](docs/windows-stream.ko.md) | 13번에서 인증서에 허용한 서비스만 제공합니다. [MySQL 클라이언트 시험](benchmarks/results/windows-stream.json)에서 선택적 연결 종료와 서비스 재등록을 확인했습니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
 | Windows·Linux·macOS 장비 | [운영체제 감사 로그와 장비 명부](docs/host-audit.ko.md) | 장비별 인증서와 공통 설정으로 등록합니다. 기록이 없는 상태와 수집기 중단, 읽기 오류, 누락을 구분합니다. |
 | 가상화·클라우드 | [QEMU와 libvirt](docs/virtualization.ko.md) · [기타 관리 API](docs/enterprise.ko.md#제품별-연동-범위) | 10번에서 Linux 호스트를 등록하면 새 VM을 자동으로 찾습니다. [격리 시험](benchmarks/results/virtualization-lab.json)에서 실제 일시 정지, 스냅샷, 화면 캡처와 VM 정의 삭제를 사용자·VM별로 제한했습니다. |

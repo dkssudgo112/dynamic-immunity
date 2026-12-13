@@ -4,7 +4,7 @@
 
 [운영체제 감사 기록](host-audit.ko.md)은 7번, [PostgreSQL·MySQL 자동 등록](databases.ko.md)은 8번, [직접 접속용 DB 뷰](database-views.ko.md)는 9번, [Linux QEMU 가상 머신](virtualization.ko.md)은 10번, [Apache Guacamole 원격 데스크톱](guacamole.ko.md)은 11번, [Envoy를 통한 여러 서비스 연결](mesh.ko.md)은 12번을 선택한다.
 
-서버가 먼저 응답하거나 접속 중에도 권한을 확인해야 하는 업무는 13번 [장기 TCP 연결과 자동 등록](stream-access.ko.md)을 선택한다.
+서버가 먼저 응답하거나 접속 중에도 권한을 확인해야 하는 업무는 13번 [장기 TCP 연결과 자동 등록](stream-access.ko.md)을 선택한다. Windows에서 명명된 파이프를 사용하는 경우 [Windows 설치 절차](windows-stream.ko.md)를 따른다.
 
 여러 자산이나 감사 로그 폴더를 연결하려면 [자산 목록 자동 연결](inventory.ko.md)부터 시작한다.
 

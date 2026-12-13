@@ -1,0 +1,54 @@
+# 기업 시스템 연동 현황과 검증 범위
+
+[온보딩](onboarding.ko.md) · [설치와 운영](enterprise.ko.md) · [제품별 시험 재현](inventory-labs.md) · [방어 진화](hyperagents.ko.md)
+
+**관리 명부에 신규 자산이 올라오면 승인한 역할과 연결 방식에 따라 등록할 수 있다.** 수집기, 인증서, 접근 권한과 실제 업무가 통과할 검사 지점의 최초 설정은 필요하다. 지원 범위는 제품 이름과 업무 동작을 함께 봐야 한다. 예를 들어 Gerrit의 브랜치 삭제 거부를 확인했어도 프로젝트 권한 변경까지 검사한다는 뜻은 아니다.
+
+## 어떤 동작을 확인했나
+
+시험은 로컬 또는 CI의 격리된 프로세스에서 수행했다. 실제 제품을 사용한 시험에도 합성 업무, 위험 신호, 시범 시간이나 모의 승인이 포함된다. 각 행의 링크에서 조건과 원본 결과를 확인할 수 있다.
+
+| 영역 | 확인한 동작과 근거 | 추가 검증이 필요한 범위 |
+|---|---|---|
+| 자산 관리 | [NetBox](../benchmarks/results/mesh-netbox.json) 장비 등록·추가·역할 변경·제거, [Ansible](../benchmarks/results/mesh-ansible.json) 정적 명부에서 경로 64개 연결 후 32개 철회. 사내 JSON·CSV 수집 | ServiceNow는 [모의 API 응답](../tests/test_fleet_catalogs.py)을 사용했다. 장비 목록을 읽었다는 사실만으로 해당 장비에서 업무가 차단됐다고 볼 수 없다 |
+| 로그·관측 | [OpenTelemetry Collector, nginx, Redis](../benchmarks/results/telemetry-lab.json), [Prometheus](../benchmarks/results/catalog-lab.json)의 서비스 추가·신호 누락·복구. [Syslog와 애플리케이션 수신](../benchmarks/results/receiver-lab.json) | 로그만 제공하는 제품에는 별도 실행 전 검사나 관리 API가 필요하다 |
+| 웹·네트워크 | [HTTP 준비 검사](../benchmarks/results/prepare-lab.json), [HAProxy](../benchmarks/results/haproxy-model.json)의 TCP 접속 검사, [Envoy](../benchmarks/results/mesh-lab.json)의 HTTP·TCP 경로 자동 등록과 철회 | 프록시를 거치지 않는 트래픽, 범용 UDP, 스위치·방화벽 전체 설정 변경은 별도 영역이다 |
+| 데이터베이스 | [PostgreSQL·MySQL](../benchmarks/results/database-lab.json)의 DB 목록·통계와 앱 트랜잭션 검사, [계정별 뷰](../benchmarks/results/database-views.json), [SQLite](../benchmarks/results/managed-gate.json)의 기존 연결에서 조회 거부 | 원본 테이블 직접 권한과 앱 외부 경로도 점검해야 한다. SQL Server·Oracle의 모든 문장에 대한 권한 검증은 남아 있다 |
+| 기존 업무 프로그램 | [Unix 계정별 경로](../benchmarks/results/stream-agents.json), [Windows 명명된 파이프](windows-stream.ko.md)와 [MySQL 실측](../benchmarks/results/windows-stream.json), [열린 DB 세션](../benchmarks/results/stream-databases.json)과 [Redis 96개 연결](../benchmarks/results/stream-redis.json)의 선택적 철회 | 각 앱이 사용하는 소켓이나 파이프 설정이 필요하다. 이미 완료된 작업을 되돌리는 기능은 별도로 구현해야 한다 |
+| 운영체제 | [Windows 이벤트 로그](../benchmarks/results/host-windows.json), [Linux 저널](../benchmarks/results/host-linux.json), [macOS 통합 로그](../benchmarks/results/host-macos.json) 수집·재전송·등록 철회. [파일 접근](../benchmarks/results/host-gate.json)은 앱에서 확인 | 모든 프로세스·시스템 호출·장비 격리에 대한 OS 전역 집행은 별도 EDR 또는 네이티브 연동이 필요하다 |
+| 인증·세션 | [Keycloak 및 사내 앱](../benchmarks/results/session-lab.json)에서 승인된 로그인 한 건만 종료하고 같은 사용자의 다른 세션 유지 | Active Directory·Entra ID·PAM 제품별 권한 변경과 기존 세션 회수는 실제 제품에서 확인해야 한다 |
+| 가상화 | [QEMU·libvirt·polkit](../benchmarks/results/virtualization-lab.json)에서 대상 VM 작업을 거부하고 다른 VM과 기존 권한 거부 유지 | [VMware](../benchmarks/results/catalog-lab.json)는 vcsim·govc로 VM 네 대를 조회했다. 실제 vCenter와 Hyper-V에서의 작업 통제는 미검증이다 |
+| VDI | [Apache Guacamole](../benchmarks/results/desktop-lab.json)에서 두 종류의 JDBC 저장소를 사용해 데스크톱 자동 등록과 직접 터널 개설 전 거부 확인. 화면은 모의 VNC | [Azure Virtual Desktop](sessions.ko.md)은 API 계약 시험이다. 실제 테넌트, 상용 VDI와 기존 화면 세션 종료는 별도 검증이 필요하다 |
+| 소스 관리와 CI/CD | [Git](../benchmarks/results/managed-gate.json)의 수신 훅, [Gerrit의 브랜치 변경과 Jenkins 배포](../benchmarks/results/managed-vendor.json)를 검사하고 제품의 실제 결과 대조 | 다른 병합·설정·권한 변경 경로도 개별 작업에서 검증해야 한다 |
+| Kubernetes | [API 서버와 etcd](../benchmarks/results/kubernetes-lab.json)에서 Pod 생성·거부 및 거부 객체 미저장 확인. [Service 명부](../benchmarks/results/mesh-lab.json)에서 경로 추가·철회 | 워커가 있는 운영 클러스터, 실행 중 컨테이너와 다중 클러스터 장애는 시험 범위 밖이다 |
+| 백업·재해복구 | [Restic·rest-server](../benchmarks/results/recovery-lab.json) 표본 검사, 독립 승인과 서명을 통한 격리 복원, 복원 DB 100행 재조회 | [Velero](../benchmarks/results/velero-lab.json)는 실제 API에 CRD와 합성 상태를 사용했다. 실제 컨트롤러 복원, 서비스 전환과 복구 목표 달성은 미검증이다 |
+| 공급망·패치 | [OSV와 SBOM, nginx 권고, 선택형 CISA KEV](defense-experiments.ko.md) 대조. [격리된 nginx 업데이트](../benchmarks/results/nginx-update.json)에서 승인 후 버전 변경·재검사 | 설치 자산과 업데이트 작업을 미리 연결해야 한다. 악성 패키지 실행 이후의 비밀 교체, 침해 조사와 전체 복구는 별도 절차다 |
+
+## 관리자가 확인할 구분
+
+```bash
+immunity --home OBSERVER onboard connections --history
+```
+
+1. **자산 등록**은 명부의 범위와 역할이 맞는지 확인한다. `stream-check`와 `mesh-check`는 이 단계에서 서비스에 연결하지 않는다.
+2. **관측**은 수집 시각, 누락과 오류를 확인한다. 읽기 실패 시 기존 자산 기록을 보존한다. 최신 권한이 증명되지 않으면 새 연결은 거부한다.
+3. **접근 검사**는 현장 정책과 세대가 일치하는 검사 기록으로 확인한다. `recent_gate_checks`에는 거부가 포함된다.
+4. **연결과 업무 결과**는 각각 별도다. `stream_opened`와 `stream_backend_errors`로 백엔드 연결을 확인하고 DB 세션, 실제 브랜치, 배포 결과 또는 복원 파일을 독립적으로 대조한다.
+5. **운영 효과**는 보호 대상의 실제 트래픽, 정상 업무 차단, 누락, 지연, 장애와 복구 자료가 있어야 산출할 수 있다. [4,096개 합성 자산](../benchmarks/results/managed-assets.json)과 [15개 영역 46개 작업의 콜백 시험](../benchmarks/results/operation-coverage.json)은 처리 규모와 인터페이스에 관한 결과다. 제품 수, 기업 전체의 보호율 또는 탐지율을 나타내지 않는다.
+
+## 학습과 운영 자동화
+
+[방어자와 연구 하네스](hyperagents.ko.md)는 사건이 없을 때도 등록한 정상 업무와 제한 사례로 실험한다. 설정한 모델은 새 방어 규칙, 학습기와 다음 실험을 선택하는 절차를 작성할 수 있다. [새 제품 연동](connectors.ko.md)은 검토한 업무 예시, 스키마와 인증 계약을 사용한다. 모델이 생성한 코드는 별도 사례로 검증한다. 운영자가 제공하지 않은 관리 권한을 자동 취득하거나 업무 시스템에 임의의 코드를 설치하지 않는다.
+
+[알림과 승인](channels.md)은 Slack·Discord·Telegram, 대시보드와 CLI를 지원한다. 일반 웹훅은 알림용이다. 제품 업데이트는 등록한 작업과 승인 대상이 일치할 때 실행하며, 기업 정책은 독립 검증과 서명, 시범 적용을 거친다. 공급망 사고에서는 단순 버전 교체 후에도 남은 위험을 따로 확인한다.
+
+## 다음 검증 순서
+
+| 우선순위 | 작업 | 완료를 확인할 방법 |
+|---|---|---|
+| 1. 설치와 사각지대 파악 | 첫 실행에서 여러 명부의 중복, 인증서·권한, 관측 전용 자산과 실제 차단 경로, 미연결 대상을 함께 표시 | 담당자의 기준 자산 목록과 일대일 대조하고 빠진 대상이나 증거가 만료된 대상을 확인할 수 있다 |
+| 2. 제품별 작업 통제 | 인증·권한, 가상화·VDI, DB, 네트워크 장비와 백업 제품 순으로 필요한 어댑터를 확장 | 제품별로 정상 허용·선택 거부·원래 거부 유지·다른 사용자 영향·철회 및 복구를 독립 결과로 확인한다 |
+| 3. 미지원 형식과 신규 사고 | 새 API와 로그 형식에 맞춘 어댑터 생성, 버전이나 권한 변경 시 재검증, 취약점 대상 선별과 승인 작업 연계 | 미공개 검증 사례와 운영자가 등록한 정상 업무를 통과해야 한다. 잘못된 새 버전은 시범 단계에서 중단하고 마지막 정상 버전을 확인한다 |
+| 4. 운영 검증 | 승인받은 별도 환경에서 읽기 전용으로 시작해 시범 그룹으로 넓히고 장기 효과를 비교 | 범위가 명확한 분모로 연결 누락, 오탐, 미탐, 지연, 복구 시간과 업무 성공률을 이전 버전과 대조한다 |
+
+최종 기준은 지정한 기업의 자산과 주요 업무마다 **확인된 보호 경로, 마지막으로 확인한 결과, 남은 공백과 복구 방법**이 보이는 것이다. 미지원 제품도 목록에 남기고 관측·권한·제품 API 중 무엇이 부족한지 구분해야 한다.

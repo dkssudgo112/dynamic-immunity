@@ -4,7 +4,7 @@
 
 Choose option 7 for [native host audit](host-audit.md), 8 for [PostgreSQL and MySQL catalogs](databases.md), 9 for [direct database client views](database-views.md), 10 for [local QEMU virtual machines](virtualization.md), 11 for [Apache Guacamole desktops](guacamole.md) or 12 for [managed HTTP and TCP services](mesh.md).
 
-For server-first protocols, live session withdrawal and existing Unix clients choose option 13, [continuous TCP access](stream-access.md).
+For server-first protocols, live session withdrawal and existing Unix clients choose option 13, [continuous TCP access](stream-access.md). For local Windows pipe clients, see [Windows enrollment](windows-stream.md).
 
 For a CMDB export, multiple product feeds or an audit directory, start with [inventory reconciliation](inventory.md).
 
