@@ -124,6 +124,8 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 ## 보호 대상과 연결 방법
 
+**기존 관리 목록이 있다면** [NetBox·Ansible·ServiceNow·사내 CMDB 연동](docs/managed-assets.ko.md)부터 시작하세요. `immunity onboard fleet-draft`가 역할별 관찰 설정을 작성합니다. 같은 역할에 장비를 추가하면 다음 조회 때 공용 감사 기록과 연결하고, 승인한 신호만 중앙과 현장에 서명해 보낼 수 있습니다. [SQLite 실험](benchmarks/results/fleet-gate.json)에서 새 장비의 신호로 기존 연결의 조회를 제한하고 다른 사용자의 정상 업무를 유지했습니다.
+
 **이미 로그인한 사용자**는 [세션 관리 연결](docs/sessions.ko.md)에서 다룹니다. 새 로그인을 찾고 다른 구역의 위험 신호와 연결한 뒤, 담당자가 승인한 한 건만 조치합니다. [로컬 실험](benchmarks/results/session-lab.json)에서 Keycloak과 사내 앱 모두 같은 사용자의 다른 세션은 유지했습니다. Azure Virtual Desktop은 API 응답 형식으로 시험했고 실제 테넌트 검증은 남아 있습니다.
 
 **외부 연결만 가능한 장비**는 [상호 TLS 수신기](docs/ingress.ko.md)로 Syslog, OpenTelemetry 로그나 사내 앱의 이벤트를 전송할 수 있습니다. 수신기가 인증서와 서비스 이름으로 자산을 등록합니다. 제품을 직접 수정하기 어렵다면 [HAProxy 연동](docs/ingress.ko.md#4-haproxy에서-새-tcp-연결-검사하기)으로 새 TCP 연결을 검사할 수 있습니다. [실제 Redis 두 대를 사용한 시험](benchmarks/results/haproxy-model.json)에서는 인증서별 권한과 학습 정책을 모두 확인하고 서비스 자체 인증도 유지했습니다.

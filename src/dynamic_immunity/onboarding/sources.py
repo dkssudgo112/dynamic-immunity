@@ -140,7 +140,7 @@ def _api(source):
     return request(host, parsed.path, source)
 
 
-def request(host, path, source, *, accept="application/json", context=None, vcenter=False):
+def request(host, path, source, *, accept="application/json", context=None, vcenter=False, total=False):
     """One GET. Endpoint and query are built by the trusted connector, never by a discovery response."""
     headers = {"Accept": accept}
     auth = source.get("auth", "bearer" if "key_env" in source else "none")
@@ -170,6 +170,10 @@ def request(host, path, source, *, accept="application/json", context=None, vcen
             require(kind == "application/json" or kind.endswith("+json"), "expected product JSON")
             data = response.read(LIMIT + 1)
             require(len(data) <= LIMIT)
+            if total:
+                count = response.getheader("X-Total-Count", "")
+                require(re.fullmatch(r"[0-9]{1,10}", count), "complete management list required")
+                return parse(data, LIMIT), int(count)
             # Gerrit's REST JSON always starts with this XSSI guard.
             return parse(data.removeprefix(b")]}'\n"), LIMIT)
 

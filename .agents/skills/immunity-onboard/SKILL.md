@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+관리 목록이 NetBox·ServiceNow·Ansible 또는 역할이 지정된 사내 명부라면 [역할별 자동 연결](../../../docs/managed-assets.ko.md)을 따른다. `fleet-draft`는 조회 전용 초안을 만든다. 장비 역할과 이벤트 의미를 확인한 뒤 `fleet-config`로 조직과 수신처별 서명 설정을 준비한다. 계정 연결은 검증된 공통 ID가 있을 때만 켠다. 서명 파일에 쓴 건수, 수신기가 확인한 건수, 실제 제품 검사 건수를 따로 확인한다.
+
 접속 중인 사용자나 데스크톱이 대상이면 [세션 운영 가이드](../../../docs/sessions.ko.md)를 따른다. `onboard session-config`로 조회 전용 현장 파일을 만들고, 실제 제품의 계정과 신뢰 구역을 확인한다. 세션별 승인 전에 영향받는 앱과 같은 사람의 다른 로그인을 구분한다. `unconfirmed`는 자동 재실행하지 않는다. `session-reconcile`로 해당 세션만 재조회한다.
 
 장비가 먼저 연결하는 환경은 [상호 TLS 수신기와 TCP 검사](../../../docs/ingress.ko.md)를 따른다. 수신 포트는 명시한 환경에서만 연다. `receive`의 발신자 인증서 범위와 `ship`의 전송 필드를 확인하고, 계정 연결은 공통 신원 체계를 신뢰할 수 있을 때만 설정한다. HAProxy 설정 생성, 정책 승인, 실제 트래픽 경로 변경을 구분한다. 접속 허용을 제품 내부 작업 전체의 승인으로 해석하지 않는다.

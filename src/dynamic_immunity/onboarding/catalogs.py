@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 from ..control import adapters, service, session_products
 from ..control.model import HEX, OPERATIONS, canonical, digest, exact, name, parse, require, secret
-from . import discovery, oauth, sources
+from . import discovery, fleet, oauth, sources
 
 MAX_MEMBERS = 4096
 GROUP = re.compile(r"[a-z][a-z0-9_-]{0,30}")
@@ -39,6 +39,8 @@ class Member:
     level: str = "event"
     stage: str = ""
     scope: str = ""
+    profile: str = ""
+    since: int = 0
 
 
 class Batch:
@@ -57,6 +59,8 @@ class Batch:
         self.receipts = {}
         self.refusals = 0
         self.gate = None
+        self.assignments = {}
+        self.designs = {}
 
     def put(self, parts, row=None, *, level="event", stage="", scope=""):
         key = identifier(self.tenant, self.group, parts)
@@ -78,7 +82,7 @@ class Batch:
 
     def state(self):
         return {"binding": self.binding, "members": sorted(self.members), "cursor": self.cursor,
-                "receipts": self.receipts}
+                "receipts": self.receipts, **({"assignments": self.assignments} if self.assignments else {})}
 
     def asset(self, key):
         binding = self.cfg.get("bindings", {}).get(key, {})
@@ -92,6 +96,9 @@ class Batch:
             asset["domain"] = domain
         if "max_age" in self.cfg:
             asset["max_age"] = self.cfg["max_age"]
+        if self.members[key].profile:
+            profile = self.cfg["profiles"][self.members[key].profile]
+            asset.update({k: v for k, v in profile.items() if k in ("domain", "design", "max_age")})
         return {**asset, **binding}
 
 
@@ -108,7 +115,7 @@ def _attrs(items):
     return result
 
 
-def _otel(batch, container):
+def _otel(batch, container, sink=None):
     for resource in container["resourceLogs"]:
         attrs = _attrs(resource["resource"]["attributes"])
         parts = [attrs.get("service.namespace", "default"), attrs["service.name"]]
@@ -125,7 +132,10 @@ def _otel(batch, container):
                 row = {"event": action, "time": int(stamp) // 10**9, "asset": asset, "id": str(stamp)}
                 if "user.id" in labels:
                     row["actor"] = labels["user.id"]
-                batch.put(parts, row)
+                if sink is None:
+                    batch.put(parts, row)
+                else:
+                    sink(attrs, row)
 
 
 def _exports(batch, root):
@@ -180,8 +190,11 @@ def _reader(root, cfg):
         context = ssl.create_default_context(cafile=str(sources.local(root, source["ca"])))
     if cfg["kind"] in ("kubernetes", "vcenter", "azure-vdi"):
         require(host.scheme == "https" and "key_env" in source and source.get("auth", "bearer") == "bearer")
-    def get(path, params=None, accept="application/json"):
+    def get(path, params=None, accept="application/json", *, total=False):
         query = "?" + urlencode(params) if params else ""
+        if total:
+            require(cfg["kind"] == "servicenow")
+            return sources.request(host, path + query, source, context=context, accept=accept, total=True)
         return sources.request(host, path + query, source, context=context, accept=accept,
                                vcenter=cfg["kind"] == "vcenter")
     return get
@@ -484,6 +497,8 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     require(isinstance(cfg.get("bindings", {}), dict))
     if listener is not None:
         listener.fetch(batch)
+    elif cfg["kind"] == "fleet":
+        fleet.load(batch, root, now, _reader, _otel)
     elif cfg["kind"] in session_products.KINDS:
         _sessions(batch, root, now)
     elif cfg["kind"] == "haproxy":
@@ -531,6 +546,8 @@ def load(root, cfg, store, now, failures, listeners=None, monitor=None):
                         "admission_refusals": batch.refusals})
         if hasattr(batch, "sessions"):
             reports[-1]["session_count"] = batch.sessions
+        if hasattr(batch, "coverage"):
+            reports[-1]["fleet"] = batch.coverage
         if hasattr(batch, "stats"):
             reports[-1]["receiver"] = batch.stats
         batches.append((slot, batch))

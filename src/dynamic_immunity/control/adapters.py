@@ -6,8 +6,7 @@ import hmac
 import re
 from datetime import datetime
 
-from .model import (FACTS, HEX, OPERATIONS, SUBJECTS, check_event, exact,
-                    mac, name, require, secret, subject)
+from .model import FACTS, HEX, OPERATIONS, SUBJECTS, check_event, exact, mac, name, require, secret, subject
 
 # Default field maps for JSON emitted by supported sources. The deployment
 # must explicitly select the event types / detector IDs worth forwarding.
@@ -119,10 +118,10 @@ def extract(src, row):
         return None
     if fmt == "vault-audit" and row.get("type") not in ("request", "response"):
         return None
-    if fmt in ("qmp", "qmp-vnc"):
-        if (not isinstance(row.get("event"), str) or row["event"].startswith("VNC_") != (fmt == "qmp-vnc")
-                or type(_get(row, "timestamp.microseconds")) is not int):
-            return None
+    if fmt in ("qmp", "qmp-vnc") and (
+            not isinstance(row.get("event"), str) or row["event"].startswith("VNC_") != (fmt == "qmp-vnc")
+            or type(_get(row, "timestamp.microseconds")) is not int):
+        return None
     if fmt == "restic":
         if not (re.fullmatch("[0-9a-f]{64}", str(row.get("id"))) and row["id"][:8] == row.get("short_id")
                 and isinstance(row.get("paths"), list)):
@@ -175,8 +174,9 @@ def extract(src, row):
         kind: _get(row, paths.get(kind, default)) for kind, default in zip(SUBJECTS, (actor, session, asset))}
 
 
-def normalize(config: dict, channel: str, row: dict) -> dict | None:
+def normalize(config: dict, channel: str, row: dict, *, member=None) -> dict | None:
     src = _source(config, channel)
+    require((member is not None) == ("fleet" in src), "fleet evidence requires a directory membership")
     tenant = name(config["tenant"])
     values = extract(src, row)
     if values is None:
@@ -193,6 +193,12 @@ def normalize(config: dict, channel: str, row: dict) -> dict | None:
         if type(value) in (str, int):
             value = src.get("aliases", {}).get(kind, {}).get(str(value), value)
         identities[kind] = subject(key, tenant, kind, value)
+    if member is not None:
+        require(HEX.fullmatch(member) and HEX.fullmatch(src["fleet"]))
+        identities["asset"] = mac(key, ["fleet-asset-v1", tenant, member])
+        for kind in ("session", "actor"):
+            if identities[kind] and (kind == "session" or not src["link_actors"]):
+                identities[kind] = mac(key, ["fleet-identity-v1", tenant, kind, member, identities[kind]])
     event = {"source": channel, "zone": src["zone"], "tenant": tenant, "time": at, "fact": fact, **identities}
     # Never trust an external ID as a database or deduplication key.
     event["id"] = mac(key, ["event-v1", event, _get(row, src.get("fields", {}).get("id", "id"))])

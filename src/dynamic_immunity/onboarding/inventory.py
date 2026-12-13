@@ -28,7 +28,7 @@ from ..control.model import (
     require,
     secret,
 )
-from . import catalogs, discovery, enrollment, sources, workflow
+from . import catalogs, discovery, enrollment, fleet, sources, workflow
 
 FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
 GOOD = ("observing", "idle")
@@ -74,7 +74,8 @@ def _inspect(asset, rows, signal):
     else:
         for row in rows:
             selector, stamp, ids = adapters.extract(signal or {"format": kind}, row)
-            require(str(selector).strip() and any(type(v) in (str, int) and str(v).strip() for v in ids.values()))
+            require(str(selector).strip() and ((signal and signal.get("fleet")) or
+                    any(type(v) in (str, int) and str(v).strip() for v in ids.values())))
             kinds.append(selector)
             clocks.append(adapters._time(stamp, (signal or {}).get("milliseconds", kind in adapters.MILLISECONDS)))
     require(min(clocks) > 0)
@@ -110,27 +111,33 @@ def _forward(root, cfg, systems):
     forwarding = service.read(sources.local(root, cfg["forward"]))
     require(forwarding["tenant"] == cfg["tenant"] and forwarding["audience"] == "central"
             and forwarding["identity_env"] and forwarding["sources"], "collector scope mismatch")
+    pins = fleet.channels(cfg, root)
+    require(not systems.intersection(pins), "fleet channels and individual assets must be distinct")
+    require(all(forwarding["sources"].get(k) == v for k, v in pins.items()), "review changed fleet bindings")
+    require(all("fleet" not in v or k in pins for k, v in forwarding["sources"].items()),
+            "unknown fleet binding")
     # A retired member must not suspend unrelated collectors. Keep dormant pins out of the active key set.
     groups = {c["id"] for c in cfg.get("catalogs", [])}
-    for absent in set(forwarding["sources"]) - systems:
+    for absent in set(forwarding["sources"]) - systems - set(pins):
         group, _, suffix = absent.partition(".")
         require(group in groups and re.fullmatch("[0-9a-f]{24}", suffix), "collector scope mismatch")
-    forwarding["sources"] = {k: v for k, v in forwarding["sources"].items() if k in systems}
+    forwarding["sources"] = {k: v for k, v in forwarding["sources"].items() if k in systems or k in pins}
     if not forwarding["sources"]:
         return {}
     adapters.validate_ingress(forwarding)
+    fleet.validate_sites(forwarding, pins)
     for src in forwarding["sources"].values():
         require(src["map"] and all(fact in FACTS and fact.startswith(src["domain"] + ".")
                                    for fact in src["map"].values()), "invalid signal map")
     return forwarding
 
 
-def _send(engine, cfg, system, rows, now, sent):
-    """A replay after a crash has the same signed ID. Only the separate central receiver consumes it."""
+def _send(engine, cfg, system, rows, now, sent, *, member=None):
+    """A replay after a crash has the same event ID. Sign and append only to the pinned recipient's file."""
     recent = {key: at for key, at in sent.items() if now - WINDOW < at}
     frames, stale = [], 0
     for row in rows:
-        event = adapters.normalize(cfg, system, row)
+        event = adapters.normalize(cfg, system, row, member=member)
         if not event or event["id"] in recent:
             continue
         if not now - WINDOW < event["time"] <= now + FUTURE:
@@ -139,9 +146,10 @@ def _send(engine, cfg, system, rows, now, sent):
         frames.append(adapters.seal(cfg, event))
         recent[event["id"]] = event["time"]
     if frames:
-        path = engine.home / "connections" / "central.jsonl"
+        filename = "central.jsonl" if cfg["audience"] == "central" else "site-" + name(cfg["audience"]) + ".jsonl"
+        path = engine.home / "connections" / filename
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        require(not path.is_symlink(), "invalid destination")
+        require(not path.parent.is_symlink() and not path.is_symlink(), "invalid destination")
         payload = b"".join(canonical(frame) + b"\n" for frame in frames)
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0),
                                0o600), "ab") as f:
@@ -196,14 +204,30 @@ def _remote(root, tenant, asset):
     return sources.read(root, asset["source"], tenant, asset["id"], {})
 
 
+def _shared_design(engine, outbox, root, tenant, asset, provider, batch, role):
+    """One reviewed shadow candidate per approved role, with no new veto authority on join."""
+    if role not in batch.designs:
+        group = "profile." + digest([tenant, batch.group, role])[:32]
+        policy, result = enrollment.design(engine, outbox, root, tenant, dict(asset, id=group), provider)
+        require(result["mode"] == "observe")
+        batch.designs[role] = policy, dict(result, shared=group)
+        return batch.designs[role]
+    policy, result = batch.designs[role]
+    return policy, dict(result, model_calls=0)
+
+
 def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending, batch):
     store, system = engine.store, asset["id"]
     now = int(engine.clock())
     slot = "connector_" + digest([tenant, system])
     state = store.get(slot, {})
-    signal = forwarding.get("sources", {}).get(system)
+    role = batch.members[system].profile if batch else ""
+    profile = batch.cfg["profiles"][role] if role else {}
+    channel = profile["signal"]["channel"] if "signal" in profile else system
+    signal = forwarding.get("sources", {}).get(channel)
+    membership = digest([tenant, system, asset["source"]["scope"]]) if role else None
     review_name = system + ".json"
-    panel = reviewed / review_name if reviewed and "design" not in asset else None
+    panel = reviewed / review_name if reviewed and not role and "design" not in asset else None
     if panel and not panel.exists():
         panel = None
     binding = digest([str(root), asset, signal, str(panel) if panel else None])
@@ -216,6 +240,10 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
         if batch is not None:
             member = batch.members[system]
             report.update(catalog=batch.group, level=member.level, reachable=not batch.failed)
+            if role:
+                report.update(domain=profile["domain"], assigned=True)
+                if signal:
+                    report["channel"] = channel
             if member.stage:
                 report["stage"] = member.stage
                 return report
@@ -238,8 +266,22 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                     if kind in asset["design"]:
                         require(not live.samefile(sources.local(design_root, asset["design"][kind])),
                                 "training and live input overlap")
-            policy, report["design"] = enrollment.design(engine, outbox, design_root, tenant, asset, provider)
+            if role:
+                policy, report["design"] = _shared_design(
+                    engine, outbox, design_root, tenant, asset, provider, batch, role)
+            else:
+                policy, report["design"] = enrollment.design(engine, outbox, design_root, tenant, asset, provider)
             report["stage"] = "mapping_required"
+        if role and member.since and rows:
+            # A snapshot may include earlier records from a prior owner of the same directory ID.
+            if policy and not signal:
+                from .adapter import decode
+                rows = [row for row in rows if decode(
+                    policy["mapping"], policy["targets"], row)["time"] >= member.since]
+            else:
+                rows = [row for row in rows if _inspect(asset, [row], signal)[0]["latest"] >= member.since]
+            report["prior_events"] = report["records"] - len(rows)
+            report["records"] = len(rows)
         if rows:
             if policy:
                 replay = enrollment.shadow(policy, rows)
@@ -267,8 +309,26 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             report["activity"] = _observe(state, rows, kinds)
             if signal:
                 report["stage"] = "delivery_error"
-                report["emitted"], report["stale_skipped"], state["sent"] = _send(
-                    engine, forwarding, system, rows, now, state.get("sent", {}))
+                destinations = [forwarding]
+                if role:
+                    destinations.extend({**v, "identity_env": forwarding["identity_env"]}
+                                        for v in forwarding.get("fleet_sites", {}).values() if channel in v["sources"])
+                for destination in destinations:
+                    audience = destination["audience"]
+                    key = "sent" if audience == "central" else "sent:" + audience
+                    try:
+                        count, stale, state[key] = _send(
+                            engine, destination, channel, rows, now, state.get(key, {}), member=membership)
+                    except FAILURES as exc:
+                        report.setdefault("delivery_errors", {})[audience] = type(exc).__name__
+                        continue
+                    if audience == "central":
+                        report.update(emitted=count, stale_skipped=stale)
+                    else:
+                        report.setdefault("site_emitted", {})[audience] = count
+                if report.get("delivery_errors"):
+                    store.put(slot, state)
+                    return report
         if rejected:
             report["stage"] = "invalid_records"
         elif not rows and (not cursor or not cursor["offset"] or not state.get("details") or
@@ -342,6 +402,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     assets = assets + extra
     require(len(assets) <= 4096 and len(ids | set(owners)) == len(assets), "duplicate or excessive catalog assets")
     forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
+    require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "fleet"),
+            "use the approved fleet channels for directory members")
     before = {a["id"]: a["stage"] for a in previous["systems"]}
     # Bound simultaneous network reads and memory. All model calls, cursors and spool writes stay serialized.
     systems = []

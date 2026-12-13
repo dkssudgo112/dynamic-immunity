@@ -1,0 +1,13 @@
+{
+  "domains": 16,
+  "gate_checks": 0,
+  "initial_ms": 1173.45,
+  "median_warm_ms": 423.57,
+  "members": 4096,
+  "repeat_deliveries": 0,
+  "retired_from_invalid_snapshot": 0,
+  "scope": "synthetic local directory and OTLP snapshot, SQLite, no product or model calls",
+  "verified_central": 4096,
+  "verified_site": 4096,
+  "warm_rounds": 5
+}

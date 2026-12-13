@@ -1,5 +1,7 @@
 # 관리 시스템 하나로 여러 자산 연결하기
 
+하나의 관리 목록에 여러 종류의 장비가 있다면 [역할별 자동 연결](managed-assets.ko.md)을 사용한다. `fleet` 그룹은 NetBox·ServiceNow·Ansible·사내 명부의 소속과 감사 기록을 대조한다. 새 자산에 개별 설정을 복사하지 않아도 승인한 역할의 관찰 후보와 서명 경로를 사용할 수 있다.
+
 장비나 수집기가 먼저 접속하는 경우와 HAProxy 뒤의 서비스는 [수신기와 TCP 연결 검사](ingress.ko.md)를 참고한다.
 
 [English](catalogs.md) · [자산 상태와 측정](inventory.ko.md) · [개별 제품 학습과 승인](onboarding.ko.md)

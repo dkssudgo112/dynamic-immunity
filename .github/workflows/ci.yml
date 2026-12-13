@@ -35,9 +35,32 @@ jobs:
           python scripts/onboard_lab.py --schema-change --integration
           python scripts/extension_lab.py
           python scripts/coverage_lab.py
+          python scripts/fleet_gate_lab.py
+          python benchmarks/managed_assets.py --size 128 --rounds 2
           python benchmarks/inventory.py --size 128 --rounds 2
         env:
           PYTHONPATH: src
+
+  managed-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify NetBox release source and prepare a local management directory
+        run: |
+          mkdir "$RUNNER_TEMP/assets"
+          cd "$RUNNER_TEMP/assets"
+          curl -fsSL --proto '=https' --retry 3 --max-time 150 -o netbox.tgz https://codeload.github.com/netbox-community/netbox/tar.gz/7bc9aa6a9edf6f4f1ef0fa8fc226babfb3c5bb8e
+          echo "2f438b68384e0666c04591ecb6069e7d687fd281190bc8d6a148a78191887e88  netbox.tgz" | sha256sum -c -
+          docker build -f "$GITHUB_WORKSPACE/.github/managed-assets.Dockerfile" -t immunity-managed:test .
+      - name: Exercise NetBox inventory, Ansible enrollment and recovery offline
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g,mode=1777 --pids-limit 160 \
+            -v "$GITHUB_WORKSPACE/src:/app/src:ro" -v "$GITHUB_WORKSPACE/scripts:/app/scripts:ro" \
+            immunity-managed:test
 
   product-integrations:
     runs-on: ubuntu-latest

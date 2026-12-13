@@ -1,5 +1,7 @@
 # Connect an authorized inventory
 
+Use [role-based enrollment](managed-assets.md) when one authoritative directory manages multiple system types. It supports new members without per-asset signing configurations.
+
 See [automatic enrollment from management feeds](catalogs.md) for shared audit logs, CMDB joins, Kubernetes admission, VM power state and VDI heartbeat checks.
 
 [한국어 가이드와 설정 예시](inventory.ko.md) · [Local lab evidence](inventory-labs.md) · [Approval and rollout](onboarding.md)

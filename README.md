@@ -124,6 +124,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 ## What it protects, and how you attach it
 
+**Start with an existing directory.** [Connect NetBox, Ansible, ServiceNow or an internal CMDB](docs/managed-assets.md). `immunity onboard fleet-draft` prepares role-based observation settings. A new member joins the shared audit feed at the next poll and can send approved signals to central and site workers. In a [local SQLite trial](benchmarks/results/fleet-gate.json), evidence from newly enrolled assets restricted one existing connection while another user's query succeeded.
+
 **Active logins** can be [discovered and reviewed individually](docs/sessions.md). A signed policy links a session to independent risk evidence. The site worker acts on one approved session and checks the outcome. [Local Keycloak and application tests](benchmarks/results/session-lab.json) preserved the same user's other login. Azure Virtual Desktop has API fixture coverage only.
 
 **Outbound-only sites** can [send Syslog, OTLP logs or projected application events over mutual TLS](docs/ingress.md). The receiver enrolls authenticated sources automatically. A local HAProxy agent checks new TCP connections for services that cannot run a custom hook. The [two-server Redis test](benchmarks/results/haproxy-model.json) exercised certificate grants, a learned veto and native authentication.

@@ -1,5 +1,7 @@
 # 기업 자산을 한 번에 연결하기
 
+장비를 역할별로 관리한다면 [NetBox·ServiceNow·Ansible·사내 명부에서 자동 연결](managed-assets.ko.md)을 사용한다. 새 자산을 역할별 학습 자료와 중앙·현장 수집 설정에 연결하는 방법을 설명한다.
+
 여러 서비스가 한 수집기나 관리 서버를 쓰면 [관리 시스템에서 자동 등록](catalogs.ko.md)을 먼저 확인한다. 공통 로그 분리, CMDB 대조, Kubernetes 검사, VM·VDI 상태 수집을 지원한다.
 
 [English](inventory.md) · [제품별 배포와 승인](onboarding.ko.md) · [기존 연결 지점](enterprise.ko.md) · [실험 재현](inventory-labs.md)

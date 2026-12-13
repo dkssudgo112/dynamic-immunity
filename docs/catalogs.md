@@ -1,5 +1,7 @@
 # Automatic enrollment from management feeds
 
+A [managed directory](managed-assets.md) uses `kind` of `fleet` for mixed asset types in NetBox, ServiceNow, Ansible or a private roster. Each reviewed role can share a shadow candidate and signed delivery routes for newly enrolled members.
+
 For data pushed by devices or collectors and for HAProxy service coverage see [push sources and TCP admission](ingress.md).
 
 [한국어와 상세 설정](catalogs.ko.md) · [Inventory basics](inventory.md) · [Local evidence](inventory-labs.md)

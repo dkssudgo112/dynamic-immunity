@@ -1,0 +1,14 @@
+{
+  "after_enrollment": 5,
+  "after_recovery": 5,
+  "after_retirement": 4,
+  "central_facts": 7,
+  "drafted_profiles": 3,
+  "gate_checks": 0,
+  "initial": 3,
+  "prior_role_replay": 0,
+  "retired_during_failure": 0,
+  "scope": "local NetBox REST devices and VMs, static Ansible inventory, synthetic audit feed",
+  "still_observing_during_netbox_failure": 2,
+  "unlisted_events_rejected": 1
+}

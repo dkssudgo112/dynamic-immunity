@@ -1,0 +1,19 @@
+{
+  "after_enrollment": 6,
+  "automatic_expiry": true,
+  "existing_connection_denied": true,
+  "extra_site_frames": 0,
+  "facts_per_destination": 29,
+  "gates_exercised": 1,
+  "initial_assets": 3,
+  "learned_clauses": [
+    [
+      "database.bulk",
+      "network.alert",
+      "web.anomaly"
+    ]
+  ],
+  "other_user_allowed": true,
+  "reviewed_cases": 10,
+  "scope": "local SQLite authorizer, synthetic inventories, risks, approvals and clock"
+}

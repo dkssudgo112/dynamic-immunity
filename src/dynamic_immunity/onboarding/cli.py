@@ -15,6 +15,7 @@ from . import (
     admission,
     catalogs,
     discovery,
+    fleet,
     haproxy,
     inventory,
     kernel,
@@ -37,6 +38,10 @@ def register(parser):
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
+    add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
+    grants = add("fleet-config", "prepare pinned signing channels for approved management profiles", "inventory", "output")
+    grants.add_argument("--site", action="append", default=[], metavar="NODE=CHANNEL[,CHANNEL]",
+                        help="also sign selected channels separately for this site, repeatable")
     plan = add("session-config", "prepare an observation-only site copy from session catalogs",
                "inventory", "site", "output")
     plan.add_argument("--zone", help="also prepare inactive presence sources in this real trust zone")
@@ -168,6 +173,12 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "fleet-draft":
+            emit(fleet.draft(args.inventory, args.output))
+            return 0
+        if args.task == "fleet-config":
+            emit(fleet.prepare(args.inventory, args.output, args.site))
+            return 0
         if args.task == "session-config":
             emit(setup.session_config(args.inventory, args.site, args.output, args.zone))
             return 0
@@ -352,7 +363,7 @@ def run(args):
         return 0
     except KeyboardInterrupt:
         return 130
-    except workflow.FAILURES + (sqlite3.Error,) as exc:
+    except inventory.FAILURES as exc:
         # External records, failed model responses and credentials must not be echoed on a CLI error.
         message = str(exc) if isinstance(exc, Refused) else type(exc).__name__
         emit({"stage": "review_required", "error": message})
