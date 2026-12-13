@@ -19,6 +19,7 @@ from . import (
     databases,
     discovery,
     fleet,
+    guacamole,
     haproxy,
     host_agent,
     inventory,
@@ -47,6 +48,7 @@ def register(parser):
     databases.register(add)
     sql_views.register(add)
     virtualization.register(add)
+    guacamole.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -202,6 +204,19 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "guacamole-config":
+            emit(guacamole.prepare(args))
+            if sys.stdin.isatty():
+                print("Check the JDBC directory with onboard guacamole-check and verify the reviewed digest "
+                      "before building a pilot extension. See docs/guacamole.md.", file=sys.stderr)
+            return 0
+        if args.task == "guacamole-check":
+            report = guacamole.inspect(args.inventory, int(time.time()))
+            emit(report)
+            return 0 if report["stage"] == "ready" else 2
+        if args.task == "guacamole-build":
+            emit(guacamole.build(args))
+            return 0
         if args.task == "libvirt-config":
             draft = virtualization.prepare(args)
             emit(draft)

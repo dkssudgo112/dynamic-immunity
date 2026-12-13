@@ -69,14 +69,20 @@ def start(args):
           "  7  Prepare a Windows, Linux and macOS audit receiver and host profile\n"
           "  8  Connect a PostgreSQL or MySQL catalog with a read-only account\n"
           "  9  Prepare protected views for direct database clients\n"
-          " 10  Enroll local QEMU virtual machines through libvirt", file=sys.stderr)
+          " 10  Enroll local QEMU virtual machines through libvirt\n"
+          " 11  Enroll Apache Guacamole desktops from a JDBC directory", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"), "unknown connection type")
+    require(kind in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"), "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind not in ("4", "9"):
         args.tenant = _ask("Organization ID")
-    if kind == "10":
+    if kind == "11":
+        from .guacamole import prompt
+        prompt(args, _ask)
+        warning = "Write a private draft without connecting, installing an extension or modifying access?"
+        task = "guacamole-config"
+    elif kind == "10":
         from .virtualization import prompt
         prompt(args, _ask)
         warning = "Write inactive libvirt settings without connecting or changing policy?"

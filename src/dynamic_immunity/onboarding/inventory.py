@@ -266,6 +266,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 panel = None
             if member.guest:
                 report.update(guest=member.guest, domain="virtualization", format="libvirt")
+            if member.desktop:
+                report.update(desktop=dict(member.desktop), domain="vdi", format="guacamole")
             if batch.cfg["kind"] == "host-audit":
                 report.update(host=member.host, domain="host", format="native", records=len(member.rows),
                               reachable=bool(member.host) and member.stage != "agent_stale")
@@ -277,8 +279,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.stage:
                 report["stage"] = member.stage
                 return report
-            if member.guest:
-                report.update(stage="observing", latest=member.guest["at"], last_success=now)
+            if member.guest or member.desktop:
+                report.update(stage="observing", latest=(member.guest or member.desktop)["at"], last_success=now)
                 return report
             if member.database and not member.rows:
                 activity = member.database.get("activity")
@@ -507,6 +509,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     problems = sum(g["stage"] != "ready" for g in groups)
     guest_reports = [g["guest_feedback"] for g in guards if "guest_feedback" in g]
     delivery_errors = sum(bool(g.get("error")) for g in guest_reports)
+    desktop_reports = [g["desktop_feedback"] for g in guards if "desktop_feedback" in g]
     signals = Counter(k for r in systems for k in r.get("telemetry", {}).get("fresh", []))
     report = {"tenant": tenant, "at": now, "expires": expires, "catalogs": groups, "catalog_errors": problems,
               "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
@@ -537,6 +540,12 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "guest_attempts": sum(g.get("emitted", 0) for g in guest_reports),
               "guest_pending": sum(g.get("pending", 0) for g in guest_reports),
               "guest_delivery_errors": delivery_errors,
+              "desktops": sum(bool(s.get("desktop")) for s in systems),
+              "desktops_checked": sum(bool(s.get("desktop")) and bool(s.get("gate")) for s in systems),
+              "desktops_opened": sum("last_opened" in s.get("desktop", {}) for s in systems),
+              "desktop_emitted": sum(g.get("emitted", 0) for g in desktop_reports),
+              "desktop_pending": sum(g.get("pending", 0) for g in desktop_reports),
+              "desktop_delivery_errors": sum(bool(g.get("error")) for g in desktop_reports),
               "restore_job_failures": stages["restore_failed"],
               "listed": stages["listed"], "metric_sources": sum(s.get("level") == "metric" for s in systems),
               "catalog_events": sum(s.get("level") in ("event", "audit")
@@ -553,20 +562,22 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     if guards:
         report["guards"] = guards
         report["monitored"] += sum("guard_site" in item for item in systems)
-        if delivery_errors:
+        if delivery_errors or report["desktop_delivery_errors"]:
             report["stage"] = "attention"
-        elif report["guest_pending"] and report["stage"] == "connected":
+        elif (report["guest_pending"] or report["desktop_pending"]) and report["stage"] == "connected":
             report["stage"] = "draining"
     with engine.store.atomic():
         if outbox:
             old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}
-            old_losses = {g["node"]: g.get("guest_feedback", {}).get("lost", 0) for g in previous.get("guards", [])}
-            for guard in guards:
-                feed = guard.get("guest_feedback", {})
-                if feed.get("error") or feed.get("lost", 0) > old_losses.get(guard["node"], 0):
-                    outbox.notify("control", "Virtual machine evidence needs review",
-                                  "Check site receipt integrity, the queue and the central evidence spool.",
-                                  severity="warning", dedupe="guest-feedback-" + guard["node"])
+            for product, title in (("guest", "Virtual machine"), ("desktop", "Desktop")):
+                field = product + "_feedback"
+                old_losses = {g["node"]: g.get(field, {}).get("lost", 0) for g in previous.get("guards", [])}
+                for guard in guards:
+                    feed = guard.get(field, {})
+                    if feed.get("error") or feed.get("lost", 0) > old_losses.get(guard["node"], 0):
+                        outbox.notify("control", title + " evidence needs review",
+                                      "Check site receipt integrity, the queue and the central evidence spool.",
+                                      severity="warning", dedupe=product + "-feedback-" + guard["node"])
             publishing = {s["id"] for s in previous["systems"] if "sql_window" in s}
             for system in systems:
                 if system["id"] in publishing and "sql_window" not in system:
@@ -625,6 +636,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                     "database_window_reports",
                     "guests", "guests_checked", "guests_running", "guests_paused", "guests_crashed",
                     "guest_attempts", "guest_pending", "guest_delivery_errors",
+                    "desktops", "desktops_checked", "desktops_opened", "desktop_emitted",
+                    "desktop_pending", "desktop_delivery_errors",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -651,6 +664,7 @@ def status(engine, history=False):
                       recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
                       telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0,
                       guests=0, guests_checked=0, guests_running=0, guests_paused=0, guests_crashed=0,
+                      desktops=0, desktops_checked=0, desktops_opened=0,
                       database_listed=0, database_metrics=0, database_surges=0, database_feeds=0, database_checked=0)
         for item in report["systems"]:
             if "telemetry" in item:

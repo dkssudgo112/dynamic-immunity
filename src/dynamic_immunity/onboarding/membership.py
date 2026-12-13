@@ -84,6 +84,7 @@ def _receipt(packet, expected, now):
     require(type(packet["until"]) is int and now < packet["until"] <= packet["at"] + TTL)
     require(isinstance(packet["checks"], dict))
     require(isinstance(packet.get("sql_windows", {}), dict))
+    require(isinstance(packet.get("desktop_openings", {}), dict))
     return packet
 
 
@@ -148,6 +149,11 @@ def publish(engine, forwarding, systems, assets, owners):
                 try:
                     _attach(proof, item, key, ref, now)
                     observed += 1
+                    if member.desktop and key in proof.get("desktop_openings", {}):
+                        current, at, total = proof["desktop_openings"][key]
+                        require(current == ref and type(at) is int and now-WINDOW < at <= now)
+                        require(type(total) is int and total > 0)
+                        item["desktop"].update(last_opened=at, openings=total)
                 except (ValueError, KeyError, TypeError, AttributeError):
                     pass
         nonce = secrets.token_hex(32)
@@ -156,17 +162,20 @@ def publish(engine, forwarding, systems, assets, owners):
                  "identity": mac(secret(forwarding["identity_env"]), ["roster-identity-v1", tenant, node, nonce]),
                  "spool": watermark(folder / ("site-" + node + ".jsonl"))}
         feedback = {}
-        if proof and "guest_feedback" in proof:
+        for product in ("guest", "desktop"):
+            field = product + "_feedback"
+            if not proof or field not in proof:
+                continue
             from ..control import guest_feedback
             try:
-                value["guest_ack"], feedback = guest_feedback.collect(
-                    engine, proof, eligible, owners, forwarding, grant, now)
+                value[product+"_ack"], feedback[field] = guest_feedback.collect(
+                    engine, proof, eligible, owners, forwarding, grant, now, desktop=product == "desktop")
             except (ValueError, KeyError, OSError, TypeError, IndexError, AttributeError):
-                feedback = {"error": True}
+                feedback[field] = {"error": True}
         seal(folder / ("roster-" + node + ".json"), ROSTER, auth["roster_env"], value)
         engine.store.put(slot, {"seq": value["seq"], "digest": digest(value)})
         summaries.append({"node": node, "eligible": len(eligible), "recent_checks": observed,
-                          **({"guest_feedback": feedback} if feedback else {}),
+                          **feedback,
                           "receipt_verified": bool(proof), "expires": now + TTL})
     return summaries
 
@@ -221,6 +230,11 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
                 required = sorted({virtualization.target(p) for p in hook["permissions"]})
                 require(set(required) <= set(targets), "the site must cover every selected libvirt operation")
                 routes[channel].update(targets=required, hypervisor=hook)
+            if catalog["kind"] == "guacamole":
+                from . import guacamole
+                require(node == catalog["broker"]["node"] and "vdi.connect" in targets)
+                routes[channel].update(targets=["vdi.connect"], broker=catalog["broker"],
+                                       binding=guacamole.binding(cfg["tenant"], catalog))
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")

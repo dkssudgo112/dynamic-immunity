@@ -20,6 +20,8 @@ For PostgreSQL and MySQL, [enroll a server and protect reviewed SQLAlchemy opera
 
 For local QEMU hosts, [enroll guests and veto selected libvirt permissions](virtualization.md). A host certificate covers the reviewed catalog. Individual guests need no certificate.
 
+For a dedicated remote desktop broker, [enroll Guacamole JDBC connections and verify tunnel handoff](guacamole.md).
+
 ```bash
 PYTHONPATH=src python -m dynamic_immunity arena --surface enterprise
 PYTHONPATH=src python scripts/enterprise_lab.py

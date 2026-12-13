@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Discover [Guacamole desktop connections](docs/guacamole.md) from PostgreSQL and MySQL. Build a dedicated authorization extension, check direct connections and verify the opening receipt before returning the tunnel. Exercise both providers with a live VNC display in CI.
+
 - Enroll [local QEMU guests](docs/virtualization.md) through libvirt. Check selected domain permissions for one Linux group against a signed roster and site policy. Keep central sharing optional. Run native libvirt, polkit and virsh in an offline CI guest.
 
 - Prepare [database views for direct clients](docs/database-views.md) and per-login checks for excess privileges. Scope each permission to a live worker session and at most five seconds. Track publication separately from application checks. Exercise native psql and mysql clients and JDBC prepared statements in CI.

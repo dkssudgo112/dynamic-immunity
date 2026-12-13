@@ -110,6 +110,8 @@ API 서버의 최종 성공 기록에 남은 웹훅 이름, 계약 해시, 객�
 
 ## 가상화와 VDI
 
+- [`guacamole`](guacamole.ko.md)은 PostgreSQL이나 MySQL의 JDBC 명부를 자동으로 갱신한다. 브로커가 확인한 터널 개설과 접속 전 검사 횟수를 따로 기록한다.
+
 - [`libvirt`](virtualization.ko.md)는 승인된 Linux 호스트의 `qemu:///system`에서 실행 중이거나 꺼진 VM을 UUID별로 추적한다. `--prefix`는 관찰에만 쓴다. 호스트 전체를 승인하면 별도 검토 후 polkit으로 지정한 그룹의 작업을 검사할 수 있다.
 
 - `govc` 그룹에는 `folder`에 `/DC0/vm/Team` 같은 범위를 지정한다. `source`에는 고정 HTTPS `origin`, `ca`, `username_env`, `key_env`를 지정한다. 두 계정 변수명은 `DI_PRODUCT_`로 시작한다. 운영자가 검증한 [govc](https://github.com/vmware/govmomi/tree/main/govc) 실행 파일의 절대 경로와 **압축 해제된 파일**의 SHA-256을 각각 `DI_GOVC_BIN`과 `DI_GOVC_SHA256`에 별도로 지정한다. 프로그램은 지정한 폴더의 VM 전원 상태 한 속성만 조회하고 세션은 저장하지 않는다.

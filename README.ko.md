@@ -158,6 +158,7 @@ immunity --home .immunity/observer onboard connections --history
 | Claude Code·MCP | [도구 호출 훅과 MCP 프록시](docs/deployment.md#ai-agents) | 세션의 이전 작업을 함께 보고 확인을 요청하거나 호출을 거부합니다. 승인한 MCP 도구 정의가 바뀌면 재검토할 수 있습니다. |
 | 데이터베이스 | [PostgreSQL·MySQL 자동 등록](docs/databases.ko.md) · [직접 접속](docs/database-views.ko.md) · [SQLite](docs/enterprise.ko.md#제품별-연동-범위) | `immunity onboard` 8번으로 등록하고, 9번으로 계정별 DB 뷰를 준비합니다. `psql`·`mysql`·JDBC 직접 접속은 허용한 열의 조회·수정을, SQLAlchemy는 [실행과 쓰기 커밋](benchmarks/results/database-lab.json)을 검사합니다. |
 | Git·Gerrit·Jenkins | [서버 수신 훅과 작업 전 검사](docs/enterprise.ko.md#지속-운영과-제품-통제) | [로컬 제품 시험](docs/inventory-labs.md)에서 Git·Gerrit의 브랜치 삭제와 Jenkins의 미승인 배포를 거부했습니다. 병합과 권한 변경은 별도 검사가 필요합니다. |
+| 원격 데스크톱 | [Apache Guacamole](docs/guacamole.ko.md) | 11번에서 PostgreSQL·MySQL 기반 연결을 자동 등록합니다. 전용 브로커는 연결 전 권한을 검사하고 터널이 열린 뒤 다시 확인합니다. [실제 VNC 화면 시험](benchmarks/results/desktop-lab.json) |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
 | Windows·Linux·macOS 장비 | [운영체제 감사 로그와 장비 명부](docs/host-audit.ko.md) | 장비별 인증서와 공통 설정으로 등록합니다. 기록이 없는 상태와 수집기 중단, 읽기 오류, 누락을 구분합니다. |
 | 가상화·클라우드 | [QEMU와 libvirt](docs/virtualization.ko.md) · [기타 관리 API](docs/enterprise.ko.md#제품별-연동-범위) | 10번에서 Linux 호스트를 등록하면 새 VM을 자동으로 찾습니다. [격리 시험](benchmarks/results/virtualization-lab.json)에서 실제 일시 정지, 스냅샷, 화면 캡처와 VM 정의 삭제를 사용자·VM별로 제한했습니다. |

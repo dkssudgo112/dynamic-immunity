@@ -53,7 +53,7 @@ def panel(prefix):
 
 @contextmanager
 def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True,
-               host_input=None, database_group=None, follow_wall=False, hypervisor=None):
+               host_input=None, database_group=None, follow_wall=False, hypervisor=None, broker=None):
     trust = keys(root)
     certificates(root, client_dns="sensor." + DOMAIN)
     for alias in ("server", "review"):
@@ -74,7 +74,7 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
     profiles = {code: {"domain": fact.partition(".")[0], "signal": {"channel": code, "map": {"alert": fact}}}
                 for code, fact in roles.items()}
     def update():
-        if database_group or hypervisor:
+        if database_group or hypervisor or broker:
             return  # The disposable server owns the actual resource list.
         save("roster.json", [{"id": k, "role": role} for k, role in active.items()])
         if not host_input:
@@ -90,6 +90,8 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
     port = available_port()
     if hypervisor:
         group = hypervisor(root, port)
+    if broker:
+        group = broker(root, port)
     save("inventory.json", {"tenant": "lab", "forward": "collector.json", "catalogs": [group]})
     save("site.json", {**trust, "node": "office", "audience": "office", "targets": targets,
         "identity_env": "DI_FLEET_IDENTITY", "sources": {"edge": {"format": "json", "zone": "network",

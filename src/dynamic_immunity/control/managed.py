@@ -12,8 +12,8 @@ from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from ..onboarding import catalogs, membership, receiver, virtualization
-from . import adapters, guest_feedback, service, stream
+from ..onboarding import catalogs, guacamole, membership, receiver, virtualization
+from . import adapters, desktops, guest_feedback, service, stream
 from .model import (
     FUTURE,
     HEX,
@@ -102,6 +102,16 @@ def _settings(cfg):
             require(route["targets"] == sorted({virtualization.target(p) for p in hook["permissions"]}))
             require(hook["cert_sha256"] not in hosts)
             hosts.add(hook["cert_sha256"])
+        elif "broker" in route:
+            exact(route, ("catalog", "targets", "broker", "binding"))
+            broker = route["broker"]
+            guacamole.validate_broker(broker)
+            require(HEX.fullmatch(route["binding"]) and route["targets"] == [desktops.TARGET])
+            require(broker["node"] == cfg["node"] and broker["channel"] == key and src["domain"] == "vdi")
+            require(src["format"] == "json" and src["map"] == guacamole.SIGNALS
+                    and not any(src.get(k) for k in ("fields", "link_actors", "aliases", "milliseconds")))
+            require(broker["cert_sha256"] not in hosts)
+            hosts.add(broker["cert_sha256"])
         elif "sql_views" in route:
             exact(route, ("catalog", "targets", "sql_views"))
             require(route["sql_views"] is True and src["domain"] == "database")
@@ -147,6 +157,12 @@ class Managed:
         self.sharing = any(r.get("hypervisor", {}).get("share_attempts") for r in self.opts["routes"].values())
         if self.sharing:
             guest_feedback.setup(site.store)
+        self.brokers = {r["broker"]["cert_sha256"] for r in self.opts["routes"].values() if "broker" in r}
+        self.share_desktops = any(r.get("broker", {}).get("share_sessions") for r in self.opts["routes"].values())
+        if self.brokers:
+            desktops.setup(site.store)
+        if self.share_desktops:
+            guest_feedback.setup(site.store, desktop=True)
         self.cfg = {"kind": "managed", "source": self.opts["source"]}
         self.auth = self.opts["credentials"]
         folder = Path(self.opts["exchange"]).resolve(strict=True)
@@ -192,6 +208,8 @@ class Managed:
                 _consume(site, self.spool, data["spool"], high.get("spool"))
                 if self.sharing:
                     guest_feedback.confirm(site.store, data.get("guest_ack", []))
+                if self.share_desktops:
+                    guest_feedback.confirm(site.store, data.get("desktop_ack", []), desktop=True)
             require(version == self._version(), "concurrent inventory update")
             site.store.put("managed_head", {"seq": data["seq"], "digest": signature, "spool": data["spool"]})
         self.current, self.version, self.binding = data, version, signature
@@ -252,6 +270,11 @@ class Managed:
             value["sql_windows"] = {assigned[ref][0]: info for ref, info in self._sql_last.items()}
         if self.sharing:
             value["guest_feedback"] = guest_feedback.receipt(site.store, assigned, self.opts["routes"], now)
+        if self.brokers:
+            value["desktop_openings"] = desktops.report(site, assigned, revision, now)
+        if self.share_desktops:
+            value["desktop_feedback"] = guest_feedback.receipt(
+                site.store, assigned, self.opts["routes"], now, desktop=True)
         membership.seal(self.receipts, membership.RECEIPT, self.auth["receipt_env"], value)
         return {"stage": "ready", "revision": revision, "members": len(assigned), "checked": len(checks),
                 "rejected_connections": self.failures, "until": value["until"]}
@@ -296,7 +319,7 @@ class Managed:
 
     def _product(self, request, peer, issued):
         route = self.opts["routes"][request["channel"]]
-        require("hypervisor" not in route, "use the pinned hypervisor endpoint")
+        require("hypervisor" not in route and "broker" not in route, "use the pinned product endpoint")
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
         member = peer.removesuffix(suffix)
@@ -421,7 +444,7 @@ class Managed:
         return {"decision": "recorded", "accepted": result["accepted"]}
 
     def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0,
-               hypervisor=False):
+               hypervisor=False, desktop=False):
         with self.lock:
             if not self.current or self._version() != self.version:
                 require(self.refresh()["stage"] == "ready")
@@ -429,12 +452,15 @@ class Managed:
             with site.store.atomic():
                 self._health()
                 self._drain()
-                if hypervisor:
+                if desktop:
+                    response = desktops.handle(self, request, fingerprint)
+                elif hypervisor:
                     response = self._hypervisor(request, fingerprint)
                 elif signal:
                     response = self._signal(request, fingerprint)
                 else:
-                    require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts)
+                    require(fingerprint not in self.opts.get("sensors", {}) and fingerprint not in self.hosts
+                            and fingerprint not in self.brokers)
                     response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
                                 else self._operate(request, peer, issued))
                 self._health()
@@ -451,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         gate = self.server.queue
         try:
-            require(self.path in ("/v1/check", "/v1/evidence", "/v1/sql-window", "/v1/libvirt")
+            require(self.path in ("/v1/check", "/v1/evidence", "/v1/sql-window", "/v1/libvirt", "/v1/desktop")
                     and self.command == "POST")
             size, = self.headers.get_all("Content-Length", [])
             media, = self.headers.get_all("Content-Type", [])
@@ -462,7 +488,8 @@ class Handler(BaseHTTPRequestHandler):
             decision = gate.handle(parse(raw, 8192), self.connection.peer_name, self.connection.valid_from,
                                    hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest(),
                                    signal=self.path == "/v1/evidence", sql_views=self.path == "/v1/sql-window",
-                                   valid_until=self.connection.valid_until, hypervisor=self.path == "/v1/libvirt")
+                                   valid_until=self.connection.valid_until, hypervisor=self.path == "/v1/libvirt",
+                                   desktop=self.path == "/v1/desktop")
             code, body = (403 if decision["decision"] == "deny" else 200), canonical(decision)
         except FAILURES:
             gate.add("rejected")

@@ -1,0 +1,144 @@
+{
+  "limits": "Three independent disposable runs per JDBC provider. Phase timings include HTTP and the broker. Screen verification follows the timed request. No production traffic or concurrent load.",
+  "platform": "macOS arm64, Apache Guacamole 1.6.0, Tomcat 9.0.125 and a Darwin port of guacd 1.6.0",
+  "trials": [
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "postgresql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 16.0,
+        "denied_samples": 3,
+        "permitted_median": 25.95,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    },
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "mysql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 18.48,
+        "denied_samples": 3,
+        "permitted_median": 28.36,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    },
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "postgresql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 11.64,
+        "denied_samples": 3,
+        "permitted_median": 64.9,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    },
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "mysql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 19.09,
+        "denied_samples": 3,
+        "permitted_median": 26.56,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    },
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "postgresql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 12.85,
+        "denied_samples": 3,
+        "permitted_median": 24.34,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    },
+    {
+      "central_sample": 5,
+      "changed_definition_refused_before_refresh": true,
+      "desktops_checked": 3,
+      "direct_connections": 6,
+      "duplicates": 5,
+      "group_refused": true,
+      "native_permission_preserved": true,
+      "new_desktop_without_restart": true,
+      "other_user_and_desktop_allowed": true,
+      "policy_refusals_before_display": 3,
+      "provider": "mysql",
+      "scope": "Tomcat, Guacamole 1.6.0, JDBC, guacd and synthetic VNC display on loopback",
+      "simulated": "network signal, approvals and pilot clock",
+      "stale_roster_refused": true,
+      "tunnel_ms": {
+        "denied_median": 18.0,
+        "denied_samples": 3,
+        "permitted_median": 35.16,
+        "permitted_samples": 5
+      },
+      "unsafe_key_refused": true
+    }
+  ]
+}

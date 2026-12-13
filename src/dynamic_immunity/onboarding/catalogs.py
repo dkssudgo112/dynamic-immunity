@@ -22,7 +22,7 @@ NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
            "velero": "backup", "velero-restores": "recovery", "host-audit": "host", "sql": "database",
-           "libvirt": "virtualization",
+           "libvirt": "virtualization", "guacamole": "vdi",
            "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network", "restic": "backup"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
@@ -47,6 +47,7 @@ class Member:
     host: dict = field(default_factory=dict)
     database: dict = field(default_factory=dict)
     guest: dict = field(default_factory=dict)
+    desktop: dict = field(default_factory=dict)
 
 
 class Batch:
@@ -517,6 +518,9 @@ def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     elif cfg["kind"] == "libvirt":
         from . import virtualization
         virtualization.load(batch, now)
+    elif cfg["kind"] == "guacamole":
+        from . import guacamole
+        guacamole.load(batch, root, now)
     elif cfg["kind"] == "restic":
         # Changes to a sample or schedule must not erase a repository's high water marks.
         batch.repository = digest([tenant, cfg["id"], cfg["source"]["id"], cfg["tag"]])

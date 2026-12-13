@@ -60,7 +60,7 @@ flowchart LR
 |---|---|---|
 | 웹·API | `modsecurity`의 규칙 ID와 신뢰한 시각·주체, `json` | 기존 프록시·WAF에 [nginx auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html) 검사 추가. 실제 nginx에서 검증. [Envoy 외부 인가](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter)는 현장 경로·헤더 변환 또는 [OPA 연동](https://www.openpolicyagent.org/docs/envoy)이 필요 |
 | AI 도구·MCP | 위반 및 도구 변경을 `json`으로 정규화 | 기존 Python 엔진의 `agent.control_client`가 일반 도구와 MCP 권한을 검사. Claude 훅과 MCP 프록시에서 테스트 |
-| VDI | [Azure Virtual Desktop WVDConnections](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/wvdconnections) 형태인 `avd` | 브로커의 접속 전 검사 또는 세션 제한 드라이버 필요. 연결 성공 자체에 위험 의미를 부여하지 말 것 |
+| VDI | [Guacamole 연결 명부와 터널 개설 신호](guacamole.ko.md), [Azure Virtual Desktop WVDConnections](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/wvdconnections) 형식의 `avd` | 전용 Guacamole 브로커에서 직접 연결 전에 검사한다. Azure와 기타 제품의 실행 전 검사는 별도로 연동한다. [기존 세션 종료 절차](sessions.ko.md)는 별도 승인을 받는다 |
 | IAM·PAM | `aws-iam`, `ocsf`, 인증 시스템이 제공한 `json` | 로그인·권한 부여·특권 사용 전 검사. 기존 세션을 끝내려면 해당 제품의 관리 연동이 필요 |
 | 호스트·OS | [Falco JSON](https://falco.org/docs/concepts/outputs/channels/), [Tetragon 정책 이벤트](https://tetragon.io/docs/concepts/tracing-policy/), EDR 변환기 | 프로세스·파일·시스템 콜·송신 제한은 현장 EDR 또는 커널 정책 실행기가 담당. 이 패키지가 커널을 변경하지 않음 |
 | 네트워크 | [Suricata EVE](https://docs.suricata.io/en/latest/output/eve/eve-json-format.html)의 경보 ID, IDS·IPS 입력 | 방화벽·프록시의 정책 검사나 임대 적용 드라이버 필요. 연결 ID와 기업 계정을 신뢰할 수 있게 매핑해야 함 |
