@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS memory_journal (
 CREATE INDEX IF NOT EXISTS journal_subject ON memory_journal(kind, subject, seq);
 CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
+CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE TABLE IF NOT EXISTS fleet_verdicts (
     serial INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,

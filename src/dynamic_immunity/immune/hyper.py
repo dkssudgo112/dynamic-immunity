@@ -354,7 +354,7 @@ def _enterprise_losses(before, after):
     return losses
 
 
-def generation(previous, provider, *, pressure=None, blocked=(), contracts=()):
+def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), focus=None):
     """A researcher earns publication by improving the next child on an independent panel."""
     last = previous if valid(previous) else {}
     n = last.get("generation", 0) + 1
@@ -390,6 +390,8 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=()):
     # narratives never enter the prompt. Coarse feedback has a fixed schema.
     feedback = {k: min(100, int((pressure or {}).get(k, 0))) for k in
                 ("false_positive_failed", "restricted_failed", "rule_failed", "update_failed", "recovery_failed")}
+    if focus in ("precision", "coverage", "transfer"):
+        feedback["research_focus"] = focus
     records, proposals = [], []
     stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
                    len(last.get("history", [])))
@@ -516,11 +518,14 @@ def current(engine):
 
 def train(engine, provider):
     """Called only by the research worker, never by an incident, feed or synchronous guard."""
-    from .. import memory, outcomes
+    from .. import dreaming, memory, outcomes
 
     previous = installed(engine)
+    focus = None
+    if engine.config.get("dreaming", {}).get("share_research_focus") is True:
+        focus = dreaming.advice(engine).get("topic")
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
-                               contracts=evolution.contracts(engine),
+                               contracts=evolution.contracts(engine), focus=focus,
                                blocked=engine.store.get("hyper_revoked", []))
     record["provider"] = provider.name
     if isinstance(getattr(provider, "attempts", None), list):
@@ -539,7 +544,7 @@ def train(engine, provider):
                        if k in child}
             memory.record(engine, "research", child.get("child", child["researcher"]), child["result"],
                           generation=record["generation"], active=record["active"], previous=record["old"],
-                          audit_panel=record["audit_panel"], selection_panel=record["selection_panel"],
+                          memory_focus=focus, audit_panel=record["audit_panel"], selection_panel=record["selection_panel"],
                           promoted=record["learner_promoted"] and child.get("child") == record["active"],
                           researcher_promoted=record["researcher_promoted"], rollback=record["rollback"], **metrics)
     return record

@@ -479,6 +479,34 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dream(args: argparse.Namespace) -> int:
+    from types import SimpleNamespace
+    from . import dreaming
+    from .store import Store
+    home = Path(args.home) if args.home else cfg.find_home()
+    path = home / "immunity.db"
+    if not path.is_file():
+        _print({"error": "no local database in this home"})
+        return 2
+    # Opening an Engine can expire rules. Inspection and consolidation
+    # need neither an enforcement engine nor access to model clients.
+    store = Store(path, read_only=not args.run)
+    try:
+        context = SimpleNamespace(store=store, config=cfg.load(home), clock=time.time)
+        if args.months:
+            _print({"months": dreaming.months(context)})
+        elif args.run or args.preview:
+            if not store._all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_journal'"):
+                _print({"error": "run the updated worker once to initialize memory"})
+                return 2
+            _print(dreaming.run(context, preview=args.preview))
+        else:
+            _print(dreaming.report(context, topic=args.topic))
+    finally:
+        store.close()
+    return 0
+
+
 def cmd_memory(args: argparse.Namespace) -> int:
     from . import memory
     from .store import Store
@@ -901,6 +929,13 @@ def build_parser() -> argparse.ArgumentParser:
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
+    from .dreaming import TOPICS
+    p = add("dream", cmd_dream, "inspect or consolidate local defense experience")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--preview", action="store_true", help="evaluate completed UTC days without saving")
+    mode.add_argument("--run", action="store_true", help="commit today's local consolidation once")
+    mode.add_argument("--topic", choices=TOPICS, help="inspect the evidence for one topic")
+    mode.add_argument("--months", action="store_true", help="show up to five years of monthly counts")
     p = add("memory", cmd_memory, "read collection progress and the local defense history")
     p.add_argument("--kind", choices=KINDS)
     p.add_argument("--subject", help="source or fingerprint from a previous result")

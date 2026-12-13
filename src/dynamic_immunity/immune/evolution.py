@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .. import memory as journal
-from .. import notify, outcomes
+from .. import dreaming, notify, outcomes
 from ..feeds import exposure
 from ..engine import Engine
 from ..events import SECRET_PARAMS, upgrade_view
@@ -482,8 +482,12 @@ def _search(engine: Engine, state: dict[str, Any], reactive: bool) -> tuple[dict
     generation += 1
     saved, log = research.step(saved, generation, revoked)
     _, context = exposure.context(engine)
+    hint = dreaming.advice(engine)
     state["methods"], comparison = methods.advance(prior, generation, blocked, outcomes.experience(engine),
-                                                    context["urgent"])
+                                                    context["urgent"], advice=hint)
+    if hint:
+        summary["memory"] = {"day": hint["day"], "topic": hint["topic"],
+                             "candidate": comparison["memory_candidate"]}
     log.update(methods=comparison, exposure=context)
     if research.PLANS[saved["active"]] == induction.OPERATORS:
         summary["program"] = comparison["active"]
@@ -666,6 +670,11 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
                                       for row in study["attempts"]]
                 scorecard["methods"] = {key: study["methods"][key] for key in
                                         ("previous", "active", "candidate", "result", "before", "after", "harm")}
+                scorecard["probes"] = [{k: row[k] for k in ("program", "extra", "qualified", "preserved")}
+                                       for row in study["methods"]["attempts"]]
+                scorecard["focus"] = search["focus"]
+                if "memory" in search:
+                    scorecard["memory"] = search["memory"]
             journal.record(engine, "research", "search", search["result"], generation=generation,
                            trigger=summary["trigger"], strategy=search["active"], program=search["program"],
                            learner=search["learner"], cases=len(records), trials=summary["trials"],

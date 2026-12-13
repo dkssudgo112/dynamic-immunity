@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 import threading
 import time
 import uuid
@@ -21,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import notify, project
+from .. import dreaming, notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
@@ -40,7 +41,7 @@ DEFAULTS = {
     "daily_runs": 400,          # hard ceiling on model-backed runs per day
     # "arena": once a day the guard spars with a simulated attacker on a private copy of its rules.
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
-               "arena": 86400, "evolve": 21600},
+               "arena": 86400, "dream": 21600, "evolve": 21600},
 }
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
@@ -100,11 +101,14 @@ class Defender:
                for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
+        if not dreaming.enabled(engine):
+            self.settings["timers"]["dream"] = 0
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
+        """Register timers only. Recovery is part of acquiring the worker lease."""
         if "onboard" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'onboard'")
         if "control" not in self.settings["timers"]:
@@ -117,7 +121,6 @@ class Defender:
                 self.inbox.schedule(name, name, float(every), first_in=first)
             else:
                 self.engine.store._run("DELETE FROM timers WHERE name = ? AND every > 0", (name,))
-        self.inbox.recover()
 
     def _verify_edge(self) -> None:
         """Compare an edge that judges by itself with this engine on the requests it wrote down."""
@@ -133,18 +136,27 @@ class Defender:
             return {"skipped": "defender disabled"}
         if not self.inbox.acquire(self.owner):
             return {"skipped": "another worker holds the inbox"}
+        with self.inbox.heartbeat(self.owner):
+            return self._drain(max_items)
+
+    def _drain(self, max_items: int) -> dict[str, Any]:
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
         self.engine.sync_policy()
         self._verify_edge()
         self._forward_alerts()
         self.pump()
         for _ in range(max_items):
+            if not self.inbox.renew(self.owner):
+                summary["skipped"] = "lease lost"
+                break
             row = self.inbox.claim()
             if row is None:
                 break
             try:
                 result = self._handle(row["kind"], row["payload"])
-                self.inbox.done(row["id"], result)
+                if not self.inbox.done(row["id"], result, attempt=row["attempts"]):
+                    summary["skipped"] = "lease lost"
+                    break
                 summary["handled"].append({"kind": row["kind"], "result": result})
             except Exception as exc:  # a failing run must not stop the worker
                 self.inbox.fail(row["id"], f"{type(exc).__name__}: {exc}", row["attempts"])
@@ -188,12 +200,32 @@ class Defender:
         return result
 
     def serve(self, interval: float = 5.0, stop: threading.Event | None = None) -> None:
-        self.setup()
         stop = stop or threading.Event()
+        configured = False
+        delay = interval
         try:
-            while not stop.is_set():
-                self.tick()
-                stop.wait(interval)
+            with self.inbox.heartbeat(self.owner):
+                while not stop.is_set():
+                    try:
+                        if self.settings.get("enabled", True):
+                            if configured:
+                                configured = self.inbox.renew(self.owner)
+                            elif self.inbox.acquire(self.owner):
+                                self.setup()
+                                configured = True
+                            if configured:
+                                self._drain(3)
+                        delay = interval
+                    except (sqlite3.OperationalError, OSError) as exc:
+                        # Do not spin on an unavailable database or lose the worker.
+                        configured = False
+                        delay = min(60.0, max(1.0, delay * 2))
+                        try:
+                            notify.emit(self.engine.home, "guard-failure", {
+                                "where": "defender", "error": type(exc).__name__, "retry_seconds": delay})
+                        except OSError:
+                            pass
+                    stop.wait(delay)
         finally:
             self.inbox.release(self.owner)
 
@@ -313,6 +345,10 @@ class Defender:
             return self.execute_approval(payload)
         if kind == "survey":
             return self.survey(Path(payload["path"]))
+        if kind == "dream":
+            if not self.settings["timers"].get("dream"):
+                return {"skipped": "dream timer disabled"}
+            return dreaming.run(self.engine)
         if kind == "drill":
             from ..immune import drill
             return drill.run(self.engine)
@@ -749,5 +785,6 @@ class Defender:
                 "authorship": self.engine.store.get("hyper_last"),
                 "control": self.engine.store.get("control_last"),
                 "practice": self.engine.store.get("arena_last"),
+                "dreaming": dreaming.health(self.engine),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

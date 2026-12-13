@@ -174,7 +174,7 @@ def _selection(state, blocked, generation):
     return choices
 
 
-def advance(previous, generation, blocked, experience, risk):
+def advance(previous, generation, blocked, experience, risk, *, advice=None):
     """Selection can use past feedback and urgency. The promotion test is always independent."""
     restored = valid(previous)
     state = previous if restored else {}
@@ -187,7 +187,14 @@ def advance(previous, generation, blocked, experience, risk):
     gaps = sum(experience.get(k, 0) for k in ("incident_failed", "restricted_failed", "action_failed"))
     success = sum(experience.get(k, 0) for k in ("action_ok", "recovery_ok", "rule_ok", "update_ok"))
     focus = "precision" if caution > success // 4 else "coverage" if risk or gaps else "balanced"
+    advice = advice or {}
+    topic = advice.get("topic")
+    if topic == "precision" or (topic == "coverage" and focus == "balanced"):
+        focus = topic
     deck = _deck("selection", generation, focus)
+    if topic == "transfer":
+        for family in ("pair-wide", "conflict"):
+            deck.append(challenge(family, evolution.digest(["transfer-practice", generation, family])))
     incumbent = evaluate(active, deck)
     if not _safe(incumbent, deck, active):
         reason = "unsafe"
@@ -198,7 +205,13 @@ def advance(previous, generation, blocked, experience, risk):
     finalist = active
     gain = 0
     attempts = []
-    for arm, name in ([] if reason else _selection(state, blocked, generation)):
+    choices = [] if reason else _selection(state, blocked, generation)
+    nominee = advice.get("candidate")
+    if (choices and advice.get("baseline") == active and nominee not in (None, active, "off")
+            and _eligible(nominee, blocked) and all(name != nominee for _, name in choices)):
+        # Use one existing trial slot. Every candidate faces the same independent audit.
+        choices[-1] = ("combine", nominee)
+    for arm, name in choices:
         result = evaluate(name, deck)
         safe = _safe(result, deck, name)
         visits[name] = min(100000, visits.get(name, 0) + 1)
@@ -239,6 +252,8 @@ def advance(previous, generation, blocked, experience, risk):
                "selection": evolution.digest(incumbent["keys"]), "audit": evolution.digest(before["keys"]),
                "before": len(before["hits"]), "after": len(after["hits"]), "harm": after["harm"],
                "errors": after["errors"], "solved": after["solved"], "rewards": rewards}
+    if topic:
+        receipt.update(memory_focus=topic, memory_candidate=nominee if any(n == nominee for _, n in choices) else None)
     updated = {"version": VERSION, "active": deployed, "visits": visits, "elites": elites,
                "rewards": rewards, "generation": generation, "audit": evolution.digest(receipt)}
     updated["digest"] = evolution.digest(updated)

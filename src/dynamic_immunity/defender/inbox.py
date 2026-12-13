@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
+import threading
 import time
+from contextlib import contextmanager
 from typing import Any, Callable
 
 from ..store import Store
@@ -50,26 +53,35 @@ class Inbox:
 
     def claim(self) -> dict[str, Any] | None:
         rows = self.store._all("SELECT * FROM inbox WHERE state = 'pending' ORDER BY "
-                               "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 ELSE 2 END, id LIMIT 1")
+                               "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 ELSE 2 END, "
+                               "id LIMIT 1")
         if not rows:
             return None
         row = dict(rows[0])
-        self.store._run("UPDATE inbox SET state = 'running', attempts = attempts + 1 WHERE id = ?", (row["id"],))
+        if not self.store._run("UPDATE inbox SET state='running', attempts=attempts+1 "
+                               "WHERE id=? AND state='pending' AND attempts=?", (row["id"], row["attempts"])).rowcount:
+            return None
         row["payload"] = json.loads(row["payload"])
         row["attempts"] += 1
         return row
 
-    def done(self, event_id: int, result: Any = None) -> None:
-        self.store._run("UPDATE inbox SET state = 'done', result = ?, done_at = ? WHERE id = ?",
-                        (json.dumps(result, default=str)[:4000], self.clock(), event_id))
+    def done(self, event_id: int, result: Any = None, *, attempt: int | None = None) -> bool:
+        # An old process can finish after another owner has recovered this row.
+        return bool(self.store._run(
+            "UPDATE inbox SET state='done',result=?,done_at=? WHERE id=? AND state='running' "
+            "AND (? IS NULL OR attempts=?)",
+            (json.dumps(result, default=str)[:4000], self.clock(), event_id, attempt, attempt)).rowcount)
 
     def fail(self, event_id: int, error: str, attempts: int) -> None:
         state = "pending" if attempts < MAX_ATTEMPTS else "failed"
-        self.store._run("UPDATE inbox SET state = ?, result = ? WHERE id = ?", (state, error[:1000], event_id))
+        self.store._run("UPDATE inbox SET state=?,result=? WHERE id=? AND state='running' AND attempts=?",
+                        (state, error[:1000], event_id, attempts))
 
     def recover(self) -> int:
         """Return events a crashed worker left in 'running' to the queue."""
-        return self.store._run("UPDATE inbox SET state = 'pending' WHERE state = 'running'").rowcount
+        self.store._run("UPDATE inbox SET state='failed',result='worker interrupted repeatedly',done_at=? "
+                        "WHERE state='running' AND attempts>=?", (self.clock(), MAX_ATTEMPTS))
+        return self.store._run("UPDATE inbox SET state='pending' WHERE state='running'").rowcount
 
     def counts(self) -> dict[str, int]:
         rows = self.store._all("SELECT state, COUNT(*) AS n FROM inbox GROUP BY state")
@@ -109,14 +121,21 @@ class Inbox:
         now = self.clock()
         fired = 0
         for row in self.store._all("SELECT * FROM timers WHERE next_at <= ?", (now,)):
-            if self.put(row["kind"], json.loads(row["payload"]), source=f"timer:{row['name']}:{int(row['next_at'])}"):
-                fired += 1
-            if row["every"] > 0:
-                missed = int((now - row["next_at"]) // row["every"]) + 1
-                self.store._run("UPDATE timers SET next_at = ? WHERE name = ?",
-                                (row["next_at"] + missed * row["every"], row["name"]))
-            else:
-                self.store._run("DELETE FROM timers WHERE name = ?", (row["name"],))
+            with self.store.atomic():
+                if row["every"] > 0:
+                    missed = int((now - row["next_at"]) // row["every"]) + 1
+                    changed = self.store._run("UPDATE timers SET next_at=? WHERE name=? AND next_at=? AND every=?",
+                                              (row["next_at"] + missed * row["every"], row["name"],
+                                               row["next_at"], row["every"]))
+                else:
+                    changed = self.store._run("DELETE FROM timers WHERE name=? AND next_at=? AND every=0",
+                                              (row["name"], row["next_at"]))
+                if row["kind"] == "dream" and self.store._all(
+                        "SELECT 1 FROM inbox WHERE state IN ('pending','running') AND kind='dream' LIMIT 1"):
+                    continue
+                if changed.rowcount and self.put(row["kind"], json.loads(row["payload"]),
+                                                source=f"timer:{row['name']}:{row['next_at']}"):
+                    fired += 1
         return fired
 
     def timers(self) -> list[dict[str, Any]]:
@@ -130,11 +149,43 @@ class Inbox:
             return False
         # Compare with the lease we read, including its timestamp. A worker
         # that won a simultaneous takeover cannot be overwritten.
-        row = self.store._run(
-            "INSERT INTO kv(key,value) VALUES('defender_worker',?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE kv.value=?",
-            (json.dumps({"owner": owner, "ts": now}), json.dumps(current)))
-        return bool(row.rowcount)
+        with self.store.atomic():
+            row = self.store._run(
+                "INSERT INTO kv(key,value) VALUES('defender_worker',?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE kv.value=?",
+                (json.dumps({"owner": owner, "ts": now}), json.dumps(current)))
+            if row.rowcount and (not current or current.get("owner") != owner):
+                self.recover()
+            return bool(row.rowcount)
+
+    def renew(self, owner: str) -> bool:
+        current = self.store.get("defender_worker")
+        if not current or current.get("owner") != owner:
+            return False
+        row = self.store._run("UPDATE kv SET value=? WHERE key='defender_worker' AND value=?",
+                              (json.dumps({"owner": owner, "ts": self.clock()}), json.dumps(current)))
+        return bool(row.rowcount) or self.store.get("defender_worker", {}).get("owner") == owner
+
+    @contextmanager
+    def heartbeat(self, owner: str):
+        """Renew during long I/O without acquiring another worker's lease."""
+        stop = threading.Event()
+
+        def beat():
+            while not stop.wait(LOCK_STALE / 3):
+                try:
+                    self.renew(owner)
+                except sqlite3.OperationalError:
+                    # A busy store can recover. The foreground fences each handoff.
+                    continue
+
+        thread = threading.Thread(target=beat, name="defender-lease", daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            thread.join()
 
     def release(self, owner: str) -> None:
         current = self.store.get("defender_worker")
