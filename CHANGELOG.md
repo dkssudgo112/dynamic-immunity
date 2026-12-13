@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare [database views for direct clients](docs/database-views.md) and per-login checks for excess privileges. Scope each permission to a live worker session and at most five seconds. Track publication separately from application checks. Exercise native psql and mysql clients in CI.
+
 - Discover [PostgreSQL and MySQL databases](docs/databases.md) with a read-only catalog grant. Measure aggregate activity and notify on surges. Bind managed SQLAlchemy operations to database generations and recheck pending writes at commit.
 
 - Add [versioned plugins and rotating product grants](docs/extensions.md), path and query binding, cursor collection, typed binary clients and vendor-side handlers. Generate Git, Gerrit, Jenkins and Linux file permission hooks. Keep model login state separate from product grants. Automated Claude Code calls now require `IMMUNITY_CLAUDE_CLI_API_KEY`.

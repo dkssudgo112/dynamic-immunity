@@ -28,6 +28,7 @@ from . import (
     plugins,
     receiver,
     setup,
+    sql_views,
     wizard,
     workflow,
 )
@@ -43,6 +44,7 @@ def register(parser):
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     collector.register(add)
     databases.register(add)
+    sql_views.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -203,6 +205,12 @@ def run(args):
             if sys.stdin.isatty():
                 print("Review the catalog, TLS CA and reader environment. Run onboard database-check "
                       "with this inventory before scheduling onboard connect.", file=sys.stderr)
+            return 0
+        if args.task == "database-views":
+            emit(sql_views.prepare(args))
+            if sys.stdin.isatty():
+                print("Have a DBA review install.sql and the worker digest. Check each account with check-*.sql "
+                      "and keep the worker certificate separate from direct clients.", file=sys.stderr)
             return 0
         if args.task == "database-apps":
             emit(databases.applications(args, int(time.time())))

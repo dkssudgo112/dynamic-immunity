@@ -83,7 +83,20 @@ def _receipt(packet, expected, now):
     require(type(packet["health_at"]) is int and 0 <= now - packet["health_at"] < TTL)
     require(type(packet["until"]) is int and now < packet["until"] <= packet["at"] + TTL)
     require(isinstance(packet["checks"], dict))
+    require(isinstance(packet.get("sql_windows", {}), dict))
     return packet
+
+
+def _attach_window(proof, item, key, ref, now_ms):
+    report = proof["sql_windows"][key]
+    exact(report, ("ref", "plan", "revision", "from_ms", "until_ms", "hidden", "read_only", "editable"))
+    require(report["ref"] == ref and HEX.fullmatch(report["plan"]) and report["revision"] == proof["revision"])
+    start, end = report["from_ms"], report["until_ms"]
+    require(type(start) is int and type(end) is int and start <= now_ms < end <= start + 5000)
+    counts = [report[k] for k in ("hidden", "read_only", "editable")]
+    require(all(type(value) is int and value >= 0 for value in counts) and 1 <= sum(counts) <= 32)
+    item["sql_window"] = {k: v for k, v in report.items() if k != "ref"}
+    item["sql_window"]["until_ms"] = min(end, 1000 * proof["until"])
 
 
 def _attach(info, item, key, seq, now):
@@ -126,6 +139,11 @@ def publish(engine, forwarding, systems, assets, owners):
                 continue
             ref = reference(tenant, key, member.scope)
             eligible[key] = [channel, ref, member.since, until]
+            if proof and member.database and key in proof.get("sql_windows", {}):
+                try:
+                    _attach_window(proof, item, key, ref, int(engine.clock()*1000))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    pass
             if proof and key in proof["checks"]:
                 try:
                     _attach(proof, item, key, ref, now)
@@ -185,6 +203,8 @@ def prepare(inventory, site, output, exchange, listener, *, sensors=None):
                              and t.startswith(role["domain"] + "."))
             require(targets, "no eligible operation in the existing site scope")
             routes[channel] = {"catalog": catalog["id"], "targets": targets}
+            if catalog["kind"] == "sql":
+                routes[channel]["sql_views"] = True
     require(set(routes) == set(grant["sources"]))
     for key, src in grant["sources"].items():
         require(cfg.setdefault("sources", {}).setdefault(key, src) == src, "conflicting site channel")

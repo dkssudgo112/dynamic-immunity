@@ -1,6 +1,6 @@
 # PostgreSQL and MySQL enrollment
 
-[한국어 운영 절차와 코드](databases.ko.md) · [Trial](../scripts/database_lab.py) · [Measurements](../benchmarks/results/database-lab.json) · [Managed sites](managed-gates.md)
+[한국어 운영 절차와 코드](databases.ko.md) · [Trial](../scripts/database_lab.py) · [Measurements](../benchmarks/results/database-lab.json) · [Managed sites](managed-gates.md) · [Direct SQL clients](database-views.md)
 
 Choose **8** in `immunity onboard` or prepare a private file using the CLI. Place the approved database CA beside it. Set the named environment variables under the observer identity. Keep all generated files private.
 

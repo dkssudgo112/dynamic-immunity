@@ -27,6 +27,10 @@ jobs:
           test -x "$pg_bin/postgres"
           test -x /usr/sbin/mysqld
           python scripts/database_lab.py --postgres-bin "$pg_bin" --mysql-base /usr --rounds 24
+      - name: Check direct psql and mysql clients, transaction visibility, expiry and withdrawal
+        run: |
+          set -euo pipefail
+          python scripts/database_views_lab.py --postgres-bin "$(pg_config --bindir)" --mysql-base /usr
 
   native-audit:
     strategy:

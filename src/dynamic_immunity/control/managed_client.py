@@ -58,6 +58,17 @@ class Client:
         require(result["decision"] == "recorded" and result["accepted"] in (0, 1))
         return result
 
+    def sql_window(self, member, actors, write, plan, applied):
+        result = self._post("/v1/sql-window", {"expected_member": member, "actors": actors, "write": write,
+                                                "plan": plan, "applied": applied})
+        exact(result, ("decision", "revision", "from_ms", "until_ms", "levels", "request"))
+        require(result["decision"] == "projected" and type(result["revision"]) is int and result["revision"] > 0)
+        require(type(result["from_ms"]) is int and type(result["until_ms"]) is int
+                and 0 < result["until_ms"] - result["from_ms"] <= 5000)
+        require(isinstance(result["levels"], list) and len(result["levels"]) == len(actors))
+        require(all(type(n) is int and 0 <= n <= (2 if write else 1) for n in result["levels"]))
+        return result
+
     def database(self, path, actor):
         """Attach to an application-owned SQLite connection. No database credentials leave the application."""
         from .gates import _authorized_database

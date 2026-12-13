@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import sqlite3
 import subprocess
 import threading
@@ -90,7 +91,11 @@ def _settings(cfg):
     channels = {}
     for key, route in options["routes"].items():
         src = cfg["sources"][name(key)]
-        exact(route, ("catalog", "targets"))
+        if "sql_views" in route:
+            exact(route, ("catalog", "targets", "sql_views"))
+            require(route["sql_views"] is True and src["domain"] == "database")
+        else:
+            exact(route, ("catalog", "targets"))
         require(HEX.fullmatch(src["fleet"]) and catalogs.GROUP.fullmatch(route["catalog"]))
         require(type(src["link_actors"]) is bool)
         targets = route["targets"]
@@ -136,6 +141,7 @@ class Managed:
         self.receipts = folder / ("checks-" + self.node + ".json")
         self.lock, self.pinned = threading.RLock(), pinned
         self.current = self.version = None
+        self._sql_pending, self._sql_last = {}, {}
         self.failures = 0
         site.store._run("""CREATE TABLE IF NOT EXISTS managed_checks(
             member TEXT, revision INTEGER, target TEXT, last_at INTEGER, total INTEGER, denied INTEGER,
@@ -218,6 +224,15 @@ class Managed:
         value = {"tenant": self.tenant, "node": self.node, "at": now, "health_at": slot["end"],
                  "until": min(self.current["at"], slot["end"]) + membership.TTL,
                  "revision": revision, "roster": self.binding, "checks": checks}
+        # Only the most recent worker-confirmed plan per database goes in the signed receipt.
+        # This reports publication, never execution or a successful business query.
+        now_ms = int(site.clock()*1000)
+        for records in (self._sql_pending, self._sql_last):
+            for ref, info in list(records.items()):
+                if info["until_ms"] <= now_ms or info["revision"] != revision or info["ref"] not in assigned:
+                    del records[ref]
+        if self._sql_last:
+            value["sql_windows"] = {assigned[ref][0]: info for ref, info in self._sql_last.items()}
         membership.seal(self.receipts, membership.RECEIPT, self.auth["receipt_env"], value)
         return {"stage": "ready", "revision": revision, "members": len(assigned), "checked": len(checks),
                 "rejected_connections": self.failures, "until": value["until"]}
@@ -242,6 +257,8 @@ class Managed:
         """Failure cannot keep advertising recent admission checks as healthy."""
         with self.lock:
             self.current = None
+            self._sql_pending.clear()
+            self._sql_last.clear()
             try:
                 self.receipts.unlink(missing_ok=True)
             except OSError:
@@ -256,22 +273,26 @@ class Managed:
         key = catalogs.identifier(self.tenant, catalog, [member_id])
         assigned, ref, since, until = self.current["members"][key]
         require(assigned == channel and since <= self.site.clock() < until)
-        return ref, since
+        return ref, since, until
 
-    def _operate(self, request, peer, issued):
-        fields = ("tenant", "node", "channel", "target", "actor", "session", "nonce")
-        exact(request, (*fields, "expected_member") if "expected_member" in request else fields)
-        channel, target = request["channel"], request["target"]
-        route = self.opts["routes"][channel]
-        require(target in route["targets"] and target in self.site.active["targets"])
+    def _product(self, request, peer, issued):
+        route = self.opts["routes"][request["channel"]]
         suffix = "." + route["catalog"] + "." + self.cfg["source"]["dns_suffix"]
         require(peer.endswith(suffix))
         member = peer.removesuffix(suffix)
         # Product bindings may narrow the certificate identity, never replace it.
         if "expected_member" in request:
             require(request["expected_member"] == member)
-        ref, since = self._entry(request, member)
+        ref, since, until = self._entry(request, member)
         require(issued >= since, "reissue the client certificate after a directory reassignment")
+        return route, ref, until
+
+    def _operate(self, request, peer, issued):
+        fields = ("tenant", "node", "channel", "target", "actor", "session", "nonce")
+        exact(request, (*fields, "expected_member") if "expected_member" in request else fields)
+        channel, target = request["channel"], request["target"]
+        route, ref, _ = self._product(request, peer, issued)
+        require(target in route["targets"] and target in self.site.active["targets"])
         raw = {k: request.get(k) for k in SUBJECTS}
         ids = adapters.identities_for(self.site.cfg, self.channels[channel], raw, ref)
         result = self.site._decide(target, ids, None)
@@ -283,13 +304,58 @@ class Managed:
             total=total+1,denied=denied+excluded.denied""", (ref, revision, target, now, int(denied)))
         return {"decision": result["decision"], "revision": revision}
 
+    def _sql_window(self, request, peer, issued, valid_until, fingerprint):
+        """Return a short, identity-bound projection. Never count a refresh as a product operation."""
+        exact(request, ("tenant", "node", "channel", "expected_member", "actors", "write", "nonce", "plan", "applied"))
+        route, ref, until = self._product(request, peer, issued)
+        require(route.get("sql_views") is True and re.fullmatch("db-[a-f0-9]{40}", request["expected_member"]))
+        actors = request["actors"]
+        require(isinstance(actors, list) and 1 <= len(actors) <= 32 and len(actors) == len(set(actors)))
+        require(type(request["write"]) is bool)
+        require(HEX.fullmatch(request["plan"]) and (request["applied"] is None or HEX.fullmatch(request["applied"])))
+        targets = {"database.read", "database.write"} if request["write"] else {"database.read"}
+        require(targets.issubset(route["targets"]) and targets.issubset(self.site.active["targets"]))
+        channel = self.channels[request["channel"]]
+        start = int(self.site.clock() * 1000)
+        levels = []
+        for actor in actors:
+            require(type(actor) is str and 0 < len(actor) <= 128 and actor == actor.strip() and actor.isprintable())
+            ids = adapters.identities_for(self.site.cfg, channel, {"actor": actor, "session": None}, ref)
+            level = 0
+            if self.site._decide("database.read", ids, None)["decision"] == "pass":
+                level = 1
+                if request["write"] and self.site._decide("database.write", ids, None)["decision"] == "pass":
+                    level = 2
+            levels.append(level)
+        slot = self._health()
+        deadline = min(valid_until, until, slot["end"] + membership.TTL)
+        if self.site.cfg.get("health_path"):
+            sample = service.read(self.site.cfg["health_path"])
+            require(sample["ok"] is True and sample["revision"] == slot["high"]
+                    and sample["node"] == self.node and type(sample["at"]) is int)
+            deadline = min(deadline, sample["at"] + 30)
+        end = min(start + 5000, int(deadline * 1000))
+        require(start <= self.site.clock() * 1000 < end)
+        binding = digest([ref, fingerprint, request["plan"], actors, request["write"]])
+        previous = self._sql_pending.get(binding)
+        if (previous and request["applied"] == previous["token"] and previous["revision"] == slot["high"]
+                and previous["from_ms"] <= start < previous["until_ms"]):
+            self._sql_last[ref] = {k: v for k, v in previous.items() if k != "token"}
+        require(previous or len(self._sql_pending) < catalogs.MAX_MEMBERS)
+        self._sql_pending[binding] = {
+            "ref": ref, "token": digest(request), "plan": request["plan"], "revision": slot["high"],
+            "from_ms": start, "until_ms": end, "hidden": levels.count(0),
+            "read_only": levels.count(1), "editable": levels.count(2)}
+        return {"decision": "projected", "revision": slot["high"], "from_ms": start, "until_ms": end,
+                "levels": levels}
+
     def _signal(self, request, fingerprint):
         """A role's product cannot act as its own independent sensor."""
         exact(request, ("tenant", "node", "channel", "member", "record", "nonce"))
         sensor = self.opts["sensors"][fingerprint]
         channel = request["channel"]
         require(channel in sensor["channels"] and type(request["member"]) is str)
-        ref, since = self._entry(request, request["member"])
+        ref, since, _ = self._entry(request, request["member"])
         record = request["record"]
         require(set(record) <= {"event", "time", "actor", "session", "id"} and type(record["time"]) is int)
         require(since <= record["time"] <= self.site.clock() and record["time"] > self.site.clock() - WINDOW)
@@ -306,7 +372,7 @@ class Managed:
         self._drain()
         return {"decision": "recorded", "accepted": result["accepted"]}
 
-    def handle(self, request, peer, issued, fingerprint, *, signal=False):
+    def handle(self, request, peer, issued, fingerprint, *, signal=False, sql_views=False, valid_until=0):
         with self.lock:
             if not self.current or self._version() != self.version:
                 require(self.refresh()["stage"] == "ready")
@@ -318,7 +384,8 @@ class Managed:
                     response = self._signal(request, fingerprint)
                 else:
                     require(fingerprint not in self.opts.get("sensors", {}))
-                    response = self._operate(request, peer, issued)
+                    response = (self._sql_window(request, peer, issued, valid_until, fingerprint) if sql_views
+                                else self._operate(request, peer, issued))
                 self._health()
                 return dict(response, request=digest(request))
 
@@ -333,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         gate = self.server.queue
         try:
-            require(self.path in ("/v1/check", "/v1/evidence") and self.command == "POST")
+            require(self.path in ("/v1/check", "/v1/evidence", "/v1/sql-window") and self.command == "POST")
             size, = self.headers.get_all("Content-Length", [])
             media, = self.headers.get_all("Content-Type", [])
             require(size.isdecimal() and 0 < int(size) <= 8192 and "Transfer-Encoding" not in self.headers
@@ -342,7 +409,8 @@ class Handler(BaseHTTPRequestHandler):
             require(len(raw) == int(size) and time.time() < self.connection.valid_until)
             decision = gate.handle(parse(raw, 8192), self.connection.peer_name, self.connection.valid_from,
                                    hashlib.sha256(self.connection.getpeercert(binary_form=True)).hexdigest(),
-                                   signal=self.path == "/v1/evidence")
+                                   signal=self.path == "/v1/evidence", sql_views=self.path == "/v1/sql-window",
+                                   valid_until=self.connection.valid_until)
             code, body = (403 if decision["decision"] == "deny" else 200), canonical(decision)
         except FAILURES:
             gate.add("rejected")

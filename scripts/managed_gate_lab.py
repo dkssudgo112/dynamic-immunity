@@ -53,7 +53,7 @@ def panel(prefix):
 
 @contextmanager
 def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, actor="operator", listen=True,
-               host_input=None, database_group=None):
+               host_input=None, database_group=None, follow_wall=False):
     trust = keys(root)
     certificates(root, client_dns="sensor." + DOMAIN)
     for alias in ("server", "review"):
@@ -63,8 +63,9 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         if host_input:
             issue(root, "endpoint-"+alias, alias + ".reports." + DOMAIN)
     now = int(time.time()) - 62
+    live = False
     def clock():
-        return now
+        return time.time() if live else now
     def save(filename, data):
         (root / filename).write_bytes(canonical(data))
     def advance(seconds):
@@ -127,6 +128,7 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         site.probe(examples("site"))
         now += 31
         require(site.probe(examples("site"))["status"]["healthy"])
+        live = follow_wall
         listeners = stack.enter_context(receiver.serving(engine, path)) if host_input else None
         def poll():
             return inventory.reconcile(engine, path, require_gates=True, listeners=listeners)

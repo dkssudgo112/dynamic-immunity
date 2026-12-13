@@ -7,6 +7,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 PostgreSQL·MySQL은 [데이터베이스 연결 가이드](../../../docs/databases.ko.md)를 사용한다. `database-config`로 승인한 범위만 준비하고 `database-check`로 읽기 권한을 확인한다. 목록, 통계, 감사 기록과 실행 전 검사 건수를 나눠 보고한다. `database-apps`는 등록한 세대별로 비공개 파일을 생성한다. 인증서 발급과 배포는 운영자의 기존 절차를 지키고, 직접 접속까지 보호된 것으로 집계하지 않는다.
 
+직접 접속은 [계정별 DB 뷰 안내](../../../docs/database-views.ko.md)에 따라 `database-views`로 검토용 SQL만 준비한다. 전용 로그인, 원본 테이블의 별도 권한과 뷰 소유자의 권한을 확인한다. 운영자 승인 없이 설치하거나 권한을 변경하지 않는다. `check-*.sql`은 해당 계정으로 실행한다. `database_window_reports`는 갱신 보고 수로만 설명하며 개별 SQL의 실행 또는 커밋 확인으로 해석하지 않는다.
+
 Windows 이벤트 로그, Linux 저널과 macOS 통합 로그는 [호스트 연결 가이드](../../../docs/host-audit.ko.md)를 사용한다. 운영자가 지정한 채널만 `host-check`로 확인한다. 장비별 인증서와 허용된 명부를 먼저 대조한다. 정상 무기록과 읽기 실패, 수신 중단, 실제 작업 검사를 구분한다. 승인된 역할별 신호만 현장에 전달한다.
 
 여러 제품이 OpenTelemetry를 공유한다면 [수집기 연결 가이드](../../../docs/telemetry.ko.md)를 따른다. 기존 설정은 선택한 파이프라인의 전송 범위와 개인정보 필터를 확인하고 `telemetry-config --attach`와 `telemetry-check`로 별도 설정을 준비한다. 자동으로 운영 Collector를 실행하거나 원본을 바꾸지 않는다. 서비스별 신호 최신성, 오류 관측 수, 실제 작업 검사 기록을 구분한다. 자산 ID와 조직이 일치하는 검증된 현장 설정만 `telemetry-bind`로 연결한다.

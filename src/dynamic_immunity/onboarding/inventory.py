@@ -461,7 +461,10 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         require(interval is None or interval < membership.TTL, "poll more often than the signed membership lifetime")
         guards = membership.publish(engine, forwarding, systems, assets, owners)
     now = int(engine.clock())
+    window_now = int(engine.clock()*1000)
     for item, asset in zip(systems, assets):
+        if item.get("sql_window", {}).get("until_ms", 0) <= window_now:
+            item.pop("sql_window", None)
         sample = item.get("backup", {})
         if item["stage"] in GOOD and sample.get("valid_until", now + 1) <= now:
             item["stage"] = "backup_expired"
@@ -505,6 +508,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "database_feeds": sum(bool(s.get("database", {}).get("authorized")) and s["stage"] in
                                     (*GOOD, "gate_unverified") for s in systems),
               "database_checked": sum(bool(s.get("database")) and bool(s.get("gate")) for s in systems),
+              "database_window_reports": sum("sql_window" in s for s in systems),
               "host_readers_down": stages["reader_unavailable"], "host_gaps": stages["audit_gap"],
               "host_stale": stages["agent_stale"], "host_waiting": stages["awaiting_agent"],
               "backup_attempts": sum(g.get("backup", {}).get("attempts", 0) for g in groups),
@@ -531,6 +535,12 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     with engine.store.atomic():
         if outbox:
             old = {g["id"]: g["stage"] for g in previous.get("catalogs", [])}
+            publishing = {s["id"] for s in previous["systems"] if "sql_window" in s}
+            for system in systems:
+                if system["id"] in publishing and "sql_window" not in system:
+                    outbox.notify("control", "Database permission updates need review",
+                                  f"Check the SQL worker and signed site reports for {system['id']}.",
+                                  severity="warning", dedupe="sql-window-" + digest([tenant, system["id"]]))
             counts = {g["id"]: g.get("receiver", {}) for g in previous.get("catalogs", [])}
             for g in groups:
                 stats = g.get("receiver", {})
@@ -580,6 +590,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         bucket["polls"] += 1
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
                     "database_listed", "database_metrics", "database_surges", "database_feeds", "database_checked",
+                    "database_window_reports",
                     "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
@@ -595,6 +606,11 @@ def status(engine, history=False):
     require(report and "expires" in report, "no completed inventory pass")
     invalid = engine.store.get("inventory_invalid")
     stopped = engine.store.get("receiver_stopped")
+    now_ms = int(engine.clock()*1000)
+    for item in report["systems"]:
+        if invalid or stopped or item.get("sql_window", {}).get("until_ms", 0) <= now_ms:
+            item.pop("sql_window", None)
+    report["database_window_reports"] = sum("sql_window" in item for item in report["systems"])
     if invalid or stopped or report["expires"] <= engine.clock():
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,

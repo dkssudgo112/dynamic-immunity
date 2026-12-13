@@ -47,6 +47,9 @@ def register(parent):
     fleet = command("fleet-serve", "check product actions against a signed, live directory over mutual TLS")
     fleet.add_argument("--interval", type=float, default=1)
     command("fleet-check", "check a product action using the local workload certificate and JSON on stdin")
+    sql = command("database-serve", "refresh short direct SQL permissions for one reviewed view plan")
+    sql.add_argument("--sha256", required=True, help="independently reviewed worker digest")
+    sql.add_argument("--interval", type=float, default=1)
     hook = command("fleet-hook", "run a trusted product callback through the mutual TLS gate")
     hook.add_argument("product", choices=("git-receive", "gerrit-review", "jenkins-deploy", "linux-open"))
     hook.add_argument("arguments", nargs=argparse.REMAINDER)
@@ -121,6 +124,10 @@ def _execute(args):
     engine = None if args.config else _engine(args)
     config = read(args.config) if args.config else engine.config.get("control", {})
     require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op == "database-serve":
+        from .sql_windows import serve
+        require(args.config, "use a private database view worker file")
+        return serve(Path(args.config).resolve(strict=True), args.sha256, args.interval, _emit)
     if op in ("fleet-check", "fleet-signal", "fleet-hook"):
         from .managed_client import Client
         require(args.config)

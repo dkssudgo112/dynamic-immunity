@@ -1,6 +1,6 @@
 # PostgreSQL·MySQL 자동 등록과 실행 전 검사
 
-[English](databases.md) · [측정 결과](../benchmarks/results/database-lab.json) · [서버 시험](../scripts/database_lab.py) · [서명과 현장 배포](managed-gates.ko.md)
+[English](databases.md) · [측정 결과](../benchmarks/results/database-lab.json) · [서버 시험](../scripts/database_lab.py) · [서명과 현장 배포](managed-gates.ko.md) · [직접 접속용 계정별 뷰](database-views.ko.md)
 
 `immunity onboard`에서 **8번**을 선택하면, 지정한 서버의 이름 범위 안에 새로 생긴 데이터베이스를 읽기 계정으로 찾을 수 있다. 관리자 계정이나 외부 주소 검색은 필요 없다. 자동 등록, 이상 징후 알림, 실제 업무 제한에는 서로 다른 설정이 필요하다.
 

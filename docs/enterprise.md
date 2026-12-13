@@ -16,7 +16,7 @@ From the repository root with Python 3.10 or later, run these commands. The seco
 
 On Windows the signer prefers the OpenSSH installation bundled with Git for Windows under Program Files. The SQLite adapter re-registers authorization before each execution, including repeated statements on [CPython 3.10](https://github.com/python/cpython/blob/3.10/Modules/_sqlite/cache.c#L83-L85).
 
-For PostgreSQL and MySQL, [enroll a server and protect reviewed SQLAlchemy operations](databases.md). Direct database connections outside that engine require independent enforcement.
+For PostgreSQL and MySQL, [enroll a server and protect reviewed SQLAlchemy operations](databases.md) or use [database views for direct clients](database-views.md). Additional grants and other paths need separate controls.
 
 ```bash
 PYTHONPATH=src python -m dynamic_immunity arena --surface enterprise

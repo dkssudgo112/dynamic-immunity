@@ -1,0 +1,75 @@
+{
+  "environment": "macOS arm64, CPython 3.14.2, psycopg 3.3.10, MySQL Connector/Python 26.10.0, direct psql and mysql CLIs",
+  "method": "scripts/database_views_lab.py --rounds 301 with both disposable engines. Run SELECT and UPDATE with official clients, independently inspect the stored result. Alternate two warm DBAPI users for 301 timed reads each after warmup. Times in microseconds include one local TLS round trip. Excludes login, launches, policy publication, remote networking and concurrency.",
+  "trials": [
+    {
+      "app_operation_receipts": 0,
+      "authorized_write": true,
+      "concurrent_worker_refused": true,
+      "directory_withdrawal_verified": true,
+      "disconnect_verified": true,
+      "driver": "postgresql",
+      "grants_withdrawn": true,
+      "invalid_privileges_refused": true,
+      "native_client": "psql",
+      "other_actor_updated": true,
+      "previous_snapshot_hidden": true,
+      "restricted_update_rows": 0,
+      "scope": "disposable database grants, simulated approvals, independent risk signals and pilot time",
+      "sql_window_reports": 1,
+      "stray_column_grant_detected": true,
+      "unrelated_snapshot_preserved": true,
+      "version": [
+        "PostgreSQL",
+        "18.7"
+      ],
+      "warm_driver_read_us": {
+        "baseline": {
+          "median": 44.75,
+          "n": 301,
+          "p95": 55.88
+        },
+        "protected_view": {
+          "median": 77.42,
+          "n": 301,
+          "p95": 85.54
+        }
+      },
+      "window_expiry_verified": true
+    },
+    {
+      "app_operation_receipts": 0,
+      "authorized_write": true,
+      "concurrent_worker_refused": true,
+      "directory_withdrawal_verified": true,
+      "disconnect_verified": true,
+      "driver": "mysql",
+      "grants_withdrawn": true,
+      "invalid_privileges_refused": true,
+      "native_client": "mysql",
+      "other_actor_updated": true,
+      "previous_snapshot_hidden": true,
+      "restricted_update_rows": 0,
+      "scope": "disposable database grants, simulated approvals, independent risk signals and pilot time",
+      "sql_window_reports": 1,
+      "stray_column_grant_detected": true,
+      "unrelated_snapshot_preserved": true,
+      "version": [
+        "8.4.13"
+      ],
+      "warm_driver_read_us": {
+        "baseline": {
+          "median": 68.67,
+          "n": 301,
+          "p95": 96.83
+        },
+        "protected_view": {
+          "median": 97.92,
+          "n": 301,
+          "p95": 127.83
+        }
+      },
+      "window_expiry_verified": true
+    }
+  ]
+}
