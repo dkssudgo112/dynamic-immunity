@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How a new learner earns its place",
+    "locale": "en",
+    "output": "evolution.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "abd4f8557961386109867d02c9edf6d9bbc82247"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "history",
+      "type": "database",
+      "label": "Past trials",
+      "sublabel": "Code · Outcomes",
+      "explanation": "The worker retains a bounded archive of programs and recent results. Only aggregate outcome counts and synthetic diagnostic examples accompany the code in the research prompt.",
+      "pos": [40, 34],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 375, "end_line": 392},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 450, "end_line": 466},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 517, "end_line": 535}
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "backend",
+      "label": "Research plan",
+      "sublabel": "revise",
+      "explanation": "The current revise program selects a parent and writes a research brief. A competing plan only replaces it after producing a better learner in a later round.",
+      "pos": [286, 34],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 237, "end_line": 244},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 437, "end_line": 449}
+      ]
+    },
+    {
+      "id": "writer",
+      "type": "external",
+      "label": "Research model",
+      "sublabel": "learn + revise",
+      "explanation": "The research model writes a learner and a proposed revision procedure. It receives a synthetic diagnostic task. The two evaluation sets stay private.",
+      "pos": [546, 34],
+      "size": [166, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 237, "end_line": 258},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 272, "end_line": 284}
+      ]
+    },
+    {
+      "id": "compare",
+      "type": "security",
+      "icon": "decision",
+      "label": "Paired tests",
+      "sublabel": "Selection · Audit",
+      "explanation": "A bounded interpreter runs the proposed code. The candidate must beat the current learner on both the selection set and a separate audit. Invalid programs and harmful results are rejected.",
+      "pos": [546, 158],
+      "size": [166, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/program.py", "line": 59, "end_line": 113},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 405, "end_line": 431},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 436, "end_line": 444}
+      ]
+    },
+    {
+      "id": "replay",
+      "type": "security",
+      "label": "Regression tests",
+      "sublabel": "Prior decisions",
+      "explanation": "Replay previous tests, workflows the current learner preserves and synthetic enterprise cases. A gain elsewhere cannot cancel a lost decision.",
+      "pos": [286, 158],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 302, "end_line": 356},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 430, "end_line": 438}
+      ]
+    },
+    {
+      "id": "learner",
+      "type": "backend",
+      "label": "Active learner",
+      "sublabel": "learn",
+      "explanation": "A winner becomes the learner used by later experiments. An unsuccessful challenge leaves a valid incumbent in place. Publication of a learner alone changes no live rule.",
+      "pos": [286, 282],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 437, "end_line": 446},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 549, "end_line": 554},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 308, "end_line": 321}
+      ]
+    },
+    {
+      "id": "rules",
+      "type": "security",
+      "icon": "success",
+      "label": "Rule review",
+      "sublabel": "Replay · Observe",
+      "explanation": "The active learner can propose server rules in subsequent experiments. Each candidate faces separate validation and observation before it can block traffic.",
+      "pos": [40, 282],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 587, "end_line": 637},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 95, "end_line": 155},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 186, "end_line": 249}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "history-to-plan", "from": "history", "to": "plan", "label": "Results"},
+    {"id": "plan-to-writer", "from": "plan", "to": "writer", "label": "Brief", "variant": "emphasis"},
+    {"id": "writer-to-compare", "from": "writer", "to": "compare", "label": "Code", "variant": "emphasis"},
+    {"id": "compare-to-replay", "from": "compare", "to": "replay", "label": "Retest", "variant": "emphasis"},
+    {"id": "replay-to-learner", "from": "replay", "to": "learner", "label": "If better", "variant": "security"},
+    {"id": "learner-to-rules", "from": "learner", "to": "rules", "label": "Proposal"},
+    {"id": "replay-to-history", "from": "replay", "to": "history", "label": "Outcomes"}
+  ]
+}

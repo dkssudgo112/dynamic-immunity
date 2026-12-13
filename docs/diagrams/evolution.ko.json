@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "새 학습기를 채택하는 기준",
+    "locale": "ko",
+    "output": "evolution.ko.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "abd4f8557961386109867d02c9edf6d9bbc82247"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "history",
+      "type": "database",
+      "label": "실험 기록",
+      "sublabel": "코드 · 평가 결과",
+      "explanation": "워커는 후보 코드와 최근 평가 결과를 보관한다. 연구 모델에 진단 자료로 제공하는 것은 합성 예시와 집계한 결과다.",
+      "pos": [40, 34],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 375, "end_line": 392},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 450, "end_line": 466},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 517, "end_line": 535}
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "backend",
+      "label": "연구 절차",
+      "sublabel": "revise",
+      "explanation": "현재 연구 절차가 이력에서 출발점으로 삼을 코드와 개선 방향을 정한다. 새 절차는 이후 세대에서 기존 절차보다 나은 학습기를 만들어야 채택된다.",
+      "pos": [286, 34],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 237, "end_line": 244},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 437, "end_line": 449}
+      ]
+    },
+    {
+      "id": "writer",
+      "type": "external",
+      "label": "연구 모델",
+      "sublabel": "learn + revise",
+      "explanation": "모델이 학습기와 다음 연구 절차의 코드를 제안한다. 합성 진단 예시는 볼 수 있지만 선발과 독립 평가에 쓰는 두 문제 집합은 받지 않는다.",
+      "pos": [546, 34],
+      "size": [166, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 237, "end_line": 258},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 272, "end_line": 284}
+      ]
+    },
+    {
+      "id": "compare",
+      "type": "security",
+      "icon": "decision",
+      "label": "비교 평가",
+      "sublabel": "선발 · 독립 평가",
+      "explanation": "실행량이 제한된 인터프리터에서 후보를 평가한다. 선발과 독립 평가 모두 기존 학습기를 이겨야 한다. 잘못된 프로그램과 정상 사례를 차단한 후보는 탈락한다.",
+      "pos": [546, 158],
+      "size": [166, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/program.py", "line": 59, "end_line": 113},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 405, "end_line": 431},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 436, "end_line": 444}
+      ]
+    },
+    {
+      "id": "replay",
+      "type": "security",
+      "label": "회귀 검사",
+      "sublabel": "이전 판정 유지",
+      "explanation": "과거 평가 문제, 기존 학습기가 지킨 업무 흐름, 합성 기업 시나리오를 다시 검사한다. 다른 사례를 더 맞혀도 놓친 판정을 상쇄할 수 없다.",
+      "pos": [286, 158],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 302, "end_line": 356},
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 430, "end_line": 438}
+      ]
+    },
+    {
+      "id": "learner",
+      "type": "backend",
+      "label": "현재 학습기",
+      "sublabel": "learn",
+      "explanation": "이긴 학습기는 이후 실험에 쓰인다. 도전자가 기준을 통과하지 못하면 유효한 기존 학습기를 계속 쓴다. 학습기를 바꿔도 운영 규칙은 그대로다.",
+      "pos": [286, 282],
+      "size": [168, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/hyper.py", "line": 437, "end_line": 446},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 549, "end_line": 554},
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 308, "end_line": 321}
+      ]
+    },
+    {
+      "id": "rules",
+      "type": "security",
+      "icon": "success",
+      "label": "규칙 검증",
+      "sublabel": "재현 · 관찰",
+      "explanation": "이후 실험에서 학습기가 서버 규칙을 제안한다. 각 규칙은 운영 요청에 적용되기 전 별도의 재현 검증과 관찰을 거친다.",
+      "pos": [40, 282],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/immune/evolution.py", "line": 587, "end_line": 637},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 95, "end_line": 155},
+        {"path": "src/dynamic_immunity/immune/lifecycle.py", "line": 186, "end_line": 249}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "history-to-plan", "from": "history", "to": "plan", "label": "이력"},
+    {"id": "plan-to-writer", "from": "plan", "to": "writer", "label": "연구 지시", "variant": "emphasis"},
+    {"id": "writer-to-compare", "from": "writer", "to": "compare", "label": "후보 코드", "variant": "emphasis"},
+    {"id": "compare-to-replay", "from": "compare", "to": "replay", "label": "재검사", "variant": "emphasis"},
+    {"id": "replay-to-learner", "from": "replay", "to": "learner", "label": "통과 시", "variant": "security"},
+    {"id": "learner-to-rules", "from": "learner", "to": "rules", "label": "규칙 제안"},
+    {"id": "replay-to-history", "from": "replay", "to": "history", "label": "결과 기록"}
+  ]
+}

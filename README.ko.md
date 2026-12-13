@@ -6,7 +6,7 @@
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-3fb950"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-39c5cf">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
-  <img alt="Python 의존성 없음" src="https://img.shields.io/badge/python%20dependencies-none-8b98a5">
+  <img alt="Python 핵심 엔진은 표준 라이브러리 사용" src="https://img.shields.io/badge/python%20core-stdlib-8b98a5">
   <img alt="요청 처리 경로: Python 또는 Rust" src="https://img.shields.io/badge/request%20path-Python%20%C2%B7%20Rust-8b98a5">
   <img alt="버전 (pyproject.toml 기준)" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdkssudgo112%2Fdynamic-immunity%2Fmain%2Fpyproject.toml&amp;query=%24.project.version&amp;label=version&amp;color=d29922">
   <img alt="상태: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
@@ -16,18 +16,44 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity는 웹 서비스, AI 에이전트와 기업 업무 시스템의 접근을 실시간으로 검사하고, 사건과 정상 업무를 비교해 방어 규칙을 개선하는 오픈소스 보안 엔진입니다.**
+**Dynamic Immunity는 웹 서비스, AI 에이전트, 기업 업무 시스템을 실행 중에 보호하는 오픈소스 보안 엔진입니다.** 실제 사건에서 배우고, 공격이 없는 동안에도 새로운 방어 방법을 시험합니다.
 
-웹 요청을 전달하거나 AI 도구를 실행하기 전에 현장 엔진이 위험을 판정합니다. AI는 백그라운드에서 사건 기록과 정상 업무를 비교해 새 규칙을 제안합니다. [기업 인프라](docs/enterprise.ko.md)에서는 VDI·인증·네트워크·호스트의 신호를 연결해 같은 계정의 DB 반출이나 Git 푸시를 일시적으로 제한할 수 있습니다.
+현장 엔진은 웹 요청과 도구 호출, 연동한 시스템의 작업을 실행 전에 검사합니다. 백그라운드에서는 Defender가 사건과 정상 업무를 비교해 규칙을 개선합니다. 연구용 AI를 연결하면 **규칙을 만드는 학습 알고리즘 자체도 새로 작성하고 검증**할 수 있습니다.
 
-**공격이 없는 동안에도 방어를 개선합니다.** 격리된 실험 환경에서 방어 규칙을 시험하고, 연구용 모델을 연결하면 규칙을 만드는 알고리즘 자체도 개선할 수 있습니다.
+[전체 구조](#동작-방식) · [빠른 시작](#빠른-시작) · [자기진화](#자기진화) · [시스템 연동](#보호-대상과-연결-방법) · [업데이트](#보안-권고문-업데이트-패치) · [검증 결과](#검증-결과)
 
-[빠른 시작](#빠른-시작) · [동작 방식](#동작-방식) · [자기진화](#자기진화) · [연결 방법](#보호-대상과-연결-방법) · [검증 결과](#검증-결과)
+## 동작 방식
+
+<p align="center">
+  <a href="docs/assets/architecture.ko.svg"><img src="docs/assets/architecture.ko.svg" alt="웹·MCP·DB·VDI·Git과 CI의 검사 지점에서 사건과 정상 사례를 수집합니다. 웹과 에이전트 규칙은 재현과 관찰을, 기업 정책은 독립 검증과 서명 및 시범 배포를 거칩니다. 격리된 실험에서는 새 학습기를 평가하고, 업데이트는 별도 승인을 받습니다." width="100%"></a>
+</p>
+<p align="center"><sub><a href="docs/assets/architecture.ko.svg">크게 보기</a> · <a href="docs/architecture.md">상세 아키텍처</a> · <a href="docs/architecture.md#interactive-diagrams">구성 요소별 코드와 Archify 원본</a></sub></p>
+
+- **사건이 발생하면** 현재 규칙으로 즉시 판정합니다. 예를 들어 [기업 환경](docs/enterprise.ko.md)에서는 인증·VDI·호스트 신호가 겹칠 때 설치된 정책에 따라 특정 계정의 데이터 반출만 잠시 막고 다른 사용자의 업무는 유지할 수 있습니다.
+- **공격이 없을 때도** 과거 사건을 다시 시험하고 [Arena](docs/arena.md)에서 놓치는 사례를 찾습니다. 새 규칙은 정상 업무를 막지 않는지 별도로 검증합니다. 운영 중 확인한 오탐과 실패 건수는 다음 연구에 활용합니다.
+- **새 보안 권고가 나오면** 등록한 소프트웨어와 버전을 대조해 [담당자에게 알립니다](#알림과-승인). 업데이트는 사전에 등록한 작업이 승인 내용과 일치할 때만 실행합니다.
+
+<details>
+<summary>웹 요청과 AI 도구 호출이 판정되는 과정</summary>
+
+모델 응답을 기다리거나 새 규칙을 시험하는 동안에도 현장 엔진은 현재 정책으로 계속 판정합니다.
+
+<p align="center">
+  <a href="docs/assets/runtime.ko.svg"><img src="docs/assets/runtime.ko.svg" alt="웹 요청과 도구 호출은 현장 엔진이 판정합니다. AI 방어자는 사건 기록과 정기 실험에서 규칙을 제안하고, 재현 시험과 관찰을 통과한 규칙이 엔진에 반영됩니다." width="100%"></a>
+</p>
+<p align="center"><sub>Python 엔진의 요청 처리 경로입니다. 위쪽에서 실행 여부를 판단하고, 아래쪽에서는 다음에 적용할 규칙을 시험합니다.</sub></p>
+
+- **현장 규칙 엔진**은 요청과 도구 호출을 실행 전에 검사합니다. 접속자와 세션의 위험도에 따라 `normal → watch → quarantine → blocked` 단계를 관리합니다. 서버는 Python 엔진과 선택형 [Rust 엔진](docs/edge.md)을 지원합니다.
+- **AI 방어자(Defender)**는 같은 사용자의 사건 기록을 읽고, 접속자를 일시적으로 격리하거나 새로운 차단 규칙을 제안할 수 있습니다. 모델을 연결하지 않아도 기본 규칙과 로컬 학습기는 동작합니다.
+
+[Defender 동작 방식](docs/defender.md) · [여러 서버의 정책 공유](docs/fleet.md)
+
+</details>
+
+## 빠른 시작
 
 > [!WARNING]
 > **정식 출시 전입니다.** 기본 모드는 `enforce`입니다. 처음에는 격리된 데모나 직접 관리하는 테스트 환경에서 `observe`로 시작하세요. [현재 상태와 한계](#현재-상태와-한계)
-
-## 빠른 시작
 
 Python 3.10 이상에서 실행합니다. 아래 두 실험은 API 키나 운영 서버가 필요 없습니다. Windows PowerShell에서는 가상환경 활성화 줄을 `.\.venv\Scripts\Activate.ps1`로 바꾸세요.
 
@@ -41,18 +67,6 @@ python -m pip install -e .
 immunity demo all
 immunity arena --surface enterprise --seed 1
 ```
-
-### AI 연결
-
-새 설치는 `immunity init --ai`, 기존 설치는 `immunity ai setup`으로 시작하세요. [AI 온보딩과 게이트웨이](docs/ai-gateway.ko.md)에서 CLI, 클라우드, 로컬 서버와 사내 API 등 47개 설정을 지원합니다. 모델과 인증 방법을 고르고 역할별 데이터 범위·도구 권한·예산을 지정합니다. 연결 시험은 실제 추론을 호출하며 요금이 발생할 수 있습니다.
-
-```bash
-immunity ai catalog
-immunity ai status
-immunity ai usage --days 7
-```
-
-`immunity ai off`는 해당 설치의 모델 요청을 중지합니다. 실시간 로컬 판정과 검증된 학습기는 계속 동작합니다. [실제 응답을 확인한 경로](benchmarks/results/ai-gateway-live.json)와 [모의 서버 시험](benchmarks/results/ai-gateway-lab.json)을 구분해 기록했습니다.
 
 **메모 앱에서 본인 자료만 내보내는 요청과 모든 사용자의 자료를 내보내는 요청을 비교해 보세요.** 처음에는 둘 다 통과합니다. 반복된 전체 내보내기 요청을 분석해 새 규칙을 만들고 관찰을 마치면, 다른 주소에서 같은 작업을 시도해도 차단합니다.
 
@@ -68,20 +82,44 @@ immunity ai usage --days 7
 </p>
 <p align="center"><sub>실제 <code>immunity demo server --live</code> 실행 화면입니다. 이 실행에서는 Claude CLI가 사건을 분석하고 규칙을 작성했습니다. 위의 기본 데모는 모델을 호출하지 않습니다.</sub></p>
 
-## 동작 방식
+### AI 연결
 
-모델 응답을 기다리거나 새 규칙을 시험하는 동안에도 현장 엔진은 현재 정책으로 계속 판정합니다.
+로컬 판정과 기본 학습기는 모델이 없어도 동작합니다. AI를 연결하려면 새 디렉터리에서 `immunity init --mode observe --ai`를, 기존 설치에서는 `immunity ai setup`을 실행하세요. 모델과 인증 수단을 고르고 역할별 권한과 예산을 설정합니다. 연결 시험을 선택하면 임의 문자열로 실제 모델을 호출하므로 요금이 발생할 수 있습니다.
+
+[모델 설정과 권한](docs/ai-gateway.ko.md) · [실제 연결 시험](benchmarks/results/ai-gateway-live.json) · [로컬 게이트웨이 시험](benchmarks/results/ai-gateway-lab.json)
+
+## 자기진화
+
+이 프로젝트는 사건에서 학습한 차단 규칙을 **항체**라고 부릅니다. 규칙의 효과와 규칙을 만드는 학습기의 성능을 각각 평가합니다.
+
+| 바뀌는 대상 | 개선하는 방법 | 검증 기준 |
+|---|---|---|
+| 방어 규칙 | 사건과 정상 사용의 차이에서 조건을 찾습니다. | 과거 사건을 재현하고 계속 허용해야 하는 업무를 검사합니다. |
+| 제품 어댑터 `adapt` | 제품의 작업 코드를 해석하는 방법을 학습합니다. 형식이 달라지면 연결한 모델이 변환 함수를 다시 작성할 수 있습니다. | 독립 사례로 계정·시각·작업·판정을 검증한 뒤 관리자 승인과 시범 배포를 거칩니다. |
+| 학습 알고리즘 `learn` | AI가 사례에서 규칙을 찾아내는 새 프로그램을 작성할 수 있습니다. | 제한된 해석기에서 이전 버전과 같은 문제를 풀고, 따로 보관한 문제로 다시 평가합니다. |
+| 연구 절차 `revise` | 이전 실험 성적을 이용해 다음에 개선할 코드와 연구 방향을 고릅니다. | 그 절차가 다음 세대에 만든 학습기의 성적으로 교체 여부를 정합니다. |
+
+기본 설정에서는 실행 중인 Defender가 6시간마다 방어 실험을 진행합니다. [Arena](docs/arena.md)에서는 실제 공격이 없어도 격리된 시나리오로 방어를 시험할 수 있습니다. 주기적으로 새 코드를 작성하려면 [모델에 `research` 역할을 배정](docs/defender.md#model-authored-research)하세요. 모델 호출에는 요금이 발생할 수 있습니다.
 
 <p align="center">
-  <a href="docs/assets/runtime.ko.svg"><img src="docs/assets/runtime.ko.svg" alt="웹 요청과 도구 호출은 현장 엔진이 판정합니다. AI 방어자는 사건 기록과 정기 실험에서 규칙을 제안하고, 재현 시험과 관찰을 통과한 규칙이 엔진에 반영됩니다." width="100%"></a>
+  <a href="docs/assets/evolution.ko.svg"><img src="docs/assets/evolution.ko.svg" alt="연구 모델이 제안한 코드를 두 차례 비교하고 회귀 검사를 거쳐 학습기를 선택합니다. 학습기가 제안한 규칙은 별도의 재현과 관찰을 거칩니다." width="100%"></a>
 </p>
-<p align="center"><sub>Python 엔진의 요청 처리 경로입니다. 위쪽에서 실행 여부를 판단하고, 아래쪽에서는 다음에 적용할 규칙을 시험합니다.</sub></p>
+<p align="center"><sub>실험 결과는 다음 연구에 쓰입니다. 채택된 학습기가 만든 규칙은 별도로 검증합니다.</sub></p>
 
-- **현장 규칙 엔진**은 요청과 도구 호출을 실행 전에 검사합니다. 접속자와 세션의 위험도에 따라 `normal → watch → quarantine → blocked` 단계를 관리합니다. 서버는 Python 엔진과 선택형 [Rust 엔진](docs/edge.md)을 지원합니다.
-- **AI 방어자(Defender)**는 같은 사용자의 사건 기록을 읽고, 접속자를 일시적으로 격리하거나 새로운 차단 규칙을 제안할 수 있습니다. 모델을 연결하지 않아도 기본 규칙과 로컬 학습기는 동작합니다.
-- **검증과 적용**은 대상에 따라 다릅니다. 웹·에이전트 규칙은 기록을 재현한 뒤 실제 트래픽에서 관찰합니다. 기업용 정책은 독립 검증과 승인 서명, 시범 배포를 거칩니다.
+**더 빨라진 학습기도 탈락할 수 있습니다.** 재시험에서 기존 학습기가 잡던 사례를 하나라도 놓치면 전체 점수가 높아져도 채택하지 않습니다. [평가 코드](src/dynamic_immunity/immune/hyper.py)는 이전 버전에서 정상 처리한 업무와 기업 환경을 모사한 사례도 다시 확인합니다. 합성 실험 결과만으로 운영 규칙을 활성화하지 않습니다.
 
-[전체 아키텍처](docs/architecture.md) · [Archify 대화형 보기](docs/architecture.md#interactive-diagrams) · [모델 연결과 권한](docs/defender.md) · [여러 서버의 정책 공유](docs/fleet.md)
+### 학습된 규칙의 검증 절차
+
+기록된 사고를 잡아내더라도 정상 사용자를 막으면 규칙을 기각하거나 적용 범위를 좁힙니다. 관찰을 통과한 규칙은 다른 설치본에 백신 팩으로 공유할 수 있습니다. 받는 쪽에서도 그곳의 정상 업무 사례로 다시 검증합니다. [규칙 수명주기](docs/rules.md#lifecycle)
+
+| 확인할 내용 | 명령 |
+|---|---|
+| 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
+| 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
+| [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
+| 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
+
+`check-normal`은 `immunity keep add`로 등록한 정상 요청과 관찰 중이거나 활성화된 HTTP 차단 규칙이 모두 있어야 실행됩니다. 새 설치에서는 먼저 데모로 검증 과정을 확인하세요.
 
 ## 화면
 
@@ -108,51 +146,25 @@ immunity ai usage --days 7
   </tr>
 </table>
 
-## 자기진화
-
-이 프로젝트는 사건에서 학습한 차단 규칙을 **항체**라고 부릅니다. 규칙의 효과와 규칙을 만드는 학습기의 성능을 각각 평가합니다.
-
-| 바뀌는 대상 | 개선하는 방법 | 검증 기준 |
-|---|---|---|
-| 방어 규칙 | 사건과 정상 사용의 차이에서 조건을 찾습니다. | 과거 사건을 재현하고 계속 허용해야 하는 업무를 검사합니다. |
-| 제품 어댑터 `adapt` | 제품의 작업 코드를 해석하는 방법을 학습합니다. 형식이 달라지면 연결한 모델이 변환 함수를 다시 작성할 수 있습니다. | 독립 사례로 계정·시각·작업·판정을 검증한 뒤 관리자 승인과 시범 배포를 거칩니다. |
-| 학습 알고리즘 `learn` | AI가 사례에서 규칙을 찾아내는 새 프로그램을 작성할 수 있습니다. | 제한된 해석기에서 이전 버전과 같은 문제를 풀고, 따로 보관한 문제로 다시 평가합니다. |
-| 연구 절차 `revise` | 이전 실험 성적을 이용해 다음에 개선할 코드와 연구 방향을 고릅니다. | 그 절차가 다음 세대에 만든 학습기의 성적으로 교체 여부를 정합니다. |
-
-Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 기존 방어와 새 후보를 비교하는 격리된 시험 환경입니다. 합성 실험 결과만으로 운영 규칙을 배포하지 않습니다. 이미 검증된 학습기는 로컬에서 실행됩니다. 새 학습기를 주기적으로 작성하려면 [연구 역할에 CLI 또는 API를 지정](docs/defender.md#model-authored-research)합니다. 모델 사용량과 비용이 발생할 수 있습니다.
-
-### 학습된 규칙의 검증 절차
-
-기록된 사고를 잡아내더라도 정상 사용자를 막으면 규칙을 기각하거나 적용 범위를 좁힙니다. 관찰을 통과한 규칙은 다른 설치본에 백신 팩으로 공유할 수 있습니다. 받는 쪽에서도 그곳의 정상 업무 사례로 다시 검증합니다. [규칙 수명주기](docs/rules.md#lifecycle)
-
-| 확인할 내용 | 명령 |
-|---|---|
-| 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
-| 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
-| [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
-| 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
-
-`check-normal`은 `immunity keep add`로 등록한 정상 요청과 관찰 중이거나 활성화된 HTTP 차단 규칙이 모두 있어야 실행됩니다. 새 설치에서는 먼저 데모로 검증 과정을 확인하세요.
-
 ## 보호 대상과 연결 방법
 
-[기업 시스템 연동 현황표](docs/coverage.ko.md)에서 제품별로 실제 확인한 동작과 남은 검증 범위, 다음 작업을 볼 수 있습니다.
+**어떤 작업을 보호할지 먼저 정하세요.** 감사 로그를 연결하면 이미 일어난 사건을 분석할 수 있습니다. 특정 작업을 거부하려면 실행 전 검사 지점에 연결해야 합니다. 열린 세션을 종료하거나 호스트를 격리하려면 해당 제품의 실행 권한과 별도 연동이 필요합니다. [제품별 검증 범위와 한계](docs/coverage.ko.md)
 
-**여러 제품이 OpenTelemetry를 사용한다면** `immunity onboard`에서 기존 Collector의 파이프라인을 선택하세요. 선택한 경로로 들어오는 새 서비스를 자동 등록하고, 로그·지표·추적 중 필수 신호가 끊기면 알립니다. 수신 상태와 실제 방어 정책의 검사 기록은 따로 확인합니다. [기존 설정 유지와 새 수집기 구성](docs/telemetry.ko.md) · [nginx·Redis·Git 실험](benchmarks/results/telemetry-lab.json)
+- **제품 하나를 연결할 때** `immunity onboard`에서 검토한 업무 표본으로 어댑터를 찾거나 생성합니다. API 요청과 감사 기록을 짝지어 제공하면 클라이언트·수집기·실행 전 검사 함수도 만들 수 있습니다. 기본값은 로컬 생성과 관찰 모드입니다. 지원하는 훅은 `immunity onboard plugins`에서 확인하세요.
+- **기본 연동이 없는 제품은** 제품 폴더에서 `immunity onboard skill . --agent codex`를 실행하세요. Claude Code는 `--agent claude`, Antigravity는 `--agent agy`를 선택합니다. [immunity-connect 스킬](docs/connecting-products.ko.md)이 연동 코드를 작성하고 새 이벤트 수신까지 확인하도록 에이전트를 안내합니다.
+- **여러 자산을 연결할 때** [관리 명부나 감사 기록 폴더](docs/inventory.ko.md)를 지정합니다. 최신 기록을 읽은 자산 수(`observing`)와 정상 상태인 현장 엔진에서 최근 실제 작업을 검사한 자산 수(`recent_gate_checks`)를 구분해 확인하세요.
 
-**새 장비의 작업을 실행 전에 검사하려면** [현장 검사와 사전 준비](docs/managed-gates.ko.md)를 참고하세요. 운영자가 승인한 역할의 장비가 등록되면 현장 검사기가 서명된 목록과 장비 인증서를 대조합니다. [Git·SQLite](benchmarks/results/managed-gate.json)와 [Jenkins·Gerrit](benchmarks/results/managed-vendor.json)은 로컬 제품 시험으로 확인했습니다. HTTP 프록시는 `--prepare`로 정상·제한 업무 예시를 통과한 뒤 포트를 열 수 있습니다.
+<details>
+<summary>보유한 인프라에 맞는 연결 방법과 로컬 시험 결과 보기</summary>
 
-**기존 관리 목록이 있다면** [NetBox·Ansible·ServiceNow·사내 CMDB 연동](docs/managed-assets.ko.md)부터 시작하세요. `immunity onboard fleet-draft`가 역할별 관찰 설정을 작성합니다. 같은 역할에 장비를 추가하면 다음 조회 때 공용 감사 기록과 연결하고, 승인한 신호만 중앙과 현장에 서명해 보낼 수 있습니다. [SQLite 실험](benchmarks/results/fleet-gate.json)에서 새 장비의 신호로 기존 연결의 조회를 제한하고 다른 사용자의 정상 업무를 유지했습니다.
-
-**이미 로그인한 사용자**는 [세션 관리 연결](docs/sessions.ko.md)에서 다룹니다. 새 로그인을 찾고 다른 구역의 위험 신호와 연결한 뒤, 담당자가 승인한 한 건만 조치합니다. [로컬 실험](benchmarks/results/session-lab.json)에서 Keycloak과 사내 앱 모두 같은 사용자의 다른 세션은 유지했습니다. Azure Virtual Desktop은 API 응답 형식으로 시험했고 실제 테넌트 검증은 남아 있습니다.
-
-**외부 연결만 가능한 장비**는 [상호 TLS 수신기](docs/ingress.ko.md)로 Syslog, OpenTelemetry 로그나 사내 앱의 이벤트를 전송할 수 있습니다. 수신기가 인증서와 서비스 이름으로 자산을 등록합니다. 제품을 직접 수정하기 어렵다면 [HAProxy 연동](docs/ingress.ko.md#4-haproxy에서-새-tcp-연결-검사하기)으로 새 TCP 연결을 검사할 수 있습니다. [실제 Redis 두 대를 사용한 시험](benchmarks/results/haproxy-model.json)에서는 인증서별 권한과 학습 정책을 모두 확인하고 서비스 자체 인증도 유지했습니다.
-
-**관리 시스템을 한 번 연결하면** [공용 로그와 관리 API](docs/catalogs.ko.md)에서 자산을 자동으로 등록합니다. OpenTelemetry에 새 서비스가 기록을 보내거나 Jenkins에 작업이 추가되면 다음 조회에 반영됩니다. Kubernetes는 승인된 네임스페이스의 새 Pod 생성과 갱신도 검사할 수 있습니다. [실제 API 서버 시험](benchmarks/results/kubernetes-lab.json)에서 두 객체의 생성과 정책 검사를 확인하고 거부한 객체가 저장되지 않았는지 검증했습니다.
-
-**어디까지 막을 수 있는지는 시스템이 제공하는 연결 지점에 달려 있습니다.** 로그를 받으면 사건을 분석할 수 있고, 실행 전 권한 검사에 연결하면 해당 작업을 거부할 수 있습니다. 이미 열린 세션을 끝내거나 호스트를 격리하려면 제품이 제공하는 실행 권한과 별도 연동이 필요합니다.
-
-**여러 자산을 한 번에 연결하려면** [자산 목록 또는 감사 기록 폴더](docs/inventory.ko.md)를 지정하세요. 새 파일과 제품 형식을 감지하고, 검토된 업무 사례가 있으면 방어 후보를 생성합니다. `observing`은 최신 기록을 읽은 자산 수이고 `recent_gate_checks`는 정상 상태인 현장 엔진에서 최근 작업 검사를 확인한 자산 수입니다.
+| 보유한 인프라 | 연결 방법 | 시험 결과 |
+|---|---|---|
+| 공용 수집기 | `immunity onboard`에서 [OpenTelemetry Collector 경로](docs/telemetry.ko.md)를 선택해 새 서비스를 등록하고 필수 신호 누락을 확인합니다. | [nginx·Redis·Git](benchmarks/results/telemetry-lab.json) |
+| 자산 관리 명부 | [NetBox·Ansible·ServiceNow·사내 CMDB](docs/managed-assets.ko.md)를 연결하고 `immunity onboard fleet-draft`로 역할별 관찰 설정을 만듭니다. | [SQLite](benchmarks/results/fleet-gate.json) |
+| 신규 장비 | [서명된 명부와 장비 인증서](docs/managed-gates.ko.md)를 대조한 뒤 현장 정책을 적용합니다. HTTP 프록시는 `--prepare`로 업무 예시를 시험한 뒤 포트를 열 수 있습니다. | [Git·SQLite](benchmarks/results/managed-gate.json) · [Jenkins·Gerrit](benchmarks/results/managed-vendor.json) |
+| 관리 API | [공용 기록으로 자산을 등록](docs/catalogs.ko.md)합니다. Kubernetes에서는 승인된 네임스페이스에서 Pod 생성과 변경을 검사할 수 있습니다. | [Kubernetes](benchmarks/results/kubernetes-lab.json) |
+| 외부 연결만 가능한 장비 | [상호 TLS 수신기](docs/ingress.ko.md)로 이벤트를 받거나 [HAProxy](docs/ingress.ko.md#4-haproxy에서-새-tcp-연결-검사하기)로 새 TCP 연결을 검사합니다. | [Redis 두 대](benchmarks/results/haproxy-model.json) |
+| 이미 로그인한 사용자 | [승인한 세션 한 건만 조치](docs/sessions.ko.md)합니다. Azure Virtual Desktop은 API 응답 형식만 시험했습니다. | [Keycloak·사내 앱](benchmarks/results/session-lab.json) |
 
 ```bash
 immunity --home .immunity/observer onboard connect .immunity/systems.json --interval 10
@@ -160,13 +172,11 @@ immunity --home .immunity/observer onboard connect .immunity/systems.json --inte
 immunity --home .immunity/observer onboard connections --history
 ```
 
-**처음 연결하는 제품**은 `immunity onboard`로 등록하세요. 업무 표본에서 적합한 어댑터를 찾고, 새 형식이면 변환 코드를 작성합니다. API 요청과 감사 기록을 짝지어 제공하면 전용 클라이언트·수집기·실행 전 검사 함수도 생성합니다. 기본값은 로컬 생성과 관찰 모드입니다.
+AI로 어댑터를 작성하려면 [게이트웨이](docs/ai-gateway.ko.md)에서 `adapter` 역할을 배정하고 등록 마법사에서 `--provider defender`를 선택하세요. 독립 검토가 필요하면 별도 프로필에 `adapter_review` 역할을 주고 `--reviewer PROFILE`로 지정합니다. `immunity onboard providers`로 사용 가능한 모델을 확인하세요.
 
-`immunity onboard providers`로 Codex·Claude Code·agy·Gemini CLI와 API 설정을 확인할 수 있습니다. 두 모델을 지정하면 같은 자료에서 작업 해석 함수를 각각 작성하고 엔진이 결과를 대조합니다. [설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
+[설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md) · [플러그인과 인증 운영 가이드](docs/extensions.ko.md)
 
-**목록에 없는 제품은 [연결 스킬](docs/connecting-products.ko.md)로 시작합니다.** 연동할 제품의 폴더에서 `immunity onboard skill . --agent codex`를 실행하세요. Claude Code는 `--agent claude`, Antigravity는 `--agent agy`를 선택합니다. `immunity-connect`는 제품에 맞는 설정이나 수집 코드를 만들고 새 이벤트가 실제로 들어오는지 확인하도록 에이전트를 안내합니다.
-
-**제품별 연결**은 `immunity onboard plugins`에서 확인하세요. Git·Gerrit·Jenkins 훅, Linux 파일 열기 검사, 모듈 변경 감시를 제공합니다. OpenAPI에서 경로 변수·쿼리·커서 페이지·제품용 OAuth 토큰 갱신을 설정하거나, 별도 바이너리 규격에 맞춘 클라이언트와 브리지를 생성할 수 있습니다. [플러그인과 인증 운영 가이드](docs/extensions.ko.md)
+</details>
 
 | 보호 대상 | 연결 지점 | 적용 범위 |
 |---|---|---|
@@ -189,7 +199,7 @@ immunity --home .immunity/observer onboard connections --history
 직접 관리하는 테스트 앱이 `127.0.0.1:8000`에서 실행 중이라고 가정합니다. 새 테스트 디렉터리에서 아래 명령을 실행한 뒤 `http://127.0.0.1:8080`으로 앱에 접속하세요.
 
 ```bash
-immunity init --mode observe
+immunity init --mode observe --no-ai
 immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --engine python --no-defender --dashboard 9190
 ```
 
@@ -289,7 +299,7 @@ python benchmarks/enterprise.py --seeds 20 --calls 10000
 | 관심사 | 문서 |
 |---|---|
 | 배포와 운영 | [아키텍처](docs/architecture.md) · [설치와 배포](docs/deployment.md) · [기업 인프라](docs/enterprise.ko.md) · [Rust 엔진](docs/edge.md) |
-| AI와 연구 | [모델 연결](docs/defender.md) · [다섯 오픈소스의 하네스](docs/evolution-research.ko.md) · [탐색 전략](docs/strategy-search.ko.md) · [Hyperagents와 자기 개선](docs/hyperagents.ko.md) |
+| AI와 연구 | [AI 설정과 게이트웨이](docs/ai-gateway.ko.md) · [Defender](docs/defender.md) · [다섯 오픈소스의 하네스](docs/evolution-research.ko.md) · [탐색 전략](docs/strategy-search.ko.md) · [Hyperagents와 자기 개선](docs/hyperagents.ko.md) |
 | 검증과 안전 | [Arena](docs/arena.md) · [방어 실험](docs/defense-experiments.ko.md) · [위협 모델](docs/threat-model.md) · [데이터와 장애 처리](docs/safety.md) |
 | 프로젝트 | [코드 안내](docs/internals.md) · [참고한 연구와 도구](docs/prior-art.md) · [변경 이력](CHANGELOG.md) · [기여 방법](CONTRIBUTING.md) |
 

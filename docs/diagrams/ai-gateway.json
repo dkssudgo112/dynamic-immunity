@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How an investigation reaches a model",
+    "locale": "en",
+    "output": "ai-gateway.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "abd4f8557961386109867d02c9edf6d9bbc82247"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "job",
+      "type": "backend",
+      "label": "Investigation",
+      "sublabel": "Defender worker",
+      "explanation": "The background worker requests the investigate role for a case. The runtime guard can decide on requests without waiting for the model.",
+      "pos": [40, 153],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 421, "end_line": 448},
+        {"path": "src/dynamic_immunity/defender/providers.py", "line": 464, "end_line": 503}
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "security",
+      "icon": "decision",
+      "label": "AI gateway",
+      "sublabel": "Role · Data scope",
+      "explanation": "The gateway checks the route, the data category granted to that role, the operation and the input limit. Local mode restricts destinations to loopback.",
+      "pos": [296, 153],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/catalog.py", "line": 15, "end_line": 24},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 130, "end_line": 146},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 169, "end_line": 190}
+      ]
+    },
+    {
+      "id": "provider",
+      "type": "external",
+      "label": "Model",
+      "sublabel": "API · CLI",
+      "explanation": "After credential and budget checks, the gateway invokes an eligible profile. It checks the reply before returning it to the worker.",
+      "pos": [558, 153],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 218, "end_line": 248},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 263, "end_line": 271}
+      ]
+    },
+    {
+      "id": "setup",
+      "type": "frontend",
+      "label": "AI setup",
+      "sublabel": "Model · Roles",
+      "explanation": "The operator chooses a model, credential reference, routes and permissions. An optional connection test uses a random challenge. A failed test leaves the previous configuration in place.",
+      "pos": [296, 32],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 118, "end_line": 129},
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 285, "end_line": 319},
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 325, "end_line": 346}
+      ]
+    },
+    {
+      "id": "keys",
+      "type": "security",
+      "label": "Credentials",
+      "sublabel": "Key reference",
+      "explanation": "Resolve a reference at call time from the environment, a private file or the OS keyring. Some providers use their own CLI sign-in or AWS profile.",
+      "pos": [296, 279],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/credentials.py", "line": 63, "end_line": 85},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 204, "end_line": 215}
+      ]
+    },
+    {
+      "id": "meter",
+      "type": "database",
+      "label": "Usage ledger",
+      "sublabel": "Daily limits",
+      "explanation": "Reserve each attempt against global and profile limits before sending. Record status and settle usage when available. Failed calls can consume budget.",
+      "pos": [558, 279],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/meter.py", "line": 85, "end_line": 127},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 216, "end_line": 221},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 263, "end_line": 265}
+      ]
+    },
+    {
+      "id": "actions",
+      "type": "security",
+      "label": "Tool checks",
+      "sublabel": "Action grants",
+      "explanation": "The worker checks the replying profile before notifying an operator, proposing a rule or taking containment action. Downstream review and approval policies still apply.",
+      "pos": [40, 279],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 447, "end_line": 469},
+        {"path": "src/dynamic_immunity/defender/tools.py", "line": 112, "end_line": 125},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 145, "end_line": 146}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "job-to-gateway", "from": "job", "to": "gateway", "label": "Role", "variant": "emphasis"},
+    {"id": "gateway-to-provider", "from": "gateway", "to": "provider", "label": "If allowed", "variant": "emphasis"},
+    {"id": "setup-to-gateway", "from": "setup", "to": "gateway", "label": "Profiles"},
+    {"id": "gateway-to-keys", "from": "gateway", "to": "keys", "label": "Resolve"},
+    {"id": "gateway-to-meter", "from": "gateway", "to": "meter", "label": "Reserve"},
+    {"id": "job-to-actions", "from": "job", "to": "actions", "label": "Tool request", "variant": "security"}
+  ]
+}

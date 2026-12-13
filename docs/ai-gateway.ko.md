@@ -88,6 +88,11 @@ immunity ai auth scientist --prompt-key --storage keyring --probe
 
 ## 데이터와 권한
 
+<p align="center">
+  <a href="assets/ai-gateway.ko.svg"><img src="assets/ai-gateway.ko.svg" alt="AI 게이트웨이가 사건 조사에 허용된 경로와 데이터 범위, 인증 정보, 예산을 확인한 뒤 모델을 호출합니다. 워커는 모델이 요청한 조치의 권한을 다시 확인합니다." width="100%"></a>
+</p>
+<p align="center"><sub>사건 조사 프로필에 자료 조회와 규칙 제안만 허용하고 접속자 격리 권한은 부여하지 않을 수 있다.</sub></p>
+
 ```mermaid
 flowchart LR
     A[사건 · 권고 · 검증 · 연구] --> B[역할별 프로필 순서]

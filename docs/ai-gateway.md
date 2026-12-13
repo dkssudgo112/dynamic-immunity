@@ -53,6 +53,11 @@ Keep secret values out of command arguments. Use `--key-env NAME`, `--key-file /
 
 ## Roles and actions
 
+<p align="center">
+  <a href="assets/ai-gateway.svg"><img src="assets/ai-gateway.svg" alt="The AI gateway checks an investigation’s route, permitted data, credentials, and budget before calling a model. The worker checks permissions again before acting on a tool request." width="100%"></a>
+</p>
+<p align="center"><sub>For example, a profile can read selected incident data and propose a rule without permission to quarantine a client.</sub></p>
+
 Managed routes are strict allowlists. API data follows the role. Program inputs and outputs still undergo the application's own verification and approval checks.
 
 | Role | Data permission | Material |

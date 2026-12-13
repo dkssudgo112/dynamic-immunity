@@ -69,9 +69,9 @@
     <text x="72" y="96" fill="#39c5cf" font-size="17" font-weight="600" letter-spacing="3">DYNAMIC IMMUNITY</text>
     <text x="72" y="170" fill="#e6edf3" font-size="40" font-weight="700">Attacks now move at AI speed.</text>
     <text x="72" y="220" fill="#e6edf3" font-size="40" font-weight="700">Your defense has to move too.</text>
-    <text x="72" y="274" fill="#8b98a5" font-size="19">An AI defender for running servers and AI agents.</text>
-    <text x="72" y="302" fill="#8b98a5" font-size="19">It decides at runtime, learns from every attack,</text>
-    <text x="72" y="330" fill="#8b98a5" font-size="19">and shares what it learned.</text>
+    <text x="72" y="274" fill="#8b98a5" font-size="19">Protect web services, AI agents, and enterprise systems.</text>
+    <text x="72" y="302" fill="#8b98a5" font-size="19">Learn from incidents and test new defenses</text>
+    <text x="72" y="330" fill="#8b98a5" font-size="19">even when no attack is underway.</text>
     <g font-size="14" font-weight="600">
       <rect x="72" y="356" width="96" height="30" rx="15" fill="none" stroke="#3fb950"/>
       <text x="120" y="376" fill="#3fb950" text-anchor="middle">learned</text>

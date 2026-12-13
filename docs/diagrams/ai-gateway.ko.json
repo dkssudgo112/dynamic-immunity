@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "사건 조사에 AI를 호출하는 과정",
+    "locale": "ko",
+    "output": "ai-gateway.ko.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "abd4f8557961386109867d02c9edf6d9bbc82247"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {"mode": "auto"},
+  "components": [
+    {
+      "id": "job",
+      "type": "backend",
+      "label": "사건 조사",
+      "sublabel": "백그라운드 작업",
+      "explanation": "방어 워커가 사건을 조사할 때 investigate 역할을 요청한다. 실시간 요청은 모델을 기다리지 않고 로컬에서 판정한다.",
+      "pos": [40, 153],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 421, "end_line": 448},
+        {"path": "src/dynamic_immunity/defender/providers.py", "line": 464, "end_line": 503}
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "security",
+      "icon": "decision",
+      "label": "AI 게이트웨이",
+      "sublabel": "역할 · 데이터 범위",
+      "explanation": "지정된 경로와 역할에 허용한 데이터 범위, 작업 종류, 입력 한도를 확인한다. local 모드에서는 루프백 주소만 허용한다.",
+      "pos": [296, 153],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/catalog.py", "line": 15, "end_line": 24},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 130, "end_line": 146},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 169, "end_line": 190}
+      ]
+    },
+    {
+      "id": "provider",
+      "type": "external",
+      "label": "모델",
+      "sublabel": "API · CLI",
+      "explanation": "인증과 예산을 확인한 뒤 허용된 프로필로 모델을 호출한다. 게이트웨이는 응답을 검사한 뒤 워커로 돌려준다.",
+      "pos": [558, 153],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 218, "end_line": 248},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 263, "end_line": 271}
+      ]
+    },
+    {
+      "id": "setup",
+      "type": "frontend",
+      "label": "AI 설정",
+      "sublabel": "모델 · 역할 배정",
+      "explanation": "운영자가 모델과 인증 수단, 역할별 경로와 권한을 정한다. 선택한 경우 임의 문자열로 연결을 시험하며 실패하면 이전 설정을 유지한다.",
+      "pos": [296, 32],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 118, "end_line": 129},
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 285, "end_line": 319},
+        {"path": "src/dynamic_immunity/defender/setup.py", "line": 325, "end_line": 346}
+      ]
+    },
+    {
+      "id": "keys",
+      "type": "security",
+      "label": "인증 정보",
+      "sublabel": "키 참조",
+      "explanation": "호출 시점에 환경 변수, 비공개 파일, OS 키링에서 키를 읽는다. 일부 제공자는 CLI 로그인이나 AWS 프로필을 사용한다.",
+      "pos": [296, 279],
+      "size": [164, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/credentials.py", "line": 63, "end_line": 85},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 204, "end_line": 215}
+      ]
+    },
+    {
+      "id": "meter",
+      "type": "database",
+      "label": "사용량 기록",
+      "sublabel": "일일 한도",
+      "explanation": "전송 전 전체 한도와 프로필별 한도에서 호출 예산을 확보한다. 상태를 기록하고 실제 사용량을 받으면 정산한다. 실패한 시도도 예산을 쓸 수 있다.",
+      "pos": [558, 279],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/meter.py", "line": 85, "end_line": 127},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 216, "end_line": 221},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 263, "end_line": 265}
+      ]
+    },
+    {
+      "id": "actions",
+      "type": "security",
+      "label": "조치 권한 확인",
+      "sublabel": "알림 · 제안 · 제한",
+      "explanation": "응답한 프로필에 해당 권한이 있어야 워커가 알림 전송, 규칙 제안, 접근 제한을 수행할 수 있다. 조치별 검증과 승인 절차도 그대로 적용한다.",
+      "pos": [40, 279],
+      "size": [158, 66],
+      "sources": [
+        {"path": "src/dynamic_immunity/defender/loop.py", "line": 447, "end_line": 469},
+        {"path": "src/dynamic_immunity/defender/tools.py", "line": 112, "end_line": 125},
+        {"path": "src/dynamic_immunity/defender/gateway.py", "line": 145, "end_line": 146}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "job-to-gateway", "from": "job", "to": "gateway", "label": "역할", "variant": "emphasis"},
+    {"id": "gateway-to-provider", "from": "gateway", "to": "provider", "label": "허용 시", "variant": "emphasis"},
+    {"id": "setup-to-gateway", "from": "setup", "to": "gateway", "label": "프로필"},
+    {"id": "gateway-to-keys", "from": "gateway", "to": "keys", "label": "키 조회"},
+    {"id": "gateway-to-meter", "from": "gateway", "to": "meter", "label": "예산 확보"},
+    {"id": "job-to-actions", "from": "job", "to": "actions", "label": "도구 요청", "variant": "security"}
+  ]
+}

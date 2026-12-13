@@ -6,7 +6,7 @@
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-3fb950"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-39c5cf">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-8b98a5">
-  <img alt="Python dependencies: none" src="https://img.shields.io/badge/python%20dependencies-none-8b98a5">
+  <img alt="Python core uses the standard library" src="https://img.shields.io/badge/python%20core-stdlib-8b98a5">
   <img alt="Request path: Python or Rust" src="https://img.shields.io/badge/request%20path-Python%20%C2%B7%20Rust-8b98a5">
   <img alt="Version, as pyproject.toml gives it" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdkssudgo112%2Fdynamic-immunity%2Fmain%2Fpyproject.toml&amp;query=%24.project.version&amp;label=version&amp;color=d29922">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-d29922">
@@ -16,18 +16,44 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity is an open-source security engine that checks access to web services, AI agents and enterprise systems in real time. It learns new rules by comparing incidents with normal work.**
+**Dynamic Immunity is an open-source runtime defense engine for web services, AI agents, and enterprise systems.** It learns from incidents and tests new defenses even when there is no live attack.
 
-A local engine checks web requests and AI tool calls without waiting for a model. In the background, the AI defender compares incidents with ordinary work and proposes rules. The [enterprise control plane](docs/enterprise.md) can link VDI, identity, network and host signals to temporarily restrict a specific account's database exports or Git pushes at connected sites.
+Local guards check requests, tool calls, and connected business operations before they run. In the background, Defender compares incidents with normal work to improve the rules. With a research model connected, it can also **write and evaluate new versions of the learning algorithm itself**.
 
-**Learning continues between incidents.** A separate test environment lets the defender try out new rules. With an explicitly configured research model, it can also write and evaluate new versions of the learning algorithm itself.
+[Architecture](#how-it-works) · [Quick start](#quick-start) · [Self-improvement](#self-improvement) · [Integrations](#what-it-protects-and-how-you-attach-it) · [Updates](#advisories-updates-and-patches) · [Results](#results)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Self-improvement](#self-improvement) · [Integrations](#what-it-protects-and-how-you-attach-it) · [Results](#results)
+## How it works
+
+<p align="center">
+  <a href="docs/assets/architecture.svg"><img src="docs/assets/architecture.svg" alt="Web, MCP, database, VDI, Git, and CI checks supply evidence. Web and agent rules return through replay and observation. Enterprise policies require independent validation, signing, and a pilot. Isolated trials evaluate new learners. Updates require separate approval." width="100%"></a>
+</p>
+<p align="center"><sub><a href="docs/assets/architecture.svg">Full size</a> · <a href="docs/architecture.md">Architecture guide</a> · <a href="docs/architecture.md#interactive-diagrams">Code references and Archify sources</a></sub></p>
+
+- **During an incident**, local guards apply the current policy immediately. At a [connected enterprise site](docs/enterprise.md), signals from identity, VDI, and host systems can trigger a temporary pause on one account’s database exports while other people keep working.
+- **Between attacks**, the worker replays past incidents and looks for gaps in [Arena](docs/arena.md). New rules must pass checks against normal workflows. Recorded failures and false positives help guide the next experiment.
+- **When a security advisory arrives**, the worker checks registered software and versions and [notifies the operator](#people-in-the-loop). An update can run only when a registered operation matches the approved request.
+
+<details>
+<summary>Follow a web request or an AI tool call through the local engine</summary>
+
+The local engine keeps using its active rules while the background worker waits for a model response or tests a candidate.
+
+<p align="center">
+  <a href="docs/assets/runtime.svg"><img src="docs/assets/runtime.svg" alt="The local engine checks requests and tool calls. The defender proposes rules from cases and experiments. Replay and observation determine which rules return to the engine." width="100%"></a>
+</p>
+<p align="center"><sub>The Python guard decides at the top. The lower path tests candidate rules before they can affect future requests.</sub></p>
+
+- **Local engine.** Checks each request or tool call before execution and tracks risk by client or session through `normal → watch → quarantine → blocked`. Servers can use the Python engine or the optional [Rust edge](docs/edge.md).
+- **AI defender.** Reviews the history behind an incident, can temporarily quarantine a client and proposes rules. The built-in rules and local learner also work with no model connected.
+
+[Defender jobs](docs/defender.md) · [Sharing policies across servers](docs/fleet.md)
+
+</details>
+
+## Quick start
 
 > [!WARNING]
 > **Pre-release.** The default mode is `enforce`. Start with the isolated demo or use `observe` on a test system you manage. Read [status and limits](#status-and-limits) before deployment.
-
-## Quick start
 
 Use Python 3.10 or later. Both exercises run locally without API keys or a production service. In Windows PowerShell, replace the activation line with `.\.venv\Scripts\Activate.ps1`.
 
@@ -41,18 +67,6 @@ python -m pip install -e .
 immunity demo all
 immunity arena --surface enterprise --seed 1
 ```
-
-### Connect AI
-
-Start with `immunity init --ai` on a new installation or `immunity ai setup` in an existing home. The [AI gateway](docs/ai-gateway.md) offers 47 presets for signed-in CLIs, APIs, local inference and custom endpoints. Select a model, verify a synthetic challenge, assign roles and set data, action and budget permissions. Verification calls can incur charges.
-
-```bash
-immunity ai catalog
-immunity ai status
-immunity ai usage --days 7
-```
-
-`immunity ai off` stops model requests for this installation. Local checks and the qualified learner continue. [Live responses](benchmarks/results/ai-gateway-live.json) · [Loopback test](benchmarks/results/ai-gateway-lab.json)
 
 **Watch two people use the same export feature.** In the notes demo, the app initially accepts both requests. The defender compares repeated bulk exports with ordinary use, proposes a rule and observes its matches. Once the rule is active, it also catches the same bulk operation from a new address.
 
@@ -68,20 +82,44 @@ immunity ai usage --days 7
 </p>
 <p align="center"><sub>A separate run of <code>immunity demo server --live</code> with the Claude CLI. Here the model reviewed the incident and wrote the rule. The default demo above makes no model calls.</sub></p>
 
-## How it works
+### Connect AI
 
-The local engine keeps using its active rules while the background worker waits for a model response or tests a candidate.
+Local checks and the bundled learner work without a model. To connect a model, run `immunity init --mode observe --ai` in a new directory or `immunity ai setup` in an existing installation. Choose a model, set permissions and budgets by role, then test with a random string. The optional test makes a real request and may incur charges.
+
+[Model setup and permissions](docs/ai-gateway.md) · [Live connection tests](benchmarks/results/ai-gateway-live.json) · [Local gateway tests](benchmarks/results/ai-gateway-lab.json)
+
+## Self-improvement
+
+The project calls a learned rule an **antibody**. It evaluates both the rules and the algorithms that produce them.
+
+| What changes | How it improves | What has to pass |
+|---|---|---|
+| A defense rule | Find conditions that distinguish incidents from routine work. | Replay recorded incidents and test workflows that must keep working. |
+| A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
+| The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
+| The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
+
+With Defender running, the default schedule tests defenses every six hours. [Arena](docs/arena.md) supplies isolated scenarios between incidents. To let a model write new code on that schedule, [assign the `research` role](docs/defender.md#model-authored-research). These calls can incur charges.
 
 <p align="center">
-  <a href="docs/assets/runtime.svg"><img src="docs/assets/runtime.svg" alt="The local engine checks requests and tool calls. The defender proposes rules from cases and experiments. Replay and observation determine which rules return to the engine." width="100%"></a>
+  <a href="docs/assets/evolution.svg"><img src="docs/assets/evolution.svg" alt="The research model proposes code. Two evaluations and a regression test decide which learner will propose future rules. Each rule goes through replay and observation." width="100%"></a>
 </p>
-<p align="center"><sub>The Python guard decides at the top. The lower path tests candidate rules before they can affect future requests.</sub></p>
+<p align="center"><sub>Past results guide the next experiment. The selected learner proposes rules for separate review.</sub></p>
 
-- **Local engine.** Checks each request or tool call before execution and tracks risk by client or session through `normal → watch → quarantine → blocked`. Servers can use the Python engine or the optional [Rust edge](docs/edge.md).
-- **AI defender.** Reviews the history behind an incident, can temporarily quarantine a client and proposes rules. The built-in rules and local learner also work with no model connected.
-- **Validation and rollout.** Web and agent rules undergo replay and live observation. Enterprise releases require independent evaluation, signed approval and a successful pilot.
+**What would disqualify a faster learner?** If it misses a case the current learner caught on the replay set, it fails even if its overall score improves. The [evaluation code](src/dynamic_immunity/immune/hyper.py) also checks previously preserved workflows and synthetic enterprise scenarios. Synthetic results alone cannot activate a production rule.
 
-[Architecture](docs/architecture.md) · [Interactive Archify diagrams](docs/architecture.md#interactive-diagrams) · [Models and permissions](docs/defender.md) · [Sharing policies across servers](docs/fleet.md)
+### The immune cycle
+
+A rule that catches a recorded incident can still interfere with legitimate work. The engine can narrow its scope or reject it. Operators can share eligible rules as vaccine packs. The receiving site replays them against its own evidence before adoption. [Rule lifecycle](docs/rules.md#lifecycle)
+
+| What to inspect | Command |
+|---|---|
+| Candidate rules without publishing them | `immunity evolve --preview` |
+| Learner code and selection history | `immunity evolve --lineage` |
+| Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
+| Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
+
+`check-normal` needs both an ordinary request registered with `immunity keep add` and a learned HTTP deny rule that is active or under observation. On a fresh installation, use the demo to see how validation works.
 
 ## Screens
 
@@ -108,49 +146,25 @@ Run `immunity demo dashboard` to explore incidents and pending approvals in a te
   </tr>
 </table>
 
-## Self-improvement
-
-The project calls a learned rule an **antibody**. It evaluates both the rules and the algorithms that produce them.
-
-| What changes | How it improves | What has to pass |
-|---|---|---|
-| A defense rule | Find conditions that distinguish incidents from routine work. | Replay recorded incidents and test workflows that must keep working. |
-| A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
-| The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
-| The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
-
-The worker runs defensive experiments every six hours by default. **Arena** is an isolated environment for comparing candidates with existing defenses. Synthetic results alone cannot activate a production rule. The bundled, evaluated learner runs locally. Scheduled learner generation requires [assigning a CLI or API provider to the research role](docs/defender.md#model-authored-research) and may incur charges.
-
-### The immune cycle
-
-A rule that catches a recorded incident can still interfere with legitimate work. The engine can narrow its scope or reject it. Operators can share eligible rules as vaccine packs. The receiving site replays them against its own evidence before adoption. [Rule lifecycle](docs/rules.md#lifecycle)
-
-| What to inspect | Command |
-|---|---|
-| Candidate rules without publishing them | `immunity evolve --preview` |
-| Learner code and selection history | `immunity evolve --lineage` |
-| Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
-| Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
-
-`check-normal` needs both an ordinary request registered with `immunity keep add` and a learned HTTP deny rule that is active or under observation. On a fresh installation, use the demo to see how validation works.
-
 ## What it protects, and how you attach it
 
-**If your products already share an OpenTelemetry Collector**, run `immunity onboard` and choose the pipelines allowed to send to the observer. New services enroll on first export. Track missing logs, metrics and traces separately from actual policy checks. [Collector setup and overlays](docs/telemetry.md) · [nginx, Redis and Git trial](benchmarks/results/telemetry-lab.json)
+**Start with the operation you want to protect.** Logs let Defender investigate a past event. To stop an operation, connect a check before it runs. Ending an active session or isolating a host requires a separate integration with the product that controls it.
 
-**Check operations on newly enrolled devices** using [signed membership and mutual TLS](docs/managed-gates.md). The site verifies the current directory and each workload certificate before checking the operation. Local trials cover [Git and SQLite](benchmarks/results/managed-gate.json) and [Jenkins and Gerrit](benchmarks/results/managed-vendor.json). HTTP listeners can use `--prepare` to wait for approved example checks before accepting traffic.
+- **One product.** Run `immunity onboard` to select or generate an adapter from reviewed examples. Pair API requests with audit records to generate a client, collector, and pre-operation hooks. The defaults are local generation and observation. Check available hooks with `immunity onboard plugins`.
+- **No built-in connector.** Run `immunity onboard skill . --agent codex` inside the application workspace. Choose `--agent claude` for Claude Code or `--agent agy` for Antigravity. The [immunity-connect skill](docs/connecting-products.md) guides the agent through writing a private integration and checking that fresh events arrive.
+- **Multiple assets.** Supply an [inventory or audit directory](docs/inventory.md). Compare `observing` for fresh records with `recent_gate_checks` for healthy sites reporting recent operation checks.
 
-**Start with an existing directory.** [Connect NetBox, Ansible, ServiceNow or an internal CMDB](docs/managed-assets.md). `immunity onboard fleet-draft` prepares role-based observation settings. A new member joins the shared audit feed at the next poll and can send approved signals to central and site workers. In a [local SQLite trial](benchmarks/results/fleet-gate.json), evidence from newly enrolled assets restricted one existing connection while another user's query succeeded.
+<details>
+<summary>Choose an integration path and inspect local test results</summary>
 
-**Active logins** can be [discovered and reviewed individually](docs/sessions.md). A signed policy links a session to independent risk evidence. The site worker acts on one approved session and checks the outcome. [Local Keycloak and application tests](benchmarks/results/session-lab.json) preserved the same user's other login. Azure Virtual Desktop has API fixture coverage only.
-
-**Outbound-only sites** can [send Syslog, OTLP logs or projected application events over mutual TLS](docs/ingress.md). The receiver enrolls authenticated sources automatically. A local HAProxy agent checks new TCP connections for services that cannot run a custom hook. The [two-server Redis test](benchmarks/results/haproxy-model.json) exercised certificate grants, a learned veto and native authentication.
-
-**Connect a management feed once** to [enroll multiple assets automatically](docs/catalogs.md). New OpenTelemetry services and Jenkins jobs appear on the next poll. Approved Kubernetes admission can check new or updated Pods in the selected namespace. The [API server lab](benchmarks/results/kubernetes-lab.json) verified two objects against their actual gate revisions and confirmed that a refused object was absent.
-
-**Coverage depends on where you connect the guard.** Logs support investigation. A pre-operation check can veto an action. Ending an existing session or isolating a host requires a separate integration with the product that controls it.
-
-**To connect multiple assets**, supply an [inventory or an audit export directory](docs/inventory.md). The watcher detects additions and schema changes, and designs adapters when reviewed cases arrive. Compare `observing` for fresh, readable records with `recent_gate_checks` for healthy sites reporting recent checks.
+| Starting point | How to connect | Evidence |
+|---|---|---|
+| Shared telemetry | Select [OpenTelemetry Collector pipelines](docs/telemetry.md) in `immunity onboard`. Enroll new services and track missing signals. | [nginx, Redis, Git](benchmarks/results/telemetry-lab.json) |
+| Asset directory | Use `immunity onboard fleet-draft` with [NetBox, Ansible, ServiceNow, or a CMDB](docs/managed-assets.md) to prepare observation by role. | [SQLite](benchmarks/results/fleet-gate.json) |
+| New devices | Check [signed membership and workload certificates](docs/managed-gates.md) before applying a site policy. Use `--prepare` to check examples before the HTTP listener opens. | [Git and SQLite](benchmarks/results/managed-gate.json) · [Jenkins and Gerrit](benchmarks/results/managed-vendor.json) |
+| Management APIs | [Enroll assets from a shared feed](docs/catalogs.md). Kubernetes admission can check Pod creation and updates in an approved namespace. | [Kubernetes](benchmarks/results/kubernetes-lab.json) |
+| Outbound-only sites | [Receive authenticated events](docs/ingress.md) over mutual TLS or check new TCP connections with HAProxy. | [Two Redis servers](benchmarks/results/haproxy-model.json) |
+| Existing logins | [Review and act on one approved session](docs/sessions.md). Azure Virtual Desktop has API fixture coverage only. | [Keycloak and a local app](benchmarks/results/session-lab.json) |
 
 ```bash
 immunity --home .immunity/observer onboard connect .immunity/systems.json --interval 10
@@ -158,13 +172,11 @@ immunity --home .immunity/observer onboard connect .immunity/systems.json --inte
 immunity --home .immunity/observer onboard connections --history
 ```
 
-**Connecting a new product?** Run `immunity onboard` to select or generate an adapter from reviewed examples. Pair API requests with audit records to generate a product client, collector and pre-operation hooks. The defaults are local generation and observation.
+For model-assisted adapter generation, assign `adapter` in the [AI gateway](docs/ai-gateway.md) and select `--provider defender` in the onboarding wizard. Give a separate reviewer the `adapter_review` role and select it with `--reviewer PROFILE`. Use `immunity onboard providers` to inspect available authors.
 
-Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI and API configuration. Two providers can independently write decoders for the same task. The engine compares their answers. [Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
+[Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md) · [Custom protocols and Linux monitoring](docs/extensions.md) · [Coverage and limits in Korean](docs/coverage.ko.md)
 
-**Missing a connector?** Run `immunity onboard skill . --agent codex` inside the application workspace. Choose `--agent claude` for Claude Code or `--agent agy` for Antigravity. The [immunity-connect skill](docs/connecting-products.md) guides your agent through creating a private adapter or bridge, testing the mapping and verifying new events.
-
-**Product plugins** include Git, Gerrit, Jenkins and Linux file permission hooks. Run `immunity onboard plugins` to inspect their capabilities. Add dynamic OpenAPI parameters, pagination and rotating product grants or generate a binary client and vendor bridge from a reviewed manifest. [Authentication, custom protocols and Linux monitoring](docs/extensions.md)
+</details>
 
 | System | Integration | What it can do |
 |---|---|---|
@@ -187,7 +199,7 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 For a test app you control on `127.0.0.1:8000`, run these commands from a fresh test directory, then visit `http://127.0.0.1:8080`.
 
 ```bash
-immunity init --mode observe
+immunity init --mode observe --no-ai
 immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --engine python --no-defender --dashboard 9190
 ```
 
@@ -285,7 +297,7 @@ python benchmarks/enterprise.py --seeds 20 --calls 10000
 | Topic | Guides |
 |---|---|
 | Deployment and operations | [Architecture](docs/architecture.md) · [Deployment](docs/deployment.md) · [Enterprise](docs/enterprise.md) · [Rust engine](docs/edge.md) · [Fleet](docs/fleet.md) |
-| AI and research | [Defender](docs/defender.md) · [Research harnesses](docs/evolution-research.ko.md) · [Search strategies](docs/strategy-search.ko.md) · [Hyperagents](docs/hyperagents.ko.md) (research notes in Korean) |
+| AI and research | [AI setup and gateway](docs/ai-gateway.md) · [Defender](docs/defender.md) · [Research harnesses](docs/evolution-research.ko.md) · [Search strategies](docs/strategy-search.ko.md) · [Hyperagents](docs/hyperagents.ko.md) (research notes in Korean) |
 | Verification and safety | [Arena](docs/arena.md) · [Benchmarks](benchmarks/README.md) · [Threat model](docs/threat-model.md) · [Safety](docs/safety.md) |
 | Project | [Code map](docs/internals.md) · [Prior art](docs/prior-art.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |
 
