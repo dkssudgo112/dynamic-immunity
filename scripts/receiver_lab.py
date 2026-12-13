@@ -85,7 +85,16 @@ action(type="omfwd" Target="127.0.0.1" Port="{queue.cfg['source']['port']}" Prot
     if modules:
         cmd += ["-M", modules]
     with running(source, cmd, runtime) as proc:
-        wait_for(proc, lambda: queue.counts["accepted"] >= 1)
+        try:
+            wait_for(proc, lambda: queue.counts["accepted"] >= 1)
+        except RuntimeError:
+            # Only report a known startup category. Never print raw daemon logs, keys or paths.
+            diagnostic = (source / "server.log").read_bytes()[-16384:].lower()
+            reason = next((s for s in ("permission denied", "could not load module", "error during parsing",
+                                        "cannot access", "certificate", "gtls", "suspended", "pidfile")
+                           if s.encode() in diagnostic), "unknown")
+            raise RuntimeError(f"rsyslog delivery failure ({reason}, exit {proc.poll()}, "
+                               f"rejected {queue.counts['rejected']})") from None
 
 
 def exercise(root, otel=None, rsyslog=None, modules=None):

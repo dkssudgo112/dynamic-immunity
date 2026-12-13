@@ -89,24 +89,20 @@ jobs:
           python scripts/kubernetes_lab.py "$tools/controller-tools/envtest"
         env:
           PYTHONPATH: src
-      - name: Verify outbound-only client delivery, rsyslog and OTLP over mutual TLS
+      - name: Prepare isolated rsyslog, HAProxy and Redis fixtures
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rsyslog-gnutls redis-server libssl-dev
-          python scripts/receiver_lab.py --otel "$RUNNER_TEMP/management/otelcol-contrib" --rsyslog /usr/sbin/rsyslogd
-        env:
-          PYTHONPATH: src
-      - name: Exercise a signed HAProxy connection policy against private Redis instances
-        run: |
-          cd "$RUNNER_TEMP/management"
+          mkdir "$RUNNER_TEMP/services"
+          cd "$RUNNER_TEMP/services"
+          cp "$RUNNER_TEMP/management/otelcol-contrib" .
           curl -fsSL --proto '=https' --retry 2 --max-time 120 -o haproxy.tgz https://www.haproxy.org/download/3.2/src/haproxy-3.2.28.tar.gz
           echo "56d08f65cfa756e95e8b64b76e28bdd5163c52d8a633dfa6a553f641e575698e  haproxy.tgz" | sha256sum -c -
-          tar -xzf haproxy.tgz
-          make -C haproxy-3.2.28 -j2 TARGET=linux-glibc USE_OPENSSL=1
-          cd "$GITHUB_WORKSPACE"
-          python scripts/haproxy_lab.py "$RUNNER_TEMP/management/haproxy-3.2.28/haproxy" /usr/bin/redis-server
-        env:
-          PYTHONPATH: src
+          docker build -f "$GITHUB_WORKSPACE/.github/services.Dockerfile" -t immunity-services:test .
+      - name: Exercise outbound-only and signed TCP admission paths with no external network
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=192m,mode=1777 --pids-limit 256 \
+            -v "$GITHUB_WORKSPACE/src:/app/src:ro" -v "$GITHUB_WORKSPACE/scripts:/app/scripts:ro" \
+            immunity-services:test
 
   edge:
     # The edge (Rust) and the engine (Python) must read requests, evaluate rules and decide alike, on
