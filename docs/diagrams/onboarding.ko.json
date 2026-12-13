@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "새 시스템 등록과 어댑터의 지속적인 개선",
+    "locale": "ko",
+    "output": "onboarding.ko.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/dkssudgo112/dynamic-immunity.git",
+      "revision": "98d654250268ef7170e1cdffd145527ff9b131f8"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "product",
+      "type": "frontend",
+      "label": "등록한 시스템",
+      "sublabel": "JSON 기록 · OpenAPI",
+      "explanation": "제품이 제공하는 기록과 기능을 확인합니다. 실행 전 검사에서는 제품이 인증한 사용자와 실제로 실행하려는 작업을 함께 전달합니다.",
+      "pos": [298, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/discovery.py", "line": 236, "end_line": 277},
+        {"path": "src/dynamic_immunity/control/client.py", "line": 19, "end_line": 44},
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 380, "end_line": 395}
+      ]
+    },
+    {
+      "id": "adapter",
+      "type": "backend",
+      "label": "어댑터 선택·생성",
+      "sublabel": "내장 형식 또는 AI 코드",
+      "explanation": "기존 변환기가 표본의 작업을 구분하면 재사용합니다. 새 형식은 로컬 생성기나 지정한 모델이 숫자 필드를 작업 번호로 바꾸는 함수를 작성합니다.",
+      "pos": [298, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/discovery.py", "line": 129, "end_line": 154},
+        {"path": "src/dynamic_immunity/onboarding/adapter.py", "line": 81, "end_line": 139},
+        {"path": "src/dynamic_immunity/onboarding/adapter.py", "line": 173, "end_line": 187}
+      ]
+    },
+    {
+      "id": "learning",
+      "type": "backend",
+      "label": "업무 패턴 학습",
+      "sublabel": "정상 기준선 · 제한 조건",
+      "explanation": "최신 주체를 훈련에서 제외합니다. 작업별로 정상 조합과 그 빈도를 기록하고, 제한 사례를 설명할 조건을 가까운 정상 사례와 비교합니다.",
+      "pos": [564, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/learning.py", "line": 15, "end_line": 35},
+        {"path": "src/dynamic_immunity/onboarding/learning.py", "line": 63, "end_line": 114}
+      ]
+    },
+    {
+      "id": "arena",
+      "type": "security",
+      "icon": "success",
+      "label": "Arena 검증",
+      "sublabel": "이전 버전과 독립 비교",
+      "explanation": "훈련과 겹치지 않는 주체와 사례로 변환 오류와 잘못된 판정을 셉니다. 검증자가 개선을 확인한 뒤 변환 코드와 규칙을 묶어서 서명합니다.",
+      "pos": [564, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/control/arena.py", "line": 187, "end_line": 218},
+        {"path": "src/dynamic_immunity/onboarding/trial.py", "line": 103, "end_line": 146}
+      ]
+    },
+    {
+      "id": "review",
+      "type": "security",
+      "icon": "decision",
+      "label": "관리자 승인",
+      "sublabel": "코드 확인 · 별도 서명",
+      "explanation": "관리자가 검증한 코드와 적용 범위를 확인합니다. 승인을 기록한 뒤 동일한 검증본에 독립적인 관리자 키로 서명합니다.",
+      "pos": [564, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 229, "end_line": 248},
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 280, "end_line": 305},
+        {"path": "src/dynamic_immunity/control/release.py", "line": 127, "end_line": 154}
+      ]
+    },
+    {
+      "id": "pilot",
+      "type": "security",
+      "icon": "clock",
+      "label": "시범 노드",
+      "sublabel": "현장 재생 · 상태 확인",
+      "explanation": "시범 전용 배포본의 서명을 확인하고 현장 사례와 서비스 상태를 점검합니다. 서로 다른 측정 시각과 관찰 기간을 확인한 뒤 증명에 서명합니다.",
+      "pos": [298, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/site.py", "line": 86, "end_line": 124},
+        {"path": "src/dynamic_immunity/onboarding/trial.py", "line": 167, "end_line": 179}
+      ]
+    },
+    {
+      "id": "fleet",
+      "type": "security",
+      "icon": "success",
+      "label": "일반 노드 배포",
+      "sublabel": "서명 검증 · 자동 복구",
+      "explanation": "발행자가 시범 증명을 검증하면 일반 배포본을 만듭니다. 각 노드가 다시 검사하고 서비스 상태나 검사에 문제가 생기면 이전 정상 버전으로 되돌립니다.",
+      "pos": [32, 297],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 308, "end_line": 332},
+        {"path": "src/dynamic_immunity/onboarding/site.py", "line": 58, "end_line": 115}
+      ]
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "실행 전 검사",
+      "sublabel": "계정 · 작업 · 시각 대조",
+      "explanation": "현장 엔진이 요청의 계정과 작업을 대조한 뒤 활성 정책으로 판정합니다. 허용되더라도 제품 자체 권한을 통과해야 합니다. 형식 변화를 집계해 검토를 요청합니다.",
+      "pos": [32, 166],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/site.py", "line": 127, "end_line": 148},
+        {"path": "src/dynamic_immunity/onboarding/learning.py", "line": 173, "end_line": 190},
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 352, "end_line": 366}
+      ]
+    },
+    {
+      "id": "research",
+      "type": "backend",
+      "icon": "clock",
+      "label": "지속적인 개선",
+      "sublabel": "검토 사례 · 정기 실험",
+      "explanation": "검토한 사례를 추가하면 다시 학습합니다. 새 기록이 없는 동안에도 대안을 비교하고, 모든 입력에서 같은 결과를 더 적은 단계로 내는 후보를 찾습니다.",
+      "pos": [32, 35],
+      "size": [158, 68],
+      "sources": [
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 137, "end_line": 153},
+        {"path": "src/dynamic_immunity/onboarding/workflow.py", "line": 166, "end_line": 218},
+        {"path": "src/dynamic_immunity/onboarding/trial.py", "line": 41, "end_line": 76}
+      ]
+    }
+  ],
+  "connections": [
+    {"id": "product-to-adapter", "from": "product", "to": "adapter", "label": "등록 표본", "variant": "emphasis"},
+    {"id": "adapter-to-learning", "from": "adapter", "to": "learning", "label": "작업 구분", "variant": "emphasis"},
+    {"id": "learning-to-arena", "from": "learning", "to": "arena", "label": "정책 후보", "variant": "emphasis"},
+    {"id": "arena-to-review", "from": "arena", "to": "review", "label": "검증 결과", "variant": "security"},
+    {"id": "review-to-pilot", "from": "review", "to": "pilot", "label": "승인본", "variant": "security"},
+    {"id": "pilot-to-fleet", "from": "pilot", "to": "fleet", "label": "상태 증명", "variant": "security"},
+    {"id": "fleet-to-guard", "from": "fleet", "to": "guard", "label": "활성 정책", "variant": "security"},
+    {"id": "product-to-guard", "from": "product", "to": "guard", "label": "작업 요청", "variant": "emphasis"},
+    {"id": "guard-to-product", "from": "guard", "to": "product", "label": "허용 · 거부", "variant": "default"},
+    {"id": "guard-to-research", "from": "guard", "to": "research", "label": "담당자 검토", "variant": "dashed"},
+    {"id": "research-to-adapter", "from": "research", "to": "adapter", "label": "다음 실험", "variant": "dashed"}
+  ]
+}

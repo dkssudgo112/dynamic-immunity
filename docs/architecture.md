@@ -17,6 +17,7 @@ Dynamic Immunity checks an action locally and improves its rules in a background
 | Evidence | Record selected events and outcomes. The Python companion imports records from the Rust path and publishes policy snapshots. | [Store](../src/dynamic_immunity/store.py) · [Edge companion](../src/dynamic_immunity/edge.py) |
 | Background work | Correlate incidents, investigate them and test defenses. Queue decisions that need a person. | [Defender](defender.md) · [Channels](channels.md) |
 | Enterprise integration | Authenticate evidence independently at each site. Apply signed policies at registered operations. | [Control plane](enterprise.md) |
+| Product registration | Select or write an adapter, learn normal operations and validate the decoder and policy together. | [Onboarding](onboarding.md) · [Code](../src/dynamic_immunity/onboarding/) |
 
 The overview follows the Python path. A single process can run the engine and the background worker. When an HTTP deployment uses the [Rust edge](edge.md), Rust judges requests from a policy snapshot and a Python companion exchanges policy and event data with it. A [Fleet hub](fleet.md) shares rules across servers. Enterprise nodes have separate trust boundaries and data directories.
 
@@ -81,6 +82,8 @@ A rule determines what to refuse. A learner determines how to discover rules. Th
 
 Use `immunity evolve --lineage` to read the current code and its evaluation history. The [experiments and caveats](hyperagents.ko.md) include sparse cases where the learner misses most withheld examples.
 
+Registered systems can also learn an [operation decoder](onboarding.md) named `adapt`. This program takes a bounded numeric vector and returns a single operation number. The local guard checks that result against an authenticated identity and operation. Defender schedules the design work. Separate processes validate, review, publish and monitor the release.
+
 ## Enterprise control plane
 
 For a site connected through `immunity control`, evidence has two destinations. The central worker needs reviewed cases to learn. The site needs fresh, independently authenticated signals to decide when to apply an installed policy.
@@ -106,8 +109,9 @@ The README embeds static SVG exports from [Archify 3.3.5](https://github.com/tt-
 |---|---|---|
 | Web and agent defense | [Diagram](assets/runtime.svg) · [Archify source](diagrams/runtime.json) | [그림](assets/runtime.ko.svg) · [원본](diagrams/runtime.ko.json) |
 | Enterprise policy and execution | [Diagram](assets/enterprise.svg) · [Archify source](diagrams/enterprise.json) | [그림](assets/enterprise.ko.svg) · [원본](diagrams/enterprise.ko.json) |
+| System registration and adapter learning | [Diagram](assets/onboarding.svg) · [Archify source](diagrams/onboarding.json) | [그림](assets/onboarding.ko.svg) · [원본](diagrams/onboarding.ko.json) |
 
-From the repository root, set `ARCHIFY_DIR` to the absolute path of the Archify package directory containing `bin/archify.mjs`. Use Node.js 18+ and Chrome or Chromium. The source commit must be available in the local Git history. The following example creates a private viewer in a fresh build directory. Use `runtime.ko`, `enterprise` or `enterprise.ko` for the other views.
+From the repository root, set `ARCHIFY_DIR` to the absolute path of the Archify package directory containing `bin/archify.mjs`. Use Node.js 18+ and Chrome or Chromium. The source commit must be available in the local Git history. The following example creates a private viewer in a fresh build directory. Use `runtime.ko`, `enterprise`, `enterprise.ko`, `onboarding` or `onboarding.ko` for the other views.
 
 ```bash
 root="$PWD"

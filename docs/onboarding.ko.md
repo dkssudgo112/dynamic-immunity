@@ -4,6 +4,12 @@
 
 [영문 요약](onboarding.md) · [등록 스킬](../.agents/skills/immunity-onboard/SKILL.md) · [실험 코드](../scripts/onboard_lab.py) · [원본 사례](../src/dynamic_immunity/demo/onboarding.py) · [정책 실행 구조](enterprise.ko.md)
 
+<p align="center">
+  <a href="assets/onboarding.ko.svg"><img src="assets/onboarding.ko.svg" alt="등록한 시스템에서 위로 올라가면 어댑터 생성과 업무 학습, 오른쪽으로 돌아가면 Arena 검증과 승인, 왼쪽으로 돌아오면 시범 배포와 현장 검사다." width="100%"></a>
+</p>
+
+가운데 등록한 시스템에서 출발한다. 위쪽 화살표를 따라가면 표본이 검증과 승인을 거쳐 현장 정책이 되는 과정을 볼 수 있다. 왼쪽은 실제 작업을 실행하기 직전에 거치는 경로다. [Archify 원본](diagrams/onboarding.ko.json)
+
 ## 먼저 로컬에서 실행하기
 
 저장소 루트에서 `python -m pip install -e .`로 설치한 뒤 다음 명령을 실행한다. Python 3.10 이상과 Ed25519 서명을 지원하는 OpenSSH가 필요하다.

@@ -4,6 +4,12 @@
 
 Dynamic Immunity can learn to read an unfamiliar product's JSON events. It identifies the account, time and operation, learns ordinary workflows and proposes restrictions backed by reviewed incidents. The product owner supplies the trustworthy events, authentication and a hook that can stop the operation. The adapter has no product credentials or authority to install that hook.
 
+<p align="center">
+  <a href="assets/onboarding.svg"><img src="assets/onboarding.svg" alt="Samples flow from the product to the adapter, learner, Arena, administrator and pilot. The verified release reaches a local guard that checks each operation." width="100%"></a>
+</p>
+
+Start at the center. Follow the samples upward and clockwise to see the release process. Live requests go left to the local guard. [Archify source](diagrams/onboarding.json)
+
 ## Reproduce a complete rollout
 
 From the repository root with Python 3.10+ and OpenSSH supporting Ed25519 signatures, run the following commands.
