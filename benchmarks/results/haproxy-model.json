@@ -1,0 +1,18 @@
+{
+  "agent_unavailable_denial": 1,
+  "allowed": 2,
+  "design": {
+    "author": "builtin",
+    "model_calls": 2,
+    "projections": {
+      "open_archive": "openai",
+      "open_jobs": "openai"
+    }
+  },
+  "native_auth_retained": true,
+  "native_client_denial": 1,
+  "scope": "loopback HAProxy and Redis, generated configuration, synthetic policy approval and soak",
+  "services": 2,
+  "verified_services": 2,
+  "vetoed": 1
+}

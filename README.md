@@ -124,6 +124,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 ## What it protects, and how you attach it
 
+**Outbound-only sites** can [send Syslog, OTLP logs or projected application events over mutual TLS](docs/ingress.md). The receiver enrolls authenticated sources automatically. A local HAProxy agent checks new TCP connections for services that cannot run a custom hook. The [two-server Redis test](benchmarks/results/haproxy-model.json) exercised certificate grants, a learned veto and native authentication.
+
 **Connect a management feed once** to [enroll multiple assets automatically](docs/catalogs.md). New OpenTelemetry services and Jenkins jobs appear on the next poll. Approved Kubernetes admission can check new or updated Pods in the selected namespace. The [API server lab](benchmarks/results/kubernetes-lab.json) verified two objects against their actual gate revisions and confirmed that a refused object was absent.
 
 **Coverage depends on where you connect the guard.** Logs support investigation. A pre-operation check can veto an action. Ending an existing session or isolating a host requires a separate integration with the product that controls it.

@@ -46,7 +46,7 @@ def panel(tag):
     return rows
 
 
-def certificates(root):
+def certificates(root, *, client_dns=None):
     def run(*args):
         subprocess.run(["openssl", *args], cwd=root, capture_output=True, timeout=20, check=True)
     run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", "ca.key", "-out", "ca.pem",
@@ -59,6 +59,8 @@ def certificates(root):
         opts += "extendedKeyUsage=" + usage + "\n"
         if usage == "serverAuth":
             opts += "subjectAltName=IP:127.0.0.1,DNS:localhost\n"
+        elif name == "review" and client_dns:
+            opts += "subjectAltName=DNS:" + client_dns + "\n"
         (root / "options").write_text(opts)
         run("req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", name + ".key", "-out", name + ".csr",
             "-subj", cn)

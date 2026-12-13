@@ -37,7 +37,7 @@ def keys(root):
 
 
 @contextmanager
-def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None):
+def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None, *, provider="local", metrics=None):
     spec = spec or specification(kind)
     folder = root / kind
     setup.prepare({"spec": spec, "trust": trust, "node": "office"}, folder)
@@ -48,6 +48,8 @@ def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None):
             return time.time() + offset
         for role in workflow.ROLES:
             cfg = workflow.config_at(folder / (role + ".json"))
+            if role == "designer":
+                cfg.update(provider=provider, calls_per_day=4)
             if role == "site" and monitor_env:
                 cfg["monitor_env"] = monitor_env
             if cfg.get("key"):
@@ -59,7 +61,10 @@ def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None):
         for label in ("training", "review", "pilot-cases", "site-cases"):
             rows = factory(label) if factory else examples(kind, label)
             gates.atomic_write(folder / (label + ".json"), canonical(rows))
-        require(agents["designer"].tick()["stage"] == "candidate")
+        design = agents["designer"].tick()
+        require(design["stage"] == "candidate")
+        if metrics is not None:
+            metrics.update({k: design[k] for k in ("model_calls", "projections", "author")})
         report = agents["validator"].tick()
         ticket = agents["approver"].tick()["ticket"]
         review = agents["approver"].review()

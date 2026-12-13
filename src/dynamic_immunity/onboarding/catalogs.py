@@ -21,7 +21,7 @@ GROUP = re.compile(r"[a-z][a-z0-9_-]{0,30}")
 NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {"kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
-           "azure-vdi": "vdi", "vcenter": "virtualization"}
+           "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
 
@@ -439,14 +439,46 @@ def _gerrit(batch, get):
     raise ValueError("too many pages")
 
 
-def expand(root, tenant, cfg, previous, now):
+def _haproxy(batch, root, now, monitor):
+    source = dict(batch.cfg["source"])
+    exact(source, ("spec", "node", "key_env", "port"))
+    profile = discovery.contract(service.read(sources.local(root, source.pop("spec"))))
+    require(profile["mode"] == "gate" and profile["tenant"] == batch.tenant and
+            profile["targets"] == ["network.connect"] and
+            profile["interface"]["plugin"]["id"].startswith("haproxy-"))
+    source["contract"] = profile["contract"]
+    batch.gate = monitor(source, batch.tenant, profile["system"], "network", now, services=True)
+    counts = batch.gate["services"]
+    for op in profile["interface"]["operations"]:
+        require(op.startswith("open_"))
+        parts = [profile["system"], op[5:]]
+        if op not in counts:
+            batch.put(parts, level="metadata", stage="listed")
+            continue
+        item = counts[op]
+        exact(item, ("total", "denied", "at"))
+        require(all(type(v) is int for v in item.values()) and item["total"] > 0 and
+                0 <= item["denied"] <= item["total"] and 0 < item["at"] <= now + 5)
+        key = identifier(batch.tenant, batch.group, parts)
+        batch.put(parts, {"event": "connection_checked", "asset": key, "time": item["at"], "id": item["total"]},
+                  level="audit")
+        batch.receipts[key] = {"at": item["at"], "checks": item["total"], "denied": item["denied"],
+                               "revision": batch.gate["revision"]}
+
+
+def expand(root, tenant, cfg, previous, now, listener=None, monitor=None):
     binding = digest([str(root), tenant, {k: v for k, v in cfg.items() if k != "bindings"}])
     prior = previous if previous.get("binding") == binding else {}
     batch = Batch(tenant, cfg, binding, prior)
     require(cfg.get("domain", "service") in OPERATIONS)
     require(cfg.get("domain", DOMAINS.get(cfg["kind"])) == DOMAINS.get(cfg["kind"], cfg.get("domain")))
     require(isinstance(cfg.get("bindings", {}), dict))
-    if cfg["kind"] in ("records", "otlp"):
+    if listener is not None:
+        listener.fetch(batch)
+    elif cfg["kind"] == "haproxy":
+        require(set(cfg) <= COMMON)
+        _haproxy(batch, root, now, monitor)
+    elif cfg["kind"] in ("records", "otlp"):
         _exports(batch, root)
     elif cfg["kind"] == "govc":
         _govc(batch, root, now)
@@ -462,7 +494,7 @@ def expand(root, tenant, cfg, previous, now):
     return batch
 
 
-def load(root, cfg, store, now, failures):
+def load(root, cfg, store, now, failures, listeners=None, monitor=None):
     specs = cfg.get("catalogs", [])
     require(isinstance(specs, list) and len(specs) <= 64, "invalid catalogs")
     groups = {name(c["id"]) for c in specs}
@@ -474,7 +506,7 @@ def load(root, cfg, store, now, failures):
         slot = "catalog_" + digest([cfg["tenant"], group])
         previous = store.get(slot, {})
         try:
-            batch = expand(root, cfg["tenant"], spec, previous, now)
+            batch = expand(root, cfg["tenant"], spec, previous, now, (listeners or {}).get(group), monitor)
             entries = [batch.asset(key) for key in sorted(batch.members)]
             stage = "invalid_records" if batch.rejected else "ready" if entries else "empty"
         except failures:
@@ -486,6 +518,8 @@ def load(root, cfg, store, now, failures):
         require(len(assets) + len(entries) <= MAX_MEMBERS, "catalog inventory too large")
         reports.append({"id": group, "stage": stage, "members": len(entries), "rejected": batch.rejected,
                         "admission_refusals": batch.refusals})
+        if hasattr(batch, "stats"):
+            reports[-1]["receiver"] = batch.stats
         batches.append((slot, batch))
         owners.update({entry["id"]: batch for entry in entries})
         assets.extend(entries)

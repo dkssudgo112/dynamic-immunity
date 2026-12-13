@@ -6,11 +6,26 @@ import sqlite3
 import sys
 import threading
 import time
+from contextlib import nullcontext
 
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
-from . import admission, catalogs, discovery, inventory, kernel, kit, oauth, plugins, setup, wizard, workflow
+from . import (
+    admission,
+    catalogs,
+    discovery,
+    haproxy,
+    inventory,
+    kernel,
+    kit,
+    oauth,
+    plugins,
+    receiver,
+    setup,
+    wizard,
+    workflow,
+)
 
 
 def register(parser):
@@ -22,6 +37,14 @@ def register(parser):
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
+    ship = add("ship", "deliver projected local records to a private mTLS receiver", "config")
+    ship.add_argument("--interval", type=int, help="read and retry every N seconds (10 or more)")
+    add("haproxy-spec", "emit a contract for a reviewed set of TCP services", "routes").add_argument(
+        "--gate", action="store_true")
+    add("haproxy-config", "write inactive mTLS frontends and their local policy binding", "routes", "directory")
+    proxy = add("haproxy-agent", "answer HAProxy connection checks over a private Unix socket", "routes", "directory")
+    proxy.add_argument("--site-port", type=int, required=True)
+    proxy.add_argument("--site-key-env", default="DI_SITE_CLIENT")
     spec = add("pod-spec", "write a namespace-scoped registration to stdout", "tenant", "system", "namespace")
     spec.add_argument("--gate", action="store_true", help="prepare the contract for independent approval")
     config = add("pod-config", "emit an inactive Kubernetes webhook manifest", "spec", "namespace")
@@ -34,13 +57,16 @@ def register(parser):
     hook.add_argument("--site-key-env", default="DI_SITE_CLIENT")
     for opt in ("cert", "key", "client-ca", "client-cert"):
         hook.add_argument("--" + opt, required=True)
-    connect = add("connect", "reconcile an authorized inventory or audit export directory", "inventory")
-    connect.add_argument("--tenant", help="required for a CSV inventory or directory of audit exports")
-    connect.add_argument("--reviewed", help="trusted, separate directory with optional SYSTEM.json training panels")
-    connect.add_argument("--require-gates", action="store_true", help="fail unless all systems report recent checks")
-    connect.add_argument("--interval", type=int, help="watch and retry every N seconds (10 or more)")
-    connect.add_argument("--provider", choices=("local", "defender", *authors.NAMES), default="local",
-                         help="author for reviewed panels only (external providers may incur charges)")
+    for verb, description in (("connect", "reconcile an authorized inventory or audit export directory"),
+                              ("receive", "run private mTLS listeners and watch the authorized inventory")):
+        connect = add(verb, description, "inventory")
+        connect.add_argument("--tenant", help="required for a CSV inventory or directory of audit exports")
+        connect.add_argument("--reviewed", help="trusted, separate directory with optional SYSTEM.json training panels")
+        connect.add_argument("--require-gates", action="store_true", help="require recent checks for all systems")
+        connect.add_argument("--interval", type=int, default=10 if verb == "receive" else None,
+                             help="watch and retry every N seconds (10 or more)")
+        connect.add_argument("--provider", choices=("local", "defender", *authors.NAMES), default="local",
+                             help="author for reviewed panels only (external providers may incur charges)")
     add("connections", "inspect inventory health without contacting products").add_argument(
         "--history", action="store_true", help="include the most recent 256 summaries and 90 UTC days of counts")
     catalog = add("plugins", "show built-in capabilities or inspect a local plugin or registry")
@@ -139,6 +165,16 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task in ("haproxy-spec", "haproxy-config", "haproxy-agent"):
+            routes = haproxy.Routes(args.routes)
+            if args.task == "haproxy-spec":
+                emit(routes.specification(args.gate))
+            elif args.task == "haproxy-config":
+                emit(routes.generate(args.directory))
+            else:
+                with routes.endpoint(args.directory, args.site_port, args.site_key_env) as http:
+                    http.serve_forever()
+            return 0
         if args.task == "pod-spec":
             emit(admission.specification(args.tenant, args.system, args.namespace, args.gate))
             return 0
@@ -194,27 +230,51 @@ def run(args):
             emit(discovery.identify(service.read(args.spec), service.read(args.samples)))
             return 0
         engine = _engine(args)
+        if args.task == "ship":
+            from . import sender
+            require(args.interval is None or 10 <= args.interval <= 86400, "invalid shipping interval")
+            outbox = _outbox(engine)
+            last = None
+            while True:
+                try:
+                    report = sender.ship(engine, args.config)
+                except inventory.FAILURES as exc:
+                    report = {"stage": "not_delivered", "error": type(exc).__name__}
+                if report["stage"] != last and report["stage"] in ("not_delivered", "delivery_gap"):
+                    outbox.notify("control", "Local collector needs review", "Check sender health and recent gaps.",
+                                  severity="warning", dedupe="sender-" + report["stage"])
+                last = report["stage"]
+                emit(report)
+                outbox.pump()
+                if args.interval is None:
+                    return 0 if report["stage"] in ("delivered", "idle") else 2
+                time.sleep(args.interval)
         if args.task == "connections":
             report = inventory.status(engine, args.history)
             emit(report)
             return 0 if report["stage"] == "connected" else 2
-        if args.task == "connect":
+        if args.task in ("connect", "receive"):
             require(args.interval is None or 10 <= args.interval <= 86400, "invalid inventory interval")
             outbox = _outbox(engine)
-            while True:
-                try:
-                    report = inventory.reconcile(engine, args.inventory, args.tenant, args.provider,
-                                                 outbox, args.interval, args.reviewed, args.require_gates)
-                except inventory.FAILURES as exc:
-                    report = {"stage": "inventory_error", "error": type(exc).__name__}
-                    engine.store.put("inventory_invalid", True)
-                    outbox.notify("control", "Inventory needs review", "Check the local manifest and bindings.",
-                                  severity="warning", dedupe="inventory-invalid")
-                emit(report)
-                outbox.pump()
-                if args.interval is None:
-                    return 0 if report["stage"] == "connected" else 2
-                time.sleep(args.interval)
+            context = receiver.serving(engine, args.inventory, args.tenant) if args.task == "receive" else nullcontext()
+            with context as listeners:
+                while True:
+                    try:
+                        report = inventory.reconcile(engine, args.inventory, args.tenant, args.provider,
+                                                     outbox, args.interval, args.reviewed, args.require_gates,
+                                                     listeners=listeners)
+                    except inventory.FAILURES as exc:
+                        report = {"stage": "inventory_error", "error": type(exc).__name__}
+                        engine.store.put("inventory_invalid", True)
+                        outbox.notify("control", "Inventory needs review", "Check the local manifest and bindings.",
+                                      severity="warning", dedupe="inventory-invalid")
+                    emit(report)
+                    outbox.pump()
+                    if args.interval is None or (listeners and report["stage"] == "inventory_error"):
+                        return 0 if report["stage"] == "connected" else 2
+                    drain = any(c.get("receiver", {}).get("committed") and c["receiver"]["pending"]
+                                for c in report.get("catalogs", []))
+                    time.sleep(.2 if drain else args.interval)
         if args.task == "monitor":
             require(args.interval is None or 1 <= args.interval <= 3600)
             settings = service.read(args.config)

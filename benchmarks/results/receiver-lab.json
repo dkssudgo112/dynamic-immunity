@@ -1,0 +1,29 @@
+{
+  "before_restart_accepted": 1,
+  "observed": 4,
+  "raw_content_in_storage": false,
+  "recovered_after_restart": true,
+  "scope": "loopback mutual TLS, isolated sources, synthetic event content",
+  "senders": {
+    "appliance": {
+      "accepted": 0,
+      "duplicates": 1,
+      "full": 0,
+      "rejected": 0
+    },
+    "apps": {
+      "accepted": 2,
+      "duplicates": 0,
+      "full": 0,
+      "rejected": 0
+    },
+    "equipment": {
+      "accepted": 1,
+      "duplicates": 0,
+      "full": 0,
+      "rejected": 0
+    }
+  },
+  "unprocessed": 0,
+  "unregistered_client_refused": true
+}

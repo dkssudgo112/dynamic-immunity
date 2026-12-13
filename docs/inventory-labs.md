@@ -13,6 +13,17 @@ Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and ver
 
 ## Reproduce without external inference
 
+The [inbound lab](../scripts/receiver_lab.py) runs an isolated sender and receiver, restarts the receiver after an acknowledgement, resends the record and verifies the resulting inventory. The [recorded run](../benchmarks/results/receiver-lab.json) used OpenTelemetry Collector 0.167.0 and rsyslog 8.2610.0 over mutual TLS. It observed four sources, retained no raw log bodies and refused a CA-signed client without an authorized DNS identity. The sender counters in the report start after the receiver restart.
+
+The [connection lab](../scripts/haproxy_lab.py) uses two loopback Redis 8.12.2 instances and temporary client certificates. Both HAProxy 3.2.28 and 3.5.0 produced the [local result](../benchmarks/results/haproxy-lab.json). The [second run](../benchmarks/results/haproxy-model.json) on 3.2.28 used two OpenAI requests with numeric synthetic input tables for the field projections. The built-in decoder, signed site policy and certificate allowlist retained decision authority. Both runs used synthetic review and a simulated soak. They did not test other database protocols or production clients.
+
+```bash
+PYTHONPATH=src python scripts/receiver_lab.py --otel "$OTELCOL_CONTRIB" --rsyslog "$RSYSLOGD"
+PYTHONPATH=src python scripts/haproxy_lab.py "$HAPROXY" "$REDIS_SERVER"
+```
+
+The receiver lab also runs with just Python and OpenSSL when no optional programs are supplied. Use `--modules DIR` for a nonstandard rsyslog module directory. The connection lab needs POSIX Unix sockets, OpenSSL and OpenSSH. To opt into paid inference as in the recorded run, configure `IMMUNITY_OPENAI_MODEL=gpt-5.4-mini` and append `--provider openai` to the connection lab. See [setup and limits](ingress.md).
+
 Two additional [management feed labs](catalogs.md) exercise automatic enrollment. The [collector results](../benchmarks/results/catalog-lab.json) cover OpenTelemetry Collector 0.167.0, Prometheus 3.17.0 and the govmomi 0.56.2 vSphere simulator. The [Kubernetes results](../benchmarks/results/kubernetes-lab.json) use an isolated kube-apiserver 1.37.0 and etcd 3.7.0, real TLS and OpenSSH keys, synthetic approval and a simulated soak. The lab creates no worker nodes and starts no containers. The REST interfaces for Azure Virtual Desktop and vCenter have [response contract tests](../tests/test_catalogs.py) only. The [vendor lab](../scripts/vendor_lab.py) also verifies automatic enrollment of two Jenkins jobs and one Gerrit project.
 
 Use verified release binaries in an isolated environment. Place govc and vcsim in the same directory. The Kubernetes lab needs OpenSSL with `-addext` and OpenSSH. The [CI job](../.github/workflows/ci.yml) records the exact Linux amd64 hashes and paths.
