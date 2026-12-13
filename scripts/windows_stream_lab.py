@@ -180,6 +180,12 @@ async def exercise(root, binary, db, prefix):
             rows = execute(db, "SELECT ID FROM information_schema.processlist WHERE user='reader';")
             return {int(s) for s in rows.splitlines()}
 
+        async def wait_closed():
+            start = time.monotonic()
+            while await asyncio.to_thread(mysql_sessions):
+                require(time.monotonic()-start < 5, "database session survived withdrawal")
+                await asyncio.sleep(.05)
+
         try:
             for user in ("east", "west"):
                 folder = root/("client-"+user)
@@ -219,10 +225,25 @@ async def exercise(root, binary, db, prefix):
                 require(await asyncio.to_thread(other.read) == ids[1])
                 require(name("west") == names[1])
                 require(not gate.stream_stats.snapshot()["backend_errors"])
+                # A lost reader scope can yield an empty directory. Keep the asset record, withdraw live grants.
                 (root/"items.csv").write_text("id,role,created\n")
-                require(len(poll()["removed"]) == 1)
+                lost = poll()
+                require(lost["catalog_errors"] == 1 and not lost["removed"] and lost["total"] == 1)
+                require(gate.refresh()["members"] == 0)
+                unavailable = await wait(0, 0)
+                await wait_closed()
+                (root/"items.csv").write_text("id,role,created\nbilling,orders,one\n")
+                require(not poll()["catalog_errors"])
+                await wait(0, 1)
+                restored = Reader(db, name("west"))
+                clients.callback(restored.close)
+                require(await asyncio.to_thread(restored.read) not in ids)
+                # A valid nonempty directory confirms retirement even though another role is still unassigned.
+                (root/"items.csv").write_text("id,role,created\nstandby,pending,one\n")
+                retired = poll()
+                require(not retired["catalog_errors"] and len(retired["removed"]) == 1)
                 removed = await wait(0, 0)
-                require(not mysql_sessions())
+                await wait_closed()
                 (root/"items.csv").write_text("id,role,created\nbilling,orders,two\n")
                 poll()
                 await asyncio.sleep(1.1)
@@ -240,7 +261,9 @@ async def exercise(root, binary, db, prefix):
                           "python": f"{sys.version_info.major}.{sys.version_info.minor}",
                           "native_sessions": 2, "continuous_queries": 18, "native_write_denied": True,
                           "risk_to_database_removal_ms": drop, "other_session_unchanged": True,
-                          "retired_pipes": 2, "remaining_pipe_withdrawal_ms": removed,
+                          "unavailable_directory_preserved_asset": True, "unavailable_withdrawal_ms": unavailable,
+                          "recovery_preserved_active_restriction": True, "confirmed_retirements": 1,
+                          "remaining_pipe_withdrawal_ms": removed,
                           "new_generation_read": 42, "reused_old_pipe_names": 0,
                           "site": gate.stream_stats.snapshot()}
         finally:
