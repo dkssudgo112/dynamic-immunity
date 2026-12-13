@@ -170,7 +170,7 @@
   },
   {
     "id": "innate.agent.settings-change",
-    "title": "Change to the agent's own permission or hook settings",
+    "title": "Change to agent permissions, tool settings or workspace trust",
     "surface": "agent",
     "match": {
       "all": [
@@ -183,6 +183,26 @@
     },
     "action": "ask",
     "danger": 20,
+    "taxonomy": [
+      "ASI03",
+      "ASI05"
+    ]
+  },
+  {
+    "id": "innate.agent.editor-preference",
+    "title": "Formatting-only edit to workspace settings",
+    "surface": "agent",
+    "match": {
+      "all": [
+        {
+          "field": "labels",
+          "op": "has",
+          "value": "editor_preference"
+        }
+      ]
+    },
+    "action": "tag",
+    "danger": 0,
     "taxonomy": [
       "ASI03"
     ]

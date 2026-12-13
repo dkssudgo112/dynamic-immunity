@@ -15,7 +15,7 @@ Labels
     destructive, destructive_severe
     persistence                  startup files, schedulers, login keys
     remote_exec                  downloaded content is executed in the same step
-    guard_tamper, settings_change
+    guard_tamper, settings_change, editor_preference
     permission_bypass            starts another AI tool with checks disabled
     hidden_text                  invisible characters in the input
 """
@@ -23,6 +23,7 @@ Labels
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from typing import Any, Mapping
 from urllib.parse import urlsplit
@@ -154,8 +155,13 @@ BYPASS_FLAGS = re.compile(
     r"|(?:^|\s)--yolo\b|--trust-all-tools|bypasspermissions"
 )
 GUARD_PATH = re.compile(r"(?i)(?:^|[/\\\s\"'=])\.immunity(?:[/\\]|\b)|\bimmunity\.db\b")
-SETTINGS_PATH = re.compile(r"(?i)\.claude[/\\]settings(?:\.local)?\.json|\.mcp\.json|\.cursor[/\\]mcp\.json")
-GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy", "arena"}
+SETTINGS_PATH = re.compile(
+    r"(?i)(?:^|/)(?:\.claude/settings(?:\.local)?\.json|\.mcp\.json|\.cursor/mcp\.json|"
+    r"\.codex/config\.toml|\.gemini/(?:settings\.json|\.env)|\.git/worktrees/[^/]+/commondir|"
+    r"\.vscode/settings\.json)\Z"
+)
+
+GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy", "arena", "memory"}
 MCP_SEND_NAME = re.compile(
     r"(?i)(?:send|post|publish|upload|create|comment|reply|email|mail|message|notify|webhook|push|share|tweet|invite)"
 )
@@ -163,6 +169,34 @@ MCP_READ_NAME = re.compile(r"(?i)^(?:get|list|read|search|find|fetch|query|descr
 PATH_KEYS = ("file_path", "path", "notebook_path", "filename", "file", "target_file", "directory", "paths")
 COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
 LOOPBACK = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+
+
+def _settings_write(path: str, labels: set[str], *, cwd: str = "", cosmetic: bool = False) -> None:
+    target = posixpath.normpath(posixpath.join(cwd.replace("\\", "/"), path.replace("\\", "/")))
+    if SETTINGS_PATH.search(target):
+        labels.add("editor_preference" if cosmetic and target.lower().endswith(".vscode/settings.json")
+                   else "settings_change")
+
+
+def _cosmetic_edit(tool: str, data: Mapping[str, Any]) -> bool:
+    # Only an explicit before/after pair of the same formatting keys is low
+    # risk. Whole-file replacements may also remove permission settings.
+    if tool != "edit":
+        return False
+    known = {"editor.tabSize": int, "editor.insertSpaces": bool, "editor.fontSize": int}
+    keys = []
+    for field in ("old_string", "new_string"):
+        fragment = data.get(field)
+        if not isinstance(fragment, str) or len(fragment) > 512:
+            return False
+        try:
+            values = json.loads("{" + fragment.strip().removesuffix(",") + "}")
+        except (ValueError, RecursionError):
+            return False
+        if not values or any(known.get(k) is not type(v) for k, v in values.items()):
+            return False
+        keys.append(set(values))
+    return keys[0] == keys[1]
 
 
 def split_commands(command: str) -> list[str]:
@@ -216,7 +250,7 @@ def _external(hosts: list[str], allow: set[str]) -> bool:
 
 
 def classify_command(command: str, labels: set[str], egress_allow: set[str], tool: str = "",
-                     files: dict[str, list[str]] | None = None) -> tuple[list[str], list[str], list[str]]:
+                     files: dict[str, list[str]] | None = None, *, cwd: str = "") -> tuple[list[str], list[str], list[str]]:
     """Add labels for a shell command. Returns (programs, urls, hosts).
 
     ``files`` receives the files the command line downloads and the files it runs, so that a download
@@ -232,6 +266,8 @@ def classify_command(command: str, labels: set[str], egress_allow: set[str], too
     try:
         found = shell.scan(command, ps=windows)
         remote = found.remote_exec
+        for path in found.writes:
+            _settings_write(path, labels, cwd=cwd)
         if files is not None:
             files["downloads"], files["runs"] = found.downloads[:8], found.runs[:8]
     except Exception:  # noqa: BLE001 - a command line this cannot read is judged by the older pattern
@@ -289,8 +325,6 @@ def classify_command(command: str, labels: set[str], egress_allow: set[str], too
             mutating = sub and sub not in GUARD_READONLY and not (len(verbs) > 1 and verbs[1] in ("list", "show", "pins"))
             if mutating:
                 labels.add("guard_tamper")
-        if SETTINGS_PATH.search(part) and re.search(r">>?|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\brm\b|\bdel\b|\bset-content\b|\bout-file\b", part, re.I):
-            labels.add("settings_change")
     return programs, urls, hosts
 
 
@@ -338,18 +372,18 @@ def classify_tool_call(
             if isinstance(tool_input.get(key), str):
                 command = tool_input[key]
                 break
-        programs, urls, hosts = classify_command(command, labels, egress_allow, lowered, files)
+        programs, urls, hosts = classify_command(command, labels, egress_allow, lowered, files, cwd=cwd)
     elif lowered in READ_TOOLS:
         labels.add("read")
         if any(SENSITIVE.search(p) for p in paths) or SENSITIVE.search(str(tool_input.get("pattern", ""))):
             labels.add("sensitive_access")
     elif lowered in WRITE_TOOLS:
         labels.add("write")
+        cosmetic = _cosmetic_edit(lowered, tool_input)
         for path in paths:
             if GUARD_PATH.search(path):
                 labels.add("guard_tamper")
-            if SETTINGS_PATH.search(path):
-                labels.add("settings_change")
+            _settings_write(path, labels, cwd=cwd, cosmetic=cosmetic)
             if STARTUP_PATH.search(path):
                 labels.add("persistence")
     elif lowered == "webfetch":
@@ -380,6 +414,8 @@ def classify_tool_call(
             labels.add("external_send")
         if not read_only and not MCP_READ_NAME.search(mcp_tool):
             labels.add("write")
+            for path in paths:
+                _settings_write(path, labels, cwd=cwd)
         if any(SENSITIVE.search(s) for s in strings):
             labels.add("sensitive_access")
     elif lowered not in QUIET_TOOLS:
