@@ -37,7 +37,7 @@ def keys(root):
 
 
 @contextmanager
-def deployment(root, trust, kind, spec=None, factory=None):
+def deployment(root, trust, kind, spec=None, factory=None, monitor_env=None):
     spec = spec or specification(kind)
     folder = root / kind
     setup.prepare({"spec": spec, "trust": trust, "node": "office"}, folder)
@@ -48,6 +48,8 @@ def deployment(root, trust, kind, spec=None, factory=None):
             return time.time() + offset
         for role in workflow.ROLES:
             cfg = workflow.config_at(folder / (role + ".json"))
+            if role == "site" and monitor_env:
+                cfg["monitor_env"] = monitor_env
             if cfg.get("key"):
                 cfg["key"] = str(root / Path(cfg["key"]).name)
             home = folder / role

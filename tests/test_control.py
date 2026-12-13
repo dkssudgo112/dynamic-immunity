@@ -582,6 +582,26 @@ class Adapters(Isolated):
             "gerrit": ("gerrit.merge", {"type": "change-merged", "submitter": {"username": "person"},
                                         "eventCreatedOn": 12345}),
             "jenkins": ("jenkins.deploy", {"event": "flag", "timestamp": ts, "user": "person"}),
+            "jenkins-build": ("jenkins.build", {"number": 2, "result": "flag", "timestamp": 12345000,
+                                                 "actions": [{"causes": [{"_class": "hudson.model.Cause$UserIdCause",
+                                                                          "userId": "person"}]}]}),
+            "gerrit-commit": ("gerrit.ref", {"commit": "a" * 40, "committer": {"date": "2025-01-01 12:00:00"}}),
+            "keycloak": ("iam.risk", {"realmId": "one", "userId": "person", "type": "flag", "time": 12345000}),
+            "winlog": ("host.file", {"@timestamp": ts, "winlog": {"event_id": 7, "computer_name": "pc"}}),
+            "journal": ("host.process", {"__REALTIME_TIMESTAMP": "1700000000123456", "SYSLOG_IDENTIFIER": "flag",
+                                         "_MACHINE_ID": "node"}),
+            "kubernetes": ("cloud.policy", {"apiVersion": "audit.k8s.io/v1", "verb": "flag",
+                                            "stageTimestamp": ts, "user": {"username": "person"}}),
+            "aws-drs": ("recovery.change", dict(aws, eventSource="drs.amazonaws.com")),
+            "vault-audit": ("pam.privilege", {"type": "request", "time": ts,
+                                               "request": {"id": "step", "operation": "flag"}}),
+            "restic": ("backup.access", {"time": ts, "id": "a" * 64, "short_id": "a" * 8, "paths": ["/app"]}),
+            "nginx-http": ("web.anomaly", {"time_iso8601": ts, "http_status": "flag", "request_id": "req"}),
+            "nginx-stream": ("network.alert", {"time_iso8601": ts, "stream_status": "flag", "connection": 1}),
+            "qmp": ("virtualization.configuration", {"timestamp": {"seconds": 12345, "microseconds": 1},
+                                                       "event": "flag", "instance": "vm"}),
+            "qmp-vnc": ("vdi.new_session", {"timestamp": {"seconds": 12345, "microseconds": 1},
+                                            "event": "VNC_CONNECTED", "instance": "vm"}),
             "avd": ("vdi.risk", {"State": "flag", "TimeGenerated": ts, "UserName": "person"}),
             "vsphere": ("virtualization.console", {"eventTypeId": "flag", "createdTime": ts, "userName": "person"}),
             "cloudtrail": ("cloud.policy", aws),
@@ -598,14 +618,15 @@ class Adapters(Isolated):
         for fmt, (fact, row) in fixtures.items():
             with self.subTest(fmt=fmt):
                 src = dict(domain=fact.partition(".")[0], format=fmt, zone="team", key_env="DI_SOURCE_0",
-                           map=dict.fromkeys(["flag", "7", "change-merged", "SELECT"], fact))
+                           map=dict.fromkeys(["flag", "7", "change-merged", "SELECT", "commit",
+                                              "snapshot", "VNC_CONNECTED"], fact))
                 cfg = dict(self.config, sources={"sensor": src})
                 event = adapters.normalize(cfg, "sensor", row)
                 self.assertEqual(event["fact"], fact)
                 self.assertNotIn("person", json.dumps(event))
                 self.assertNotIn("SESSION,", json.dumps(event))
                 self.assertEqual(adapters.verify(cfg, adapters.seal(cfg, event), event["time"]), event)
-                if fmt == "ocsf":
+                if fmt in adapters.MILLISECONDS:
                     self.assertEqual(event["time"], 12345)
                 self.assertIsNone(adapters.normalize(cfg, "sensor", {}))
 

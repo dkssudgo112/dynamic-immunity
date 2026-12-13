@@ -93,6 +93,13 @@ def server(site, port, *, signed_only=False):
                 for s in site.cfg.get("sources", {}).values()), "use distinct client credentials")
         clients[key] = set(targets)
     require(clients, "no local clients")
+    monitor = None
+    if site.cfg.get("monitor_env"):
+        env = site.cfg["monitor_env"]
+        require(env.startswith("DI_MONITOR_") and hasattr(site, "telemetry"), "invalid monitor")
+        monitor = secret(env)
+        require(monitor not in clients and monitor != secret(site.cfg["identity_env"]),
+                "use a separate read-only monitoring credential")
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -111,6 +118,20 @@ def server(site, port, *, signed_only=False):
             code = 403
             proof = ""
             try:
+                if monitor and self.path == "/status":
+                    require(self.command == "GET" and "Transfer-Encoding" not in self.headers)
+                    nonce = self.header("nonce")
+                    require(HEX.fullmatch(nonce) and hmac.compare_digest(
+                        self.header("proof"), mac(monitor, ["monitor-v1", nonce])))
+                    body = site.telemetry()
+                    payload = canonical({"status": body, "mac": mac(monitor, ["health-v1", nonce, body])})
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
                 require(self.path == "/check" and "Transfer-Encoding" not in self.headers)
                 if self.header("nonce"):
                     nonce, encoded = self.header("nonce"), self.header("context")

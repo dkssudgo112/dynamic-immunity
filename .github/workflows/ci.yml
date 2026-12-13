@@ -34,6 +34,28 @@ jobs:
         run: |
           python scripts/onboard_lab.py --schema-change --integration
           python scripts/extension_lab.py
+          python scripts/coverage_lab.py
+          python benchmarks/inventory.py --size 128 --rounds 2
+        env:
+          PYTHONPATH: src
+
+  product-integrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Verify pinned Jenkins and Gerrit releases and exercise local hooks
+        run: |
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/jenkins.war" https://get.jenkins.io/war-stable/2.580.3/jenkins.war
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/gerrit.war" https://repo.maven.apache.org/maven2/com/google/gerrit/gerrit-war/3.14.6/gerrit-war-3.14.6.war
+          python scripts/vendor_lab.py --jenkins "$RUNNER_TEMP/jenkins.war" --gerrit "$RUNNER_TEMP/gerrit.war"
         env:
           PYTHONPATH: src
 

@@ -68,7 +68,7 @@ flowchart LR
 | 백업·재해복구 | `aws-backup`, 제품별 `json`과 [OCSF](https://ocsf.io/) 일부 필드 | 연결된 검사 지점에서 삭제·보존 기간 변경을 항상 거부하고 복구는 독립 서명 필요. 저장소 자체의 불변성은 [Vault Lock](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html) 등 별도 통제로 확보 |
 | ERP·파일 서버 등 추가 제품 | `json` 또는 `ocsf`, `service` 영역 | 제품마다 별도 노드와 클라이언트 권한을 정의하고 `service.access/read/write/admin/export`에 연결. 제품별 명칭이 같아도 별도 주체·범위로 분리 |
 
-16가지 필드 맵을 [어댑터 코드](../src/dynamic_immunity/control/adapters.py)와 합성 레코드로 검사했다. 각 공급사 API에 직접 접속해 인증하거나 특정 고객 환경에서 효과를 검증한 결과는 없다. [신호와 작업 전체 목록](../src/dynamic_immunity/control/model.py)에는 15개 명시 영역과 일반 제품 영역을 합쳐 신호 47개와 작업 53개가 정의돼 있다.
+[자산 목록 자동 연결](inventory.ko.md)은 [28가지 필드 맵](../src/dynamic_immunity/control/adapters.py)과 검토 사례에서 생성한 어댑터를 사용한다. [제품별 실험](inventory-labs.md)에서는 로컬 인프라 10개 영역의 관찰과 Jenkins·Gerrit의 실제 작업 검사를 확인했다. [신호와 작업 전체 목록](../src/dynamic_immunity/control/model.py)에는 15개 명시 영역과 일반 제품 영역을 합쳐 작업 53개가 정의돼 있다. 46개 작업은 합성 업무와 생성한 SDK로 검증했고 7개는 불변성·복구 절차를 위해 일반 어댑터에서 제외했다.
 
 ## 학습기, 하네스와 배포 조건
 

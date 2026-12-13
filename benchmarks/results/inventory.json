@@ -1,0 +1,68 @@
+{
+  "os": "Darwin",
+  "python": "3.14.2",
+  "scope": "synthetic local JSON files, SQLite, no product APIs or enforcement",
+  "shadow": {
+    "mode": "observe",
+    "requested": "openai",
+    "revisions": [
+      {
+        "author": "openai",
+        "expected_incidents": 12,
+        "false_positives": 0,
+        "misses": 0,
+        "model_calls": 1,
+        "revision": 1,
+        "rows": 56,
+        "would_deny": 12
+      },
+      {
+        "author": "openai",
+        "expected_incidents": 28,
+        "false_positives": 0,
+        "misses": 0,
+        "model_calls": 1,
+        "revision": 2,
+        "rows": 84,
+        "would_deny": 28
+      }
+    ]
+  },
+  "signals": {
+    "accepted": 16,
+    "domains": [
+      "agent",
+      "backup",
+      "cloud",
+      "database",
+      "gerrit",
+      "host",
+      "iam",
+      "jenkins",
+      "mcp",
+      "network",
+      "pam",
+      "recovery",
+      "service",
+      "vdi",
+      "virtualization",
+      "web"
+    ],
+    "frames_on_repeat": 0,
+    "linked": 16
+  },
+  "timing": {
+    "after_repair": 1024,
+    "assets": 1024,
+    "during_faults": {
+      "observing": 1021,
+      "source_error": 2,
+      "stale": 1
+    },
+    "initial_ms": 118.44,
+    "new_on_repeat": 0,
+    "repeat_max_ms": 107.65,
+    "repeat_median_ms": 100.42,
+    "rounds": 5
+  }
+}

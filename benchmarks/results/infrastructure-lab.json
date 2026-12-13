@@ -1,0 +1,18 @@
+{
+  "byte_identical_restore": true,
+  "detected": {
+    "backup": "restic",
+    "database": "json",
+    "host": "json",
+    "iam": "keycloak",
+    "network": "nginx-stream",
+    "pam": "vault-audit",
+    "recovery": "json",
+    "vdi": "qmp-vnc",
+    "virtualization": "qmp",
+    "web": "nginx-http"
+  },
+  "linux": "7.3.7-1-virt",
+  "observing": 10,
+  "scope": "local products, read-only inventory, isolated fixtures"
+}

@@ -126,6 +126,14 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 **어디까지 막을 수 있는지는 시스템이 제공하는 연결 지점에 달려 있습니다.** 로그를 받으면 사건을 분석할 수 있고, 실행 전 권한 검사에 연결하면 해당 작업을 거부할 수 있습니다. 이미 열린 세션을 끝내거나 호스트를 격리하려면 제품이 제공하는 실행 권한과 별도 연동이 필요합니다.
 
+**여러 자산을 한 번에 연결하려면** [자산 목록 또는 감사 기록 폴더](docs/inventory.ko.md)를 지정하세요. 새 파일과 제품 형식을 감지하고, 검토된 업무 사례가 있으면 방어 후보를 생성합니다. `observing`은 최신 기록을 읽은 자산 수이고 `recent_gate_checks`는 정상 상태인 현장 엔진에서 최근 작업 검사를 확인한 자산 수입니다.
+
+```bash
+immunity --home .immunity/observer onboard connect .immunity/systems.json --interval 10
+# 다른 터미널에서 확인
+immunity --home .immunity/observer onboard connections --history
+```
+
 **처음 연결하는 제품**은 `immunity onboard`로 등록하세요. 업무 표본에서 적합한 어댑터를 찾고, 새 형식이면 변환 코드를 작성합니다. API 요청과 감사 기록을 짝지어 제공하면 전용 클라이언트·수집기·실행 전 검사 함수도 생성합니다. 기본값은 로컬 생성과 관찰 모드입니다.
 
 `immunity onboard providers`로 Codex·Claude Code·agy·Gemini CLI와 API 설정을 확인할 수 있습니다. 두 모델을 지정하면 같은 자료에서 작업 해석 함수를 각각 작성하고 엔진이 결과를 대조합니다. [설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
@@ -137,7 +145,7 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 | 웹 서비스·API | [리버스 프록시, nginx, WSGI·ASGI](docs/deployment.md#servers) | 요청을 전달하기 전에 검사합니다. nginx `auth_request` 경로에서는 본문을 읽지 않습니다. |
 | Claude Code·MCP | [도구 호출 훅과 MCP 프록시](docs/deployment.md#ai-agents) | 세션의 이전 작업을 함께 보고 확인을 요청하거나 호출을 거부합니다. 승인한 MCP 도구 정의가 바뀌면 재검토할 수 있습니다. |
 | 데이터베이스 | [SQLite 연결과 DB 감사 로그](docs/enterprise.ko.md#제품별-연동-범위) | 보호한 SQLite 연결에서 SQL을 검사합니다. 다른 DB의 직접 접속 경로에는 DB 프록시나 인가 훅이 필요합니다. |
-| Git·Gerrit·Jenkins | [서버 수신 훅과 작업 전 검사](docs/enterprise.ko.md#지속-운영과-제품-통제) | Git 푸시 거부를 로컬에서 검증했습니다. 저장소 권한 변경, 병합, 배포는 해당 제품의 검사 지점에 각각 연결합니다. |
+| Git·Gerrit·Jenkins | [서버 수신 훅과 작업 전 검사](docs/enterprise.ko.md#지속-운영과-제품-통제) | [로컬 제품 시험](docs/inventory-labs.md)에서 Git·Gerrit의 브랜치 삭제와 Jenkins의 미승인 배포를 거부했습니다. 병합과 권한 변경은 별도 검사가 필요합니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
 | 가상화·클라우드·백업·재해복구 | [관리 API와 제품별 연동](docs/enterprise.ko.md#제품별-연동-범위) | 연동한 지점에서 관리 작업을 제한합니다. 복구에는 독립 서명이 필요하며 저장소 자체의 불변성은 별도로 확보해야 합니다. |
 
@@ -199,6 +207,8 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --engine
 Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니다. 일반 웹훅은 알림 전용입니다. CLI의 `immunity approvals`와 대시보드에서도 검토할 수 있습니다. 기업용 정책 배포에는 채널 승인 후 별도 서명이 필요합니다. [채널 설정](docs/channels.md)
 
 ## 검증 결과
+
+[자산 연결 시험](docs/inventory-labs.md)에서 로컬 인프라 10개 영역을 관찰하고 Jenkins와 Gerrit의 실행 전 검사를 확인했습니다. [합성 자산 1,024개](benchmarks/results/inventory.json) 중 3개에 문제가 생겼을 때 나머지 1,021개는 계속 관찰됐습니다. 별도 [콜백 실험](benchmarks/results/operation-coverage.json)은 46개 작업을 생성된 SDK로 시험했습니다. 이 수치는 제품 인증 수나 운영 환경의 탐지율을 의미하지 않습니다.
 
 [기업용 Arena](benchmarks/results/enterprise.json)에서 20개 시드로 6개 업무군을 반복했습니다. 다음은 **합성 시나리오 5,760건**의 결과입니다.
 

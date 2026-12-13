@@ -1,0 +1,169 @@
+{
+  "allowed": 138,
+  "domains": {
+    "agent": {
+      "allowed": 3,
+      "native_denials_preserved": 4,
+      "operations": [
+        "tool"
+      ],
+      "vetoed": 1
+    },
+    "backup": {
+      "allowed": 3,
+      "native_denials_preserved": 4,
+      "operations": [
+        "write"
+      ],
+      "vetoed": 1
+    },
+    "cloud": {
+      "allowed": 12,
+      "native_denials_preserved": 16,
+      "operations": [
+        "read",
+        "write",
+        "grant",
+        "delete"
+      ],
+      "vetoed": 4
+    },
+    "database": {
+      "allowed": 12,
+      "native_denials_preserved": 16,
+      "operations": [
+        "read",
+        "write",
+        "admin",
+        "export"
+      ],
+      "vetoed": 4
+    },
+    "gerrit": {
+      "allowed": 18,
+      "native_denials_preserved": 24,
+      "operations": [
+        "read",
+        "push",
+        "merge",
+        "permissions",
+        "plugin",
+        "delete"
+      ],
+      "vetoed": 6
+    },
+    "host": {
+      "allowed": 12,
+      "native_denials_preserved": 16,
+      "operations": [
+        "execute",
+        "file",
+        "syscall",
+        "egress"
+      ],
+      "vetoed": 4
+    },
+    "iam": {
+      "allowed": 9,
+      "native_denials_preserved": 12,
+      "operations": [
+        "login",
+        "grant",
+        "session"
+      ],
+      "vetoed": 3
+    },
+    "jenkins": {
+      "allowed": 12,
+      "native_denials_preserved": 16,
+      "operations": [
+        "build",
+        "configure",
+        "deploy",
+        "credentials"
+      ],
+      "vetoed": 4
+    },
+    "mcp": {
+      "allowed": 3,
+      "native_denials_preserved": 4,
+      "operations": [
+        "call"
+      ],
+      "vetoed": 1
+    },
+    "network": {
+      "allowed": 6,
+      "native_denials_preserved": 8,
+      "operations": [
+        "connect",
+        "egress"
+      ],
+      "vetoed": 2
+    },
+    "pam": {
+      "allowed": 9,
+      "native_denials_preserved": 12,
+      "operations": [
+        "checkout",
+        "elevate",
+        "session"
+      ],
+      "vetoed": 3
+    },
+    "service": {
+      "allowed": 15,
+      "native_denials_preserved": 20,
+      "operations": [
+        "access",
+        "read",
+        "write",
+        "admin",
+        "export"
+      ],
+      "vetoed": 5
+    },
+    "vdi": {
+      "allowed": 6,
+      "native_denials_preserved": 8,
+      "operations": [
+        "connect",
+        "session"
+      ],
+      "vetoed": 2
+    },
+    "virtualization": {
+      "allowed": 12,
+      "native_denials_preserved": 16,
+      "operations": [
+        "console",
+        "configure",
+        "snapshot",
+        "delete"
+      ],
+      "vetoed": 4
+    },
+    "web": {
+      "allowed": 6,
+      "native_denials_preserved": 8,
+      "operations": [
+        "request",
+        "admin"
+      ],
+      "vetoed": 2
+    }
+  },
+  "eligible": 46,
+  "native_denials_preserved": 184,
+  "reserved_refused": [
+    "backup.delete",
+    "backup.restore",
+    "backup.retention",
+    "recovery.configure",
+    "recovery.delete",
+    "recovery.failover",
+    "recovery.restore"
+  ],
+  "scope": "synthetic application callbacks, real local signatures and SDK, simulated approvals and soak",
+  "vetoed": 46
+}

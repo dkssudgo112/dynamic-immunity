@@ -1,0 +1,35 @@
+{
+  "gerrit-review": {
+    "authenticated_monitor": true,
+    "delete_refused": true,
+    "detected": "gerrit-commit",
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "ref_preserved": true,
+    "updated": true,
+    "version": "3.14.6"
+  },
+  "jenkins-deploy": {
+    "authenticated_monitor": true,
+    "builds": [
+      "SUCCESS",
+      "FAILURE"
+    ],
+    "deployments": 1,
+    "detected": "jenkins-build",
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "version": "2.580.3"
+  },
+  "scope": "isolated local servers, synthetic approvals and simulated soak"
+}

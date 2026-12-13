@@ -18,6 +18,19 @@ FORMATS = {
     "suricata": ("network", "alert.signature_id", "timestamp", "", "flow_id", ""),
     "gerrit": ("gerrit", "type", "eventCreatedOn", "submitter.username", "", ""),
     "jenkins": ("jenkins", "event", "timestamp", "user", "session", "node"),
+    "jenkins-build": ("jenkins", "result", "timestamp", "", "", "fullDisplayName"),
+    "gerrit-commit": ("gerrit", "commit", "committer.date", "", "", "commit"),
+    "keycloak": ("iam", "type", "time", "userId", "sessionId", "clientId"),
+    "kubernetes": ("cloud", "verb", "stageTimestamp", "user.username", "auditID", "objectRef.uid"),
+    "winlog": ("host", "winlog.event_id", "@timestamp", "winlog.user.identifier", "", "winlog.computer_name"),
+    "journal": ("host", "SYSLOG_IDENTIFIER", "__REALTIME_TIMESTAMP", "", "", "_MACHINE_ID"),
+    "aws-drs": ("recovery", "eventName", "eventTime", "userIdentity.arn", "", ""),
+    "vault-audit": ("pam", "request.operation", "time", "auth.entity_id", "request.id", ""),
+    "restic": ("backup", "short_id", "time", "", "", "id"),
+    "nginx-http": ("web", "http_status", "time_iso8601", "remote_user", "request_id", "server_name"),
+    "nginx-stream": ("network", "stream_status", "time_iso8601", "", "connection", "server_addr"),
+    "qmp": ("virtualization", "event", "timestamp.seconds", "", "", "instance"),
+    "qmp-vnc": ("vdi", "event", "timestamp.seconds", "", "", "instance"),
     "avd": ("vdi", "State", "TimeGenerated", "UserName", "CorrelationId", "SessionHostName"),
     "vsphere": ("virtualization", "eventTypeId", "createdTime", "userName", "", "host.name"),
     "cloudtrail": ("cloud", "eventName", "eventTime", "userIdentity.arn", "", ""),
@@ -29,6 +42,8 @@ FORMATS = {
     "ocsf": ("", "class_uid", "time", "actor.user.uid", "session.uid", "device.uid"),
     "json": ("", "event", "time", "actor", "session", "asset"),
 }
+
+MILLISECONDS = ("ocsf", "jenkins-build", "keycloak")
 
 
 def _get(row, path):
@@ -100,6 +115,46 @@ def extract(src, row):
         return None
     if fmt == "aws-backup" and row.get("eventSource") != "backup.amazonaws.com":
         return None
+    if fmt == "aws-drs" and row.get("eventSource") != "drs.amazonaws.com":
+        return None
+    if fmt == "vault-audit" and row.get("type") not in ("request", "response"):
+        return None
+    if fmt in ("qmp", "qmp-vnc"):
+        if (not isinstance(row.get("event"), str) or row["event"].startswith("VNC_") != (fmt == "qmp-vnc")
+                or type(_get(row, "timestamp.microseconds")) is not int):
+            return None
+    if fmt == "restic":
+        if not (re.fullmatch("[0-9a-f]{64}", str(row.get("id"))) and row["id"][:8] == row.get("short_id")
+                and isinstance(row.get("paths"), list)):
+            return None
+        return "snapshot", row.get("time"), {"actor": None, "session": None, "asset": row["id"]}
+    if fmt == "nginx-http" and row.get("remote_user") == "-":
+        actor = ""
+    if fmt == "keycloak" and not row.get("realmId"):
+        return None
+    if fmt == "kubernetes" and not str(row.get("apiVersion", "")).startswith("audit.k8s.io/"):
+        return None
+    if fmt == "journal":
+        clock = row.get("__REALTIME_TIMESTAMP")
+        if not isinstance(clock, str) or not re.fullmatch("[0-9]{15,18}", clock):
+            return None
+        row = {**row, "__REALTIME_TIMESTAMP": int(clock) // 1000000}
+    if fmt == "jenkins-build":
+        if (type(row.get("number")) is not int or not isinstance(row.get("actions"), list)
+                or type(row.get("result")) is not str):
+            return None
+        actors = {cause["userId"] for item in row["actions"] if isinstance(item, dict)
+                  for cause in item.get("causes", []) if isinstance(cause, dict)
+                  and cause.get("_class") == "hudson.model.Cause$UserIdCause" and cause.get("userId")}
+        if len(actors) == 1:
+            row = {**row, "build_user": actors.pop()}
+            actor = "build_user"
+    if fmt == "gerrit-commit":
+        # Git metadata is not proof of who performed the push. Keep only the object id as an asset.
+        stamp = _get(row, "committer.date")
+        if not (isinstance(stamp, str) and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", str(row.get("commit")))):
+            return None
+        return "commit", stamp + " UTC", {"actor": None, "session": None, "asset": row["commit"]}
     if fmt == "modsecurity":
         transaction = row.get("transaction", {})
         messages = transaction.get("messages", []) if isinstance(transaction, dict) else []
@@ -131,7 +186,7 @@ def normalize(config: dict, channel: str, row: dict) -> dict | None:
     if not fact:
         return None
     require(fact in FACTS and fact.partition(".")[0] == src["domain"], "invalid source mapping")
-    at = _time(timestamp, src.get("milliseconds", src["format"] == "ocsf"))
+    at = _time(timestamp, src.get("milliseconds", src["format"] in MILLISECONDS))
     key = secret(config["identity_env"])
     identities = {}
     for kind, value in raw.items():

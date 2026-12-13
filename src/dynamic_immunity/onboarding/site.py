@@ -149,6 +149,7 @@ class Guard:
         counters["novel"] += int(result["novel"])
         counters["denied"] += int(result["decision"] == "deny")
         counters["drift"] += int(result["schema_drift"])
+        counters["last_check"] = int(self.clock())
         self.store.put(self.prefix + "observations", counters)
 
     def operation(self, request):
@@ -207,7 +208,16 @@ class Endpoint:
     def __init__(self, worker):
         self.guard = worker.guard
         self.cfg = {"targets": worker.profile["targets"], "clients": worker.cfg["clients"],
-                    "identity_env": worker.cfg["panel_env"]}
+                    "identity_env": worker.cfg["panel_env"], "monitor_env": worker.cfg.get("monitor_env")}
+
+    def telemetry(self):
+        """A monitor gets scoped counters and release health, never a decision or an actor."""
+        with self.guard.store.atomic():
+            slot = self.guard.sync()
+            status = self.guard.status()
+            return {**{k: self.guard.profile[k] for k in ("tenant", "system", "contract", "domain")},
+                    **{k: status[k] for k in ("node", "active", "high", "healthy", "mode", "observations")},
+                    "pilot": self.guard.canary, "health_at": slot.get("end")}
 
     def check(self, request):
         if "operation" in request:

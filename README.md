@@ -126,6 +126,14 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 **Coverage depends on where you connect the guard.** Logs support investigation. A pre-operation check can veto an action. Ending an existing session or isolating a host requires a separate integration with the product that controls it.
 
+**To connect multiple assets**, supply an [inventory or an audit export directory](docs/inventory.md). The watcher detects additions and schema changes, and designs adapters when reviewed cases arrive. Compare `observing` for fresh, readable records with `recent_gate_checks` for healthy sites reporting recent checks.
+
+```bash
+immunity --home .immunity/observer onboard connect .immunity/systems.json --interval 10
+# In another terminal
+immunity --home .immunity/observer onboard connections --history
+```
+
 **Connecting a new product?** Run `immunity onboard` to select or generate an adapter from reviewed examples. Pair API requests with audit records to generate a product client, collector and pre-operation hooks. The defaults are local generation and observation.
 
 Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI and API configuration. Two providers can independently write decoders for the same task. The engine compares their answers. [Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
@@ -137,7 +145,7 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 | Web services and APIs | [Reverse proxy, nginx, WSGI or ASGI](docs/deployment.md#servers) | Check requests before forwarding. The nginx `auth_request` path cannot inspect the body. |
 | Claude Code and MCP | [Tool hooks and MCP proxy](docs/deployment.md#ai-agents) | Use session context to ask or deny. Hold changed tool definitions for review. |
 | Databases | [SQLite connection and audit adapters](docs/enterprise.md) | Check SQL on a protected SQLite connection. Other databases need a proxy or authorization hook on each direct access path. |
-| Git, Gerrit and Jenkins | [Receive hooks and pre-operation checks](docs/enterprise.md#trust-and-integration-contract) | Local Git push rejection is tested. Merges, permission changes and deployments need checks at the corresponding product interfaces. |
+| Git, Gerrit and Jenkins | [Receive hooks and pre-operation checks](docs/enterprise.md#trust-and-integration-contract) | [Local product tests](docs/inventory-labs.md) rejected branch deletion in Git and Gerrit and an unapproved Jenkins deployment. Merges and permission changes require their own checks. |
 | VDI, IAM, PAM, hosts and networks | [Collectors and site nodes](docs/enterprise.md) | Link identity records and alerts from products such as Falco, Tetragon and Suricata using account, session and device evidence. |
 | Virtualization, cloud, backup and recovery | [Management API integrations](docs/enterprise.md) | Restrict connected operations. Recovery requires a separate signature. Storage immutability must be enforced independently. |
 

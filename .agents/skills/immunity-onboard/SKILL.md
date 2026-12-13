@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+여러 제품, CMDB 또는 감사 기록 폴더가 있으면 [자산 목록 연결](../../../docs/inventory.ko.md)을 따른다. 운영자가 제공한 대상에만 전용 홈에서 `onboard connect`를 실행한다. `--reviewed`는 별도의 검토 자료 폴더에만 쓴다. 최근 실행 전 검사가 필수라면 `--require-gates`로 검증한다. `onboard connections --history`에서 최신성, 관찰 수와 최근 검사 수를 구분하고 `expired`나 `inventory_error` 상태를 정상으로 집계하지 않는다.
+
 저장소의 [API 연결 방법](../../../docs/connectors.ko.md), [배포 안내](../../../docs/onboarding.ko.md)와 현재 설치의 `immunity onboard --help`를 기준으로 작업한다. 실제 제품의 관리 권한과 실험 범위를 먼저 구분한다.
 
 새 설정은 `immunity --home DESIGN_HOME onboard wizard PRIVATE_DIR --non-interactive`에 조직·제품·훈련 자료 옵션을 붙여 생성한다. `onboard providers`의 `unchecked`는 설치 상태만 뜻한다. 제공자 사용이 허용된 경우 `--probe`로 합성 입력을 검사한다. 사용자 지정 없이 다른 모델에 전송하지 않는다. 기존 로그인과 환경변수 이름을 이용하고 키 원문을 요청하지 않는다.

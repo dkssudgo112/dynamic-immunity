@@ -1,0 +1,48 @@
+# What the inventory tests cover
+
+[한국어 운영 가이드](inventory.ko.md) · [Inventory configuration](inventory.md)
+
+Run from the repository root with `PYTHONPATH=src`. Use disposable hosts and verified software. Each lab creates fresh temporary state. Never point a fixture at an existing server, live controller home or production key.
+
+| Evidence | Exercised | Boundary |
+|---|---|---|
+| [Product results](../benchmarks/results/vendor-lab.json) | Jenkins 2.580.3 and Gerrit 3.14.6. Two checks per product. One accepted, one refused. Server API readback and a distinct authenticated gate monitor | Actual local servers. Synthetic training, role approvals and accelerated soak. Trusted freestyle jobs and Gerrit SSH pushes only |
+| [Infrastructure results](../benchmarks/results/infrastructure-lab.json) | Two reconciliation passes over ten local sources, with a byte comparison after a real backup and restore | Read-only observation. Linux, SQLite and restore use lab-produced JSON records. The QEMU VNC socket accepts a connection without requesting a screen. No commercial VDI broker or enterprise failover was tested |
+| [Generated callbacks](../benchmarks/results/operation-coverage.json) | 46 eligible targets across 15 domains. 138 allowed, 46 vetoed, 184 native denials preserved. Seven reserved targets refused by the ordinary adapter contract | Synthetic applications, real generated SDKs, local signed decisions, simulated approvals. Independent recovery is tested in [control tests](../tests/test_control.py) |
+| [Inventory benchmark](../benchmarks/results/inventory.json) | 1,024 synthetic exports. Three broken or stale assets left 1,021 observing, then 1,024 after repair. All 16 mapped domains signed and linked, zero frames replayed. Two author calls for two designs | Local files and SQLite on one host. Five repeat timings exclude network and training. Source IDs differ between training and replay, but the scenarios come from the same generator. No production accuracy estimate |
+
+## Reproduce without external inference
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -p test_inventory.py
+PYTHONPATH=src python benchmarks/inventory.py
+PYTHONPATH=src python scripts/coverage_lab.py
+```
+
+The last command requires OpenSSH signing. To repeat the recorded author experiment with a configured API key, set `IMMUNITY_OPENAI_MODEL=gpt-5.4-mini` and explicitly pass `--provider openai` to the benchmark. This may incur charges. The default uses a local author. Both generations run in observation mode. The benchmark checks each labelled outcome separately.
+
+## Jenkins and Gerrit
+
+Use Java 21, Git and OpenSSH on a POSIX host. Fetch the [Jenkins WAR](https://get.jenkins.io/war-stable/2.580.3/jenkins.war) and [Gerrit WAR](https://repo.maven.apache.org/maven2/com/google/gerrit/gerrit-war/3.14.6/gerrit-war-3.14.6.war) into a private directory. The [lab](../scripts/vendor_lab.py) pins their SHA-256 digests before execution.
+
+```bash
+PYTHONPATH=src python scripts/vendor_lab.py --jenkins "$LAB/jenkins.war" --gerrit "$LAB/gerrit.war"
+```
+
+The temporary [Jenkins controller](https://www.jenkins.io/doc/book/installing/war-file/) provisions two fixed jobs using a [startup script](https://www.jenkins.io/doc/book/managing/groovy-hook-scripts/). A successful job creates a marker after the generated hook passes. The other job must fail at the hook and leave no marker. The observer reads the [build API](https://www.jenkins.io/doc/book/using/remote-access-api/). The Gerrit lab prepares a disposable account offline with an ephemeral SSH identity, removes the development token and switches off development authentication before starting the server. An update goes through the [synchronous ref-update hook](https://gerrit.googlesource.com/plugins/hooks/+/refs/heads/master/src/main/resources/Documentation/hooks.md). An attempted deletion must fail at the registered hook. The test checks the remote branch still points to the accepted commit.
+
+## Local infrastructure
+
+The [infrastructure lab](../scripts/infrastructure_lab.py) runs on POSIX and accepts subsets of the following arguments. The recorded run used these inputs. Set the shell variables to the corresponding local files or directories.
+
+```bash
+PYTHONPATH=src python scripts/infrastructure_lab.py \
+  --nginx "$NGINX" --bao "$BAO" --restic "$RESTIC" --keycloak "$FRESH_KEYCLOAK_DISTRIBUTION" \
+  --qemu "$QEMU_SYSTEM_X86_64" --firmware "$QEMU_SHARE" --kernel "$LINUX_IMAGE" \
+  --busybox "$GUEST_BUSYBOX" --loader "$GUEST_MUSL_LOADER"
+```
+
+- nginx 1.30.9 with `--with-stream` records a loopback HTTP request and its [TCP stream](https://nginx.org/en/docs/stream/ngx_stream_log_module.html).
+- OpenBao 2.7.3 uses an in-memory development instance and [declarative file auditing](https://openbao.org/docs/configuration/audit/). The fixture selects a privileged API read. Keycloak 26.8.2 uses a fresh distribution, Java 21 and the local [realm events API](https://www.keycloak.org/docs-api/latest/rest-api/index.html).
+- A SQLite transaction writes an audit record. restic 0.20.0 creates a local encrypted repository and restores a snapshot to a different directory. The lab reads the [JSON snapshot records](https://restic.readthedocs.io/en/stable/075_scripting.html) and records recovery only after comparing the files.
+- QEMU 11.1.4 uses TCG with no guest NIC. Supply Alpine Linux 3.25.0 x86-64 `vmlinuz-virt`, BusyBox and `ld-musl-x86_64.so.1` from the matching minirootfs. The script builds an initramfs with `cpio`. The guest reports its kernel version through a serial device. [QMP](https://www.qemu.org/docs/master/interop/qemu-qmp-ref.html) records a VM stop and a local display connection over private Unix sockets. On platforms with short Unix socket path limits use a short, private `TMPDIR`.

@@ -1,5 +1,7 @@
 # 새 시스템을 등록해 방어 어댑터를 학습시키기
 
+여러 자산이나 감사 로그 폴더를 연결하려면 [자산 목록 자동 연결](inventory.ko.md)부터 시작한다.
+
 업무 시스템이 기록하는 사건 형식과 실행 전 권한 검사 지점이 서로 다를 수 있다. `immunity onboard`는 등록된 자료를 읽어 기존 어댑터를 확인하고, 맞지 않으면 새 변환 함수를 만든다. 이 함수는 제품이 보낸 작업을 내부 작업 번호로 바꾼다. 계정과 시각은 별도의 코드가 검증하고, 차단 여부는 검증을 통과한 정책이 결정한다.
 
 [영문 요약](onboarding.md) · [등록 스킬](../.agents/skills/immunity-onboard/SKILL.md) · [실험 코드](../scripts/onboard_lab.py) · [원본 사례](../src/dynamic_immunity/demo/onboarding.py) · [정책 실행 구조](enterprise.ko.md)

@@ -1,0 +1,364 @@
+"""Reconcile an authorized inventory. No network discovery, implicit writes or invented labels."""
+from __future__ import annotations
+
+import hmac
+import os
+import secrets
+import sqlite3
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
+
+from ..control import adapters, service
+from ..control.model import (
+    FACTS,
+    FUTURE,
+    HEX,
+    OPERATIONS,
+    WINDOW,
+    canonical,
+    digest,
+    exact,
+    mac,
+    name,
+    parse,
+    require,
+    secret,
+)
+from . import discovery, enrollment, sources, workflow
+
+FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
+GOOD = ("observing", "idle")
+FIELDS = (("event", "action", "operation", "verb", "activity", "eventtype", "eventname", "type"),
+          ("actor", "user", "username", "userid", "principal", "subject", "account", "operator", "owner"),
+          ("time", "at", "timestamp", "createdat", "eventtime", "occurredat", "datetime", "ts"))
+
+
+def _infer(rows):
+    """Infer simple event/subject/time paths for observation. Never use these guesses to sign evidence."""
+    flat = [discovery.flatten(row) for row in rows]
+    common = set.intersection(*(set(x) for x in flat))
+    fields = []
+    for names in FIELDS:
+        options = [k for k in common if not discovery.PRIVATE.search(k) and
+                   k.split("/")[-1].lower().replace("_", "").replace("-", "") in names]
+        require(len(options) == 1, "need reviewed mappings")
+        fields.append(options[0])
+    clocks = []
+    for row in flat:
+        require(all(type(row[k]) in (str, int) and str(row[k]).strip() for k in fields))
+        value = row[fields[-1]]
+        clocks.append(adapters._time(value, str(value).isdecimal() and len(str(value)) == 13))
+    return fields, clocks
+
+
+def _inspect(asset, rows, signal):
+    if signal:
+        kind, domain = signal["format"], signal["domain"]
+    else:
+        profile = discovery.discover(rows)
+        kind, domain = profile["source_type"], profile["domain_hint"]
+    require(kind != "ambiguous", "ambiguous source")
+    if "domain" in asset:
+        require(asset["domain"] in OPERATIONS and
+                (domain == asset["domain"] or (not signal and domain == "service")), "domain mismatch")
+        domain = asset["domain"]
+    paths, clocks, kinds = [], [], []
+    if kind == "custom":
+        paths, clocks = _infer(rows)
+        kinds = [discovery.get(row, paths[0]) for row in rows]
+        kind = "inferred"
+    else:
+        for row in rows:
+            selector, stamp, ids = adapters.extract(signal or {"format": kind}, row)
+            require(str(selector).strip() and any(type(v) in (str, int) and str(v).strip() for v in ids.values()))
+            kinds.append(selector)
+            clocks.append(adapters._time(stamp, (signal or {}).get("milliseconds", kind in adapters.MILLISECONDS)))
+    require(min(clocks) > 0)
+    return {"format": kind, "domain": domain, "latest": max(clocks)}, digest([kind, domain, paths]), kinds
+
+
+def _observe(state, rows, kinds):
+    """Keep a bounded per-source frequency window. Frequency never supplies a label, key or permission."""
+    if "salt" not in state:
+        state["salt"] = secrets.token_hex(32)
+    salt = bytes.fromhex(state["salt"])
+    entries = state.get("window", {})
+    warmed = len(entries) >= 8
+    known = set(entries.values())
+    new, unseen = 0, set()
+    for row, kind in zip(rows, kinds):
+        key = mac(salt, ["record", row])[:32]
+        if key in entries:
+            continue
+        value = mac(salt, ["kind", kind])[:32]
+        if warmed and value not in known:
+            unseen.add(value)
+        entries[key] = value
+        new += 1
+    if len(entries) > 1024:
+        entries = dict(list(entries.items())[-1024:])
+    state["window"] = entries
+    return {"new_records": new, "window": len(entries), "operation_types": len(set(entries.values())),
+            "new_types": len(unseen)}
+
+
+def _forward(root, cfg, systems):
+    forwarding = service.read(sources.local(root, cfg["forward"]))
+    require(forwarding["tenant"] == cfg["tenant"] and forwarding["audience"] == "central"
+            and forwarding["identity_env"] and set(forwarding["sources"]) <= systems, "collector scope mismatch")
+    adapters.validate_ingress(forwarding)
+    for src in forwarding["sources"].values():
+        require(src["map"] and all(fact in FACTS and fact.startswith(src["domain"] + ".")
+                                   for fact in src["map"].values()), "invalid signal map")
+    return forwarding
+
+
+def _send(engine, cfg, system, rows, now, sent):
+    """A replay after a crash has the same signed ID. Only the separate central receiver consumes it."""
+    recent = {key: at for key, at in sent.items() if now - WINDOW < at}
+    frames, stale = [], 0
+    for row in rows:
+        event = adapters.normalize(cfg, system, row)
+        if not event or event["id"] in recent:
+            continue
+        if not now - WINDOW < event["time"] <= now + FUTURE:
+            stale += 1
+            continue
+        frames.append(adapters.seal(cfg, event))
+        recent[event["id"]] = event["time"]
+    if frames:
+        path = engine.home / "connections" / "central.jsonl"
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        require(not path.is_symlink(), "invalid destination")
+        payload = b"".join(canonical(frame) + b"\n" for frame in frames)
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0),
+                               0o600), "ab") as f:
+            require(os.fstat(f.fileno()).st_size + len(payload) <= 128 * 1024 * 1024, "rotate evidence spool")
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+    return len(frames), stale, dict(list(recent.items())[-2048:])
+
+
+def _monitor(settings, tenant, system, domain, now):
+    exact(settings, ("node", "contract", "port", "key_env"))
+    require(type(settings["port"]) is int and 1 <= settings["port"] <= 65535)
+    require(settings["key_env"].startswith("DI_MONITOR_") and HEX.fullmatch(settings["contract"]))
+    key, nonce = secret(settings["key_env"]), secrets.token_hex(32)
+    with closing(HTTPConnection("127.0.0.1", settings["port"], timeout=1)) as conn:
+        conn.request("GET", "/status", headers={"X-DI-Nonce": nonce, "X-DI-Proof": mac(key, ["monitor-v1", nonce])})
+        with conn.getresponse() as response:
+            require(response.status == 200)
+            packet = parse(response.read(4097), 4096)
+    exact(packet, ("status", "mac"))
+    data = packet["status"]
+    require(hmac.compare_digest(packet["mac"], mac(key, ["health-v1", nonce, data])))
+    expected = {"tenant": tenant, "system": system, "node": name(settings["node"]), "domain": domain,
+                "contract": settings["contract"], "pilot": False, "mode": "gate"}
+    require(all(data[k] == v for k, v in expected.items()))
+    require(data["healthy"] is True and data["high"] == data["active"] and data["active"]
+            and now - 30 <= data["health_at"] <= now + FUTURE)
+    counts = data["observations"]
+    recent = (counts.get("revision") == data["active"] and counts.get("total", 0) > 0 and
+              now - WINDOW < counts.get("last_check", 0) <= now + FUTURE)
+    require(not recent or not counts["drift"])
+    return {"revision": data["active"], "recent_checks": recent, "health_at": data["health_at"],
+            "checks": counts["total"] if recent else 0, "denied": counts["denied"] if recent else 0}
+
+
+def _validate(asset):
+    require(set(asset) <= {"id", "source", "domain", "design", "max_age", "monitor"})
+    require(isinstance(asset["source"], dict))
+    if "domain" in asset:
+        require(asset["domain"] in OPERATIONS)
+    age = asset.get("max_age", WINDOW)
+    require(type(age) is int and 10 <= age <= 31_536_000)
+    return age
+
+
+def _remote(root, tenant, asset):
+    _validate(asset)
+    return sources.read(root, asset["source"], tenant, asset["id"], {})
+
+
+def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending):
+    store, system = engine.store, asset["id"]
+    now = int(engine.clock())
+    slot = "connector_" + digest([tenant, system])
+    state = store.get(slot, {})
+    signal = forwarding.get("sources", {}).get(system)
+    review_name = system + ".json"
+    panel = reviewed / review_name if reviewed and "design" not in asset else None
+    if panel and not panel.exists():
+        panel = None
+    binding = digest([str(root), asset, signal, str(panel) if panel else None])
+    if state.get("binding") != binding:
+        state = {"binding": binding}
+    report = {"id": system, "stage": "source_error", "at": now, "reachable": False,
+              "records": 0, "last_success": state.get("last_success"), "emitted": 0}
+    try:
+        max_age = _validate(asset)
+        rows, cursor, rejected = (pending.result() if pending else
+                                  sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
+        report.update(reachable=True, records=len(rows), rejected=rejected, stage="mapping_required")
+        policy = None
+        if "design" in asset or panel:
+            report["stage"] = "design_error"
+            design_root = root
+            if "design" not in asset:
+                design_root = reviewed
+                asset = dict(asset, design={"training": review_name})
+            if "file" in asset["source"]:
+                live = sources.local(root, asset["source"]["file"])
+                for kind in ("training", "feedback"):
+                    if kind in asset["design"]:
+                        require(not live.samefile(sources.local(design_root, asset["design"][kind])),
+                                "training and live input overlap")
+            policy, report["design"] = enrollment.design(engine, outbox, design_root, tenant, asset, provider)
+            report["stage"] = "mapping_required"
+        if rows:
+            if policy:
+                replay = enrollment.shadow(policy, rows)
+                report["shadow"] = replay
+                if replay["unrecognized"] or replay["drift"]:
+                    report["stage"] = "schema_drift"
+                    return report
+            if signal or not policy:
+                details, shape, kinds = _inspect(asset, rows, signal)
+            else:
+                from .adapter import decode
+                values = [decode(policy["mapping"], policy["targets"], row) for row in rows]
+                clocks = [v["time"] for v in values]
+                kinds = [v["target"] for v in values]
+                details = {"format": policy["mapping"]["format"], "domain": report["design"]["domain"],
+                           "latest": max(clocks)}
+                shape = digest(["design", report["design"]["contract"]])
+            if signal and policy:
+                require(details["domain"] == report["design"]["domain"], "design and signal domains differ")
+            if state.get("shape", shape) != shape:
+                report["stage"] = "schema_drift"
+                return report
+            require(details["latest"] <= now + FUTURE, "future event")
+            state.update(shape=shape, details=details)
+            report["activity"] = _observe(state, rows, kinds)
+            if signal:
+                report["stage"] = "delivery_error"
+                report["emitted"], report["stale_skipped"], state["sent"] = _send(
+                    engine, forwarding, system, rows, now, state.get("sent", {}))
+        if rejected:
+            report["stage"] = "invalid_records"
+        elif not rows and (not cursor or not cursor["offset"] or not state.get("details") or
+                           cursor["file"] != state.get("cursor", {}).get("file")):
+            report["stage"] = "waiting_for_events"
+            state.pop("details", None)
+        else:
+            report.update(state["details"])
+            if now - report["latest"] >= max_age:
+                report["stage"] = "stale"
+            else:
+                report["stage"] = "observing" if rows else "idle"
+                report["last_success"] = state["last_success"] = now
+        state["cursor"] = cursor
+        store.put(slot, state)
+        if "monitor" in asset and report["stage"] in GOOD:
+            observed = report["stage"]
+            report["stage"] = "gate_unverified"
+            report["gate"] = _monitor(asset["monitor"], tenant, system, report["domain"], int(engine.clock()))
+            report["stage"] = observed if report["gate"]["recent_checks"] else "awaiting_checks"
+        if outbox and report.get("activity", {}).get("new_types"):
+            outbox.notify("control", "New operations observed", f"Review new activity on {system} locally.",
+                          severity="info", dedupe="activity-" + system)
+    except FAILURES as exc:
+        report["error"] = type(exc).__name__
+    return report
+
+
+def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval=None, reviewed=None,
+              require_gates=False):
+    root, cfg = sources.inventory(path, tenant)
+    if reviewed:
+        reviewed = Path(reviewed).resolve(strict=True)
+        require(reviewed.is_dir() and reviewed != root, "keep reviewed cases separate from audit exports")
+    tenant = name(cfg["tenant"])
+    assets = cfg["systems"]
+    require(isinstance(assets, list) and len(assets) <= 4096, "invalid inventory")
+    ids = {name(a["id"]) for a in assets}
+    require(len(ids) == len(assets), "duplicate system id")
+    forwarding = _forward(root, cfg, ids) if "forward" in cfg else {}
+    with engine.store.atomic():
+        previous = engine.store.get("connections", {"tenant": tenant, "systems": []})
+        require(previous["tenant"] == tenant and engine.store.get("adapter_home_role") in (None, "designer"),
+                "use a separate inventory home")
+        if not engine.store.get("connections"):
+            engine.store.put("connections", previous)
+    before = {a["id"]: a["stage"] for a in previous["systems"]}
+    # Bound simultaneous network reads and memory. All model calls, cursors and spool writes stay serialized.
+    systems = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for offset in range(0, len(assets), 8):
+            group = assets[offset:offset + 8]
+            pending = {a["id"]: pool.submit(_remote, root, tenant, a) for a in group
+                       if isinstance(a.get("source"), dict) and {"url", "spec"}.intersection(a["source"])}
+            systems.extend(_sync(engine, outbox, root, tenant, a, forwarding, provider, reviewed, pending.get(a["id"]))
+                           for a in group)
+    removed = sorted(set(before) - ids)
+    now = int(engine.clock())
+    for item, asset in zip(systems, assets):
+        if item["stage"] in (*GOOD, "awaiting_checks") and item["latest"] <= now - asset.get("max_age", WINDOW):
+            item.pop("gate", None)
+            item["stage"] = "stale"
+        elif item.get("gate", {}).get("health_at", now) < now - 30:
+            item.pop("gate")
+            item["stage"] = "gate_unverified"
+        elif require_gates and item["stage"] in GOOD and not item.get("gate"):
+            item["stage"] = "gate_unverified"
+    stages = Counter(r["stage"] for r in systems)
+    healthy = sum(stages[k] for k in GOOD)
+    observed = healthy + stages["gate_unverified"] + stages["awaiting_checks"]
+    expires = min([now + max(60, 2 * (interval or 30))] +
+                  [s["gate"]["health_at"] + 31 for s in systems if "gate" in s] +
+                  [r["latest"] + a.get("max_age", WINDOW) for r, a in zip(systems, assets) if r["stage"] in GOOD])
+    report = {"tenant": tenant, "at": now, "expires": expires,
+              "total": len(assets), "observing": observed, "attention": len(assets) - healthy,
+              "reachable": sum(r["reachable"] for r in systems), "stages": dict(stages), "systems": systems,
+              "removed": removed, "monitored": sum("monitor" in a for a in assets),
+              "healthy_gates": sum("gate" in r for r in systems),
+              "recent_gate_checks": sum(bool(r.get("gate", {}).get("recent_checks")) for r in systems),
+              "stage": "connected" if assets and healthy == len(assets) else "attention"}
+    with engine.store.atomic():
+        if outbox:
+            for key, stage in [(s["id"], s["stage"]) for s in systems] + [(k, "removed") for k in removed]:
+                if stage != before.get(key) and (stage not in GOOD or before.get(key) not in (*GOOD, None)):
+                    outbox.notify("control", "Inventory connection changed", f"Check {key} locally. State {stage}.",
+                                  severity="info" if stage in GOOD else "warning",
+                                  dedupe="connection-" + digest([tenant, key, stage, now]))
+        engine.store.put("connections", report)
+        engine.store.put("inventory_invalid", False)
+        history = engine.store.get("connection_history", [])
+        sample = {k: v for k, v in report.items() if k not in ("systems", "removed")}
+        engine.store.put("connection_history", ([sample] + history)[:256])
+        day = now // 86400
+        daily = {k: v for k, v in engine.store.get("connection_daily", {}).items() if int(k) > day - 90}
+        bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
+        bucket["polls"] += 1
+        for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks"):
+            bucket[key] = bucket.get(key, 0) + report[key]
+        engine.store.put("connection_daily", daily)
+    return report
+
+
+def status(engine, history=False):
+    report = engine.store.get("connections")
+    require(report and "expires" in report, "no completed inventory pass")
+    invalid = engine.store.get("inventory_invalid")
+    if invalid or report["expires"] <= engine.clock():
+        report.update(stage="inventory_error" if invalid else "expired", observing=0,
+                      reachable=0, attention=report["total"], healthy_gates=0,
+                      recent_gate_checks=0)
+    if history:
+        report["history"] = engine.store.get("connection_history", [])
+        report["daily"] = list(engine.store.get("connection_daily", {}).values())
+    return report

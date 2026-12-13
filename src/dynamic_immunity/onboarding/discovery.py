@@ -152,7 +152,7 @@ def _built_in(profile, samples, hint):
             for item in samples:
                 marker, at, ids = adapters.extract({"format": kind}, item["event"])
                 require(str(ids["actor"]) == item["actor"] and ids["actor"] is not None)
-                require(adapters._time(at, kind == "ocsf") == item["time"])
+                require(adapters._time(at, kind in adapters.MILLISECONDS) == item["time"])
                 require(decisions.setdefault(digest(marker), item["target"]) == item["target"])
         except UNSAFE:
             continue
@@ -228,7 +228,7 @@ def built_in(record, kind):
     require(value is not None, "unmapped product event")
     marker, at, ids = value
     require(ids["actor"] is not None)
-    return str(ids["actor"]), adapters._time(at, kind == "ocsf"), digest(marker)
+    return str(ids["actor"]), adapters._time(at, kind in adapters.MILLISECONDS), digest(marker)
 
 
 def vector(mapping, record):
@@ -259,12 +259,12 @@ def discover(records, openapi=None):
             for record in events:
                 marker, at, identities = adapters.extract({"format": kind}, record)
                 require(type(marker) in (str, int) and any(v not in (None, "") for v in identities.values()))
-                require(adapters._time(at, kind == "ocsf") > 0)
+                require(adapters._time(at, kind in adapters.MILLISECONDS) > 0)
         except UNSAFE:
             continue
         fits.append(kind)
     # A CloudTrail envelope by itself carries no authority to change IAM or a backup vault.
-    if "cloudtrail" in fits and any(k in fits for k in ("aws-iam", "aws-backup")):
+    if "cloudtrail" in fits and any(k in fits for k in ("aws-iam", "aws-backup", "aws-drs")):
         fits.remove("cloudtrail")
     if "postgresql" in fits and "pgaudit" in fits:
         fits.remove("postgresql")

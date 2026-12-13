@@ -10,7 +10,7 @@ import time
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
-from . import discovery, kernel, kit, oauth, plugins, setup, wizard, workflow
+from . import discovery, inventory, kernel, kit, oauth, plugins, setup, wizard, workflow
 
 
 def register(parser):
@@ -21,6 +21,15 @@ def register(parser):
             p.add_argument(field)
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    connect = add("connect", "reconcile an authorized inventory or audit export directory", "inventory")
+    connect.add_argument("--tenant", help="required for a CSV inventory or directory of audit exports")
+    connect.add_argument("--reviewed", help="trusted, separate directory with optional SYSTEM.json training panels")
+    connect.add_argument("--require-gates", action="store_true", help="fail unless all systems report recent checks")
+    connect.add_argument("--interval", type=int, help="watch and retry every N seconds (10 or more)")
+    connect.add_argument("--provider", choices=("local", "defender", *authors.NAMES), default="local",
+                         help="author for reviewed panels only (external providers may incur charges)")
+    add("connections", "inspect inventory health without contacting products").add_argument(
+        "--history", action="store_true", help="include the most recent 256 summaries and 90 UTC days of counts")
     catalog = add("plugins", "show built-in capabilities or inspect a local plugin or registry")
     catalog.add_argument("manifest", nargs="?")
     install = add("plugin-install", "install a pinned manifest without activating it", "manifest", "directory")
@@ -157,6 +166,27 @@ def run(args):
             emit(discovery.identify(service.read(args.spec), service.read(args.samples)))
             return 0
         engine = _engine(args)
+        if args.task == "connections":
+            report = inventory.status(engine, args.history)
+            emit(report)
+            return 0 if report["stage"] == "connected" else 2
+        if args.task == "connect":
+            require(args.interval is None or 10 <= args.interval <= 86400, "invalid inventory interval")
+            outbox = _outbox(engine)
+            while True:
+                try:
+                    report = inventory.reconcile(engine, args.inventory, args.tenant, args.provider,
+                                                 outbox, args.interval, args.reviewed, args.require_gates)
+                except inventory.FAILURES as exc:
+                    report = {"stage": "inventory_error", "error": type(exc).__name__}
+                    engine.store.put("inventory_invalid", True)
+                    outbox.notify("control", "Inventory needs review", "Check the local manifest and bindings.",
+                                  severity="warning", dedupe="inventory-invalid")
+                emit(report)
+                outbox.pump()
+                if args.interval is None:
+                    return 0 if report["stage"] == "connected" else 2
+                time.sleep(args.interval)
         if args.task == "monitor":
             require(args.interval is None or 1 <= args.interval <= 3600)
             settings = service.read(args.config)
