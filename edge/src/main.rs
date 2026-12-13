@@ -35,7 +35,7 @@ mod trials;
 mod world;
 
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -89,8 +89,8 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let outcome = match arguments.first().map(String::as_str) {
         Some("serve") => serve(&arguments[1..]),
-        Some("check") => check(&arguments[1..]),
-        Some("proxy") => proxy(&arguments[1..]),
+        Some("check") => check(owned_listener(&arguments[1..])),
+        Some("proxy") => proxy(owned_listener(&arguments[1..])),
         Some("explain") => explain(&arguments[1..]),
         Some("replay") => replay::run(&arguments[1..]),
         Some("view") => reader::view_command(&arguments[1..]),
@@ -112,6 +112,28 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// The supervising CLI owns the pipe's only writer. EOF also arrives on
+/// forced termination, even if the parent never ran its cleanup handlers.
+/// Standalone listeners and the replay protocol keep their original stdin.
+fn owned_listener(arguments: &[String]) -> &[String] {
+    if arguments.first().map(String::as_str) != Some("--parent-stdin") {
+        return arguments;
+    }
+    std::thread::spawn(|| {
+        let mut pipe = io::stdin().lock();
+        let mut bytes = [0; 64];
+        loop {
+            match pipe.read(&mut bytes) {
+                Ok(0) => std::process::exit(0),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(_) => std::process::exit(1),
+                Ok(_) => {}
+            }
+        }
+    });
+    &arguments[1..]
 }
 
 /// `--name value` and `--name=value`, for the names given.

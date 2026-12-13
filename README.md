@@ -118,6 +118,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Learner code and selection history | `immunity evolve --lineage` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
+| [Collection checkpoints and research history](docs/memory.md) | `immunity memory` · `immunity memory --kind experiment` |
 
 `check-normal` needs both an ordinary request registered with `immunity keep add` and a learned HTTP deny rule that is active or under observation. On a fresh installation, use the demo to see how validation works.
 

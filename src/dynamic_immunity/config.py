@@ -82,7 +82,7 @@ DEFAULTS: dict[str, Any] = {
         "models": {},            # per provider, for example {"anthropic": "claude-opus-5-5"}
         "roles": {},             # per role, for example {"investigate": ["claude"], "review": ["codex"]}
     },
-    "sensors": {"logs": [], "canaries": True, "ignore_ips": []},
+    "sensors": {"logs": [], "canaries": True, "ignore_ips": [], "max_resume_age_seconds": 3600},
     "control": {"enabled": False},  # optional cross-domain worker, see docs/enterprise.ko.md
     "feeds": {"paths": [], "sboms": [], "nginx": {}, "kev": False, "installed_python": [],
               "vendor_files": [], "osv_enabled": True},  # opt-in inventories and reference feeds

@@ -98,6 +98,9 @@ class LogTail:
         self._identity: tuple[int, int] | None = None
         self._head: tuple[int, str] = (0, "")  # (bytes hashed, digest) of the start of the file
         self._skipping = False                 # inside a line whose beginning is not wanted
+        self._archive_end = 0
+        self._archived = 0
+        self._batch_limit = 0
         if start_at_end:
             try:
                 self._seek_end()
@@ -150,17 +153,52 @@ class LogTail:
             pass  # Missing, unreadable or mid-rotation: try again on the next poll.
         return matches
 
-    def _poll(self, matches: list[dict[str, Any]]) -> None:
+    def resume(self, saved: dict[str, Any], *, stale: bool = False) -> tuple[list[dict], dict, bool, int]:
+        """Read a bounded batch from a durable checkpoint, without acknowledging it.
+
+        A brand new watch starts at EOF. An absent file at registration
+        starts at byte zero when it appears. Never persist log contents.
+        """
+        if saved:
+            if saved.get("version") != 1:
+                raise ValueError("unsupported sensor checkpoint")
+            self._offset = saved["offset"]
+            self._skipping = saved["skipping"]
+            self._identity = tuple(saved["identity"]) if saved.get("identity") else None
+            self._head = tuple(saved["head"])
+            self._archive_end = saved.get("archive_end", 0)
+        else:
+            self._seek_end()
+        matches: list[dict[str, Any]] = []
+        self._batch_limit = 128
+        gap, size, boundary = self._poll(matches, saved.get("boundary", ""), stale)
+        state = {"version": 1, "identity": self._identity, "offset": self._offset, "head": self._head,
+                 "boundary": boundary, "skipping": self._skipping, "backlog": max(0, size - self._offset),
+                 "archive_end": self._archive_end if self._archive_end > self._offset else 0}
+        return matches, state, gap, self._archived
+
+    def _boundary(self, handle: Any) -> str:
+        if not self._offset:
+            return ""
+        start = max(0, self._offset - HEAD_BYTES)
+        handle.seek(start)
+        return hashlib.sha256(handle.read(self._offset - start)).hexdigest()
+
+    def _poll(self, matches: list[dict[str, Any]], boundary: str = "", stale: bool = False) -> tuple[bool, int, str]:
         if not stat.S_ISREG(os.stat(self.path).st_mode):
-            return  # Opening a FIFO or a device could block.
+            raise OSError("not a regular log file")
         with open(self.path, "rb") as handle:
             info = os.fstat(handle.fileno())
             identity = (info.st_dev, info.st_ino) if info.st_ino else None
-            if self._replaced(handle, info, identity):
+            gap = self._replaced(handle, info, identity) or bool(boundary and self._boundary(handle) != boundary)
+            if gap:
                 self._offset, self._skipping, self._head = 0, False, (0, "")
+                self._archive_end = 0
+            if stale:
+                self._archive_end = info.st_size
             self._identity = identity
             self._remember_head(handle, info.st_size)
-            budget = MAX_POLL_BYTES
+            budget = min(info.st_size - self._offset, CHUNK_BYTES if self._batch_limit else MAX_POLL_BYTES)
             while budget > 0:
                 handle.seek(self._offset)
                 data = handle.read(min(CHUNK_BYTES, budget))
@@ -169,8 +207,11 @@ class LogTail:
                 budget -= len(data)
                 used = self._consume(data, matches)
                 self._offset += used
+                if self._batch_limit and len(matches) >= self._batch_limit:
+                    break
                 if not used:
                     break  # Only an unfinished line is left.
+            return gap, info.st_size, self._boundary(handle)
 
     def _consume(self, data: bytes, matches: list[dict[str, Any]]) -> int:
         """Handle the complete lines in ``data`` and return how many bytes are done with."""
@@ -184,10 +225,18 @@ class LogTail:
                 self._skipping = False
             else:
                 self._match(line, matches)
+                if self._archive_end and self._offset + start <= self._archive_end:
+                    self._archived += len(matches)
+                    matches.clear()
+                if self._batch_limit and len(matches) >= self._batch_limit:
+                    return start
         if len(data) - start > self.max_line:
             # An over-long line that has not ended: look at its beginning once, skip the rest.
             if not self._skipping:
                 self._match(data[start:], matches)
+                if self._archive_end and self._offset + len(data) <= self._archive_end:
+                    self._archived += len(matches)
+                    matches.clear()
             self._skipping = True
             start = len(data)
         return start

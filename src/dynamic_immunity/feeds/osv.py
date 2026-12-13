@@ -104,7 +104,8 @@ def incident_key(ecosystem: str, name: str, version: str) -> str:
 
 def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_details: int = 25,
           errors: list[str] | None = None,
-          on_incident: Callable[[list[dict[str, Any]]], None] | None = None) -> list[dict[str, Any]]:
+          on_incident: Callable[[list[dict[str, Any]]], None] | None = None,
+          progress: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Ask OSV which of the given package versions have known vulnerabilities."""
     fetch = fetch or (lambda url, body=None: _http(url, body))
     unique = {}
@@ -170,6 +171,16 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
             on_incident(batch)
         advisories = [row for row in advisories if coordinate(row) not in compromised]
     details = [row for row in advisories if coordinate(row) not in compromised]
+    # Never skip the inventory or delay direct incident delivery. Rotate only
+    # the bounded detail requests, without saving external page tokens.
+    if progress is not None:
+        offset = 0
+        if len(details) > max_details:
+            details.sort(key=lambda row: (*coordinate(row), row["id"]))
+            offset = int(progress.get("detail_offset", 0)) % len(details)
+            details = details[offset:] + details[:offset]
+        progress["detail_offset"] = (offset + max_details) % len(details) if len(details) > max_details else 0
+        progress["details"] = min(max_details, len(details))
     for advisory in details[:max_details]:
         try:
             vuln = fetch(f"{API}/v1/vulns/{advisory['id']}", None)
@@ -177,7 +188,7 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
             if errors is not None:
                 errors.append("OSV details unavailable")
             continue
-        if vuln.get("id", advisory["id"]) != advisory["id"] or vuln.get("withdrawn"):
+        if not isinstance(vuln, dict) or vuln.get("id", advisory["id"]) != advisory["id"] or vuln.get("withdrawn"):
             if errors is not None:
                 errors.append("OSV stale or mismatched advisory")
             continue

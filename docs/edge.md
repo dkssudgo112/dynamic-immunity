@@ -25,6 +25,8 @@ client -> nginx -> immunity-edge check                 client -> immunity-edge p
 
 ### Running it
 
+On Windows, rebuild the Rust binary when upgrading the supervising Python command. The CLI starts its listener with a private pipe. Closing the writer, including on forced parent termination, stops the listener. Standalone listeners retain their own lifetimes. The [Windows Edge workflow](../.github/workflows/windows-edge.yml) tests the release executable, both supervised listener modes and SQLite cleanup.
+
 Build it once, and the two commands that start a guard for a server use it:
 
 ```bash

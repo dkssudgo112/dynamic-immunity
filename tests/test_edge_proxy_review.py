@@ -37,8 +37,7 @@ from dynamic_immunity import edge  # noqa: E402
 from dynamic_immunity.engine import Engine  # noqa: E402
 from dynamic_immunity.adapters import authz  # noqa: E402
 
-BINARY = Path(os.environ.get("IMMUNITY_EDGE") or
-              Path(__file__).resolve().parent.parent / "edge" / "target" / "release" / "immunity-edge")
+BINARY = Path(os.environ.get("IMMUNITY_EDGE") or edge.release_binary())
 
 
 def free_port():

@@ -248,12 +248,16 @@ def verify(engine: Engine, path: Path) -> dict[str, int]:
     return result
 
 
+def release_binary() -> Path:
+    name = "immunity-edge.exe" if os.name == "nt" else "immunity-edge"
+    return Path(__file__).resolve().parents[2] / "edge" / "target" / "release" / name
+
+
 def binary(engine: Engine) -> Path | None:
     """Where the edge is: named in the environment or the configuration, on the path, or built in
     the checkout this code runs from."""
     candidates = [os.environ.get("IMMUNITY_EDGE"), (engine.config.get("edge") or {}).get("binary"),
-                  shutil.which("immunity-edge"),
-                  Path(__file__).resolve().parents[2] / "edge" / "target" / "release" / "immunity-edge"]
+                  shutil.which("immunity-edge"), release_binary()]
     for candidate in candidates:
         if candidate and Path(candidate).is_file():
             return Path(candidate)
@@ -294,8 +298,12 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
     directory = engine.home / DIR_NAME
     write(snapshot(engine), directory / POLICY_NAME)
     command = ["proxy", "--upstream", upstream] if upstream else ["check"]
+    # Windows TerminateProcess cannot run finally. The pipe is inherited at
+    # creation, without the attach-after-spawn race of a separate watchdog.
+    if os.name == "nt":
+        command.insert(1, "--parent-stdin")
     child = subprocess.Popen([str(program), *command, "--home", str(engine.home), "--listen", f"{listen[0]}:{listen[1]}",
-                              "--shadow", str(shadow)])
+                              "--shadow", str(shadow)], stdin=subprocess.PIPE if os.name == "nt" else None)
     complained = 0.0
 
     def leave(*_: Any) -> None:
@@ -322,12 +330,15 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
                         complained = time.time()
                         notify.emit(engine.home, "guard-failure", {"where": "beside the edge", "error": type(exc).__name__})
     finally:
+        if child.stdin is not None:
+            child.stdin.close()
         if child.poll() is None:
             child.terminate()
             try:
                 child.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 child.kill()
+                child.wait()
 
 
 class Companion:

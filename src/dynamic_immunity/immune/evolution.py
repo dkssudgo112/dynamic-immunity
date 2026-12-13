@@ -15,6 +15,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+from .. import memory as journal
 from .. import notify, outcomes
 from ..feeds import exposure
 from ..engine import Engine
@@ -585,12 +586,15 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             case.allow[-1:-1] = additions
         fingerprint = digest([original, sorted(map(_identity, additions))]) if additions else original
         attempt = digest([fingerprint, search["active"], search["program"], search["learner"]])
-        exam_failed = failed.get(original) == "failed_holdout"
-        if exam_failed or fingerprint in failed or attempt in failed:
+        previous = ("failed_holdout" if failed.get(original) == "failed_holdout" else
+                    failed.get(fingerprint) or failed.get(attempt)
+                    or journal.prior_failure(engine, original, fingerprint, attempt))
+        if previous:
             records.append({"dataset": fingerprint, "trials": [], "result": "unchanged_failure",
-                            "previous": "failed_holdout" if exam_failed else failed.get(fingerprint, failed.get(attempt))})
+                            "previous": previous})
             continue
         data, record = evaluate(case, memory, policy=policy, program=search["program"], learner=learner)
+        record["attempt"] = attempt
         record["priority"] = weights.get(case.anchor, 0) if case.surface == "server" else 0
         record["dataset"] = fingerprint
         record["extra_normals"] = len(additions)
@@ -604,10 +608,11 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             if record["result"] == "failed_holdout":
                 key = original
             failed[key] = record["result"]
+            record["failure_key"] = key
             failed = dict(list(failed.items())[-64:])
             continue
         existing = engine.store.antibody_by_signature(signature(data))
-        if existing:
+        if existing and (case.contract or not lifecycle.fresh_evidence(engine, existing, case.evidence)):
             record["result"] = "already_" + existing["state"]
             continue
         # Count actual incremental coverage against the same views. This is a match comparison
@@ -651,6 +656,32 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
             engine.store.put("evolution", state)
             engine.store.put("evolution_last", summary)
             engine.store.put(f"evolution_run_{generation % 16}", {"summary": summary, "cases": records, "study": study})
+            # Keep a scorecard rather than a second copy of examples or model inputs.
+            scorecard = {}
+            if study:
+                scorecard = {key: study[key] for key in ("version", "selection", "gaps", "finalist")}
+                scorecard["audit"] = study["audit"]["deck"]
+                scorecard["scores"] = {key: search[key] for key in ("before", "finalist", "positive", "conflicts")}
+                scorecard["plans"] = [{key: row[key] for key in ("plan", "parents", "hits", "harm", "result")}
+                                      for row in study["attempts"]]
+                scorecard["methods"] = {key: study["methods"][key] for key in
+                                        ("previous", "active", "candidate", "result", "before", "after", "harm")}
+            journal.record(engine, "research", "search", search["result"], generation=generation,
+                           trigger=summary["trigger"], strategy=search["active"], program=search["program"],
+                           learner=search["learner"], cases=len(records), trials=summary["trials"],
+                           proposals=len(proposals), skipped=summary["outcomes"].count("unchanged_failure"), **scorecard)
+            for case_record in records:
+                if case_record["result"] == "unchanged_failure":
+                    continue  # A cache hit is not a new experiment.
+                selected = case_record.get("selected", {})
+                journal.record(engine, "experiment", case_record.get("failure_key", case_record["attempt"]),
+                               case_record["result"], generation=generation, dataset=case_record["dataset"],
+                               attempt=case_record["attempt"], source=case_record["source"],
+                               strategy=search["active"], program=search["program"], learner=search["learner"],
+                               selected=selected.get("signature"), before=case_record.get("before"),
+                               after=case_record.get("after"), cause=case_record.get("cause"),
+                               trials=[{k: trial[k] for k in ("signature", "family", "hits", "conflicts", "width")
+                                        if k in trial} for trial in case_record["trials"][:MAX_TRIALS]])
             if study:
                 engine.store.put("research_last", study)
                 result = study["methods"]["result"]

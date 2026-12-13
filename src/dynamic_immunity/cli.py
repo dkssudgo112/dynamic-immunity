@@ -471,6 +471,28 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_memory(args: argparse.Namespace) -> int:
+    from . import memory
+    from .store import Store
+    home = Path(args.home) if args.home else cfg.find_home()
+    db = home / "immunity.db"
+    if not db.is_file():
+        _print({"error": "no local database in this home"})
+        return 2
+    store = Store(db, read_only=True)
+    try:
+        if not store._all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_journal'"):
+            _print({"error": "start the updated worker once to initialize memory"})
+            return 2
+        _print(memory.report(store, kind=args.kind, subject=args.subject, before=args.before, limit=args.limit))
+    except ValueError as exc:
+        _print({"error": str(exc)})
+        return 2
+    finally:
+        store.close()
+    return 0
+
+
 def cmd_outcomes(args: argparse.Namespace) -> int:
     from . import outcomes
     from .feeds import exposure
@@ -870,6 +892,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
+    from .memory import KINDS
+    p = add("memory", cmd_memory, "read collection progress and the local defense history")
+    p.add_argument("--kind", choices=KINDS)
+    p.add_argument("--subject", help="source or fingerprint from a previous result")
+    p.add_argument("--limit", type=int, default=30, help="1 to 200 entries per page")
+    p.add_argument("--before", type=int, help="continue before this sequence number")
     p = add("outcomes", cmd_outcomes, "report separately measured service, incident and recovery outcomes")
     p.add_argument("--days", type=int, default=30)
     p.add_argument("--source", choices=("operator", "runtime", "replay", "loopback"))

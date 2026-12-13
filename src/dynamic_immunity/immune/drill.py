@@ -18,7 +18,7 @@ import re
 from typing import Any, Callable
 from urllib.parse import quote
 
-from .. import notify
+from .. import memory, notify
 from ..engine import Engine
 from ..events import Event, http_event, stored_view, tool_event
 
@@ -197,7 +197,11 @@ def run(engine: Engine, limit: int = 40) -> dict[str, Any]:
 
     result["score"] = round(100.0 * result["stopped"] / result["variants"], 1) if result["variants"] else 100.0
     result["ts"] = engine.clock()
-    engine.store.put("drill_last", {k: (v[:20] if isinstance(v, list) else v) for k, v in result.items()})
+    with engine.store.atomic():
+        engine.store.put("drill_last", {k: (v[:20] if isinstance(v, list) else v) for k, v in result.items()})
+        memory.record(engine, "drill", "replay", "gaps" if result["escapes"] or result["regressions"] else "ok",
+                      samples=result["samples"], variants=result["variants"], stopped=result["stopped"],
+                      missed=len(result["escapes"]), regressions=len(result["regressions"]))
     if result["escapes"] or result["regressions"]:
         notify.emit(engine.home, "drill", {"score": result["score"], "escapes": len(result["escapes"]),
                                            "regressions": len(result["regressions"])})

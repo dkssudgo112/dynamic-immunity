@@ -24,6 +24,7 @@ from typing import Any
 from .. import notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
+from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from . import authors, prompts
 from .inbox import Inbox
 from .providers import ProviderError, Roster, extract_json
@@ -272,9 +273,14 @@ class Defender:
                 verdict = result.get("verdict")
                 acted = any(isinstance(a, dict) and a.get("tool") in ("escalate", "add_decoy", "raise_fever")
                             for a in result.get("actions", []))
-                outcomes.record(self.engine, "runtime", "incident", incident["id"],
-                                "failed" if "error" in result else "unknown" if verdict in (None, "unreviewed")
-                                else "ok", family=family, seconds=elapsed)
+                review = ("failed" if "error" in result else "unreviewed" if verdict in (None, "unreviewed")
+                          else "reviewed")
+                with self.engine.store.atomic():
+                    outcomes.record(self.engine, "runtime", "incident", incident["id"],
+                                    {"failed": "failed", "unreviewed": "unknown", "reviewed": "ok"}[review],
+                                    family=family, seconds=elapsed)
+                    record_memory(self.engine, "incident", fingerprint(incident["id"]), review,
+                                  surface=family, events=incident["events"], acted=acted)
                 if acted:
                     outcomes.record(self.engine, "runtime", "action", incident["id"], "ok",
                                     family=family, seconds=elapsed)
@@ -294,6 +300,7 @@ class Defender:
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
+                prune_memory(self.engine)
                 self.engine.store.put("outcome_prune_at", self.engine.clock() + outcomes.DAY)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
@@ -405,8 +412,12 @@ class Defender:
                    "extra_proposals": writer.proposed if writer else None,
                    "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
                    "open_examples": result["open_examples"][:5]}
-        self.engine.store.put("arena_last", summary)
         gaps = last["escaped"] or result["open_at_end"] or result["exam"][0] < result["exam"][1]
+        with self.engine.store.atomic():
+            self.engine.store.put("arena_last", summary)
+            record_memory(self.engine, "arena", "simulation", "gaps" if gaps else "ok",
+                          seed=int(now // 86400), exam=summary["exam"], remaining=summary["open_at_end"],
+                          rounds=len(result["generations"]), strategy=summary["strategy"])
         if self.outbox is not None and gaps:
             self.outbox.notify("arena", "Practice run found gaps in coverage",
                                f"Final round missed {last['escaped']} of {last['worked']}. "

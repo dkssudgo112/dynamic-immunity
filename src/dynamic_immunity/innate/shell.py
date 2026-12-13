@@ -773,6 +773,7 @@ class Finding:
     why: str = ""
     downloads: list[str] = field(default_factory=list)    # files this command line downloads
     runs: list[str] = field(default_factory=list)         # files this command line runs
+    writes: list[str] = field(default_factory=list)       # destinations, excluding plain reads and quoted prose
     tainted: set = field(default_factory=set)             # variables that hold downloaded content
     plain: dict = field(default_factory=dict)             # variables that hold a literal, such as F=curl
 
@@ -888,6 +889,18 @@ def _script(script: Script, finding: Finding, ps: bool, depth: int) -> None:
 
 
 def _simple(simple: Simple, info: Info, finding: Finding, ps: bool, depth: int) -> None:  # noqa: C901
+    finding.writes.extend(target.text for op, target in simple.redirects if ">" in op)
+    program = info.program
+    if program in {"cp", "copy", "copy-item", "install", "mv", "move", "move-item", "tee", "sed",
+                   "rm", "del", "remove-item", "set-content", "add-content", "out-file", "touch"}:
+        args = [w.text for w in info.args]
+        paths = [arg for arg in args if not arg.startswith("-")]
+        if program in {"cp", "copy", "copy-item", "install"}:
+            finding.writes.extend(paths[-1:])
+            finding.writes.extend(args[i + 1] for i, arg in enumerate(args[:-1])
+                                  if arg.lower() in ("-destination", "-t", "--target-directory"))
+        elif program != "sed" or any(arg.startswith(("-i", "--in-place")) for arg in args):
+            finding.writes.extend(paths)
     # Everything substituted into the command line runs before the command does.
     for word in simple.words + [target for _, target in simple.redirects]:
         for inner in word.subs + word.procs:
