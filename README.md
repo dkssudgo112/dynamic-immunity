@@ -150,6 +150,8 @@ immunity --home .immunity/observer onboard connections --history
 
 Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI and API configuration. Two providers can independently write decoders for the same task. The engine compares their answers. [Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
 
+**Missing a connector?** Run `immunity onboard skill . --agent codex` inside the application workspace. Choose `--agent claude` for Claude Code or `--agent agy` for Antigravity. The [immunity-connect skill](docs/connecting-products.md) guides your agent through creating a private adapter or bridge, testing the mapping and verifying new events.
+
 **Product plugins** include Git, Gerrit, Jenkins and Linux file permission hooks. Run `immunity onboard plugins` to inspect their capabilities. Add dynamic OpenAPI parameters, pagination and rotating product grants or generate a binary client and vendor bridge from a reviewed manifest. [Authentication, custom protocols and Linux monitoring](docs/extensions.md)
 
 | System | Integration | What it can do |
@@ -162,6 +164,7 @@ Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI an
 | Services behind a gateway | [Envoy and managed directories](docs/mesh.md) | Option 12 checks HTTP requests and TCP connections by role. A [Kubernetes and Redis trial](benchmarks/results/mesh-lab.json) adds and removes routes on a running gateway. |
 | Server-first and long-lived connections | [Continuous TCP checks and automatic client enrollment](docs/stream-access.md) | Option 13 publishes account-private sockets and withdraws existing sessions. [Two database clients](benchmarks/results/stream-agents.json) · [96 Redis connections](benchmarks/results/stream-redis.json) |
 | Windows client programs | [Logon-scoped named pipes](docs/windows-stream.md) | Option 13 supports native pipe clients. [Windows MySQL trial](benchmarks/results/windows-stream.json) checks selective revocation and directory recovery. |
+| Missing or expired evidence | [Reference inventory and per-operation checks](docs/connecting-products.md) | Option 14 prepares an independent reference. Compare multiple observers and separate passive observation from verified operations. |
 | VDI, IAM, PAM, hosts and networks | [Collectors and site nodes](docs/enterprise.md) | Link identity records and alerts from products such as Falco, Tetragon and Suricata using account, session and device evidence. |
 | Windows, Linux and macOS | [Native audit readers and directory matching](docs/host-audit.md) | Enroll endpoints with individual certificates and a shared profile. Distinguish quiet inputs, missing agents, failed readers and coverage gaps. |
 | Virtualization and cloud | [QEMU and libvirt](docs/virtualization.md) · [Other management APIs](docs/enterprise.md) | Choose option 10 for automatic VM enrollment on a Linux host. An [offline trial](benchmarks/results/virtualization-lab.json) checks suspend, snapshot, screenshot and definition removal per user and VM. |
@@ -241,6 +244,8 @@ Separate local tests exercised nginx, Git receive hooks, SQLite, OPA, agent hook
 In a separate [synthetic product upgrade](benchmarks/results/onboarding-upgrade.json), an OpenAI model rewrote the adapter for a new batch export code. The new adapter and policy classified **84 of 84** cases correctly, up from **56 of 84**. Run `python scripts/onboard_lab.py --schema-change` to exercise the same workflow with local generation and temporary keys. [Method and limits](docs/onboarding.md)
 
 In a [Codex and Claude Code run](benchmarks/results/onboarding-cli.json), the generated client delivered one authorized export and stopped three requests before dispatch to a local product API. A [separate learner comparison](benchmarks/results/agent-cli-lineage.json) preserved the same classifications across 30 synthetic evaluation sets with 38.3% fewer interpreter steps. HTTP latency needs a separate measurement.
+
+The current learner rechecks prior decisions before accepting a replacement. On 32 synthetic sets, [the new version](benchmarks/results/retention-after.json) kept the same decisions with 61.4% fewer interpreter steps than [the previous release](benchmarks/results/retention-before.json). A separate sparse-data trial with 12 normal examples showed both fewer false positives and fewer detections.
 
 <details>
 <summary>Reproduce the signed rollout, rollback and benchmark</summary>

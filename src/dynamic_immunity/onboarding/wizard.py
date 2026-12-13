@@ -72,14 +72,20 @@ def start(args):
           " 10  Enroll local QEMU virtual machines through libvirt\n"
           " 11  Enroll Apache Guacamole desktops from a JDBC directory\n"
           " 12  Protect HTTP and TCP services behind an Envoy gateway\n"
-          " 13  Protect long-lived or server-first TCP sessions with continuous access checks", file=sys.stderr)
+          " 13  Protect long-lived or server-first TCP sessions with continuous access checks\n"
+          " 14  Compare a reference inventory and enroll approved audit exports", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in {str(n) for n in range(1, 14)}, "unknown connection type")
+    require(kind in {str(n) for n in range(1, 15)}, "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind not in ("4", "9"):
         args.tenant = _ask("Organization ID")
-    if kind == "13":
+    if kind == "14":
+        from .scope import prompt
+        prompt(args, _ask)
+        warning = "Create an inactive reference scope without reading products or calling a model?"
+        task = "coverage-config"
+    elif kind == "13":
         from .stream_access import prompt
         prompt(args, _ask)
         warning = "Prepare an inactive directory and session policy without starting any listener?"
@@ -145,6 +151,7 @@ def start(args):
         task = "host-config"
     elif kind == "6":
         args.inventory = _ask("Authorized inventory or export directory")
+        args.scope, args.peer = None, []
         args.interval, args.reviewed, args.require_gates, args.provider = None, None, False, "local"
         warning = "Run this inventory once, including its configured reads, designs, delivery and notifications?"
         task = "connect"

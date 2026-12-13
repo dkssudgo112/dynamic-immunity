@@ -6,6 +6,8 @@ Choose option 7 for [native host audit](host-audit.md), 8 for [PostgreSQL and My
 
 For server-first protocols, live session withdrawal and existing Unix clients choose option 13, [continuous TCP access](stream-access.md). For local Windows pipe clients, see [Windows enrollment](windows-stream.md).
 
+For an unfamiliar product, install [the connection skill](connecting-products.md) in its workspace. Option 14 prepares an independent inventory to compare expected assets and operation checks.
+
 For a CMDB export, multiple product feeds or an audit directory, start with [inventory reconciliation](inventory.md).
 
 [한국어 운영 가이드](onboarding.ko.md) · [Operator skill](../.agents/skills/immunity-onboard/SKILL.md) · [Implementation](../src/dynamic_immunity/onboarding/) · [Tests](../tests/test_onboarding.py)

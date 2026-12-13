@@ -152,6 +152,8 @@ immunity --home .immunity/observer onboard connections --history
 
 `immunity onboard providers`로 Codex·Claude Code·agy·Gemini CLI와 API 설정을 확인할 수 있습니다. 두 모델을 지정하면 같은 자료에서 작업 해석 함수를 각각 작성하고 엔진이 결과를 대조합니다. [설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
 
+**목록에 없는 제품은 [연결 스킬](docs/connecting-products.ko.md)로 시작합니다.** 연동할 제품의 폴더에서 `immunity onboard skill . --agent codex`를 실행하세요. Claude Code는 `--agent claude`, Antigravity는 `--agent agy`를 선택합니다. `immunity-connect`는 제품에 맞는 설정이나 수집 코드를 만들고 새 이벤트가 실제로 들어오는지 확인하도록 에이전트를 안내합니다.
+
 **제품별 연결**은 `immunity onboard plugins`에서 확인하세요. Git·Gerrit·Jenkins 훅, Linux 파일 열기 검사, 모듈 변경 감시를 제공합니다. OpenAPI에서 경로 변수·쿼리·커서 페이지·제품용 OAuth 토큰 갱신을 설정하거나, 별도 바이너리 규격에 맞춘 클라이언트와 브리지를 생성할 수 있습니다. [플러그인과 인증 운영 가이드](docs/extensions.ko.md)
 
 | 보호 대상 | 연결 지점 | 적용 범위 |
@@ -164,6 +166,7 @@ immunity --home .immunity/observer onboard connections --history
 | 여러 업무 서비스 | [Envoy와 관리 명부](docs/mesh.ko.md) | 12번에서 역할별로 HTTP 요청과 TCP 연결을 검사합니다. [Kubernetes와 Redis 시험](benchmarks/results/mesh-lab.json)에서 서비스를 추가·삭제해 실행 중인 프록시의 경로를 자동 갱신했습니다. |
 | 서버가 먼저 응답하는 서비스와 장기 연결 | [TCP 세션과 클라이언트 자동 등록](docs/stream-access.ko.md) | 13번에서 인증서별로 로컬 접속 경로를 발급하고 철회합니다. [두 계정의 DB 자동 등록](benchmarks/results/stream-agents.json) · [Redis 연결 96개](benchmarks/results/stream-redis.json) |
 | Windows 업무 프로그램 | [로그인 세션 전용 파이프](docs/windows-stream.ko.md) | 13번에서 인증서에 허용한 서비스만 제공합니다. [MySQL 클라이언트 시험](benchmarks/results/windows-stream.json)에서 선택적 연결 종료와 서비스 재등록을 확인했습니다. |
+| 누락과 검사 만료 | [기준 명부와 실제 동작 대조](docs/connecting-products.ko.md) | 14번에서 독립적인 기준 명부를 준비합니다. 여러 관측기에서 작업별 검사와 관측 전용 대상을 구분합니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
 | Windows·Linux·macOS 장비 | [운영체제 감사 로그와 장비 명부](docs/host-audit.ko.md) | 장비별 인증서와 공통 설정으로 등록합니다. 기록이 없는 상태와 수집기 중단, 읽기 오류, 누락을 구분합니다. |
 | 가상화·클라우드 | [QEMU와 libvirt](docs/virtualization.ko.md) · [기타 관리 API](docs/enterprise.ko.md#제품별-연동-범위) | 10번에서 Linux 호스트를 등록하면 새 VM을 자동으로 찾습니다. [격리 시험](benchmarks/results/virtualization-lab.json)에서 실제 일시 정지, 스냅샷, 화면 캡처와 VM 정의 삭제를 사용자·VM별로 제한했습니다. |
@@ -245,6 +248,8 @@ Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니
 [합성 회계 시스템의 작업 형식 변경 실험](benchmarks/results/onboarding-upgrade.json)에서는 OpenAI 모델이 새 일괄 반출 코드에 맞춰 어댑터를 다시 작성했습니다. 어댑터와 정책을 함께 갱신한 결과 84건 중 정확히 판정한 사례가 **56건에서 84건**으로 늘었습니다. `python scripts/onboard_lab.py --schema-change`로 외부 모델 없이 같은 절차를 재현할 수 있습니다. [실험 방법과 한계](docs/onboarding.ko.md)
 
 [Codex와 Claude Code를 함께 사용한 실험](benchmarks/results/onboarding-cli.json)에서는 생성한 클라이언트가 허용된 반출 1건만 로컬 제품 서버로 전달하고 세 건을 전송 전에 막았습니다. 별도 [학습기 비교](benchmarks/results/agent-cli-lineage.json)에서 Codex가 작성한 새 학습기는 합성 평가 30묶음의 판정을 유지하면서 해석기 실행 단계를 38.3% 줄였습니다. 이 수치는 HTTP 처리 시간과 구분해야 합니다.
+
+[현재 학습기](docs/hyperagents.ko.md)는 과거 문제와 이미 해결한 업무의 판정을 다시 검증합니다. [이전 버전](benchmarks/results/retention-before.json)과 [현 버전](benchmarks/results/retention-after.json)의 합성 평가에서 32묶음의 판정을 유지하며 해석기 단계가 61.4% 감소했습니다. 정상 표본이 적은 별도 시험에서는 오탐과 함께 탐지 건수도 감소했습니다.
 
 <details>
 <summary>서명·시범 배포·롤백과 벤치마크 재현하기</summary>

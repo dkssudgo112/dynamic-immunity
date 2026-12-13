@@ -266,7 +266,7 @@ class Managed:
 
     def _report(self, slot):
         now, site, revision = int(self.site.clock()), self.site, slot["high"]
-        checks = {}
+        checks, times = {}, {}
         assigned = {entry[1]: (key, entry) for key, entry in self.current["members"].items()}
         require(len(assigned) == len(self.current["members"]))
         for row in site.store._all("SELECT * FROM managed_checks WHERE revision=? AND last_at>? ORDER BY target",
@@ -283,9 +283,13 @@ class Managed:
             count[2] += row["total"]
             count[3] += row["denied"]
             count[4].append(row["target"])
+            times.setdefault(key, []).append(row["last_at"])
         value = {"tenant": self.tenant, "node": self.node, "at": now, "health_at": slot["end"],
                  "until": min(self.current["at"], slot["end"]) + membership.TTL,
                  "revision": revision, "roster": self.binding, "checks": checks}
+        # A single-target record already has an exact timestamp. Never age a write check by a later read.
+        if any(len(values) > 1 for values in times.values()):
+            value["target_times"] = {k: ts for k, ts in times.items() if len(ts) > 1}
         # Only the most recent worker-confirmed plan per database goes in the signed receipt.
         # This reports publication, never execution or a successful business query.
         now_ms = int(site.clock()*1000)

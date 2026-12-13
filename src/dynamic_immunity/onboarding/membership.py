@@ -83,6 +83,7 @@ def _receipt(packet, expected, now):
     require(type(packet["health_at"]) is int and 0 <= now - packet["health_at"] < TTL)
     require(type(packet["until"]) is int and now < packet["until"] <= packet["at"] + TTL)
     require(isinstance(packet["checks"], dict))
+    require(isinstance(packet.get("target_times", {}), dict))
     require(isinstance(packet.get("sql_windows", {}), dict))
     require(isinstance(packet.get("desktop_openings", {}), dict))
     require(isinstance(packet.get("stream_backends", {}), dict))
@@ -106,8 +107,15 @@ def _attach(info, item, key, seq, now):
     require(ref == seq and type(checked) is int and now - WINDOW < checked <= now)
     require(type(total) is int and type(denied) is int and total > 0 and 0 <= denied <= total)
     require(isinstance(targets, list) and targets and all(t.startswith(item["domain"] + ".") for t in targets))
+    times = info.get("target_times", {}).get(key, [checked] if len(targets) == 1 else None)
+    target_at = {}
+    if times is not None:
+        require(isinstance(times, list) and len(set(targets)) == len(targets) == len(times))
+        require(all(type(at) is int and 0 < at <= checked for at in times) and max(times) == checked)
+        target_at = {t: at for t, at in zip(targets, times) if now-WINDOW < at}
     item["gate"] = {"revision": info["revision"], "health_at": info["health_at"], "recent_checks": True,
                     "object_checked_at": checked, "checks": total, "denied": denied, "targets": targets,
+                    "target_at": target_at,
                     "node": info["node"], "expires": min(info["until"], checked + WINDOW)}
 
 

@@ -44,3 +44,8 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "onboarding/Admission.java"]
+
+[tool.setuptools.data-files]
+"share/dynamic-immunity/immunity-connect" = [".agents/skills/immunity-connect/SKILL.md"]
+"share/dynamic-immunity/immunity-connect/agents" = [".agents/skills/immunity-connect/agents/openai.yaml"]
+"share/dynamic-immunity/immunity-connect/references" = [".agents/skills/immunity-connect/references/*.md"]

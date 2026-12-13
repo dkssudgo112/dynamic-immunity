@@ -136,8 +136,8 @@ def deployment(root, *, roles, active, peers, sensor_fact, targets, examples, ac
         require(site.probe(examples("site"))["status"]["healthy"])
         live = follow_wall
         listeners = stack.enter_context(receiver.serving(engine, path)) if host_input else None
-        def poll():
-            return inventory.reconcile(engine, path, require_gates=True, listeners=listeners)
+        def poll(**options):
+            return inventory.reconcile(engine, path, require_gates=True, listeners=listeners, **options)
         update()
         if host_input:
             require(poll()["host_waiting"] == len(active))

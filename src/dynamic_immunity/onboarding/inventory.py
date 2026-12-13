@@ -28,7 +28,8 @@ from ..control.model import (
     require,
     secret,
 )
-from . import catalogs, discovery, enrollment, fleet, membership, sources, telemetry, workflow
+from . import catalogs, coverage, custom, discovery, enrollment, fleet, membership, sources, telemetry, workflow
+from .scope import Scope
 
 FAILURES = workflow.FAILURES + (HTTPException, sqlite3.Error)
 GOOD = ("observing", "idle")
@@ -191,6 +192,12 @@ def _monitor(settings, tenant, system, domain, now, *, services=False):
     require(not recent or not counts["drift"])
     result = {"revision": data["active"], "recent_checks": recent, "health_at": data["health_at"],
               "checks": counts["total"] if recent else 0, "denied": counts["denied"] if recent else 0}
+    if recent:
+        times = counts.get("target_at", {})
+        require(isinstance(times, dict) and all(t.startswith(domain+".") and type(at) is int
+                and 0 < at <= counts["last_check"] for t, at in times.items()))
+        result.update(target_at={k: v for k, v in times.items() if now-WINDOW < v},
+                      object_checked_at=counts["last_check"], node=data["node"])
     if services:
         result["services"] = counts.get("services", {}) if counts.get("revision") == data["active"] else {}
     return result
@@ -206,8 +213,13 @@ def _verify_monitor(report, asset, tenant, engine):
 
 
 def _validate(asset):
-    require(set(asset) <= {"id", "source", "domain", "design", "max_age", "monitor"})
+    require(set(asset) <= {"id", "source", "domain", "design", "max_age", "monitor", "projection"})
     require(isinstance(asset["source"], dict))
+    if "projection" in asset:
+        exact(asset, ("id", "source", "domain", "projection", "max_age"))
+        custom.validate(asset["projection"])
+        require(set(asset["source"]) <= {"file", "url", "envelope", "key_env"}
+                and ("file" in asset["source"]) != ("url" in asset["source"]))
     if "domain" in asset:
         require(asset["domain"] in OPERATIONS)
     age = asset.get("max_age", WINDOW)
@@ -220,41 +232,53 @@ def _remote(root, tenant, asset):
     return sources.read(root, asset["source"], tenant, asset["id"], {})
 
 
-def _shared_design(engine, outbox, root, tenant, asset, provider, batch, role):
+def _shared_design(engine, outbox, root, tenant, asset, provider, designs, group):
     """One reviewed shadow candidate per approved role, with no new veto authority on join."""
-    if role not in batch.designs:
-        group = "profile." + digest([tenant, batch.group, role])[:32]
+    if group not in designs:
+        designs[group] = None
         policy, result = enrollment.design(engine, outbox, root, tenant, dict(asset, id=group), provider)
         require(result["mode"] == "observe")
-        batch.designs[role] = policy, dict(result, shared=group)
-        return batch.designs[role]
-    policy, result = batch.designs[role]
+        designs[group] = policy, dict(result, shared=group)
+        return designs[group]
+    require(designs[group] is not None, "role design needs review")
+    policy, result = designs[group]
     return policy, dict(result, model_calls=0)
 
 
-def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending, batch):
+def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, pending, batch, plan=None):
     store, system = engine.store, asset["id"]
     now = int(engine.clock())
     slot = "connector_" + digest([tenant, system])
     state = store.get(slot, {})
+    attached = plan.attachments.get(system) if plan else None
     role = batch.members[system].profile if batch else ""
     profile = batch.cfg["profiles"][role] if role else {}
     channel = profile["signal"]["channel"] if "signal" in profile else system
     signal = forwarding.get("sources", {}).get(channel)
     member_ref = membership.reference(tenant, system, asset["source"]["scope"]) if role else None
     review_name = system + ".json"
-    panel = reviewed / review_name if reviewed and not role and "design" not in asset else None
+    auto = reviewed and not role and not attached and "design" not in asset
+    panel = reviewed / review_name if auto else None
     if panel and not panel.exists():
         panel = None
     binding = digest([str(root), asset, signal, str(panel) if panel else None])
+    if attached:
+        binding = digest([binding, attached.shared, attached.generation, attached.since])
     if state.get("binding") != binding:
         state = {"binding": binding}
     report = {"id": system, "stage": "source_error", "at": now, "reachable": False,
               "records": 0, "last_success": state.get("last_success"), "emitted": 0}
     try:
         max_age = _validate(asset)
+        if attached:
+            require(not signal and not batch)
+            report["auto_enrolled"] = True
+            if attached.generation:
+                report["directory_revision"] = attached.generation
         if batch is not None:
             member = batch.members[system]
+            if member.directory_revision:
+                report["directory_revision"] = member.directory_revision
             report.update(catalog=batch.group, level=member.level, reachable=not batch.failed)
             if batch.cfg["kind"] == "telemetry":
                 telemetry.report(batch, asset, report, now, max_age)
@@ -302,6 +326,10 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             rows, cursor, rejected = (pending.result() if pending else
                                       sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
         report.update(reachable=True, records=len(rows), rejected=rejected, stage="mapping_required")
+        if "projection" in asset:
+            report.update(stage="schema_drift", mode="observe", adapter=digest(asset))
+            require(not rejected and not signal and not batch)
+            projected = custom.project(asset["projection"], rows)
         policy = None
         if "design" in asset or panel:
             report["stage"] = "design_error"
@@ -309,6 +337,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if "design" not in asset:
                 design_root = reviewed
                 asset = dict(asset, design={"training": review_name})
+                if "projection" in asset:
+                    asset["design"].update({k: asset["projection"][k] for k in ("actor", "time")})
             live_source = asset["source"] if batch is None else batch.cfg["source"]
             if "file" in live_source:
                 live = sources.local(root, live_source["file"])
@@ -316,20 +346,28 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                     if kind in asset["design"]:
                         require(not live.samefile(sources.local(design_root, asset["design"][kind])),
                                 "training and live input overlap")
-            if role:
+            if role or attached:
+                group = attached.shared if attached else "profile." + digest([tenant, batch.group, role])[:32]
+                designs = plan.designs if attached else batch.designs
                 policy, report["design"] = _shared_design(
-                    engine, outbox, design_root, tenant, asset, provider, batch, role)
+                    engine, outbox, design_root, tenant, asset, provider, designs, group)
             else:
                 policy, report["design"] = enrollment.design(engine, outbox, design_root, tenant, asset, provider)
+            if "projection" in asset:
+                mapping = asset["projection"]
+                require(report["design"]["mode"] == "observe" and policy["mapping"]["actor"] == mapping["actor"]
+                        and policy["mapping"]["time"] == [mapping["time"], mapping["milliseconds"]],
+                        "reviewed examples disagree with the observed identity or clock")
             report["stage"] = "mapping_required"
-        if role and member.since and rows:
+        since = attached.since if attached else member.since if role else 0
+        if since and rows:
             # A snapshot may include earlier records from a prior owner of the same directory ID.
             if policy and not signal:
                 from .adapter import decode
                 rows = [row for row in rows if decode(
-                    policy["mapping"], policy["targets"], row)["time"] >= member.since]
+                    policy["mapping"], policy["targets"], row)["time"] >= since]
             else:
-                rows = [row for row in rows if _inspect(asset, [row], signal)[0]["latest"] >= member.since]
+                rows = [row for row in rows if _inspect(asset, [row], signal)[0]["latest"] >= since]
             report["prior_events"] = report["records"] - len(rows)
             report["records"] = len(rows)
         if rows:
@@ -339,7 +377,12 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 if replay["unrecognized"] or replay["drift"]:
                     report["stage"] = "schema_drift"
                     return report
-            if signal or not policy:
+            if "projection" in asset:
+                kinds = [r["event"] for r in projected]
+                details = {"format": "projection", "domain": asset["domain"],
+                           "latest": max(v["time"] for v in projected)}
+                shape = digest(asset["projection"])
+            elif signal or not policy:
                 details, shape, kinds = _inspect(asset, rows, signal)
             else:
                 from .adapter import decode
@@ -406,6 +449,9 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 recent = batch.gate["recent_checks"] and now - WINDOW < proof["at"] <= now + FUTURE
                 report["gate"] = {"revision": proof["revision"], "recent_checks": recent,
                                   "health_at": batch.gate["health_at"], "object_checked_at": proof["at"]}
+                target = {"kubernetes": "cloud.write", "haproxy": "network.connect"}.get(batch.cfg["kind"])
+                if target and recent:
+                    report["gate"]["target_at"] = {target: proof["at"]}
                 if "checks" in proof:
                     report["gate"].update(checks=proof["checks"], denied=proof["denied"])
                 report["stage"] = observed if recent else "awaiting_checks"
@@ -420,12 +466,13 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
 
 
 def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval=None, reviewed=None,
-              require_gates=False, *, listeners=None):
+              require_gates=False, *, listeners=None, scope=None, peers=()):
     root, cfg = sources.inventory(path, tenant)
     if reviewed:
         reviewed = Path(reviewed).resolve(strict=True)
         require(reviewed.is_dir() and reviewed != root, "keep reviewed cases separate from audit exports")
     tenant = name(cfg["tenant"])
+    require(scope or not peers, "provide --scope to read other observers")
     assets = cfg["systems"]
     require(isinstance(assets, list) and len(assets) <= 4096, "invalid inventory")
     ids = {name(a["id"]) for a in assets}
@@ -442,6 +489,12 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         require(routes == {k: queue.binding for k, queue in listeners.items()}, "restart changed listener configuration")
     extra, owners, groups, batches = catalogs.load(root, cfg, engine.store, int(engine.clock()), FAILURES,
                                                   listeners, _monitor)
+    plan = Scope(engine, scope, tenant, root) if scope else None
+    if plan:
+        require(not plan.claims or Path(path).is_file(), "use a manifest for automatic observation")
+        added = list(plan.enroll(root, ids | set(owners)))
+        assets = assets + added
+        ids.update(plan.attachments)
     for (_, batch), summary in zip(batches, groups):
         if batch.cfg["kind"] == "telemetry":
             telemetry.validate(batch.cfg)
@@ -455,6 +508,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     assets = assets + extra
     require(len(assets) <= 4096 and len(ids | set(owners)) == len(assets), "duplicate or excessive catalog assets")
     forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
+    require(not any("projection" in a and a["id"] in forwarding.get("sources", {}) for a in assets),
+            "custom audit mappings cannot sign signals")
     require(not any(k in forwarding.get("sources", {}) for k, b in owners.items()
                     if b.cfg["kind"] in fleet.MANAGED),
             "use the approved fleet channels for directory members")
@@ -469,9 +524,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
             pending = {a["id"]: pool.submit(_remote, root, tenant, a) for a in group
                        if isinstance(a.get("source"), dict) and {"url", "spec"}.intersection(a["source"])}
             systems.extend(_sync(engine, outbox, root, tenant, a, forwarding, provider, reviewed,
-                                 pending.get(a["id"]), owners.get(a["id"]))
+                                 pending.get(a["id"]), owners.get(a["id"]), plan)
                            for a in group)
-    removed = sorted(set(before) - ids - set(owners))
+    removed = sorted(set(before) - ids - set(owners) - (plan.suspended if plan else set()))
     guards = []
     if forwarding.get("guards"):
         require(interval is None or interval < membership.TTL, "poll more often than the signed membership lifetime")
@@ -664,6 +719,13 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
                                          listeners[g["id"]].cfg["kind"] == "host-audit")
             if (report["telemetry_pending"] or report["host_pending"]) and report["stage"] == "connected":
                 report["stage"] = "draining"
+        if plan:
+            coverage.persist(engine, plan, report, peers, outbox)
+            if not assets and peers and not problems and report["coverage"]["stage"] == "met":
+                report["stage"] = "connected"
+        elif previous.get("coverage"):
+            engine.store.put("coverage_summary", None)
+            engine.store.put("coverage_detail", None)
         engine.store.put("connections", report)
         engine.store.put("inventory_invalid", False)
         engine.store.put("receiver_stopped", False)
@@ -708,6 +770,11 @@ def status(engine, history=False):
         if invalid or stopped or item.get("stream_backend", {}).get("expires", 0)*1000 <= now_ms:
             item.pop("stream_backend", None)
     report["database_window_reports"] = sum("sql_window" in item for item in report["systems"])
+    if (summary := report.get("coverage")) and (
+            invalid or stopped or min(report["expires"], summary["expires"]) <= engine.clock()):
+        coverage.expire(summary, "expired")
+        if report["stage"] == "connected":
+            report["stage"] = "attention"
     for guard in report.get("guards", []):
         if invalid or stopped or guard.get("streams", {}).get("until", 0) <= engine.clock():
             guard.pop("streams", None)

@@ -63,7 +63,18 @@ def validate(cfg):
 
 
 def validate_directory(cfg, expected):
-    roster = cfg["roster"]
+    validate_roster(cfg["roster"])
+    require(isinstance(cfg["profiles"], dict) and len(cfg["profiles"]) == len(expected))
+    channels = set()
+    for role, profile in cfg["profiles"].items():
+        fleet.label(role)
+        key, _ = fleet.channel(cfg, role)
+        require(profile == {"domain": "service", "signal": {"channel": key, "map": FACTS}})
+        channels.add(key)
+    require(channels == set(expected))
+
+
+def validate_roster(roster):
     require(roster["kind"] in ROSTERS)
     if roster["kind"] in ("netbox", "servicenow", "kubernetes-services"):
         fields = {"netbox": ("object", "site_id"), "servicenow": ("assignment_group", "active_statuses"),
@@ -81,14 +92,6 @@ def validate_directory(cfg, expected):
             required = ("kind", "file", "key", "role")
             exact(roster, (*required, "incarnation") if "incarnation" in roster else required)
         require(roster["file"] and not Path(roster["file"]).anchor and ".." not in Path(roster["file"]).parts)
-    require(isinstance(cfg["profiles"], dict) and len(cfg["profiles"]) == len(expected))
-    channels = set()
-    for role, profile in cfg["profiles"].items():
-        fleet.label(role)
-        key, _ = fleet.channel(cfg, role)
-        require(profile == {"domain": "service", "signal": {"channel": key, "map": FACTS}})
-        channels.add(key)
-    require(channels == set(expected))
 
 
 def load(batch, root, now):

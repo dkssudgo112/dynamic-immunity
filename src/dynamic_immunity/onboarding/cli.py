@@ -17,6 +17,8 @@ from . import (
     backups,
     catalogs,
     collector,
+    coverage,
+    custom,
     databases,
     discovery,
     fleet,
@@ -30,7 +32,9 @@ from . import (
     oauth,
     plugins,
     receiver,
+    scope,
     setup,
+    skills,
     sql_views,
     stream_access,
     virtualization,
@@ -54,6 +58,9 @@ def register(parser):
     guacamole.register(add)
     mesh.register(add)
     stream_access.register(add)
+    scope.register(add)
+    custom.register(add)
+    skills.register(add)
     host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
@@ -106,6 +113,9 @@ def register(parser):
         connect.add_argument("--tenant", help="required for a CSV inventory or directory of audit exports")
         connect.add_argument("--reviewed", help="trusted, separate directory with optional SYSTEM.json training panels")
         connect.add_argument("--require-gates", action="store_true", help="require recent checks for all systems")
+        connect.add_argument("--scope", help="independent reference inventory and approved role requirements")
+        connect.add_argument("--peer", action="append", default=[], metavar="NAME=HOME",
+                             help="read another trusted observer home for the same organization")
         connect.add_argument("--interval", type=int, default=10 if verb == "receive" else None,
                              help="watch and retry every N seconds (10 or more)")
         connect.add_argument("--provider", choices=("local", "defender", *authors.NAMES), default="local",
@@ -209,6 +219,15 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "skill":
+            emit(skills.install(args))
+            return 0
+        if args.task in ("adapter", "adapter-test", "fields"):
+            emit(custom.run(args))
+            return 0
+        if args.task == "coverage-config":
+            emit(scope.configure(args))
+            return 0
         if args.task == "stream-config":
             emit(stream_access.prepare(args))
             if sys.stdin.isatty():
@@ -430,6 +449,13 @@ def run(args):
                 if args.interval is None:
                     return 0 if report["stage"] in ("delivered", "idle") else 2
                 time.sleep(args.interval)
+        if args.task == "coverage":
+            require(not args.summary or not (args.gaps or args.resolve))
+            report = coverage.status(engine, gaps=args.gaps, history=args.history, resolve=args.resolve)
+            if args.summary:
+                report = {k: v for k, v in report.items() if k in ("summary", "history", "daily")}
+            emit(report)
+            return 0 if report["summary"]["stage"] == "met" else 2
         if args.task == "connections":
             report = inventory.status(engine, args.history)
             emit(report)
@@ -443,7 +469,7 @@ def run(args):
                     try:
                         report = inventory.reconcile(engine, args.inventory, args.tenant, args.provider,
                                                      outbox, args.interval, args.reviewed, args.require_gates,
-                                                     listeners=listeners)
+                                                     listeners=listeners, scope=args.scope, peers=args.peer)
                     except inventory.FAILURES as exc:
                         report = {"stage": "inventory_error", "error": type(exc).__name__}
                         engine.store.put("inventory_invalid", True)

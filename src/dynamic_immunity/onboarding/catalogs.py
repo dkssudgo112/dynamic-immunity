@@ -49,6 +49,7 @@ class Member:
     guest: dict = field(default_factory=dict)
     desktop: dict = field(default_factory=dict)
     mesh: dict = field(default_factory=dict)
+    directory_revision: str = ""
 
 
 class Batch:

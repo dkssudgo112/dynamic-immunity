@@ -1,5 +1,7 @@
 # 기업 자산을 한 번에 연결하기
 
+[미지원 제품 연결과 누락 확인](connecting-products.ko.md)에서 감사 필드 매핑, `--scope`와 `--peer`, 작업별 검사와 장기 이력을 확인한다.
+
 이미 OpenTelemetry를 사용한다면 [Collector 파이프라인 연결](telemetry.ko.md)을 이용한다. 한 경로에서 여러 서비스의 로그·지표·추적을 관찰하고 별도 검사기로 실제 적용 여부를 확인한다.
 
 장비를 역할별로 관리한다면 [NetBox·ServiceNow·Ansible·사내 명부에서 자동 연결](managed-assets.ko.md)을 사용한다. 새 자산을 역할별 학습 자료와 중앙·현장 수집 설정에 연결하는 방법을 설명한다.

@@ -1,0 +1,91 @@
+{
+  "first_missing": 1,
+  "generations": [
+    {
+      "adapter": "adedfedcc4e3836fe808f59fa1a72f07da9e6da6c5cdad310aae20b9adb9041b",
+      "author": "openai",
+      "calls": 1,
+      "connected_exports": 2,
+      "holdout": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 4,
+        "detected": 1,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 3,
+        "operations": {
+          "service.export": 2,
+          "service.read": 1,
+          "service.write": 1
+        },
+        "rows": 4,
+        "unknown_normal": 0
+      },
+      "independent": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 56,
+        "detected": 12,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 44,
+        "operations": {
+          "service.export": 32,
+          "service.read": 12,
+          "service.write": 12
+        },
+        "rows": 56,
+        "unknown_normal": 0
+      },
+      "revision": 1
+    },
+    {
+      "adapter": "5c8fd9628a0c48304b31a9891e5f9d248d337bdcb3ce60f132fdc018c616c309",
+      "author": "openai",
+      "calls": 1,
+      "connected_exports": 3,
+      "holdout": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 4,
+        "detected": 1,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 3,
+        "operations": {
+          "service.export": 2,
+          "service.read": 1,
+          "service.write": 1
+        },
+        "rows": 4,
+        "unknown_normal": 0
+      },
+      "independent": {
+        "adapter_errors": 0,
+        "binding_failures": 0,
+        "correct": 84,
+        "detected": 28,
+        "false_positive": 0,
+        "missed": 0,
+        "normal": 56,
+        "operations": {
+          "service.export": 60,
+          "service.read": 12,
+          "service.write": 12
+        },
+        "rows": 84,
+        "unknown_normal": 0
+      },
+      "revision": 2
+    }
+  ],
+  "live_gate_claims": 0,
+  "model": "gpt-5.4-mini",
+  "recovered_after_review": 3,
+  "repeated_calls_after_recovery": 0,
+  "reused_for_new_member": true,
+  "schema_changes_reported": 3,
+  "scope": "Isolated SQLite observer, three synthetic exports, independent labels, no site or deployment",
+  "unreviewed_model_calls": 0
+}

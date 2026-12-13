@@ -184,11 +184,23 @@ function renderOverview(o) {
     measures.append(el("div", "", "AI generation " + a.generation + " · " +
       (a.learner_promoted ? "new learner" : "learner kept") + " · " +
       (a.researcher_promoted ? "new research procedure" : "research procedure kept")));
+    if (a.retention) {
+      const r = a.retention;
+      measures.append(el("div", "", "Regression checks · " + r.decks + " past panels · " +
+        r.solved_contracts + " solved local contracts · " + r.rejected + " candidates rejected"));
+    }
   }
   if (o.exposure && o.exposure.status !== "unavailable") {
     const x = o.exposure;
     measures.append(el("div", "", "Inventory " + x.status + " · " + x.matched +
       " affected · " + x.urgent + " urgent · " + (x.unconfirmed || 0) + " awaiting confirmation"));
+  }
+  if (o.coverage) {
+    const c = o.coverage;
+    measures.append(el("div", "", "Asset coverage · " + c.stage + " · " + c.expected + " expected · " +
+      c.checked + " checked · " + c.observe_only + " observation only · " + c.needs_review + " need review"));
+    measures.append(el("div", "", "Operations verified " + c.confirmed_operations + " / " + c.required_operations +
+      " · " + c.unmatched + " unmatched connections · " + c.unlisted_exports + " unlisted exports"));
   }
   const pct = x => x == null ? "—" : (100*x).toFixed(2) + "%";
   for (const [source, r] of Object.entries(o.measurements?.rates || {})) {

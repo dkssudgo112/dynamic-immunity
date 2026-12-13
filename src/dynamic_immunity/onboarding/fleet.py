@@ -149,7 +149,7 @@ def _records(root, roster):
         with path.open("rb") as stream:
             raw = stream.read(sources.LIMIT + 1)
         require(len(raw) <= sources.LIMIT)
-        rows = sources._csv(raw)
+        rows = sources._csv(raw, limit=MAX_ASSETS)
     else:
         rows = service.read(path)
     require(isinstance(rows, list) and len(rows) <= MAX_ASSETS)
@@ -267,6 +267,8 @@ def assign(batch, entries, now):
         parts = [item.key]
         key = batch.put(parts, level="event" if "source" in cfg else "metadata")
         member = batch.members[key]
+        if item.incarnation:
+            member.directory_revision = digest(["directory-entry-v1", batch.tenant, key, item.incarnation])
         if not item.active:
             member.stage = "inactive"
             coverage["inactive"] += 1

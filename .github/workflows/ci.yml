@@ -185,9 +185,12 @@ jobs:
           python scripts/onboard_lab.py --schema-change --integration
           python scripts/extension_lab.py
           python scripts/coverage_lab.py
+          python scripts/coverage_role_lab.py
+          python scripts/coverage_site_lab.py
           python scripts/fleet_gate_lab.py
           python scripts/managed_gate_lab.py
           python scripts/managed_site_lab.py
+          python benchmarks/retention.py --quick
           PYTHONPATH=src:scripts python benchmarks/managed_gate.py --rounds 1
           python scripts/prepare_lab.py --observe 5
           python benchmarks/managed_assets.py --size 128 --rounds 2
@@ -197,6 +200,16 @@ jobs:
           PYTHONPATH=src:scripts python benchmarks/telemetry.py --size 256 --batch 64
         env:
           PYTHONPATH: src
+      - name: Check the standalone connection skill from an installed wheel
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: |
+          python -m pip install --no-deps .
+          cd "$RUNNER_TEMP"
+          mkdir app
+          immunity onboard skill app --agent codex
+          immunity onboard skill app --agent claude
+          test -s app/.agents/skills/immunity-connect/references/bridge.md
+          cmp app/.agents/skills/immunity-connect/SKILL.md app/.claude/skills/immunity-connect/SKILL.md
 
   backup-recovery:
     runs-on: ubuntu-latest

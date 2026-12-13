@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Ship [immunity-connect](docs/connecting-products.md) for application workspaces. Test new mappings offline and verify live exports and fixed audit reads. Compare independent asset lists against per-operation evidence across trusted observers.
+- Recheck past panels, solved local server contracts and individual enterprise episodes before publishing an authored learner. [Replay the new learner](benchmarks/retention.py) and inspect the trade-offs in sparse examples.
+
 - [Enroll Windows named pipe clients](docs/windows-stream.md) with certificate-specific service directories and per-logon access. Verify the Windows backend image path and account, and exercise revocation and recovery using real MySQL clients on Windows Server 2025.
 
 - [Register server-first and long-lived sessions](docs/stream-access.md) from managed directories. A pinned client can follow membership changes through private Unix sockets. Verify live revocation, signed backend status and site restart with PostgreSQL, MySQL and Redis.

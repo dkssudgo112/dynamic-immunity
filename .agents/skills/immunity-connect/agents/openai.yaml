@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dynamic Immunity 미지원 제품 연결"
+  short_description: "전용 커넥터가 없는 제품의 어댑터를 만들고 실제 수집을 검증합니다"
+  default_prompt: "$immunity-connect 로 제공한 제품의 감사 기록을 Dynamic Immunity에 연결하고 새 이벤트 수신까지 검증해 줘."

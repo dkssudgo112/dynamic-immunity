@@ -1,0 +1,18 @@
+{
+  "after_write_expiry": 2,
+  "after_writes": 4,
+  "comparison_did_not_change_authorization": true,
+  "expected_assets": 2,
+  "initial_missing": 1,
+  "read_only_proofs": 2,
+  "reference_outage": {
+    "requirements": 4,
+    "retained_assets": 2,
+    "retired": 0,
+    "verified": 0
+  },
+  "required_operations": 4,
+  "restored": 2,
+  "scope": "Two application-owned SQLite databases, mutual TLS, signed per-operation receipts",
+  "simulated": "reference and product directories, audit input, health, approvals and clock"
+}

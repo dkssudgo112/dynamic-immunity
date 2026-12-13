@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 from .. import __version__, notify
 from ..engine import Engine
 from ..immune import isi, lifecycle
+from ..onboarding.coverage import public_summary
 
 PAGE = Path(__file__).with_name("index.html")
 _WRAPPER = re.compile(r"<<UNTRUSTED [0-9a-f]+>>(.*?)<<END [0-9a-f]+>>", re.S)
@@ -52,6 +53,7 @@ class Api:
                 "alerts": notify.recent(self.engine.home, 12)[::-1],
                 "evolution": defender["evolution"], "last_update": defender["last_update"],
                 "measurements": self._metrics, "exposure": exposure.context(self.engine)[1],
+                "coverage": public_summary(self.engine),
                 "authorship": defender["authorship"],
                 "practice": {k: v for k, v in (defender["practice"] or {}).items() if k != "open_examples"},
                 "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
@@ -120,6 +122,17 @@ class Api:
                   f"immunity_fever {int(status['fever'])}",
                   "# HELP immunity_flagged_events Flagged events in the audit trail.", "# TYPE immunity_flagged_events gauge",
                   f"immunity_flagged_events {status['flagged_events']}"]
+        if report := public_summary(self.engine):
+            lines += ["# HELP immunity_coverage_assets Reference assets by evidence level.",
+                      "# TYPE immunity_coverage_assets gauge"]
+            for field in ("expected", "checked", "observe_only", "needs_review"):
+                lines.append(f'immunity_coverage_assets{{state="{field}"}} {report[field]}')
+            lines += ["# HELP immunity_coverage_operations Required and recently verified operations.",
+                      "# TYPE immunity_coverage_operations gauge"]
+            for field in ("required_operations", "confirmed_operations"):
+                lines.append(f'immunity_coverage_operations{{state="{field}"}} {report[field]}')
+            lines += ["# HELP immunity_coverage_verified All declared requirements have fresh evidence.",
+                      "# TYPE immunity_coverage_verified gauge", f'immunity_coverage_verified {int(report["stage"] == "met")}']
         return "\n".join(lines) + "\n"
 
     def approvals(self) -> dict[str, Any]:

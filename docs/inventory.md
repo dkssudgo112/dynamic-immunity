@@ -1,5 +1,7 @@
 # Connect an authorized inventory
 
+[Connecting unfamiliar products and comparing expected assets](connecting-products.md) covers field mappings, `--scope`, `--peer`, per-operation evidence and history.
+
 For OpenTelemetry, [connect existing pipelines or create a Collector](telemetry.md). Observe services from logs, metrics and traces, then verify enforcement independently.
 
 Use [role-based enrollment](managed-assets.md) when one authoritative directory manages multiple system types. It supports new members without per-asset signing configurations.

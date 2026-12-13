@@ -29,13 +29,13 @@ def local(root, filename, directory=False):
     return path
 
 
-def _csv(data):
+def _csv(data, *, limit=discovery.LIMIT):
     reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
     headers = reader.fieldnames
     require(headers and all(headers) and len(headers) == len(set(headers)), "invalid CSV headers")
     rows = []
     for row in reader:
-        require(None not in row and None not in row.values() and len(rows) < discovery.LIMIT, "invalid CSV row")
+        require(None not in row and None not in row.values() and len(rows) < limit, "invalid CSV row")
         rows.append(row)
     return rows
 
@@ -128,7 +128,7 @@ def _table(root, source):
         return rows
 
 
-def _api(source):
+def api_endpoint(source):
     require(set(source) <= {"url", "key_env", "auth", "envelope"})
     url = source["url"]
     require(isinstance(url, str) and url.isascii() and url.isprintable() and len(url) <= 2048)
@@ -137,7 +137,12 @@ def _api(source):
     require(not parsed.fragment and parsed.path.startswith("/") and not parsed.path.startswith("//")
             and not parsed.query and url == parsed.scheme + "://" + parsed.netloc + parsed.path,
             "use a fixed product URL or a registered API collector")
-    return request(host, parsed.path, source)
+    return host, parsed.path
+
+
+def _api(source):
+    host, path = api_endpoint(source)
+    return request(host, path, source)
 
 
 def request(host, path, source, *, accept="application/json", context=None, vcenter=False, total=False):

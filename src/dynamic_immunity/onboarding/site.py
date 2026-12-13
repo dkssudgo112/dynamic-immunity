@@ -150,6 +150,8 @@ class Guard:
         counters["denied"] += int(result["decision"] == "deny")
         counters["drift"] += int(result["schema_drift"])
         counters["last_check"] = int(self.clock())
+        if not result["schema_drift"]:
+            counters.setdefault("target_at", {})[result["target"]] = counters["last_check"]
         if operation and self.profile["interface"].get("plugin", {}).get("id", "").startswith("haproxy-"):
             route = counters.setdefault("services", {}).setdefault(operation, {"total": 0, "denied": 0})
             route["total"] += 1
@@ -182,7 +184,7 @@ class Guard:
             result = {"decision": "deny" if deny else "pass", "schema_drift": drift,
                       "novel": drift, "revision": self.active["revision"]}
             if not dry_run:
-                self._count(result, op)
+                self._count(dict(result, target=target), op)
             return result
 
     def evidence(self, event, *, actor, target, destination, source):
