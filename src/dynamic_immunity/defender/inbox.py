@@ -128,10 +128,16 @@ class Inbox:
         current = self.store.get("defender_worker")
         if current and current.get("owner") != owner and now - current.get("ts", 0) < LOCK_STALE:
             return False
-        self.store.put("defender_worker", {"owner": owner, "ts": now})
-        return True
+        # Compare with the lease we read, including its timestamp. A worker
+        # that won a simultaneous takeover cannot be overwritten.
+        row = self.store._run(
+            "INSERT INTO kv(key,value) VALUES('defender_worker',?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE kv.value=?",
+            (json.dumps({"owner": owner, "ts": now}), json.dumps(current)))
+        return bool(row.rowcount)
 
     def release(self, owner: str) -> None:
         current = self.store.get("defender_worker")
         if current and current.get("owner") == owner:
-            self.store.put("defender_worker", {})
+            self.store._run("UPDATE kv SET value='{}' WHERE key='defender_worker' AND value=?",
+                            (json.dumps(current),))

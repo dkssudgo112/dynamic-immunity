@@ -430,8 +430,16 @@ def cmd_defender(args: argparse.Namespace) -> int:
     if args.action == "status":
         _print(defender.status())
     elif args.action == "once":
-        defender.setup()
-        _print(defender.tick(max_items=args.items))
+        # Recovery can requeue an in-flight item. Own the inbox before setup
+        # and give it back immediately when this scheduled process finishes.
+        if not defender.inbox.acquire(defender.owner):
+            _print({"skipped": "another worker holds the inbox"})
+            return 0
+        try:
+            defender.setup()
+            _print(defender.tick(max_items=args.items))
+        finally:
+            defender.inbox.release(defender.owner)
     else:
         print("Defender running. Ctrl-C to stop.")
         try:
