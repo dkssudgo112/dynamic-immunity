@@ -48,8 +48,36 @@ jobs:
           python scripts/mesh_directory_lab.py --envoy "$tools/envoy" --ansible /usr/bin/ansible-inventory
           ls -l /usr/bin/redis-server
           python scripts/stream_tls_lab.py --redis /usr/bin/redis-server --sessions 32
-          python scripts/command_lab.py --redis /usr/bin/redis-server
           python benchmarks/mesh.py --size 256 --rounds 2
+
+  cache-commands:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Verify the Valkey archive and install disposable cache clients
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends redis-server memcached libssl-dev
+          python -m pip install --only-binary=:all: --require-hashes -r .github/cache-ci.txt
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 \
+            https://github.com/valkey-io/valkey/archive/refs/tags/9.2.2.tar.gz -o valkey.tar.gz
+          echo "3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8  valkey.tar.gz" | sha256sum -c -
+          tar xzf valkey.tar.gz
+          make -C valkey-9.2.2 -j2 BUILD_TLS=yes valkey-server
+      - name: Check native ACLs, direct clients, transactions, scripts and withheld results
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/command_lab.py --redis /usr/bin/redis-server --memcached /usr/bin/memcached \
+            --valkey "$RUNNER_TEMP/valkey-9.2.2/src/valkey-server" --redis-driver --memcached-driver
 
   remote-desktops:
     runs-on: ubuntu-24.04

@@ -43,6 +43,22 @@
             "MGET"
           ]
         }
+      },
+      "responses": {
+        "max_bytes": 65536,
+        "max_items": 100,
+        "deny_contains": [
+          "restricted-sample"
+        ]
+      },
+      "max_transaction": 2,
+      "scripts": {
+        "7d3391bd264b2964214dbf12878e50c156addb03892dc72d9c09efa5e78cbf5e": {
+          "namespace": "orders",
+          "target": "service.read",
+          "keys": 1,
+          "parameters": []
+        }
       }
     },
     "records": {
@@ -57,11 +73,25 @@
         "dfff63ccba8709a39138c3654369b596cc888703b6de020421ef404593a94084": {
           "target": "service.read",
           "resource": "amounts",
-          "units": 1
+          "units": 1,
+          "parameters": [
+            {
+              "kind": "integer",
+              "min": 1,
+              "max": 10000
+            }
+          ]
         }
       },
       "max_batch": 5,
-      "reads_per_second": 3
+      "reads_per_second": 3,
+      "responses": {
+        "max_bytes": 65536,
+        "max_items": 100,
+        "deny_contains": [
+          "restricted-sample"
+        ]
+      }
     },
     "sales": {
       "mode": "observe",
@@ -75,7 +105,14 @@
         "9c7e5bd4d757c32e9fcb5c49a334f80e32e06923b029968cc1629874ce25608f": {
           "target": "service.read",
           "resource": "amounts",
-          "units": 1
+          "units": 1,
+          "parameters": [
+            {
+              "kind": "integer",
+              "min": 1,
+              "max": 10000
+            }
+          ]
         },
         "1c914dc1d2cb828fc569243bfaa1315ae9759f598623d8df0521da88059824e7": {
           "target": "service.admin",
@@ -89,7 +126,14 @@
         }
       },
       "max_batch": 5,
-      "reads_per_second": 3
+      "reads_per_second": 3,
+      "responses": {
+        "max_bytes": 65536,
+        "max_items": 100,
+        "deny_contains": [
+          "restricted-sample"
+        ]
+      }
     }
   }
 }

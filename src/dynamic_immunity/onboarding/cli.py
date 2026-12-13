@@ -9,6 +9,7 @@ import time
 from contextlib import nullcontext
 from pathlib import Path
 
+from ..control import commands as command_rules
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from . import (
@@ -227,11 +228,17 @@ def run(args):
         if args.task == "coverage-config":
             emit(scope.configure(args))
             return 0
-        if args.task == "statement-id":
+        if args.task == "cache-stats":
+            policy = stream_access.cache_policy(args)
+            emit(command_rules.cache_stats(policy, sys.stdin.buffer.read(command_rules.MAX_FRAME + 1)))
+            return 0
+        if args.task == "cache-acl":
+            emit(command_rules.acl_preview(stream_access.cache_policy(args), args.user))
+            return 0
+        if args.task in ("statement-id", "script-id"):
             import hashlib
-            from ..control.commands import MAX_FRAME
-            data = sys.stdin.buffer.read(MAX_FRAME + 1)
-            require(0 < len(data) <= MAX_FRAME and b"\0" not in data)
+            data = sys.stdin.buffer.read(command_rules.MAX_FRAME + 1)
+            require(0 < len(data) <= command_rules.MAX_FRAME and b"\0" not in data)
             emit({"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
             return 0
         if args.task == "stream-config":

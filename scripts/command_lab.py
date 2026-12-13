@@ -13,6 +13,7 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 from unittest.mock import patch
 
+import cache_command_lab as probes
 import stream_lab as sql
 import stream_tls_lab as cache
 from database_lab import cluster
@@ -23,7 +24,8 @@ from mesh_lab import examples
 from vendor_lab import available_port, running, wait_for
 
 from dynamic_immunity.control import command_guard, commands, service, stream_transport
-from dynamic_immunity.control.command_wire import encode_redis
+from dynamic_immunity.control.cache_wire import encode_redis
+from dynamic_immunity.control.direct import Direct
 from dynamic_immunity.control.model import canonical, require
 
 
@@ -49,7 +51,7 @@ def received_eof(pair):
         return True
 
 
-def redis(root, binary):
+def redis(root, binary, protocol="redis", *, driver=False):
     folder = root/"review"
     folder.mkdir(mode=0o700)
     spec = {"tenant": "lab", "system": "cache", "mode": "gate", "targets": ["service.read"],
@@ -59,7 +61,8 @@ def redis(root, binary):
         outer.enter_context(patch.dict(os.environ, DI_PANEL_KEY=secrets.token_hex(32),
                                       DI_SITE_CLIENT=key, DI_COMMAND_POLICY=key))
         _, port, worker = outer.enter_context(reviewed(folder, keys(folder), "policy", spec, panel))
-        policy = {"protocol": "redis", "mode": "gate", "reads_per_second": 100, "max_batch": 2,
+        policy = {"protocol": protocol, "mode": "gate", "reads_per_second": 100, "max_batch": 2,
+                  "scripts": probes.script_rules(), "responses": probes.RESPONSES, "max_transaction": 2,
                   "namespaces": {"orders": {"prefix": "ord:", "commands": ["GET", "SET", "MGET", "DEL"]},
                                  "finance": {"prefix": "fin:", "commands": ["GET", "MGET"]}},
                   "adapter": {"port": port, "system": "cache", "contract": worker.profile["contract"],
@@ -109,23 +112,47 @@ def redis(root, binary):
         require(reader.read(17) == b"$10\r\n"+value+b"\r\n" and reader.read(12) == b"$6\r\nsample\r\n")
         other[0].sendall(b"DEL ord:101\r\n")
         require(other[1].readline() == b":1\r\n")
+        credential = probes.direct_acl(policy, stack, db, admin, reader)
+        probes.exercise(session, received_eof, admin, reader)
+        snapshot = commands.cache_stats(policy, calls())
+        require(snapshot["commands"]["EXEC"]["calls"] == 1 and snapshot["verified_operations"] == 0)
+        if driver:
+            from redis import Redis
+            db_client = stack.enter_context(Redis(unix_socket_path=str(db/"cache.sock"), username="reports",
+                                                  password=credential, socket_timeout=3, protocol=2))
+            app = Direct(db_client, policy, tenant="lab", actor="orders")
+            require(app.command("GET", "ord:a") == b"ok-write")
+            for key in ("outside", "ord:hidden"):
+                try:
+                    app.command("GET", key)
+                except PermissionError:
+                    pass
+                else:
+                    raise RuntimeError("an unapproved native result reached the app")
+            require(app.status()["denied"] == app.status()["response_denied"] == 1)
         gate.refresh()
         report = poll()
         counts = report["systems"][0]["command_checks"]
-        require(report["stream_command_gates"] == 1 and counts["denied"] == 3
+        require(report["stream_command_gates"] == 1 and counts["denied"] == 8
                 and counts["adapter_denied"] == 1 and not counts["adapter_errors"])
-        samples = command_guard.samples(gate.site, "data", 20)
+        require(counts["response_denied"] == counts["transaction_rejected"] == counts["parameter_rejected"] == 1)
+        require(not counts["invalid_frames"])
+        samples = command_guard.samples(gate.site, "data", 64)
         require(len(samples) == counts["seen"] and all("label" not in row for row in samples))
         require(all(text not in canonical([report, samples]) for text in
-                    (password.encode(), b"ord:101", b"fin:x", b"private\\u0000")))
-        return {"native_mtls": True, "fragment_and_pipeline": True, "learned_denials": counts["adapter_denied"],
+                    (password.encode(), b"ord:101", b"fin:x", b"private\\u0000", probes.SCRIPT, b"restricted-sample")))
+        return {"native_mtls": True, "direct_app_checked": driver, "fragment_and_pipeline": True, "learned_denials": counts["adapter_denied"],
                 "oversize_batches_blocked": 1, "mixed_namespace_deletes_blocked": 1,
-                "blocked_commands_at_redis": 0, "inspected": counts["seen"], "other_principal_preserved": True}
+                "native_acl_without_gateway": True, "native_stats": True, "response_withheld": 1, "transaction_discarded": True,
+                "lua_rejected": 4, "mixed_transaction_rejected": 1, "eval_and_evalsha": True,
+                "blocked_commands_applied": 0, "inspected": counts["seen"], "other_principal_preserved": True}
 
 
 SELECT = "SELECT amount FROM amounts WHERE id=1"
 UPDATE = "UPDATE amounts SET amount=7 WHERE id=1"
 PARAMETER = "SELECT amount FROM amounts WHERE id="
+PRIVATE = "SELECT 'visible' AS label UNION ALL SELECT 'restricted-sample'"
+CHANGE = "UPDATE amounts SET amount="
 
 
 def policy_for(protocol):
@@ -135,7 +162,34 @@ def policy_for(protocol):
     statements = {hashlib.sha256(text.encode()).hexdigest():
                   {"target": "service.admin" if text in setup else "service.read", "resource": "amounts", "units": 1}
                   for text in [SELECT, prepared, *setup]}
-    return {"mode": "gate", "protocol": protocol, "statements": statements, "max_batch": 5, "reads_per_second": 3}
+    statements[hashlib.sha256(prepared.encode()).hexdigest()]["parameters"] = [{"kind": "integer", "min": 1, "max": 2}]
+    update = CHANGE + ("$1" if protocol == "postgresql" else "?") + " WHERE id=1"
+    statements[hashlib.sha256(update.encode()).hexdigest()] = {
+        "resource": "amounts", "target": "service.write", "units": 1,
+        "parameters": [{"kind": "integer", "min": 1, "max": 100}]}
+    statements[hashlib.sha256(PRIVATE.encode()).hexdigest()] = {
+        "resource": "labels", "target": "service.read", "units": 1}
+    return {"mode": "gate", "protocol": protocol, "statements": statements, "max_batch": 5, "reads_per_second": 3,
+            "responses": {"max_bytes": 4096, "max_items": 10, "deny_contains": ["restricted-sample"]}}
+
+
+def direct_sql(db, protocol):
+    statement = PARAMETER + "%s"
+    key = hashlib.sha256(statement.encode()).hexdigest()
+    policy = policy_for(protocol)
+    policy["statements"][key] = {"resource": "amounts", "target": "service.read", "units": 1,
+                                 "parameters": [{"kind": "integer", "min": 1, "max": 2}]}
+    app = Direct(db, policy, tenant="lab", actor="reports")
+    require(app.query(statement, (1,)) == [(42,)])
+    for text, params in ((statement, (3,)), (PRIVATE, ())):
+        try:
+            app.query(text, params)
+        except PermissionError:
+            pass
+        else:
+            raise RuntimeError("native query was not contained")
+    require(app.status()["denied"] == app.status()["response_denied"] == 1)
+    require(app.query(statement, (1,)) == [(42,)])
 
 
 def databases(root, args):
@@ -151,10 +205,16 @@ def databases(root, args):
         # Grant the native privilege so a false positive cannot be masked by database authorization.
         sql.query(pg, "GRANT UPDATE ON amounts TO reader")
         sql.query(my, "GRANT UPDATE ON reports.amounts TO 'reader'@'localhost'")
+        with closing(psycopg.connect(host=str(root/"ledger"), port=pgport, user="reader", password=pgpass,
+                                     dbname="postgres", connect_timeout=4)) as direct:
+            direct_sql(direct, "postgresql")
+        with closing(mysql.connector.connect(user="reader", password=mypass, database="reports", use_pure=True,
+                     unix_socket=str(root/"mysql"/"billing.sock"), connection_timeout=4, read_timeout=4)) as direct:
+            direct_sql(direct, "mysql")
         inspection = {"records": policy_for("postgresql"), "sales": policy_for("mysql")}
         scope = sorted({target for entry in inspection.values() for target in commands.operation_scope(entry)})
         front = available_port()
-        local, _, poll, _, gate, _, _ = stack.enter_context(deployment(
+        local, _, poll, _, gate, _, advance = stack.enter_context(deployment(
             root, roles={"sales": "service.access", "records": "service.access"},
             active={"ledger": "records", "billing": "sales"}, peers=[], sensor_fact="network.alert",
             targets=scope, examples=examples, mesh=lambda path, _: sql.configure(path, front, pgport, inspection=inspection)))
@@ -162,6 +222,7 @@ def databases(root, args):
         for member, name in (("ledger", ".s.PGSQL.5432"), ("billing", "reader.sock")):
             profile = service.read(root/(member+".json"))
             local.enter_context(stream_transport.client(profile, root/"east", root/"east"/name))
+
         def pg_client():
             return local.enter_context(closing(psycopg.connect(host=str(root/"east"), port=5432, user="reader",
                 password=pgpass, dbname="postgres", connect_timeout=4, autocommit=True)))
@@ -193,38 +254,69 @@ def databases(root, args):
                 pass
             else:
                 raise RuntimeError("unapproved statement reached the server")
+            advance(2)
+            guarded = connect()
+            cur = guarded.cursor(**({} if admin is pg else {"prepared": True}))
+            try:
+                cur.execute(CHANGE+"%s WHERE id=1", (101,), **({"prepare": True} if admin is pg else {}))
+            except (psycopg.OperationalError, mysql.connector.Error):
+                pass
+            else:
+                raise RuntimeError("out-of-range update reached the database")
             require(sql.query(admin, SELECT) == [(42,)])
+            guarded = connect()
+            cur = guarded.cursor()
+            try:
+                cur.execute(PRIVATE)
+                cur.fetchone()
+            except (psycopg.OperationalError, mysql.connector.Error):
+                pass
+            else:
+                raise RuntimeError("released the first row of a restricted response")
         gate.refresh()
         report = poll()
         require(report["stream_command_gates"] == 2)
         result = {}
         for entry in report["systems"]:
             stats = entry["command_checks"]
-            require(stats["denied"] == 2 and stats["unknown"] == stats["burst"] == 1 and not stats["invalid_frames"])
-            samples = command_guard.samples(gate.site, entry["channel"], 20)
-            executions = [row["event"] for row in samples if row["event"]["verb"] == "EXECUTE"]
+            require(stats["denied"] == 3 and stats["unknown"] == stats["burst"] == 1 and not stats["invalid_frames"])
+            require(stats["response_denied"] == stats["parameter_rejected"] == 1 and stats["parameter_checks"] == 4)
+            samples = command_guard.samples(gate.site, entry["channel"], 32)
+            executions = [row["event"] for row in samples if row["event"]["verb"] == "EXECUTE" and row["target"] == "service.read"]
             require([op["pace"] for op in executions] == ["typical", "typical", "limit"])
             require(all(raw not in canonical([report, samples]) for raw in (pgpass.encode(), mypass.encode(),
-                    SELECT.encode(), UPDATE.encode(), PARAMETER.encode())))
+                    SELECT.encode(), UPDATE.encode(), PARAMETER.encode(), b"restricted-sample")))
             result[stats["protocol"]] = {"inspected": stats["seen"], "prepared_reads": 2, "prepared_reads_blocked": 1,
-                                         "blocked_updates": 1, "row_unchanged": True}
+                                         "blocked_updates": 2, "row_unchanged": True,
+                                         "parameter_rejected": 1, "response_withheld": 1, "direct_app_checked": True}
         return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--redis", type=Path)
+    parser.add_argument("--valkey", type=Path)
+    parser.add_argument("--redis-driver", action="store_true", help="also exercise redis-py on a direct ACL account")
+    parser.add_argument("--memcached", type=Path)
+    parser.add_argument("--memcached-driver", action="store_true", help="also exercise pymemcache directly")
     parser.add_argument("--postgres-bin", type=Path)
     parser.add_argument("--mysql-base", type=Path)
     parser.add_argument("--mysql-libs", type=Path)
     opts = parser.parse_args()
-    require(os.name == "posix" and os.geteuid() != 0 and (opts.redis or opts.postgres_bin))
+    require(os.name == "posix" and os.geteuid() != 0 and (opts.redis or opts.valkey or opts.memcached or opts.postgres_bin))
     require(bool(opts.postgres_bin) == bool(opts.mysql_base))
     os.umask(0o077)
     results = {"scope": "Disposable native servers, synthetic data, review labels, approvals and soak clock"}
     if opts.redis:
         with tempfile.TemporaryDirectory() as tmp:
-            results["redis"] = redis(Path(tmp).resolve(), opts.redis)
+            results["redis"] = redis(Path(tmp).resolve(), opts.redis, driver=opts.redis_driver)
+    if opts.valkey:
+        with tempfile.TemporaryDirectory() as tmp:
+            results["valkey"] = redis(Path(tmp).resolve(), opts.valkey, "valkey", driver=opts.redis_driver)
+    if opts.memcached:
+        with tempfile.TemporaryDirectory() as tmp:
+            results["memcached"] = probes.memcached(Path(tmp).resolve(), opts.memcached, received_eof,
+                                                     driver=opts.memcached_driver)
     if opts.postgres_bin:
         with tempfile.TemporaryDirectory() as tmp:
             results.update(databases(Path(tmp).resolve(), opts))

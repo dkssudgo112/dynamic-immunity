@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inspect reviewed Redis and Valkey scripts, transactions, Memcached text commands, SQL parameters and bounded responses. Add [native ACL previews, server counters and in-process driver checks](docs/stream-commands.md#without-a-session-gateway). Verify on [five disposable servers](benchmarks/results/stream-commands.json).
+
 - Add [opt-in command inspection](docs/stream-commands.md) for Redis, PostgreSQL and MySQL session channels. Check batches, read rates and prepared executions before forwarding. Separate observations, verified operation receipts and signed product decisions. [Reproduce the native service checks](scripts/command_lab.py).
 
 - Allow explicitly selected [individual inventory sources](docs/inventory.md) to sign the same evidence separately for central review and local enforcement. Reject reused keys and conflicting trust zones for the same audit feed. Skip unrelated records in mixed native logs.

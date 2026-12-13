@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import test_stream_access as streams
 from test_engine import tearDownModule  # noqa: F401
 
-from dynamic_immunity.control import command_guard as guard, command_wire as wire, commands, managed
+from dynamic_immunity.control import cache_wire, command_guard as guard, command_wire as wire, commands, managed
 from dynamic_immunity.control.model import canonical
 from dynamic_immunity.onboarding import cli, inventory, stream_access
 
@@ -273,11 +273,11 @@ class Frames(unittest.IsolatedAsyncioTestCase):
     async def test_redis_fragmentation_and_complete_denial_before_any_denied_byte(self):
         source = asyncio.StreamReader()
         target = writer()
-        auth = wire.encode_redis([b"AUTH", b"not-a-feature"])
-        put = wire.encode_redis([b"SET", b"o:\x00", b"value\r\nwith lines"])
-        denied = wire.encode_redis([b"DEL", b"o:1", b"other"])
+        auth = cache_wire.encode_redis([b"AUTH", b"not-a-feature"])
+        put = cache_wire.encode_redis([b"SET", b"o:\x00", b"value\r\nwith lines"])
+        denied = cache_wire.encode_redis([b"DEL", b"o:1", b"other"])
         check = AsyncMock(side_effect=lambda op: op.approved)
-        task = asyncio.create_task(wire._redis(source, target, lambda: True, REDIS, check))
+        task = asyncio.create_task(cache_wire.relay_requests(source, target, lambda: True, REDIS, check))
         source.feed_data(auth+put[:-1])
         await asyncio.sleep(0)
         self.assertEqual(target.write.call_count, 1)
@@ -292,10 +292,10 @@ class Frames(unittest.IsolatedAsyncioTestCase):
         for raw in (b"*0\r\n", b"*1025\r\n", b"*2\r\n$3\r\nGET\r\n$1048576\r\n",
                     b'*1\r\n$-1\r\n', b'GET "quoted"\r\n', b"GET a\nPING\r\n", b"*1\r\n$3\r\nGETxx"):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
-                await wire.redis_frame(reader(raw))
+                await cache_wire.redis_frame(reader(raw))
         dest = writer()
         with self.assertRaises(ValueError):
-            await wire._redis(reader(b"GET o:1\r\n"), dest, lambda: False, REDIS, AsyncMock(return_value=True))
+            await cache_wire.relay_requests(reader(b"GET o:1\r\n"), dest, lambda: False, REDIS, AsyncMock(return_value=True))
         dest.write.assert_not_called()
 
     async def test_pg_rejects_nested_encryption_and_unknown_prepares(self):
@@ -339,7 +339,7 @@ class Frames(unittest.IsolatedAsyncioTestCase):
             check = AsyncMock(side_effect=[True, False])
             source = reader((b"" if unknown else prep)+execute+execute)
 
-            async def response(front, back, allowed, prepared, handles):
+            async def response(front, back, allowed, prepared, handles, **kwargs):
                 if prepared:
                     handles[handle] = prepared
             with patch.object(wire, "_handshake", return_value=False), patch.object(wire, "_response", response):

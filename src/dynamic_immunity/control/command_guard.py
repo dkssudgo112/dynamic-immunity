@@ -6,13 +6,17 @@ import secrets
 from statistics import median
 
 from . import client, commands, envoy
+from .command_values import Result
 from .model import WINDOW, canonical, digest, require
 
 RETENTION = 7 * 86400
 SAMPLES = 8192
 # Wire order in the signed receipt. Append fields without reordering them.
 COUNTS = ("seen", "verified", "denied", "would_deny", "unknown", "burst", "unusual", "adapter_checks",
-          "adapter_denied", "adapter_errors", "adapter_unavailable", "invalid_frames")
+          "adapter_denied", "adapter_errors", "adapter_unavailable", "invalid_frames",
+          "parameter_checks", "parameter_rejected", "transaction_rejected", "response_checks",
+          "response_matches", "response_denied")
+LEGACY_COUNT = COUNTS.index("parameter_checks")
 
 
 def setup(store):
@@ -44,7 +48,7 @@ def receipts(store, assigned, revision, now):
         if ref in assigned:
             counts = json.loads(row["counts"])
             # Bound to the checked member in the same signed receipt. Fixed order keeps large rosters compact.
-            result[assigned[ref][0]] = [row["stamp"], [counts[k] for k in COUNTS]]
+            result[assigned[ref][0]] = [row["stamp"], [counts.get(k, 0) for k in COUNTS]]
     return result
 
 
@@ -114,7 +118,9 @@ def _project(store, session, policy, op, now):
 def _count(store, session, now, **increments):
     rows = store._all("SELECT stamp,counts FROM command_totals WHERE ref=? AND revision=? AND stamp>?",
                       (session.ref, session.revision, int(now)-WINDOW))
-    counts = json.loads(rows[0]["counts"]) if rows else dict.fromkeys(COUNTS, 0)
+    counts = dict.fromkeys(COUNTS, 0)
+    if rows:
+        counts.update(json.loads(rows[0]["counts"]))
     # A framing error on an idle service must not renew an old observation.
     stamp = int(now) if increments.get("seen") or not counts["seen"] else rows[0]["stamp"]
     if increments.get("adapter_errors") or increments.get("adapter_checks"):
@@ -136,10 +142,10 @@ def _decide(gate, session, policy, op, event, shape, now, adapter=None):
     store = site.store
     enforce = policy["mode"] == "gate"
     burst = event["pace"] != "typical" or event["batch"] == "large"
-    unusual = event["pattern"] in ("new", "shift") or not op.approved
+    unusual = event["pattern"] in ("new", "shift") or op.refused
     failed = adapter is False
     learned = bool(adapter and adapter["denied"])
-    would_deny = not op.approved or event["pace"] == "limit" or event["batch"] == "large" or learned or failed
+    would_deny = op.refused or event["pace"] == "limit" or event["batch"] == "large" or learned or failed
     denied = enforce and would_deny
     if enforce:
         # Only pre-approved facts, at most one per type and sampling window.
@@ -156,7 +162,9 @@ def _decide(gate, session, policy, op, event, shape, now, adapter=None):
             gate.stream_stats.revoke(session.subject)
     _count(store, session, now, seen=1, verified=enforce and op.approved and not failed,
            denied=denied, would_deny=would_deny,
-           unknown=not op.approved, burst=burst, unusual=unusual, adapter_checks=bool(adapter),
+           parameter_checks=op.parameters, parameter_rejected=op.issue == "parameter",
+           transaction_rejected=op.issue == "transaction", unknown=not op.approved,
+           burst=burst, unusual=unusual, adapter_checks=bool(adapter),
            adapter_denied=learned, adapter_errors=failed)
     if not would_deny and not denied and not burst:
         store._run("INSERT INTO command_patterns VALUES(?,?,?,1,?) ON CONFLICT(owner,shape,period) "
@@ -175,10 +183,22 @@ def check(gate, session, op):
     policy = gate.inspections[session.channel]
     with gate.transaction() as slot:
         now = _valid(gate, session, slot)
+        if isinstance(op, Result):
+            require("responses" in policy)
+            denied = policy["mode"] == "gate" and op.blocked
+            _count(gate.site.store, session, now, response_checks=1, response_matches=op.blocked,
+                   response_denied=denied)
+            if denied:
+                envoy.sample(gate, session.channel, session.ref, session.actor, product="stream",
+                             share=policy.get("share_findings", False),
+                             marker="unusual" if op.sensitive else "burst")
+                if gate.site._decide(envoy.TARGET, {"actor": session.subject}, None)["decision"] != "pass":
+                    gate.stream_stats.revoke(session.subject)
+            return not denied
         event, shape = _project(gate.site.store, session, policy, op, now)
         adapter = policy.get("adapter")
         # A local refusal is final. Do not forward rejected input to a narrower product vocabulary.
-        if (not op.approved or event["pace"] == "limit" or event["batch"] == "large"
+        if (op.refused or event["pace"] == "limit" or event["batch"] == "large"
                 or not adapter or op.target not in adapter["targets"]):
             return _decide(gate, session, policy, op, event, shape, now)
     # Never hold the transaction or the site lock while waiting for a different process.

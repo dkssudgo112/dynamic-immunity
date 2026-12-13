@@ -1,27 +1,66 @@
 {
+  "memcached": {
+    "direct_app_checked": true,
+    "inspected": 7,
+    "rejected": 3,
+    "response_withheld": 1,
+    "unapproved_key_absent": true
+  },
   "mysql": {
-    "blocked_updates": 1,
-    "inspected": 9,
+    "blocked_updates": 2,
+    "direct_app_checked": true,
+    "inspected": 15,
+    "parameter_rejected": 1,
     "prepared_reads": 2,
     "prepared_reads_blocked": 1,
+    "response_withheld": 1,
     "row_unchanged": true
   },
   "postgresql": {
-    "blocked_updates": 1,
-    "inspected": 5,
+    "blocked_updates": 2,
+    "direct_app_checked": true,
+    "inspected": 7,
+    "parameter_rejected": 1,
     "prepared_reads": 2,
     "prepared_reads_blocked": 1,
+    "response_withheld": 1,
     "row_unchanged": true
   },
   "redis": {
-    "blocked_commands_at_redis": 0,
+    "blocked_commands_applied": 0,
+    "direct_app_checked": true,
+    "eval_and_evalsha": true,
     "fragment_and_pipeline": true,
-    "inspected": 8,
+    "inspected": 19,
     "learned_denials": 1,
+    "lua_rejected": 4,
     "mixed_namespace_deletes_blocked": 1,
+    "mixed_transaction_rejected": 1,
+    "native_acl_without_gateway": true,
     "native_mtls": true,
+    "native_stats": true,
     "other_principal_preserved": true,
-    "oversize_batches_blocked": 1
+    "oversize_batches_blocked": 1,
+    "response_withheld": 1,
+    "transaction_discarded": true
   },
-  "scope": "Disposable native servers, synthetic data, review labels, approvals and soak clock"
+  "scope": "Disposable native servers, synthetic data, review labels, approvals and soak clock",
+  "valkey": {
+    "blocked_commands_applied": 0,
+    "direct_app_checked": true,
+    "eval_and_evalsha": true,
+    "fragment_and_pipeline": true,
+    "inspected": 19,
+    "learned_denials": 1,
+    "lua_rejected": 4,
+    "mixed_namespace_deletes_blocked": 1,
+    "mixed_transaction_rejected": 1,
+    "native_acl_without_gateway": true,
+    "native_mtls": true,
+    "native_stats": true,
+    "other_principal_preserved": true,
+    "oversize_batches_blocked": 1,
+    "response_withheld": 1,
+    "transaction_discarded": true
+  }
 }

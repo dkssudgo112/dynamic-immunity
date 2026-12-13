@@ -107,6 +107,13 @@ def validate_groups(groups, options):
 
 
 def register(add):
+    acl = add("cache-acl", "preview a disabled Redis or Valkey ACL user from a reviewed channel",
+              "inventory", "channel", "user")
+    acl.add_argument("--sha256", required=True, help="reviewed stream-config digest")
+    stats = add("cache-stats", "compare native INFO commandstats from stdin with a cache channel",
+                "inventory", "channel")
+    stats.add_argument("--sha256", required=True, help="reviewed stream-config digest")
+    add("script-id", "hash exact Lua script bytes from stdin for a reviewed cache contract")
     add("statement-id", "hash exact SQL bytes from stdin for a reviewed stream contract")
     cmd = add("stream-config", "prepare continuous checks for TCP sessions including server-first services",
               "tenant", "group", "directory")
@@ -188,6 +195,14 @@ def validate_profile(data):
     require(type(data["loopback"]) is bool and type(data["port"]) is int and 1 <= data["port"] <= 65535)
     require(receiver.DNS.fullmatch(data["server"]) and receiver.DNS.fullmatch(data["server"].partition(".")[2]))
     require(not data["server"].rsplit(".", 1)[1].isdigit())
+
+
+def cache_policy(args):
+    _, cfg = sources.inventory(args.inventory, None)
+    group, = cfg["catalogs"]
+    validate(group)
+    require(not cfg["systems"] and digest(group) == args.sha256)
+    return group["access"]["plan"]["inspection"][args.channel]
 
 
 def profile(args):

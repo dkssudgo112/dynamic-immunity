@@ -104,15 +104,20 @@ def _attach_window(proof, item, key, ref, now_ms):
 
 
 def _attach_commands(proof, item, key, policy, now):
-    from ..control.command_guard import COUNTS
+    from ..control.command_guard import COUNTS, LEGACY_COUNT
 
     at, values = proof["command_checks"][key]
     require(type(at) is int and now-WINDOW < at <= now)
-    require(isinstance(values, list) and len(values) == len(COUNTS))
+    require(isinstance(values, list) and len(values) in (LEGACY_COUNT, len(COUNTS)))
+    if len(values) == LEGACY_COUNT:
+        values = values + [0] * (len(COUNTS) - LEGACY_COUNT)
     require(all(type(v) is int and v >= 0 for v in values))
     counts = dict(zip(COUNTS, values))
     require(counts["adapter_unavailable"] <= 1 and counts["adapter_denied"] <= counts["adapter_checks"])
-    require(all(counts[k] <= counts["seen"] for k in COUNTS if k != "invalid_frames"))
+    require(all(counts[k] <= counts["seen"] for k in COUNTS
+                if k != "invalid_frames" and not k.startswith("response_")))
+    require(counts["response_denied"] <= counts["response_matches"] <= counts["response_checks"])
+    require(counts["parameter_rejected"] <= counts["parameter_checks"])
     require(policy["mode"] == "gate" or not counts["verified"])
     item["command_checks"] = dict(counts, at=at, expires=min(proof["until"], at + WINDOW),
                                   protocol=policy["protocol"], mode=policy["mode"])
