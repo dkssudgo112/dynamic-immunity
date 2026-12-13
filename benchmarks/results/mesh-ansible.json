@@ -1,0 +1,14 @@
+{
+  "expanded": 64,
+  "initial": 2,
+  "one_envoy_process": true,
+  "publication_to_first_observed_new_route_ms": 283.83,
+  "remaining_route_verified": true,
+  "scope": "64 isolated local Unix socket services with distinct synthetic replies, loopback mTLS and a single Envoy process. Includes polling delay.",
+  "source": "ansible-inventory --list, ansible-core 2.22.1",
+  "verified_http": 32,
+  "verified_tcp": 32,
+  "withdrawn": 32,
+  "withdrawn_reached_service": 0,
+  "wrong_destination": 0
+}

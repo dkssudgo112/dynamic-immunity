@@ -104,6 +104,9 @@ The checks cover [HTTP requests](https://www.envoyproxy.io/docs/envoy/latest/con
 PYTHONPATH=src python scripts/mesh_lab.py --envoy /path/to/envoy \
   --envtest /path/to/envtest --redis /path/to/redis-server --dynamic --rounds 30
 PYTHONPATH=src python benchmarks/mesh.py --size 1024 --rounds 5
+PYTHONPATH=src python scripts/mesh_directory_lab.py --envoy /path/to/envoy --ansible /path/to/ansible-inventory
 ```
+
+The [live Ansible trial](../benchmarks/results/mesh-ansible.json) generates three directories with `ansible-inventory --list`. One Envoy process handles 2, 64 and then 32 entries. Distinct replies from 32 HTTP and 32 TCP services verify routing. The withdrawn 32 received no further data and a remaining service still worked.
 
 The [lab](../scripts/mesh_lab.py) runs an isolated Kubernetes API and etcd, Envoy 1.40.2, an HTTP app and password-protected Redis. Dynamic routing exercises backend mutual TLS and a dedicated Redis Unix socket. Workloads, risk signals, approvals and pilot timing are synthetic. No Kubernetes worker or production network is involved. The [1,024-member benchmark](../benchmarks/results/mesh-directory.json) measures signing and publication for a synthetic Ansible inventory.

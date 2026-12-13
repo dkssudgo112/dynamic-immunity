@@ -117,6 +117,9 @@ immunity --home OBSERVER onboard connections --history
 PYTHONPATH=src python scripts/mesh_lab.py --envoy /path/to/envoy \
   --envtest /path/to/envtest --redis /path/to/redis-server --dynamic --rounds 30
 PYTHONPATH=src python benchmarks/mesh.py --size 1024 --rounds 5
+PYTHONPATH=src python scripts/mesh_directory_lab.py --envoy /path/to/envoy --ansible /path/to/ansible-inventory
 ```
+
+[Ansible 실행 시험](../benchmarks/results/mesh-ansible.json)은 `ansible-inventory --list`로 격리된 명부를 만들고 한 Envoy 프로세스에서 연결 대상을 2개, 64개, 32개로 변경한다. 각각 다른 응답을 보내는 로컬 HTTP 서비스 32개와 TCP 서비스 32개의 목적지를 대조한다. 32개를 제외한 뒤에는 해당 요청이 백엔드에 도달하지 않았고 남은 서비스는 정상적으로 응답했다.
 
 [실제 연동 시험](../scripts/mesh_lab.py)은 격리된 Kubernetes API 서버와 etcd, Envoy 1.40.2, HTTP 앱, 인증을 요구하는 Redis를 사용한다. 동적 경로에서는 HTTP 백엔드의 상호 TLS와 Redis 전용 Unix 소켓을 확인한다. 업무와 위험 신호, 승인, 시범 시간은 시험용이다. 실제 Kubernetes 워커나 기업망을 사용하지 않았다. [1,024건 시험](../benchmarks/results/mesh-directory.json)은 모의 Ansible 명부의 서명·파일 발행을 측정한다.
