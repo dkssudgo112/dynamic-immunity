@@ -8,11 +8,11 @@ One connected provider is enough. `immunity status` and `immunity defender statu
 
 | Provider | What it needs | Used as |
 |---|---|---|
-| `claude` | Claude Code CLI on `PATH`, signed in | judge, code reader, patch author |
+| `claude` | Claude Code CLI supporting `--bare` and a dedicated `IMMUNITY_CLAUDE_CLI_API_KEY` | judge, code reader, patch author |
 | `codex` | Codex CLI on `PATH`, signed in | judge, code reader, patch author |
 | `agy` | Antigravity CLI on `PATH`, signed in | judge, code reader |
 | `gemini` | Gemini CLI on `PATH`, signed in | judge, code reader |
-| `anthropic` | `pip install "dynamic-immunity[anthropic]"`; `ant auth login` or `ANTHROPIC_API_KEY` | judge |
+| `anthropic` | `pip install "dynamic-immunity[anthropic]"` and `ANTHROPIC_API_KEY` without an alternate auth token | judge |
 | `openai` | `OPENAI_API_KEY`, `IMMUNITY_OPENAI_MODEL`; `OPENAI_BASE_URL` for a compatible gateway | judge |
 | `google` | `GEMINI_API_KEY`, `IMMUNITY_GEMINI_MODEL` | judge |
 
@@ -34,7 +34,7 @@ A CLI being on `PATH` does not prove it is signed in or reachable. A provider th
 
 The prompt contains text attackers wrote, so each CLI is started with as little power as it allows:
 
-- `claude -p` with no tools at all, no setting sources and no MCP servers. It does not inherit your personal instructions, hooks or plugins.
+- `claude -p --bare` with no tools for completions, no setting sources and no MCP servers. Automation uses the dedicated API key. [Provider authentication boundaries](extensions.md#credentials-and-terms)
 - `codex exec` in a read-only sandbox, in an empty temporary directory.
 - `gemini -p` and `agy -p` in plan (read-only) mode, in an empty temporary directory.
 

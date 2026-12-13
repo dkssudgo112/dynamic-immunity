@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add [versioned plugins and rotating product grants](docs/extensions.md), path and query binding, cursor collection, typed binary clients and vendor-side handlers. Generate Git, Gerrit, Jenkins and Linux file permission hooks. Keep model login state separate from product grants. Automated Claude Code calls now require `IMMUNITY_CLAUDE_CLI_API_KEY`.
+- Build the optional [GPL Linux module sensor](drivers/linux/README.md) separately. Test its lifecycle and Linux file permission decisions inside a network-free guest. Reserve the outage fixture port during parallel Rust tests.
+
 - Add guided and scripted onboarding, explicit CLI or API authors, optional independent decoder generation and a [product client, collector and authorization hooks](docs/onboarding.md#generate-a-product-client) for paired OpenAPI data. Verify two releases against a real loopback product API.
 - Bundle the [Codex-authored learner](benchmarks/results/agent-cli-lineage.json) after replaying both generations and 30 additional task sets. Keep the existing research procedure and saved local learning history.
 

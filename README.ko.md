@@ -130,6 +130,8 @@ Defender는 기본 6시간마다 방어 실험을 진행합니다. **Arena**는 
 
 `immunity onboard providers`로 Codex·Claude Code·agy·Gemini CLI와 API 설정을 확인할 수 있습니다. 두 모델을 지정하면 같은 자료에서 작업 해석 함수를 각각 작성하고 엔진이 결과를 대조합니다. [설정과 API 연동](docs/connectors.ko.md) · [승인과 배포](docs/onboarding.ko.md) · [등록 스킬](.agents/skills/immunity-onboard/SKILL.md)
 
+**제품별 연결**은 `immunity onboard plugins`에서 확인하세요. Git·Gerrit·Jenkins 훅, Linux 파일 열기 검사, 모듈 변경 감시를 제공합니다. OpenAPI에서 경로 변수·쿼리·커서 페이지·제품용 OAuth 토큰 갱신을 설정하거나, 별도 바이너리 규격에 맞춘 클라이언트와 브리지를 생성할 수 있습니다. [플러그인과 인증 운영 가이드](docs/extensions.ko.md)
+
 | 보호 대상 | 연결 지점 | 적용 범위 |
 |---|---|---|
 | 웹 서비스·API | [리버스 프록시, nginx, WSGI·ASGI](docs/deployment.md#servers) | 요청을 전달하기 전에 검사합니다. nginx `auth_request` 경로에서는 본문을 읽지 않습니다. |
@@ -244,4 +246,4 @@ python benchmarks/enterprise.py --seeds 20 --calls 10000
 | 검증과 안전 | [Arena](docs/arena.md) · [방어 실험](docs/defense-experiments.ko.md) · [위협 모델](docs/threat-model.md) · [데이터와 장애 처리](docs/safety.md) |
 | 프로젝트 | [코드 안내](docs/internals.md) · [참고한 연구와 도구](docs/prior-art.md) · [변경 이력](CHANGELOG.md) · [기여 방법](CONTRIBUTING.md) |
 
-보안 취약점은 [비공개 제보 절차](SECURITY.md)를 이용해 주세요. 라이선스는 [Apache 2.0](LICENSE)입니다.
+보안 취약점은 [비공개 제보 절차](SECURITY.md)를 이용해 주세요. 본체는 [Apache 2.0](LICENSE), 선택 설치하는 [Linux 커널 모듈](drivers/linux/README.md)은 [GPL-2.0-only](drivers/linux/COPYING)입니다.

@@ -306,8 +306,19 @@ fn a_policy_that_is_no_longer_kept_current_decides_nothing() {
 
 #[test]
 fn passes_when_the_engine_is_away_but_still_refuses() {
-    let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let edge = Edge::start(unused, Some(&policy("203.0.113.9", 1000)), &[]);
+    // Keep the port reserved throughout the test. A parallel stand-in could otherwise
+    // claim the released port and turn the simulated outage into a real engine reply.
+    let unavailable = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = unavailable.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for connection in unavailable.incoming() {
+            if connection.is_err() {
+                break;
+            }
+            drop(connection);
+        }
+    });
+    let edge = Edge::start(port, Some(&policy("203.0.113.9", 1000)), &[]);
     assert_eq!(edge.ask(&check("/a?q=union+select", "203.0.113.7", "")), UNREACHABLE);
     assert_eq!(edge.ask("GET /immunity/health HTTP/1.1\r\n\r\n"), UNREACHABLE);
     assert_eq!(edge.ask(&check("/a?q=union+select", "203.0.113.9", "")), BLOCKED);

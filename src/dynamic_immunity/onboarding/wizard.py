@@ -9,7 +9,7 @@ from ..control import gates, service
 from ..control.model import digest, require
 from ..defender import authors
 from ..demo.onboarding import SPEC, paired, panel, product_spec
-from . import adapter, discovery, kit, learning, setup, workflow
+from . import adapter, discovery, kit, learning, plugins, setup, workflow
 
 
 def options(parser):
@@ -19,6 +19,8 @@ def options(parser):
     parser.add_argument("--training")
     parser.add_argument("--intent", help="explicit spec, trust and nodes for six separate role templates")
     parser.add_argument("--openapi")
+    parser.add_argument("--plugin", help="bundled plugin ID or local manifest path")
+    parser.add_argument("--sha256", help="reviewed canonical manifest digest")
     parser.add_argument("--source", help="audit GET operation ID for paired examples")
     parser.add_argument("--provider", choices=("local", "defender", *authors.NAMES))
     parser.add_argument("--fallback", action="append", choices=authors.NAMES, default=[])
@@ -102,12 +104,20 @@ def run(engine, outbox, args):
     interactive = not args.non_interactive and sys.stdin.isatty()
     if interactive:
         print("Dynamic Immunity | No keys needed here. Existing credentials stay with the provider.", file=sys.stderr)
-    require(not args.example or not any((args.intent, args.training, args.openapi, args.source)),
+    require(not args.example or not any((args.intent, args.training, args.openapi, args.source, args.sha256)),
             "example data cannot provision a deployment")
+    require(not args.plugin or not any((args.openapi, args.source, args.intent)))
+    require(not args.sha256 or args.plugin)
     intent = service.read(args.intent) if args.intent else None
     if args.example:
-        spec = dict(product_spec(), mode="observe")
-        rows = paired("example")
+        if args.plugin:
+            from ..demo import extensions
+            require(args.plugin in (*plugins.NATIVES, "sample-vault"), "choose a bundled demo")
+            spec = dict(extensions.specification(args.plugin), mode="observe")
+            rows = extensions.examples(args.plugin, "example")
+        else:
+            spec = dict(product_spec(), mode="observe")
+            rows = paired("example")
         training = "training.json"
     else:
         if intent is not None:
@@ -124,10 +134,15 @@ def run(engine, outbox, args):
         require(isinstance(rows, list) and 0 < len(rows) <= discovery.LIMIT)
         if intent is None:
             spec["targets"] = sorted({row["target"] for row in rows})
-            path = args.openapi or (_ask("Optional local OpenAPI JSON") if interactive else None)
+            path = args.openapi or (_ask("Local OpenAPI JSON or plugin ID (optional)")
+                                    if interactive and not args.plugin else None)
+            plugin = args.plugin or (path if path in plugins.NATIVES else None)
+            if plugin:
+                spec["plugin"] = plugins.pin(plugin, args.sha256)
+                path = None
             if path:
                 spec["openapi"] = service.read(path)
-            if "request" in rows[0] or args.source:
+            if not plugin and ("request" in rows[0] or args.source):
                 require(path, "paired examples need a local OpenAPI document")
                 spec["integration"] = paired_contract(spec, rows, args.source)
     require(type(args.calls_per_day) is int and 1 <= args.calls_per_day <= 16)
@@ -169,6 +184,7 @@ def run(engine, outbox, args):
         [profile["tenant"], profile["system"]])[:16]
     require(not directory.exists(), "directory exists, inspect or register its designer.json instead")
     review = {"stage": "prepared", "mode": profile["mode"], "system": profile["system"], "author": selected,
+              "plugin": profile.get("interface", {}).get("plugin"),
               "format": identified["format"], "targets": profile["targets"], "samples": len(rows),
               "source_hint": discovered["source_type"], "api_methods": discovered["declared_methods"],
               "reviewer": spec.get("reviewer"),
@@ -189,6 +205,8 @@ def run(engine, outbox, args):
     _save(directory / "spec.json", spec)
     if args.example:
         _save(directory / training, rows)
+        if "plugin" in spec:
+            _save(directory / "plugin.json", spec["plugin"]["manifest"])
     if "interface" in profile:
         review["kit"] = kit.generate(spec, directory / "sdk")
     if args.register or (interactive and _ask("Run the design trial and schedule it? Models may incur charges.",

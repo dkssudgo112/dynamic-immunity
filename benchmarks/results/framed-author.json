@@ -1,0 +1,35 @@
+{
+  "calls": 1,
+  "model": "gpt-5.4-mini",
+  "projection": {
+    "exportBatch": {
+      "author": "openai",
+      "code": "def project(fields):\n    return [fields[0], fields[1]]",
+      "outputs": [
+        0,
+        2
+      ],
+      "paths": [
+        "/approved",
+        "/scope",
+        "/size"
+      ]
+    }
+  },
+  "provider": "openai",
+  "review_panel": {
+    "adapter_errors": 0,
+    "binding_failures": 0,
+    "correct": 16,
+    "detected": 4,
+    "false_positive": 0,
+    "missed": 0,
+    "normal": 12,
+    "operations": {
+      "service.export": 16
+    },
+    "rows": 16,
+    "unknown_normal": 0
+  },
+  "scope": "synthetic paired frames, observation only"
+}

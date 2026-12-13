@@ -31,7 +31,9 @@ jobs:
           PYTHONPATH: src
       - name: Exercise adapter generation and two signed releases on loopback
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
-        run: python scripts/onboard_lab.py --schema-change --integration
+        run: |
+          python scripts/onboard_lab.py --schema-change --integration
+          python scripts/extension_lab.py
         env:
           PYTHONPATH: src
 
@@ -81,7 +83,7 @@ jobs:
       - name: Get a matching kernel image and headers from Ubuntu
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends linux-headers-virtual qemu-system-x86 busybox-static cpio
+          sudo apt-get install -y --no-install-recommends linux-headers-virtual qemu-system-x86 busybox-static cpio python3.12
           cd "$RUNNER_TEMP"
           version="$(apt-cache depends linux-image-virtual | sed -n 's/.*Depends: linux-image-\([0-9].*-generic\)$/\1/p' | head -1)"
           test -d "/lib/modules/$version/build"

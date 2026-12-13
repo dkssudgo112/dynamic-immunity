@@ -1,0 +1,61 @@
+{
+  "framed": {
+    "audit_records": 16,
+    "delivered": 1,
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "refused_before_dispatch": 1
+  },
+  "gerrit-review": {
+    "accepted": 1,
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "product": "synthetic host callback",
+    "refused": 1
+  },
+  "git-receive": {
+    "deletion_refused": true,
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "ref_preserved": true,
+    "updated": true
+  },
+  "jenkins-deploy": {
+    "accepted": 1,
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "product": "synthetic host callback",
+    "refused": 1
+  },
+  "linux-open": {
+    "gate": {
+      "denied": 1,
+      "drift": 0,
+      "novel": 0,
+      "revision": 1,
+      "total": 2
+    },
+    "product": "signed local callback, kernel opens exercised separately in Linux"
+  },
+  "source": "Local signed releases. Synthetic principals, approval, health and observation clock."
+}

@@ -130,6 +130,8 @@ A rule that catches a recorded incident can still interfere with legitimate work
 
 Use `immunity onboard providers` to check Codex, Claude Code, agy, Gemini CLI and API configuration. Two providers can independently write decoders for the same task. The engine compares their answers. [Generate a client](docs/onboarding.md#generate-a-product-client) · [Approval and rollout](docs/onboarding.md#approve-and-roll-out) · [Operator skill](.agents/skills/immunity-onboard/SKILL.md)
 
+**Product plugins** include Git, Gerrit, Jenkins and Linux file permission hooks. Run `immunity onboard plugins` to inspect their capabilities. Add dynamic OpenAPI parameters, pagination and rotating product grants or generate a binary client and vendor bridge from a reviewed manifest. [Authentication, custom protocols and Linux monitoring](docs/extensions.md)
+
 | System | Integration | What it can do |
 |---|---|---|
 | Web services and APIs | [Reverse proxy, nginx, WSGI or ASGI](docs/deployment.md#servers) | Check requests before forwarding. The nginx `auth_request` path cannot inspect the body. |
@@ -244,4 +246,4 @@ python benchmarks/enterprise.py --seeds 20 --calls 10000
 | Verification and safety | [Arena](docs/arena.md) · [Benchmarks](benchmarks/README.md) · [Threat model](docs/threat-model.md) · [Safety](docs/safety.md) |
 | Project | [Code map](docs/internals.md) · [Prior art](docs/prior-art.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |
 
-Report vulnerabilities through the [private disclosure process](SECURITY.md). Distributed under the [Apache License 2.0](LICENSE).
+Report vulnerabilities through the [private disclosure process](SECURITY.md). The application uses the [Apache License 2.0](LICENSE). The optional [Linux driver](drivers/linux/README.md) uses [GPL-2.0-only](drivers/linux/COPYING).

@@ -24,7 +24,7 @@ def contract(spec):
     """The operator, never the model or OpenAPI document, grants a veto scope."""
     require(isinstance(spec, dict) and set(spec) <= {
         "tenant", "system", "mode", "targets", "fields", "openapi", "format", "actor", "time",
-        "reviewer", "integration",
+        "reviewer", "integration", "plugin",
     }, "invalid registration fields")
     tenant, system = name(spec["tenant"]), name(spec["system"])
     mode = spec.get("mode", "observe")
@@ -49,6 +49,10 @@ def contract(spec):
             require(not PRIVATE.search(field), "sensitive or outcome fields cannot be predictors")
         require(len(set(fields)) == len(fields))
     extras = {"reviewer": spec["reviewer"]} if "reviewer" in spec else {}
+    if "plugin" in spec:
+        from .plugins import plan as plugin_plan
+        require(not {"integration", "openapi"}.intersection(spec), "one signed transport per system")
+        extras["interface"] = plugin_plan(spec)
     if "integration" in spec:
         from .bridge import plan
         extras["interface"] = plan(spec)

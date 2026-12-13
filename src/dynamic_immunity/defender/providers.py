@@ -106,6 +106,19 @@ class CliProvider(Provider):
 
     def _run(self, argv: list[str], stdin: str, cwd: Path, timeout: int) -> str:
         env = dict(self.env)
+        # Product credentials and AI session tokens must never become CLI inputs.
+        for key in list(env):
+            if key.upper().startswith("DI_PRODUCT_") or key.upper() in (
+                    "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
+                del env[key]
+        claude_key = env.pop("IMMUNITY_CLAUDE_CLI_API_KEY", None)
+        if self.name == "claude":
+            if not claude_key:
+                raise ProviderError("use an operator-provided Claude Code API key")
+            env["ANTHROPIC_API_KEY"] = claude_key
+            for key in ("ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+                        "CLAUDE_CODE_USE_FOUNDRY"):
+                env.pop(key, None)
         env.pop("CLAUDECODE", None)  # lets a Claude Code session start a nested, separate one
         isolated = self.settings.get("isolated_author")
         try:
@@ -128,11 +141,16 @@ class ClaudeCli(CliProvider):
     can_explore = True
     can_patch = True
 
+    def available(self) -> tuple[bool, str]:
+        if not self.env.get("IMMUNITY_CLAUDE_CLI_API_KEY"):
+            return False, "set IMMUNITY_CLAUDE_CLI_API_KEY for automated Claude Code calls"
+        return super().available()
+
     def _argv(self, system: str, tools: str, extra: list[str]) -> list[str]:
         # No setting sources and no MCP servers: the defender must not inherit the operator's personal
         # instructions, hooks or tools, nor instruction files planted in a repository it is reading.
         # It also makes each call far cheaper, because none of that context is sent.
-        argv = [self._binary(), "-p", "--output-format", "json", "--no-session-persistence",
+        argv = [self._binary(), "-p", "--bare", "--output-format", "json", "--no-session-persistence",
                 "--setting-sources", "", "--strict-mcp-config",
                 "--system-prompt", system, "--tools", tools, *extra]
         if self.model:
@@ -251,8 +269,8 @@ class AgyCli(CliProvider):
 class AnthropicApi(Provider):
     """Claude through the official ``anthropic`` SDK, an optional dependency.
 
-    Credentials are resolved by the SDK (environment variable or an
-    ``ant auth login`` profile). A request the model declines is retried on a
+    Automation requires a separately provisioned API key.
+    A request the model declines is retried on a
     fallback model inside the same call (server-side fallbacks).
     """
 
@@ -272,10 +290,8 @@ class AnthropicApi(Provider):
         return anthropic
 
     def available(self) -> tuple[bool, str]:
-        signed_in = any(self.env.get(k) for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")) or \
-            (Path.home() / ".config" / "anthropic").is_dir()
-        if not signed_in:
-            return False, "no Anthropic credentials (run 'ant auth login' or set ANTHROPIC_API_KEY)"
+        if not self.env.get("ANTHROPIC_API_KEY") or self.env.get("ANTHROPIC_AUTH_TOKEN"):
+            return False, "set ANTHROPIC_API_KEY without a session or alternate auth token"
         try:
             self._sdk()
         except ProviderError as exc:
@@ -284,7 +300,9 @@ class AnthropicApi(Provider):
 
     def complete(self, system: str, prompt: str, *, role: str = "triage", timeout: int = 180) -> str:
         anthropic = self._sdk()
-        client = anthropic.Anthropic(timeout=float(timeout))
+        if not self.env.get("ANTHROPIC_API_KEY") or self.env.get("ANTHROPIC_AUTH_TOKEN"):
+            raise ProviderError("a dedicated Anthropic API key is required")
+        client = anthropic.Anthropic(api_key=self.env["ANTHROPIC_API_KEY"], timeout=float(timeout))
         try:
             response = client.beta.messages.create(
                 model=self.model or self.default_model,

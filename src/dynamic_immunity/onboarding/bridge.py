@@ -9,9 +9,9 @@ from ..control.model import canonical, digest, exact, parse, require
 from ..defender import authors
 from ..immune.program import Program
 from . import discovery as d
+from . import oauth, parameters
 
 OP = re.compile(r"[A-Za-z][a-zA-Z0-9_]{0,47}")
-PATH = re.compile(r"/[A-Za-z0-9_~-]+(?:/[a-zA-Z0-9_~-]+)*/?")
 LIMIT = 24
 INSTRUCTIONS = """Write a data-only Python function that projects numeric request fields into audit fields.
 Each example is a pair of input and required output arrays. Indices start at zero.
@@ -26,14 +26,16 @@ def _auth(doc, endpoint):
     require(isinstance(security, list) and len(security) == 1 and isinstance(security[0], dict)
             and len(security[0]) == 1, "each endpoint needs one explicit authentication scheme")
     label, scopes = next(iter(security[0].items()))
-    require(scopes == [])
     scheme = doc["components"]["securitySchemes"][label]
+    if scheme.get("type") == "oauth2":
+        return {"header": "Authorization", "oauth": oauth.scheme(label, scopes, scheme)}
+    require(scopes == [])
     if scheme.get("type") == "http" and scheme.get("scheme", "").lower() == "bearer":
-        return "Authorization"
+        return {"header": "Authorization"}
     require(scheme.get("type") == "apiKey" and scheme.get("in") == "header"
             and scheme.get("name", "").lower() in ("x-api-key", "api-key", "x-auth-token"),
             "use HTTP bearer or a supported API key header")
-    return scheme["name"]
+    return {"header": scheme["name"]}
 
 
 def _schema(doc, schema):
@@ -62,7 +64,7 @@ def plan(spec):
     section, doc = spec["integration"], spec["openapi"]
     require(isinstance(doc, dict) and str(doc.get("openapi", "")).startswith("3.")
             and 0 < len(doc["paths"]) <= 512)
-    require(isinstance(section, dict) and set(section) <= {"operations", "source", "fields"})
+    require(isinstance(section, dict) and set(section) <= {"operations", "source", "fields", "pagination"})
     targets, source = section["operations"], section["source"]
     require(isinstance(targets, dict) and 1 <= len(targets) <= 16 and set(targets.values()) == set(spec["targets"]))
     require(source not in targets and all(OP.fullmatch(k) for k in [*targets, source]), "invalid operation IDs")
@@ -84,10 +86,11 @@ def plan(spec):
             op = definition.get("operationId")
             if op not in targets and op != source:
                 continue
-            require(PATH.fullmatch(path) and len(path) <= 200 and method in ("get", "post", "put", "patch")
-                    and not item.get("parameters") and not definition.get("parameters") and "$ref" not in item
-                    and "$ref" not in definition, "only static JSON operations without URL parameters are supported")
-            endpoint = {"path": path, "method": method.upper(), "header": _auth(doc, definition)}
+            require(method in ("get", "post", "put", "patch") and "$ref" not in item and "$ref" not in definition)
+            params = parameters.compile_route(path, item, definition)
+            endpoint = {"path": path, "method": method.upper(), **_auth(doc, definition)}
+            if params:
+                endpoint["parameters"] = params
             if op == source:
                 require(collector is None and method == "get" and "requestBody" not in definition)
                 collector = dict(endpoint, envelope=_envelope(doc, definition), operation=op)
@@ -100,6 +103,8 @@ def plan(spec):
                     require(_schema(doc, body)["type"] == "object", "expected a JSON object body")
                 operations[op] = dict(endpoint, target=targets[op])
     require(collector and set(operations) == set(targets), "missing operation ID or collection endpoint")
+    if "pagination" in section:
+        collector["pagination"] = parameters.paging(section["pagination"], collector)
     return {"collector": collector, "operations": operations, "fields": fields}
 
 
@@ -109,7 +114,7 @@ def pair(row, interface):
     action = interface["operations"][request["operation"]]
     require(action["target"] == row["target"], "untrusted operation binding")
     require(isinstance(request["body"], dict) and len(canonical(request["body"])) <= 4096)
-    require(action["method"] != "GET" or not request["body"], "GET has no body")
+    parameters.render(action, request["body"])
 
 
 def _needed(policy, target):
@@ -230,7 +235,7 @@ def request_vector(policy, op, body):
     """Transform only the selected product fields. Unknown rule inputs must never silently pass."""
     require(isinstance(body, dict) and len(canonical(body)) <= 4096)
     action = policy["interface"]["operations"][op]
-    require(action["method"] != "GET" or not body)
+    parameters.render(action, body)
     columns = policy["mapping"]["columns"]
     vector = [0] * len(columns)
     projection = policy["projection"].get(op)

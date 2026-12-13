@@ -120,3 +120,7 @@ Source was read; nothing was installed or run. What was measured afterwards is i
 ## Names
 
 At the time of writing, the PyPI names `dynamic-immunity` and `dynimmune` were unused. Nearby names in the same space are `immunity-agent` (an alias of Prismor) and the "AgentImmune" preprint. We did not check trademark databases.
+
+## Product registration and extension lifecycle
+
+The [OpenClaw manifest registry](https://github.com/openclaw/openclaw/blob/7f94d6aa57fc72a68b483cf82a5c3e23a58040c3/src/plugins/manifest-registry.ts), [activation planner](https://github.com/openclaw/openclaw/blob/7f94d6aa57fc72a68b483cf82a5c3e23a58040c3/src/plugins/activation-planner.ts) and [refresh queue](https://github.com/openclaw/openclaw/blob/7f94d6aa57fc72a68b483cf82a5c3e23a58040c3/src/agents/auth-profiles/oauth-refresh-queue.ts) informed our separation of installation, activation and credential renewal. OpenClaw is [MIT licensed](https://github.com/openclaw/openclaw/blob/7f94d6aa57fc72a68b483cf82a5c3e23a58040c3/LICENSE). We wrote our own [registry](../src/dynamic_immunity/onboarding/plugins.py) and [product grant manager](../src/dynamic_immunity/onboarding/oauth.py).

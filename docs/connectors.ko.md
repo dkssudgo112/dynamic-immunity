@@ -2,6 +2,8 @@
 
 [등록과 서명 절차](onboarding.ko.md) · [실제 CLI 실험 기록](../benchmarks/results/onboarding-cli.json) · [코드 생성기](../src/dynamic_immunity/onboarding/kit.py) · [English](onboarding.md#generate-a-product-client)
 
+[플러그인과 OAuth 운영 가이드](extensions.ko.md)에서 Git·Gerrit·Jenkins, 독자적인 바이너리 규격, 동적 API와 Linux 연동 방법을 확인할 수 있다.
+
 감사 로그에는 `scope`와 `pathway`가 남지만, 실제 반출 API는 `report.range`와 `report.approval`을 받는다고 하자. 차단하려면 요청을 보내기 전에 두 표현을 연결해야 한다. 이 작업을 자동화한다.
 
 | 결과물 | 만드는 주체 | 검증 방법 |
@@ -41,7 +43,7 @@ immunity --home .immunity/design onboard providers --probe codex
 | 이름 | 실행 방식 |
 |---|---|
 | `codex` | [Codex CLI](https://developers.openai.com/codex/noninteractive/)의 일회성 읽기 전용 실행. 사용자 설정 파일을 건너뛰고 셸·앱·훅·다중 에이전트 기능 비활성화 요청 |
-| `claude` | [Claude Code](https://code.claude.com/docs/en/cli-reference)로 도구 없이 실행. 로그인 사용 또는 해당 프로세스에만 `IMMUNITY_CLAUDE_CLI_API_KEY` 제공 |
+| `claude` | [Claude Code](https://code.claude.com/docs/en/cli-reference)의 `--bare` 모드 사용. 자동화 전용 `IMMUNITY_CLAUDE_CLI_API_KEY` 필요 |
 | `agy` | Antigravity CLI의 계획 모드와 샌드박스 사용. 슬래시 명령 확장 차단 옵션 필요 |
 | `gemini` | [Gemini CLI 계획 모드](https://geminicli.com/docs/cli/plan-mode/). `--approval-mode`와 `--extensions`가 지원되는 버전 필요 |
 | `openai`, `anthropic`, `google` | API 제공자. OpenAI와 Google은 모델 이름도 지정한다. Anthropic은 선택형 SDK가 필요하다. |
@@ -91,7 +93,7 @@ immunity --home .immunity/design onboard wizard .immunity/ledger --non-interacti
 }
 ```
 
-지원 범위는 고정 경로, GET, JSON 객체를 받는 POST·PUT·PATCH, HTTP Bearer 또는 지정된 API 키 헤더다. 감사용 GET은 JSON 배열이나 배열 속성이 하나인 객체를 반환해야 한다. URL 변수, 쿼리 매개변수, 외부 참조, OAuth 갱신, 페이지 순회, 임의의 제품별 프로토콜은 지원하지 않는다. 감사 로그와 요청의 값이 직접 대응해야 한다. 날짜 변환이나 별도의 코드 사전이 필요하면 신뢰된 앱에서 먼저 정규화한다.
+지원 범위는 경로 변수와 쿼리, GET, JSON 객체를 받는 POST·PUT·PATCH, HTTP Bearer, API 키 헤더와 [제품용 OAuth 갱신](extensions.ko.md)이다. 감사용 GET은 JSON 배열이나 배열 속성이 하나인 객체를 반환해야 한다. 커서 방식의 페이지 순회를 지원한다. 외부 참조는 따라가지 않는다. 감사 로그와 요청의 값이 직접 대응해야 한다. 날짜 변환이나 별도의 코드 사전이 필요하면 신뢰된 앱에서 먼저 정규화한다.
 
 ## 4. 검토할 이벤트 수집 및 앱 연결
 

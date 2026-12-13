@@ -10,7 +10,7 @@ import time
 from ..control import gates, service
 from ..control.model import Refused, canonical, exact, parse, require
 from ..defender import authors
-from . import discovery, kernel, kit, setup, wizard, workflow
+from . import discovery, kernel, kit, oauth, plugins, setup, wizard, workflow
 
 
 def register(parser):
@@ -21,6 +21,10 @@ def register(parser):
             p.add_argument(field)
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
+    catalog = add("plugins", "show built-in capabilities or inspect a local plugin or registry")
+    catalog.add_argument("manifest", nargs="?")
+    install = add("plugin-install", "install a pinned manifest without activating it", "manifest", "directory")
+    install.add_argument("--sha256", required=True)
     driver = add("driver", "generate the optional Linux sensor Kbuild project without loading it", "directory")
     driver.add_argument("--sources", default="drivers/linux")
     driver.add_argument("--capacity", type=int, default=128)
@@ -31,9 +35,19 @@ def register(parser):
     providers.add_argument("--probe", choices=authors.NAMES, help="make one synthetic author call")
     providers.add_argument("--model")
     add("kit", "generate the product-specific Python client, audit collector and hooks", "spec", "directory")
-    pull = add("pull", "read unlabelled JSON events into a private review inbox", "spec", "directory")
-    pull.add_argument("--origin", required=True, help="operator-provided HTTPS origin or loopback test service")
-    pull.add_argument("--key-env", required=True, help="reader credential environment variable name")
+    pull = add("pull", "read unlabelled API or binary events into a private review inbox", "spec", "directory")
+    pull.add_argument("--origin", required=True, help="operator-provided HTTPS, TLS or loopback origin")
+    credential = pull.add_mutually_exclusive_group(required=True)
+    credential.add_argument("--key-env", help="reader credential environment variable name")
+    credential.add_argument("--oauth", help="private product reader grant directory")
+    pull.add_argument("--parameters", help="local JSON path and query arguments")
+    auth = add("oauth-init", "bind an operator-authorized product grant to a new private directory",
+               "spec", "directory")
+    auth.add_argument("--role", choices=("reader", "service"), required=True)
+    for flag in ("origin", "client-id", "refresh-env", "token-url"):
+        auth.add_argument("--" + flag, required=True)
+    auth.add_argument("--secret-env")
+    add("oauth-status", "show only product grant health, expiry and generation", "directory")
     pull.add_argument("--interval", type=int, help="repeat every N seconds, 10 or more")
     add("discover", "infer product and capabilities from an offline record array", "records").add_argument("--openapi")
     add("prepare", "write role templates to a new directory without secrets or activation", "intent", "directory")
@@ -103,17 +117,33 @@ def run(args):
             wizard.options(parser)
             args = parser.parse_args([], namespace=args)
             args.task = "wizard"
+        if args.task == "plugins":
+            emit(plugins.catalog(args.manifest))
+            return 0
+        if args.task == "plugin-install":
+            emit(plugins.install(args.manifest, args.directory, args.sha256))
+            return 0
         if args.task == "driver":
             emit(kernel.generate(args.directory, args.sources, args.capacity))
             return 0
         if args.task == "kit":
             emit(kit.generate(service.read(args.spec), args.directory))
             return 0
+        if args.task == "oauth-init":
+            emit(oauth.initialize(kit.manifest(service.read(args.spec)), args.directory, role=args.role,
+                                  product=args.origin, token_url=args.token_url, client_id=args.client_id,
+                                  refresh_env=args.refresh_env, secret_env=args.secret_env))
+            return 0
+        if args.task == "oauth-status":
+            emit(oauth.status(args.directory))
+            return 0
         if args.task == "pull":
             require(args.interval is None or 10 <= args.interval <= 86400, "invalid collector interval")
             spec = service.read(args.spec)
+            reader = oauth.Session(kit.manifest(spec), "reader", args.origin, args.oauth) if args.oauth else args.key_env
+            arguments = service.read(args.parameters) if args.parameters else None
             while True:
-                emit(kit.snapshot(spec, args.origin, args.key_env, args.directory))
+                emit(kit.snapshot(spec, args.origin, reader, args.directory, arguments))
                 if args.interval is None:
                     return 0
                 time.sleep(args.interval)

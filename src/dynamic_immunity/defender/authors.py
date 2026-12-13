@@ -11,7 +11,7 @@ from .providers import REGISTRY, CliProvider, ProviderError, Roster
 
 FLAGS = {
     "codex": ("--ignore-user-config", "--ephemeral", "--sandbox", "--disable"),
-    "claude": ("--strict-mcp-config", "--setting-sources", "--tools", "--no-session-persistence"),
+    "claude": ("--bare", "--strict-mcp-config", "--setting-sources", "--tools", "--no-session-persistence"),
     "agy": ("--sandbox", "--disable-slash-commands", "--mode"),
     "gemini": ("--approval-mode", "--extensions"),
 }
@@ -19,7 +19,7 @@ NAMES = (*FLAGS, "openai", "anthropic", "google")
 COMMON = frozenset(("PATH", "HOME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "LANG",
                     "LC_ALL", "USER", "USERNAME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA",
                     "APPDATA", "PROGRAMFILES", "PROGRAMDATA", "PATHEXT", "COMSPEC", "XDG_CONFIG_HOME"))
-CREDENTIALS = {"claude": ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"),
+CREDENTIALS = {"claude": ("IMMUNITY_CLAUDE_CLI_API_KEY",),
                "codex": ("CODEX_HOME",), "gemini": ("GEMINI_CLI_HOME",), "agy": ()}
 
 
@@ -34,8 +34,6 @@ def isolated(provider):
         return provider
     allowed = COMMON.union(CREDENTIALS[provider.name])
     env = {k: v for k, v in provider.env.items() if k.upper() in allowed}
-    if provider.name == "claude" and provider.env.get("IMMUNITY_CLAUDE_CLI_API_KEY"):
-        env["ANTHROPIC_API_KEY"] = provider.env["IMMUNITY_CLAUDE_CLI_API_KEY"]
     return type(provider)({"isolated_author": True, "model": provider.model}, env)
 
 

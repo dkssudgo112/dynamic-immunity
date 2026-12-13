@@ -1,6 +1,6 @@
 ---
 name: immunity-onboard
-description: Register a user-owned product in Dynamic Immunity, select CLI or API authors, generate and verify an OpenAPI collector, product client or adapter, or review a staged rollout. Use for 신규 시스템 등록, 어댑터 생성, 제품 API 연동, 변경된 이벤트 형식 검증 and pilot recovery.
+description: Register an authorized system in Dynamic Immunity, select CLI or API authors, verify rotating OAuth grants, generate product clients, native hooks or binary bridges and review a staged rollout. Use for 신규 시스템 등록, 어댑터 생성, 제품 API 연동, 플러그인 검증 and pilot recovery.
 ---
 
 # Dynamic Immunity 시스템 등록
@@ -8,6 +8,8 @@ description: Register a user-owned product in Dynamic Immunity, select CLI or AP
 저장소의 [API 연결 방법](../../../docs/connectors.ko.md), [배포 안내](../../../docs/onboarding.ko.md)와 현재 설치의 `immunity onboard --help`를 기준으로 작업한다. 실제 제품의 관리 권한과 실험 범위를 먼저 구분한다.
 
 새 설정은 `immunity --home DESIGN_HOME onboard wizard PRIVATE_DIR --non-interactive`에 조직·제품·훈련 자료 옵션을 붙여 생성한다. `onboard providers`의 `unchecked`는 설치 상태만 뜻한다. 제공자 사용이 허용된 경우 `--probe`로 합성 입력을 검사한다. 사용자 지정 없이 다른 모델에 전송하지 않는다. 기존 로그인과 환경변수 이름을 이용하고 키 원문을 요청하지 않는다.
+
+[플러그인과 권한 경계](../../../docs/extensions.ko.md)를 확인한다. `onboard plugins`에서 기본 연동을 확인하고, 외부 선언은 검토한 다이제스트와 비교한다. 설치·관찰·서명·실제 활성화를 구분한다. 모델 구독 세션을 제품 OAuth로 사용하지 않는다. 자동 Claude Code 호출은 별도 API 키가 필요하다. 커널 모듈은 사용자의 운영 시스템에 자동 설치하지 않는다.
 
 요청과 감사 로그가 짝지어진 자료면 로컬 OpenAPI 명세를 사용한다. 생성한 SDK와 `project`의 필드 대응, 두 번째 해석기 결과를 검토한다. `pull`은 운영자가 지정한 주소와 읽기 키 이름으로만 실행한다. 결과는 미분류 상태로 보관한다. 연동 시험은 `python scripts/onboard_lab.py --integration --schema-change`로 재현한다.
 

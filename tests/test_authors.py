@@ -38,6 +38,15 @@ class Authors(unittest.TestCase):
             with self.subTest(value=bad), self.assertRaises(model.Refused):
                 self.route(**bad)
 
+    def test_no_implicit_subscription_or_session_credential_for_claude(self):
+        env = {"CLAUDE_CODE_OAUTH_TOKEN": "subscription", "ANTHROPIC_AUTH_TOKEN": "session"}
+        self.assertFalse(providers.ClaudeCli(env=env).available()[0])
+        self.assertFalse(providers.AnthropicApi(env=env).available()[0])
+        with patch.object(subprocess, "run") as invoke:
+            with self.assertRaises(providers.ProviderError):
+                providers.ClaudeCli(env=env).complete("example", "{}")
+            invoke.assert_not_called()
+
     def test_explicit_defender_role_does_not_expand_fallback(self):
         self.engine.config["defender"]["roles"] = {"adapter": ["codex", "agy"]}
         with patch.object(providers.CliProvider, "available", return_value=(True, "fake")):
@@ -45,9 +54,11 @@ class Authors(unittest.TestCase):
 
     def test_cli_scratch_flags_environment_and_output_protocols(self):
         fake = {"PATH": "bin", "HOME": "/operator", "UNRELATED_SECRET": "private",
-                "DI_PANEL_KEY": "private", "ANTHROPIC_API_KEY": "private", "OPENAI_API_KEY": "private"}
+                "DI_PANEL_KEY": "private", "ANTHROPIC_API_KEY": "private", "OPENAI_API_KEY": "private",
+                "CLAUDE_CODE_OAUTH_TOKEN": "private", "DI_PRODUCT_REFRESH": "private",
+                "IMMUNITY_CLAUDE_CLI_API_KEY": "explicit-test-only"}
         for name, options in {"codex": ["--ignore-user-config", "read-only", "--ephemeral", "shell_tool"],
-                              "claude": ["--tools", "", "--strict-mcp-config", "--no-session-persistence"],
+                              "claude": ["--bare", "--tools", "", "--strict-mcp-config", "--no-session-persistence"],
                               "agy": ["--mode", "plan", "--sandbox", "--disable-slash-commands"],
                               "gemini": ["--approval-mode", "plan", "--extensions", "none"]}.items():
             with self.subTest(name=name):
@@ -57,6 +68,7 @@ class Authors(unittest.TestCase):
                     seen.append(kw["cwd"])
                     self.assertEqual(list(Path(kw["cwd"]).iterdir()), [])
                     self.assertFalse(any(value == "private" for value in kw["env"].values()))
+                    self.assertEqual(kw["env"].get("ANTHROPIC_API_KEY"), "explicit-test-only" if name == "claude" else None)
                     self.assertIn("custom", argv)
                     self.assertTrue(set(options) <= set(argv))
                     result = self.answer
@@ -185,6 +197,16 @@ class Wizard(unittest.TestCase):
         self.assertEqual(result["mode"], "observe")
         self.assertTrue((self.out / "sdk/product.py").is_file())
         self.assertEqual(json.loads((self.out / "spec.json").read_bytes())["integration"], spec["integration"])
+
+    def test_plugin_wizard_generated_example_is_observation_only(self):
+        report = self.command("wizard", self.out, "--example", "--plugin", "sample-vault", "--non-interactive",
+                              "--register")
+        self.assertEqual(report["mode"], "observe")
+        self.assertEqual(report["kit"]["plugin"], "sample-vault")
+        installed = self.command("plugin-install", self.out / "plugin.json", self.root / "registry",
+                                 "--sha256", report["plugin"]["sha256"])
+        self.assertFalse(installed["active"])
+        self.assertIn("handle_exportBatch", (self.out / "sdk/product.py").read_text())
 
     def test_failed_first_run_cannot_spend_on_a_timer(self):
         with patch.object(providers.CliProvider, "available", return_value=(False, "missing")):

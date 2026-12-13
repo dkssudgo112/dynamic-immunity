@@ -6,6 +6,7 @@ benchmarks run against a private engine with a simulated clock, and no real syst
 
 | Script | What it does | Needs |
 |---|---|---|
+| [Extension lab](../scripts/extension_lab.py) | [Five local integrations](results/extension-lab.json) using independent signing roles, a simulated observation clock, Git and binary loopback. [Model field projection](results/framed-author.json) is a separate recorded trial. | `PYTHONPATH=src python scripts/extension_lab.py`, POSIX, Git, OpenSSH |
 | [CLI authors and API integration](../scripts/onboard_lab.py) | [Codex and Claude Code results](results/onboarding-cli.json) from two signed generations and an authenticated loopback product. The CI run uses local generation and replays the archived code separately. | `PYTHONPATH=src python scripts/onboard_lab.py --integration --schema-change`, OpenSSH |
 | [Learner replay](../tests/test_hyper.py) | [CLI generation and prior learner](results/agent-cli-lineage.json). Compare all 30 additional task sets, then check the same policy families in the enterprise Arena. | `PYTHONPATH=src python -m unittest discover -s tests -p "test_hyper.py"` for the learner comparisons |
 | [`onboard_lab.py`](../scripts/onboard_lab.py) | Sign and replay two adapter generations on loopback. Compare [a new restriction](results/onboarding.json) and [a new operation code](results/onboarding-upgrade.json). The archived runs used a model. [Method and limits](../docs/onboarding.md) | `PYTHONPATH=src python scripts/onboard_lab.py --schema-change`, OpenSSH, about two minutes, local by default |
