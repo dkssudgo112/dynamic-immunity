@@ -4,6 +4,10 @@
 
 - Add [AI setup and gateway](docs/ai-gateway.md) with named model profiles, private credential references, verification, ordered role routes, loopback-only and offline modes, tool permissions, and shared daily spending limits. Treat an empty provider list as disabled.
 
+- Persist [collection progress and defense experiments](docs/memory.md) per installation. Resume log readers across restarts, rotate bounded OSV detail checks and revalidate expired local rules on fresh evidence. Preserve operator vetoes.
+
+- Supervise the Windows Edge listener through a parent-owned pipe and test the release executable in Windows CI. Review agent writes to Codex, Gemini, VS Code and Git worktree trust settings. Keep formatting-only edits to known editor preferences low risk.
+
 - Ship [immunity-connect](docs/connecting-products.md) for application workspaces. Test new mappings offline and verify live exports and fixed audit reads. Compare independent asset lists against per-operation evidence across trusted observers.
 - Recheck past panels, solved local server contracts and individual enterprise episodes before publishing an authored learner. [Replay the new learner](benchmarks/retention.py) and inspect the trade-offs in sparse examples.
 

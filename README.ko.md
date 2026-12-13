@@ -118,6 +118,7 @@ immunity arena --surface enterprise --seed 1
 | 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
 | [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
 | 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
+| [수집 재개 위치와 연구·실험 이력](docs/memory.ko.md) | `immunity memory` · `immunity memory --kind experiment` |
 
 `check-normal`은 `immunity keep add`로 등록한 정상 요청과 관찰 중이거나 활성화된 HTTP 차단 규칙이 모두 있어야 실행됩니다. 새 설치에서는 먼저 데모로 검증 과정을 확인하세요.
 

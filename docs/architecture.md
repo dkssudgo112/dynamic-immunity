@@ -169,6 +169,8 @@ Each home has its own `config.json`, SQLite database (`immunity.db`), alerts and
 | control_cases, control_audit | correlated cases and site action records | 90 days |
 | control_leases | local restrictions | until their deadlines |
 | defense_outcomes | labelled measurements separated by source | 366 days with periodic pruning |
+| memory_sources | [Per-home log positions and advisory scan progress](memory.md) | One checkpoint per source |
+| memory_journal | Rule transitions, incident reviews, experiment fingerprints and evaluation results | 366 days and 10,000 rows per kind at pruning |
 
 The [AI usage ledger](ai-gateway.md#costs-and-deployment), `immunity.db.ai`, records call status and usage by role and profile over a 90-day window. It excludes prompts, replies, and credential values.
 
