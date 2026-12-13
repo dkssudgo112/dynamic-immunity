@@ -136,10 +136,12 @@ def ansible_export(root, command, added=False):
     inventory_data = {"all": {"children": {"managed": {"children": {"apps": {"hosts": hosts}}},
                                             "unrelated": {"hosts": {"excluded.local": {}}}}}}
     (root / "hosts.yml").write_bytes(canonical(inventory_data))
+    # Linux slim images ship C.UTF-8 without a generated en_US locale.
+    locale = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
     result = subprocess.run([command, "-i", "hosts.yml", "--list"], env={
         "HOME": str(root), "PATH": os.environ["PATH"], "TMPDIR": str(root),
-        "ANSIBLE_CONFIG": str(root / "ansible.cfg"), "LANG": "en_US.UTF-8"}, cwd=root,
-        capture_output=True, check=True, timeout=30)
+        "ANSIBLE_CONFIG": str(root / "ansible.cfg"), "LC_ALL": locale, "LANG": locale}, cwd=root,
+        stdout=subprocess.PIPE, check=True, timeout=30)
     (root / "hosts.json").write_bytes(result.stdout)
 
 
@@ -240,7 +242,8 @@ def exercise(root, opts):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for tool in ("netbox", "pg", "redis", "ansible"):
-        parser.add_argument("--" + tool, required=True, type=lambda s: Path(s).resolve(strict=True))
+        # Keep the installed entry point name for packages using a multi-call executable.
+        parser.add_argument("--" + tool, required=True, type=lambda s: Path(s).absolute())
     args = parser.parse_args()
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as tmp:
