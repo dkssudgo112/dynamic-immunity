@@ -226,9 +226,12 @@ def _audit(root, batch, index, otel):
             batch.rejected += 1
 
 
-def load(batch, root, now, reader, otel):
+def load(batch, root, now, reader, otel, *, directory_only=False):
     cfg = batch.cfg
-    require(set(cfg) <= {"kind", "id", "profiles", "roster", "source", "group_by", "format", "max_age", "zone"})
+    if directory_only:
+        require(cfg["kind"] == "host-audit")
+    else:
+        require(set(cfg) <= {"kind", "id", "profiles", "roster", "source", "group_by", "format", "max_age", "zone"})
     require(("source" in cfg) == ("group_by" in cfg) and ("source" in cfg or "format" not in cfg))
     entries = directory(root, cfg, reader)
     # A valid but empty result can also mean the reader lost visibility. Never retire an entire fleet silently.
@@ -272,7 +275,7 @@ def load(batch, root, now, reader, otel):
             batch.assignments[key] = {"retired": old.get("retired", now)}
     require(len(batch.assignments) <= 3 * MAX_ASSETS, "too much recent directory turnover")
     batch.coverage = coverage
-    if "source" in cfg:
+    if "source" in cfg and not directory_only:
         _audit(root, batch, index, otel)
 
 def channel(cfg, role):
@@ -295,6 +298,8 @@ def channel(cfg, role):
         label(value)
     require(all(type(signal.get(k, False)) is bool for k in ("milliseconds", "link_actors")))
     scope = digest([cfg["id"], role, cfg["roster"], cfg["source"], cfg["group_by"], cfg.get("format", "records")])
+    if cfg["kind"] == "host-audit":
+        scope = digest([scope, cfg["streams"]])
     return identifier, {"domain": domain, "format": fmt, "map": mapping, "zone": name(cfg["zone"]),
                         "key_env": "DI_FLEET_" + digest(identifier)[:16].upper(), "fleet": scope,
                         "link_actors": signal.get("link_actors", False),
@@ -323,7 +328,7 @@ def _feed_key(source, root):
 def channels(cfg, root=None):
     result, zones = {}, {}
     for catalog in cfg.get("catalogs", []):
-        if catalog["kind"] != "fleet":
+        if catalog["kind"] not in ("fleet", "host-audit") or "profiles" not in catalog:
             continue
         for role, options in catalog["profiles"].items():
             if "signal" not in options:

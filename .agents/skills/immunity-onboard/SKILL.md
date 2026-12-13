@@ -5,6 +5,8 @@ description: Register an authorized system in Dynamic Immunity, select CLI or AP
 
 # Dynamic Immunity 시스템 등록
 
+Windows 이벤트 로그, Linux 저널과 macOS 통합 로그는 [호스트 연결 가이드](../../../docs/host-audit.ko.md)를 사용한다. 운영자가 지정한 채널만 `host-check`로 확인한다. 장비별 인증서와 허용된 명부를 먼저 대조한다. 정상 무기록과 읽기 실패, 수신 중단, 실제 작업 검사를 구분한다. 승인된 역할별 신호만 현장에 전달한다.
+
 여러 제품이 OpenTelemetry를 공유한다면 [수집기 연결 가이드](../../../docs/telemetry.ko.md)를 따른다. 기존 설정은 선택한 파이프라인의 전송 범위와 개인정보 필터를 확인하고 `telemetry-config --attach`와 `telemetry-check`로 별도 설정을 준비한다. 자동으로 운영 Collector를 실행하거나 원본을 바꾸지 않는다. 서비스별 신호 최신성, 오류 관측 수, 실제 작업 검사 기록을 구분한다. 자산 ID와 조직이 일치하는 검증된 현장 설정만 `telemetry-bind`로 연결한다.
 
 백업은 [저장소와 복구 작업 연결](../../../docs/recovery.ko.md)을 따른다. Restic은 운영자가 지정한 저장소와 태그에만 연결하고 `restic-draft`의 ID를 대조한다. `restic-config`에는 별도로 확인한 파일 크기와 체크섬을 사용한다. Velero의 작업 상태, 실제 표본 검증, 독립 승인 후 격리 복원과 서비스 전환을 구분한다. 운영자 대신 복구를 승인하거나 서명하지 않는다. `claimed` 상태로 멈춘 요청은 자동 재실행하지 않는다.

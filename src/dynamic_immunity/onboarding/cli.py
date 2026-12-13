@@ -19,6 +19,7 @@ from . import (
     discovery,
     fleet,
     haproxy,
+    host_agent,
     inventory,
     kernel,
     kit,
@@ -40,6 +41,7 @@ def register(parser):
         return p
     wizard.options(add("wizard", "guide system registration or run unattended with explicit options"))
     collector.register(add)
+    host_agent.register(add)
     add("member-id", "derive one catalog member ID from a local JSON array on stdin", "tenant", "group")
     add("fleet-draft", "read approved directories and draft observation profiles", "inventory", "output")
     repo = add("restic-draft", "pin one authorized backup repository", "tenant", "group", "source", "output")
@@ -194,6 +196,20 @@ def run(args):
                 parser = argparse.ArgumentParser()
                 wizard.options(parser)
                 args = parser.parse_args([], namespace=args)
+        if args.task == "host-config":
+            emit(host_agent.prepare(args))
+            if sys.stdin.isatty():
+                print("Use onboard host-check with agent/host.json on each authorized OS. "
+                      "Supply distinct device certificates before starting onboard ship and onboard receive.",
+                      file=sys.stderr)
+            return 0
+        if args.task == "host-bind":
+            emit(host_agent.bind(args.inventory, args.directory_inventory, args.output))
+            return 0
+        if args.task == "host-check":
+            report = host_agent.inspect(args.config, time.time())
+            emit(report)
+            return 0 if report["stage"] == "ready" else 2
         if args.task == "telemetry-config":
             emit(collector.prepare(args))
             if sys.stdin.isatty():

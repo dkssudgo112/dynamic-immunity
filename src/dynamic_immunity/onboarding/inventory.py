@@ -255,6 +255,10 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
                 return _verify_monitor(report, asset, tenant, engine)
             if member.backup:
                 report.update(backup=member.backup)
+            if batch.cfg["kind"] == "host-audit":
+                report.update(host=member.host, domain="host", format="native", records=len(member.rows),
+                              reachable=bool(member.host) and member.stage != "agent_stale")
+                panel = None
             if role:
                 report.update(domain=profile["domain"], assigned=True)
                 if signal:
@@ -262,7 +266,10 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             if member.stage:
                 report["stage"] = member.stage
                 return report
-            rows, cursor, rejected = member.rows, {} if member.backup else batch.cursor, 0
+            if member.host and not member.rows:
+                report.update(stage="idle", latest=member.host["at"], last_success=member.host["at"])
+                return _verify_monitor(report, asset, tenant, engine)
+            rows, cursor, rejected = member.rows, {} if member.backup or member.host else batch.cursor, 0
         else:
             rows, cursor, rejected = (pending.result() if pending else
                                       sources.read(root, asset["source"], tenant, system, state.get("cursor", {})))
@@ -352,6 +359,8 @@ def _sync(engine, outbox, root, tenant, asset, forwarding, provider, reviewed, p
             state.pop("details", None)
         else:
             report.update(state["details"])
+            if batch and member.host:
+                report["latest"] = member.host["at"]
             if now - report["latest"] >= max_age:
                 report["stage"] = "stale"
             else:
@@ -416,7 +425,8 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
     assets = assets + extra
     require(len(assets) <= 4096 and len(ids | set(owners)) == len(assets), "duplicate or excessive catalog assets")
     forwarding = _forward(root, cfg, ids | set(owners)) if "forward" in cfg else {}
-    require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "fleet"),
+    require(not any(k in forwarding.get("sources", {}) for k, b in owners.items()
+                    if b.cfg["kind"] in ("fleet", "host-audit")),
             "use the approved fleet channels for directory members")
     require(not any(k in forwarding.get("sources", {}) for k, b in owners.items() if b.cfg["kind"] == "telemetry"),
             "telemetry does not attest identities or supply signed facts")
@@ -472,6 +482,9 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
               "telemetry_logs": signals["logs"], "telemetry_metrics": signals["metrics"],
               "telemetry_traces": signals["traces"], "telemetry_gaps": stages["telemetry_gap"],
               "telemetry_errors": stages["telemetry_errors"],
+              "reporting_hosts": sum(bool(s.get("host")) and s["reachable"] for s in systems),
+              "host_readers_down": stages["reader_unavailable"], "host_gaps": stages["audit_gap"],
+              "host_stale": stages["agent_stale"], "host_waiting": stages["awaiting_agent"],
               "backup_attempts": sum(g.get("backup", {}).get("attempts", 0) for g in groups),
               "backup_verified": sum(s.get("backup", {}).get("check") == "verified" for s in systems),
               "backup_failed": stages["sample_failed"],
@@ -514,15 +527,24 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         pending = {s["id"] for s in systems if s["stage"] not in (*GOOD, "stale", "gate_unverified",
                                                                   "awaiting_checks")}
         for slot, batch in batches:
+            if listeners and batch.group in listeners and listeners[batch.group].cfg["kind"] == "host-audit":
+                from .host_receiver import publish
+                publish(listeners[batch.group], batch)
             if not batch.failed and listeners and batch.group in listeners:
+                if batch.cfg["kind"] == "host-audit":
+                    batch.delivery_retry = {s["id"] for s in systems if s["stage"] == "delivery_error"
+                                            and s.get("catalog") == batch.group}
                 listeners[batch.group].finish(batch, pending)
-            if not batch.failed and batch.group not in retry:
+            if not batch.failed and (batch.group not in retry or batch.cfg["kind"] == "host-audit"):
                 engine.store.put(slot, batch.state())
         if listeners:
             report["telemetry_pending"] = sum(g.get("receiver", {}).get("pending", 0)
                                               for g in groups if g["id"] in listeners and
                                               listeners[g["id"]].cfg["kind"] == "telemetry")
-            if report["telemetry_pending"] and report["stage"] == "connected":
+            report["host_pending"] = sum(g.get("receiver", {}).get("pending", 0)
+                                         for g in groups if g["id"] in listeners and
+                                         listeners[g["id"]].cfg["kind"] == "host-audit")
+            if (report["telemetry_pending"] or report["host_pending"]) and report["stage"] == "connected":
                 report["stage"] = "draining"
         engine.store.put("connections", report)
         engine.store.put("inventory_invalid", False)
@@ -535,6 +557,7 @@ def reconcile(engine, path, tenant=None, provider="local", outbox=None, interval
         bucket = daily.setdefault(str(day), {"polls": 0, "utc_start": day * 86400})
         bucket["polls"] += 1
         for key in ("total", "observing", "attention", "monitored", "healthy_gates", "recent_gate_checks",
+                    "reporting_hosts", "host_readers_down", "host_gaps", "host_stale", "host_waiting",
                     "telemetry_logs", "telemetry_metrics", "telemetry_traces", "telemetry_gaps", "telemetry_errors",
                     "backup_attempts", "backup_verified", "backup_failed", "backup_missing", "backup_regressed",
                     "backup_job_failures", "backup_expired", "restore_job_failures",
@@ -553,7 +576,7 @@ def status(engine, history=False):
         report.update(stage="inventory_error" if invalid else "receiver_stopped" if stopped else "expired", observing=0,
                       reachable=0, attention=report["total"], healthy_gates=0,
                       recent_gate_checks=0, catalog_events=0, catalog_metrics=0, backup_verified=0,
-                      telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0)
+                      telemetry_logs=0, telemetry_metrics=0, telemetry_traces=0, reporting_hosts=0)
         for item in report["systems"]:
             if "telemetry" in item:
                 item["telemetry"].update(fresh=[], expired=True)

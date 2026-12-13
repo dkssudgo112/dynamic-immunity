@@ -1,5 +1,7 @@
 # Connect new managed assets by role
 
+For Windows, Linux and macOS devices with individual certificates, [native audit collection](host-audit.md) pairs the certificate with the inventory ID using `host-bind`.
+
 See [workload admission and check receipts](managed-gates.md) to add `--guard` to a site and attach product callbacks.
 
 [한국어 운영 가이드](managed-assets.ko.md) · [Catalogs](catalogs.md) · [Site policy](enterprise.md) · [Lab evidence](inventory-labs.md)

@@ -1,0 +1,23 @@
+{
+  "after_rejoin": 4095,
+  "assets": 4096,
+  "duplicate_suppressed": 1,
+  "observations": 8192,
+  "old_generation_dropped": 1,
+  "python": "3.14.2",
+  "removed": 1,
+  "rounds": [
+    {
+      "ingest_ms": 717.63,
+      "inventory_ms": 5072.38,
+      "passes": 32
+    },
+    {
+      "ingest_ms": 881.39,
+      "inventory_ms": 5707.42,
+      "passes": 32
+    }
+  ],
+  "scope": "Synthetic records and peer identities, simulated time, on-disk SQLite, no network",
+  "stale_after_silence": 4095
+}

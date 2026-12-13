@@ -159,6 +159,7 @@ immunity --home .immunity/observer onboard connections --history
 | 데이터베이스 | [SQLite 연결과 DB 감사 로그](docs/enterprise.ko.md#제품별-연동-범위) | 보호한 SQLite 연결에서 SQL을 검사합니다. 다른 DB의 직접 접속 경로에는 DB 프록시나 인가 훅이 필요합니다. |
 | Git·Gerrit·Jenkins | [서버 수신 훅과 작업 전 검사](docs/enterprise.ko.md#지속-운영과-제품-통제) | [로컬 제품 시험](docs/inventory-labs.md)에서 Git·Gerrit의 브랜치 삭제와 Jenkins의 미승인 배포를 거부했습니다. 병합과 권한 변경은 별도 검사가 필요합니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |
+| Windows·Linux·macOS 장비 | [운영체제 감사 로그와 장비 명부](docs/host-audit.ko.md) | 장비별 인증서와 공통 설정으로 등록합니다. 기록이 없는 상태와 수집기 중단, 읽기 오류, 누락을 구분합니다. |
 | 가상화·클라우드 | [관리 API와 제품별 연동](docs/enterprise.ko.md#제품별-연동-범위) | 연결된 검사 지점에서 관리 작업을 제한합니다. |
 | 백업·재해복구 | [Restic과 Velero 연결](docs/recovery.ko.md) | 백업 누락·시점 후퇴와 복구 실패를 알립니다. Restic은 표본을 주기적으로 검증하고 승인과 별도 서명이 있는 파일만 새 격리 폴더에 복원합니다. [로컬 복원 시험](benchmarks/results/recovery-lab.json) |
 

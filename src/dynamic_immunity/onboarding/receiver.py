@@ -19,9 +19,9 @@ from http.server import BaseHTTPRequestHandler
 
 from ..control import adapters, service
 from ..control.model import FUTURE, MAX_BODY, OPERATIONS, WINDOW, canonical, digest, mac, name, parse, require, secret
-from . import catalogs, discovery, sources, telemetry
+from . import catalogs, discovery, host_receiver, sources, telemetry
 
-KINDS = ("syslog-tls", "otlp-http", "events-http", "telemetry")
+KINDS = ("syslog-tls", "otlp-http", "events-http", "telemetry", "host-audit")
 MAX_ROWS = 512
 CAPACITY = 32768
 PER_PEER = 4096
@@ -33,6 +33,7 @@ SYSLOG_HEADER = re.compile(rb"<([0-9]{1,3})>1 ([!-~]{1,40}) ([!-~]{1,255}) ([!-~
                            rb"([!-~]{1,128}) ([!-~]{1,32}) ")
 BAD = discovery.UNSAFE + (RecursionError, UnicodeError, EOFError, zlib.error)
 SCHEMA = (
+    host_receiver.SCHEMA,
     """CREATE TABLE IF NOT EXISTS incoming_events(
        seq INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, peer TEXT NOT NULL, member TEXT NOT NULL,
        fingerprint TEXT NOT NULL, ts INTEGER NOT NULL, body BLOB, attempts INTEGER NOT NULL DEFAULT 0,
@@ -144,13 +145,17 @@ def _records(kind, cfg, data):
 
 
 class Queue:
-    def __init__(self, engine, tenant, cfg, binding):
+    def __init__(self, engine, tenant, cfg, binding, *, root=None):
+        self.root = root
         self.store, self.clock = engine.store, engine.clock
         self.tenant, self.cfg, self.binding = name(tenant), cfg, binding
         require(catalogs.GROUP.fullmatch(cfg["id"]) and cfg["kind"] in KINDS)
         require(cfg.get("domain", "service") in OPERATIONS)
         if cfg["kind"] == "telemetry":
             telemetry.validate(cfg)
+        elif cfg["kind"] == "host-audit":
+            host_receiver.validate(cfg)
+            require(len(cfg["source"].get("peers", [])) <= cfg.get("member_limit", 512))
         else:
             require(set(cfg) <= catalogs.COMMON | {"codes", "flags", "instances", "member_limit", "trusted_actor_env"})
         self.identity = None
@@ -190,6 +195,8 @@ class Queue:
         _allowed(peer, cfg["source"])
         if cfg["kind"] == "telemetry":
             return telemetry.project(self, peer, data, signal, content_type, now)
+        if cfg["kind"] == "host-audit":
+            return host_receiver.project(self, peer, data, now)
         identity = mac(self.key, [self.tenant, cfg["id"], peer])
         rows = []
         for parts, item, source in _records(cfg["kind"], cfg, data):
@@ -239,6 +246,8 @@ class Queue:
         rows = self.project(peer, data, signal, content_type)
         if not rows:
             return {"accepted": 0, "duplicates": 0}
+        if self.cfg["kind"] == "host-audit":
+            return host_receiver.enqueue(self, rows[0], int(self.clock()))
         store = self.store
         grouped = self.cfg["kind"] == "telemetry"
         with store.atomic():
@@ -275,6 +284,15 @@ class Queue:
 
     def fetch(self, batch):
         require(batch.binding == self.binding, "listener configuration changed")
+        if self.cfg["kind"] == "host-audit":
+            # One frame per member, in order. A failing device cannot starve unrelated peers.
+            entries = self.store._all(
+                "SELECT seq,member,body FROM incoming_events WHERE seq IN (SELECT min(seq) FROM incoming_events "
+                "WHERE channel=? AND body IS NOT NULL GROUP BY member) ORDER BY attempts,seq LIMIT 128",
+                (self.binding,))
+            batch.pending = []
+            host_receiver.merge(batch, self.root, entries, int(self.clock()))
+            return self._stats(batch)
         batch.retain()
         entries = self.store._all("SELECT seq,member,body FROM incoming_events WHERE channel=? AND body IS NOT NULL "
                                   "ORDER BY attempts,seq LIMIT ?", (self.binding, MAX_ROWS))
@@ -288,6 +306,9 @@ class Queue:
                                                          *(entry["seq"] for entry in entries)])}
         if self.cfg["kind"] == "telemetry":
             telemetry.merge(batch, int(self.clock()))
+        self._stats(batch)
+
+    def _stats(self, batch):
         with self.lock:
             batch.stats = dict(self.counts)
         batch.stats["pending"] = self.store._all("SELECT count(*) AS n FROM incoming_events "
@@ -298,6 +319,9 @@ class Queue:
         for seq, member in batch.pending:
             if self.cfg["kind"] == "telemetry":
                 self.store._run("DELETE FROM incoming_events WHERE channel=? AND seq=?", (self.binding, seq))
+                committed += 1
+            elif self.cfg["kind"] == "host-audit" and member not in getattr(batch, "delivery_retry", set()):
+                self.store._run("UPDATE incoming_events SET body=NULL WHERE channel=? AND seq=?", (self.binding, seq))
                 committed += 1
             elif member in retry:
                 self.store._run("UPDATE incoming_events SET attempts=attempts+1 WHERE channel=? AND seq=?",
@@ -346,7 +370,8 @@ class Web(BaseHTTPRequestHandler):
             if queue.cfg["kind"] == "telemetry":
                 signal = telemetry.ROUTES[self.path]
             else:
-                require(self.path == ("/v1/logs" if otlp else "/v1/events"))
+                path = {"otlp-http": "/v1/logs", "host-audit": "/v1/host"}.get(queue.cfg["kind"], "/v1/events")
+                require(self.path == path)
                 require(content_type == "application/json")
             lengths = self.headers.get_all("Content-Length", [])
             encodings = self.headers.get_all("Content-Encoding", ["identity"])
@@ -469,7 +494,7 @@ def serving(engine, path, tenant=None):
         for cfg in specs:
             if cfg["kind"] in KINDS:
                 route = catalogs.source_binding(root, tenant, cfg)
-                queue = Queue(engine, tenant, cfg, route)
+                queue = Queue(engine, tenant, cfg, route, root=root)
                 server = stack.enter_context(Listener(queue, root))
                 queues[cfg["id"]] = queue
                 nodes.append(server)

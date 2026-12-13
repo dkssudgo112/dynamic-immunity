@@ -35,11 +35,11 @@ def _project(fields, raw, key, now):
     return event
 
 
-def _deliver(host, context, events):
+def _deliver(host, context, events, *, route="/v1/events"):
     payload = canonical(events)
     require(len(payload) <= service.FILE_LIMIT)
     with closing(HTTPSConnection(host.hostname, host.port, context=context, timeout=8)) as client:
-        client.request("POST", "/v1/events", payload, {"Content-Type": "application/json"})
+        client.request("POST", route, payload, {"Content-Type": "application/json"})
         with client.getresponse() as response:
             require(response.status == 200 and response.headers.get_content_type() == "application/json",
                     "receiver did not acknowledge delivery")
@@ -52,6 +52,9 @@ def _deliver(host, context, events):
 def ship(engine, path):
     location = Path(path).resolve(strict=True)
     root, cfg = location.parent, service.read(location)
+    if cfg.get("protocol") == "di.host.v1":
+        from .host_agent import ship as host_ship
+        return host_ship(engine, root, cfg)
     exact(cfg, ("id", "origin", "cert", "key", "ca", "source", "fields"))
     host = oauth.origin(cfg["origin"])
     require(host.scheme == "https", "shipping requires HTTPS")

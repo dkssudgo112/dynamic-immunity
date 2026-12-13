@@ -1,5 +1,7 @@
 # 관리 목록 한 번으로 새 자산까지 연결하기
 
+공유 로그를 별도로 변환하기 어려운 Windows·Linux·macOS 장비는 [운영체제 직접 수집](host-audit.ko.md)을 사용한다. `host-bind`로 명부의 자산 ID와 장비 인증서를 연결한다.
+
 실제 작업 검사와 장비별 확인서는 [현장 검사 설정](managed-gates.ko.md)을 따른다. `fleet-config`에 `--guard`를 추가하고 제품의 인증된 작업 경로를 연결해야 한다.
 
 [English](managed-assets.md) · [그룹별 수집 방식](catalogs.ko.md) · [제품 검증 범위](inventory-labs.md) · [정책 서명과 현장 배포](enterprise.ko.md)

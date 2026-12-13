@@ -65,14 +65,29 @@ def start(args):
           "  3  Add selected pipelines from an existing Collector\n"
           "  4  Draft profiles from an approved management directory\n"
           "  5  Pin a Restic repository for observation\n"
-          "  6  Check an inventory or a directory of audit exports once", file=sys.stderr)
+          "  6  Check an inventory or a directory of audit exports once\n"
+          "  7  Prepare a Windows, Linux and macOS audit receiver and host profile", file=sys.stderr)
     kind = _ask("Connection", "1")
-    require(kind in ("1", "2", "3", "4", "5", "6"), "unknown connection type")
+    require(kind in ("1", "2", "3", "4", "5", "6", "7"), "unknown connection type")
     if kind == "1":
         return "wizard"
     if kind != "4":
         args.tenant = _ask("Organization ID")
-    if kind == "6":
+    if kind == "7":
+        args.group = _ask("Group ID", "hosts")
+        args.directory = _ask("New private output directory")
+        args.endpoint = _ask("Observer HTTPS origin including port")
+        args.listen = _ask("Observer bind IPv4 address", "127.0.0.1")
+        args.dns_suffix = _ask("Dedicated DNS suffix for client certificates")
+        args.peer = _ask("Optional exact client DNS names separated by spaces").split()
+        args.inputs = _ask("Optional file of reviewed channel selectors") or None
+        args.windows = _ask("Windows event channels, space-separated ALIAS=CHANNEL").split()
+        args.linux = _ask("Linux journal units, space-separated ALIAS=UNIT.service").split()
+        args.macos = _ask("macOS log subsystems, space-separated ALIAS=SUBSYSTEM").split()
+        args.max_age, args.member_limit = 120, 512
+        warning = "Write the shared audit profile and inactive receiver settings?"
+        task = "host-config"
+    elif kind == "6":
         args.inventory = _ask("Authorized inventory or export directory")
         args.interval, args.reviewed, args.require_gates, args.provider = None, None, False, "local"
         warning = "Run this inventory once, including its configured reads, designs, delivery and notifications?"

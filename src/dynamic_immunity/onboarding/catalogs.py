@@ -21,7 +21,7 @@ GROUP = re.compile(r"[a-z][a-z0-9_-]{0,30}")
 NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 METADATA = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 DOMAINS = {**session_products.KINDS, "kubernetes": "cloud", "jenkins": "jenkins", "gerrit": "gerrit", "govc": "virtualization",
-           "velero": "backup", "velero-restores": "recovery",
+           "velero": "backup", "velero-restores": "recovery", "host-audit": "host",
            "azure-vdi": "vdi", "vcenter": "virtualization", "haproxy": "network", "restic": "backup"}
 COMMON = {"id", "kind", "source", "domain", "max_age", "bindings"}
 
@@ -43,6 +43,7 @@ class Member:
     profile: str = ""
     since: int = 0
     backup: dict = field(default_factory=dict)
+    host: dict = field(default_factory=dict)
 
 
 class Batch:
