@@ -1,0 +1,25 @@
+{
+  "commit": "59b97b2fa47e2ce45488812289c83adefe877355",
+  "files": {
+    "BoT-IoT": {
+      "bytes": 70270946,
+      "file": "data/NF-BoT-IoT-v3.parquet",
+      "sha256": "4228c33fea2c599d572d92e4d25256153e1113b8b1ac2aea01ff236144a7ae34"
+    },
+    "CICIDS2018": {
+      "bytes": 815742559,
+      "file": "data/NF-CICIDS2018-v3.parquet",
+      "sha256": "80f67e99c71808bfe57b34932fa35c9eaff8dbb856b5a0aefb9d278ee81230ea"
+    },
+    "ToN-IoT": {
+      "bytes": 450120816,
+      "file": "data/NF-ToN-IoT-v3.parquet",
+      "sha256": "074edcc2cf1e75b7dc7098acd628525d4c0a23e9d60ed43ff379edddf31c8a21"
+    },
+    "UNSW-NB15": {
+      "bytes": 105425657,
+      "file": "data/NF-UNSW-NB15-v3.parquet",
+      "sha256": "780ae4846881a047d1c8ddb08cdbae17ab9dcb8acbbd42982e45bab07beb8d59"
+    }
+  }
+}
