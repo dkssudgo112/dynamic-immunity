@@ -1,0 +1,613 @@
+{
+  "controls": [
+    {
+      "calibration": {
+        "auc": 0.754104,
+        "balanced": 0.726321,
+        "fn": 256,
+        "fp": 1550,
+        "tn": 2875,
+        "tp": 1043
+      },
+      "code": "def observe(counts):\n    return [0]",
+      "cut": 2598,
+      "dev": {
+        "all": {
+          "auc": 0.661549,
+          "balanced": 0.581042,
+          "fn": 1567,
+          "fp": 1995,
+          "tn": 8934,
+          "tp": 824
+        },
+        "first": {
+          "auc": 0.529234,
+          "balanced": 0.547086,
+          "fn": 1056,
+          "fp": 1392,
+          "tn": 5010,
+          "tp": 478
+        },
+        "unseen": {
+          "auc": 0.792345,
+          "balanced": 0.511994,
+          "fn": 121,
+          "fp": 1,
+          "tn": 4843,
+          "tp": 3
+        }
+      },
+      "fit": "729e267845a7425199852a329211719e38822e5f6e862849809bfb3be196bcca",
+      "name": "priors",
+      "signature": "47a21ee2e382fa86b34432faf082f02242493e19f2881ae1d0bd432bbfee5a50",
+      "utility": 0.603875
+    },
+    {
+      "calibration": {
+        "auc": 0.754021,
+        "balanced": 0.721389,
+        "fn": 233,
+        "fp": 1672,
+        "tn": 2753,
+        "tp": 1066
+      },
+      "code": "def observe(counts):\n    return [counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9], counts[12], counts[21]]",
+      "cut": 2036,
+      "dev": {
+        "all": {
+          "auc": 0.654064,
+          "balanced": 0.583149,
+          "fn": 1404,
+          "fp": 2694,
+          "tn": 8235,
+          "tp": 987
+        },
+        "first": {
+          "auc": 0.514384,
+          "balanced": 0.540988,
+          "fn": 918,
+          "fp": 2046,
+          "tn": 4356,
+          "tp": 616
+        },
+        "unseen": {
+          "auc": 0.877288,
+          "balanced": 0.554387,
+          "fn": 110,
+          "fp": 20,
+          "tn": 4824,
+          "tp": 14
+        }
+      },
+      "fit": "f2ab4b5364b3618ff3713fe4c3889f05bc861c6bea8e41ce5b2ada6d33060f42",
+      "name": "raw",
+      "signature": "f3fac03d0b2bc83409d39f25120bf43777003bbcae75139df48cd0db34595aad",
+      "utility": 0.62071
+    },
+    {
+      "calibration": {
+        "auc": 0.819216,
+        "balanced": 0.772529,
+        "fn": 111,
+        "fp": 1635,
+        "tn": 2790,
+        "tp": 1188
+      },
+      "code": "def observe(counts):\n    mask = 0\n    for i in range(3,10):\n        mask = mask * 2 + (counts[i] > 0)\n    spread = 128 * counts[22] // max(1, counts[21])\n    density = min(255, 8 * counts[1] // max(1, counts[2]))\n    return [counts[1], counts[2], mask, density, counts[3], counts[7], counts[9], counts[14], counts[16], counts[17], counts[12], spread]",
+      "cut": 2130,
+      "dev": {
+        "all": {
+          "auc": 0.640735,
+          "balanced": 0.598002,
+          "fn": 1317,
+          "fp": 2767,
+          "tn": 8162,
+          "tp": 1074
+        },
+        "first": {
+          "auc": 0.475965,
+          "balanced": 0.537073,
+          "fn": 913,
+          "fp": 2117,
+          "tn": 4285,
+          "tp": 621
+        },
+        "unseen": {
+          "auc": 0.856551,
+          "balanced": 0.567729,
+          "fn": 106,
+          "fp": 47,
+          "tn": 4797,
+          "tp": 18
+        }
+      },
+      "fit": "a0e15d77dfee3e561919341a28f128aefe29f4de00a6e823990542e99a124f30",
+      "name": "previous",
+      "signature": "5bb88a81e93a6bc7f94a427ed4a8c61336add25b48dadc5bb468815ede6ee270",
+      "utility": 0.61267583
+    }
+  ],
+  "diagnostic": {
+    "actor_14d": [
+      5068,
+      1613
+    ],
+    "actor_1d": [
+      3474,
+      1156
+    ],
+    "actor_1h": [
+      1251,
+      565
+    ],
+    "actor_5m": [
+      214,
+      246
+    ],
+    "actor_gap": [
+      5068,
+      1613
+    ],
+    "actor_repeats": [
+      4410,
+      1476
+    ],
+    "actor_sources": [
+      5068,
+      1613
+    ],
+    "device": [
+      4783,
+      1229
+    ],
+    "different_gap": [
+      2514,
+      618
+    ],
+    "evidence": [
+      10929,
+      2391
+    ],
+    "file": [
+      3343,
+      587
+    ],
+    "identified": [
+      8234,
+      2142
+    ],
+    "identity": [
+      9299,
+      2198
+    ],
+    "kinds": [
+      10929,
+      2391
+    ],
+    "mail": [
+      3508,
+      396
+    ],
+    "network": [
+      6023,
+      1685
+    ],
+    "process": [
+      2053,
+      1104
+    ],
+    "service": [
+      2241,
+      730
+    ],
+    "shared_recent": [
+      893,
+      520
+    ],
+    "source_14d": [
+      10632,
+      2295
+    ],
+    "source_1d": [
+      10054,
+      2143
+    ],
+    "source_1h": [
+      7749,
+      1720
+    ],
+    "source_5m": [
+      3305,
+      1045
+    ],
+    "source_actors": [
+      9025,
+      2139
+    ],
+    "source_gap": [
+      10632,
+      2295
+    ]
+  },
+  "inputs": {
+    "guide-cal": "c013e3cfa43f21bea684866d55cd97d3d5ebd3ac50fcc38557f980ca75b8864e",
+    "guide-dev": "a14d22fb841363483a61f647c02a252e6c9a9d337041e8d0d3b27c7a632b0c1f",
+    "guide-fit": "33148c9dbf6d6817adac38dc8e2dbfb5d18c428f00ede42fdd935ec6cec1d4ed"
+  },
+  "rounds": [
+    {
+      "author": "claude-opus-5-5",
+      "generation": 1,
+      "parent": "f3fac03d0b2bc83409d39f25120bf43777003bbcae75139df48cd0db34595aad",
+      "request": "f8c7051133e879fd453f18a6b726018960f47d193e8eddc75e415fab3e33e906",
+      "selected": "927dd3819ae1dd8cd3fdc257ce7fc195f22887f6c0e31028918fe0f8bdc42543",
+      "trials": [
+        {
+          "calibration": {
+            "auc": 0.796723,
+            "balanced": 0.763585,
+            "fn": 104,
+            "fp": 1738,
+            "tn": 2687,
+            "tp": 1195
+          },
+          "code": "def observe(counts):\n    return [counts[0], counts[1], counts[2], counts[4], counts[5], counts[7], counts[8], counts[9], counts[10], counts[11], counts[24], counts[12]]",
+          "cut": 1661,
+          "dev": {
+            "all": {
+              "auc": 0.656314,
+              "balanced": 0.596996,
+              "fn": 1303,
+              "fp": 2853,
+              "tn": 8076,
+              "tp": 1088
+            },
+            "first": {
+              "auc": 0.513064,
+              "balanced": 0.542899,
+              "fn": 875,
+              "fp": 2201,
+              "tn": 4201,
+              "tp": 659
+            },
+            "unseen": {
+              "auc": 0.818857,
+              "balanced": 0.614362,
+              "fn": 94,
+              "fp": 64,
+              "tn": 4780,
+              "tp": 30
+            }
+          },
+          "fit": "77fb4fc1f537f48a5015c31997633065830638dfc8e8f3e5c25d2c16c3224914",
+          "name": "g1_1",
+          "signature": "927dd3819ae1dd8cd3fdc257ce7fc195f22887f6c0e31028918fe0f8bdc42543",
+          "utility": 0.62374867
+        },
+        {
+          "calibration": {
+            "auc": 0.801632,
+            "balanced": 0.779064,
+            "fn": 136,
+            "fp": 1492,
+            "tn": 2933,
+            "tp": 1163
+          },
+          "code": "def observe(counts):\n    mask = 0\n    for i in range(3,10):\n        mask = mask * 2 + min(1, counts[i])\n    burst = min(255, 32 * min(7, counts[10]) + 4 * min(7, counts[11]))\n    srcb = 0\n    v = counts[18]\n    for i in range(8):\n        if v > 0:\n            srcb = srcb + 1\n            v = v // 2\n    novel = 0\n    if counts[13] == 0:\n        novel = 1\n    flags = novel + 2 * min(1, counts[24]) + 4 * min(1, counts[8]) + 8 * min(1, counts[5])\n    return [mask, counts[2], counts[1], counts[8], burst, counts[24], counts[16], counts[17], srcb, flags, counts[22], counts[15]]",
+          "cut": 2440,
+          "dev": {
+            "all": {
+              "auc": 0.606187,
+              "balanced": 0.553147,
+              "fn": 1563,
+              "fp": 2623,
+              "tn": 8306,
+              "tp": 828
+            },
+            "first": {
+              "auc": 0.443562,
+              "balanced": 0.50869,
+              "fn": 1025,
+              "fp": 2013,
+              "tn": 4389,
+              "tp": 509
+            },
+            "unseen": {
+              "auc": 0.833027,
+              "balanced": 0.541361,
+              "fn": 113,
+              "fp": 29,
+              "tn": 4815,
+              "tp": 11
+            }
+          },
+          "fit": "7fbfb80c97e70b6380c00e9ec6f948309bc40ed954b16433f20af51322c12424",
+          "name": "g1_2",
+          "signature": "20946b5db66df3bfb8f68d83cb7be60934173767e0f4a1d80675d9ead549095a",
+          "utility": 0.58099567
+        }
+      ]
+    },
+    {
+      "author": "gpt-5.5",
+      "generation": 2,
+      "parent": "927dd3819ae1dd8cd3fdc257ce7fc195f22887f6c0e31028918fe0f8bdc42543",
+      "request": "9d0ac4e2fc486adadb18d649efe815c75cdcb57e113fbc1fba978d50dc457d32",
+      "selected": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+      "trials": [
+        {
+          "calibration": {
+            "auc": 0.787905,
+            "balanced": 0.764627,
+            "fn": 101,
+            "fp": 1739,
+            "tn": 2686,
+            "tp": 1198
+          },
+          "code": "def observe(counts):\n    r = min(255, counts[12] + counts[18])\n    s = min(255, counts[24] + counts[10] * 4)\n    return [counts[0], counts[1], counts[2], counts[4], counts[5], counts[7], counts[8], counts[9], counts[10], counts[11], s, r]",
+          "cut": 1660,
+          "dev": {
+            "all": {
+              "auc": 0.661564,
+              "balanced": 0.59778,
+              "fn": 1301,
+              "fp": 2845,
+              "tn": 8084,
+              "tp": 1090
+            },
+            "first": {
+              "auc": 0.5148,
+              "balanced": 0.543849,
+              "fn": 874,
+              "fp": 2193,
+              "tn": 4209,
+              "tp": 660
+            },
+            "unseen": {
+              "auc": 0.812724,
+              "balanced": 0.614671,
+              "fn": 94,
+              "fp": 61,
+              "tn": 4783,
+              "tp": 30
+            }
+          },
+          "fit": "6e22c079cb94d4f87a2d5a402de81dbab2e4bdca018364bb8f3e2a1af6e4b142",
+          "name": "g2_1",
+          "signature": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+          "utility": 0.62423133
+        },
+        {
+          "calibration": {
+            "auc": 0.773447,
+            "balanced": 0.762063,
+            "fn": 115,
+            "fp": 1714,
+            "tn": 2711,
+            "tp": 1184
+          },
+          "code": "def observe(counts):\n    m = 0\n    for i in range(3,10):\n        m = m * 2 + min(1, counts[i])\n    p = 16 * min(1, counts[8]) + 8 * min(1, counts[10]) + 4 * min(1, counts[24]) + 2 * min(1, counts[18]) + min(1, counts[9])\n    q = 2 * min(1, counts[5]) + min(1, counts[6])\n    a = min(255, counts[10] * 16 + counts[11] * 4 + counts[12])\n    b = min(255, counts[18] * 8 + counts[19] * 2 + counts[20] // 2)\n    g = min(255, abs(counts[16] - counts[23]) * 8 + counts[17])\n    d = min(255, 8 * counts[1] // max(1, counts[2]))\n    u = min(255, 64 * counts[10] // max(1, counts[13]) + 64 * counts[18] // max(1, counts[21]))\n    return [counts[1], counts[2], m, p, q, d, counts[8], counts[9], counts[24], a, b, min(255, g + u)]",
+          "cut": 1943,
+          "dev": {
+            "all": {
+              "auc": 0.63033,
+              "balanced": 0.594624,
+              "fn": 1322,
+              "fp": 2818,
+              "tn": 8111,
+              "tp": 1069
+            },
+            "first": {
+              "auc": 0.470726,
+              "balanced": 0.540301,
+              "fn": 888,
+              "fp": 2180,
+              "tn": 4222,
+              "tp": 646
+            },
+            "unseen": {
+              "auc": 0.885047,
+              "balanced": 0.600717,
+              "fn": 97,
+              "fp": 79,
+              "tn": 4765,
+              "tp": 27
+            }
+          },
+          "fit": "061b1a78d00cfbd3d00c4a2be79e9e37dc6b29fcee37413f4bb4e366d940c3c3",
+          "name": "g2_2",
+          "signature": "d8a43140faef54a998b1a255a64799ef3b89e55083bdff4064c7f91707aa3b3f",
+          "utility": 0.62029083
+        }
+      ]
+    },
+    {
+      "author": "claude-opus-5-5",
+      "generation": 3,
+      "parent": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+      "request": "30dddf4ee56d85723065612a24aad48f200559c9b982a3e3cdb240342c678ad4",
+      "selected": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+      "trials": [
+        {
+          "calibration": {
+            "auc": 0.791832,
+            "balanced": 0.766031,
+            "fn": 127,
+            "fp": 1638,
+            "tn": 2787,
+            "tp": 1172
+          },
+          "code": "def observe(counts):\n    r = min(255, counts[12] + counts[18])\n    s = min(255, counts[24] + counts[10] * 4)\n    k = max(0, 4 * min(15, counts[8]) + 2 * min(15, counts[9]) + min(15, counts[7]) - 2 * min(15, counts[5]) - min(15, counts[6]))\n    k = min(255, k)\n    return [counts[0], counts[1], counts[2], k, counts[5], counts[7], counts[8], counts[9], counts[10], counts[11], s, r]",
+          "cut": 1855,
+          "dev": {
+            "all": {
+              "auc": 0.661908,
+              "balanced": 0.596107,
+              "fn": 1323,
+              "fp": 2781,
+              "tn": 8148,
+              "tp": 1068
+            },
+            "first": {
+              "auc": 0.516776,
+              "balanced": 0.545785,
+              "fn": 881,
+              "fp": 2139,
+              "tn": 4263,
+              "tp": 653
+            },
+            "unseen": {
+              "auc": 0.820078,
+              "balanced": 0.574032,
+              "fn": 105,
+              "fp": 25,
+              "tn": 4819,
+              "tp": 19
+            }
+          },
+          "fit": "b688e0c142584031b1c69bbecfa12b09acc0335c06a7de0fdf3b5da9a176a930",
+          "name": "g3_1",
+          "signature": "101fd47cd4bb01f529f0c9349cc9f87ecd41a1e6dd284325883e23d115e7c487",
+          "utility": 0.61911433
+        },
+        {
+          "calibration": {
+            "auc": 0.791525,
+            "balanced": 0.764918,
+            "fn": 166,
+            "fp": 1515,
+            "tn": 2910,
+            "tp": 1133
+          },
+          "code": "def observe(counts):\n    m = 0\n    for i in range(3,10):\n        m = m * 2 + min(1, counts[i])\n    nov = 0\n    if counts[13] == 0:\n        nov = 1\n    f = min(255, 64 * min(3, counts[18]) // max(1, min(3, counts[20])) + 32 * nov)\n    h = min(255, 32 * min(7, counts[18]) // max(1, min(7, counts[22])) + 8 * min(1, counts[24]))\n    d = min(255, 16 * min(15, counts[1]) // max(1, min(15, counts[2])))\n    c = max(0, 3 * min(31, counts[8]) + 2 * min(31, counts[9]) - 2 * min(31, counts[5]) - min(31, counts[6]))\n    c = min(255, c)\n    a = min(255, counts[10] * 16 + counts[11] * 2 + counts[24])\n    return [counts[0], counts[1], counts[2], m, d, c, f, h, a, counts[12], counts[18], counts[22]]",
+          "cut": 2619,
+          "dev": {
+            "all": {
+              "auc": 0.563045,
+              "balanced": 0.617105,
+              "fn": 1535,
+              "fp": 1353,
+              "tn": 9576,
+              "tp": 856
+            },
+            "first": {
+              "auc": 0.451948,
+              "balanced": 0.555694,
+              "fn": 1072,
+              "fp": 1215,
+              "tn": 5187,
+              "tp": 462
+            },
+            "unseen": {
+              "auc": 0.861645,
+              "balanced": 0.538877,
+              "fn": 114,
+              "fp": 14,
+              "tn": 4830,
+              "tp": 10
+            }
+          },
+          "fit": "a216aebfe0c7374d2e487f4c5d3e8ffb653ebb3ec747b6d10f4927a684345fcd",
+          "name": "g3_2",
+          "signature": "2ff112bb5f5f3ace0948a90dc7af01269a37da2490c36bddd4a2f5ad8832590a",
+          "utility": 0.59805233
+        }
+      ]
+    },
+    {
+      "author": "claude-opus-5-5",
+      "generation": 4,
+      "parent": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+      "request": "0ae9b8933842619b227c4fa8a38cd19bd74d376edc6660800f2365eea91561f9",
+      "selected": "d8df287ffc5b957ffa9e7ae39f4be9b424722810c7fb846bd64a9bbbd838508d",
+      "trials": [
+        {
+          "calibration": {
+            "auc": 0.784087,
+            "balanced": 0.762803,
+            "fn": 153,
+            "fp": 1578,
+            "tn": 2847,
+            "tp": 1146
+          },
+          "code": "def observe(counts):\n    r = min(255, counts[12] + counts[18])\n    s = min(255, counts[24] + counts[10] * 4)\n    x = min(255, counts[18] * 4 + counts[19])\n    return [counts[0], counts[1], counts[2], x, counts[5], counts[7], counts[8], counts[9], counts[10], counts[11], s, r]",
+          "cut": 2292,
+          "dev": {
+            "all": {
+              "auc": 0.66562,
+              "balanced": 0.606972,
+              "fn": 1415,
+              "fp": 2123,
+              "tn": 8806,
+              "tp": 976
+            },
+            "first": {
+              "auc": 0.517039,
+              "balanced": 0.554023,
+              "fn": 959,
+              "fp": 1708,
+              "tn": 4694,
+              "tp": 575
+            },
+            "unseen": {
+              "auc": 0.875766,
+              "balanced": 0.51189,
+              "fn": 121,
+              "fp": 2,
+              "tn": 4842,
+              "tp": 3
+            }
+          },
+          "fit": "6085cc0c0902b6cf9f3598b274873823c3e1a59f55957c8427f4f2bcb2097360",
+          "name": "g4_1",
+          "signature": "1e21e5fa487d41939567a8c4ed2bdac65473f31541ce1d6fc01b50553da9fb5a",
+          "utility": 0.621885
+        },
+        {
+          "calibration": {
+            "auc": 0.779401,
+            "balanced": 0.740095,
+            "fn": 148,
+            "fp": 1796,
+            "tn": 2629,
+            "tp": 1151
+          },
+          "code": "def observe(counts):\n    m = 0\n    for i in range(3,10):\n        m = m * 2 + min(1, counts[i])\n    b = min(255, counts[18] * 8 + counts[19] * 2 + counts[20] // 4)\n    n = 0\n    if counts[13] == 0:\n        n = 1\n    c = max(0, 3 * min(31, counts[8]) + 2 * min(31, counts[9]) + min(31, counts[7]) - 2 * min(31, counts[5]) - min(31, counts[6]))\n    c = min(255, c)\n    a = min(255, counts[10] * 8 + counts[24] * 4 + counts[11])\n    v = n * 128 + min(127, counts[17])\n    return [counts[1], counts[2], m, c, b, counts[22], counts[23], a, counts[12], v, counts[0], counts[8]]",
+          "cut": 1957,
+          "dev": {
+            "all": {
+              "auc": 0.624666,
+              "balanced": 0.589905,
+              "fn": 1345,
+              "fp": 2816,
+              "tn": 8113,
+              "tp": 1046
+            },
+            "first": {
+              "auc": 0.469307,
+              "balanced": 0.535487,
+              "fn": 909,
+              "fp": 2154,
+              "tn": 4248,
+              "tp": 625
+            },
+            "unseen": {
+              "auc": 0.882523,
+              "balanced": 0.557181,
+              "fn": 109,
+              "fp": 32,
+              "tn": 4812,
+              "tp": 15
+            }
+          },
+          "fit": "a94b5f3f3daa4f1737422b327f2ce2b951cfbde5db4e012611b2ffbf7eff1c46",
+          "name": "g4_2",
+          "signature": "0bf0ab18e95f5296d9a07eac495ee4632934507b1626bda0b1668726cb19edd2",
+          "utility": 0.60984483
+        }
+      ]
+    }
+  ],
+  "task": "guide",
+  "version": 1
+}

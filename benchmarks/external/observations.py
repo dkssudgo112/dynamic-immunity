@@ -52,7 +52,7 @@ def batches(cursor):
         yield from batch
 
 
-def stream(cursor):
+def stream(cursor, *, timestamped=False):
     previous = None
     for (org, ts), group in groupby(batches(cursor), key=lambda r: r[:2]):
         if org != previous:
@@ -63,7 +63,8 @@ def stream(cursor):
         for _, _, _, signal, cat, case, label, n, account, *shape in group:
             actor = account if n == 1 else None
             vector = context(ts, actor, signal, shape, actors.get(actor, ()), sources.get(signal, ()))
-            yield (org, cat, signal, int(label == "TruePositive"), int(case not in cases), vector)
+            row = (org, cat, signal, int(label == "TruePositive"), int(case not in cases), vector)
+            yield (ts, *row) if timestamped else row
             cases.add(case)
             pending.append((actor, signal))
         for actor, signal in pending:
