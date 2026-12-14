@@ -66,11 +66,11 @@ FIELDS = (
 KEYS = ("closed", "source", "destination", "service", "transport", "packets", "bytes", "sent", "duration_ms")
 
 
-def observations(windows):
+def observations(windows, *, recent=None):
     """Consume (window, rows) in order. Each row is a completed connection, in any order within a window."""
-    past = deque()
-    previous = -1
-    size = 0
+    past = recent if recent is not None else deque()
+    previous = past[-1][0] if past else -1
+    size = sum(n for _, _, n in past)
     for t, items in windows:
         require(type(t) is int and t > previous)
         previous = t
