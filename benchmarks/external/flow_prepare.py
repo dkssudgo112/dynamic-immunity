@@ -1,4 +1,5 @@
 """CTU-13 bidirectional metadata only. Do not fetch packet captures or publish identifiers."""
+
 from __future__ import annotations
 
 import argparse
@@ -79,34 +80,39 @@ def summarize(path, expected, development):
             n, b, up = int(p), int(size), int(sent)
             require(0 <= up <= b and n >= 0)
             w = t // SPAN
-            buckets[w].append((t,origin,dest,port,transport,n,b,up,elapsed//1000))
+            buckets[w].append((t, origin, dest, port, transport, n, b, up, elapsed // 1000))
             if tag:
-                marks[w][origin] = marks[w].get(origin,0) | tag
+                marks[w][origin] = marks[w].get(origin, 0) | tag
             included += 1
 
     rows = []
     # No marks or capture data available to observations().
     for t, batch in observations((w, buckets.pop(w)) for w in sorted(buckets)):
         for src, values in batch.items():
-            y = marks[t].get(src,0)
+            y = marks[t].get(src, 0)
             rows.append([t, src, y, list(values)])
-    return {"rows":rows, "total":count, "included":included, "out_of_scope_marked_flows":excluded,
-            "crossing":crossing,
-            "windows":dict(Counter(str(r[2]) for r in rows))}
+    return {
+        "rows": rows,
+        "total": count,
+        "included": included,
+        "out_of_scope_marked_flows": excluded,
+        "crossing": crossing,
+        "windows": dict(Counter(str(r[2]) for r in rows)),
+    }
 
 
 def prepare(work, i, expected):
-    result = summarize(work/"raw"/f"{i}.csv", expected, i in DEV)
-    with (work/f"counts-{i}.json").open("x") as f:
-        json.dump(result,f,separators=(",",":"))
-    print(i, result["total"],result["included"],result["windows"],flush=True)
+    result = summarize(work / "raw" / f"{i}.csv", expected, i in DEV)
+    with (work / f"counts-{i}.json").open("x") as f:
+        json.dump(result, f, separators=(",", ":"))
+    print(i, result["total"], result["included"], result["windows"], flush=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("work", type=Path)
-    p.add_argument("stage", choices=("dev","test"))
-    args=p.parse_args()
-    files=json.loads(read(HERE/"flow_inputs.json"))
-    for index in DEV if args.stage=="dev" else TEST:
+    p.add_argument("stage", choices=("dev", "test"))
+    args = p.parse_args()
+    files = json.loads(read(HERE / "flow_inputs.json"))
+    for index in DEV if args.stage == "dev" else TEST:
         prepare(args.work, index, files[str(index)]["sha256"])

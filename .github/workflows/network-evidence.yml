@@ -1,0 +1,46 @@
+name: Network review evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check local receipts and fetch 13 pinned university flow files
+        run: |
+          set -euo pipefail
+          umask 077
+          python benchmarks/external/check_flow.py
+          python -u benchmarks/external/flow_fetch.py "$RUNNER_TEMP/net" all
+      - name: Rebuild observations and replay every frozen generation
+        run: |
+          set -euo pipefail
+          umask 077
+          for split in dev test; do
+            python -u benchmarks/external/flow_prepare.py "$RUNNER_TEMP/net" "$split"
+          done
+          python -u benchmarks/external/flow_study.py "$RUNNER_TEMP/net" verify
+          python -u benchmarks/external/flow_followup.py "$RUNNER_TEMP/net" --verify
+      - name: Check 70 ordered decision sets directly from source with a separate interpreter
+        run: python -I -B -u benchmarks/external/flow_independent.py "$RUNNER_TEMP/net"
+      - name: Check the installed command on all seven later capture files
+        run: |
+          set -euo pipefail
+          umask 077
+          python -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          python -u benchmarks/external/flow_operator.py "$RUNNER_TEMP/net" "$RUNNER_TEMP/summary.json"

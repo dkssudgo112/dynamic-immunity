@@ -3,6 +3,7 @@
 The observation has no host, protocol port, site, clock or label identifiers. History and
 peer counts are confined to a single input. Never send, execute or change a network request.
 """
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
@@ -21,16 +22,45 @@ MAX_PER_WINDOW = 500_000
 MAX_HISTORY = 1_000_000
 MAX_LABELS = 250_000
 MAX_REFERENCES = 200
-TRIAL_SHA256 = "e5de5b29861cfce0645b39612677704221ce3d61ae0e7a5772b6806785d9613f"
+CARD_WINDOWS = 3600 // SPAN
+ARMS = ("anchor", "relaxed", "candidate", "volume", "combined")
+TRIAL_SHA256 = "263911cbb60b72f926813638482952cb746b75a138834e0cbaba6cb1f9a5bdff"
 FIELDS = (
-    "flows", "peers", "services", "pairs", "tcp_pct", "udp_pct", "one_way_pct",
-    "single_packet_pct", "one_second_pct", "small_pct", "outbound_byte_pct",
-    "top_peer_pct", "top_service_pct", "top_size_pct", "unique_peer_pct",
-    "active_seconds", "peak_second_pct", "seconds_span", "flows_bits",
-    "peers_bits", "packets_bits", "bytes_bits", "mean_bytes_bits", "mean_packets_bits",
-    "mean_duration_ms_bits", "mean_outgoing_bits", "mean_incoming_bits",
-    "prior_active_windows", "previous_flows", "prior_max_peers", "new_peer_pct",
-    "prior_avg_flows", "mean_peer_sources", "exclusive_peer_pct", "distinct_size_pct",
+    "flows",
+    "peers",
+    "services",
+    "pairs",
+    "tcp_pct",
+    "udp_pct",
+    "one_way_pct",
+    "single_packet_pct",
+    "one_second_pct",
+    "small_pct",
+    "outbound_byte_pct",
+    "top_peer_pct",
+    "top_service_pct",
+    "top_size_pct",
+    "unique_peer_pct",
+    "active_seconds",
+    "peak_second_pct",
+    "seconds_span",
+    "flows_bits",
+    "peers_bits",
+    "packets_bits",
+    "bytes_bits",
+    "mean_bytes_bits",
+    "mean_packets_bits",
+    "mean_duration_ms_bits",
+    "mean_outgoing_bits",
+    "mean_incoming_bits",
+    "prior_active_windows",
+    "previous_flows",
+    "prior_max_peers",
+    "new_peer_pct",
+    "prior_avg_flows",
+    "mean_peer_sources",
+    "exclusive_peer_pct",
+    "distinct_size_pct",
     "dominant_pair_pct",
 )
 KEYS = ("closed", "source", "destination", "service", "transport", "packets", "bytes", "sent", "duration_ms")
@@ -84,22 +114,42 @@ def describe(t, rows, lasts, degree):
         return pct(max(Counter(values).values()))
 
     values = (
-        n, len(peers), len(set(services)), len(pairs), pct(transports.count("tcp")),
-        pct(transports.count("udp")), pct(sum(a == b and a > 0 for a, b in zip(sizes, outbound))),
-        pct(sum(x == 1 for x in packets)), pct(sum(x <= 1000 for x in duration)),
-        pct(sum(x <= 256 for x in sizes)), 100 * sent // max(1, total),
-        pct(max(peers.values())), peak(services), peak(sizes),
-        pct(sum(x == 1 for x in peers.values())), len(set(times)), peak(times), max(times) - min(times),
-        n.bit_length(), len(peers).bit_length(), sum(packets).bit_length(), total.bit_length(),
-        (total // n).bit_length(), (sum(packets) // n).bit_length(),
-        (sum(duration) // n).bit_length(), (sent // n).bit_length(), ((total - sent) // n).bit_length(),
-        len(lasts), lasts[-1][1][0] if lasts and lasts[-1][0] == t - 1 else 0,
+        n,
+        len(peers),
+        len(set(services)),
+        len(pairs),
+        pct(transports.count("tcp")),
+        pct(transports.count("udp")),
+        pct(sum(a == b and a > 0 for a, b in zip(sizes, outbound))),
+        pct(sum(x == 1 for x in packets)),
+        pct(sum(x <= 1000 for x in duration)),
+        pct(sum(x <= 256 for x in sizes)),
+        100 * sent // max(1, total),
+        pct(max(peers.values())),
+        peak(services),
+        peak(sizes),
+        pct(sum(x == 1 for x in peers.values())),
+        len(set(times)),
+        peak(times),
+        max(times) - min(times),
+        n.bit_length(),
+        len(peers).bit_length(),
+        sum(packets).bit_length(),
+        total.bit_length(),
+        (total // n).bit_length(),
+        (sum(packets) // n).bit_length(),
+        (sum(duration) // n).bit_length(),
+        (sent // n).bit_length(),
+        ((total - sent) // n).bit_length(),
+        len(lasts),
+        lasts[-1][1][0] if lasts and lasts[-1][0] == t - 1 else 0,
         max((len(p) for _, (_, p) in lasts), default=0),
         100 * len(peers.keys() - earlier) // len(peers),
         sum(count for _, (count, _) in lasts) // max(1, len(lasts)),
         sum(degree[p] for p in peers) // len(peers),
         100 * sum(degree[p] == 1 for p in peers) // len(peers),
-        pct(len(set(sizes))), pct(max(pairs.values())),
+        pct(len(set(sizes))),
+        pct(max(pairs.values())),
     )
     require(len(values) == len(FIELDS) and min(values) >= 0)
     return tuple(min(255, x) for x in values)
@@ -167,7 +217,8 @@ def study():
         original = score > profile["anchor"]
         relaxed = score > profile["relaxed"]
         candidate = original or any(rule(x) > cut for rule, cut in extras)
-        return original, relaxed, candidate
+        volume = x[18] > profile["volume"]
+        return original, relaxed, candidate, volume, candidate or volume
 
     return compare
 
@@ -189,13 +240,30 @@ def _labels(path):
 
 
 def _counts():
-    return {name: Counter(reviewed=0, unconfirmed=0, tp=0, fp=0, fn=0, tn=0, new_hits=0,
-                          new_normal=0, lost_hits=0) for name in ("anchor", "relaxed", "candidate")}
+    return {
+        name: Counter(
+            reviewed=0,
+            unconfirmed=0,
+            tp=0,
+            fp=0,
+            fn=0,
+            tn=0,
+            new_hits=0,
+            new_normal=0,
+            lost_hits=0,
+            cards=0,
+            marked_at_open=0,
+        )
+        for name in ARMS
+    }
 
 
-def _record(tally, decisions, truth):
-    for counts, verdict in zip(tally.values(), decisions, strict=True):
+def _record(tally, decisions, truth, opened):
+    for name, verdict in zip(ARMS, decisions, strict=True):
+        counts = tally[name]
         counts["reviewed"] += int(verdict)
+        counts["cards"] += int(name in opened)
+        counts["marked_at_open"] += int(name in opened and truth == "incident")
         if truth is None:
             counts["unconfirmed"] += int(verdict)
         elif truth == "incident":
@@ -213,9 +281,13 @@ def review_file(path, now, *, labels=None, references=False):
     answers = _labels(labels)
     stats, daily = _counts(), {}
     samples = []
+    pending = deque()
+    active = set()
     evaluated = matching = flagged = 0
-    groups = groupby(read_rows(path, now), key=lambda r:r[0] // SPAN)
+    groups = groupby(read_rows(path, now), key=lambda r: r[0] // SPAN)
     for w, vectors in observations(groups):
+        while pending and pending[0][0] <= w:
+            active.remove(pending.popleft()[1])
         day = str(w // (86400 // SPAN))
         if day not in daily:
             require(len(daily) < 366)
@@ -226,14 +298,32 @@ def review_file(path, now, *, labels=None, references=False):
             evaluated += 1
             matching += truth is not None
             flagged += any(decisions)
-            _record(stats, decisions, truth)
-            _record(daily[day], decisions, truth)
+            opened = []
+            for name, flagged_now in zip(ARMS, decisions, strict=True):
+                if flagged_now and (name, src) not in active:
+                    require(len(active) < MAX_HISTORY)
+                    active.add((name, src))
+                    pending.append((w + CARD_WINDOWS, (name, src)))
+                    opened.append(name)
+            _record(stats, decisions, truth, opened)
+            _record(daily[day], decisions, truth, opened)
             if references and any(decisions) and len(samples) < MAX_REFERENCES:
-                samples.append({"window":w, "source":src, **dict(zip(stats, decisions, strict=True))})
+                samples.append(
+                    {"window": w, "source": src, "opens": opened, **dict(zip(ARMS, decisions, strict=True))}
+                )
     require(evaluated and not answers)
-    report = {"mode":"offline_comparison", "policy_changed":False, "profile":TRIAL_SHA256,
-              "source_windows":evaluated, "adjudicated":matching, "unlabelled":evaluated-matching,
-              "results":stats, "days_utc_since_epoch":daily}
+    report = {
+        "mode": "offline_comparison",
+        "policy_changed": False,
+        "profile": TRIAL_SHA256,
+        "source_windows": evaluated,
+        "adjudicated": matching,
+        "unlabelled": evaluated - matching,
+        "exploratory": ["combined"],
+        "group_minutes": 60,
+        "results": stats,
+        "days_utc_since_epoch": daily,
+    }
     if references:
         report["references"] = samples
         report["references_truncated"] = flagged > len(samples)

@@ -1,5 +1,7 @@
 # Original defensive comparisons
 
+[CTU-13 network observations, independent replay and operator workload](NETWORK.md) · [한국어](../../docs/network-review.ko.md)
+
 [Live multigeneration results and reproduction](PROSPECTIVE.md) · [한국어](../../docs/prospective.ko.md)
 
 **[Current defaults and feature discovery](DISCOVERY.md)** · [Earlier selection study](TRANSFER.md) · [한국어](../../docs/signal-discovery.ko.md)

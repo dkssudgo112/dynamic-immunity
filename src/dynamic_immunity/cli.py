@@ -264,7 +264,7 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
         _print(review_file(args.input, time.time(), labels=args.labels, references=args.show_references))
         return 0
     except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError):
-        print("Flow comparison unavailable. Check the signed-off study bundle, closed windows, aliases and labels.",
+        print("Flow comparison unavailable. Check the bundled study, closed windows, aliases and labels.",
               file=sys.stderr)
         return 2
 

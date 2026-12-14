@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare six real model turns with frozen network controls on [CTU-13](benchmarks/external/NETWORK.md). Add offline `immunity flow-review` for separate adjudications, review volume and per-source grouping. Later captures do not meet the sustained improvement criteria.
+
 - Add optional [local Coraza + CRS observation](docs/waf.md) for Rust and Python proxies, recorded WAF replay, and paired comparisons on four public HTTP panels.
 - Record separate human incident labels, sample high-confidence opinions, and check new denial rules against operator-confirmed benign events. Add [fixed-budget access review](benchmarks/external/AUTH.md) and six frozen model turns.
 - Publish [time-forward external comparisons](benchmarks/external/PROSPECTIVE.md) of model-authored programs. Add the optional `guarded` and `extension` HTTP profiles, an advisory field comparison based on dated judgements, and outcome continuity measurements.

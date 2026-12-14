@@ -1,4 +1,5 @@
 """Only this process sees a scoped provider credential. It reads an aggregate packet, never flow files."""
+
 from __future__ import annotations
 
 import argparse
@@ -38,43 +39,47 @@ def validate(packet, n):
     def number(x):
         return type(x) is int and 0 <= x <= 1_000_000
 
-    exact(packet, ("step","progress","cohorts","examples"))
-    require(type(packet["step"]) is int and packet["step"]==n)
-    require(type(packet["progress"]) is list and len(packet["progress"])==n-1 and all(map(number,packet["progress"])))
-    require(type(packet["cohorts"]) is list and len(packet["cohorts"])==3)
+    exact(packet, ("step", "progress", "cohorts", "examples"))
+    require(type(packet["step"]) is int and packet["step"] == n)
+    require(
+        type(packet["progress"]) is list
+        and len(packet["progress"]) == n - 1
+        and all(map(number, packet["progress"]))
+    )
+    require(type(packet["cohorts"]) is list and len(packet["cohorts"]) == 3)
     for group in packet["cohorts"]:
-        exact(group, ("missed","covered","normal","flagged_unknown"))
+        exact(group, ("missed", "covered", "normal", "flagged_unknown"))
         for summary in group.values():
             if summary is None:
                 continue
-            require(type(summary) is list and len(summary)==2 and number(summary[0]) and summary[0]>0)
-            require(type(summary[1]) is list and len(summary[1])==len(FIELDS))
-            require(all(number(v) and v<=255 for v in summary[1]))
-    require(type(packet["examples"]) is list and len(packet["examples"])<=3)
+            require(type(summary) is list and len(summary) == 2 and number(summary[0]) and summary[0] > 0)
+            require(type(summary[1]) is list and len(summary[1]) == len(FIELDS))
+            require(all(number(v) and v <= 255 for v in summary[1]))
+    require(type(packet["examples"]) is list and len(packet["examples"]) <= 3)
     for x in packet["examples"]:
-        exact(x, ("formula","cut","accepted","counts"))
+        exact(x, ("formula", "cut", "accepted", "counts"))
         program_score(x["formula"])
         require(number(x["cut"]) and type(x["accepted"]) is bool)
-        require(type(x["counts"]) is list and len(x["counts"])==3)
+        require(type(x["counts"]) is list and len(x["counts"]) == 3)
         for row in x["counts"]:
-            require(type(row) is list and len(row)==6 and all(map(number,row)))
+            require(type(row) is list and len(row) == 6 and all(map(number, row)))
 
 
-if __name__=="__main__":
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("work",type=Path)
-    p.add_argument("n",type=int,choices=range(1,TURNS+1))
-    p.add_argument("--home",type=Path,required=True)
-    p.add_argument("--profile",required=True)
-    args=p.parse_args()
-    with (args.work/f"packet-{args.n}.json").open("rb") as f:
-        packet=parse(f.read(24001),24000)
-    validate(packet,args.n)
-    path=args.work/f"reply-{args.n}.json"
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("work", type=Path)
+    p.add_argument("n", type=int, choices=range(1, TURNS + 1))
+    p.add_argument("--home", type=Path, required=True)
+    p.add_argument("--profile", required=True)
+    args = p.parse_args()
+    with (args.work / f"packet-{args.n}.json").open("rb") as f:
+        packet = parse(f.read(24001), 24000)
+    validate(packet, args.n)
+    path = args.work / f"reply-{args.n}.json"
     require(not path.exists())
     try:
-        reply=call_research(args.home,args.profile,PROMPT,packet)
+        reply = call_research(args.home, args.profile, PROMPT, packet)
     except Exception:
         raise SystemExit("No usable reply. Inspect research budget and profile.") from None
-    write(path,reply)
-    print(args.n,reply["author"],reply["usage"])
+    write(path, reply)
+    print(args.n, reply["author"], reply["usage"])
