@@ -58,6 +58,7 @@ do
     "$py" -u benchmarks/external/queue_prepare.py "$work" "$panel"
     "$py" -u benchmarks/external/queue_operator.py "$work" "$panel"
     "$py" -u benchmarks/external/queue_eval.py "$work" "$panel" --verify
+    "$py" -u benchmarks/external/queue_cadence.py "$work" --verify "$panel"
 done
 "$py" benchmarks/external/queue_eval.py "$work" assessment --verify
 ```
@@ -77,3 +78,9 @@ After the programs were frozen, the first CIC import stopped on a missing timest
 A second question was added after encountering these input issues. Do the same comparisons hold up on a different reconstruction of the same recorded week? [Liu, Engelen, Lynar, Essam and Joosen](https://intrusion-detection.distrinet-research.be/CNS2022/) document errors in CIC data processing and labelling. The supplemental [reader](queue_corrected.py) uses their five CSVs and counts the 11,979 entries with an attempted-category value other than -1 as benign following the [provider's recommendation](https://intrusion-detection.distrinet-research.be/CNS2022/Dataset_Download.html). Run `"$py" benchmarks/external/queue_corrected.py "$work" --verify` to reproduce this diagnostic with the frozen choices. It does not contribute to the transfer criteria.
 
 The original conversion gives the earlier combination 9 hits, the final proposal 7 and volume 9 in 98 reviews. The reconstruction gives 6, 7 and 8 respectively in 98 reviews. The ordering of the earlier combination and final proposal flips. The alternate release has 2,099,976 flows with a different set of sources, features, timestamps and labels. The difference cannot be attributed to label corrections alone.
+
+## Retrospective timing diagnostic
+
+Once the frozen comparison was complete, we asked whether the exact window gains meant more different incident episodes were found. The [diagnostic](queue_cadence.py) first reproduces all original ranking hashes for the starting and final programs. Then it groups hits separated by at most six windows on the same source using the **full marking history**, including missed windows. Of 35 such episodes the two methods detected 20 and 19 respectively. The final queue picked the same source but a different window in the opening hour of 17 missed openings. In 13 cases the chosen window was a later hit in the same episode. These boundaries do not match the separate exercise IDs used by the publishers.
+
+The alternate simulation commits the first review at half past the hour when the first half contains observations. At the hour boundary, fill the remaining slot from the best other source over the hour. When the first half is empty, use the original hourly selection. The budget remains 1,760 tickets. The final candidate selects 141 matching windows and sees 20 episodes, but only two would reach review by 15 minutes after the first marked window closed. This is unchanged from its original hourly schedule. These are simulated review times, not measured delivery latencies. No operator was notified. The diagnostic did not change the pass criteria, the ranker or the installed schedule.

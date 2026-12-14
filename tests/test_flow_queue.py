@@ -252,6 +252,24 @@ class RelationshipTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 queue.review(self.file, 10800, start=boundary)
 
+    def test_profile_accepts_windows_checkout_and_rejects_edits(self):
+        lf = (
+            Path(queue.__file__)
+            .with_suffix(".json")
+            .read_bytes()
+            .replace(b"\r\n", b"\n")
+        )
+        windows = lf.replace(b"\n", b"\r\n")
+        self.assertEqual(queue._checked_profile(lf), queue._checked_profile(windows))
+        for bad in (
+            lf.replace(b"\n", b"\r\n", 1),
+            windows.replace(b"counts[", b"counts[1", 1),
+            windows + b" ",
+            lf.replace(b"\n", b"\r"),
+        ):
+            with self.assertRaises(ValueError):
+                queue._checked_profile(bad)
+
     def test_cli_rejects_mixed_modes(self):
         f = dump(self.file, [flow(1)])
         args = ["flow-review", str(f), "--queue"]

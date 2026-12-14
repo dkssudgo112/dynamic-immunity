@@ -65,17 +65,27 @@ PROFILE = "70faf081a3e9eec7f4aef522c5068a307b430b7143b3cf245f89d069d6ef8ab7"
 LIMIT_PER_HOUR = 200000
 
 
-def challenger():
-    from pathlib import Path
+def _checked_profile(raw):
     from .model import parse, exact
     from .flow_pairs import PAIR, INPUT
 
-    with Path(__file__).with_name("flow_queue.json").open("rb") as f:
-        raw = f.read(12001)
-    require(len(raw) <= 12000 and hashlib.sha256(raw).hexdigest() == PROFILE)
-    payload = parse(raw, 12000)
+    # Git can check out this multiline JSON with uniform CRLF on Windows.
+    # The embedded code uses escaped newlines and remains byte-for-byte pinned.
+    require(len(raw) <= 12000)
+    lf = raw.replace(b"\r\n", b"\n")
+    require(raw == lf or raw == lf.replace(b"\n", b"\r\n"))
+    require(hashlib.sha256(lf).hexdigest() == PROFILE)
+    payload = parse(lf, 12000)
     exact(payload, ("observe", "rank", "pair_fields", "inputs"))
     require(payload["pair_fields"] == list(PAIR) and payload["inputs"] == list(INPUT))
+    return payload
+
+
+def challenger():
+    from pathlib import Path
+
+    with Path(__file__).with_name("flow_queue.json").open("rb") as f:
+        payload = _checked_profile(f.read(12001))
     return method("challenger", {"challenger": payload})
 
 

@@ -81,6 +81,7 @@ jobs:
           set -euo pipefail
           umask 077
           "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/queue_eval.py "$RUNNER_TEMP/test" "$PANEL" --verify
+          "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/queue_cadence.py "$RUNNER_TEMP/test" --verify "$PANEL"
 
   sensitivity:
     runs-on: ubuntu-24.04

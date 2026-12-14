@@ -108,7 +108,23 @@ def verify():
     second = load(ROOT / "second.json")
     selection(model, second)
     records = {k: load(ROOT / (k + "-review.json")) for k in TEST}
+    cadence = load(ROOT / "cadence.json")
+    check(set(cadence) == set(TEST))
     for key, v in records.items():
+        check(set(cadence[key]) == {model["start"], model["turns"][-1]["retained"]})
+        for arm, pair in cadence[key].items():
+            check(set(pair) == {"split", "hour"})
+            baseline = v["outcomes"][arm]
+            check(all(pair["hour"][k] == value for k, value in baseline.items()))
+            for stat in pair.values():
+                check(stat["reviewed"] == baseline["reviewed"])
+                check(
+                    0
+                    <= stat["notified_by_15_min"]
+                    <= stat["episodes_seen"]
+                    <= stat["openings"]
+                )
+                check(stat["opening_hits"] <= stat["episodes_seen"] <= stat["hits"])
         a = v["label_audit"]
         check(a["reduced_rows"] == sum(v["input"]["flow_labels"].values()))
         check(a["checked_windows"] == sum(v["input"]["source_windows"].values()))
