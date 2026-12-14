@@ -1,0 +1,348 @@
+{
+  "controls": [
+    {
+      "code": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + broken + foreign + uncommon)",
+      "dev": {
+        "sr-bh": {
+          "cut": 22,
+          "extra": 1348,
+          "harm": 0,
+          "normal": 20061,
+          "positive": 120394
+        },
+        "wcp": {
+          "cut": 37,
+          "extra": 0,
+          "harm": 0,
+          "normal": 64476,
+          "positive": 5261
+        }
+      },
+      "name": "previous",
+      "signature": "beec95a05e87a774e5f899ee9f5bb954d9395bc012dc0c72276fc179e26a9823",
+      "utility": 0.00559829
+    }
+  ],
+  "diagnostic": {
+    "sr-bh": {
+      "broken": [
+        220,
+        5748
+      ],
+      "depth": [
+        318,
+        21728
+      ],
+      "foreign": [
+        29,
+        2452
+      ],
+      "imbalance": [
+        146,
+        14952
+      ],
+      "marks": [
+        20061,
+        120394
+      ],
+      "new_field": [
+        3,
+        1081
+      ],
+      "new_path": [
+        0,
+        0
+      ],
+      "new_route": [
+        6947,
+        104600
+      ],
+      "odd": [
+        228,
+        5767
+      ],
+      "rarity": [
+        197,
+        7741
+      ],
+      "schema": [
+        57,
+        1054
+      ],
+      "switches": [
+        20061,
+        120394
+      ],
+      "uncommon": [
+        197,
+        7741
+      ],
+      "wider": [
+        101,
+        8463
+      ]
+    },
+    "wcp": {
+      "broken": [
+        3174,
+        0
+      ],
+      "depth": [
+        9437,
+        489
+      ],
+      "foreign": [
+        80,
+        0
+      ],
+      "imbalance": [
+        6453,
+        77
+      ],
+      "marks": [
+        64476,
+        5261
+      ],
+      "new_field": [
+        3999,
+        0
+      ],
+      "new_path": [
+        0,
+        0
+      ],
+      "new_route": [
+        23642,
+        0
+      ],
+      "odd": [
+        5274,
+        0
+      ],
+      "rarity": [
+        318,
+        2593
+      ],
+      "schema": [
+        1056,
+        0
+      ],
+      "switches": [
+        64476,
+        5261
+      ],
+      "uncommon": [
+        383,
+        2593
+      ],
+      "wider": [
+        280,
+        0
+      ]
+    }
+  },
+  "inputs": {
+    "sr-bh-cal": "20f7286ddac2a838b60d6f953145c69bf95523828dd61a4029753d514a515fa5",
+    "sr-bh-dev": "90f1a1cd80ab58149010b5559eb78c73ce6156b77582dbbc437a0c43d02b0227",
+    "wcp-cal": "360c6b49f0541fc4da37c9677586dde5f184589ec7212c746aa6c5d4d65ad909",
+    "wcp-dev": "b94465e5d9373836342cdcd0cc60b5e69ea18c8812e44622cbe2d4ca2ac57622"
+  },
+  "rounds": [
+    {
+      "author": "claude-opus-5-5",
+      "generation": 1,
+      "parent": "beec95a05e87a774e5f899ee9f5bb954d9395bc012dc0c72276fc179e26a9823",
+      "request": "34ebde0f69486b47b1f02f896e6903794bb68686bbccd004641496e8775b5ccd",
+      "selected": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "trials": [
+        {
+          "code": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + broken + foreign + uncommon, min(uncommon,32) * rarity // 40 + min(min(uncommon,1) * marks, 10) + 2 * min(min(uncommon,1) * depth, 4) + 2 * min(min(uncommon,1) * imbalance, 4))",
+          "dev": {
+            "sr-bh": {
+              "cut": 22,
+              "extra": 1438,
+              "harm": 0,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 37,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g1_1",
+          "signature": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+          "utility": 0.00597206
+        },
+        {
+          "code": "max(rarity * (1 + min(marks,8)) * (1 + min(depth + imbalance,4)) // 25 + min(uncommon,32), (min(new_route + odd + schema + new_field,3) + min(foreign,4) + min(broken,8)) * (1 + min(imbalance,6) + min(depth,6) + min(marks//4,3)), min(wider,8) * (1 + min(rarity//25,4)) + min(foreign,6) * 2)",
+          "dev": {
+            "sr-bh": {
+              "cut": 25,
+              "extra": 1312,
+              "harm": 2,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 155,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g1_2",
+          "signature": "c5df2d3208d4ae8fdc04bee6aa8eb8db9278cf956a1eb71c1a9a9b4b8b0d1ecf",
+          "utility": -1.99455122
+        }
+      ]
+    },
+    {
+      "author": "claude-opus-5-5",
+      "generation": 2,
+      "parent": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "request": "76b616f28edae1ecf969fba7acfa57807d47ad1fb3d17a88e9d0ca9374681769",
+      "selected": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "trials": [
+        {
+          "code": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + min(broken,12) + min(foreign,6) + min(uncommon,12), min(uncommon,32) * rarity // 40 + min(min(uncommon,1) * marks, 12) + 3 * min(min(uncommon,1) * depth, 4) + 3 * min(min(uncommon,1) * imbalance, 4))",
+          "dev": {
+            "sr-bh": {
+              "cut": 22,
+              "extra": 1216,
+              "harm": 1,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 40,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g2_1",
+          "signature": "3bd587806f8dfe42821147184de32f8080e740061911fa95921e48e7fa3172da",
+          "utility": -0.99494991
+        },
+        {
+          "code": "max(min(uncommon,32) * rarity * (1 + min(marks,6) + min(depth,3) + min(imbalance,3)) // 160, schema + new_field + odd + new_route + min(foreign,4) + min(broken,8) + min(wider,4) + min(depth * min(uncommon,1),4) + min(uncommon,8))",
+          "dev": {
+            "sr-bh": {
+              "cut": 18,
+              "extra": 2567,
+              "harm": 9,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 23,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g2_2",
+          "signature": "034adf619820bedc20f5d44b12cd333e16b09ba5af1b9e4b7406b1d779d70475",
+          "utility": -8.98933917
+        }
+      ]
+    },
+    {
+      "author": "claude-opus-5-5",
+      "generation": 3,
+      "parent": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "request": "11ea15d2d9ccac9712eac5cfe197c08d3b65ff3783a6a43fc46efd287c5ccc77",
+      "selected": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "trials": [
+        {
+          "name": "g3_1",
+          "rejected": "1cb12f0749e2ca266b609afeee925c800ee056a9b46b8b6d1619269ea89609ec"
+        },
+        {
+          "code": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + min(broken,16) + min(foreign,8) + min(uncommon,16), min(uncommon,32) * rarity // 32 + min(min(uncommon,1) * (marks + 2 * min(depth,4) + 2 * min(imbalance,4)), 16))",
+          "dev": {
+            "sr-bh": {
+              "cut": 22,
+              "extra": 1430,
+              "harm": 1,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 25,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g3_2",
+          "signature": "a4410c233ece5395636ce82016d0ff7051acfe6eda69c68e0fdc8c7a112d5021",
+          "utility": -0.99406117
+        }
+      ]
+    },
+    {
+      "author": "claude-opus-5-5",
+      "generation": 4,
+      "parent": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "request": "94435bc8679df1e8221cf19d57072dbff2df680cfe1c775a27e09b6d917f2798",
+      "selected": "f9c61fedd41e04ee40f6cc7ee0d52d45ea69246c82eacee013cae560d8574326",
+      "trials": [
+        {
+          "code": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + min(broken,10) + min(foreign,4) + min(uncommon,10), min(uncommon,32) * rarity // 40 + min(min(uncommon,1) * marks, 10) + 2 * min(min(uncommon,1) * depth, 4) + 2 * min(min(uncommon,1) * imbalance, 4))",
+          "dev": {
+            "sr-bh": {
+              "cut": 22,
+              "extra": 706,
+              "harm": 0,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 32,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g4_1",
+          "signature": "0745d8367f4277cdc5b8b2d3cc5eca84264ebd1e411f56968f874010390b4af4",
+          "utility": 0.00293204
+        },
+        {
+          "code": "max(schema + new_field + odd + new_route + min(foreign,4) + min(broken,6) + min(wider,4) + min(depth,3) + min(imbalance,3) + min(marks//4,2), min(uncommon,16) * rarity // 25 * (1 + min(min(uncommon,1) * (depth + imbalance), 2)) + min(min(uncommon,1) * marks, 8))",
+          "dev": {
+            "sr-bh": {
+              "cut": 21,
+              "extra": 1051,
+              "harm": 2,
+              "normal": 20061,
+              "positive": 120394
+            },
+            "wcp": {
+              "cut": 42,
+              "extra": 0,
+              "harm": 0,
+              "normal": 64476,
+              "positive": 5261
+            }
+          },
+          "name": "g4_2",
+          "signature": "67a34fa21af7b597352640b0f9191bd1bd8f4351dbbf10445cec0a6cc15f1799",
+          "utility": -1.99563516
+        }
+      ]
+    }
+  ],
+  "task": "web",
+  "version": 1
+}
