@@ -1,0 +1,53 @@
+name: Access allocation evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    env:
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the wheel and verify the LANL inputs
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          python -I -m venv "$RUNNER_TEMP/runtime"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -c 'import dynamic_immunity as di, sys, pathlib; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$py" -u benchmarks/external/capacity/download.py "$RUNNER_TEMP/study"
+      - name: Rebuild all account summaries and reproduce daily workload
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/study"
+          for phase in prepare dev audit; do
+            "$py" -u benchmarks/external/auth_prepare.py "$work" "$phase"
+          done
+          "$py" -u benchmarks/external/capacity/shift_study.py "$work" --verify
+          "$py" -u benchmarks/external/capacity/check_install.py "$work"
+      - name: Verify auxiliary observations and all ordered choices
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/study"
+          "$py" -u benchmarks/external/capacity/context_study.py "$work" --build
+          "$py" -u benchmarks/external/capacity/context_study.py "$work" --verify
+          python -S -u benchmarks/external/capacity/independent.py "$work" --joined
+          python -S -u benchmarks/external/capacity/verify_join.py "$work"

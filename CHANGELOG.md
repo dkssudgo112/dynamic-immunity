@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare fixed, pressure-based and model-authored access review schedules under one daily ceiling. The [LANL workload and context study](benchmarks/external/capacity/README.md) records losses from both the selected schedule and added observations. The default queue stays intact.
+
 - Record delayed verdicts and compare local daily review profiles with `immunity review-cycle`. [Six real model generations](benchmarks/external/FEEDBACK.md) failed to sustain gains on either external task. No change to alert handling or enforcement.
 
 - Add optional [offline incident review](benchmarks/external/PRIORITY.md) with separate expert ranks, dated operator verdicts and resumable local history. Six model generations improved agreement with expert queues but displaced priority cases and did not establish better threat detection.

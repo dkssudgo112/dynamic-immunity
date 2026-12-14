@@ -318,7 +318,14 @@ def cmd_access_review(args: argparse.Namespace) -> int:
     import time
     from .control.access_review import review_file
     try:
-        _print(review_file(args.input, time.time(), references=args.show_references))
+        if args.compare_budget:
+            from .control.access_allocation import compare
+            _print(compare(args.input, time.time(), args.show_references, markers=args.markers))
+        elif args.markers is not None:
+            print("--markers requires --compare-budget", file=sys.stderr)
+            return 2
+        else:
+            _print(review_file(args.input, time.time(), references=args.show_references))
         return 0
     except (OSError, TypeError, ValueError, KeyError):
         print("Invalid or incomplete access counts. Check ordering, windows, aliases and duplicate links.",
@@ -1390,6 +1397,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--feedback", type=Path, help="dated verdicts for earlier selections only")
     p.add_argument("--show-references", action="store_true", help="show the retained local ticket aliases and scores")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
+    p.add_argument("--compare-budget", action="store_true", help="also simulate shifting 30 daily reviews between three closed intervals")
+    p.add_argument("--markers", type=Path, help="separate exercise marks for comparison only, requires --compare-budget")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")
     p = add("waf", cmd_waf, "install or compare an optional local Coraza observer")
