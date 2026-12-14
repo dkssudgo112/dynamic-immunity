@@ -49,10 +49,23 @@ def access():
             metric(row)
     for field, key in (("candidates","account_shifts"),("marked","marked_shifts")):
         require(sum(r["rarity"][field] for r in audit["periods"].values()) == audit["audit"][key])
+    independent = load(directory/"independent.json")
+    require(independent["shifts_verified"] == audit["audit"]["windows"])
+    require(independent["marked_count"] == audit["audit"]["marked_shifts"])
+    require(independent["exact_queue_hashes"] == 3 * len(AUDIT))
+    finalist = extra["selection"][-1]
+    for method in ("rarity","learned","fused"):
+        totals = [audit["periods"][k]["rarity"] if method=="rarity" else extra["periods"][k][finalist][method]
+                  for k in AUDIT if k!="unlabelled"]
+        require(independent[method]["marked_by_budget"]["10"] == sum(v["hits"] for v in totals))
+        require(independent[method]["reviewed_at_10"] == sum(v["reviewed"] for v in totals))
 
 
 def paired():
     path = PARENTS / "waf"
+    fixture = load(path/"fixture.json")
+    require(fixture["identical_passes"] and fixture["source_replica_differences"] == 0)
+    require(sum(row["total"] for row in fixture["pairs"].values()) == fixture["evaluations_per_pass"])
     guarded = load(PARENTS / "prospective/web-guarded.json")["sites"]
     solo = load(PARENTS / "prospective/web-extension.json")["sites"]
     for site in WEB_AUDIT:

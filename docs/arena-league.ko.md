@@ -37,6 +37,7 @@ flowchart TB
 
 ```sh
 immunity arena --surface league --seed 1
+immunity arena --surface league --replica-only --json
 immunity arena --surface league --remember --generations 8 --seed 2
 immunity arena --surface league --league-last --json
 immunity arena --surface league --remember --red-models 2 --seed 3
@@ -44,9 +45,10 @@ immunity evolve --invent
 ```
 
 1. 첫 명령은 현재 홈의 규칙으로 시험한다. DB가 없으면 메모리에 빈 저장소를 만든다. 별도 홈을 지정하려면 `immunity --home 경로 arena ...`를 사용한다.
-2. 두 번째 명령은 이전 훈련부터 이어서 실행한다. 한 번에 1~16라운드, 기본 8라운드다. 세 번째 명령은 최근에 저장한 보고서만 읽는다.
-3. 네 번째 명령은 서로 다른 `research` 프로필 두 개에 같은 합성 자료를 보내 각자 과제를 설계하게 한다. `--red-models`는 1~3개를 지원한다. 프로필이 부족하면 이유를 표시한다. 마지막 명령은 방어 학습기와 다음 연구 방법을 작성하는 기존 연구 작업이다. 두 명령 모두 모델 비용이 발생할 수 있다.
-4. 기본 설정에서 Defender는 하루 한 번 기존 서버 아레나와 함께 6라운드를 진행한다. 학습·전략 탐색·작성된 학습기 사용과 진화 타이머가 활성화되어야 한다. `learning.arena_red_models`의 기본값은 0이다. 이를 1~3으로 설정하면 예약 훈련에도 모델을 쓴다. 프로필이나 예산이 부족한 날에는 로컬 훈련을 진행한다. `learning.research_calls_per_day`와 [게이트웨이](ai-gateway.ko.md)의 권한·비용 제한을 함께 적용한다.
+2. `--replica-only`는 초기화한 홈에서 학습이나 모델 호출 없이 현재 정책과 복제본을 대조한다. 이전 DB에 수집 기록이나 운영 결과 테이블이 없으면 해당 항목을 미확인으로 표시한다. 학습기 철회 이력이 없는 구버전에서도 정책 비교는 실행할 수 있다.
+3. `--remember`는 이전 훈련부터 이어서 실행한다. 한 번에 1~16라운드, 기본 8라운드다. `--league-last`는 최근에 저장한 보고서만 읽는다.
+4. `--red-models 2`는 서로 다른 `research` 프로필 두 개에 같은 합성 자료를 보내 각자 과제를 설계하게 한다. `--red-models`는 1~3개를 지원한다. 프로필이 부족하면 이유를 표시한다. 마지막 명령은 방어 학습기와 다음 연구 방법을 작성하는 기존 연구 작업이다. 두 명령 모두 모델 비용이 발생할 수 있다.
+5. 기본 설정에서 Defender는 하루 한 번 기존 서버 아레나와 함께 6라운드를 진행한다. 학습·전략 탐색·작성된 학습기 사용과 진화 타이머가 활성화되어야 한다. `learning.arena_red_models`의 기본값은 0이다. 이를 1~3으로 설정하면 예약 훈련에도 모델을 쓴다. 프로필이나 예산이 부족한 날에는 로컬 훈련을 진행한다. `learning.research_calls_per_day`와 [게이트웨이](ai-gateway.ko.md)의 권한·비용 제한을 함께 적용한다.
 
 ## 무엇을 복제하는가
 

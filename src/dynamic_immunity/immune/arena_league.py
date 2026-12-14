@@ -394,6 +394,11 @@ def practice(engine, seed, rounds=6, *, routes=(), remember=True, reason=None):
     from . import arena_twin
 
     options = engine.config["learning"]
+    if not remember and not any(row["name"] == "withdrawn" for row in
+                                engine.store._all("PRAGMA table_info(hypotheses)")):
+        # A missing history does not grant permission to reuse a possibly withdrawn learner.
+        return {"skipped": "learner history unavailable in this schema, use --replica-only",
+                "target": arena_twin.inspect(engine)}
     current = hyper.current(engine) if (options["enabled"] and options.get("authored", True)
                                         and options.get("strategy_search", True)) else None
     if not current:
@@ -432,6 +437,11 @@ def practice(engine, seed, rounds=6, *, routes=(), remember=True, reason=None):
 
 def report(result):
     if "summary" not in result:
+        if "target" in result:
+            target = result["target"]
+            return (f"Local replica | {target['checked']} comparisons | {target['different']} differences | "
+                    f"{target['errors']} errors | matched {target['matched']}\n"
+                    + result.get("skipped", "Policy inspection only"))
         return result["skipped"]
     row = result["summary"]
     lines = [f"Arena league | synthetic workflows | round {row['step']} | learner {row['learner']}",
@@ -446,7 +456,8 @@ def report(result):
         system = target["system"]
         lines.append(f"Local policy | {target['snapshot']['rules']} rules | {system['mode']} | "
                      f"{target['checked']} comparisons | {target['different']} differences")
-        lines.append(f"Recorded site outcomes (7 days): {system['site_outcomes']} | worker {system['worker']} | "
+        outcomes = 'unknown' if system['site_outcomes'] is None else system['site_outcomes']
+        lines.append(f"Recorded site outcomes (7 days): {outcomes} | worker {system['worker']} | "
                      f"control {system['control']} | asset snapshot {system['assets']['status']}")
         for name, group in target["groups"].items():
             fields = []

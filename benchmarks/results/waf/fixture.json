@@ -1,0 +1,32 @@
+{
+  "evaluations_per_pass": 70,
+  "identical_passes": true,
+  "pairs": {
+    "normal": {
+      "both": 0,
+      "immunity_only": 0,
+      "neither": 40,
+      "total": 40,
+      "waf_only": 0
+    },
+    "restricted": {
+      "both": 0,
+      "immunity_only": 30,
+      "neither": 0,
+      "total": 30,
+      "waf_only": 0
+    },
+    "unknown": {
+      "both": 0,
+      "immunity_only": 0,
+      "neither": 0,
+      "total": 0,
+      "waf_only": 0
+    }
+  },
+  "scope": "Existing local loopback service, current policy only, two dry-run passes. No network.",
+  "source_comparisons": 109,
+  "source_replica_differences": 0,
+  "source_rule_count": 58,
+  "templates": 15
+}

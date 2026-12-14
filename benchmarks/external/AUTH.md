@@ -61,3 +61,14 @@ Commit the frozen selection before preparing later shifts. Use new output files 
 The highest development utility stayed with the discrete histogram method throughout. The best model-authored challenger was found on the first turn. Among 129 marked account-shifts on days 11–30, the control recovered 20, the challenger 10 and rank fusion 14 with 600 review slots each. The independent score evidence is insufficient to support promotion. On days 31–58 there were no marks, so 840 queued reviews cannot be scored for precision. [Full findings in Korean](../../docs/adaptive-evidence.ko.md)
 
 For a local workload comparison, `immunity access-review counts.jsonl` reads sorted closed eight-hour windows for one tenant. Use six fields per row, namely `window` (Unix time divided by 28,800, rounded down), `actor`, `origin`, `destination` (three locally keyed 64-character lower-case hex aliases), `successes` and `failures` (nonnegative integer counts). Each triple occurs once per window. Prior history must be included. No network, label, key, or policy changes are needed. The output omits aliases unless explicitly requested with `--show-references`.
+
+## Independent ordering audit
+
+The [separate scorer](independent_ranking.py) uses only the Python standard library and the materialized count vectors. It reconstructs the rolling histogram scores, implements the frozen AI finalist arithmetically, and fuses ranks via bucket frequencies. It checks 12 digests covering the ordered top-ten queues for all 144 later shifts. The shared source materialization and labels remain common to both evaluators. For an additional verification after the steps above run the following from the checkout root.
+
+```sh
+python benchmarks/external/independent_ranking.py "$work" "$work/other-ranks.json"
+cmp "$work/other-ranks.json" benchmarks/results/access-review/independent.json
+```
+
+The exploratory budget sensitivity analysis recovered 3, 10, 20, 40, 63 and 88 marked account-shifts with the histogram control at 1, 5, 10, 25, 50 and 100 reviews per shift. The AI-only and combined methods did not beat it at these budgets. Only ten reviews per shift was the original operating point.

@@ -1,0 +1,46 @@
+{
+  "distinct_marked": 85,
+  "exact_queue_hashes": 12,
+  "fused": {
+    "distinct_marked_found_at_10": 12,
+    "distinct_reviewed_at_10": 408,
+    "marked_by_budget": {
+      "1": 1,
+      "10": 14,
+      "100": 76,
+      "25": 34,
+      "5": 7,
+      "50": 57
+    },
+    "reviewed_at_10": 600
+  },
+  "learned": {
+    "distinct_marked_found_at_10": 10,
+    "distinct_reviewed_at_10": 510,
+    "marked_by_budget": {
+      "1": 1,
+      "10": 10,
+      "100": 36,
+      "25": 22,
+      "5": 5,
+      "50": 26
+    },
+    "reviewed_at_10": 600
+  },
+  "marked_count": 129,
+  "rarity": {
+    "distinct_marked_found_at_10": 16,
+    "distinct_reviewed_at_10": 265,
+    "marked_by_budget": {
+      "1": 3,
+      "10": 20,
+      "100": 88,
+      "25": 40,
+      "5": 10,
+      "50": 63
+    },
+    "reviewed_at_10": 600
+  },
+  "shifts_verified": 144,
+  "study": "Shared inputs, independently reimplemented scoring and ordering. Days 11-30 for counts."
+}

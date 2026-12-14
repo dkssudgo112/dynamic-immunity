@@ -301,3 +301,44 @@ class Replica(unittest.TestCase):
             self.assertEqual(next_run["summary"]["step"], 4)
             execute()
             self.assertEqual(execute("--league-last"), next_run)
+
+    def test_legacy_read_only_replica_does_not_create_history_or_activate_a_learner(self):
+        import sqlite3
+        from dynamic_immunity.store import Store
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "legacy"
+            config.init_home(home)
+            database = home / "immunity.db"
+            store = Store(database)
+            for table in ("memory_sources", "defense_outcomes", "hypotheses", "case_opinions", "case_protected"):
+                store._run("DROP TABLE " + table)
+            store.close()
+
+            def invoke(options, expected):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    status = cli.main(["--home", str(home), *options])
+                self.assertEqual(status, expected, out.getvalue())
+                return json.loads(out.getvalue())
+
+            league_args = ["arena", "--surface", "league", "--json"]
+            with patch.object(hyper, "current", side_effect=AssertionError("unverified learner")):
+                report = invoke(league_args + ["--replica-only"], 0)
+                self.assertTrue(report["target"]["matched"])
+                self.assertIsNone(report["target"]["system"]["sources"])
+                self.assertIsNone(report["target"]["system"]["site_outcomes"])
+                self.assertIn("history", invoke(league_args, 1)["skipped"])
+                error = invoke(league_args + ["--replica-only","--red-models","2"], 2)["error"]
+                self.assertIn("read-only", error)
+            records = Path(tmp) / "requests.jsonl"
+            records.write_text(json.dumps(dict(method="GET",target="/calendar",waf_blocked=False))+"\n", encoding="utf-8")
+            result = invoke(["waf","compare",str(records),"--recorded"], 0)
+            self.assertEqual(result["pairs"]["unknown"]["total"], 1)
+            check = sqlite3.connect(database.resolve().as_uri()+"?mode=ro", uri=True)
+            try:
+                self.assertFalse(check.execute("SELECT 1 FROM sqlite_master WHERE name IN "
+                                               "('case_opinions','case_protected','memory_sources',"
+                                               "'hypotheses','defense_outcomes')").fetchall())
+            finally:
+                check.close()

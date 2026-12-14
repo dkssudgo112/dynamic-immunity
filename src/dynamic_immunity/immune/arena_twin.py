@@ -68,8 +68,14 @@ def _runtime(engine, now):
     lease = "unknown" if heartbeat is None else "fresh" if 0 <= now - heartbeat < LOCK_STALE else "stale"
     _, assets = exposure.context(engine)
     # A fresh worker lease alone cannot establish that a product is enforcing policy.
-    sources = store._all("SELECT last_ok FROM memory_sources WHERE kind IN ('sensor','feed')")
-    recent = sum(r["last_ok"] is not None and 0 <= now - r["last_ok"] < outcomes.DAY for r in sources)
+    # Read-only homes are never migrated. Missing telemetry is unknown, not a healthy zero.
+    tables = {r["name"] for r in store._all(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('memory_sources','defense_outcomes')")}
+    sources = recent = None
+    if "memory_sources" in tables:
+        rows = store._all("SELECT last_ok FROM memory_sources WHERE kind IN ('sensor','feed')")
+        sources = len(rows)
+        recent = sum(r["last_ok"] is not None and 0 <= now - r["last_ok"] < outcomes.DAY for r in rows)
     control = store.get("control_last", {})
     control_status = "disabled"
     if engine.config.get("control", {}).get("enabled"):
@@ -77,8 +83,10 @@ def _runtime(engine, now):
         control_status = ("unknown" if not isinstance(ts, (float, int)) else
                           "stale" if not 0 <= now - ts < LOCK_STALE else
                           "errors" if control.get("errors") or control.get("rejected") else "fresh")
-    counts = store._all("SELECT source, kind, verdict, COUNT(*) n FROM defense_outcomes "
-                        "WHERE ts BETWEEN ? AND ? GROUP BY source, kind, verdict", (now - 7 * outcomes.DAY, now))
+    counts = []
+    if "defense_outcomes" in tables:
+        counts = store._all("SELECT source, kind, verdict, COUNT(*) n FROM defense_outcomes "
+                            "WHERE ts BETWEEN ? AND ? GROUP BY source, kind, verdict", (now - 7 * outcomes.DAY, now))
     samples = {}
     for row in counts:
         if row["source"] in outcomes.SOURCES and row["kind"] in outcomes.KINDS and row["verdict"] in (
@@ -94,9 +102,9 @@ def _runtime(engine, now):
     return {"platform": platform.system(), "release": platform.release(), "cpu": platform.machine(),
             "python": list(sys.version_info[:3]), "mode": engine.config["mode"], "worker": lease,
             "control": control_status, "database": "ephemeral" if engine.store.path == ":memory:" else "local",
-            "shared_writable_paths": writable, "sources": len(sources), "fresh_sources_24h": recent,
+            "shared_writable_paths": writable, "sources": sources, "fresh_sources_24h": recent,
             "assets": {k: assets[k] for k in ("status", "matched", "urgent", "unconfirmed") if k in assets},
-            "outcomes_7d": samples, "site_outcomes": any(
+            "outcomes_7d": samples, "site_outcomes": None if "defense_outcomes" not in tables else any(
                 kind in samples.get(k, {}) for k in ("runtime", "operator") for kind in ("normal", "restricted"))}
 
 

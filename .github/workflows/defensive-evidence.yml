@@ -51,6 +51,8 @@ jobs:
           done
           python -u benchmarks/external/auth_study.py "$root" verify --frozen "$dir/frozen.json" --result "$dir/audit.json"
           python -u benchmarks/external/auth_fusion.py "$root" "$dir/frozen.json" "$dir/fusion.json" --verify
+          python benchmarks/external/independent_ranking.py "$root" "$root/ranks.json"
+          cmp "$root/ranks.json" "$dir/independent.json"
 
   waf:
     if: inputs.study != 'access'

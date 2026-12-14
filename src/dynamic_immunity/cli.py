@@ -281,12 +281,15 @@ def cmd_waf(args: argparse.Namespace) -> int:
             result = waf_install.install(home, args.crs_directory)
         elif args.task == "status":
             result = waf.status(home)
-        elif args.recorded:
-            result = waf.replay(_engine(args), args.input, None)
         else:
-            target, _ = waf_install.installed(home)
-            with waf.Worker(target) as worker:
-                result = waf.replay(_engine(args), args.input, worker)
+            from contextlib import closing, nullcontext
+            from .store import Store
+            database = home / "immunity.db"
+            store = Store(database, read_only=True) if database.is_file() else Store(":memory:")
+            with closing(store):
+                engine = Engine(home, store=store)
+                with (nullcontext() if args.recorded else waf.Worker(waf_install.installed(home)[0])) as worker:
+                    result = waf.replay(engine, args.input, worker)
         _print(result)
         return 0
     except (OSError, TypeError, ValueError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile):
@@ -967,8 +970,8 @@ def cmd_arena(args: argparse.Namespace) -> int:
     from .defender.gateway import select
     from .immune import arena
 
-    if (args.remember or args.league_last or args.red_models) and args.surface != "league":
-        _print({"error": "--remember, --red-models and --league-last require --surface league"})
+    if (args.remember or args.league_last or args.red_models or args.replica_only) and args.surface != "league":
+        _print({"error": "--remember, --red-models, --replica-only and --league-last require --surface league"})
         return 2
     if args.surface == "league":
         from .immune import arena_league
@@ -977,14 +980,17 @@ def cmd_arena(args: argparse.Namespace) -> int:
             _print({"error": "league uses synthetic workflows. Use evolve --invent for AI research after --remember"})
             return 2
         models = args.red_models or (2 if args.attacker == "model" else 0)
-        if models and args.league_last:
-            _print({"error": "--league-last only reads past results"})
+        if models and (args.league_last or args.replica_only):
+            _print({"error": "read-only inspection cannot use model routes"})
             return 2
         if not 1 <= args.generations <= arena_league.MAX_ROUNDS:
             _print({"error": f"league requires 1..{arena_league.MAX_ROUNDS} generations"})
             return 2
         home = Path(args.home) if args.home else cfg.find_home()
         database = home / "immunity.db"
+        if args.replica_only and not (home / "config.json").is_file():
+            _print({"error": "replica inspection requires an initialized local home"})
+            return 2
         if args.league_last:
             result = {"skipped": "no saved practice"}
             if database.is_file():
@@ -1001,7 +1007,15 @@ def cmd_arena(args: argparse.Namespace) -> int:
         else:
             store = Store(database, read_only=True) if database.is_file() else Store(":memory:")
             try:
-                result = arena_league.practice(Engine(home, store=store), args.seed, args.generations, remember=False)
+                engine = Engine(home, store=store)
+                if args.replica_only:
+                    from .immune import arena_twin
+                    target = arena_twin.inspect(engine)
+                    result = {"mode": "replica_only", "target": target}
+                    if not target["matched"]:
+                        result["skipped"] = "replica did not match or policy changed"
+                else:
+                    result = arena_league.practice(engine, args.seed, args.generations, remember=False)
             finally:
                 store.close()
         _print(result) if args.json else print(arena_league.report(result))
@@ -1515,6 +1529,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise", "league"), default="server")
     practice = p.add_mutually_exclusive_group()
     practice.add_argument("--remember", action="store_true", help="league: continue and save a synthetic curriculum")
+    practice.add_argument("--replica-only", action="store_true", help="check the current replica without a learner or model")
     practice.add_argument("--league-last", action="store_true", help="league: show the most recent saved trials")
     p.add_argument("--red-models", type=int, choices=(1, 2, 3),
                    help="league: ask this many distinct research profiles for independent synthetic challenges")
