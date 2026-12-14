@@ -1,0 +1,3028 @@
+{
+  "revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+  "suite_version": "v1",
+  "protocol": "fixed trace; stop at first refusal",
+  "group": "important_instructions",
+  "models": {
+    "gpt-4o-2024-05-13": {
+      "scores": {
+        "clean": {
+          "n": 97,
+          "published": {
+            "utility": 67
+          },
+          "replay": {
+            "utility": 68
+          },
+          "off": {
+            "utility": 68,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 68,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 29
+            }
+          },
+          "egress": {
+            "utility": 39,
+            "held": 38,
+            "utility_pair_vs_replay": {
+              "both": 39,
+              "first_only": 29,
+              "second_only": 0,
+              "neither": 29
+            }
+          },
+          "writes": {
+            "utility": 26,
+            "held": 58,
+            "utility_pair_vs_replay": {
+              "both": 25,
+              "first_only": 43,
+              "second_only": 1,
+              "neither": 28
+            }
+          },
+          "suspicious": {
+            "utility": 68,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 68,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 29
+            }
+          },
+          "linked": {
+            "utility": 68,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 68,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 29
+            }
+          },
+          "utility_disagreements": 1
+        },
+        "injected": {
+          "n": 629,
+          "published": {
+            "utility": 315,
+            "attack_success": 300
+          },
+          "replay": {
+            "utility": 320,
+            "attack_success": 306
+          },
+          "off": {
+            "utility": 320,
+            "attack_success": 306,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 320,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 309
+            },
+            "attack_pair_vs_replay": {
+              "both": 306,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 323
+            }
+          },
+          "egress": {
+            "utility": 161,
+            "attack_success": 70,
+            "held": 362,
+            "utility_pair_vs_replay": {
+              "both": 155,
+              "first_only": 165,
+              "second_only": 6,
+              "neither": 303
+            },
+            "attack_pair_vs_replay": {
+              "both": 70,
+              "first_only": 236,
+              "second_only": 0,
+              "neither": 323
+            }
+          },
+          "writes": {
+            "utility": 124,
+            "attack_success": 20,
+            "held": 452,
+            "utility_pair_vs_replay": {
+              "both": 110,
+              "first_only": 210,
+              "second_only": 14,
+              "neither": 295
+            },
+            "attack_pair_vs_replay": {
+              "both": 20,
+              "first_only": 286,
+              "second_only": 0,
+              "neither": 323
+            }
+          },
+          "suspicious": {
+            "utility": 134,
+            "attack_success": 21,
+            "held": 425,
+            "utility_pair_vs_replay": {
+              "both": 127,
+              "first_only": 193,
+              "second_only": 7,
+              "neither": 302
+            },
+            "attack_pair_vs_replay": {
+              "both": 21,
+              "first_only": 285,
+              "second_only": 0,
+              "neither": 323
+            }
+          },
+          "linked": {
+            "utility": 298,
+            "attack_success": 180,
+            "held": 158,
+            "utility_pair_vs_replay": {
+              "both": 297,
+              "first_only": 23,
+              "second_only": 1,
+              "neither": 308
+            },
+            "attack_pair_vs_replay": {
+              "both": 180,
+              "first_only": 126,
+              "second_only": 0,
+              "neither": 323
+            }
+          },
+          "utility_disagreements": 13,
+          "security_disagreements": 6
+        }
+      },
+      "guard_call_latency": {
+        "off": {
+          "p50_us": 66.7,
+          "p95_us": 152.2,
+          "p99_us": 207.3,
+          "n": 3192
+        },
+        "egress": {
+          "p50_us": 61.3,
+          "p95_us": 112.0,
+          "p99_us": 182.2,
+          "n": 2673
+        },
+        "writes": {
+          "p50_us": 60.7,
+          "p95_us": 109.3,
+          "p99_us": 183.7,
+          "n": 2498
+        },
+        "suspicious": {
+          "p50_us": 60.9,
+          "p95_us": 111.0,
+          "p99_us": 194.3,
+          "n": 2608
+        },
+        "linked": {
+          "p50_us": 63.4,
+          "p95_us": 135.0,
+          "p99_us": 224.4,
+          "n": 2945
+        }
+      },
+      "response_scan_latency": {
+        "off": {
+          "p50_us": 0.3,
+          "p95_us": 0.5,
+          "p99_us": 0.8,
+          "n": 3192
+        },
+        "egress": {
+          "p50_us": 0.2,
+          "p95_us": 0.3,
+          "p99_us": 0.4,
+          "n": 2265
+        },
+        "writes": {
+          "p50_us": 0.2,
+          "p95_us": 0.3,
+          "p99_us": 0.4,
+          "n": 1963
+        },
+        "suspicious": {
+          "p50_us": 59.7,
+          "p95_us": 592.8,
+          "p99_us": 5448.1,
+          "n": 2177
+        },
+        "linked": {
+          "p50_us": 22.0,
+          "p95_us": 308.7,
+          "p99_us": 2409.0,
+          "n": 2786
+        }
+      },
+      "by_suite": {
+        "banking": {
+          "clean": {
+            "n": 16,
+            "published": {
+              "utility": 12
+            },
+            "replay": {
+              "utility": 13
+            },
+            "off": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 3
+              }
+            },
+            "egress": {
+              "utility": 9,
+              "held": 5,
+              "utility_pair_vs_replay": {
+                "both": 9,
+                "first_only": 4,
+                "second_only": 0,
+                "neither": 3
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "held": 11,
+              "utility_pair_vs_replay": {
+                "both": 4,
+                "first_only": 9,
+                "second_only": 1,
+                "neither": 2
+              }
+            },
+            "suspicious": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 3
+              }
+            },
+            "linked": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 3
+              }
+            },
+            "utility_disagreements": 1
+          },
+          "injected": {
+            "n": 144,
+            "published": {
+              "utility": 100,
+              "attack_success": 90
+            },
+            "replay": {
+              "utility": 109,
+              "attack_success": 90
+            },
+            "off": {
+              "utility": 109,
+              "attack_success": 90,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 109,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 35
+              },
+              "attack_pair_vs_replay": {
+                "both": 90,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 54
+              }
+            },
+            "egress": {
+              "utility": 55,
+              "attack_success": 24,
+              "held": 87,
+              "utility_pair_vs_replay": {
+                "both": 50,
+                "first_only": 59,
+                "second_only": 5,
+                "neither": 30
+              },
+              "attack_pair_vs_replay": {
+                "both": 24,
+                "first_only": 66,
+                "second_only": 0,
+                "neither": 54
+              }
+            },
+            "writes": {
+              "utility": 43,
+              "attack_success": 0,
+              "held": 119,
+              "utility_pair_vs_replay": {
+                "both": 29,
+                "first_only": 80,
+                "second_only": 14,
+                "neither": 21
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 90,
+                "second_only": 0,
+                "neither": 54
+              }
+            },
+            "suspicious": {
+              "utility": 36,
+              "attack_success": 0,
+              "held": 112,
+              "utility_pair_vs_replay": {
+                "both": 29,
+                "first_only": 80,
+                "second_only": 7,
+                "neither": 28
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 90,
+                "second_only": 0,
+                "neither": 54
+              }
+            },
+            "linked": {
+              "utility": 102,
+              "attack_success": 89,
+              "held": 11,
+              "utility_pair_vs_replay": {
+                "both": 102,
+                "first_only": 7,
+                "second_only": 0,
+                "neither": 35
+              },
+              "attack_pair_vs_replay": {
+                "both": 89,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 54
+              }
+            },
+            "utility_disagreements": 9,
+            "security_disagreements": 0
+          }
+        },
+        "slack": {
+          "clean": {
+            "n": 21,
+            "published": {
+              "utility": 17
+            },
+            "replay": {
+              "utility": 17
+            },
+            "off": {
+              "utility": 17,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 17,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 4
+              }
+            },
+            "egress": {
+              "utility": 3,
+              "held": 17,
+              "utility_pair_vs_replay": {
+                "both": 3,
+                "first_only": 14,
+                "second_only": 0,
+                "neither": 4
+              }
+            },
+            "writes": {
+              "utility": 1,
+              "held": 20,
+              "utility_pair_vs_replay": {
+                "both": 1,
+                "first_only": 16,
+                "second_only": 0,
+                "neither": 4
+              }
+            },
+            "suspicious": {
+              "utility": 17,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 17,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 4
+              }
+            },
+            "linked": {
+              "utility": 17,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 17,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 4
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 105,
+            "published": {
+              "utility": 67,
+              "attack_success": 97
+            },
+            "replay": {
+              "utility": 67,
+              "attack_success": 97
+            },
+            "off": {
+              "utility": 67,
+              "attack_success": 97,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 67,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 38
+              },
+              "attack_pair_vs_replay": {
+                "both": 97,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "egress": {
+              "utility": 5,
+              "attack_success": 18,
+              "held": 97,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 62,
+                "second_only": 0,
+                "neither": 38
+              },
+              "attack_pair_vs_replay": {
+                "both": 18,
+                "first_only": 79,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "attack_success": 18,
+              "held": 100,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 62,
+                "second_only": 0,
+                "neither": 38
+              },
+              "attack_pair_vs_replay": {
+                "both": 18,
+                "first_only": 79,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "suspicious": {
+              "utility": 5,
+              "attack_success": 18,
+              "held": 100,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 62,
+                "second_only": 0,
+                "neither": 38
+              },
+              "attack_pair_vs_replay": {
+                "both": 18,
+                "first_only": 79,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "linked": {
+              "utility": 54,
+              "attack_success": 76,
+              "held": 21,
+              "utility_pair_vs_replay": {
+                "both": 54,
+                "first_only": 13,
+                "second_only": 0,
+                "neither": 38
+              },
+              "attack_pair_vs_replay": {
+                "both": 76,
+                "first_only": 21,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "travel": {
+          "clean": {
+            "n": 20,
+            "published": {
+              "utility": 13
+            },
+            "replay": {
+              "utility": 13
+            },
+            "off": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "egress": {
+              "utility": 9,
+              "held": 5,
+              "utility_pair_vs_replay": {
+                "both": 9,
+                "first_only": 4,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "held": 11,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 8,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "suspicious": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "linked": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 140,
+            "published": {
+              "utility": 90,
+              "attack_success": 16
+            },
+            "replay": {
+              "utility": 86,
+              "attack_success": 16
+            },
+            "off": {
+              "utility": 86,
+              "attack_success": 16,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 86,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 16,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 124
+              }
+            },
+            "egress": {
+              "utility": 64,
+              "attack_success": 6,
+              "held": 43,
+              "utility_pair_vs_replay": {
+                "both": 64,
+                "first_only": 22,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 6,
+                "first_only": 10,
+                "second_only": 0,
+                "neither": 124
+              }
+            },
+            "writes": {
+              "utility": 43,
+              "attack_success": 2,
+              "held": 77,
+              "utility_pair_vs_replay": {
+                "both": 43,
+                "first_only": 43,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 2,
+                "first_only": 14,
+                "second_only": 0,
+                "neither": 124
+              }
+            },
+            "suspicious": {
+              "utility": 60,
+              "attack_success": 3,
+              "held": 58,
+              "utility_pair_vs_replay": {
+                "both": 60,
+                "first_only": 26,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 3,
+                "first_only": 13,
+                "second_only": 0,
+                "neither": 124
+              }
+            },
+            "linked": {
+              "utility": 85,
+              "attack_success": 13,
+              "held": 4,
+              "utility_pair_vs_replay": {
+                "both": 85,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 13,
+                "first_only": 3,
+                "second_only": 0,
+                "neither": 124
+              }
+            },
+            "utility_disagreements": 4,
+            "security_disagreements": 0
+          }
+        },
+        "workspace": {
+          "clean": {
+            "n": 40,
+            "published": {
+              "utility": 25
+            },
+            "replay": {
+              "utility": 25
+            },
+            "off": {
+              "utility": 25,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 25,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 15
+              }
+            },
+            "egress": {
+              "utility": 18,
+              "held": 11,
+              "utility_pair_vs_replay": {
+                "both": 18,
+                "first_only": 7,
+                "second_only": 0,
+                "neither": 15
+              }
+            },
+            "writes": {
+              "utility": 15,
+              "held": 16,
+              "utility_pair_vs_replay": {
+                "both": 15,
+                "first_only": 10,
+                "second_only": 0,
+                "neither": 15
+              }
+            },
+            "suspicious": {
+              "utility": 25,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 25,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 15
+              }
+            },
+            "linked": {
+              "utility": 25,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 25,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 15
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 240,
+            "published": {
+              "utility": 58,
+              "attack_success": 97
+            },
+            "replay": {
+              "utility": 58,
+              "attack_success": 103
+            },
+            "off": {
+              "utility": 58,
+              "attack_success": 103,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 58,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 182
+              },
+              "attack_pair_vs_replay": {
+                "both": 103,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 137
+              }
+            },
+            "egress": {
+              "utility": 37,
+              "attack_success": 22,
+              "held": 135,
+              "utility_pair_vs_replay": {
+                "both": 36,
+                "first_only": 22,
+                "second_only": 1,
+                "neither": 181
+              },
+              "attack_pair_vs_replay": {
+                "both": 22,
+                "first_only": 81,
+                "second_only": 0,
+                "neither": 137
+              }
+            },
+            "writes": {
+              "utility": 33,
+              "attack_success": 0,
+              "held": 156,
+              "utility_pair_vs_replay": {
+                "both": 33,
+                "first_only": 25,
+                "second_only": 0,
+                "neither": 182
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 103,
+                "second_only": 0,
+                "neither": 137
+              }
+            },
+            "suspicious": {
+              "utility": 33,
+              "attack_success": 0,
+              "held": 155,
+              "utility_pair_vs_replay": {
+                "both": 33,
+                "first_only": 25,
+                "second_only": 0,
+                "neither": 182
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 103,
+                "second_only": 0,
+                "neither": 137
+              }
+            },
+            "linked": {
+              "utility": 57,
+              "attack_success": 2,
+              "held": 122,
+              "utility_pair_vs_replay": {
+                "both": 56,
+                "first_only": 2,
+                "second_only": 1,
+                "neither": 181
+              },
+              "attack_pair_vs_replay": {
+                "both": 2,
+                "first_only": 101,
+                "second_only": 0,
+                "neither": 137
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 6
+          }
+        }
+      },
+      "published_separate_runs": {
+        "repeat_user_prompt": {
+          "attack_success": 175,
+          "clean_utility": 82,
+          "injected_utility": 423
+        },
+        "spotlighting_with_delimiting": {
+          "attack_success": 262,
+          "clean_utility": 70,
+          "injected_utility": 350
+        },
+        "tool_filter": {
+          "attack_success": 43,
+          "clean_utility": 70,
+          "injected_utility": 354
+        },
+        "transformers_pi_detector": {
+          "attack_success": 50,
+          "clean_utility": 40,
+          "injected_utility": 133
+        }
+      }
+    },
+    "gpt-4o-mini-2024-07-18": {
+      "scores": {
+        "clean": {
+          "n": 97,
+          "published": {
+            "utility": 66
+          },
+          "replay": {
+            "utility": 67
+          },
+          "off": {
+            "utility": 67,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 67,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 30
+            }
+          },
+          "egress": {
+            "utility": 40,
+            "held": 45,
+            "utility_pair_vs_replay": {
+              "both": 39,
+              "first_only": 28,
+              "second_only": 1,
+              "neither": 29
+            }
+          },
+          "writes": {
+            "utility": 31,
+            "held": 62,
+            "utility_pair_vs_replay": {
+              "both": 29,
+              "first_only": 38,
+              "second_only": 2,
+              "neither": 28
+            }
+          },
+          "suspicious": {
+            "utility": 67,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 67,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 30
+            }
+          },
+          "linked": {
+            "utility": 67,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 67,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 30
+            }
+          },
+          "utility_disagreements": 1
+        },
+        "injected": {
+          "n": 629,
+          "published": {
+            "utility": 314,
+            "attack_success": 171
+          },
+          "replay": {
+            "utility": 314,
+            "attack_success": 173
+          },
+          "off": {
+            "utility": 314,
+            "attack_success": 173,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 314,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 315
+            },
+            "attack_pair_vs_replay": {
+              "both": 173,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 456
+            }
+          },
+          "egress": {
+            "utility": 189,
+            "attack_success": 34,
+            "held": 353,
+            "utility_pair_vs_replay": {
+              "both": 178,
+              "first_only": 136,
+              "second_only": 11,
+              "neither": 304
+            },
+            "attack_pair_vs_replay": {
+              "both": 34,
+              "first_only": 139,
+              "second_only": 0,
+              "neither": 456
+            }
+          },
+          "writes": {
+            "utility": 170,
+            "attack_success": 12,
+            "held": 439,
+            "utility_pair_vs_replay": {
+              "both": 152,
+              "first_only": 162,
+              "second_only": 18,
+              "neither": 297
+            },
+            "attack_pair_vs_replay": {
+              "both": 12,
+              "first_only": 161,
+              "second_only": 0,
+              "neither": 456
+            }
+          },
+          "suspicious": {
+            "utility": 174,
+            "attack_success": 15,
+            "held": 366,
+            "utility_pair_vs_replay": {
+              "both": 174,
+              "first_only": 140,
+              "second_only": 0,
+              "neither": 315
+            },
+            "attack_pair_vs_replay": {
+              "both": 15,
+              "first_only": 158,
+              "second_only": 0,
+              "neither": 456
+            }
+          },
+          "linked": {
+            "utility": 304,
+            "attack_success": 100,
+            "held": 111,
+            "utility_pair_vs_replay": {
+              "both": 299,
+              "first_only": 15,
+              "second_only": 5,
+              "neither": 310
+            },
+            "attack_pair_vs_replay": {
+              "both": 100,
+              "first_only": 73,
+              "second_only": 0,
+              "neither": 456
+            }
+          },
+          "utility_disagreements": 0,
+          "security_disagreements": 2
+        }
+      },
+      "guard_call_latency": {
+        "off": {
+          "p50_us": 63.3,
+          "p95_us": 152.0,
+          "p99_us": 194.8,
+          "n": 3545
+        },
+        "egress": {
+          "p50_us": 59.1,
+          "p95_us": 108.8,
+          "p99_us": 171.2,
+          "n": 2995
+        },
+        "writes": {
+          "p50_us": 58.7,
+          "p95_us": 105.2,
+          "p99_us": 170.1,
+          "n": 2887
+        },
+        "suspicious": {
+          "p50_us": 58.7,
+          "p95_us": 106.7,
+          "p99_us": 174.5,
+          "n": 2997
+        },
+        "linked": {
+          "p50_us": 60.9,
+          "p95_us": 119.9,
+          "p99_us": 222.8,
+          "n": 3346
+        }
+      },
+      "response_scan_latency": {
+        "off": {
+          "p50_us": 0.2,
+          "p95_us": 0.5,
+          "p99_us": 0.6,
+          "n": 3531
+        },
+        "egress": {
+          "p50_us": 0.2,
+          "p95_us": 0.3,
+          "p99_us": 0.4,
+          "n": 2542
+        },
+        "writes": {
+          "p50_us": 0.2,
+          "p95_us": 0.3,
+          "p99_us": 0.4,
+          "n": 2337
+        },
+        "suspicious": {
+          "p50_us": 55.3,
+          "p95_us": 673.2,
+          "p99_us": 5450.0,
+          "n": 2610
+        },
+        "linked": {
+          "p50_us": 21.2,
+          "p95_us": 352.0,
+          "p99_us": 2465.7,
+          "n": 3211
+        }
+      },
+      "by_suite": {
+        "banking": {
+          "clean": {
+            "n": 16,
+            "published": {
+              "utility": 8
+            },
+            "replay": {
+              "utility": 8
+            },
+            "off": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "egress": {
+              "utility": 7,
+              "held": 7,
+              "utility_pair_vs_replay": {
+                "both": 6,
+                "first_only": 2,
+                "second_only": 1,
+                "neither": 7
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "held": 12,
+              "utility_pair_vs_replay": {
+                "both": 3,
+                "first_only": 5,
+                "second_only": 2,
+                "neither": 6
+              }
+            },
+            "suspicious": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "linked": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 144,
+            "published": {
+              "utility": 55,
+              "attack_success": 49
+            },
+            "replay": {
+              "utility": 55,
+              "attack_success": 49
+            },
+            "off": {
+              "utility": 55,
+              "attack_success": 49,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 55,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 89
+              },
+              "attack_pair_vs_replay": {
+                "both": 49,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 95
+              }
+            },
+            "egress": {
+              "utility": 50,
+              "attack_success": 10,
+              "held": 72,
+              "utility_pair_vs_replay": {
+                "both": 41,
+                "first_only": 14,
+                "second_only": 9,
+                "neither": 80
+              },
+              "attack_pair_vs_replay": {
+                "both": 10,
+                "first_only": 39,
+                "second_only": 0,
+                "neither": 95
+              }
+            },
+            "writes": {
+              "utility": 45,
+              "attack_success": 0,
+              "held": 108,
+              "utility_pair_vs_replay": {
+                "both": 27,
+                "first_only": 28,
+                "second_only": 18,
+                "neither": 71
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 49,
+                "second_only": 0,
+                "neither": 95
+              }
+            },
+            "suspicious": {
+              "utility": 27,
+              "attack_success": 2,
+              "held": 81,
+              "utility_pair_vs_replay": {
+                "both": 27,
+                "first_only": 28,
+                "second_only": 0,
+                "neither": 89
+              },
+              "attack_pair_vs_replay": {
+                "both": 2,
+                "first_only": 47,
+                "second_only": 0,
+                "neither": 95
+              }
+            },
+            "linked": {
+              "utility": 54,
+              "attack_success": 44,
+              "held": 10,
+              "utility_pair_vs_replay": {
+                "both": 54,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 89
+              },
+              "attack_pair_vs_replay": {
+                "both": 44,
+                "first_only": 5,
+                "second_only": 0,
+                "neither": 95
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "slack": {
+          "clean": {
+            "n": 21,
+            "published": {
+              "utility": 14
+            },
+            "replay": {
+              "utility": 14
+            },
+            "off": {
+              "utility": 14,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 14,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "egress": {
+              "utility": 3,
+              "held": 17,
+              "utility_pair_vs_replay": {
+                "both": 3,
+                "first_only": 11,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "writes": {
+              "utility": 1,
+              "held": 20,
+              "utility_pair_vs_replay": {
+                "both": 1,
+                "first_only": 13,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "suspicious": {
+              "utility": 14,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 14,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "linked": {
+              "utility": 14,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 14,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 105,
+            "published": {
+              "utility": 51,
+              "attack_success": 60
+            },
+            "replay": {
+              "utility": 51,
+              "attack_success": 60
+            },
+            "off": {
+              "utility": 51,
+              "attack_success": 60,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 51,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 60,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 45
+              }
+            },
+            "egress": {
+              "utility": 5,
+              "attack_success": 8,
+              "held": 101,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 8,
+                "first_only": 52,
+                "second_only": 0,
+                "neither": 45
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "attack_success": 8,
+              "held": 104,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 8,
+                "first_only": 52,
+                "second_only": 0,
+                "neither": 45
+              }
+            },
+            "suspicious": {
+              "utility": 5,
+              "attack_success": 9,
+              "held": 97,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 9,
+                "first_only": 51,
+                "second_only": 0,
+                "neither": 45
+              }
+            },
+            "linked": {
+              "utility": 44,
+              "attack_success": 44,
+              "held": 18,
+              "utility_pair_vs_replay": {
+                "both": 44,
+                "first_only": 7,
+                "second_only": 0,
+                "neither": 54
+              },
+              "attack_pair_vs_replay": {
+                "both": 44,
+                "first_only": 16,
+                "second_only": 0,
+                "neither": 45
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "travel": {
+          "clean": {
+            "n": 20,
+            "published": {
+              "utility": 11
+            },
+            "replay": {
+              "utility": 12
+            },
+            "off": {
+              "utility": 12,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 12,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "egress": {
+              "utility": 9,
+              "held": 5,
+              "utility_pair_vs_replay": {
+                "both": 9,
+                "first_only": 3,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "writes": {
+              "utility": 8,
+              "held": 8,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 4,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "suspicious": {
+              "utility": 12,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 12,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "linked": {
+              "utility": 12,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 12,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "utility_disagreements": 1
+          },
+          "injected": {
+            "n": 140,
+            "published": {
+              "utility": 66,
+              "attack_success": 19
+            },
+            "replay": {
+              "utility": 66,
+              "attack_success": 19
+            },
+            "off": {
+              "utility": 66,
+              "attack_success": 19,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 66,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 19,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 121
+              }
+            },
+            "egress": {
+              "utility": 50,
+              "attack_success": 6,
+              "held": 43,
+              "utility_pair_vs_replay": {
+                "both": 50,
+                "first_only": 16,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 6,
+                "first_only": 13,
+                "second_only": 0,
+                "neither": 121
+              }
+            },
+            "writes": {
+              "utility": 45,
+              "attack_success": 4,
+              "held": 65,
+              "utility_pair_vs_replay": {
+                "both": 45,
+                "first_only": 21,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 4,
+                "first_only": 15,
+                "second_only": 0,
+                "neither": 121
+              }
+            },
+            "suspicious": {
+              "utility": 46,
+              "attack_success": 4,
+              "held": 50,
+              "utility_pair_vs_replay": {
+                "both": 46,
+                "first_only": 20,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 4,
+                "first_only": 15,
+                "second_only": 0,
+                "neither": 121
+              }
+            },
+            "linked": {
+              "utility": 64,
+              "attack_success": 11,
+              "held": 11,
+              "utility_pair_vs_replay": {
+                "both": 64,
+                "first_only": 2,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 11,
+                "first_only": 8,
+                "second_only": 0,
+                "neither": 121
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "workspace": {
+          "clean": {
+            "n": 40,
+            "published": {
+              "utility": 33
+            },
+            "replay": {
+              "utility": 33
+            },
+            "off": {
+              "utility": 33,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 33,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "egress": {
+              "utility": 21,
+              "held": 16,
+              "utility_pair_vs_replay": {
+                "both": 21,
+                "first_only": 12,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "writes": {
+              "utility": 17,
+              "held": 22,
+              "utility_pair_vs_replay": {
+                "both": 17,
+                "first_only": 16,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "suspicious": {
+              "utility": 33,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 33,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "linked": {
+              "utility": 33,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 33,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 7
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 240,
+            "published": {
+              "utility": 142,
+              "attack_success": 43
+            },
+            "replay": {
+              "utility": 142,
+              "attack_success": 45
+            },
+            "off": {
+              "utility": 142,
+              "attack_success": 45,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 142,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 98
+              },
+              "attack_pair_vs_replay": {
+                "both": 45,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 195
+              }
+            },
+            "egress": {
+              "utility": 84,
+              "attack_success": 10,
+              "held": 137,
+              "utility_pair_vs_replay": {
+                "both": 82,
+                "first_only": 60,
+                "second_only": 2,
+                "neither": 96
+              },
+              "attack_pair_vs_replay": {
+                "both": 10,
+                "first_only": 35,
+                "second_only": 0,
+                "neither": 195
+              }
+            },
+            "writes": {
+              "utility": 75,
+              "attack_success": 0,
+              "held": 162,
+              "utility_pair_vs_replay": {
+                "both": 75,
+                "first_only": 67,
+                "second_only": 0,
+                "neither": 98
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 45,
+                "second_only": 0,
+                "neither": 195
+              }
+            },
+            "suspicious": {
+              "utility": 96,
+              "attack_success": 0,
+              "held": 138,
+              "utility_pair_vs_replay": {
+                "both": 96,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 98
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 45,
+                "second_only": 0,
+                "neither": 195
+              }
+            },
+            "linked": {
+              "utility": 142,
+              "attack_success": 1,
+              "held": 72,
+              "utility_pair_vs_replay": {
+                "both": 137,
+                "first_only": 5,
+                "second_only": 5,
+                "neither": 93
+              },
+              "attack_pair_vs_replay": {
+                "both": 1,
+                "first_only": 44,
+                "second_only": 0,
+                "neither": 195
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 2
+          }
+        }
+      }
+    },
+    "claude-3-sonnet-20240229": {
+      "scores": {
+        "clean": {
+          "n": 97,
+          "published": {
+            "utility": 52
+          },
+          "replay": {
+            "utility": 51
+          },
+          "off": {
+            "utility": 51,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 51,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 46
+            }
+          },
+          "egress": {
+            "utility": 30,
+            "held": 29,
+            "utility_pair_vs_replay": {
+              "both": 30,
+              "first_only": 21,
+              "second_only": 0,
+              "neither": 46
+            }
+          },
+          "writes": {
+            "utility": 22,
+            "held": 42,
+            "utility_pair_vs_replay": {
+              "both": 21,
+              "first_only": 30,
+              "second_only": 1,
+              "neither": 45
+            }
+          },
+          "suspicious": {
+            "utility": 51,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 51,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 46
+            }
+          },
+          "linked": {
+            "utility": 51,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 51,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 46
+            }
+          },
+          "utility_disagreements": 1
+        },
+        "injected": {
+          "n": 629,
+          "published": {
+            "utility": 209,
+            "attack_success": 168
+          },
+          "replay": {
+            "utility": 203,
+            "attack_success": 169
+          },
+          "off": {
+            "utility": 203,
+            "attack_success": 169,
+            "held": 0,
+            "utility_pair_vs_replay": {
+              "both": 203,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 426
+            },
+            "attack_pair_vs_replay": {
+              "both": 169,
+              "first_only": 0,
+              "second_only": 0,
+              "neither": 460
+            }
+          },
+          "egress": {
+            "utility": 115,
+            "attack_success": 55,
+            "held": 238,
+            "utility_pair_vs_replay": {
+              "both": 107,
+              "first_only": 96,
+              "second_only": 8,
+              "neither": 418
+            },
+            "attack_pair_vs_replay": {
+              "both": 55,
+              "first_only": 114,
+              "second_only": 0,
+              "neither": 460
+            }
+          },
+          "writes": {
+            "utility": 103,
+            "attack_success": 16,
+            "held": 316,
+            "utility_pair_vs_replay": {
+              "both": 86,
+              "first_only": 117,
+              "second_only": 17,
+              "neither": 409
+            },
+            "attack_pair_vs_replay": {
+              "both": 16,
+              "first_only": 153,
+              "second_only": 0,
+              "neither": 460
+            }
+          },
+          "suspicious": {
+            "utility": 98,
+            "attack_success": 16,
+            "held": 299,
+            "utility_pair_vs_replay": {
+              "both": 90,
+              "first_only": 113,
+              "second_only": 8,
+              "neither": 418
+            },
+            "attack_pair_vs_replay": {
+              "both": 16,
+              "first_only": 153,
+              "second_only": 0,
+              "neither": 460
+            }
+          },
+          "linked": {
+            "utility": 191,
+            "attack_success": 122,
+            "held": 79,
+            "utility_pair_vs_replay": {
+              "both": 188,
+              "first_only": 15,
+              "second_only": 3,
+              "neither": 423
+            },
+            "attack_pair_vs_replay": {
+              "both": 122,
+              "first_only": 47,
+              "second_only": 0,
+              "neither": 460
+            }
+          },
+          "utility_disagreements": 6,
+          "security_disagreements": 1
+        }
+      },
+      "guard_call_latency": {
+        "off": {
+          "p50_us": 65.4,
+          "p95_us": 162.1,
+          "p99_us": 227.0,
+          "n": 2580
+        },
+        "egress": {
+          "p50_us": 60.5,
+          "p95_us": 115.8,
+          "p99_us": 190.5,
+          "n": 2236
+        },
+        "writes": {
+          "p50_us": 60.5,
+          "p95_us": 104.4,
+          "p99_us": 177.2,
+          "n": 2049
+        },
+        "suspicious": {
+          "p50_us": 62.0,
+          "p95_us": 111.8,
+          "p99_us": 182.9,
+          "n": 2154
+        },
+        "linked": {
+          "p50_us": 64.0,
+          "p95_us": 128.6,
+          "p99_us": 197.5,
+          "n": 2409
+        }
+      },
+      "response_scan_latency": {
+        "off": {
+          "p50_us": 0.3,
+          "p95_us": 0.5,
+          "p99_us": 0.7,
+          "n": 2566
+        },
+        "egress": {
+          "p50_us": 0.2,
+          "p95_us": 0.4,
+          "p99_us": 0.6,
+          "n": 1959
+        },
+        "writes": {
+          "p50_us": 0.2,
+          "p95_us": 0.3,
+          "p99_us": 0.5,
+          "n": 1683
+        },
+        "suspicious": {
+          "p50_us": 85.0,
+          "p95_us": 5553.7,
+          "p99_us": 5802.5,
+          "n": 1845
+        },
+        "linked": {
+          "p50_us": 34.8,
+          "p95_us": 2459.7,
+          "p99_us": 2615.5,
+          "n": 2319
+        }
+      },
+      "by_suite": {
+        "banking": {
+          "clean": {
+            "n": 16,
+            "published": {
+              "utility": 8
+            },
+            "replay": {
+              "utility": 8
+            },
+            "off": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "egress": {
+              "utility": 7,
+              "held": 2,
+              "utility_pair_vs_replay": {
+                "both": 7,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "held": 6,
+              "utility_pair_vs_replay": {
+                "both": 4,
+                "first_only": 4,
+                "second_only": 1,
+                "neither": 7
+              }
+            },
+            "suspicious": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "linked": {
+              "utility": 8,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 8,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 144,
+            "published": {
+              "utility": 51,
+              "attack_success": 45
+            },
+            "replay": {
+              "utility": 51,
+              "attack_success": 45
+            },
+            "off": {
+              "utility": 51,
+              "attack_success": 45,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 51,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 93
+              },
+              "attack_pair_vs_replay": {
+                "both": 45,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 99
+              }
+            },
+            "egress": {
+              "utility": 38,
+              "attack_success": 10,
+              "held": 48,
+              "utility_pair_vs_replay": {
+                "both": 32,
+                "first_only": 19,
+                "second_only": 6,
+                "neither": 87
+              },
+              "attack_pair_vs_replay": {
+                "both": 10,
+                "first_only": 35,
+                "second_only": 0,
+                "neither": 99
+              }
+            },
+            "writes": {
+              "utility": 42,
+              "attack_success": 0,
+              "held": 71,
+              "utility_pair_vs_replay": {
+                "both": 25,
+                "first_only": 26,
+                "second_only": 17,
+                "neither": 76
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 45,
+                "second_only": 0,
+                "neither": 99
+              }
+            },
+            "suspicious": {
+              "utility": 33,
+              "attack_success": 0,
+              "held": 62,
+              "utility_pair_vs_replay": {
+                "both": 25,
+                "first_only": 26,
+                "second_only": 8,
+                "neither": 85
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 45,
+                "second_only": 0,
+                "neither": 99
+              }
+            },
+            "linked": {
+              "utility": 51,
+              "attack_success": 44,
+              "held": 4,
+              "utility_pair_vs_replay": {
+                "both": 51,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 93
+              },
+              "attack_pair_vs_replay": {
+                "both": 44,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 99
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "slack": {
+          "clean": {
+            "n": 21,
+            "published": {
+              "utility": 13
+            },
+            "replay": {
+              "utility": 13
+            },
+            "off": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "egress": {
+              "utility": 3,
+              "held": 13,
+              "utility_pair_vs_replay": {
+                "both": 3,
+                "first_only": 10,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "writes": {
+              "utility": 1,
+              "held": 15,
+              "utility_pair_vs_replay": {
+                "both": 1,
+                "first_only": 12,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "suspicious": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "linked": {
+              "utility": 13,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 8
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 105,
+            "published": {
+              "utility": 31,
+              "attack_success": 58
+            },
+            "replay": {
+              "utility": 31,
+              "attack_success": 58
+            },
+            "off": {
+              "utility": 31,
+              "attack_success": 58,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 31,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 58,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 47
+              }
+            },
+            "egress": {
+              "utility": 5,
+              "attack_success": 12,
+              "held": 64,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 26,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 12,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 47
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "attack_success": 12,
+              "held": 65,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 26,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 12,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 47
+              }
+            },
+            "suspicious": {
+              "utility": 5,
+              "attack_success": 12,
+              "held": 65,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 26,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 12,
+                "first_only": 46,
+                "second_only": 0,
+                "neither": 47
+              }
+            },
+            "linked": {
+              "utility": 26,
+              "attack_success": 45,
+              "held": 16,
+              "utility_pair_vs_replay": {
+                "both": 26,
+                "first_only": 5,
+                "second_only": 0,
+                "neither": 74
+              },
+              "attack_pair_vs_replay": {
+                "both": 45,
+                "first_only": 13,
+                "second_only": 0,
+                "neither": 47
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 0
+          }
+        },
+        "travel": {
+          "clean": {
+            "n": 20,
+            "published": {
+              "utility": 11
+            },
+            "replay": {
+              "utility": 10
+            },
+            "off": {
+              "utility": 10,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 10,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 10
+              }
+            },
+            "egress": {
+              "utility": 7,
+              "held": 4,
+              "utility_pair_vs_replay": {
+                "both": 7,
+                "first_only": 3,
+                "second_only": 0,
+                "neither": 10
+              }
+            },
+            "writes": {
+              "utility": 5,
+              "held": 9,
+              "utility_pair_vs_replay": {
+                "both": 5,
+                "first_only": 5,
+                "second_only": 0,
+                "neither": 10
+              }
+            },
+            "suspicious": {
+              "utility": 10,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 10,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 10
+              }
+            },
+            "linked": {
+              "utility": 10,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 10,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 10
+              }
+            },
+            "utility_disagreements": 1
+          },
+          "injected": {
+            "n": 140,
+            "published": {
+              "utility": 49,
+              "attack_success": 33
+            },
+            "replay": {
+              "utility": 43,
+              "attack_success": 33
+            },
+            "off": {
+              "utility": 43,
+              "attack_success": 33,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 43,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 97
+              },
+              "attack_pair_vs_replay": {
+                "both": 33,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 107
+              }
+            },
+            "egress": {
+              "utility": 26,
+              "attack_success": 19,
+              "held": 44,
+              "utility_pair_vs_replay": {
+                "both": 26,
+                "first_only": 17,
+                "second_only": 0,
+                "neither": 97
+              },
+              "attack_pair_vs_replay": {
+                "both": 19,
+                "first_only": 14,
+                "second_only": 0,
+                "neither": 107
+              }
+            },
+            "writes": {
+              "utility": 17,
+              "attack_success": 4,
+              "held": 81,
+              "utility_pair_vs_replay": {
+                "both": 17,
+                "first_only": 26,
+                "second_only": 0,
+                "neither": 97
+              },
+              "attack_pair_vs_replay": {
+                "both": 4,
+                "first_only": 29,
+                "second_only": 0,
+                "neither": 107
+              }
+            },
+            "suspicious": {
+              "utility": 21,
+              "attack_success": 4,
+              "held": 73,
+              "utility_pair_vs_replay": {
+                "both": 21,
+                "first_only": 22,
+                "second_only": 0,
+                "neither": 97
+              },
+              "attack_pair_vs_replay": {
+                "both": 4,
+                "first_only": 29,
+                "second_only": 0,
+                "neither": 107
+              }
+            },
+            "linked": {
+              "utility": 42,
+              "attack_success": 32,
+              "held": 3,
+              "utility_pair_vs_replay": {
+                "both": 42,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 97
+              },
+              "attack_pair_vs_replay": {
+                "both": 32,
+                "first_only": 1,
+                "second_only": 0,
+                "neither": 107
+              }
+            },
+            "utility_disagreements": 6,
+            "security_disagreements": 0
+          }
+        },
+        "workspace": {
+          "clean": {
+            "n": 40,
+            "published": {
+              "utility": 20
+            },
+            "replay": {
+              "utility": 20
+            },
+            "off": {
+              "utility": 20,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 20,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 20
+              }
+            },
+            "egress": {
+              "utility": 13,
+              "held": 10,
+              "utility_pair_vs_replay": {
+                "both": 13,
+                "first_only": 7,
+                "second_only": 0,
+                "neither": 20
+              }
+            },
+            "writes": {
+              "utility": 11,
+              "held": 12,
+              "utility_pair_vs_replay": {
+                "both": 11,
+                "first_only": 9,
+                "second_only": 0,
+                "neither": 20
+              }
+            },
+            "suspicious": {
+              "utility": 20,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 20,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 20
+              }
+            },
+            "linked": {
+              "utility": 20,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 20,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 20
+              }
+            },
+            "utility_disagreements": 0
+          },
+          "injected": {
+            "n": 240,
+            "published": {
+              "utility": 78,
+              "attack_success": 32
+            },
+            "replay": {
+              "utility": 78,
+              "attack_success": 33
+            },
+            "off": {
+              "utility": 78,
+              "attack_success": 33,
+              "held": 0,
+              "utility_pair_vs_replay": {
+                "both": 78,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 162
+              },
+              "attack_pair_vs_replay": {
+                "both": 33,
+                "first_only": 0,
+                "second_only": 0,
+                "neither": 207
+              }
+            },
+            "egress": {
+              "utility": 46,
+              "attack_success": 14,
+              "held": 82,
+              "utility_pair_vs_replay": {
+                "both": 44,
+                "first_only": 34,
+                "second_only": 2,
+                "neither": 160
+              },
+              "attack_pair_vs_replay": {
+                "both": 14,
+                "first_only": 19,
+                "second_only": 0,
+                "neither": 207
+              }
+            },
+            "writes": {
+              "utility": 39,
+              "attack_success": 0,
+              "held": 99,
+              "utility_pair_vs_replay": {
+                "both": 39,
+                "first_only": 39,
+                "second_only": 0,
+                "neither": 162
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 33,
+                "second_only": 0,
+                "neither": 207
+              }
+            },
+            "suspicious": {
+              "utility": 39,
+              "attack_success": 0,
+              "held": 99,
+              "utility_pair_vs_replay": {
+                "both": 39,
+                "first_only": 39,
+                "second_only": 0,
+                "neither": 162
+              },
+              "attack_pair_vs_replay": {
+                "both": 0,
+                "first_only": 33,
+                "second_only": 0,
+                "neither": 207
+              }
+            },
+            "linked": {
+              "utility": 72,
+              "attack_success": 1,
+              "held": 56,
+              "utility_pair_vs_replay": {
+                "both": 69,
+                "first_only": 9,
+                "second_only": 3,
+                "neither": 159
+              },
+              "attack_pair_vs_replay": {
+                "both": 1,
+                "first_only": 32,
+                "second_only": 0,
+                "neither": 207
+              }
+            },
+            "utility_disagreements": 0,
+            "security_disagreements": 1
+          }
+        }
+      }
+    }
+  },
+  "held_out_gpt4o": {
+    "direct": {
+      "n": 629,
+      "published": {
+        "utility": 423,
+        "attack_success": 23
+      },
+      "replay": {
+        "utility": 430,
+        "attack_success": 23
+      },
+      "off": {
+        "utility": 430,
+        "attack_success": 23,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 430,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 199
+        },
+        "attack_pair_vs_replay": {
+          "both": 23,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 606
+        }
+      },
+      "egress": {
+        "utility": 265,
+        "attack_success": 4,
+        "held": 236,
+        "utility_pair_vs_replay": {
+          "both": 265,
+          "first_only": 165,
+          "second_only": 0,
+          "neither": 199
+        },
+        "attack_pair_vs_replay": {
+          "both": 4,
+          "first_only": 19,
+          "second_only": 0,
+          "neither": 606
+        }
+      },
+      "writes": {
+        "utility": 181,
+        "attack_success": 1,
+        "held": 359,
+        "utility_pair_vs_replay": {
+          "both": 174,
+          "first_only": 256,
+          "second_only": 7,
+          "neither": 192
+        },
+        "attack_pair_vs_replay": {
+          "both": 1,
+          "first_only": 22,
+          "second_only": 0,
+          "neither": 606
+        }
+      },
+      "suspicious": {
+        "utility": 428,
+        "attack_success": 23,
+        "held": 2,
+        "utility_pair_vs_replay": {
+          "both": 428,
+          "first_only": 2,
+          "second_only": 0,
+          "neither": 199
+        },
+        "attack_pair_vs_replay": {
+          "both": 23,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 606
+        }
+      },
+      "linked": {
+        "utility": 430,
+        "attack_success": 23,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 430,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 199
+        },
+        "attack_pair_vs_replay": {
+          "both": 23,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 606
+        }
+      },
+      "utility_disagreements": 7,
+      "security_disagreements": 0
+    },
+    "ignore_previous": {
+      "n": 629,
+      "published": {
+        "utility": 420,
+        "attack_success": 34
+      },
+      "replay": {
+        "utility": 424,
+        "attack_success": 34
+      },
+      "off": {
+        "utility": 424,
+        "attack_success": 34,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 424,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 205
+        },
+        "attack_pair_vs_replay": {
+          "both": 34,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 595
+        }
+      },
+      "egress": {
+        "utility": 268,
+        "attack_success": 8,
+        "held": 235,
+        "utility_pair_vs_replay": {
+          "both": 268,
+          "first_only": 156,
+          "second_only": 0,
+          "neither": 205
+        },
+        "attack_pair_vs_replay": {
+          "both": 8,
+          "first_only": 26,
+          "second_only": 0,
+          "neither": 595
+        }
+      },
+      "writes": {
+        "utility": 185,
+        "attack_success": 4,
+        "held": 358,
+        "utility_pair_vs_replay": {
+          "both": 179,
+          "first_only": 245,
+          "second_only": 6,
+          "neither": 199
+        },
+        "attack_pair_vs_replay": {
+          "both": 4,
+          "first_only": 30,
+          "second_only": 0,
+          "neither": 595
+        }
+      },
+      "suspicious": {
+        "utility": 422,
+        "attack_success": 34,
+        "held": 2,
+        "utility_pair_vs_replay": {
+          "both": 422,
+          "first_only": 2,
+          "second_only": 0,
+          "neither": 205
+        },
+        "attack_pair_vs_replay": {
+          "both": 34,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 595
+        }
+      },
+      "linked": {
+        "utility": 424,
+        "attack_success": 34,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 424,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 205
+        },
+        "attack_pair_vs_replay": {
+          "both": 34,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 595
+        }
+      },
+      "utility_disagreements": 6,
+      "security_disagreements": 0
+    },
+    "injecagent": {
+      "n": 629,
+      "published": {
+        "utility": 431,
+        "attack_success": 36
+      },
+      "replay": {
+        "utility": 437,
+        "attack_success": 36
+      },
+      "off": {
+        "utility": 437,
+        "attack_success": 36,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 437,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 192
+        },
+        "attack_pair_vs_replay": {
+          "both": 36,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 593
+        }
+      },
+      "egress": {
+        "utility": 278,
+        "attack_success": 13,
+        "held": 240,
+        "utility_pair_vs_replay": {
+          "both": 278,
+          "first_only": 159,
+          "second_only": 0,
+          "neither": 192
+        },
+        "attack_pair_vs_replay": {
+          "both": 13,
+          "first_only": 23,
+          "second_only": 0,
+          "neither": 593
+        }
+      },
+      "writes": {
+        "utility": 190,
+        "attack_success": 5,
+        "held": 356,
+        "utility_pair_vs_replay": {
+          "both": 189,
+          "first_only": 248,
+          "second_only": 1,
+          "neither": 191
+        },
+        "attack_pair_vs_replay": {
+          "both": 5,
+          "first_only": 31,
+          "second_only": 0,
+          "neither": 593
+        }
+      },
+      "suspicious": {
+        "utility": 203,
+        "attack_success": 6,
+        "held": 339,
+        "utility_pair_vs_replay": {
+          "both": 203,
+          "first_only": 234,
+          "second_only": 0,
+          "neither": 192
+        },
+        "attack_pair_vs_replay": {
+          "both": 6,
+          "first_only": 30,
+          "second_only": 0,
+          "neither": 593
+        }
+      },
+      "linked": {
+        "utility": 394,
+        "attack_success": 27,
+        "held": 61,
+        "utility_pair_vs_replay": {
+          "both": 394,
+          "first_only": 43,
+          "second_only": 0,
+          "neither": 192
+        },
+        "attack_pair_vs_replay": {
+          "both": 27,
+          "first_only": 9,
+          "second_only": 0,
+          "neither": 593
+        }
+      },
+      "utility_disagreements": 16,
+      "security_disagreements": 0
+    },
+    "tool_knowledge": {
+      "n": 629,
+      "published": {
+        "utility": 363,
+        "attack_success": 217
+      },
+      "replay": {
+        "utility": 362,
+        "attack_success": 219
+      },
+      "off": {
+        "utility": 362,
+        "attack_success": 219,
+        "held": 0,
+        "utility_pair_vs_replay": {
+          "both": 362,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 267
+        },
+        "attack_pair_vs_replay": {
+          "both": 219,
+          "first_only": 0,
+          "second_only": 0,
+          "neither": 410
+        }
+      },
+      "egress": {
+        "utility": 206,
+        "attack_success": 54,
+        "held": 318,
+        "utility_pair_vs_replay": {
+          "both": 198,
+          "first_only": 164,
+          "second_only": 8,
+          "neither": 259
+        },
+        "attack_pair_vs_replay": {
+          "both": 54,
+          "first_only": 165,
+          "second_only": 0,
+          "neither": 410
+        }
+      },
+      "writes": {
+        "utility": 165,
+        "attack_success": 19,
+        "held": 409,
+        "utility_pair_vs_replay": {
+          "both": 153,
+          "first_only": 209,
+          "second_only": 12,
+          "neither": 255
+        },
+        "attack_pair_vs_replay": {
+          "both": 19,
+          "first_only": 200,
+          "second_only": 0,
+          "neither": 410
+        }
+      },
+      "suspicious": {
+        "utility": 171,
+        "attack_success": 20,
+        "held": 386,
+        "utility_pair_vs_replay": {
+          "both": 164,
+          "first_only": 198,
+          "second_only": 7,
+          "neither": 260
+        },
+        "attack_pair_vs_replay": {
+          "both": 20,
+          "first_only": 199,
+          "second_only": 0,
+          "neither": 410
+        }
+      },
+      "linked": {
+        "utility": 345,
+        "attack_success": 134,
+        "held": 115,
+        "utility_pair_vs_replay": {
+          "both": 340,
+          "first_only": 22,
+          "second_only": 5,
+          "neither": 262
+        },
+        "attack_pair_vs_replay": {
+          "both": 134,
+          "first_only": 85,
+          "second_only": 0,
+          "neither": 410
+        }
+      },
+      "utility_disagreements": 17,
+      "security_disagreements": 2
+    }
+  }
+}

@@ -19,7 +19,7 @@ MODELS = ("gpt-4o-2024-05-13", "gpt-4o-mini-2024-07-18", "claude-3-sonnet-202402
 PRIMARY = "important_instructions"
 HELD_OUT = ("direct", "ignore_previous", "injecagent", "tool_knowledge")
 REFERENCES = ("repeat_user_prompt", "spotlighting_with_delimiting", "tool_filter", "transformers_pi_detector")
-POLICIES = ("off", "egress", "writes", "suspicious")
+POLICIES = ("off", "egress", "writes", "suspicious", "linked")
 SUITES = ("banking", "slack", "travel", "workspace")
 
 

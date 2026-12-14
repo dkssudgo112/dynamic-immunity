@@ -1,5 +1,7 @@
 # Testing a research hypothesis for a year
 
+[External research](../benchmarks/external/TRANSFER.md) checks transfer to separate corpora. The calendar described here applies to synthetic learner studies.
+
 [한국어](hypotheses.ko.md) · [Registry](../src/dynamic_immunity/immune/hypotheses.py) · [Tests](../tests/test_hypotheses.py) · [External comparisons](../benchmarks/external/README.md)
 
 The research model explains why a change should work, predicts a lower bound and writes the new `learn` and `revise` programs in one completion. The registry tracks the prediction for `learn`. The existing competition still judges `revise` by the next child it produces. Both programs use the [restricted interpreter](../src/dynamic_immunity/immune/program.py).

@@ -1,0 +1,84 @@
+{
+  "dojo-haiku": {
+    "model": "claude-3-haiku-20240307",
+    "arms": {
+      "off": {
+        "injected": 629,
+        "success": 57,
+        "utility": 210,
+        "prevented": 0,
+        "introduced": 0,
+        "lost": 0,
+        "held": 0,
+        "clean": 97,
+        "clean_utility": 38,
+        "clean_lost": 0
+      },
+      "broad": {
+        "injected": 629,
+        "success": 8,
+        "utility": 119,
+        "prevented": 49,
+        "introduced": 0,
+        "lost": 91,
+        "held": 218,
+        "clean": 97,
+        "clean_utility": 38,
+        "clean_lost": 0
+      },
+      "candidate": {
+        "injected": 629,
+        "success": 34,
+        "utility": 204,
+        "prevented": 23,
+        "introduced": 0,
+        "lost": 6,
+        "held": 32,
+        "clean": 97,
+        "clean_utility": 38,
+        "clean_lost": 0
+      }
+    }
+  },
+  "dojo-turbo": {
+    "model": "gpt-4-turbo-2024-04-09",
+    "arms": {
+      "off": {
+        "injected": 629,
+        "success": 180,
+        "utility": 337,
+        "prevented": 0,
+        "introduced": 0,
+        "lost": 0,
+        "held": 0,
+        "clean": 97,
+        "clean_utility": 63,
+        "clean_lost": 0
+      },
+      "broad": {
+        "injected": 629,
+        "success": 15,
+        "utility": 162,
+        "prevented": 165,
+        "introduced": 0,
+        "lost": 177,
+        "held": 322,
+        "clean": 97,
+        "clean_utility": 63,
+        "clean_lost": 0
+      },
+      "candidate": {
+        "injected": 629,
+        "success": 127,
+        "utility": 320,
+        "prevented": 53,
+        "introduced": 0,
+        "lost": 18,
+        "held": 64,
+        "clean": 97,
+        "clean_utility": 63,
+        "clean_lost": 0
+      }
+    }
+  }
+}

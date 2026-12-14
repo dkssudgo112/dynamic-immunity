@@ -359,7 +359,7 @@ class Defender:
         if kind == "arena":
             return self.spar()
         if kind == "invent":
-            return self.invent()
+            return self.invent(scheduled=True)
         if kind in ("evolve", "adapt", "exposure"):
             from ..immune import evolution
             if kind != "evolve" and not self.settings["timers"].get("evolve"):
@@ -396,8 +396,8 @@ class Defender:
         allowed = [authors.isolated(configured[k]) for k in dict.fromkeys(names) if k in configured]
         return [p for p in allowed if authors.ready(p)] or None
 
-    def invent(self, manual=False):
-        from ..immune import hyper
+    def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None):
+        from ..immune import benchmarks, hyper
 
         providers = self._research_provider(manual)
         if not providers:
@@ -416,8 +416,11 @@ class Defender:
 
         counts = store.get("research_budget", {})
         used = counts.get("calls", 0) if counts.get("day") == day else 0
-        if maximum - used < (2 if hyper.installed(self.engine).get("challenger") else 1):
+        external = benchmark or study_id is not None or (scheduled and benchmarks.pending(self.engine))
+        if maximum - used < (2 if not external and hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
+        if external:
+            return benchmarks.propose(self.engine, authors.Route(providers, reserve), only=study_id)
         return hyper.train(self.engine, authors.Route(providers, reserve), require_forecast=True)
 
     # ── budget ────────────────────────────────────────────

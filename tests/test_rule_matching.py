@@ -71,6 +71,20 @@ def outcome(function, *args):
 
 
 class PreparedMatch(unittest.TestCase):
+    def test_long_text_prefilter_is_only_a_necessary_condition(self):
+        expressions = [r"red|blue", r"(a|b)?word", r"(?:first|second) step", r"(red|\d*)", r"[ab]c",
+                       r"(one|two)+", r"\w+(?: optional)?", r"(?i)only", r"(?i:only)\s*case",
+                       r"(?=look)\w+", r"^(?:\s|\w)+$", r"^a?$", r"(?:(?i:abc)|d)", r"(?:hello)?$", r"한글"]
+        for pattern in expressions:
+            node = {"field": "body", "op": "regex", "value": pattern}
+            prepared = compile_match(node)
+            for tail in ("ONLY case", "ABC", "first step", "two", "red", "한글", "bc", "word", "lookup", "123", ""):
+                text = {"body": "z" * 260 + tail}
+                self.assertEqual(prepared(text), rules._eval(node, text), (pattern, tail))
+        self.assertEqual(rules._needles(r"(?i)only"), ())
+        self.assertEqual(rules._needles(r"(?:token|\d*)"), ())
+        self.assertEqual(set(rules._needles(r"red|blue")), {"red", "blue"})
+
     def test_a_prepared_rule_answers_what_reading_the_rule_answers(self):
         rng = random.Random(20261212)
         views = [random_view(rng) for _ in range(60)]

@@ -1,5 +1,7 @@
 # AI가 제안한 방어 가설을 1년 동안 검증하는 방법
 
+[외부 벤치마크 연구](external-research.ko.md)는 별도의 자료로 전이 성능을 검증한다. 이 문서의 달력 검증은 합성 학습기 실험에 적용된다.
+
 [English](hypotheses.md) · [구현](../src/dynamic_immunity/immune/hypotheses.py) · [검증 코드](../tests/test_hypotheses.py) · [외부 비교](../benchmarks/external/README.md)
 
 모델은 과거 실험을 보고 무엇을 바꾸면 왜 좋아질지 제안한다. 같은 응답에 새 `learn`과 `revise` 코드를 작성하고, 어떤 문제에서 얼마만큼 개선될지 먼저 예측한다. 학습기는 규칙을 제안하고 연구 절차는 다음 실험의 방향을 정한다. 장기 검증 대상은 `learn`의 결과다. `revise`는 [다음 세대가 만든 자식](hyperagents.ko.md)의 성적으로 따로 평가한다.

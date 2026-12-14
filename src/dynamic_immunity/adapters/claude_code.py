@@ -82,7 +82,7 @@ def handle(payload: dict[str, Any], engine: Engine) -> dict[str, Any] | None:
         if "untrusted_input" not in labels:
             return None
         response = payload.get("tool_response", payload.get("tool_result", ""))
-        if engine.config["agent"].get("confirm_after_untrusted") == "suspicious":
+        if engine.config["agent"].get("confirm_after_untrusted") in ("suspicious", "linked"):
             from .mcp_proxy import inspect_output
             inspect_output(engine, session, response)
         text = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False, default=str)

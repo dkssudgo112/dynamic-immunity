@@ -168,6 +168,29 @@ CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
+CREATE TABLE IF NOT EXISTS benchmark_studies (
+    id TEXT PRIMARY KEY,
+    surface TEXT NOT NULL,
+    created REAL NOT NULL,
+    basis TEXT NOT NULL,
+    state TEXT NOT NULL,
+    lease REAL,
+    proposal TEXT,
+    stamp TEXT
+);
+CREATE INDEX IF NOT EXISTS benchmark_queue ON benchmark_studies(state, created);
+CREATE TABLE IF NOT EXISTS benchmark_measurements (
+    study TEXT NOT NULL,
+    corpus TEXT NOT NULL,
+    measured REAL NOT NULL,
+    digest TEXT NOT NULL,
+    result TEXT NOT NULL,
+    PRIMARY KEY(study, corpus)
+);
+CREATE TRIGGER IF NOT EXISTS benchmark_cleanup AFTER DELETE ON benchmark_studies
+BEGIN
+    DELETE FROM benchmark_measurements WHERE study=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS hypotheses (
     id TEXT PRIMARY KEY,
     created REAL NOT NULL,

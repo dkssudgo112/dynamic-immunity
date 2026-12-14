@@ -1,0 +1,50 @@
+{
+  "csic-2010": {
+    "positive": {
+      "n": 25065,
+      "missing_host": 0,
+      "missing_accept": 0,
+      "length_disagrees": 0,
+      "crs": 8801,
+      "previous": 3128,
+      "current": 4132,
+      "both": 4132,
+      "lost": 0
+    },
+    "negative": {
+      "n": 36000,
+      "missing_host": 0,
+      "missing_accept": 0,
+      "length_disagrees": 0,
+      "crs": 1726,
+      "previous": 0,
+      "current": 0,
+      "both": 0,
+      "lost": 0
+    }
+  },
+  "wcp": {
+    "positive": {
+      "n": 73924,
+      "missing_host": 73924,
+      "missing_accept": 73924,
+      "length_disagrees": 0,
+      "crs": 66132,
+      "previous": 11788,
+      "current": 52883,
+      "both": 52862,
+      "lost": 0
+    },
+    "negative": {
+      "n": 65249,
+      "missing_host": 0,
+      "missing_accept": 1656,
+      "length_disagrees": 2832,
+      "crs": 17602,
+      "previous": 270,
+      "current": 296,
+      "both": 288,
+      "lost": 0
+    }
+  }
+}

@@ -488,6 +488,45 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_benchmarks(args: argparse.Namespace) -> int:
+    from .immune import benchmarks
+    from .store import Store
+
+    def read(path):
+        with Path(path).open("rb") as handle:
+            raw = handle.read(65537)
+        benchmarks.require(len(raw) <= 65536)
+        return json.loads(raw)
+
+    try:
+        if args.propose:
+            result = _defender(_engine(args)).invent(manual=True, benchmark=True)
+            _print(result)
+            return int(result.get("state") != "proposed")
+        home = Path(args.home) if args.home else cfg.find_home()
+        if not (home / "immunity.db").is_file() and not args.ingest:
+            raise ValueError
+        from types import SimpleNamespace
+        store = Store(home / "immunity.db", read_only=not (args.ingest or args.observe))
+        try:
+            context = SimpleNamespace(store=store, clock=time.time)
+            if args.ingest:
+                result = benchmarks.ingest(context, read(args.ingest))
+            elif args.observe:
+                result = benchmarks.observe(context, args.observe[0], read(args.observe[1]))
+            elif store._all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='benchmark_studies'"):
+                result = benchmarks.results(context, args.results) if args.results else benchmarks.report(context, args.show)
+            else:
+                raise ValueError
+            _print(result)
+            return 0
+        finally:
+            store.close()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
+        _print({"error": "check the local home, study identifier and benchmark schema"})
+        return 2
+
+
 def cmd_hypotheses(args: argparse.Namespace) -> int:
     from types import SimpleNamespace
     from .immune import hypotheses
@@ -961,6 +1000,13 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
     from .dreaming import TOPICS
+    p = add("benchmarks", cmd_benchmarks, "turn aggregate benchmark evidence into a registered research question")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--ingest", metavar="JSON", help="queue a local development scorecard")
+    group.add_argument("--propose", action="store_true", help="use one budgeted research turn on the queue")
+    group.add_argument("--show", metavar="ID", help="export a proposal for isolated evaluation")
+    group.add_argument("--results", metavar="ID", help="check paired outcomes against the registered prediction")
+    group.add_argument("--observe", nargs=2, metavar=("ID", "JSON"), help="record paired independent results")
     p = add("hypotheses", cmd_hypotheses, "inspect predictions or run due offline comparisons")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--show", metavar="ID", help="full frozen proposal and paired measurements")

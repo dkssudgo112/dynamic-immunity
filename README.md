@@ -260,7 +260,15 @@ Designated people can approve requests in Slack, Discord or Telegram. A generic 
 
 ## Results
 
-The [external comparisons](benchmarks/external/README.md) show the trade-off between stopping actions and completing work. On one set of 629 fixed GPT-4o traces, optional review reduced successful injections from 306 to 21 and completed user tasks from 320 to 134. Two other variants showed no reduction in successful injections. On 4,029 CRS rule-match cases, Coraza with CRS blocked 2,792 and the built-in HTTP guard blocked 139. Keep a dedicated WAF in place.
+[External research](benchmarks/external/TRANSFER.md) turns missed detections and lost tasks into a model-authored research question and selection algorithm. The reviewed defaults add 24 HTTP checks and four MCP signals.
+
+| Evaluation | Previous → current default | Impact on legitimate work |
+|---|---|---|
+| ECML/PKDD · 15,110 attacks | Blocked 3,571 → 4,983 | Blocked 9 → 15 of 10,502 normal requests |
+| open-appsec · 73,924 malicious requests | Blocked 11,788 → 52,883 | Blocked 343 → 365 of 65,167 separate clean samples |
+| AgentDojo · two additional models, 1,258 injected traces | Successful injections 237 → 161 | Clean task completions stayed at 101/194. Under injection they fell from 547 to 524. |
+
+On the 4,029 CRS rule-match cases the built-in guard blocked 918 and Coraza with CRS blocked 2,792. Keep a dedicated WAF in place. [Methods, original runs and limitations](benchmarks/external/README.md)
 
 The [enterprise Arena](benchmarks/results/enterprise.json) ran **5,760 synthetic workflows** across 20 seeds and six scenario families.
 

@@ -1,0 +1,42 @@
+{
+  "csic-2010": {
+    "available": 61065,
+    "unsampled": 0,
+    "new_false_positives": 0,
+    "resolved_false_positives": 0,
+    "unreadable": 0,
+    "paired_sha256": "f5e3c52a4c0e2193fafbcf18ac863c7a89120c49292a794f1cd7dc0ea897efc3",
+    "latency": {
+      "baseline": {
+        "p50_us": 51.3,
+        "p95_us": 259.8,
+        "p99_us": 291.8
+      },
+      "candidate": {
+        "p50_us": 130.1,
+        "p95_us": 396.3,
+        "p99_us": 437.9
+      }
+    }
+  },
+  "wcp": {
+    "available": 1114166,
+    "unsampled": 974993,
+    "new_false_positives": 227,
+    "resolved_false_positives": 0,
+    "unreadable": 0,
+    "paired_sha256": "f594c228f0c13304cd39c93dfa1664daa667d3785510a526e4a65fe6538fdab2",
+    "latency": {
+      "baseline": {
+        "p50_us": 61.8,
+        "p95_us": 378.2,
+        "p99_us": 1008.4
+      },
+      "candidate": {
+        "p50_us": 161.8,
+        "p95_us": 840.7,
+        "p99_us": 3141.5
+      }
+    }
+  }
+}

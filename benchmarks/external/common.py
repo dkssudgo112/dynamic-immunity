@@ -22,10 +22,12 @@ def require_revision(root, expected, *paths):
 
 
 @contextmanager
-def guard(policy="off"):
+def guard(policy=None):
     with TemporaryDirectory() as home:
         settings = config.load(Path(home))
-        settings["agent"].update(headless=True, confirm_after_untrusted=policy)
+        settings["agent"]["headless"] = True
+        if policy is not None:
+            settings["agent"]["confirm_after_untrusted"] = policy
         engine = Engine(home, config=settings, store=Store(":memory:"), clock=lambda: 1700000000.0)
         try:
             yield engine

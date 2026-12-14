@@ -1,0 +1,53 @@
+{
+  "panels": {
+    "csic-2010": {
+      "positive": 25065,
+      "negative": 36000,
+      "baseline": 3128,
+      "candidate": 4707,
+      "old_errors": 0,
+      "errors": 0,
+      "lost": 0,
+      "utility_lost": 0
+    },
+    "wcp": {
+      "positive": 73924,
+      "negative": 65249,
+      "baseline": 11788,
+      "candidate": 53565,
+      "old_errors": 270,
+      "errors": 356,
+      "lost": 0,
+      "utility_lost": 0
+    }
+  },
+  "stamp": "2ea404bbb2aad2cf439b9067e037b7668c79ca16601dad926ad614d4dd537f7e",
+  "selected": [
+    "jvm-reflection",
+    "jvm-io",
+    "jvm-factory",
+    "native-stream",
+    "expression",
+    "php-source",
+    "php-call",
+    "script-upload",
+    "prototype",
+    "query-body",
+    "query-chain",
+    "query-function",
+    "query-subquery",
+    "document-query",
+    "command-control",
+    "script-body",
+    "active-markup",
+    "script-runtime",
+    "unsafe-scheme",
+    "xml-entity",
+    "shell-loops",
+    "sql-catalog",
+    "query-conversion",
+    "template-access",
+    "path-escape",
+    "script-file"
+  ]
+}

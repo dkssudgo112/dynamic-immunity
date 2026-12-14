@@ -1,0 +1,37 @@
+{
+  "controls": 65249,
+  "additional_by_signal": {
+    "path-escape": 11,
+    "expression": 32,
+    "script-body": 40,
+    "php-call": 2,
+    "active-markup": 12,
+    "query-conversion": 1
+  },
+  "retained": [
+    "jvm-reflection",
+    "jvm-io",
+    "jvm-factory",
+    "native-stream",
+    "php-source",
+    "php-call",
+    "script-upload",
+    "prototype",
+    "query-body",
+    "query-chain",
+    "query-function",
+    "query-subquery",
+    "document-query",
+    "command-control",
+    "active-markup",
+    "script-runtime",
+    "unsafe-scheme",
+    "xml-entity",
+    "shell-loops",
+    "sql-catalog",
+    "query-conversion",
+    "template-access",
+    "path-escape",
+    "script-file"
+  ]
+}

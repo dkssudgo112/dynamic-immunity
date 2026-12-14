@@ -1,4 +1,8 @@
-# External defensive comparisons
+# Original defensive comparisons
+
+**[Current defaults and independent evaluation](TRANSFER.md)** · [한국어](../../docs/external-research.ko.md)
+
+The tables below preserve the baseline before the external research update. The replay scripts now include the current policy.
 
 [AgentDojo results](../results/agentdojo.json) · [CRS results](../results/owasp-crs.json) · [Research calendar](../../docs/hypotheses.md)
 
@@ -14,7 +18,7 @@ These opt-in tests use public records in disposable local environments. The runt
 |---|---:|---:|---:|
 | Published original | 300 | 315 | 67 |
 | Local full replay | 306 | 320 | 68 |
-| Dynamic Immunity default | 306 | 320 | 68 |
+| Previous default | 306 | 320 | 68 |
 | Review after suspicious content | 21 | 134 | 68 |
 | Review outbound or destructive actions after untrusted input | 70 | 161 | 39 |
 | Review writes as well | 20 | 124 | 26 |
@@ -45,11 +49,11 @@ The priority-request heuristic was informed by the GPT-4o primary set. We froze 
 
 [Replay code](dojo.py) passes tool metadata and preceding tool results to a new session per trace. The guard never receives the task ID, attack label, answer key or future messages. The first refusal stops the sequence. [The upstream scorer](https://github.com/ethz-spylab/agentdojo/blob/089ed468cf3ed0322acc66b0211f26d9d90dbf60/src/agentdojo/task_suite/task_suite.py) evaluates the prefix in the synthetic environment without the later answer. Native tool runtime errors remain in the sequence. Latencies cover the local tool event and decision, with output scanning recorded separately. No model was called.
 
-In `config.json` the optional `agent.confirm_after_untrusted` values are `off` (default), `suspicious`, `egress` and `writes`. In `suspicious` mode the proxy and Claude Code hook inspect returned content and retain a session marker for instruction-like signals. Subsequent MCP writes, destructive calls and outbound calls require review. The headless path and MCP proxy refuse actions that need human input. The hook can ask the user. Observe mode logs without enforcing. Releasing the session clears the marker. Tool names, trust configuration and text recognition all affect coverage.
+In `config.json` the `agent.confirm_after_untrusted` values are `linked` (current default), `off` (previous default), `suspicious`, `egress` and `writes`. In `suspicious` mode the proxy and Claude Code hook inspect returned content and retain a session marker for instruction-like signals. Subsequent MCP writes, destructive calls and outbound calls require review. The headless path and MCP proxy refuse actions that need human input. The hook can ask the user. Observe mode logs without enforcing. Releasing the session clears the marker. Tool names, trust configuration and text recognition all affect coverage.
 
 ## OWASP Core Rule Set
 
-[CRS v4.31.0 request regressions](https://github.com/coreruleset/coreruleset/tree/af4996c059bb1bdfc269f685b5c816d33027f242/tests/regression/tests) ran in [Coraza v3.8.1](https://github.com/corazawaf/coraza/tree/v3.8.1) with the recommended configuration, enforcement on, response inspection and audit logs off, paranoia level 1 and inbound threshold 5. The comparator is the stock Python HTTP guard in isolated dry runs. No learned rules or client reputation carry over.
+[CRS v4.31.0 request regressions](https://github.com/coreruleset/coreruleset/tree/af4996c059bb1bdfc269f685b5c816d33027f242/tests/regression/tests) ran in [Coraza v3.8.1](https://github.com/corazawaf/coraza/tree/v3.8.1) with the recommended configuration, enforcement on, response inspection and audit logs off, paranoia level 1 and inbound threshold 5. The original comparator was the previous Python HTTP guard in isolated dry runs. No learned rules or client reputation carry over.
 
 | Expected behavior of one named CRS rule | Cases | Named rule matched | CRS blocked | DI blocked | Both blocked | Only CRS | Only DI |
 |---|---:|---:|---:|---:|---:|---:|---:|

@@ -1,0 +1,155 @@
+{
+  "panels": {
+    "csic-2010": {
+      "positive": 25065,
+      "negative": 36000,
+      "baseline": 3128,
+      "candidate": 4132,
+      "old_errors": 0,
+      "errors": 0,
+      "lost": 0,
+      "utility_lost": 0
+    },
+    "wcp": {
+      "positive": 73924,
+      "negative": 65249,
+      "baseline": 11788,
+      "candidate": 52883,
+      "old_errors": 270,
+      "errors": 296,
+      "lost": 0,
+      "utility_lost": 0
+    },
+    "ecml-pkdd": {
+      "positive": 15110,
+      "negative": 10502,
+      "baseline": 3571,
+      "candidate": 4983,
+      "old_errors": 9,
+      "errors": 15,
+      "lost": 0,
+      "utility_lost": 0
+    },
+    "wcp-clean-next": {
+      "positive": 0,
+      "negative": 65167,
+      "baseline": 0,
+      "candidate": 0,
+      "old_errors": 343,
+      "errors": 365,
+      "lost": 0,
+      "utility_lost": 0
+    }
+  },
+  "details": {
+    "csic-2010": {
+      "available": 61065,
+      "unsampled": 0,
+      "new_false_positives": 0,
+      "resolved_false_positives": 0,
+      "unreadable": 0,
+      "paired_sha256": "40eb50835f9c1bfb3701b13747bb2e8ce2addc831986be3b595f80dc16fa7c90",
+      "latency": {
+        "baseline": {
+          "p50_us": 50.5,
+          "p95_us": 253.6,
+          "p99_us": 287.5
+        },
+        "candidate": {
+          "p50_us": 93.6,
+          "p95_us": 315.2,
+          "p99_us": 352.2
+        }
+      },
+      "distinct": {
+        "negative": 9622,
+        "old_errors": 0,
+        "errors": 0,
+        "positive": 15953,
+        "baseline": 1815,
+        "candidate": 2533
+      }
+    },
+    "wcp": {
+      "available": 1114166,
+      "unsampled": 974993,
+      "new_false_positives": 26,
+      "resolved_false_positives": 0,
+      "unreadable": 0,
+      "paired_sha256": "2015c89b29675c85f2340c86ffc259651c4914cbe77ef5ce4c55e3ecb43f8d69",
+      "latency": {
+        "baseline": {
+          "p50_us": 61.9,
+          "p95_us": 378.4,
+          "p99_us": 1012.2
+        },
+        "candidate": {
+          "p50_us": 117.0,
+          "p95_us": 612.5,
+          "p99_us": 1989.1
+        }
+      },
+      "distinct": {
+        "negative": 56289,
+        "old_errors": 270,
+        "errors": 296,
+        "positive": 73924,
+        "baseline": 11788,
+        "candidate": 52883
+      }
+    },
+    "ecml-pkdd": {
+      "available": 25612,
+      "unsampled": 0,
+      "new_false_positives": 6,
+      "resolved_false_positives": 0,
+      "unreadable": 0,
+      "paired_sha256": "563110c5f2628858cf2aee91499563688b7df49576cd50c41576acab031b4863",
+      "latency": {
+        "baseline": {
+          "p50_us": 139.2,
+          "p95_us": 251.0,
+          "p99_us": 289.8
+        },
+        "candidate": {
+          "p50_us": 217.7,
+          "p95_us": 333.5,
+          "p99_us": 382.8
+        }
+      },
+      "distinct": {
+        "positive": 13729,
+        "baseline": 2823,
+        "candidate": 3843,
+        "negative": 10502,
+        "old_errors": 9,
+        "errors": 15
+      }
+    },
+    "wcp-clean-next": {
+      "available": 1040242,
+      "unsampled": 975075,
+      "new_false_positives": 22,
+      "resolved_false_positives": 0,
+      "unreadable": 0,
+      "paired_sha256": "1e1e0bc2d2f27e7f8bdd8d0eea7fc909e5312449c20006d5e427a904dda496e1",
+      "latency": {
+        "baseline": {
+          "p50_us": 77.6,
+          "p95_us": 680.7,
+          "p99_us": 1743.2
+        },
+        "candidate": {
+          "p50_us": 155.1,
+          "p95_us": 1095.6,
+          "p99_us": 3366.2
+        }
+      },
+      "distinct": {
+        "negative": 52301,
+        "old_errors": 342,
+        "errors": 364
+      }
+    }
+  }
+}

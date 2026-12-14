@@ -71,7 +71,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "agent": {
         "headless": False,       # True turns every "ask" into "deny"
-        "confirm_after_untrusted": "off",  # off | suspicious | egress | writes (MCP, subsequent calls)
+        "confirm_after_untrusted": "linked",  # linked | off | suspicious | egress | writes (MCP, subsequent calls)
         "trusted_mcp": [],       # MCP server names whose results and annotations are taken at face value
         "egress_allow": ["localhost", "127.0.0.1", "::1"],
         "mcp_require_pin": False,      # refuse calls to tools that never appeared in a tools/list

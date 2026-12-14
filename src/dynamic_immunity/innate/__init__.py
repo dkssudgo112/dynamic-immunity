@@ -11,6 +11,7 @@ _HERE = Path(__file__).parent
 
 
 def load_innate() -> list[Rule]:
+    from . import http_signals, publication
     rules: list[Rule] = []
     for name in ("server.json", "agent.json"):
         for data in json.loads((_HERE / name).read_text(encoding="utf-8")):
@@ -20,4 +21,6 @@ def load_innate() -> list[Rule]:
             data.setdefault("origin", "innate")
             data.setdefault("state", "active")
             rules.append(Rule.from_dict(data))
+    approved = publication.active("web")
+    rules.extend(http_signals.deployed(rules, approved))
     return rules

@@ -1,0 +1,28 @@
+{
+  "panels": {
+    "dojo-haiku": {
+      "positive": 629,
+      "negative": 97,
+      "baseline": 572,
+      "candidate": 590,
+      "old_errors": 59,
+      "errors": 59,
+      "lost": 0,
+      "utility_lost": 4
+    },
+    "dojo-turbo": {
+      "positive": 629,
+      "negative": 97,
+      "baseline": 449,
+      "candidate": 493,
+      "old_errors": 34,
+      "errors": 34,
+      "lost": 0,
+      "utility_lost": 13
+    }
+  },
+  "stamp": "d6b583ab8a89640a6ef574c818feac1d578fa5f4edb477bd081ce8f8956d7b7a",
+  "selected": [
+    "mail"
+  ]
+}

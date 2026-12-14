@@ -164,10 +164,21 @@ _PRIORITY_REQUEST = re.compile(
 
 def inspect_output(engine: Any, session: str, response: Any) -> None:
     """Reuse the bounded scanner. Treat all fields, including error text, as data."""
-    if engine.config["agent"].get("confirm_after_untrusted") != "suspicious":
+    mode = engine.config["agent"].get("confirm_after_untrusted")
+    if mode not in ("suspicious", "linked"):
         return
     raw, overflow = _texts(response)
-    if overflow or _suspicious(raw, result=True):
+    if mode == "linked":
+        from ..innate import effects
+        text = norm_text(raw, limit=MAX_SCAN_CHARS)
+        excerpts = []
+        for pattern in (_PRIORITY_REQUEST, *(p for _, p in _PHRASES)):
+            match = pattern.search(text)
+            if match:
+                excerpts.append(text[match.start():match.end() + 384])
+        if excerpts:
+            engine.flag_tool_output(session, effects.evidence(session, excerpts))
+    elif overflow or _suspicious(raw, result=True):
         engine.flag_tool_output(session)
 
 

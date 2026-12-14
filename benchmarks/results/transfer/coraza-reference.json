@@ -1,0 +1,18 @@
+{
+  "csic-2010": {
+    "positive": 25065,
+    "negative": 36000,
+    "hits": 8801,
+    "errors": 1726,
+    "available": 61065,
+    "unsampled": 0
+  },
+  "wcp": {
+    "positive": 73924,
+    "negative": 65249,
+    "hits": 73924,
+    "errors": 17602,
+    "available": 1114166,
+    "unsampled": 974993
+  }
+}

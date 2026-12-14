@@ -104,6 +104,49 @@ def _compiled(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern)
 
 
+def _required_text(nodes):
+    """Return alternatives, one of which every match must contain, or no shortcut.
+
+    A sequence needs each mandatory part, so we may choose one cheap test.
+    A branch needs only one arm, so every arm must supply a necessary test.
+    Never infer literals from optional nodes, lookarounds or scoped flags.
+    """
+    criteria, run = [], []
+    for op, value in nodes:
+        if op == _sre_constants.LITERAL:
+            run.append(chr(value))
+            continue
+        if run:
+            criteria.append(("".join(run),))
+            run.clear()
+        parts = ()
+        if op == _sre_constants.SUBPATTERN and not (value[1] or value[2]):
+            parts = _required_text(value[-1])
+        elif op == _sre_constants.BRANCH:
+            choices = [_required_text(arm) for arm in value[1]]
+            if all(choices):
+                parts = tuple(dict.fromkeys(s for items in choices for s in items))
+        elif op in (_sre_constants.MIN_REPEAT, _sre_constants.MAX_REPEAT) and value[0]:
+            parts = _required_text(value[2])
+        elif op == _sre_constants.IN and all(k == _sre_constants.LITERAL for k, _ in value):
+            parts = tuple(chr(n) for _, n in value)
+        if parts and len(parts) <= 24:
+            criteria.append(parts)
+    if run:
+        criteria.append(("".join(run),))
+    return min(criteria, key=lambda items: (len(items), -min(map(len, items))), default=())
+
+
+@lru_cache(maxsize=2048)
+def _needles(pattern):
+    if len(pattern) > MAX_REGEX_LEN or _compiled(pattern).flags & (re.I | re.DEBUG):
+        return ()
+    try:
+        return _required_text(_sre_parser.parse(pattern))
+    except (IndexError, TypeError, ValueError, RecursionError, OverflowError):
+        return ()
+
+
 def lookup(view: dict[str, Any], dotted: str) -> Any:
     """Resolve ``headers.user-agent`` style paths; missing fields give None."""
     current: Any = view
@@ -316,7 +359,12 @@ def _compile_scalar(op: str, expected: Any) -> Callable[[Any], bool]:
         def regex(actual: Any) -> bool:
             if not search:
                 search.append(_compiled(want).search)
-            return search[0](str(actual)) is not None
+            text = str(actual)
+            if len(text) >= 256:
+                choices = _needles(want)
+                if choices and not any(part in text for part in choices):
+                    return False
+            return search[0](text) is not None
         return regex
     return lambda actual: False
 

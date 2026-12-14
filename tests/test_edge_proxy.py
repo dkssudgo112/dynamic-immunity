@@ -340,7 +340,8 @@ def requests(tokens):
         request("GET", "/products/8", "203.0.113.110", extra=[("X-Tag", "one"), ("x-tag", "two"), ("Cookie", "a=1"), ("cookie", "b=2"), ("Accept-Language", "de")]),
         request("GET", "/api/me", "203.0.113.111", extra=[("Authorization", f"Bearer {tokens[0]}"), ("authorization", "Bearer nothing")]),
         request("GET", "/api/me", "203.0.113.112", extra=[("Authorization", "Bearer nothing"), ("Authorization", f"Bearer {tokens[0]}")]),
-        form("/search", f"q={attack}", "203.0.113.113", extra=[("X-Note", "a"), ("X-Note", ""), ("x-note", "b")]))
+        form("/search", f"q={attack}", "203.0.113.113", extra=[("X-Note", "a"), ("X-Note", ""), ("x-note", "b")]),
+        form("/search", "q=accounting", "203.0.113.114", extra=[("X-Note", "a"), ("X-Note", ""), ("x-note", "b")]))
 
     # Whose request it is: the address the proxy in front added, which is the last one. What stands
     # before it came with the request. Nothing where it should stand, and it is the machine itself.
@@ -707,8 +708,8 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(Beside, unittest.TestCase):
         for item, answer, seen in of("attack"):
             self.assertEqual((answer["status"], seen), (403, []), item)
             self.assertEqual(json.loads(answer["body"]), {"error": "request blocked", "reference": "-"})
-        # Noted, not refused: the first such body from a client still arrives. (What was noted shows in the stores.)
-        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in of("body attack")], [(200, 1)] * 10)
+        # The first high-confidence body match is refused before the application sees it.
+        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in of("body attack")], [(403, 0)] * 10)
         decoys = of("decoy")
         self.assertEqual([answer["status"] for _, answer, _ in decoys], [200, 403, 200, 403])
         self.assertIn(self.tokens[0].encode(), decoys[0][1]["body"])
@@ -736,12 +737,13 @@ class TheEdgeProxyDoesWhatThePythonProxyDoes(Beside, unittest.TestCase):
     def test_a_header_that_comes_twice_is_one_value(self):
         twice = self.of("twice")
         # A decoy credential is found in whichever line it stands.
-        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in twice], [(200, 1), (403, 0), (403, 0), (200, 1)])
+        self.assertEqual([(answer["status"], len(seen)) for _, answer, seen in twice],
+                         [(200, 1), (403, 0), (403, 0), (403, 0), (200, 1)])
         lines = twice[0][2][0]["headers"]
         headers = dict(lines)
         self.assertEqual(len(lines), len(headers))                       # one line a name is what the application gets
         self.assertEqual((headers["x-tag"], headers["cookie"], headers["accept-language"]), ("one, two", "a=1; b=2", "en-US,en;q=0.9, de"))
-        self.assertEqual(dict(twice[3][2][0]["headers"])["x-note"], "a, , b")
+        self.assertEqual(dict(twice[4][2][0]["headers"])["x-note"], "a, , b")
 
     def test_the_client_is_who_the_proxy_in_front_says(self):
         forwarded = self.of("forwarded")

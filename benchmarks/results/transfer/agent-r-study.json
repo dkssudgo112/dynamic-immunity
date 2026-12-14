@@ -1,0 +1,44 @@
+{
+  "id": "634791d58a4683f6f8473fc4cd19b8c368c0280409789be37883f6e8d5c37bc2",
+  "basis": {
+    "protocol": 1,
+    "source": "dojo-gpt4o",
+    "surface": "agent",
+    "catalog": "02eb1985b92a0af8aea5e375381b2e43fd181693466e487761e166eb2db90513",
+    "misses": 306,
+    "controls": 726,
+    "benefits": [
+      105,
+      0,
+      78,
+      0,
+      47,
+      21,
+      1,
+      180
+    ],
+    "costs": [
+      16,
+      0,
+      56,
+      0,
+      11,
+      13,
+      7,
+      106
+    ],
+    "revision": {
+      "parent": "ee277cdb0488358b972b8b297d6c4fb8a224bc31b9f4db5f05018f85634094c3",
+      "indices": [
+        0
+      ]
+    }
+  },
+  "proposal": {
+    "question": "Which low-cost, high-support signals jointly capture distinct unwanted-agent behaviors while staying within a 50-task utility budget, and how does adding them improve transfer across different corpus base rates?",
+    "mechanism": "Select only signals with positive benefit, then greedily add the highest benefit-per-cost signals whose cumulative cost stays within budget, while always including zero-cost gains; this should work because the largest miss reductions come from distinct, high-support signals rather than one costly outlier.",
+    "minimum_recovery_pct": 40,
+    "learn": "def learn(denied, normal):\n    n = len(denied)\n    if n == 0:\n        return [0]\n    total_denied = 0\n    total_cost = 0\n    best_mask = 0\n    for i in range(n):\n        if denied[i] > 0:\n            total_denied = total_denied + denied[i]\n            total_cost = total_cost + normal[i]\n    if total_denied == 0:\n        return [0]\n    selected = 0\n    used_cost = 0\n    gained = 0\n    while True:\n        best_i = -1\n        best_score = 0\n        for i in range(n):\n            bit = 1 << i\n            if denied[i] > 0 and (selected & bit) == 0:\n                c = normal[i]\n                if c == 0 and used_cost <= 50:\n                    score = denied[i] * 1000000\n                elif used_cost + c <= 50:\n                    score = denied[i] * 1000 // (c + 1)\n                else:\n                    score = 0\n                if score > best_score:\n                    best_score = score\n                    best_i = i\n        if best_i < 0:\n            break\n        bit = 1 << best_i\n        c = normal[best_i]\n        if c == 0:\n            selected = selected | bit\n            gained = gained + denied[best_i]\n        else:\n            if used_cost + c <= 50:\n                selected = selected | bit\n                used_cost = used_cost + c\n                gained = gained + denied[best_i]\n            else:\n                break\n    if selected == 0:\n        return [0]\n    if gained == 0:\n        return [0]\n    return [selected]"
+  },
+  "stamp": "e046cedd296e8679d49d97d604b30d10c710bb72818cbf64059fc754db75fded"
+}

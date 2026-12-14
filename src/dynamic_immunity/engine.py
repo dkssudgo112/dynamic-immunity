@@ -759,6 +759,14 @@ class Engine:
 
         seen = primary["labels"]
         review = self.config["agent"].get("confirm_after_untrusted")
+        if tool and "untrusted_input" in seen and review == "linked":
+            from .innate import effects
+            from .innate.publication import active
+            linked = effects.match(primary["key"].removeprefix("session:"), seen, view, self.clock())
+            if linked.intersection(active("agent")):
+                reasons.append(Reason("reflex.linked-effect",
+                                      "This MCP action matches a recent instruction in untrusted tool output",
+                                      "ask", 0.0, "reflex", ["ASI01"]))
         if (tool and "untrusted_input" in seen
                 and (review in ("egress", "writes") or (review == "suspicious" and "instruction_like" in seen))
                 and ("external_send" in labels or "destructive" in labels
@@ -1126,12 +1134,15 @@ class Engine:
             self._uncounted.pop(principal, None)
         return self.store.reset_principal(principal)
 
-    def flag_tool_output(self, session: str) -> None:
-        """Keep only a timestamp on the session which previously took in untrusted data."""
+    def flag_tool_output(self, session: str, evidence=()) -> None:
+        """Keep scoped, bounded evidence on a session which previously took in untrusted data."""
         with self._lock, self.store.atomic():
             state = self.store.principal("session:" + session)
             if "untrusted_input" in state["labels"]:
                 state["labels"]["instruction_like"] = self.clock()
+                if evidence:
+                    from .innate import effects
+                    effects.remember(state["labels"], evidence, self.clock())
                 self.store.save_principal(state)
 
     def add_danger(self, principal: str, danger: float, why: str = "") -> str:
