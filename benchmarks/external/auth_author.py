@@ -55,6 +55,11 @@ def validate(brief):
 
 def generate(home, profile, brief):
     validate(brief)
+    return call_research(home, profile, PROMPT, brief)
+
+
+def call_research(home, profile, prompt, brief):
+    """Shared metered transport. Each study validates its own bounded aggregate packet first."""
     engine = Engine.open(home)
     try:
         defender = Defender(engine)
@@ -67,7 +72,7 @@ def generate(home, profile, brief):
         remaining, reserve = defender._research_budget()
         require(remaining > 0)
         before = gw.meter.usage()
-        answer = authors.Route(options,reserve).complete(PROMPT, json.dumps(brief,sort_keys=True),
+        answer = authors.Route(options,reserve).complete(prompt, json.dumps(brief,sort_keys=True),
                                                          role="research",timeout=135)
         after = gw.meter.usage()
         reply = extract_json(answer)
