@@ -1,5 +1,7 @@
 # 재시작 후 이어지는 방어와 연구 기록
 
+[연구 가설 장부](hypotheses.ko.md)는 실험 전 예측, 일곱 시점의 재검증과 운영자 철회를 기록한다. 일반 실험 이력과 보존 기간이 다르다.
+
 [English](memory.md) · [구현](../src/dynamic_immunity/memory.py) · [재시작과 회귀 시험](../tests/test_defense_memory.py)
 
 Dynamic Immunity는 각 설치의 `immunity.db`에 수집 위치, 방어 상태, 실험 결과를 나누어 저장한다. 모델이 없어도 기록하고 조회할 수 있다. 웹 요청마다 과거 연구를 검색하거나 모델을 호출하지 않는다.

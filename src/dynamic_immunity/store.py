@@ -168,6 +168,35 @@ CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
+CREATE TABLE IF NOT EXISTS hypotheses (
+    id TEXT PRIMARY KEY,
+    created REAL NOT NULL,
+    proposal TEXT NOT NULL,
+    comparison TEXT NOT NULL UNIQUE,
+    learner TEXT NOT NULL,
+    due REAL,
+    verdict TEXT NOT NULL,
+    chain TEXT NOT NULL DEFAULT '',
+    activated INTEGER NOT NULL DEFAULT 0,
+    rejected INTEGER NOT NULL DEFAULT 0,
+    withdrawn REAL
+);
+CREATE INDEX IF NOT EXISTS hypotheses_due ON hypotheses(due);
+CREATE INDEX IF NOT EXISTS hypotheses_learner ON hypotheses(learner);
+CREATE INDEX IF NOT EXISTS hypotheses_withdrawn ON hypotheses(learner) WHERE withdrawn IS NOT NULL;
+CREATE INDEX IF NOT EXISTS hypotheses_created ON hypotheses(created);
+CREATE TABLE IF NOT EXISTS hypothesis_checks (
+    study TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    measured REAL NOT NULL,
+    evidence TEXT NOT NULL,
+    stamp TEXT NOT NULL,
+    PRIMARY KEY(study, day)
+);
+CREATE TRIGGER IF NOT EXISTS hypothesis_cleanup AFTER DELETE ON hypotheses
+BEGIN
+    DELETE FROM hypothesis_checks WHERE study=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS fleet_verdicts (
     serial INTEGER PRIMARY KEY AUTOINCREMENT,
     ts REAL NOT NULL,

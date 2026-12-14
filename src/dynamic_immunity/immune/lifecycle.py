@@ -315,6 +315,9 @@ def _set(engine: Engine, record: dict[str, Any], state: str, note: str, *, retir
         engine.store.save_antibody(record, retirement=retirement)
         memory.record(engine, "rule", record["signature"], state, rule=memory.rule_ref(record["id"]),
                       retirement=retirement)
+        if record["rule"].get("_author_code") and state in ("active", "rejected"):
+            from . import hypotheses
+            hypotheses.field(engine, record["rule"]["_author_code"], state)
     if state in ("active", "rejected"):
         from .. import outcomes
         outcomes.record(engine, "runtime", "rule", record["id"] + ":" + state,
@@ -374,6 +377,8 @@ def _withdraw_search(engine: Engine, record: dict[str, Any]) -> None:
     code = record["rule"].get("_author_code")
     if code:
         with engine.store.atomic():
+            from . import hypotheses
+            hypotheses.field(engine, code, "withdrawn")
             revoked = engine.store.get("hyper_revoked", [])
             if code not in revoked:
                 engine.store.put("hyper_revoked", [code] + revoked[:127])

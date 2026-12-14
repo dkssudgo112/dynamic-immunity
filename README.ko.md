@@ -98,6 +98,7 @@ immunity arena --surface enterprise --seed 1
 | 제품 어댑터 `adapt` | 제품의 작업 코드를 해석하는 방법을 학습합니다. 형식이 달라지면 연결한 모델이 변환 함수를 다시 작성할 수 있습니다. | 독립 사례로 계정·시각·작업·판정을 검증한 뒤 관리자 승인과 시범 배포를 거칩니다. |
 | 학습 알고리즘 `learn` | AI가 사례에서 규칙을 찾아내는 새 프로그램을 작성할 수 있습니다. | 제한된 해석기에서 이전 버전과 같은 문제를 풀고, 따로 보관한 문제로 다시 평가합니다. |
 | 연구 절차 `revise` | 이전 실험 성적을 이용해 다음에 개선할 코드와 연구 방향을 고릅니다. | 그 절차가 다음 세대에 만든 학습기의 성적으로 교체 여부를 정합니다. |
+| [연구 가설](docs/hypotheses.ko.md) | AI가 과거 실패에서 새 원리를 제안하고 예상 개선 폭을 코드와 함께 기록합니다. | 첫날부터 365일까지 일곱 시점에 같은 기준으로 재검증합니다. 실제 오탐에 따른 철회도 기록합니다. |
 
 기본 설정에서는 실행 중인 Defender가 6시간마다 방어 실험을 진행합니다. [Arena](docs/arena.md)에서는 실제 공격이 없어도 격리된 시나리오로 방어를 시험할 수 있습니다. 주기적으로 새 코드를 작성하려면 [모델에 `research` 역할을 배정](docs/defender.md#model-authored-research)하세요. 모델 호출에는 요금이 발생할 수 있습니다.
 
@@ -118,6 +119,7 @@ immunity arena --surface enterprise --seed 1
 |---|---|
 | 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
 | 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
+| 예측, 반증, 검증 누락과 운영 결과 | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
 | 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
 | [수집 재개 위치와 연구·실험 이력](docs/memory.ko.md) | `immunity memory` · `immunity memory --kind experiment` |
@@ -257,6 +259,8 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --engine
 Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니다. 일반 웹훅은 알림 전용입니다. CLI의 `immunity approvals`와 대시보드에서도 검토할 수 있습니다. 기업용 정책 배포에는 채널 승인 후 별도 서명이 필요합니다. [채널 설정](docs/channels.md)
 
 ## 검증 결과
+
+[AgentDojo와 OWASP CRS 비교](benchmarks/external/README.md)에서 방어 효과와 업무 중단을 함께 측정했습니다. GPT‑4o 기록 629건의 한 유형에서 선택형 보류 정책을 켜자 공격 성공은 306건에서 21건으로, 사용자 작업 성공은 320건에서 134건으로 줄었습니다. 다른 두 유형에서는 공격 성공이 줄지 않았습니다. CRS가 특정 규칙 일치를 기대한 4,029건에서 Coraza와 CRS 조합은 2,792건, 내장 HTTP 방어는 139건을 차단했습니다. 전용 WAF는 유지하세요.
 
 [자산 연결 시험](docs/inventory-labs.md)에서 로컬 인프라 10개 영역을 관찰하고 Jenkins와 Gerrit의 실행 전 검사를 확인했습니다. [합성 자산 1,024개](benchmarks/results/inventory.json) 중 3개에 문제가 생겼을 때 나머지 1,021개는 계속 관찰됐습니다. 별도 [콜백 실험](benchmarks/results/operation-coverage.json)은 46개 작업을 생성된 SDK로 시험했습니다. 이 수치는 제품 인증 수나 운영 환경의 탐지율을 의미하지 않습니다.
 

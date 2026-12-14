@@ -98,6 +98,7 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
 | The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
 | The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
+| [Research hypotheses](docs/hypotheses.md) | A model proposes a mechanism and a measurable improvement based on earlier failures. | Freeze the prediction with the programs and retest at seven checkpoints through day 365. Track operator withdrawals separately. |
 
 With Defender running, the default schedule tests defenses every six hours. [Arena](docs/arena.md) supplies isolated scenarios between incidents. To let a model write new code on that schedule, [assign the `research` role](docs/defender.md#model-authored-research). These calls can incur charges.
 
@@ -118,6 +119,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 |---|---|
 | Candidate rules without publishing them | `immunity evolve --preview` |
 | Learner code and selection history | `immunity evolve --lineage` |
+| Predictions, failures, missed checks and field outcomes | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
 | [Collection checkpoints and research history](docs/memory.md) | `immunity memory` · `immunity memory --kind experiment` |
@@ -257,6 +259,8 @@ An update can run only if the operation was registered by the operator and still
 Designated people can approve requests in Slack, Discord or Telegram. A generic webhook receives notices only. Review requests locally with `immunity approvals` or the dashboard. Enterprise policy releases also require an independent signature after the approval decision. [Set up notifications and approvals](docs/channels.md)
 
 ## Results
+
+The [external comparisons](benchmarks/external/README.md) show the trade-off between stopping actions and completing work. On one set of 629 fixed GPT-4o traces, optional review reduced successful injections from 306 to 21 and completed user tasks from 320 to 134. Two other variants showed no reduction in successful injections. On 4,029 CRS rule-match cases, Coraza with CRS blocked 2,792 and the built-in HTTP guard blocked 139. Keep a dedicated WAF in place.
 
 The [enterprise Arena](benchmarks/results/enterprise.json) ran **5,760 synthetic workflows** across 20 seeds and six scenario families.
 

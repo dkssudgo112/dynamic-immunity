@@ -107,6 +107,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     if dream := defender.get("dreaming"):
         active = ", ".join(dream["active"]) or "none"
         print(f"Defense memory {dream['status']} · recurring themes {active}")
+    if (tracking := defender.get("hypotheses")) and tracking["total"]:
+        print(f"Research predictions {tracking['total']} · tracking {tracking['tracking']} · due {tracking['due']} · "
+              f"oldest delay {tracking['overdue_days']}d")
     if worker := defender.get("worker"):
         print(f"Worker lease {worker['lease']} · pending {defender['inbox'].get('pending', 0)} · "
               f"failed {defender['inbox'].get('failed', 0)}")
@@ -483,6 +486,28 @@ def cmd_learn(args: argparse.Namespace) -> int:
 def cmd_cycle(args: argparse.Namespace) -> int:
     _print(_defender(_engine(args))._handle("cycle", {}))
     return 0
+
+
+def cmd_hypotheses(args: argparse.Namespace) -> int:
+    from types import SimpleNamespace
+    from .immune import hypotheses
+    from .store import Store
+    home = Path(args.home) if args.home else cfg.find_home()
+    path = home / "immunity.db"
+    if not path.is_file():
+        _print({"error": "no local database in this home"})
+        return 2
+    store = Store(path, read_only=not args.run)
+    try:
+        if not store._all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hypotheses'"):
+            _print({"error": "run the updated worker once to initialize research memory"})
+            return 2
+        context = SimpleNamespace(store=store, config=cfg.load(home), clock=time.time)
+        result = hypotheses.run(context) if args.run else hypotheses.report(context, args.show, before=args.before)
+        _print(result)
+        return int("skipped" in result or bool(args.show and not result["hypotheses"]))
+    finally:
+        store.close()
 
 
 def cmd_dream(args: argparse.Namespace) -> int:
@@ -936,6 +961,11 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
     from .dreaming import TOPICS
+    p = add("hypotheses", cmd_hypotheses, "inspect predictions or run due offline comparisons")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--show", metavar="ID", help="full frozen proposal and paired measurements")
+    group.add_argument("--before", type=int, help="continue from next_before in the previous page")
+    group.add_argument("--run", action="store_true", help="measure due predictions locally without a model")
     p = add("dream", cmd_dream, "inspect or consolidate local defense experience")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--preview", action="store_true", help="evaluate completed UTC days without saving")

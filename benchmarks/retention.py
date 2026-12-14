@@ -11,9 +11,9 @@ from dynamic_immunity.control import arena
 from dynamic_immunity.immune import evolution, hyper, induction
 
 
-def measure(quick=False):
-    agent = hyper.bootstrap()["champion"]
-    source = agent["learn"]
+def measure(quick=False, *, source=None):
+    if source is None:
+        source = hyper.bootstrap()["champion"]["learn"]
     learner = (evolution.digest(source)[:16], hyper.Program(source, "learn"))
     scores = []
     for seed in range(32):
@@ -23,8 +23,9 @@ def measure(quick=False):
               "misses": sum(sum(s.misses) for s in scores), "harm": sum(s.harm for s in scores),
               "invalid": sum(s.invalid for s in scores), "steps": sum(s.steps for s in scores),
               "decisions": evolution.digest([sorted(s.hits) for s in scores])}
-    runs = [arena.evaluate(seed=i, learner=learner)["evolved"] for i in range(20)]
-    enterprise = {"seeds": len(runs), "metrics": evolution.digest(runs)}
+    decisions = []
+    runs = [arena.evaluate(seed=i, learner=learner, decisions=decisions)["evolved"] for i in range(20)]
+    enterprise = {"seeds": len(runs), "metrics": evolution.digest(runs), "decisions": evolution.digest(decisions)}
     for field in ("incidents", "detected", "contained", "normal", "interruptions"):
         enterprise[field] = sum(r[field] for r in runs)
     methods = {"installed": {"learner": learner}}
@@ -34,11 +35,13 @@ def measure(quick=False):
               ("evaluation", 102843200, 40, 3000)]
     sparse = []
     for purpose, start, normals, size in ranges:
+        decisions = []
         check = sparse_exam("+".join(induction.OPERATORS), min(32, size) if quick else size, normals, start,
-                            additions=methods)
+                            additions=methods, decisions=decisions)
         sparse.append({"purpose": purpose, "start": start, "tasks": check["seeds"], "normals": normals,
+                       "decisions": evolution.digest(decisions),
                        **check["results"]["installed"]})
-    return {"source": "synthetic, installed learner and current context validation, no traffic or model calls",
+    return {"source": "synthetic, fixed learner and current context validation, no traffic or model calls",
             "learner": learner[0], "classroom": panels, "enterprise": enterprise, "categorical": categorical,
             "sparse": sparse}
 

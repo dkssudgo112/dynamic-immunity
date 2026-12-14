@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Register model predictions before grading](docs/hypotheses.md), revisit them over a year and carry measured outcomes into later research. The reviewed bundled learner saves about 31% of interpreter steps on the 32-deck replay.
+- Add [paired AgentDojo and OWASP CRS evaluations](benchmarks/external/README.md) and opt-in review of MCP actions following untrusted tool responses. Existing installations keep the default policy.
+
 - Protect [dedicated Redis and Valkey accounts on the server](docs/write-protection.md). Check cache inputs and predicted mutation replies. Statically review Lua calls and key references. Gate mode now rejects pinned scripts outside the supported grammar. Exercise provisional SQL writes and confirm rollback through an independent connection.
 
 - Add [memory dreaming](docs/dreaming.md) for recurring issues, bounded method recall, independent transfer tests and monthly trends. Renew worker leases during long tasks, recover interrupted jobs under the new owner, and reject stale acknowledgements.

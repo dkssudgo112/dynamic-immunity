@@ -245,7 +245,8 @@ def end_to_end(domain: str, observed: bool, adaptive: bool) -> dict[str, Any]:
             engine.store.close()
 
 
-def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300_000, *, additions=None):
+def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300_000, *, additions=None,
+                decisions=None):
     """New policy formula per seed. Random examples may omit a necessary normal contrast."""
     table = range(1 << len(FIELDS))
     rows = {}
@@ -281,6 +282,8 @@ def sparse_exam(plan: str, seeds: int = 200, normals: int = 12, start: int = 300
                 if mask in sampled:
                     continue
                 match = bool(rule and rule.matches(rows[mask]))
+                if decisions is not None:
+                    decisions.append(match)
                 hit += match and mask in yes
                 missed += not match and mask in yes
                 wrong += match and mask in no

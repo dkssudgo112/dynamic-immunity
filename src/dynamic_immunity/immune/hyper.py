@@ -19,8 +19,15 @@ from . import evolution, induction
 from .program import FUEL, Invalid, Program
 
 SYSTEM = """You are a researcher designing two new algorithms for a fictional document approval classifier.
-Return only a JSON object with string fields learn and revise containing complete functions.
-Invent Python source, not a strategy ID. No prose or markdown.
+Return only JSON with string fields learn and revise containing complete functions, and an object hypothesis.
+Invent a falsifiable, new explanation of how to improve on the incumbent (history[0]) from the evidence.
+Use the observed misses, trial outcomes, prior predictions and code structure to motivate a new mechanism.
+Implement that idea in learn. No markdown. hypothesis must have exactly these five fields:
+claim and mechanism (each 16..320 printable characters, specific prediction and causal reasoning),
+scope ("all", "easy", "context", "overlap" or "transfer"), metric ("extra_hits" or "steps_saved_pct"),
+minimum (integer 1..50 extra hits or 10..90 percent fewer interpreter steps). If coverage is complete, use steps.
+Predict a lower bound on every fresh panel over a year, with zero lost hits and zero harm across all families.
+The incumbent is the comparator even if a different parent is chosen. Do not copy its code.
 Function 1: def learn(denied, normal):
 Each list contains positive integer feature masks, with a bit for each anonymized categorical fact.
 Bit positions are arbitrary. Output a list of 1..6 positive integers representing OR of conjunctions.
@@ -273,7 +280,10 @@ def _author(provider, archive, guide, history, feedback, stalled):
         user["goal"] = ("The current task code already solves the whole public panel. Preserve its results, "
                         "including the three-row intersections needed for transfer. Seek a substantial reduction "
                         "of interpreter work by changing the algorithm. A speed win requires 10 percent fewer "
-                        "steps with all hits preserved. Avoid copying the parent.")
+                        "steps with all hits preserved. Avoid copying the parent. Use prior failed predictions "
+                        "to decide which invariant to keep. Find work whose result is already certified by "
+                        "the independent validator, or derive a cheaper mathematically equivalent test. "
+                        "A fast result missing a single hit is a failure.")
     raw = provider.complete(SYSTEM, json.dumps(user, sort_keys=True), role="research", timeout=60)
     if not isinstance(raw, str) or len(raw) > 16000:
         raise Invalid("oversized reply")
@@ -281,7 +291,7 @@ def _author(provider, archive, guide, history, feedback, stalled):
     candidate = {k: parsed.get(k) for k in NAMES}
     Program(candidate["learn"], "learn")
     Program(candidate["revise"], "revise").run(history)
-    return candidate, parent
+    return candidate, parent, parsed.get("hypothesis")
 
 
 NAMES = ("learn", "revise")
@@ -354,7 +364,8 @@ def _enterprise_losses(before, after):
     return losses
 
 
-def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), focus=None):
+def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), focus=None, registry=None,
+               require_forecast=False):
     """A researcher earns publication by improving the next child on an independent panel."""
     last = previous if valid(previous) else {}
     n = last.get("generation", 0) + 1
@@ -392,6 +403,10 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
                 ("false_positive_failed", "restricted_failed", "rule_failed", "update_failed", "recovery_failed")}
     if focus in ("precision", "coverage", "transfer"):
         feedback["research_focus"] = focus
+    references = []
+    if registry is not None:
+        from . import hypotheses
+        feedback["experience"] = hypotheses.experience(registry, references)
     records, proposals = [], []
     stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
                    len(last.get("history", [])))
@@ -399,13 +414,24 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
         receipt = {"role": "current" if i == 0 else "challenger", "researcher": evolution.digest(source)[:16]}
         records.append(receipt)
         try:
-            candidate, index = _author(provider, archive, source, history, feedback, stalled)
+            candidate, index, prediction = _author(provider, archive, source, history, feedback, stalled)
             if hasattr(provider, "name"):
                 receipt["provider"] = provider.name
             token = identifier(candidate)
             if evolution.digest(candidate["learn"])[:16] in blocked:
                 raise Invalid("revoked")
             receipt.update(parent=identifier(archive[index]), child=token)
+            if registry is not None and prediction is not None:
+                receipt["hypothesis"] = hypotheses.register(
+                    registry, prediction=prediction, baseline=champion["learn"], candidate=candidate["learn"],
+                    generation=n, basis={"history": history, "feedback": feedback, "references": references},
+                    parent=receipt["parent"],
+                    researcher=receipt["researcher"])
+            elif registry is not None:
+                # Historical replays may lack forecasts. Live research requires one.
+                receipt["forecast_missing"] = True
+                if require_forecast:
+                    raise Invalid("missing hypothesis")
             outcome = grade(candidate["learn"], selection)
             receipt["selection"] = outcome.row()
             if outcome.invalid or outcome.harm:
@@ -475,7 +501,7 @@ def bootstrap():
     try:
         raw = json.loads(Path(__file__).with_name("initial_agent.json").read_text(encoding="utf-8"))
         agent = {key: "".join(raw[key]) for key in NAMES}
-        if evolution.digest(raw) != "8dc7ded890bc633c19ef9ac295b2ee27c103efc951d84c85323dec09cbca7679":
+        if evolution.digest(raw) != "b25cf73351c28c3b012005776035f68f54e47ee7b9968ef37b6f134d06a63f37":
             return {}
         scores = [grade(agent["learn"], deck("bootstrap", n)) for n in range(3)]
         if any(s.invalid or s.harm or any(s.misses) for s in scores):
@@ -501,12 +527,13 @@ def installed(engine):
 
 def current(engine):
     """A source or publication change invalidates reuse. Only a stored, evaluated child can run."""
+    from . import hypotheses
     saved = installed(engine)
     if not valid(saved) or saved.get("champion") == SEED:
         return None
     champion = saved["champion"]
     code_id = evolution.digest(champion["learn"])[:16]
-    if code_id in engine.store.get("hyper_revoked", []):
+    if code_id in hypotheses.withdrawn(engine.store):
         return None
     if not saved.get("history") or saved["history"][0].get("active") != identifier(champion):
         return None
@@ -516,9 +543,10 @@ def current(engine):
         return None
 
 
-def train(engine, provider):
+def train(engine, provider, *, require_forecast=False):
     """Called only by the research worker, never by an incident, feed or synchronous guard."""
     from .. import dreaming, memory, outcomes
+    from . import hypotheses
 
     previous = installed(engine)
     focus = None
@@ -526,7 +554,8 @@ def train(engine, provider):
         focus = dreaming.advice(engine).get("topic")
     state, record = generation(previous, provider, pressure=outcomes.experience(engine),
                                contracts=evolution.contracts(engine), focus=focus,
-                               blocked=engine.store.get("hyper_revoked", []))
+                               blocked=hypotheses.withdrawn(engine.store), registry=engine,
+                               require_forecast=require_forecast)
     record["provider"] = provider.name
     if isinstance(getattr(provider, "attempts", None), list):
         record["attempts"] = provider.attempts[:]
@@ -540,11 +569,14 @@ def train(engine, provider):
         # Persist scorecards beyond the working archive. Never copy model text,
         # provider configuration or examples into the cross-run index.
         for child in record["children"]:
-            metrics = {k: child[k] for k in ("role", "researcher", "parent", "child", "selection", "audit", "retention")
+            metrics = {k: child[k] for k in ("role", "researcher", "parent", "child", "selection", "audit", "retention",
+                                             "hypothesis", "forecast_missing")
                        if k in child}
             memory.record(engine, "research", child.get("child", child["researcher"]), child["result"],
                           generation=record["generation"], active=record["active"], previous=record["old"],
                           memory_focus=focus, audit_panel=record["audit_panel"], selection_panel=record["selection_panel"],
                           promoted=record["learner_promoted"] and child.get("child") == record["active"],
                           researcher_promoted=record["researcher_promoted"], rollback=record["rollback"], **metrics)
+    if any("hypothesis" in child for child in record["children"]):
+        hypotheses.run(engine)
     return record

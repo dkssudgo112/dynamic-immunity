@@ -1,5 +1,7 @@
 # AI가 방어 학습기와 연구 절차를 다시 작성하는 방법
 
+[연구 가설과 1년 재검증](hypotheses.ko.md)에서 현재 번들 학습기와 직전 버전의 비교, 모델의 반증된 예측 네 건을 확인할 수 있다. 아래 세대별 수치는 각 실험 시점의 프로그램에 해당한다.
+
 가상의 주문 서비스에서 각 부서가 자기 부서의 원장을 요청하면 별도 승인이 필요하다고 하자. 부서 하나, 원장 하나를 기준으로 거부하면 정상 업무도 막는다. 다섯 부서의 조건을 한꺼번에 학습하는 문제에서 기존 탐색기는 답을 찾지 못했다. 모델이 작성한 학습기는 다섯 조건 묶음을 찾아냈다. 이 규칙을 실제 로컬 HTTP 프록시의 관찰과 승격 절차까지 통과시켰다.
 
 [배포한 프로그램 원문](../src/dynamic_immunity/immune/initial_agent.json) · [모델 실험 계보](../benchmarks/results/agent-lineage.json) · [방어 평가 결과](../benchmarks/results/field-evolution.json) · [서비스 측정치](../benchmarks/results/loopback-service.json)

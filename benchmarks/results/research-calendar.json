@@ -1,0 +1,556 @@
+{
+  "scope": "Accelerated calendar. Synthetic replays, no deployment or wall-clock year.",
+  "order": [
+    "gpt-5.4-mini",
+    "gpt-5.4-mini",
+    "gpt-5.4-mini",
+    "gpt-5.4-mini",
+    "Codex follow-up"
+  ],
+  "generations": [
+    {
+      "generation": 1,
+      "proposals": 2,
+      "promoted_in_lab": false,
+      "control": [
+        45,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        6189,
+        0
+      ],
+      "audit": [
+        [
+          0,
+          0,
+          0,
+          14,
+          13,
+          8,
+          10,
+          9098,
+          0
+        ],
+        [
+          22,
+          0,
+          0,
+          0,
+          13,
+          0,
+          10,
+          22228,
+          0
+        ]
+      ]
+    },
+    {
+      "generation": 2,
+      "proposals": 2,
+      "promoted_in_lab": false,
+      "control": [
+        40,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        6182,
+        0
+      ],
+      "audit": [
+        [
+          22,
+          0,
+          0,
+          0,
+          0,
+          8,
+          10,
+          19344,
+          0
+        ],
+        [
+          30,
+          0,
+          0,
+          0,
+          0,
+          0,
+          10,
+          12532,
+          0
+        ]
+      ]
+    },
+    {
+      "generation": 3,
+      "proposals": 1,
+      "promoted_in_lab": true,
+      "control": [
+        40,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        6584,
+        0
+      ],
+      "audit": [
+        [
+          40,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4644,
+          0
+        ]
+      ]
+    }
+  ],
+  "observations": 35,
+  "days": [
+    {
+      "day": 0,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 44,
+          "harm": 0,
+          "steps_saved_pct": -38
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 24,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 17,
+          "harm": 0,
+          "steps_saved_pct": -213
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 11,
+          "harm": 0,
+          "steps_saved_pct": -104
+        },
+        {
+          "verdict": "promising",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 37,
+          "harm": 0,
+          "steps_saved_pct": -51
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 22,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 16,
+          "harm": 0,
+          "steps_saved_pct": -213
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 9,
+          "harm": 0,
+          "steps_saved_pct": -103
+        },
+        {
+          "verdict": "promising",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 46,
+          "harm": 0,
+          "steps_saved_pct": -44
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 20,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 15,
+          "harm": 0,
+          "steps_saved_pct": -201
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 11,
+          "harm": 0,
+          "steps_saved_pct": -105
+        },
+        {
+          "verdict": "promising",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    },
+    {
+      "day": 30,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 38,
+          "harm": 0,
+          "steps_saved_pct": -38
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 21,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 18,
+          "harm": 0,
+          "steps_saved_pct": -202
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 6,
+          "harm": 0,
+          "steps_saved_pct": -97
+        },
+        {
+          "verdict": "supported",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    },
+    {
+      "day": 90,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 35,
+          "harm": 0,
+          "steps_saved_pct": -55
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 21,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 15,
+          "harm": 0,
+          "steps_saved_pct": -216
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 10,
+          "harm": 0,
+          "steps_saved_pct": -97
+        },
+        {
+          "verdict": "supported",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    },
+    {
+      "day": 180,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 33,
+          "harm": 0,
+          "steps_saved_pct": -43
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 25,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 18,
+          "harm": 0,
+          "steps_saved_pct": -201
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 9,
+          "harm": 0,
+          "steps_saved_pct": -104
+        },
+        {
+          "verdict": "supported",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 30
+        }
+      ]
+    },
+    {
+      "day": 365,
+      "observations": [
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 48,
+          "harm": 0,
+          "steps_saved_pct": -40
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 22,
+          "harm": 0,
+          "steps_saved_pct": -260
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 15,
+          "harm": 0,
+          "steps_saved_pct": -214
+        },
+        {
+          "verdict": "refuted",
+          "passed": false,
+          "lost": 11,
+          "harm": 0,
+          "steps_saved_pct": -102
+        },
+        {
+          "verdict": "supported",
+          "passed": true,
+          "lost": 0,
+          "harm": 0,
+          "steps_saved_pct": 31
+        }
+      ]
+    }
+  ],
+  "retention": {
+    "previous": {
+      "source": "synthetic, fixed learner and current context validation, no traffic or model calls",
+      "learner": "19bb38a2f21cdb11",
+      "classroom": {
+        "phase": "replay",
+        "decks": 32,
+        "hits": 1313,
+        "misses": 0,
+        "harm": 0,
+        "invalid": 0,
+        "steps": 200341,
+        "decisions": "18e9de76a18fd0a32c2090f47b812c5636903c458827c2795db183b05fdfe1f5"
+      },
+      "enterprise": {
+        "seeds": 20,
+        "metrics": "2472f6b25887353b95f159e671eed0102045edc09d01b3aca62b0a6e9c9c5b1e",
+        "decisions": "d9109c785e6272eec4466ec184f9a2ae420424dec385aac31fc11dbf22f270bc",
+        "incidents": 2880,
+        "detected": 2160,
+        "contained": 2007,
+        "normal": 2880,
+        "interruptions": 0
+      },
+      "categorical": {
+        "solved": 60,
+        "covered": 300,
+        "normal": 7640,
+        "errors": 0,
+        "missed": 0
+      },
+      "sparse": [
+        {
+          "purpose": "development",
+          "start": 94098210,
+          "tasks": 200,
+          "normals": 12,
+          "decisions": "8e32fdc112db8af1027d5abc020ea57ce9c41736f504c4283f0b8b399b0a8b51",
+          "proposals": 22,
+          "perfect": 20,
+          "missed": 1726,
+          "hits": 40,
+          "false_positives": 0,
+          "normal": 7110,
+          "harmful_rules": 0
+        },
+        {
+          "purpose": "evaluation",
+          "start": 101031300,
+          "tasks": 3000,
+          "normals": 12,
+          "decisions": "1a17d806bd9cc3e76e221e574a1161eb22a64a4080bbbceee0ac5d5fb46535e9",
+          "proposals": 324,
+          "perfect": 295,
+          "missed": 26019,
+          "hits": 878,
+          "false_positives": 33,
+          "normal": 106132,
+          "harmful_rules": 9
+        },
+        {
+          "purpose": "evaluation",
+          "start": 102843200,
+          "tasks": 3000,
+          "normals": 40,
+          "decisions": "c2565abc2bd1f46d874faad54032073e370c48ede79141e44dd190e0d9f8cfab",
+          "proposals": 1004,
+          "perfect": 839,
+          "missed": 21053,
+          "hits": 6364,
+          "false_positives": 7,
+          "normal": 23946,
+          "harmful_rules": 4
+        }
+      ]
+    },
+    "follow_up": {
+      "source": "synthetic, fixed learner and current context validation, no traffic or model calls",
+      "learner": "26f2b2235cf76659",
+      "classroom": {
+        "phase": "replay",
+        "decks": 32,
+        "hits": 1313,
+        "misses": 0,
+        "harm": 0,
+        "invalid": 0,
+        "steps": 138313,
+        "decisions": "18e9de76a18fd0a32c2090f47b812c5636903c458827c2795db183b05fdfe1f5"
+      },
+      "enterprise": {
+        "seeds": 20,
+        "metrics": "2472f6b25887353b95f159e671eed0102045edc09d01b3aca62b0a6e9c9c5b1e",
+        "decisions": "d9109c785e6272eec4466ec184f9a2ae420424dec385aac31fc11dbf22f270bc",
+        "incidents": 2880,
+        "detected": 2160,
+        "contained": 2007,
+        "normal": 2880,
+        "interruptions": 0
+      },
+      "categorical": {
+        "solved": 60,
+        "covered": 300,
+        "normal": 7640,
+        "errors": 0,
+        "missed": 0
+      },
+      "sparse": [
+        {
+          "purpose": "development",
+          "start": 94098210,
+          "tasks": 200,
+          "normals": 12,
+          "decisions": "8e32fdc112db8af1027d5abc020ea57ce9c41736f504c4283f0b8b399b0a8b51",
+          "proposals": 22,
+          "perfect": 20,
+          "missed": 1726,
+          "hits": 40,
+          "false_positives": 0,
+          "normal": 7110,
+          "harmful_rules": 0
+        },
+        {
+          "purpose": "evaluation",
+          "start": 101031300,
+          "tasks": 3000,
+          "normals": 12,
+          "decisions": "1a17d806bd9cc3e76e221e574a1161eb22a64a4080bbbceee0ac5d5fb46535e9",
+          "proposals": 324,
+          "perfect": 295,
+          "missed": 26019,
+          "hits": 878,
+          "false_positives": 33,
+          "normal": 106132,
+          "harmful_rules": 9
+        },
+        {
+          "purpose": "evaluation",
+          "start": 102843200,
+          "tasks": 3000,
+          "normals": 40,
+          "decisions": "c2565abc2bd1f46d874faad54032073e370c48ede79141e44dd190e0d9f8cfab",
+          "proposals": 1004,
+          "perfect": 839,
+          "missed": 21053,
+          "hits": 6364,
+          "false_positives": 7,
+          "normal": 23946,
+          "harmful_rules": 4
+        }
+      ]
+    }
+  }
+}

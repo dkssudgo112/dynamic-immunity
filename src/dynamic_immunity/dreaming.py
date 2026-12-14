@@ -26,7 +26,7 @@ MAX_METHODS = 16
 MONTHLY = "dreaming_months_v1"
 TOPICS = ("precision", "coverage", "transfer", "collection", "recovery")
 RESEARCH = TOPICS[:3]
-SOURCES = ("sensor", "feed", "drill", "arena", "experiment", "research", "rule")
+SOURCES = ("sensor", "feed", "drill", "arena", "experiment", "research", "rule", "hypothesis")
 OUTCOMES = {"normal": "precision", "false_positive": "precision", "restricted": "coverage",
             "update": "recovery", "recovery": "recovery"}
 # Only local enums enter the hypotheses. Human-readable descriptions are fixed
@@ -64,6 +64,13 @@ def _evidence(kind, row, data):
         return "coverage", "arena", result == "gaps", str(data["seed"])
     elif kind == "experiment" and result in ("failed_holdout", "ambiguous", "observing"):
         return "transfer", "experiment", result != "observing", data.get("dataset")
+    elif kind == "hypothesis":
+        # Same evidence channel as the original contest. Count fresh panels only,
+        # never registration, gaps, sticky verdicts or multiple votes for the same panel.
+        if (data.get("measured") is True and _integer(data.get("day")) and data["day"] > 0
+                and type(data.get("passed")) is bool and isinstance(data.get("panel"), str)
+                and re.fullmatch("[a-f0-9]{64}", data["panel"])):
+            return "transfer", "learner", not data["passed"], data["panel"]
     elif kind == "research":
         if key == "search":
             scores = data.get("scores")

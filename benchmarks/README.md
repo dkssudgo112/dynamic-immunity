@@ -1,5 +1,8 @@
 # Benchmarks
 
+- [AgentDojo and OWASP Core Rule Set](external/README.md) compares task completion, attack success and paired request decisions on pinned external data.
+- [Longitudinal research](../docs/hypotheses.md) replays four model proposals and a follow-up against the previous bundled learner. Run `PYTHONPATH=src python benchmarks/research_calendar.py --retention` without model credentials.
+
 Offline measurements of the learning loop, and of what the guard costs a request. The learning
 benchmarks run against a private engine with a simulated clock, and no real system is touched.
 `latency.py`, `edge_engine.py` and `edge_proxy.py` open sockets, on 127.0.0.1 only.

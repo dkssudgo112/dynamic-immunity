@@ -366,8 +366,13 @@ class Defender:
                 return {"skipped": "evolution disabled"}
             result = evolution.run(self.engine, outbox=self.outbox, reactive=kind == "adapt",
                                    advisory=kind == "exposure")
-            if kind == "evolve" and "skipped" not in result and self._research_provider():
-                self.inbox.put("invent", source=f"invent:{int(self.engine.clock() // 21600)}")
+            if kind == "evolve" and "skipped" not in result:
+                from ..immune import hypotheses
+                review = hypotheses.run(self.engine)
+                if review.get("updated"):
+                    result = dict(result, hypotheses=review)
+                if self._research_provider():
+                    self.inbox.put("invent", source=f"invent:{int(self.engine.clock() // 21600)}")
             return result
         if kind == "feed":
             return self.check_feeds()
@@ -413,7 +418,7 @@ class Defender:
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         if maximum - used < (2 if hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
-        return hyper.train(self.engine, authors.Route(providers, reserve))
+        return hyper.train(self.engine, authors.Route(providers, reserve), require_forecast=True)
 
     # ── budget ────────────────────────────────────────────
     def _spend(self) -> bool:
@@ -781,12 +786,14 @@ class Defender:
         return {"approval": resolved.get("id"), "done": False, "note": "approved, nothing to run"}
 
     def status(self) -> dict[str, Any]:
+        from ..immune import hypotheses
         return {"enabled": bool(self.settings.get("enabled", True)), "models": self.roster.describe(),
                 "gateway": self.roster.gateway.summary(),
                 "last_feed": self.engine.store.get("feed_last"), "last_update": self.engine.store.get("update_last"),
                 "security_notices": self.engine.store.get("security_last", []),
                 "evolution": self.engine.store.get("evolution_last"),
                 "authorship": self.engine.store.get("hyper_last"),
+                "hypotheses": hypotheses.health(self.engine),
                 "control": self.engine.store.get("control_last"),
                 "practice": self.engine.store.get("arena_last"),
                 "dreaming": dreaming.health(self.engine), "worker": self.inbox.health(),

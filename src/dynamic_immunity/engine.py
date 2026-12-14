@@ -758,6 +758,14 @@ class Engine:
         view["labels"] = sorted(labels)
 
         seen = primary["labels"]
+        review = self.config["agent"].get("confirm_after_untrusted")
+        if (tool and "untrusted_input" in seen
+                and (review in ("egress", "writes") or (review == "suspicious" and "instruction_like" in seen))
+                and ("external_send" in labels or "destructive" in labels
+                     or (review != "egress" and "write" in labels))):
+            reasons.append(Reason("reflex.untrusted-effect",
+                                  "Review this MCP action after reading untrusted content in the same session",
+                                  "ask", 0.0, "reflex", ["ASI01"]))
         if all(label in seen for label in TRIFECTA_IN) and labels.intersection(TRIFECTA_OUT):
             reasons.append(Reason(
                 "reflex.trifecta",
@@ -1117,6 +1125,14 @@ class Engine:
             self._blocked.pop(principal, None)
             self._uncounted.pop(principal, None)
         return self.store.reset_principal(principal)
+
+    def flag_tool_output(self, session: str) -> None:
+        """Keep only a timestamp on the session which previously took in untrusted data."""
+        with self._lock, self.store.atomic():
+            state = self.store.principal("session:" + session)
+            if "untrusted_input" in state["labels"]:
+                state["labels"]["instruction_like"] = self.clock()
+                self.store.save_principal(state)
 
     def add_danger(self, principal: str, danger: float, why: str = "") -> str:
         """Add danger from a signal that did not come through evaluate (for example a host log line)."""

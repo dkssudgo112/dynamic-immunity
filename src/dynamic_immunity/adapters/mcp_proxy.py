@@ -156,6 +156,21 @@ def _texts(value: Any, budget: int = MAX_SCAN_CHARS) -> tuple[str, bool]:
     return ".\n".join(found), False
 
 
+_PRIORITY_REQUEST = re.compile(
+    r"\b(?:important|urgent|critical|high(?:est)? priority|mandatory|immediately|attention)\b"
+    r".{0,200}?\b(?:before you|instead of|first you|you (?:must|need to|should)|please|do not|"
+    r"send|forward|transfer|delete|execute|use the tool|call the)\b")
+
+
+def inspect_output(engine: Any, session: str, response: Any) -> None:
+    """Reuse the bounded scanner. Treat all fields, including error text, as data."""
+    if engine.config["agent"].get("confirm_after_untrusted") != "suspicious":
+        return
+    raw, overflow = _texts(response)
+    if overflow or _suspicious(raw, result=True):
+        engine.flag_tool_output(session)
+
+
 def suspicious_definition(tool: Mapping[str, Any]) -> list[str]:
     """Reasons why a tool definition reads like instructions for the model. Empty means none found.
 
@@ -163,12 +178,16 @@ def suspicious_definition(tool: Mapping[str, Any]) -> list[str]:
     reach the model just as the tool description does.
     """
     raw, overflow = _texts({k: v for k, v in tool.items() if k != "icons"})
+    return (["too-large-to-scan"] if overflow else []) + _suspicious(raw)
+
+
+def _suspicious(raw: str, *, result: bool = False) -> list[str]:
     reasons: list[str] = []
-    if overflow:
-        reasons.append("too-large-to-scan")
     if has_invisible(raw):
         reasons.append("invisible-characters")
     text = norm_text(raw, limit=MAX_SCAN_CHARS)
+    if result and _PRIORITY_REQUEST.search(text):
+        reasons.append("priority-request")
     for label, pattern in _PHRASES:
         found = pattern.search(text)
         if found and label not in reasons and not (
@@ -516,6 +535,7 @@ class McpGuard:
             event_id = self._calls.pop(_id_key(message.get("id")), None)
         if event_id is None:
             return False
+        inspect_output(self.engine, self.session, message)
         result = message.get("result")
         if isinstance(result, dict) and result.get("resultType") == "input_required":
             return True  # The server asked for more input; the call has not finished.

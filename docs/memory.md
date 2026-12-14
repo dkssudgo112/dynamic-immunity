@@ -1,5 +1,7 @@
 # Defense memory
 
+See [the research registry](hypotheses.md) for frozen predictions, seven dated checks, operator withdrawals and the separate retention limits for studies.
+
 [한국어](memory.ko.md) · [Implementation](../src/dynamic_immunity/memory.py) · [Restart tests](../tests/test_defense_memory.py)
 
 Each installation keeps its own collection checkpoints and experiment history in `immunity.db`. The worker can resume after a restart without loading a model. Local request checks do not search the history.

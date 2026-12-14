@@ -11,7 +11,7 @@ import json
 import re
 from typing import Any
 
-KINDS = ("sensor", "incident", "rule", "feed", "experiment", "research", "drill", "arena", "dream")
+KINDS = ("sensor", "incident", "rule", "feed", "experiment", "research", "drill", "arena", "dream", "hypothesis")
 RETENTION = 366 * 86400
 MAX_ROWS = 10000  # per kind: noisy sensors cannot evict research history
 
@@ -59,6 +59,7 @@ def record(engine, kind: str, subject: str, result: str, **metrics: Any) -> None
 def prune(engine) -> None:
     store = engine.store
     store._run("DELETE FROM memory_journal WHERE ts<?", (engine.clock() - RETENTION,))
+    store._run("DELETE FROM hypotheses WHERE due IS NULL AND created<?", (engine.clock() - 730 * 86400,))
     for kind in KINDS:
         store._run("DELETE FROM memory_journal WHERE kind=? AND seq <= "
                    "(SELECT seq FROM memory_journal WHERE kind=? ORDER BY seq DESC LIMIT 1 OFFSET ?)",

@@ -82,9 +82,14 @@ def handle(payload: dict[str, Any], engine: Engine) -> dict[str, Any] | None:
         if "untrusted_input" not in labels:
             return None
         response = payload.get("tool_response", payload.get("tool_result", ""))
+        if engine.config["agent"].get("confirm_after_untrusted") == "suspicious":
+            from .mcp_proxy import inspect_output
+            inspect_output(engine, session, response)
         text = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False, default=str)
         text = text[:200_000]
         if INSTRUCTION_LIKE.search(text) or has_invisible(text):
+            if engine.config["agent"].get("confirm_after_untrusted") == "suspicious":
+                engine.flag_tool_output(session)
             engine.add_danger(f"session:{session}", 25.0, "instruction-like text in fetched content")
             notify.emit(engine.home, "injection-suspected", {"session": session, "tool": tool})
             return {"hookSpecificOutput": {
