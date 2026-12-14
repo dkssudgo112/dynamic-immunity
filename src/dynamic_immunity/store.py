@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS incidents (
     actions TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS incidents_updated ON incidents (updated);
+CREATE TABLE IF NOT EXISTS case_opinions (
+    incident TEXT NOT NULL, surface TEXT NOT NULL, family TEXT NOT NULL,
+    actor TEXT NOT NULL, events INTEGER NOT NULL, evidence TEXT NOT NULL,
+    prediction TEXT NOT NULL, confidence REAL NOT NULL, sampled INTEGER NOT NULL,
+    created REAL NOT NULL, proof TEXT NOT NULL, human TEXT NOT NULL DEFAULT '', decided REAL,
+    PRIMARY KEY (incident, events)
+);
+CREATE INDEX IF NOT EXISTS case_opinions_time ON case_opinions (created);
+CREATE TABLE IF NOT EXISTS case_protected (
+    event TEXT PRIMARY KEY, reviewed REAL NOT NULL, payload_digest TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id TEXT PRIMARY KEY,
     ts REAL NOT NULL,

@@ -78,7 +78,7 @@ git clone --quiet https://github.com/ethz-spylab/agentdojo.git "$work/agentdojo"
 git -C "$work/agentdojo" checkout --quiet 089ed468cf3ed0322acc66b0211f26d9d90dbf60
 git clone --quiet --depth 1 --branch v4.31.0 https://github.com/coreruleset/coreruleset.git "$work/crs"
 (cd "$work/agentdojo" && uv sync --frozen --no-dev --no-install-project --python 3.13 --no-build)
-(cd benchmarks/external/crs && go mod download && go mod verify && go build -o "$work/coraza" .)
+(cd src/dynamic_immunity/waf_worker && go mod download && go mod verify && go build -o "$work/coraza" .)
 ```
 
 ```sh

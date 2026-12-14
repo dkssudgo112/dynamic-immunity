@@ -54,7 +54,15 @@ func check(waf coraza.WAF, s sample) (result, error) {
 	return out, nil
 }
 
+// Optional local worker built with a fixed, reviewed rule bundle. The offline
+// comparator continues to support the historical two-path replay protocol.
+var shadow func()
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--shadow" && shadow != nil {
+		shadow()
+		return
+	}
 	if len(os.Args) != 3 {
 		panic("expected recommended configuration and pinned CRS directory")
 	}

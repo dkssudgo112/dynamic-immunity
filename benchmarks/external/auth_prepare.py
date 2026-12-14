@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 from dynamic_immunity.control import access_review as review
-from prospective import load, require, save, source_hash
+from prospective import digest, load, require, save, source_hash
 
 SOURCES = {
     "auth": "9c6b0cc261b0edd19324f6fd1839743224938a7f644ed202ca70bd70a89bf672",
@@ -17,6 +17,11 @@ SOURCES = {
 }
 DEVELOPMENT = 30  # ten days, three shifts per day
 END = 58 * 3
+
+
+def account_hash(path):
+    # C++ unordered_map iteration differs between standard libraries.
+    return digest(sorted(path.read_text(encoding="ascii").splitlines()))
 
 
 def materialize(root):
@@ -35,7 +40,7 @@ def materialize(root):
     total, selected, last = map(int, receipt.split())
     require(total > selected > 0 and END - 3 <= last < END)
     save(folder / "receipt.json", dict(rows=total, used=selected, last=last,
-                                      contacts=source_hash(archive), accounts=source_hash(index)))
+                                      contacts=source_hash(archive), accounts=account_hash(index)))
     print("Verified archives and summarized", total, "events into", last + 1, "shifts", flush=True)
 
 
@@ -50,7 +55,7 @@ def truth(root, first, stop):
     # Account identity is used solely to join external labels and for distinct counts.
     folder = root / "replay"
     lookup = folder / "accounts.tsv"
-    require(source_hash(lookup) == load(folder / "receipt.json")["accounts"])
+    require(account_hash(lookup) == load(folder / "receipt.json")["accounts"])
     with lookup.open(encoding="ascii") as f:
         accounts = {k: int(v) for k, v in (line.rstrip().split("\t") for line in f)}
     filename = root / "source/redteam.txt.gz"

@@ -257,8 +257,54 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     return _prepare(_engine(args), args.wait, surface=args.surface, check_only=args.check_only)
 
 
+def cmd_access_review(args: argparse.Namespace) -> int:
+    import time
+    from .control.access_review import review_file
+    try:
+        _print(review_file(args.input, time.time(), references=args.show_references))
+        return 0
+    except (OSError, TypeError, ValueError, KeyError):
+        print("Invalid or incomplete access counts. Check ordering, windows, aliases and duplicate links.",
+              file=sys.stderr)
+        return 2
+
+
+def cmd_waf(args: argparse.Namespace) -> int:
+    import subprocess
+    import zipfile
+    from . import waf, waf_install
+    home = Path(args.home) if args.home else cfg.find_home()
+    try:
+        if not (home / "config.json").is_file():
+            raise ValueError("initialize this home first")
+        if args.task == "install":
+            result = waf_install.install(home, args.crs_directory)
+        elif args.task == "status":
+            result = waf.status(home)
+        elif args.recorded:
+            result = waf.replay(_engine(args), args.input, None)
+        else:
+            target, _ = waf_install.installed(home)
+            with waf.Worker(target) as worker:
+                result = waf.replay(_engine(args), args.input, worker)
+        _print(result)
+        return 0
+    except (OSError, TypeError, ValueError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile):
+        print("WAF task failed. Check the initialized home, Go toolchain, pinned files and input format.",
+              file=sys.stderr)
+        return 2
+
+
 def cmd_proxy(args: argparse.Namespace) -> int:
     from .adapters import http_proxy
+    pin = None
+    if getattr(args, "waf_shadow", False):
+        from .waf_install import installed
+        try:
+            _, pin = installed(Path(args.home) if args.home else cfg.find_home())
+        except (ValueError, OSError, TypeError):
+            print("No verified local worker. Run immunity waf install first.", file=sys.stderr)
+            return 2
     engine = _engine(args)
     if getattr(args, "prepare", None) is not None and _prepare(engine, args.prepare):
         return 2
@@ -280,17 +326,30 @@ def cmd_proxy(args: argparse.Namespace) -> int:
             print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')}), "
                   f"with the edge as the proxy ({edge.binary(engine)}). --engine python has this process do it.", flush=True)
             try:
-                return edge.judge(engine, listen, upstream=args.upstream, alone=bool(args.no_defender))
+                return edge.judge(engine, listen, upstream=args.upstream, alone=bool(args.no_defender),
+                                  **({"waf_pin": pin} if pin else {}))
             except FileNotFoundError as exc:
                 print(f"immunity: {exc}", file=sys.stderr)
                 return 2
             except KeyboardInterrupt:
                 return 0
+    shadow = None
+    if pin:
+        from .waf import Shadow
+        try:
+            shadow = Shadow(engine.home)
+        except (ValueError, OSError, TypeError):
+            print("Unable to start the local WAF observer.", file=sys.stderr)
+            return 2
     print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')})", flush=True)
     try:
-        http_proxy.serve(engine, listen, args.upstream, certfile=args.cert or "", keyfile=args.key or "")
+        http_proxy.serve(engine, listen, args.upstream, certfile=args.cert or "", keyfile=args.key or "",
+                         **({"waf_shadow": shadow} if shadow is not None else {}))
     except KeyboardInterrupt:
         pass
+    finally:
+        if shadow is not None:
+            shadow.close()
     return 0
 
 
@@ -1235,7 +1294,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")
     p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
     p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
+    p.add_argument("input", type=Path)
+    p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")
+    p = add("waf", cmd_waf, "install or compare an optional local Coraza observer")
+    tasks = p.add_subparsers(dest="task", required=True)
+    install = tasks.add_parser("install", help="verify and build the optional local worker with Go")
+    install.add_argument("--crs-directory", type=Path, help="use an existing pinned CRS 4.31.0 checkout")
+    tasks.add_parser("status", help="check the installed worker and latest shadow counts")
+    compare = tasks.add_parser("compare", help="replay an operator's JSONL locally, no network or enforcement")
+    compare.add_argument("input", type=Path)
+    compare.add_argument("--recorded", action="store_true", help="read existing WAF verdicts instead of running Coraza")
     p = add("proxy", cmd_proxy, "guard a server by standing in front of it")
+    p.add_argument("--waf-shadow", action="store_true",
+                   help="copy requests to the local observation worker without enforcing its verdicts")
     p.add_argument("--prepare", type=int, metavar="SECONDS", help="require contract checks before listening")
     p.add_argument("--upstream", required=True, help="for example http://127.0.0.1:8000")
     p.add_argument("--listen", default="0.0.0.0:8080")

@@ -607,9 +607,12 @@ class Defender:
             "verdict": "suspicious", "confidence": 0.3,
             "summary": f"The run ended before a conclusion ({ended}). Actions already taken stay in place.",
         }
-        latest = store.incident(incident_id) or incident
         store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
-                              actions=toolbox.actions, reviewed_events=latest["events"])
+                              actions=toolbox.actions, reviewed_events=incident["events"])
+        if toolbox.finished:
+            from ..immune import label_review
+            family = [self.roster.gateway.identity(name) for name in providers]
+            label_review.capture(self.engine, incident, verdict, family)
         notify.emit(self.engine.home, "verdict", {"incident": incident_id, "principal": incident["principal"],
                                                   **verdict, "actions": len(toolbox.actions), "by": providers})
         if (self.outbox is not None and (verdict["verdict"] == "attack" or toolbox.actions)

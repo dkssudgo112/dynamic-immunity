@@ -1,0 +1,87 @@
+name: Access and WAF evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      study:
+        description: Rebuild the LANL study (7.6 GB download), the optional WAF, or both
+        type: choice
+        options: [waf, access, both]
+        default: waf
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  access:
+    if: inputs.study != 'waf'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch the two public LANL archives from the pinned mirror
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/review"
+          mkdir -p "$root/source"
+          base=https://huggingface.co/datasets/Taqui/lanl-cyber-datasets/resolve/26b44e74f7ee7fd76acd37c1bef97064a423c977/lanl-2015
+          for name in redteam auth; do
+            curl --fail --silent --show-error --proto '=https' --proto-redir '=https' --location \
+              --connect-timeout 30 --retry 2 --max-time 1600 --max-filesize 7626505158 \
+              "$base/$name.txt.gz" --output "$root/source/$name.txt.gz"
+          done
+      - name: Verify the archive digests and regenerate the counts, shifts and rankings
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/review"
+          dir=benchmarks/results/access-review
+          for phase in prepare dev audit; do
+            python -u benchmarks/external/auth_prepare.py "$root" "$phase"
+          done
+          python -u benchmarks/external/auth_study.py "$root" verify --frozen "$dir/frozen.json" --result "$dir/audit.json"
+          python -u benchmarks/external/auth_fusion.py "$root" "$dir/frozen.json" "$dir/fusion.json" --verify
+
+  waf:
+    if: inputs.study != 'access'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.6'
+          cache: false
+      - name: Build the wheel and install the optional worker in a disposable home
+        run: |
+          set -euo pipefail
+          umask 077
+          python -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          cd "$RUNNER_TEMP"
+          immunity init --mode observe --no-ai
+          immunity waf install
+          immunity waf status
+          printf '%s\n' '{"method":"GET","target":"/calendar","headers":{"Host":"calendar.example.org","Accept":"text/html","User-Agent":"Calendar/1"},"label":"normal"}' > sample.jsonl
+          immunity waf compare sample.jsonl
+      - name: Run both local proxies, with and without a shadow WAF
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --branch v4.31.0 https://github.com/coreruleset/coreruleset.git "$RUNNER_TEMP/crs"
+          cargo build --locked --release --manifest-path edge/Cargo.toml
+          GOPROXY=off python benchmarks/waf_loopback.py "$RUNNER_TEMP/crs" --rounds 4 --size 50

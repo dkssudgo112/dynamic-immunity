@@ -228,6 +228,18 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --engine
 
 `observe`는 엔진의 차단 판정을 기록하고 적용을 보류합니다. 프록시의 요청 형식 검사와 기업용 실행 노드는 이 설정과 독립적으로 동작합니다. [배포 가이드](docs/deployment.md#servers)
 
+### 선택 설치하는 웹 방화벽
+
+기본 프록시는 자체 엔진으로 동작합니다. 이미 WAF가 있다면 `immunity waf compare review.jsonl --recorded`로 같은 기록에 두 판정을 비교할 수 있습니다. 새로 관찰하려면 초기화한 홈에서 다음과 같이 실행합니다. 선택 설치할 때만 Go 1.25.6 이상과 규칙 다운로드가 필요합니다.
+
+```sh
+immunity waf install
+immunity waf status
+immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --waf-shadow
+```
+
+Rust Edge와 Python 프록시 모두 로컬 Coraza + CRS에 관찰용 요청을 전달합니다. 쿠키·본문을 포함할 수 있으므로 [처리 범위와 누락 확인 방법](docs/waf.ko.md)을 먼저 확인하세요. 실행 중인 DI의 집행 설정은 유지되며 관찰기는 차단하지 않습니다.
+
 ### AI 에이전트
 
 <p align="center">
@@ -275,6 +287,8 @@ Slack·Discord·Telegram과 대시보드에서 담당자는 **결정 전에 질�
 Telegram과 대시보드는 기본으로 버튼을 제공합니다. Slack과 Discord는 반응·답장을 지원하며 서명 검증 수신기를 연결하면 버튼도 사용할 수 있습니다. 일반 웹훅은 알림 전용입니다. 기업 정책 배포에는 승인 뒤에도 별도 서명이 필요합니다. [검토 대화와 버튼 설정](docs/review-questions.ko.md) · [채널 연결](docs/channels.md)
 
 ## 검증 결과
+
+[공개 HTTP 요청 815,660건 비교](docs/waf.ko.md)에서 자체 엔진과 WAF가 각각 추가로 찾아낸 사례와 정상 업무 영향을 분리했습니다. [기업 인증 기록 58일·실제 모델 6세대 실험](docs/adaptive-evidence.ko.md)에서는 기존 통계 방식이 이겼습니다. `immunity access-review`는 기록을 읽어 검토할 계정의 우선순위를 정합니다. 대시보드에서 사람이 확정한 정상 사례는 새 거절 규칙의 회귀 검사에 사용합니다.
 
 [실제 모델로 진행한 알림 4세대·후속 2세대·웹 4세대 실험](docs/prospective.ko.md)에서 일부 웹 서비스의 탐지율이 올랐지만, 다른 조직의 보안 알림 분류 성능은 꾸준히 개선되지 않았습니다. 새 AI 점수만 더하는 `extension`과 기존 점수도 함께 보정하는 `guarded`는 현장 검증과 승인 후 적용합니다. `immunity observer --field-report`로 담당자의 과거 판정을 반영했을 때의 효과와 손실을 확인할 수 있습니다.
 

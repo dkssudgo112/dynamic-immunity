@@ -426,8 +426,11 @@ class Toolbox:
         if verdict not in ("attack", "suspicious", "benign"):
             verdict = "suspicious"
         try:
-            confidence = max(0.0, min(1.0, float(args.get("confidence", 0.5))))
-        except (TypeError, ValueError):
+            value = args.get("confidence", 0.5)
+            confidence = float(value) if type(value) in (float, int) else 0.5
+            if not 0 <= confidence <= 1:
+                confidence = 0.5
+        except (OverflowError, TypeError, ValueError):
             confidence = 0.5
         self.finished = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
         return {"finished": True}

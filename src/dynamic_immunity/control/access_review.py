@@ -193,3 +193,42 @@ def fused_scores(left, right):
                 result[actor] += points
             offset += len(items)
     return dict(result)
+
+
+def read_records(path, now):
+    """The file must contain one tenant's completed, chronologically ordered shift counts."""
+    with Path(path).open("rb") as stream:
+        count = 0
+        while line := stream.readline(2049):
+            count += 1
+            require(count <= MAX_ROWS)
+            item = parse(line, 2048)
+            exact(item, ("window","actor","origin","destination","successes","failures"))
+            window = item["window"]
+            require(type(window) is int and 0 <= window < int(now // 28800))
+            ids = [item[k] for k in ("actor","origin","destination")]
+            require(all(type(v) is str and HEX.fullmatch(v) for v in ids))
+            require(ids[1] != ids[2])
+            yield window, (*ids, item["successes"], item["failures"])
+
+
+def review_file(path, now, *, references=False):
+    """Print aggregate workload and optional local opaque references. Never modify a login or send a record."""
+    history, rarity = AccessHistory(), Rarity()
+    shifts = []
+    first = None
+    for window, entries in groupby(read_records(path, now), key=lambda row:row[0]):
+        if first is None:
+            first = window
+        require(window - first < MAX_SHIFTS)
+        observations = history.observe(window, (row for _,row in entries))
+        scores = rarity.score(window,observations)
+        has_baseline = any(x[6] for x in observations.values())
+        review = sorted(scores, key=lambda a:(-scores[a],tie(window,a)))[:10] if has_baseline else []
+        result = {"window":window, "accounts":len(scores), "selected":len(review),
+                  "state":"review" if review else "insufficient_history"}
+        if references:
+            result["references"] = review
+        shifts.append(result)
+    require(shifts)
+    return {"mode":"offline_review", "method":"rarity", "policy_changed":False, "shifts":shifts}

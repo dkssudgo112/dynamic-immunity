@@ -1,0 +1,131 @@
+[
+  {
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 1,
+        "received": 1220,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1219,
+        "total": 1219,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 6,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.196,
+        "p95_ms": 0.2958,
+        "p99_ms": 0.3716
+      },
+      "python": {
+        "p50_ms": 0.4122,
+        "p95_ms": 0.4698,
+        "p99_ms": 0.5112
+      },
+      "python_shadow": {
+        "p50_ms": 0.4429,
+        "p95_ms": 0.548,
+        "p99_ms": 0.622
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1220,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1220,
+        "total": 1220,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 6,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1968,
+        "p95_ms": 0.2929,
+        "p99_ms": 0.3803
+      },
+      "python": {
+        "p50_ms": 0.4154,
+        "p95_ms": 0.4569,
+        "p99_ms": 0.4862
+      },
+      "python_shadow": {
+        "p50_ms": 0.4461,
+        "p95_ms": 0.7817,
+        "p99_ms": 1.103
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1220,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1220,
+        "total": 1220,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 6,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1945,
+        "p95_ms": 0.2687,
+        "p99_ms": 0.3322
+      },
+      "python": {
+        "p50_ms": 0.4186,
+        "p95_ms": 0.4575,
+        "p99_ms": 0.4886
+      },
+      "python_shadow": {
+        "p50_ms": 0.4435,
+        "p95_ms": 0.5054,
+        "p99_ms": 0.6488
+      }
+    },
+    "warmup_per_arm": 20
+  }
+]

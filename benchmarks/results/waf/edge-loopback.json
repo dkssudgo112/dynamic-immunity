@@ -1,0 +1,203 @@
+[
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 527,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1093,
+        "total": 1093,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1947,
+        "p95_ms": 0.2739,
+        "p99_ms": 0.3237
+      },
+      "edge_shadow": {
+        "p50_ms": 0.2364,
+        "p95_ms": 0.2948,
+        "p99_ms": 0.374
+      },
+      "python": {
+        "p50_ms": 0.4108,
+        "p95_ms": 0.4995,
+        "p99_ms": 0.6691
+      },
+      "python_shadow": {
+        "p50_ms": 0.5541,
+        "p95_ms": 0.7037,
+        "p99_ms": 0.9509
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 435,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1185,
+        "total": 1185,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 5,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1615,
+        "total": 1615,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.2305,
+        "p95_ms": 0.5019,
+        "p99_ms": 0.7237
+      },
+      "edge_shadow": {
+        "p50_ms": 0.2524,
+        "p95_ms": 0.5119,
+        "p99_ms": 0.7059
+      },
+      "python": {
+        "p50_ms": 0.4715,
+        "p95_ms": 1.1218,
+        "p99_ms": 1.368
+      },
+      "python_shadow": {
+        "p50_ms": 0.6138,
+        "p95_ms": 1.2965,
+        "p99_ms": 1.7005
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 391,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1229,
+        "total": 1229,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.2336,
+        "p95_ms": 0.4148,
+        "p99_ms": 0.5313
+      },
+      "edge_shadow": {
+        "p50_ms": 0.2451,
+        "p95_ms": 0.4788,
+        "p99_ms": 0.6109
+      },
+      "python": {
+        "p50_ms": 0.4913,
+        "p95_ms": 0.8225,
+        "p99_ms": 1.124
+      },
+      "python_shadow": {
+        "p50_ms": 0.5781,
+        "p95_ms": 1.0088,
+        "p99_ms": 1.3035
+      }
+    },
+    "warmup_per_arm": 20
+  }
+]

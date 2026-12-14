@@ -17,3 +17,47 @@ Before model authoring, the dates and frequencies of annotations were inspected 
 ## Secondary comparison added during development
 
 The first three model turns did not beat the original selection utility. A first-turn proposal found more marked account-shifts at rank ten, however. Before opening later periods, retain the best **model-authored** proposal so far at each generation separately. Score it directly, then fuse its rank with the discrete rarity control using [reciprocal rank fusion](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf). Use average ranks for tied scores, a fixed offset of ten equal to the review budget, and truncate each shifted reciprocal at nine decimal places. This is a secondary diagnostic. It does not replace the first contest, change its history, add cases to the review budget, or influence its winner.
+
+## Rebuild the frozen measurements
+
+The public data are about 7.6 GB compressed. This requires Python 3.13 or 3.14, a C++17 compiler and zlib headers. Use a private empty directory outside the checkout. The following shell assumes `work` is its absolute path. Verify the provider terms before fetching. The `source` directory can instead be populated from the original LANL archive. Keep the materialized actor lookup and histories private and remove them after verification.
+
+```sh
+set -eu
+umask 077
+mkdir "$work/source"
+base=https://huggingface.co/datasets/Taqui/lanl-cyber-datasets/resolve/26b44e74f7ee7fd76acd37c1bef97064a423c977/lanl-2015
+for name in redteam auth; do
+  curl -fsSL --proto '=https' --proto-redir '=https' "$base/$name.txt.gz" -o "$work/source/$name.txt.gz"
+done
+export PYTHONPATH=src:benchmarks/external
+dir=benchmarks/results/access-review
+for phase in prepare dev audit; do
+  python benchmarks/external/auth_prepare.py "$work" "$phase"
+done
+python benchmarks/external/auth_study.py "$work" verify --frozen "$dir/frozen.json" --result "$dir/audit.json"
+python benchmarks/external/auth_fusion.py "$work" "$dir/frozen.json" "$dir/fusion.json" --verify
+python benchmarks/external/check_access.py
+```
+
+The Linux workflow [Access and WAF evidence](../../.github/workflows/defensive-evidence.yml) also supports a fresh download. It does not upload working files or call a model. The two local reproductions used separate environments, compilers invoked separately and the same original archives. Such reproduction does not establish independent organizational performance.
+
+## New live study
+
+Use a new work directory with only the prepared development history. Configure one explicitly authorized research-only profile with a metered gateway, no fallback, and a small daily request and output allowance in an isolated home. The author accepts only Anthropic or OpenAI Responses. Only validated count summaries and previous score programs are sent. Keep the credentials scoped to the author invocation. Do not grant them to the data reader or verifier.
+
+```sh
+python benchmarks/external/auth_study.py "$work" 0
+for n in 1 2 3 4 5 6; do
+  python benchmarks/external/auth_author.py "$work" "$n" --home "$home" --profile "$profile"
+  python benchmarks/external/auth_study.py "$work" "$n"
+done
+```
+
+Commit the frozen selection before preparing later shifts. Use new output files with `audit` and the fusion command without `--verify`. The published run consumed six calls to Claude Opus 5.5, 12,695 input tokens and 10,405 output tokens. No billed price was available.
+
+## Findings
+
+The highest development utility stayed with the discrete histogram method throughout. The best model-authored challenger was found on the first turn. Among 129 marked account-shifts on days 11–30, the control recovered 20, the challenger 10 and rank fusion 14 with 600 review slots each. The independent score evidence is insufficient to support promotion. On days 31–58 there were no marks, so 840 queued reviews cannot be scored for precision. [Full findings in Korean](../../docs/adaptive-evidence.ko.md)
+
+For a local workload comparison, `immunity access-review counts.jsonl` reads sorted closed eight-hour windows for one tenant. Use six fields per row, namely `window` (Unix time divided by 28,800, rounded down), `actor`, `origin`, `destination` (three locally keyed 64-character lower-case hex aliases), `successes` and `failures` (nonnegative integer counts). Each triple occurs once per window. Prior history must be included. No network, label, key, or policy changes are needed. The output omits aliases unless explicitly requested with `--show-references`.

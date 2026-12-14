@@ -115,6 +115,7 @@
 
   <section class="card span-5">
     <h2>Incidents</h2>
+    <div id="case-queue" class="muted" aria-live="polite"></div>
     <table><thead><tr><th>Client</th><th>Stage</th><th>Events</th><th>Verdict</th><th>Seen</th></tr></thead>
       <tbody id="incidents"></tbody></table>
     <div class="empty" id="no-incidents" hidden>No incidents. Nothing has needed a second look.</div>
@@ -266,7 +267,19 @@ function describeAlert(a) {
   if (a.kind === "release") return a.principal + " released by an operator";
   return a.kind;
 }
-function renderIncidents(list, now) {
+function renderIncidents(list, now, queue) {
+  const panel = $("case-queue"); clear(panel);
+  if (queue) {
+    const c = queue.counts;
+    panel.append(el("p", "", "Needs review " + (c.review || 0) + " · Audit sample " + (c.audit || 0)
+      + " · Research candidates " + (c.candidate || 0) + " · Reviewed " + (c.confirmed || 0)));
+    if (queue.capacity) panel.append(el("p", "", "Review storage is full. New opinions are paused."));
+    if (queue.pending.length) {
+      const next = el("button", "", "Review oldest case");
+      next.onclick = () => { selected = queue.pending[0]; refresh(); };
+      panel.append(next);
+    }
+  }
   const body = $("incidents"); clear(body); $("no-incidents").hidden = list.length > 0;
   for (const i of list) {
     const tr = el("tr", "row" + (i.id === selected ? " selected" : ""));
@@ -278,7 +291,11 @@ function renderIncidents(list, now) {
   }
   if (!selected && list.length) { selected = (list.find(i => i.verdict) || list[0]).id; }
 }
+let detailVersion = "";
 function renderDetail(d) {
+  const version = JSON.stringify(d);
+  if (detailVersion === version) return;
+  detailVersion = version;
   const box = $("detail"); clear(box);
   if (!d || d.error) { box.append(el("div", "empty", "Select an incident to see what happened and what was done about it.")); return; }
   $("detail-title").textContent = "Incident · " + d.principal;
@@ -286,6 +303,38 @@ function renderDetail(d) {
   head.append(tag(d.verdict || "unreviewed"), document.createTextNode("  " + d.events.length + " of " + (d.events_total || d.events.length) + " events shown"));
   verdict.append(head);
   verdict.append(el("p", "", d.summary || "The AI defender has not looked at this incident yet."));
+  const review = d.case_review;
+  if (review) {
+    verdict.append(el("p", "muted", "AI prediction " + review.prediction + " · Self-reported confidence "
+      + Math.round(100 * review.confidence) + "% · " + review.state));
+    verdict.append(el("p", "muted", "Model group " + review.model + " · Audited principals "
+      + review.audited_principals + " · High-confidence accuracy lower bound "
+      + (review.audited_principals ? (100 * review.lower95).toFixed(1) + "%" : "unavailable")));
+    if (review.human) {
+      verdict.append(el("p", "", "Operator label · " + review.human));
+    } else {
+      const actions = el("div", "review-buttons");
+      const note = el("p", "muted", "Label this case only. No policy is approved. Benign cases protect normal workflows.");
+      for (const [choice, title] of [["benign","Benign"],["attack","Incident"],["unsure","Unsure"]]) {
+        const button = el("button", "", title);
+        button.onclick = async () => {
+          for (const b of actions.children) b.disabled = true;
+          try {
+            const reply = await fetch("/api/incidents/label", {method:"POST",
+              headers:{"Content-Type":"application/json","X-Immunity-Token":TOKEN},
+              body:JSON.stringify({id:d.id,proof:review.proof,label:choice})});
+            if (!reply.ok || !(await reply.json()).ok) throw Error();
+            await refresh();
+          } catch (_) {
+            note.textContent = "Label not confirmed. Reload the current evidence.";
+            for (const b of actions.children) b.disabled = false;
+          }
+        };
+        actions.append(button);
+      }
+      verdict.append(note, actions);
+    }
+  }
   if (d.actions && d.actions.length) {
     const list = el("ul", "actions");
     for (const a of d.actions) { const rest = Object.entries(a).filter(([k, v]) => k !== "tool" && v !== null).map(([k, v]) => k + "=" + v).join(", "); list.append(el("li", "", a.tool + (rest ? ": " + rest : ""))); }
@@ -394,8 +443,12 @@ function renderApprovals(a) {
 async function refresh() {
   try {
     const [o, incidents, antibodies, approvals] = await Promise.all([get("/api/overview"), get("/api/incidents"), get("/api/antibodies"), get("/api/approvals")]);
-    const now = renderOverview(o); renderIncidents(incidents, now); renderAntibodies(antibodies); renderApprovals(approvals);
-    if (selected) { const d = await get("/api/incident?id=" + encodeURIComponent(selected)); renderDetail(d); }
+    const now = renderOverview(o); renderIncidents(incidents, now, o.case_review); renderAntibodies(antibodies); renderApprovals(approvals);
+    if (selected) {
+      const id = selected;
+      const d = await get("/api/incident?id=" + encodeURIComponent(id));
+      if (selected === id) renderDetail(d);
+    }
   } catch (e) { /* the next tick retries */ }
 }
 refresh(); setInterval(refresh, 3000);

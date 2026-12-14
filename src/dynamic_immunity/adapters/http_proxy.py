@@ -310,6 +310,7 @@ class GuardHandler(BaseHTTPRequestHandler):
                             engine.config["server"])
         decision: Decision | None = None
         event = None
+        limit = 0
         try:
             limit = int(engine.config["server"]["max_inspect_bytes"])
             event = http_event(self.command, self.path, self.sent, body[:limit], ip)
@@ -318,6 +319,14 @@ class GuardHandler(BaseHTTPRequestHandler):
             if server.failures.once():  # type: ignore[attr-defined]
                 notify.emit(engine.home, "guard-failure", {"where": "http_proxy", "error": type(exc).__name__})
 
+        observer = getattr(server, "waf_shadow", None)
+        if observer is not None:
+            verdict = None if decision is None or decision.shed else decision.action in ("deny", "decoy")
+            try:
+                observer.submit(self.command, self.path, self.request_version, self.sent, body, verdict, limit=limit)
+            except Exception:
+                # Observation cannot change or bypass the primary decision.
+                pass
         if decision is not None and decision.enforced:
             if decision.delay_ms and server.tarpits.acquire(blocking=False):  # type: ignore[attr-defined]
                 try:
@@ -529,12 +538,13 @@ class GuardServer(ThreadingHTTPServer):
 
 
 def make_server(engine: Engine, listen: tuple[str, int], upstream: str, *, certfile: str = "", keyfile: str = "",
-                upstream_timeout: float = 60.0) -> GuardServer:
+                upstream_timeout: float = 60.0, waf_shadow=None) -> GuardServer:
     target = urlsplit(upstream)
     if target.scheme not in ("http", "https") or not target.hostname:
         raise ValueError("upstream must look like http://host:port")
     server = GuardServer(listen, GuardHandler)
     server.engine = engine  # type: ignore[attr-defined]
+    server.waf_shadow = waf_shadow
     server.target = target  # type: ignore[attr-defined]
     server.upstream_timeout = upstream_timeout  # type: ignore[attr-defined]
     server.tarpits = threading.BoundedSemaphore(MAX_TARPITS)  # type: ignore[attr-defined]

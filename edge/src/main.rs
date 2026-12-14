@@ -34,6 +34,7 @@ mod transfer;
 #[cfg(test)]
 mod trials;
 mod world;
+mod waf;
 mod web_profile;
 
 use std::collections::HashMap;
@@ -173,7 +174,7 @@ fn check(arguments: &[String]) -> Result<(), String> {
 }
 
 fn proxy(arguments: &[String]) -> Result<(), String> {
-    let given = options(arguments, &["--listen", "--home", "--upstream", "--max-connections", "--shadow", "--idle-upstream"])?;
+    let given = options(arguments, &["--listen", "--home", "--upstream", "--max-connections", "--shadow", "--idle-upstream", "--waf-pin"])?;
     let required = |name: &str| given.get(name).cloned().ok_or(format!("{name} is required"));
     let number = |name: &str, default: u64| match given.get(name) {
         None => Ok(default),
@@ -186,6 +187,7 @@ fn proxy(arguments: &[String]) -> Result<(), String> {
         max_connections: number("--max-connections", 2048)? as usize,
         shadow: number("--shadow", 1000)?,
         idle_upstream: number("--idle-upstream", 64)? as usize,
+        waf_pin: given.get("--waf-pin").cloned(),
     };
     proxy::proxy(options).map_err(|error| error.to_string())
 }

@@ -285,7 +285,8 @@ def _take_counters(engine: Engine, listen: tuple[str, int], target: str = "/immu
             engine.counters[name] = counted[name]
 
 
-def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone: bool = True, shadow: int = 1000) -> int:
+def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone: bool = True, shadow: int = 1000,
+          waf_pin: str | None = None) -> int:
     """Have the edge judge for this installation, and stay beside it until it ends.
 
     Writes the policy, starts ``immunity-edge check`` on ``listen`` (or, with ``upstream``,
@@ -302,6 +303,10 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
     directory = engine.home / DIR_NAME
     write(snapshot(engine), directory / POLICY_NAME)
     command = ["proxy", "--upstream", upstream] if upstream else ["check"]
+    if waf_pin:
+        if not upstream:
+            raise ValueError("WAF observation requires a proxy")
+        command.extend(["--waf-pin", waf_pin])
     # Windows TerminateProcess cannot run finally. The pipe is inherited at
     # creation, without the attach-after-spawn race of a separate watchdog.
     if os.name == "nt":

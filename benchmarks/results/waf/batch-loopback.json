@@ -1,0 +1,203 @@
+[
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1901,
+        "p95_ms": 0.2319,
+        "p99_ms": 0.2969
+      },
+      "edge_shadow": {
+        "p50_ms": 0.2014,
+        "p95_ms": 0.2589,
+        "p99_ms": 0.3131
+      },
+      "python": {
+        "p50_ms": 0.3999,
+        "p95_ms": 0.4423,
+        "p99_ms": 0.4753
+      },
+      "python_shadow": {
+        "p50_ms": 0.4609,
+        "p95_ms": 0.5168,
+        "p99_ms": 0.6276
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1916,
+        "p95_ms": 0.2406,
+        "p99_ms": 0.2966
+      },
+      "edge_shadow": {
+        "p50_ms": 0.1971,
+        "p95_ms": 0.2603,
+        "p99_ms": 0.3182
+      },
+      "python": {
+        "p50_ms": 0.3992,
+        "p95_ms": 0.4452,
+        "p99_ms": 0.4801
+      },
+      "python_shadow": {
+        "p50_ms": 0.4636,
+        "p95_ms": 0.611,
+        "p99_ms": 0.9285
+      }
+    },
+    "warmup_per_arm": 20
+  },
+  {
+    "edge_observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "mode": "loopback_observe",
+    "observation": {
+      "counts": {
+        "no_decision": 0,
+        "oversized": 0,
+        "queue_full": 0,
+        "received": 1620,
+        "shutdown_drop": 0,
+        "unavailable": 0,
+        "worker_errors": 0,
+        "write_errors": 0
+      },
+      "pairs": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 1620,
+        "total": 1620,
+        "waf_only": 0
+      }
+    },
+    "requests_per_round": 200,
+    "rounds": 8,
+    "sequential": true,
+    "timing": {
+      "edge": {
+        "p50_ms": 0.1887,
+        "p95_ms": 0.237,
+        "p99_ms": 0.3151
+      },
+      "edge_shadow": {
+        "p50_ms": 0.2034,
+        "p95_ms": 0.2629,
+        "p99_ms": 0.3082
+      },
+      "python": {
+        "p50_ms": 0.404,
+        "p95_ms": 0.4472,
+        "p99_ms": 0.4722
+      },
+      "python_shadow": {
+        "p50_ms": 0.4645,
+        "p95_ms": 0.5215,
+        "p99_ms": 0.5834
+      }
+    },
+    "warmup_per_arm": 20
+  }
+]

@@ -127,6 +127,7 @@ pub struct Options {
     pub shadow: u64,
     /// Idle connections to the application that are kept for the next request; 0 opens one for every request.
     pub idle_upstream: usize,
+    pub waf_pin: Option<String>,
 }
 
 // ── the application ───────────────────────────────────────
@@ -1163,6 +1164,7 @@ struct Proxy {
     kept: Kept,
     tarpits: AtomicUsize,
     shadow: Shadow,
+    waf: Option<crate::waf::Observer>,
     counts: Counts,
     /// `TIMES`, except in tests, which cannot wait that long.
     times: Times,
@@ -1179,6 +1181,7 @@ pub fn proxy(options: Options) -> io::Result<()> {
     }
     let engine = Engine::open(&options.home, Arc::clone(&world) as Arc<dyn World>).map_err(io::Error::other)?;
     let listener = TcpListener::bind(&options.listen)?;
+    let waf = options.waf_pin.map(|pin| crate::waf::Observer::start(&options.home, pin)).transpose()?;
     let published = engine.published();
     eprintln!(
         "immunity-edge: guarding http://{} on {}, home {}, {} rules ({} of them cannot be evaluated here)",
@@ -1195,6 +1198,7 @@ pub fn proxy(options: Options) -> io::Result<()> {
         kept: Kept { idle: Mutex::new(Vec::new()), most: options.idle_upstream },
         tarpits: AtomicUsize::new(0),
         shadow: Shadow::new(options.home.join("edge").join("shadow.jsonl"), options.shadow),
+        waf,
         counts: Counts::default(),
         times: TIMES,
     });
@@ -1322,6 +1326,11 @@ impl Proxy {
             self.counts.faults.fetch_add(1, Ordering::Relaxed);
         }
         let judged = judged.ok();
+        if let Some(observer) = &self.waf {
+            let verdict = judged.as_ref().filter(|(d, _)| !d.shed)
+                .map(|(d, _)| matches!(d.action.as_str(), "deny" | "decoy"));
+            observer.note(&request, &body, head.version, verdict, limit);
+        }
         if let Some((decision, event)) = judged.as_ref().filter(|(decision, _)| decision.enforced) {
             if decision.delay_ms > 0 && self.tarpits.fetch_update(Ordering::AcqRel, Ordering::Acquire, |held| (held < MAX_TARPITS).then_some(held + 1)).is_ok() {
                 std::thread::sleep(Duration::from_millis(decision.delay_ms.clamp(0, 5000) as u64));
@@ -2290,6 +2299,7 @@ mod tests {
             kept: Kept { idle: Mutex::new(Vec::new()), most: 4 },
             tarpits: AtomicUsize::new(0),
             shadow: Shadow::new(home.dir().join("edge").join("shadow.jsonl"), 0),
+            waf: None,
             counts: Counts::default(),
             times,
         });

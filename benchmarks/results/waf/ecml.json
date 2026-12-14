@@ -1,0 +1,102 @@
+{
+  "cases": 25612,
+  "counts": {
+    "base": {
+      "normal": {
+        "both": 15,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 10502,
+        "waf_only": 10487
+      },
+      "restricted": {
+        "both": 4983,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 15110,
+        "waf_only": 10127
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    },
+    "extension": {
+      "normal": {
+        "both": 15,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 10502,
+        "waf_only": 10487
+      },
+      "restricted": {
+        "both": 5391,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 15110,
+        "waf_only": 9719
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    },
+    "guarded": {
+      "normal": {
+        "both": 15,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 10502,
+        "waf_only": 10487
+      },
+      "restricted": {
+        "both": 5644,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 15110,
+        "waf_only": 9466
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    }
+  },
+  "framing": {
+    "accept_added": 58,
+    "host_added": 0,
+    "length_changed": 772
+  },
+  "ordered_decisions": "611fc5e4ed58198a639a8902b53dbd8f7881ecf586eada961221beb58fac33f2",
+  "timing": {
+    "base": {
+      "p50_us": 241.0,
+      "p95_us": 369.0,
+      "p99_us": 436.2
+    },
+    "coraza": {
+      "p50_us": 2033.4,
+      "p95_us": 4493.1,
+      "p99_us": 6566.3
+    },
+    "extension": {
+      "p50_us": 280.8,
+      "p95_us": 438.3,
+      "p99_us": 517.1
+    },
+    "guarded": {
+      "p50_us": 279.0,
+      "p95_us": 433.1,
+      "p99_us": 508.7
+    }
+  }
+}

@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .. import __version__, notify
 from ..engine import Engine
-from ..immune import isi, lifecycle
+from ..immune import isi, label_review, lifecycle
 from ..onboarding.coverage import public_summary
 
 PAGE = Path(__file__).with_name("index.html")
@@ -58,6 +58,7 @@ class Api:
                 "coverage": public_summary(self.engine),
                 "authorship": defender["authorship"],
                 "research":observer.dashboard(self.engine),
+                "case_review": label_review.report(self.engine),
                 "practice": {k: v for k, v in (defender["practice"] or {}).items() if k != "open_examples"},
                 "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
 
@@ -77,7 +78,8 @@ class Api:
             line["what"] = _plain(line["what"])
             line.pop("ua", None)
             events.append(line)
-        return {**incident, "events_total": incident["events"], "events": events}
+        return {**incident, "events_total": incident["events"], "events": events,
+                "case_review": label_review.report(self.engine, incident_id)}
 
     def clients(self) -> list[dict[str, Any]]:
         now = self.engine.clock()
@@ -227,13 +229,17 @@ class Handler(BaseHTTPRequestHandler):
         api: Api = self.server.api  # type: ignore[attr-defined]
         token_ok = secrets.compare_digest(self.headers.get("X-Immunity-Token", ""), self.server.token)  # type: ignore[attr-defined]
         path = urlsplit(self.path).path
-        if not self._local() or not token_ok or path not in ("/api/approvals/decide", "/api/approvals/ask"):
+        if not self._local() or not token_ok or path not in ("/api/approvals/decide", "/api/approvals/ask",
+                                                           "/api/incidents/label"):
             self._json({"error": "forbidden"}, 403)
             return
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
+            if path == "/api/incidents/label":
+                self._json(label_review.decide(api.engine, body.get("id"), body.get("proof"), body.get("label")))
+                return
             if path == "/api/approvals/ask":
                 self._json(
                     api.ask(

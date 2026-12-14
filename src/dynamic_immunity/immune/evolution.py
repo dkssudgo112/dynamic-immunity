@@ -378,6 +378,10 @@ def conflict(engine: Engine, rule: Rule) -> str:
     """Apply the accumulated normal-use regression suite to proposals and promotions."""
     if rule.action != "deny":
         return ""
+    from . import label_review
+    protected = label_review.conflict(engine, rule)
+    if protected:
+        return protected
     profiles = engine.store.get("evolution", {}).get("profiles", []) if (
         rule.applies_to("server") and normal_check.profile_sensitive(rule)) else []
     for case in contracts(engine):

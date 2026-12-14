@@ -208,8 +208,14 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         engine.bump_rules()
         notify.emit(engine.home, "antibody", {"id": record["id"], "state": "observing", "title": data["title"],
                                               "origin": origin, "why": reason})
-    return {"accepted": passed, "id": record["id"], "state": record["state"], "reason": reason,
-            "scope": scope, "scope_reason": scope_reason, "replay": result.to_dict()}
+    response = {"accepted": passed, "id": record["id"], "state": record["state"], "reason": reason,
+                "scope": scope, "scope_reason": scope_reason, "replay": result.to_dict()}
+    # Keep the exploratory cohort out of the acceptance, scope and promotion calculations.
+    from . import label_review
+    study = label_review.experimental_replay(engine, Rule.from_dict(data), evidence)
+    if study:
+        response["unconfirmed_replay"] = study
+    return response
 
 
 def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple[str, str]:

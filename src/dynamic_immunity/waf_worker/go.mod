@@ -1,4 +1,4 @@
-module github.com/dkssudgo112/dynamic-immunity/benchmarks/external/crs
+module github.com/dkssudgo112/dynamic-immunity/src/dynamic_immunity/waf_worker
 
 go 1.25.6
 

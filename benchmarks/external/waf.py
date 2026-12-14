@@ -86,7 +86,7 @@ def summarize(rows):
 
 
 def go(*args):
-    return subprocess.check_output(["go", *args], text=True, cwd=Path(__file__).parent / "crs").strip()
+    return subprocess.check_output(["go", *args], text=True, cwd=Path(__file__).resolve().parents[2] / "src/dynamic_immunity/waf_worker").strip()
 
 
 def run(root, binary):

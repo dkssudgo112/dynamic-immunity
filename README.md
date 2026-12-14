@@ -228,6 +228,18 @@ Review decisions on the [local dashboard](http://127.0.0.1:9190). The example di
 
 `observe` records engine decisions without enforcing them. The proxy's protocol checks and independently operated enterprise nodes have their own behavior. [Deployment guide](docs/deployment.md#servers)
 
+### Optional local WAF
+
+The proxy works independently. With an existing WAF, use `immunity waf compare review.jsonl --recorded` to evaluate both decisions on the same records. To observe a local Coraza + CRS worker from an initialized home, use the commands below. Only this optional build requires Go 1.25.6 or later and a rules download.
+
+```sh
+immunity waf install
+immunity waf status
+immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --waf-shadow
+```
+
+Both Rust Edge and Python can queue local observations. Read the [data handling and queue limits](docs/waf.md) before enabling this, as headers and bodies can contain credentials. DI retains the enforcement decision.
+
 ### On an AI agent
 
 <p align="center">
@@ -275,6 +287,8 @@ Designated reviewers can ask questions, compare evidence, or request another exp
 Telegram and the dashboard provide buttons by default. Slack and Discord support replies and reactions, with optional signed button callbacks. Webhooks only notify. Enterprise policy releases also require an independent signature. [Set up notifications, follow-ups and approvals](docs/channels.md)
 
 ## Results
+
+[Paired WAF measurements](benchmarks/external/WAF.md) cover 815,660 HTTP requests. A [58-day enterprise access study](benchmarks/external/AUTH.md) found that six model turns did not beat a simple statistical control. The local `immunity access-review` command uses that control for offline prioritization. The dashboard separately records human case judgements and checks proposed denial rules against confirmed normal activity.
 
 [Ten live model turns across two tasks](benchmarks/external/PROSPECTIVE.md) produced gains on some HTTP panels. Alert triage did not improve consistently across organizations. The optional `extension` profile adds the new scoring term alone. The `guarded` profile calibrates both terms. Both require local validation and approval. Run `immunity observer --field-report` to compare earlier human judgements with recorded predictions without changing policy.
 

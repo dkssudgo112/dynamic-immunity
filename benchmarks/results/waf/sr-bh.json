@@ -1,0 +1,102 @@
+{
+  "cases": 608791,
+  "counts": {
+    "base": {
+      "normal": {
+        "both": 11321,
+        "immunity_only": 732,
+        "neither": 428962,
+        "total": 441378,
+        "waf_only": 363
+      },
+      "restricted": {
+        "both": 41144,
+        "immunity_only": 6967,
+        "neither": 93327,
+        "total": 167413,
+        "waf_only": 25975
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    },
+    "extension": {
+      "normal": {
+        "both": 11321,
+        "immunity_only": 732,
+        "neither": 428962,
+        "total": 441378,
+        "waf_only": 363
+      },
+      "restricted": {
+        "both": 41204,
+        "immunity_only": 6967,
+        "neither": 93327,
+        "total": 167413,
+        "waf_only": 25915
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    },
+    "guarded": {
+      "normal": {
+        "both": 11323,
+        "immunity_only": 807,
+        "neither": 428887,
+        "total": 441378,
+        "waf_only": 361
+      },
+      "restricted": {
+        "both": 42037,
+        "immunity_only": 6969,
+        "neither": 93325,
+        "total": 167413,
+        "waf_only": 25082
+      },
+      "unknown": {
+        "both": 0,
+        "immunity_only": 0,
+        "neither": 0,
+        "total": 0,
+        "waf_only": 0
+      }
+    }
+  },
+  "framing": {
+    "accept_added": 238677,
+    "host_added": 27,
+    "length_changed": 8470
+  },
+  "ordered_decisions": "4628d2576ea83d484334e206a950a84f74c67f7795fe46896ec798889113a71e",
+  "timing": {
+    "base": {
+      "p50_us": 94.0,
+      "p95_us": 137.8,
+      "p99_us": 222.9
+    },
+    "coraza": {
+      "p50_us": 348.0,
+      "p95_us": 934.0,
+      "p99_us": 1592.7
+    },
+    "extension": {
+      "p50_us": 101.2,
+      "p95_us": 157.9,
+      "p99_us": 244.8
+    },
+    "guarded": {
+      "p50_us": 100.0,
+      "p95_us": 158.9,
+      "p99_us": 243.2
+    }
+  }
+}
