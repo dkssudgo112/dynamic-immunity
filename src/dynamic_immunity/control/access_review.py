@@ -176,3 +176,20 @@ class Rarity:
             counts.update(part)
         self.history.append((window, current))
         return result
+
+
+def fused_scores(left, right):
+    """Reciprocal ranks with a ten-place offset. Average ties before combining channels."""
+    require(left.keys() == right.keys())
+    result = Counter()
+    for channel in (left, right):
+        order = sorted(channel, key=channel.get, reverse=True)
+        offset = 0
+        for _, group in groupby(order, key=channel.get):
+            items = list(group)
+            twice_rank = offset * 2 + len(items) + 1
+            points = 2_000_000_000 // (20 + twice_rank)
+            for actor in items:
+                result[actor] += points
+            offset += len(items)
+    return dict(result)
