@@ -1,0 +1,1510 @@
+{
+  "changes": {
+    "breadth": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          11,
+          5,
+          4
+        ],
+        "17389": [
+          170,
+          48,
+          6,
+          2,
+          2
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          3,
+          3
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          5,
+          3,
+          2
+        ],
+        "17393": [
+          56,
+          48,
+          0,
+          0,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 13,
+      "lost": 12
+    },
+    "combined": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          10,
+          0,
+          0
+        ],
+        "17389": [
+          170,
+          48,
+          6,
+          0,
+          0
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          0,
+          0
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          4,
+          0,
+          0
+        ],
+        "17393": [
+          56,
+          48,
+          1,
+          0,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    "g2_1": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          7,
+          5,
+          8
+        ],
+        "17389": [
+          170,
+          48,
+          4,
+          3,
+          5
+        ],
+        "17390": [
+          203,
+          48,
+          9,
+          7,
+          13
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          4,
+          4,
+          4
+        ],
+        "17393": [
+          56,
+          48,
+          1,
+          1,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 20,
+      "lost": 31
+    },
+    "g2_1_masked": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          0,
+          0,
+          10
+        ],
+        "17389": [
+          170,
+          48,
+          0,
+          0,
+          6
+        ],
+        "17390": [
+          203,
+          48,
+          0,
+          0,
+          15
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          0,
+          0,
+          4
+        ],
+        "17393": [
+          56,
+          48,
+          0,
+          0,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 36
+    },
+    "g4_1": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          11,
+          9,
+          8
+        ],
+        "17389": [
+          170,
+          48,
+          7,
+          5,
+          4
+        ],
+        "17390": [
+          203,
+          48,
+          10,
+          5,
+          10
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          5,
+          5,
+          4
+        ],
+        "17393": [
+          56,
+          48,
+          1,
+          1,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 25,
+      "lost": 27
+    },
+    "g4_1_masked": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          5,
+          4,
+          9
+        ],
+        "17389": [
+          170,
+          48,
+          5,
+          1,
+          2
+        ],
+        "17390": [
+          203,
+          48,
+          9,
+          4,
+          10
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          0,
+          0,
+          4
+        ],
+        "17393": [
+          56,
+          48,
+          2,
+          2,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 11,
+      "lost": 26
+    },
+    "g5_2": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          13,
+          9,
+          6
+        ],
+        "17389": [
+          170,
+          48,
+          10,
+          8,
+          4
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          6,
+          6
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          9,
+          8,
+          3
+        ],
+        "17393": [
+          56,
+          48,
+          3,
+          2,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 33,
+      "lost": 19
+    },
+    "g5_2_masked": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          12,
+          6,
+          4
+        ],
+        "17389": [
+          170,
+          48,
+          7,
+          3,
+          2
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          5,
+          5
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          8,
+          6,
+          2
+        ],
+        "17393": [
+          56,
+          48,
+          2,
+          1,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 21,
+      "lost": 13
+    },
+    "g6_1": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          14,
+          10,
+          6
+        ],
+        "17389": [
+          170,
+          48,
+          10,
+          8,
+          4
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          6,
+          6
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          9,
+          6,
+          1
+        ],
+        "17393": [
+          56,
+          48,
+          6,
+          5,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 35,
+      "lost": 17
+    },
+    "g6_1_masked": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          12,
+          7,
+          5
+        ],
+        "17389": [
+          170,
+          48,
+          6,
+          3,
+          3
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          6,
+          6
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          9,
+          7,
+          2
+        ],
+        "17393": [
+          56,
+          48,
+          3,
+          2,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 25,
+      "lost": 16
+    },
+    "mass": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          8,
+          3,
+          5
+        ],
+        "17389": [
+          170,
+          48,
+          2,
+          1,
+          5
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          4,
+          4
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          1,
+          0,
+          3
+        ],
+        "17393": [
+          56,
+          48,
+          0,
+          0,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 8,
+      "lost": 18
+    },
+    "timeline": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          9,
+          0,
+          1
+        ],
+        "17389": [
+          170,
+          48,
+          3,
+          0,
+          3
+        ],
+        "17390": [
+          203,
+          48,
+          12,
+          0,
+          3
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          3,
+          0,
+          1
+        ],
+        "17393": [
+          56,
+          48,
+          0,
+          0,
+          1
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 9
+    },
+    "volume": {
+      "days": {
+        "17388": [
+          172,
+          48,
+          10,
+          0,
+          0
+        ],
+        "17389": [
+          170,
+          48,
+          6,
+          0,
+          0
+        ],
+        "17390": [
+          203,
+          48,
+          15,
+          0,
+          0
+        ],
+        "17391": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ],
+        "17392": [
+          112,
+          48,
+          4,
+          0,
+          0
+        ],
+        "17393": [
+          56,
+          48,
+          1,
+          0,
+          0
+        ],
+        "17394": [
+          0,
+          48,
+          0,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    }
+  },
+  "input": {
+    "end": 5009759,
+    "flow_labels": {
+      "1": 189065,
+      "2": 7678921,
+      "4": 107205
+    },
+    "sha256": "c18e9ffcff035c7d0c9c4c480a670149fbe0a3aff8e459924203532331e23e88",
+    "source_windows": {
+      "2": 235297,
+      "3": 713,
+      "4": 3017
+    },
+    "start": 5007744
+  },
+  "label_audit": {
+    "checked_windows": 239027,
+    "diagnostics": {},
+    "exercises": 23,
+    "exercises_by_method": {
+      "breadth": {
+        "first_window": 2,
+        "overlap": 16,
+        "single_id": 16
+      },
+      "combined": {
+        "first_window": 2,
+        "overlap": 18,
+        "single_id": 18
+      },
+      "g2_1": {
+        "first_window": 1,
+        "overlap": 15,
+        "single_id": 15
+      },
+      "g2_1_masked": {
+        "first_window": 0,
+        "overlap": 0,
+        "single_id": 0
+      },
+      "g4_1": {
+        "first_window": 2,
+        "overlap": 16,
+        "single_id": 16
+      },
+      "g4_1_masked": {
+        "first_window": 2,
+        "overlap": 12,
+        "single_id": 12
+      },
+      "g5_2": {
+        "first_window": 2,
+        "overlap": 18,
+        "single_id": 18
+      },
+      "g5_2_masked": {
+        "first_window": 3,
+        "overlap": 20,
+        "single_id": 20
+      },
+      "g6_1": {
+        "first_window": 2,
+        "overlap": 18,
+        "single_id": 18
+      },
+      "g6_1_masked": {
+        "first_window": 3,
+        "overlap": 19,
+        "single_id": 19
+      },
+      "mass": {
+        "first_window": 2,
+        "overlap": 15,
+        "single_id": 15
+      },
+      "pair_combined": {
+        "first_window": 2,
+        "overlap": 18,
+        "single_id": 18
+      },
+      "timeline": {
+        "first_window": 2,
+        "overlap": 17,
+        "single_id": 17
+      },
+      "volume": {
+        "first_window": 2,
+        "overlap": 18,
+        "single_id": 18
+      }
+    },
+    "multi_id_windows": 0,
+    "reduced_rows": 7975191
+  },
+  "model": "6b274be89124c233db2460b5f28145728895dee3afdf58e24d9fe45ca2126418",
+  "outcomes": {
+    "breadth": {
+      "available": 65,
+      "decisions": "20bb19110a9951ad7ff2d9fac418832cc62ba230e1a4ddc489fbc724d2234f0d",
+      "first_slot": 19,
+      "hits": 37,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 37,
+      "normal": 293,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 6,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "combined": {
+      "available": 65,
+      "decisions": "42e082fdabf2a2dba095cca9246aefcb6b63e387f277bb58ca9be084142224d1",
+      "first_slot": 22,
+      "hits": 36,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 36,
+      "normal": 289,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 11,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g2_1": {
+      "available": 65,
+      "decisions": "d710f7fa9d455d9bc4c86eb1d79b6401dd17d82758a84d526f2044ef21269896",
+      "first_slot": 19,
+      "hits": 25,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 25,
+      "normal": 297,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 14,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g2_1_masked": {
+      "available": 65,
+      "decisions": "0bbbca8e786f6a3f0bdab73eb679c23c596445772650d4583645e32606479441",
+      "first_slot": 0,
+      "hits": 0,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 0,
+      "normal": 334,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 0,
+      "response": 2,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g4_1": {
+      "available": 65,
+      "decisions": "09a3d41593ff991bd93aecdfe4d335af8dfc49f6ce61e6d1079cca6c65732bce",
+      "first_slot": 26,
+      "hits": 34,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 34,
+      "normal": 284,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 18,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g4_1_masked": {
+      "available": 65,
+      "decisions": "bdc9f5240dd30e770b182fb24c989dfc7b1be9ac2b7ae4ed6b56d8091a1c6100",
+      "first_slot": 18,
+      "hits": 21,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 21,
+      "normal": 288,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 27,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g5_2": {
+      "available": 65,
+      "decisions": "76eb1812bef8aba73a8d9af7092bc266baeb871ad05eba754036656855f0e968",
+      "first_slot": 45,
+      "hits": 50,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 50,
+      "normal": 269,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 17,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g5_2_masked": {
+      "available": 65,
+      "decisions": "a893a5d8acf8693b1faf822e01aa0d49f30bf811453950c0a9f0c665259d7731",
+      "first_slot": 26,
+      "hits": 44,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 44,
+      "normal": 277,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 15,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g6_1": {
+      "available": 65,
+      "decisions": "f6ce48404cdd554efbf1b5e5a89f5b48bbc23f286338809be8cdfac6d9427b5b",
+      "first_slot": 50,
+      "hits": 54,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 54,
+      "normal": 266,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 16,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "g6_1_masked": {
+      "available": 65,
+      "decisions": "cbde4356551f17a8988b12818a7a949ba2dc5284e636dced6d48ebe300b6186c",
+      "first_slot": 32,
+      "hits": 45,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 45,
+      "normal": 274,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 17,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "mass": {
+      "available": 65,
+      "decisions": "4e0e9d5d89b8bdb22b8a07bfcafa01723c9e506600121e77d9fce9b3208d0521",
+      "first_slot": 13,
+      "hits": 26,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 26,
+      "normal": 296,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 14,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "timeline": {
+      "available": 65,
+      "decisions": "9acc0e18948df1f06d6b1be2743c8ec095a6c3a378312bedb4251679da1730dd",
+      "first_slot": 15,
+      "hits": 27,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 27,
+      "normal": 301,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 8,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    },
+    "volume": {
+      "available": 65,
+      "decisions": "5a768fe310a1bf72189228badf87940cde209181ed29971603d5dd6beca84dce",
+      "first_slot": 22,
+      "hits": 36,
+      "marked": 713,
+      "marked_hours": 65,
+      "marked_origins": 1,
+      "mixed": 36,
+      "normal": 289,
+      "opening_hits": 0,
+      "openings": 5,
+      "origins_found": 1,
+      "response": 11,
+      "reviewed": 336,
+      "unconfirmed": 0,
+      "windows": 239027
+    }
+  },
+  "secondary": {
+    "changes": {
+      "breadth": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            11,
+            5,
+            4
+          ],
+          "17389": [
+            170,
+            48,
+            6,
+            2,
+            2
+          ],
+          "17390": [
+            203,
+            48,
+            15,
+            3,
+            3
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            5,
+            3,
+            2
+          ],
+          "17393": [
+            56,
+            48,
+            0,
+            0,
+            1
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 13,
+        "lost": 12
+      },
+      "combined": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            10,
+            0,
+            0
+          ],
+          "17389": [
+            170,
+            48,
+            6,
+            0,
+            0
+          ],
+          "17390": [
+            203,
+            48,
+            15,
+            0,
+            0
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            4,
+            0,
+            0
+          ],
+          "17393": [
+            56,
+            48,
+            1,
+            0,
+            0
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 0,
+        "lost": 0
+      },
+      "mass": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            8,
+            3,
+            5
+          ],
+          "17389": [
+            170,
+            48,
+            2,
+            1,
+            5
+          ],
+          "17390": [
+            203,
+            48,
+            15,
+            4,
+            4
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            1,
+            0,
+            3
+          ],
+          "17393": [
+            56,
+            48,
+            0,
+            0,
+            1
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 8,
+        "lost": 18
+      },
+      "pair_combined": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            10,
+            0,
+            0
+          ],
+          "17389": [
+            170,
+            48,
+            6,
+            0,
+            0
+          ],
+          "17390": [
+            203,
+            48,
+            15,
+            0,
+            0
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            4,
+            0,
+            0
+          ],
+          "17393": [
+            56,
+            48,
+            1,
+            0,
+            0
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 0,
+        "lost": 0
+      },
+      "timeline": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            9,
+            0,
+            1
+          ],
+          "17389": [
+            170,
+            48,
+            3,
+            0,
+            3
+          ],
+          "17390": [
+            203,
+            48,
+            12,
+            0,
+            3
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            3,
+            0,
+            1
+          ],
+          "17393": [
+            56,
+            48,
+            0,
+            0,
+            1
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 0,
+        "lost": 9
+      },
+      "volume": {
+        "days": {
+          "17388": [
+            172,
+            48,
+            10,
+            0,
+            0
+          ],
+          "17389": [
+            170,
+            48,
+            6,
+            0,
+            0
+          ],
+          "17390": [
+            203,
+            48,
+            15,
+            0,
+            0
+          ],
+          "17391": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "17392": [
+            112,
+            48,
+            4,
+            0,
+            0
+          ],
+          "17393": [
+            56,
+            48,
+            1,
+            0,
+            0
+          ],
+          "17394": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ]
+        },
+        "gained": 0,
+        "lost": 0
+      }
+    },
+    "input": {
+      "end": 5009759,
+      "flow_labels": {
+        "1": 189065,
+        "2": 7678921,
+        "4": 107205
+      },
+      "sha256": "c18e9ffcff035c7d0c9c4c480a670149fbe0a3aff8e459924203532331e23e88",
+      "source_windows": {
+        "2": 235297,
+        "3": 713,
+        "4": 3017
+      },
+      "start": 5007744
+    },
+    "model": "4850d74ca05d87115d9fc2775a001f7b44ca122989b13adb213e7a5ad5fba595",
+    "outcomes": {
+      "breadth": {
+        "available": 65,
+        "decisions": "20bb19110a9951ad7ff2d9fac418832cc62ba230e1a4ddc489fbc724d2234f0d",
+        "first_slot": 19,
+        "hits": 37,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 37,
+        "normal": 293,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 6,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      },
+      "combined": {
+        "available": 65,
+        "decisions": "42e082fdabf2a2dba095cca9246aefcb6b63e387f277bb58ca9be084142224d1",
+        "first_slot": 22,
+        "hits": 36,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 36,
+        "normal": 289,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 11,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      },
+      "mass": {
+        "available": 65,
+        "decisions": "4e0e9d5d89b8bdb22b8a07bfcafa01723c9e506600121e77d9fce9b3208d0521",
+        "first_slot": 13,
+        "hits": 26,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 26,
+        "normal": 296,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 14,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      },
+      "pair_combined": {
+        "available": 65,
+        "decisions": "42e082fdabf2a2dba095cca9246aefcb6b63e387f277bb58ca9be084142224d1",
+        "first_slot": 22,
+        "hits": 36,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 36,
+        "normal": 289,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 11,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      },
+      "timeline": {
+        "available": 65,
+        "decisions": "9acc0e18948df1f06d6b1be2743c8ec095a6c3a378312bedb4251679da1730dd",
+        "first_slot": 15,
+        "hits": 27,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 27,
+        "normal": 301,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 8,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      },
+      "volume": {
+        "available": 65,
+        "decisions": "5a768fe310a1bf72189228badf87940cde209181ed29971603d5dd6beca84dce",
+        "first_slot": 22,
+        "hits": 36,
+        "marked": 713,
+        "marked_hours": 65,
+        "marked_origins": 1,
+        "mixed": 36,
+        "normal": 289,
+        "opening_hits": 0,
+        "openings": 5,
+        "origins_found": 1,
+        "response": 11,
+        "reviewed": 336,
+        "unconfirmed": 0,
+        "windows": 239027
+      }
+    }
+  }
+}

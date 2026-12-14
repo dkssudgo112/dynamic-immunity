@@ -71,6 +71,12 @@ def cic(work, diagnostics):
             )
             while batch := db.fetchmany(16384):
                 for t, duration, s, label in batch:
+                    if t is None:
+                        check(
+                            i == 5 and duration is None and s is None and label is None
+                        )
+                        diagnostics["empty_rows"] += 1
+                        continue
                     delta = t - datetime(1970, 1, 1)
                     elapsed = (
                         delta.days * 86400 + delta.seconds
@@ -104,6 +110,8 @@ def audit(work, panel, labels, picks, meta):
             check(case not in (b"", b"---"))
             marked[key].add(case)
     check(counts == meta["flow_labels"] and facts.keys() == labels.keys())
+    if panel == "campus":
+        check(misc["empty_rows"] == 288602)
     for key, bits in facts.items():
         expected = (3 if bits & 2 else 1) if bits & 1 else 4 if bits & 4 else bits
         check(labels[key] == expected)

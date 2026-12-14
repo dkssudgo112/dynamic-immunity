@@ -1,0 +1,103 @@
+name: Review queue evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  development:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Rebuild development observations without credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$RUNNER_TEMP/study"
+          python -I -m pip install --only-binary=:all: --require-hashes -r .github/netflow-replay.txt
+          python benchmarks/external/queue_fetch.py "$base" 1
+          python benchmarks/external/flow_fetch.py "$base/dev" all
+          python -u benchmarks/external/queue_prepare.py "$base" fit
+      - name: Verify the six model selections and the constrained second ticket
+        run: |
+          set -euo pipefail
+          python -u benchmarks/external/queue_study.py "$RUNNER_TEMP/study" --verify
+
+  later:
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [office2, office3, office4, second1, second2, campus]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    env:
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+      PANEL: ${{ matrix.panel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the wheel and verify the public flow files
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -I -m venv "$RUNNER_TEMP/venv"
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -m pip install --only-binary=:all: --require-hashes -r .github/netflow-replay.txt
+          "$py" -I -c 'import dynamic_immunity as di, sys, pathlib; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          case "$PANEL" in
+            office*) source_id=1 ;;
+            second*) source_id=2 ;;
+            campus) source_id=cic ;;
+            *) exit 2 ;;
+          esac
+          "$py" benchmarks/external/queue_fetch.py "$RUNNER_TEMP/test" "$source_id"
+      - name: Rebuild relationships and compare the installed CLI on the busiest hour
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          "$py" -u benchmarks/external/queue_prepare.py "$RUNNER_TEMP/test" "$PANEL"
+          "$py" -u benchmarks/external/queue_operator.py "$RUNNER_TEMP/test" "$PANEL"
+      - name: Check both trajectories, masked observations and an independent label pass
+        run: |
+          set -euo pipefail
+          umask 077
+          "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/queue_eval.py "$RUNNER_TEMP/test" "$PANEL" --verify
+
+  sensitivity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Replay the same recorded week using the independent reconstruction
+        run: |
+          set -euo pipefail
+          umask 077
+          python -I -m pip install --only-binary=:all: --require-hashes -r .github/netflow-replay.txt
+          python -u benchmarks/external/queue_corrected.py "$RUNNER_TEMP/alternate" --verify

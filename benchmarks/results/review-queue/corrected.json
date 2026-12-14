@@ -1,0 +1,1079 @@
+{
+  "attempts_as_benign": 11979,
+  "changes": {
+    "breadth": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          0,
+          0,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          3,
+          2,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          2,
+          2
+        ]
+      },
+      "gained": 4,
+      "lost": 4
+    },
+    "combined": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    "g2_1": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          4,
+          4,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          3,
+          3,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          6,
+          6,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          4,
+          4,
+          3
+        ]
+      },
+      "gained": 17,
+      "lost": 6
+    },
+    "g2_1_masked": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          5,
+          5,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          3,
+          3,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          4,
+          4,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          2,
+          2,
+          3
+        ]
+      },
+      "gained": 14,
+      "lost": 6
+    },
+    "g4_1": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          4,
+          4,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          3,
+          3,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          6,
+          6,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          3,
+          3
+        ]
+      },
+      "gained": 16,
+      "lost": 6
+    },
+    "g4_1_masked": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          3,
+          3,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          4,
+          4,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          6,
+          6,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          4,
+          3,
+          2
+        ]
+      },
+      "gained": 16,
+      "lost": 5
+    },
+    "g5_2": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          0,
+          0,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          4,
+          3,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          2,
+          2
+        ]
+      },
+      "gained": 5,
+      "lost": 4
+    },
+    "g5_2_masked": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          0,
+          0,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          2,
+          2,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          1,
+          1,
+          3
+        ]
+      },
+      "gained": 3,
+      "lost": 6
+    },
+    "g6_1": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          0,
+          0,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          4,
+          3,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          2,
+          2
+        ]
+      },
+      "gained": 5,
+      "lost": 4
+    },
+    "g6_1_masked": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          0,
+          0,
+          2
+        ],
+        "17353": [
+          32,
+          20,
+          2,
+          2,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          1,
+          1,
+          3
+        ]
+      },
+      "gained": 3,
+      "lost": 6
+    },
+    "mass": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          3,
+          1,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          2,
+          2,
+          1
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 3,
+      "lost": 1
+    },
+    "timeline": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    "volume": {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          2,
+          1,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          4,
+          1,
+          0
+        ]
+      },
+      "gained": 2,
+      "lost": 0
+    }
+  },
+  "input": {
+    "end": 4998192,
+    "flow_labels": {
+      "1": 505431,
+      "2": 1594545
+    },
+    "sha256": "05727710f511c7be37779df7d51d5f6b35326680d5466937e22ad056240a4e47",
+    "source_windows": {
+      "1": 45,
+      "2": 7035,
+      "3": 104
+    },
+    "start": 4996943
+  },
+  "outcomes": {
+    "breadth": {
+      "available": 23,
+      "decisions": "07f4d45ed7fd5a88828ff05990f8461af94f6c768a1cca9c6289ec5e1080b9fa",
+      "first_slot": 5,
+      "hits": 6,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 5,
+      "normal": 92,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 3,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "combined": {
+      "available": 23,
+      "decisions": "c4f37a159fcdc0188ca349766002d89ab04d13285dfb43ae5bc1fe50bd94afee",
+      "first_slot": 6,
+      "hits": 6,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 4,
+      "normal": 92,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 2,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g2_1": {
+      "available": 23,
+      "decisions": "78b5750fac75b66036bd7d187aa680aa4e7799f7731bfcfe660b4294da508944",
+      "first_slot": 12,
+      "hits": 17,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 8,
+      "normal": 81,
+      "opening_hits": 4,
+      "openings": 17,
+      "origins_found": 3,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g2_1_masked": {
+      "available": 23,
+      "decisions": "5a2d01fa2ec51891a308985f24dffa211d4893bde7aa83db17d5f45318b271fc",
+      "first_slot": 11,
+      "hits": 14,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 8,
+      "normal": 84,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 3,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g4_1": {
+      "available": 23,
+      "decisions": "7292a7882142386f98576d1e2a83bd9a31c15eda02d05568ca8fcdf28d5be58a",
+      "first_slot": 12,
+      "hits": 16,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 9,
+      "normal": 82,
+      "opening_hits": 3,
+      "openings": 17,
+      "origins_found": 3,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g4_1_masked": {
+      "available": 23,
+      "decisions": "f1da8f6adb88ed840a65dd3471c000851a2da2cd66cf37f41f3c25105bb245bf",
+      "first_slot": 12,
+      "hits": 17,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 13,
+      "normal": 81,
+      "opening_hits": 3,
+      "openings": 17,
+      "origins_found": 5,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g5_2": {
+      "available": 23,
+      "decisions": "21d87df58245d51b86f8aab8268be4877b2efd7be7bbb08cab6cb7abedb21f57",
+      "first_slot": 2,
+      "hits": 7,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 6,
+      "normal": 91,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 4,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g5_2_masked": {
+      "available": 23,
+      "decisions": "97d878c4d371466c13e87813c4b94aae8a439e65a52993836829cebe77c2f46f",
+      "first_slot": 3,
+      "hits": 3,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 3,
+      "normal": 95,
+      "opening_hits": 0,
+      "openings": 17,
+      "origins_found": 2,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g6_1": {
+      "available": 23,
+      "decisions": "8019e96d356515e654b9f8f5a558cdb186d05bc74514ef99d76cb7d768bde433",
+      "first_slot": 2,
+      "hits": 7,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 6,
+      "normal": 91,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 4,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "g6_1_masked": {
+      "available": 23,
+      "decisions": "9df18383144b3207bcac925d15ba3b20de010f6f8f7c11e0ad910fe5b178e26b",
+      "first_slot": 3,
+      "hits": 3,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 3,
+      "normal": 95,
+      "opening_hits": 0,
+      "openings": 17,
+      "origins_found": 2,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "mass": {
+      "available": 23,
+      "decisions": "35ccdda98c47b3a40cda48f0a487abc9bbba454b79420e632c8d5732c01faf09",
+      "first_slot": 8,
+      "hits": 8,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 6,
+      "normal": 90,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 2,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "timeline": {
+      "available": 23,
+      "decisions": "c4f37a159fcdc0188ca349766002d89ab04d13285dfb43ae5bc1fe50bd94afee",
+      "first_slot": 6,
+      "hits": 6,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 4,
+      "normal": 92,
+      "opening_hits": 2,
+      "openings": 17,
+      "origins_found": 2,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    },
+    "volume": {
+      "available": 23,
+      "decisions": "616e1c502a58a3cc30dbec7371e61f4dd4b0eef785420e317288623529606b4d",
+      "first_slot": 7,
+      "hits": 8,
+      "marked": 149,
+      "marked_hours": 19,
+      "marked_origins": 7,
+      "mixed": 6,
+      "normal": 90,
+      "opening_hits": 3,
+      "openings": 17,
+      "origins_found": 3,
+      "response": 0,
+      "reviewed": 98,
+      "unconfirmed": 0,
+      "windows": 7184
+    }
+  },
+  "primary_gate": false,
+  "second_choices": [
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    },
+    {
+      "days": {
+        "17350": [
+          0,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17351": [
+          29,
+          20,
+          0,
+          0,
+          0
+        ],
+        "17352": [
+          24,
+          20,
+          2,
+          0,
+          0
+        ],
+        "17353": [
+          32,
+          20,
+          1,
+          0,
+          0
+        ],
+        "17354": [
+          64,
+          18,
+          3,
+          0,
+          0
+        ]
+      },
+      "gained": 0,
+      "lost": 0
+    }
+  ],
+  "shared_traffic": true
+}

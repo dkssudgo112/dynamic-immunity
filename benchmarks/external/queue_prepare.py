@@ -68,7 +68,7 @@ def source(work, name, tmp):
                  "Total Length of Fwd Packets"::BIGINT,greatest(0,"Flow Duration")//1000,
                  CASE WHEN lower(trim("Label"))='benign' THEN 2
                       WHEN "Label" IS NULL OR trim("Label")='' THEN 0 ELSE 1 END
-          FROM read_parquet(?)
+          FROM read_parquet(?) WHERE "Timestamp" IS NOT NULL
         """,
             files,
         )
@@ -98,6 +98,15 @@ def source(work, name, tmp):
     )
 
 
+def check_padding(db, files):
+    # The pinned conversion has whole null rows. Reject partial records with no timestamp.
+    count, *columns = db.execute(
+        'SELECT count(*), count(columns(*)) FROM read_parquet(?) WHERE "Timestamp" IS NULL',
+        [files],
+    ).fetchone()
+    check(len(columns) == 85 and count == 288602 and not any(columns))
+
+
 def raw_windows(work, name):
     import duckdb
 
@@ -117,6 +126,8 @@ def raw_windows(work, name):
         ) as db,
     ):
         query, files = source(work, name, Path(d))
+        if name == "campus":
+            check_padding(db, files)
         # One bounded private working table. Ordering inside a five-minute batch is immaterial.
         db.execute(
             "SELECT * FROM (" + query + ") AS f(t,s,d,p,o,k,n,b,u,m,y) ORDER BY t//300",
@@ -131,7 +142,7 @@ def raw_windows(work, name):
             yield w, items
 
 
-def tagged(work, name, labels, totals):
+def tagged(work, name, labels, totals, *, reader=raw_windows):
     @lru_cache(maxsize=65000)
     def alias(value):
         return hashlib.sha256((name + "\0" + value).encode()).hexdigest()
@@ -159,7 +170,7 @@ def tagged(work, name, labels, totals):
                 alias(p + "/" + str(o)),
             )
 
-    for w, items in raw_windows(work, name):
+    for w, items in reader(work, name):
         labels.clear()
         yield w, rows(items)
 
@@ -172,14 +183,14 @@ def verdict(bits):
     return bits
 
 
-def prepare(work, name):
+def prepare(work, name, *, reader=raw_windows):
     previous = PeerHistory()
     detector = classifier()
     counts = Counter()
     totals = Counter()
     labels = defaultdict(int)
     h = hashlib.sha256()
-    groups = tagged(work, name, labels, totals)
+    groups = tagged(work, name, labels, totals, reader=reader)
     tmp = work / (name + ".pending")
     start = end = None
     with tmp.open("wb") as out:

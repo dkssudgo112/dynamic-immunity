@@ -288,6 +288,8 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
+In the [fixed-workload study](benchmarks/external/QUEUE.md), the original combination selected 103 marked windows in 1,760 reviews. The sixth generation selected 140, gaining 84 and losing 47. Detection fell from 9 to 7 hits in the separate lab. Use `immunity flow-review --queue` for offline comparison. This does not change network enforcement.
+
 In a [four-corpus transfer study](benchmarks/external/CONTEXT.md), six further model turns added one true and 792 false alerts over the previous combination. The method remains an offline comparison. Use `immunity flow-review --journal` to measure first hits across rotated files and collect delayed judgements without changing policy.
 
 The [network study](benchmarks/external/NETWORK.md) compares six generations on later CTU-13 captures. The forest with AI additions flagged 30 of 824 marked source windows, up from 1 for the original forest and 9 with a relaxed threshold. Gains stalled after generation two. There were 161 further flags with no reliable label. `immunity flow-review` compares these methods offline on pseudonymous local flow records and optional independent labels. It cannot block traffic.
