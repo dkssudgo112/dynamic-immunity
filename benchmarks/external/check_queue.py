@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 
 from dynamic_immunity.control import flow_queue as queue
 from dynamic_immunity.control.flow_pairs import INPUT, PAIR
 from flow_independent import check, load
 from queue_author import allowed
+from queue_corrected import workspace
 from queue_eval import assess, lineage
 from queue_prepare import FIT, CTU, TEST
 from queue_second import improves, rank
@@ -98,6 +100,10 @@ def selection(model, second):
 
 
 def verify():
+    with TemporaryDirectory() as tmp:
+        fresh = Path(tmp) / "alternate"
+        check(not fresh.exists())
+        check(workspace(fresh).is_dir() and workspace(fresh) == fresh / "sensitivity")
     model = load(ROOT / "frozen.json")
     second = load(ROOT / "second.json")
     selection(model, second)

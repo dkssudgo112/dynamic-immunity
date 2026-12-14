@@ -113,10 +113,15 @@ def crosscheck(work, labels, meta):
     return attempts
 
 
-def run(work):
+def workspace(work):
     folder = work / "sensitivity"
-    folder.mkdir(mode=0o700, exist_ok=True)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     check(not folder.is_symlink())
+    return folder
+
+
+def run(work):
+    folder = workspace(work)
     download(folder, URL, META, "cic.zip")
     prepare(folder, "campus", reader=normalized)
     model = load(ROOT / "frozen.json")
