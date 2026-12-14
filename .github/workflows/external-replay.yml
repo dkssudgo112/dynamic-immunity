@@ -1,0 +1,95 @@
+name: External defensive replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      panel:
+        type: choice
+        description: Public data to download and evaluate on a disposable runner
+        options: [all, guide, csic, ecml, sr-bh, wcp]
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: ${{ fromJSON(inputs.panel == 'all' && '["guide","csic","ecml","sr-bh","wcp"]' || format('["{0}"]', inputs.panel)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PANEL: ${{ matrix.panel }}
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the two pinned Linux wheels for GUIDE
+        if: matrix.panel == 'guide'
+        run: |
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r .github/guide-replay.txt
+      - name: Fetch the selected public files without credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/replay"
+          mkdir -p "$root/data" "$root/http"
+          fetch_input() {
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --retry 2 --max-time 600 --max-filesize 1500000000 "$1" --output "$root/data/$2"
+          }
+          origin=https://raw.githubusercontent.com/msudol/Web-Application-Attack-Datasets/424c6e1c1951570473d9d6c0227eaaac6fdd6d02/OriginalDataSets
+          case "$PANEL" in
+            guide)
+              fetch_input https://www.kaggle.com/api/v1/datasets/download/microsoft/microsoft-security-incident-prediction guide.zip ;;
+            csic|ecml)
+              if [[ "$PANEL" = csic ]]; then
+                folder=csic_2010
+                files=(normalTrafficTraining.txt normalTrafficTest.txt anomalousTrafficTest.txt)
+              else
+                folder=ecml_pkdd/dataset_ecml_pkdd_train_test
+                files=(xml_train.txt xml_test.txt)
+              fi
+              mkdir -p "$root/data/csic/OriginalDataSets/$folder"
+              for file in "${files[@]}"; do
+                fetch_input "$origin/$folder/$file" "csic/OriginalDataSets/$folder/$file"
+              done ;;
+            sr-bh)
+              fetch_input https://dataverse.harvard.edu/api/access/datafile/6319496 sr-bh.csv ;;
+            wcp)
+              for file in legitimate.zip malicious.zip; do
+                fetch_input "https://downloads.openappsec.io/waf-comparison-project/$file" "$file"
+              done ;;
+            *) exit 1 ;;
+          esac
+      - name: Verify hashes, rebuild the measurements and check the frozen results
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/replay"
+          if [[ "$PANEL" = guide ]]; then
+            python -c 'import sys; from pathlib import Path; from guide import prepare; prepare(Path(sys.argv[1]))' "$root/data"
+            for phase in dev audit; do
+              python benchmarks/external/prospective_data.py "$root" guide "$phase"
+            done
+          else
+            python benchmarks/external/web_cases.py "$root/data" "$root/http" "$PANEL"
+            python - "$root" "$PANEL" <<'PY'
+          from pathlib import Path
+          import sys
+          from prospective_data import write_rows, web_vectors
+          root, site = Path(sys.argv[1]), sys.argv[2]
+          for phase in ("cal", "test"):
+              write_rows(root / f"{site}-{phase}.rows", web_vectors(root, site, phase))
+          PY
+          fi
+          python benchmarks/external/host_replay.py "$root" "$PANEL"
