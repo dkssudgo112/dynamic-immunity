@@ -1,0 +1,1267 @@
+{
+  "controls": {
+    "bm25": {
+      "full": {
+        "counts": {
+          "at1": 51,
+          "at10": 546,
+          "at20": 1088,
+          "at5": 257,
+          "top20_in_ten": 714
+        },
+        "order": "9d76921ff53bdaf6422c5862c9cab695bc145c77798f6fda5949810b88cf8058"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 170,
+          "at1": 28,
+          "at10": 431,
+          "at20": 891,
+          "at5": 198,
+          "contested_capacity": 255,
+          "delivered": 891,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 616
+        },
+        "order": "cd242603c4bec14431cc3d00a962dd007494ec05c5f5077402c8fb6621fba14e"
+      }
+    },
+    "breadth": {
+      "full": {
+        "counts": {
+          "at1": 44,
+          "at10": 456,
+          "at20": 916,
+          "at5": 234,
+          "top20_in_ten": 594
+        },
+        "order": "910bbc9f8f652ca41d980be03a66473a428c1f730a708915c40d190dce35d8e3"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 175,
+          "at1": 19,
+          "at10": 316,
+          "at20": 747,
+          "at5": 138,
+          "contested_capacity": 255,
+          "delivered": 896,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 462
+        },
+        "order": "67d226789ebd1f3c696316c6d794b7a4a22f571882d56d9a0b6bd7257a341c47"
+      }
+    },
+    "capped": {
+      "full": {
+        "counts": {
+          "at1": 55,
+          "at10": 546,
+          "at20": 1087,
+          "at5": 258,
+          "top20_in_ten": 714
+        },
+        "order": "d251204efbaf7f1348cfd1f7a5e6754218915f7faee13a2560aabbe484486fb4"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 170,
+          "at1": 27,
+          "at10": 432,
+          "at20": 890,
+          "at5": 197,
+          "contested_capacity": 255,
+          "delivered": 891,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 614
+        },
+        "order": "0230ab065adf35bd8df97e2750266838bedb38ea1a2f7e629849075ef8a0a0cf"
+      }
+    },
+    "local": {
+      "full": {
+        "counts": {
+          "at1": 56,
+          "at10": 544,
+          "at20": 1098,
+          "at5": 269,
+          "top20_in_ten": 670
+        },
+        "order": "a127f3a83d1ee5cac1003192767a12c1221490defbb6297b8e2e42bc854d9477"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 203,
+          "at1": 24,
+          "at10": 388,
+          "at20": 932,
+          "at5": 179,
+          "contested_capacity": 255,
+          "delivered": 924,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 560
+        },
+        "order": "fd513ce392b447ec0ae4e7610af60a7ba6ee56cb308378eda608e0c7de8b8fe2"
+      }
+    },
+    "tfidf": {
+      "full": {
+        "counts": {
+          "at1": 31,
+          "at10": 478,
+          "at20": 998,
+          "at5": 205,
+          "top20_in_ten": 637
+        },
+        "order": "b475762ac5d7acfbbe14c574608fea91a7b5fdff1293355534be2394d6e443ad"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 169,
+          "at1": 28,
+          "at10": 433,
+          "at20": 903,
+          "at5": 192,
+          "contested_capacity": 255,
+          "delivered": 890,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 621
+        },
+        "order": "ae96fafc027d43a7c0eb742326c747a1b7eb3a7b559f173c91a34e2868b86582"
+      }
+    },
+    "volume": {
+      "full": {
+        "counts": {
+          "at1": 15,
+          "at10": 250,
+          "at20": 546,
+          "at5": 106,
+          "top20_in_ten": 356
+        },
+        "order": "d9470779ac89c1e6741ae9f2b7e2e6d9e8a8086b88f15e8b858b7cb763416bd6"
+      },
+      "opening": {
+        "counts": {
+          "action_windows": 7002,
+          "actionable": 122,
+          "at1": 3,
+          "at10": 85,
+          "at20": 284,
+          "at5": 26,
+          "contested_capacity": 255,
+          "delivered": 843,
+          "high_in_competition": 269,
+          "tickets": 24130,
+          "top20_in_ten": 143
+        },
+        "order": "2dc2f1c894a23de2876e0aacedb8552517efbc73f19eef4ef47ee608639eaf0a"
+      }
+    }
+  },
+  "initial": {
+    "full": "local",
+    "opening": "local"
+  },
+  "input": {
+    "cases": 35916,
+    "grades": "a5f35adb2154294cb21f6989ace35d286048c62f85cc6ebf0e9ef4dbd065c1f5",
+    "largest": 2371,
+    "observations": "d3ae205b879d3e1f28eaeed1023ded5f6faa176a038268ebdd4382778212ce3e",
+    "organizations": 99,
+    "smallest": 51,
+    "split": "cecfdbd1080d1a88431ad01dce90e213b92d255bcbeedb7de3a28e23720b5a37"
+  },
+  "turns": [
+    {
+      "author": "claude-opus-5-5",
+      "merit": [
+        2916,
+        2382
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    s = 0\n    if counts[2] > 0:\n        s = (counts[9] + counts[4]) * 2 * f // (f + 1)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    d = counts[6]\n    b = 0\n    if d > 0:\n        b = 1\n    if d > 2:\n        b = 2\n    if d > 9:\n        b = 3\n    if d > 29:\n        b = 4\n    return [b]",
+        "def rank(counts):\n    ld = min(counts[6], 1000000)\n    s = 0\n    if counts[2] > 0:\n        s = min(counts[20], 1000000) + 3000 * ld // (ld + 4)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    v = counts[4]\n    b = 0\n    if v >= 2000:\n        b = 1\n    if v >= 4000:\n        b = 2\n    if v >= 6000:\n        b = 3\n    if v >= 8000:\n        b = 4\n    return [b]"
+      ],
+      "request": "26e2c02097190c663503e99b3c5a9bba725fb6e157610d1c3e8cc7f58d1b9096",
+      "results": {
+        "g1_1": {
+          "answers": {
+            "full": [
+              [
+                170,
+                170,
+                165,
+                60,
+                25
+              ],
+              [
+                34,
+                50,
+                148,
+                93,
+                75
+              ],
+              [
+                83,
+                84,
+                130,
+                64,
+                39
+              ]
+            ],
+            "opening": [
+              [
+                224,
+                147,
+                75,
+                7,
+                5
+              ],
+              [
+                148,
+                114,
+                134,
+                67,
+                69
+              ],
+              [
+                213,
+                150,
+                134,
+                19,
+                16
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 63,
+                "at10": 590,
+                "at20": 1175,
+                "at5": 278,
+                "top20_in_ten": 752
+              },
+              "order": "b00a716d2f58dbd1bf404d416fdc2dbbb393ecaf7d0feac988c7c7c1a10ea99e"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 188,
+                "at1": 28,
+                "at10": 458,
+                "at20": 946,
+                "at5": 208,
+                "contested_capacity": 255,
+                "delivered": 909,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 645
+              },
+              "order": "c546a80c7dbe0707c8fc94b1b2456d001f9bc8ff4368d95a5fde4757e9ade4c6"
+            }
+          }
+        },
+        "g1_2": {
+          "answers": {
+            "full": [
+              [
+                4,
+                30,
+                77,
+                185,
+                236
+              ],
+              [
+                146,
+                39,
+                86,
+                116,
+                71
+              ],
+              [
+                11,
+                104,
+                100,
+                108,
+                135
+              ]
+            ],
+            "opening": [
+              [
+                2,
+                4,
+                45,
+                185,
+                160
+              ],
+              [
+                191,
+                112,
+                95,
+                108,
+                88
+              ],
+              [
+                33,
+                97,
+                143,
+                146,
+                175
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 51,
+                "at10": 532,
+                "at20": 1072,
+                "at5": 245,
+                "top20_in_ten": 709
+              },
+              "order": "7a45d6ab1a3ae24ef1cee447af6d522ba0845d440aaa2d03720aff5e17f94358"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 162,
+                "at1": 28,
+                "at10": 396,
+                "at20": 846,
+                "at5": 169,
+                "contested_capacity": 255,
+                "delivered": 883,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 576
+              },
+              "order": "e30e8c03774e3a1b51ba676c3a2b67c567c2a5f7bdf680a9b28ccb58129d87e6"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2261,
+        "output": 1984
+      },
+      "winners": {
+        "full": "g1_1",
+        "opening": "local"
+      }
+    },
+    {
+      "author": "claude-opus-5-5",
+      "merit": [
+        2916,
+        2382
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    n = min(counts[14] + counts[24], 1000)\n    s = 0\n    if counts[2] > 0:\n        w = 2 * min(counts[9], 1000000) + min(counts[4], 1000000)\n        s = w * 2 * f // (f + 1)\n        s = s * 6 // (5 + n)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    n = counts[14] + counts[24]\n    b = 0\n    if n > 2:\n        b = 1\n    if n > 4:\n        b = 2\n    if n > 7:\n        b = 3\n    if n > 12:\n        b = 4\n    return [b]",
+        "def rank(counts):\n    sh = min(counts[8], 1000)\n    n = min(counts[14] + counts[15], 1000)\n    s = 0\n    if counts[2] > 0:\n        r = min(counts[20], 1000000) + min(counts[9], 1000000)\n        s = r * (1100 - sh) // 1100\n        s = s * 4 // (3 + n)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    k = counts[5]\n    d = counts[6]\n    b = 0\n    if k == 0:\n        if d > 0:\n            b = 1\n    else:\n        b = 2\n        if d > 0:\n            b = 3\n        if d > 9:\n            b = 4\n    return [b]"
+      ],
+      "request": "c3402e0b532fa01bb48cb308cd1c60c5d6109f5017e1d8ace0c5068d5c3f65ff",
+      "results": {
+        "g2_1": {
+          "answers": {
+            "full": [
+              [
+                164,
+                285,
+                54,
+                34,
+                20
+              ],
+              [
+                253,
+                151,
+                16,
+                11,
+                2
+              ],
+              [
+                245,
+                169,
+                8,
+                2,
+                9
+              ]
+            ],
+            "opening": [
+              [
+                167,
+                273,
+                4,
+                0,
+                0
+              ],
+              [
+                395,
+                150,
+                1,
+                0,
+                0
+              ],
+              [
+                324,
+                221,
+                1,
+                0,
+                0
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 58,
+                "at10": 557,
+                "at20": 1142,
+                "at5": 268,
+                "top20_in_ten": 713
+              },
+              "order": "7d7d03807397d4cd5bca946fa766739ad238f62d574fc9ac9f995725b10f5822"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 193,
+                "at1": 26,
+                "at10": 444,
+                "at20": 924,
+                "at5": 203,
+                "contested_capacity": 255,
+                "delivered": 914,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 617
+              },
+              "order": "84a6e1822c8908cd7e4f2151518a0e34b6628c2141cd70be97b911bafcec40a8"
+            }
+          }
+        },
+        "g2_2": {
+          "answers": {
+            "full": [
+              [
+                0,
+                1,
+                168,
+                283,
+                26
+              ],
+              [
+                18,
+                122,
+                22,
+                165,
+                185
+              ],
+              [
+                0,
+                0,
+                154,
+                274,
+                84
+              ]
+            ],
+            "opening": [
+              [
+                0,
+                0,
+                218,
+                200,
+                3
+              ],
+              [
+                57,
+                117,
+                100,
+                182,
+                113
+              ],
+              [
+                0,
+                0,
+                293,
+                262,
+                14
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 43,
+                "at10": 478,
+                "at20": 994,
+                "at5": 232,
+                "top20_in_ten": 626
+              },
+              "order": "30ffd101193801260dfe3bb5265dad60166f1b12422f2ddef969c0debd82b6c2"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 191,
+                "at1": 26,
+                "at10": 421,
+                "at20": 847,
+                "at5": 187,
+                "contested_capacity": 255,
+                "delivered": 912,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 585
+              },
+              "order": "7e279619ebdb1537ba0e22b049199df7b5bcbadf9bf5930688059c2a0ea0b574"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3023,
+        "output": 2634
+      },
+      "winners": {
+        "full": "g1_1",
+        "opening": "local"
+      }
+    },
+    {
+      "author": "claude-opus-5-5",
+      "merit": [
+        3238,
+        2382
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    s = 0\n    if counts[2] > 0:\n        s = (min(counts[9], 1000000) + min(counts[4], 1000000)) * 2 * f // (f + 1)\n        s = s + 4000 * d // (d + 8)\n        if counts[5] == 0:\n            s = s + 6000\n            if d > 0:\n                s = s + 6000\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    t = counts[0]\n    k = counts[5]\n    i = counts[4]\n    b = 0\n    if t == 0:\n        if k > 0:\n            b = 1\n    else:\n        b = 2\n        if k > 0:\n            b = 3\n            if i > 6000:\n                b = 4\n    return [b]",
+        "def rank(counts):\n    d = min(counts[6], 1000)\n    s = 0\n    if counts[2] > 0:\n        s = min(counts[20], 1000000) // 2 + min(counts[9], 1000000)\n        s = s + 6000 * d // (d + 4)\n        if counts[5] == 0:\n            s = s + 9000\n        a = min(counts[10], 1000)\n        s = s * 40 // (36 + min(a, 40) // 4)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    a = counts[10]\n    b = 0\n    if a > 1:\n        b = 1\n    if a > 3:\n        b = 2\n    if a > 10:\n        b = 3\n    if a > 50:\n        b = 4\n    return [b]"
+      ],
+      "request": "d17895cb89d141a08381fdc901904c2cef9544b794e68fcc2b69a1ab776e3aa3",
+      "results": {
+        "g3_1": {
+          "answers": {
+            "full": [
+              [
+                183,
+                371,
+                17,
+                6,
+                78
+              ],
+              [
+                156,
+                156,
+                4,
+                0,
+                19
+              ],
+              [
+                87,
+                217,
+                1,
+                5,
+                25
+              ]
+            ],
+            "opening": [
+              [
+                98,
+                264,
+                16,
+                1,
+                73
+              ],
+              [
+                244,
+                228,
+                19,
+                5,
+                42
+              ],
+              [
+                169,
+                318,
+                34,
+                0,
+                17
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 68,
+                "at10": 655,
+                "at20": 1322,
+                "at5": 309,
+                "top20_in_ten": 827
+              },
+              "order": "d04079aca9d8fd13f442f97c37174a2621bb4e5b29d0444e657eba1f00cc7c66"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 193,
+                "at1": 26,
+                "at10": 452,
+                "at20": 1024,
+                "at5": 194,
+                "contested_capacity": 255,
+                "delivered": 914,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 675
+              },
+              "order": "5b44033ecf1549739a30730ca6a8edc38bae4763b55e6ec75ab417e6f8928e00"
+            }
+          }
+        },
+        "g3_2": {
+          "answers": {
+            "full": [
+              [
+                288,
+                153,
+                106,
+                21,
+                10
+              ],
+              [
+                318,
+                54,
+                25,
+                7,
+                8
+              ],
+              [
+                278,
+                93,
+                27,
+                7,
+                7
+              ]
+            ],
+            "opening": [
+              [
+                368,
+                9,
+                0,
+                0,
+                0
+              ],
+              [
+                606,
+                7,
+                0,
+                0,
+                0
+              ],
+              [
+                600,
+                13,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 58,
+                "at10": 578,
+                "at20": 1191,
+                "at5": 291,
+                "top20_in_ten": 753
+              },
+              "order": "4faf9a92d345299b74d7c0230238ae751fa3e66dad17f730252b71f48e15f25d"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 187,
+                "at1": 18,
+                "at10": 377,
+                "at20": 895,
+                "at5": 173,
+                "contested_capacity": 255,
+                "delivered": 908,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 569
+              },
+              "order": "dc0a7156fd5efc662db264c1424d74ff028ec707705fea4d354f9d7452bd9d45"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3159,
+        "output": 3176
+      },
+      "winners": {
+        "full": "g3_1",
+        "opening": "local"
+      }
+    },
+    {
+      "author": "gpt-5.5",
+      "merit": [
+        3238,
+        2382
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    rep = min(counts[16], 1000)\n    s = 0\n    if counts[2] > 0:\n        r = min(counts[4], 1000000)\n        l = min(counts[9], 1000000)\n        b = min(counts[20], 1000000)\n        s = (r + l) * 2 * f // (f + 1)\n        s = s + b // 3\n        s = s + 5000 * d // (d + 6)\n        if counts[5] < 1:\n            s = s + 5000\n            if d > 0:\n                s = s + 4000\n        if counts[0] > 0:\n            s = s + r // 2\n            if r > 6000:\n                s = s + 3000\n        s = s - 2000 * sh // (sh + 80)\n        s = s - 2000 * rep // (rep + 12)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    if counts[6] > 0:\n        b = 1\n    if counts[6] > 3:\n        b = 2\n    if counts[8] > 50:\n        b = 3\n    if counts[8] > 150:\n        b = 4\n    return [b]",
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    rep = min(counts[16], 1000)\n    a = min(counts[10], 1000)\n    s = 0\n    if counts[2] > 0:\n        r = min(counts[4], 1000000)\n        l = min(counts[9], 1000000)\n        b = min(counts[20], 1000000)\n        t = min(counts[21], 1000000)\n        rare = max(r, l)\n        s = l * 2 + r + b // 2 + rare // 2 + t // 6\n        s = s * (100 + 50 * f // (f + 2)) // 100\n        if d < 2:\n            s = s + 6000\n        else:\n            if d < 8:\n                s = s + 3000\n        if counts[5] < 1:\n            s = s + 3000\n        if counts[0] > 0:\n            s = s + r // 2\n            if r > 5500:\n                s = s + 2500\n        s = s - 3000 * sh // (sh + 120)\n        s = s - 3000 * rep // (rep + 20)\n        s = s - 2000 * a // (a + 30)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    if counts[16] > 1:\n        b = 1\n    if counts[16] > 4:\n        b = 2\n    if counts[10] > 10:\n        b = 3\n    if counts[16] > 40:\n        b = 4\n    return [b]"
+      ],
+      "request": "24409d1179088f82b8ca7abef018b53f4ee5d31c8c379fdf2e9af44716160ee9",
+      "results": {
+        "g4_1": {
+          "answers": {
+            "full": [
+              [
+                145,
+                246,
+                111,
+                79,
+                69
+              ],
+              [
+                41,
+                78,
+                68,
+                82,
+                71
+              ],
+              [
+                36,
+                57,
+                88,
+                89,
+                70
+              ]
+            ],
+            "opening": [
+              [
+                206,
+                147,
+                25,
+                52,
+                29
+              ],
+              [
+                163,
+                83,
+                42,
+                107,
+                136
+              ],
+              [
+                99,
+                105,
+                88,
+                102,
+                137
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 67,
+                "at10": 650,
+                "at20": 1283,
+                "at5": 305,
+                "top20_in_ten": 820
+              },
+              "order": "4b59813356713ae0f4bfe6b9ef64e9e0b872a6bcacde78b8d4a975d9aafd409a"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 188,
+                "at1": 28,
+                "at10": 459,
+                "at20": 1003,
+                "at5": 201,
+                "contested_capacity": 255,
+                "delivered": 909,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 665
+              },
+              "order": "7bc776970fcb0e08449003843922657289e6ffc3bb23219c25890d18944d9d0d"
+            }
+          }
+        },
+        "g4_2": {
+          "answers": {
+            "full": [
+              [
+                396,
+                131,
+                26,
+                21,
+                11
+              ],
+              [
+                302,
+                73,
+                16,
+                10,
+                4
+              ],
+              [
+                316,
+                42,
+                13,
+                17,
+                17
+              ]
+            ],
+            "opening": [
+              [
+                463,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                520,
+                6,
+                0,
+                0,
+                0
+              ],
+              [
+                525,
+                1,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 61,
+                "at10": 585,
+                "at20": 1171,
+                "at5": 277,
+                "top20_in_ten": 738
+              },
+              "order": "35e42eec3a53e372129b5873c0f8d82bcba8bcb9b7379d87888b80154f4823be"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 195,
+                "at1": 25,
+                "at10": 464,
+                "at20": 966,
+                "at5": 209,
+                "contested_capacity": 255,
+                "delivered": 916,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 649
+              },
+              "order": "7da0e8080672a592257941df954d50f62e4724e27a6f23d50b33aec93fc9eecc"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2585,
+        "output": 4489
+      },
+      "winners": {
+        "full": "g3_1",
+        "opening": "local"
+      }
+    },
+    {
+      "author": "claude-opus-5-5",
+      "merit": [
+        3238,
+        2553
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    s = 0\n    if counts[2] > 0:\n        s = (min(counts[9], 1000000) + min(counts[4], 1000000)) * 2 * f // (f + 1)\n        s = s + 4000 * d // (d + 8)\n        s = s + min(counts[20], 1000000) // 5\n        if counts[5] == 0:\n            s = s + 6000\n            if d > 0:\n                s = s + 6000\n        if sh > 120:\n            s = s - 2500 * (sh - 120) // (sh + 200)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    a = counts[10]\n    if a > 1:\n        b = 1\n    if a > 5:\n        b = 2\n    if a > 20:\n        b = 3\n    if a > 100:\n        b = 4\n    return [b]",
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    s = 0\n    if counts[2] > 0:\n        l = min(counts[9], 1000000)\n        r = min(counts[4], 1000000)\n        s = 3 * l + r\n        s = s * (2 * f + 2) // (f + 2)\n        if d < 1:\n            s = s + 4000\n        if counts[5] < 1:\n            s = s + 5000\n        if counts[0] > 0:\n            s = s + r // 3\n        s = s * 400 // (400 + sh)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    if counts[5] < 1:\n        b = 1\n    if counts[0] > 0:\n        b = 2\n        if counts[4] > 6000:\n            b = 3\n        if counts[24] > 2:\n            b = 4\n    return [b]"
+      ],
+      "request": "7bfba4d014bed1d4f232260397b47d936e9050e5bd3f3d233dbd64a5eedc2018",
+      "results": {
+        "g5_1": {
+          "answers": {
+            "full": [
+              [
+                335,
+                218,
+                80,
+                14,
+                5
+              ],
+              [
+                271,
+                54,
+                4,
+                3,
+                6
+              ],
+              [
+                178,
+                117,
+                27,
+                6,
+                10
+              ]
+            ],
+            "opening": [
+              [
+                463,
+                8,
+                0,
+                0,
+                0
+              ],
+              [
+                511,
+                8,
+                0,
+                0,
+                0
+              ],
+              [
+                512,
+                7,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 70,
+                "at10": 652,
+                "at20": 1327,
+                "at5": 315,
+                "top20_in_ten": 823
+              },
+              "order": "1c383f2aac14366e603e2cf795e7acbe987c47f164774b93ab0cd7d3bacc7df9"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 196,
+                "at1": 27,
+                "at10": 471,
+                "at20": 1044,
+                "at5": 204,
+                "contested_capacity": 255,
+                "delivered": 917,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 688
+              },
+              "order": "6a7dfb118dfba76b49d482d7eb0450e7e697742b345defdd80a13f022681eac0"
+            }
+          }
+        },
+        "g5_2": {
+          "answers": {
+            "full": [
+              [
+                198,
+                46,
+                50,
+                131,
+                142
+              ],
+              [
+                102,
+                146,
+                50,
+                87,
+                38
+              ],
+              [
+                182,
+                9,
+                119,
+                61,
+                52
+              ]
+            ],
+            "opening": [
+              [
+                123,
+                18,
+                49,
+                158,
+                95
+              ],
+              [
+                144,
+                188,
+                92,
+                82,
+                41
+              ],
+              [
+                204,
+                19,
+                153,
+                95,
+                76
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 60,
+                "at10": 567,
+                "at20": 1131,
+                "at5": 283,
+                "top20_in_ten": 701
+              },
+              "order": "87af57edcdab5e084caa7456f4e8617d3d390e34c04c4f9236148e7887c86b38"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 204,
+                "at1": 26,
+                "at10": 443,
+                "at20": 958,
+                "at5": 202,
+                "contested_capacity": 255,
+                "delivered": 925,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 614
+              },
+              "order": "7ceae661e8f762cc6fae66e3131074e61af04f70044e7b91b2d893f4a06cf49e"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3739,
+        "output": 3015
+      },
+      "winners": {
+        "full": "g3_1",
+        "opening": "g5_2"
+      }
+    },
+    {
+      "author": "gpt-5.5",
+      "merit": [
+        3238,
+        2682
+      ],
+      "proposals": [
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    a = min(counts[10], 1000)\n    m = min(counts[16], 1000)\n    r = min(counts[4], 1000000)\n    l = min(counts[9], 1000000)\n    c = min(counts[20], 1000000)\n    s = 0\n    if counts[2] > 0:\n        s = l + r + c // 2\n        s = s * (2 * f + 2) // (f + 2)\n        if d < 1:\n            s = s + 3500\n        else:\n            s = s + 3000 * d // (d + 8)\n        if counts[5] < 1:\n            s = s + 7000\n            if counts[0] < 1:\n                s = s + 3000 + l // 4\n            else:\n                s = s + r // 4\n        else:\n            if counts[0] > 0:\n                s = s + r // 5\n        if counts[0] > 0:\n            if r < 3500:\n                s = s * 3 // 5\n        s = s * 700 // (700 + sh)\n        if a > 8:\n            p = a - 8\n            s = s * (200 + p) // (200 + 3 * p)\n        if m > 20:\n            q = m - 20\n            s = s * (120 + q) // (120 + 3 * q)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    x = counts[12]\n    if x > 2:\n        b = 1\n    if x > 10:\n        b = 2\n    if x > 40:\n        b = 3\n    if x > 120:\n        b = 4\n    return [b]",
+        "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    x = min(counts[12], 1000)\n    r = min(counts[4], 1000000)\n    l = min(counts[9], 1000000)\n    c = min(counts[20], 1000000)\n    t = min(counts[21], 1000000)\n    s = 0\n    if counts[2] > 0:\n        s = 4 * l + 2 * r + c + t // 2\n        s = s * (3 * f + 5) // (f + 5)\n        if d < 1:\n            s = s + 5000 + r // 2\n        else:\n            if sh < 60:\n                s = s + 2000\n        if counts[5] < 1:\n            s = s + 4000\n            if counts[0] < 1:\n                s = s + l // 3\n        if counts[0] > 0:\n            if r > 5500:\n                s = s + r // 2 + c // 4\n            else:\n                s = s * 3 // 4\n        s = s * 600 // (600 + sh)\n        if x > 30:\n            p = x - 30\n            s = s * (160 + p) // (160 + 3 * p)\n    return [max(0, min(1000000, s))]\ndef observe(counts):\n    b = 0\n    if counts[8] > 80:\n        b = 1\n    if counts[4] > 5000:\n        b = 2\n    if counts[6] < 1:\n        if counts[4] > 5000:\n            b = 3\n    if counts[0] > 0:\n        if counts[4] > 5500:\n            b = 4\n    return [b]"
+      ],
+      "request": "cc003253e7680a43fa312246c0b06a83fcb069cc74c446dd5728c2b751be4270",
+      "results": {
+        "g6_1": {
+          "answers": {
+            "full": [
+              [
+                155,
+                360,
+                88,
+                15,
+                4
+              ],
+              [
+                175,
+                166,
+                13,
+                3,
+                11
+              ],
+              [
+                174,
+                170,
+                20,
+                3,
+                1
+              ]
+            ],
+            "opening": [
+              [
+                186,
+                292,
+                8,
+                0,
+                0
+              ],
+              [
+                375,
+                128,
+                1,
+                0,
+                0
+              ],
+              [
+                326,
+                178,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 65,
+                "at10": 622,
+                "at20": 1277,
+                "at5": 308,
+                "top20_in_ten": 784
+              },
+              "order": "fe440871e344c3ab2c92436c753f23855d7bbbaaba448ba784816f881bc04c12"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 204,
+                "at1": 30,
+                "at10": 486,
+                "at20": 1033,
+                "at5": 223,
+                "contested_capacity": 255,
+                "delivered": 925,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 672
+              },
+              "order": "c7ca5cf40534493cacc947be8787bf47607736f3a3bb58c9c2c0a490fa476871"
+            }
+          }
+        },
+        "g6_2": {
+          "answers": {
+            "full": [
+              [
+                57,
+                13,
+                151,
+                76,
+                269
+              ],
+              [
+                155,
+                95,
+                67,
+                2,
+                105
+              ],
+              [
+                120,
+                34,
+                111,
+                67,
+                92
+              ]
+            ],
+            "opening": [
+              [
+                39,
+                1,
+                87,
+                89,
+                246
+              ],
+              [
+                204,
+                144,
+                65,
+                25,
+                90
+              ],
+              [
+                132,
+                8,
+                79,
+                164,
+                145
+              ]
+            ]
+          },
+          "score": {
+            "full": {
+              "counts": {
+                "at1": 59,
+                "at10": 566,
+                "at20": 1138,
+                "at5": 279,
+                "top20_in_ten": 705
+              },
+              "order": "599d591c133bd71dea8064281378523ae969d281969d1eb96322537b3101d2f1"
+            },
+            "opening": {
+              "counts": {
+                "action_windows": 7002,
+                "actionable": 198,
+                "at1": 30,
+                "at10": 462,
+                "at20": 927,
+                "at5": 208,
+                "contested_capacity": 255,
+                "delivered": 919,
+                "high_in_competition": 269,
+                "tickets": 24130,
+                "top20_in_ten": 631
+              },
+              "order": "16d528b8a994df5ad6eb95b298f1e1b3fb09e81db15533a3e81c23f8405b16e8"
+            }
+          }
+        }
+      },
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2925,
+        "output": 5887
+      },
+      "winners": {
+        "full": "g3_1",
+        "opening": "g6_1"
+      }
+    }
+  ]
+}

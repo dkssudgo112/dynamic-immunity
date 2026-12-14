@@ -1,0 +1,38 @@
+{
+  "controls": {
+    "full": "local",
+    "opening": "local"
+  },
+  "fields": [
+    "is_technique",
+    "frequency",
+    "frequency_with_cap",
+    "df_log2_plus_one",
+    "idf_milli",
+    "known",
+    "local_df",
+    "local_cases",
+    "local_share_per_thousand",
+    "local_idf_milli",
+    "alert_count",
+    "technique_mentions",
+    "all_mentions",
+    "capped_mentions",
+    "different_detectors",
+    "different_techniques",
+    "most_repeated",
+    "alerts_with_techniques",
+    "avg_history_length_x100",
+    "bm25_milli",
+    "capped_bm25_milli",
+    "tfidf_milli",
+    "alerts_in_first_slice",
+    "duration_minutes",
+    "distinct_capped_techniques",
+    "mean_history_mentions_when_present_x100"
+  ],
+  "winners": {
+    "full": "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    s = 0\n    if counts[2] > 0:\n        s = (min(counts[9], 1000000) + min(counts[4], 1000000)) * 2 * f // (f + 1)\n        s = s + 4000 * d // (d + 8)\n        if counts[5] == 0:\n            s = s + 6000\n            if d > 0:\n                s = s + 6000\n    return [max(0, min(1000000, s))]",
+    "opening": "def rank(counts):\n    f = min(counts[2], 1000)\n    d = min(counts[6], 1000)\n    sh = min(counts[8], 1000)\n    a = min(counts[10], 1000)\n    m = min(counts[16], 1000)\n    r = min(counts[4], 1000000)\n    l = min(counts[9], 1000000)\n    c = min(counts[20], 1000000)\n    s = 0\n    if counts[2] > 0:\n        s = l + r + c // 2\n        s = s * (2 * f + 2) // (f + 2)\n        if d < 1:\n            s = s + 3500\n        else:\n            s = s + 3000 * d // (d + 8)\n        if counts[5] < 1:\n            s = s + 7000\n            if counts[0] < 1:\n                s = s + 3000 + l // 4\n            else:\n                s = s + r // 4\n        else:\n            if counts[0] > 0:\n                s = s + r // 5\n        if counts[0] > 0:\n            if r < 3500:\n                s = s * 3 // 5\n        s = s * 700 // (700 + sh)\n        if a > 8:\n            p = a - 8\n            s = s * (200 + p) // (200 + 3 * p)\n        if m > 20:\n            q = m - 20\n            s = s * (120 + q) // (120 + 3 * q)\n    return [max(0, min(1000000, s))]"
+  }
+}

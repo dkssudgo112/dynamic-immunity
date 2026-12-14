@@ -1,0 +1,38 @@
+{
+  "accepted": {
+    "calls": 6,
+    "input": 17692,
+    "output": 21185
+  },
+  "attempts": [
+    {
+      "calls": 4,
+      "estimated_calls": 0,
+      "input": 12182,
+      "output": 10809,
+      "profile": "case-a",
+      "state": "ok"
+    },
+    {
+      "calls": 1,
+      "estimated_calls": 1,
+      "input": 6867,
+      "output": 4096,
+      "profile": "case-b",
+      "state": "invalid_reply"
+    },
+    {
+      "calls": 2,
+      "estimated_calls": 0,
+      "input": 5510,
+      "output": 10376,
+      "profile": "case-b",
+      "state": "ok"
+    }
+  ],
+  "calls": 7,
+  "estimated_calls": 1,
+  "input": 24559,
+  "output": 25281,
+  "unpriced_calls": 7
+}
