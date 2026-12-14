@@ -1,0 +1,238 @@
+{
+  "methods": {
+    "either": {
+      "added_fp": 205,
+      "added_tp": 267,
+      "cards": 222,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          229,
+          3
+        ],
+        "18011": [
+          385,
+          325
+        ],
+        "18012": [
+          277,
+          177
+        ],
+        "18013": [
+          244,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          86,
+          24
+        ]
+      },
+      "decisions": "53cb01a255ecae7673d1d079e4718272e7c17be3258a3015938e0805267a1b87",
+      "episodes": 165,
+      "episodes_at_start": 21,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 1,
+      "fn": 907,
+      "found_sources": 14,
+      "found_without_prior_case": 12,
+      "fp": 536,
+      "lost_tp": 0,
+      "marked_at_open": 158,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 750,
+      "missed_sources": 12,
+      "mixed_hits": 1275,
+      "reviewed": 2034,
+      "reviewed_sources": 20,
+      "sources": 15270,
+      "sources_with_normal_alerts": 11,
+      "tn": 28541,
+      "tp": 1498,
+      "within_two_more_windows": 7
+    },
+    "original": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 182,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "f2f69408af005a88011bc15c94dc0523113fa99d7ac336f3338f179a74b5c42e",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "found_without_prior_case": 12,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1562,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "same_source": {
+      "added_fp": 205,
+      "added_tp": 263,
+      "cards": 221,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          229,
+          3
+        ],
+        "18011": [
+          385,
+          325
+        ],
+        "18012": [
+          274,
+          177
+        ],
+        "18013": [
+          243,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          86,
+          24
+        ]
+      },
+      "decisions": "e095aa7b371ea88752a545aad7957b2a778c9ea51f217946be27b3b4e4126d5e",
+      "episodes": 165,
+      "episodes_at_start": 21,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 1,
+      "fn": 911,
+      "found_sources": 14,
+      "found_without_prior_case": 12,
+      "fp": 536,
+      "lost_tp": 0,
+      "marked_at_open": 157,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 750,
+      "missed_sources": 12,
+      "mixed_hits": 1271,
+      "reviewed": 2030,
+      "reviewed_sources": 20,
+      "sources": 15270,
+      "sources_with_normal_alerts": 11,
+      "tn": 28541,
+      "tp": 1494,
+      "within_two_more_windows": 7
+    },
+    "shape": {
+      "added_fp": 0,
+      "added_tp": 14,
+      "cards": 184,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          256,
+          116
+        ],
+        "18013": [
+          240,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "eef370952d1336cea3e8cead5490d0f6bcf9269b92c8fab5b190f096270d213a",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 1,
+      "fn": 1160,
+      "found_sources": 13,
+      "found_without_prior_case": 12,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 139,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1114,
+      "reviewed": 1576,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1245,
+      "within_two_more_windows": 7
+    }
+  },
+  "simulation_only": true,
+  "work": {
+    "observed_shifts": 18,
+    "sampled_alerts": 143,
+    "sampled_others": 172
+  }
+}

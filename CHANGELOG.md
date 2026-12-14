@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in source timelines, private resumable flow reviews, blind sampling and delayed labels. Report [four-corpus transfer results](benchmarks/external/CONTEXT.md) for six new model turns, including the failed early-coverage test. No changes to network enforcement.
+
 - Compare six real model turns with frozen network controls on [CTU-13](benchmarks/external/NETWORK.md). Add offline `immunity flow-review` for separate adjudications, review volume and per-source grouping. Later captures do not meet the sustained improvement criteria.
 
 - Add optional [local Coraza + CRS observation](docs/waf.md) for Rust and Python proxies, recorded WAF replay, and paired comparisons on four public HTTP panels.

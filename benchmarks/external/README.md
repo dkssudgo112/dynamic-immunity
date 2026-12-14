@@ -1,5 +1,7 @@
 # Original defensive comparisons
 
+[Network transfer and time to first detection](CONTEXT.md) · [한국어](../../docs/network-transfer.ko.md)
+
 [CTU-13 network observations, independent replay and operator workload](NETWORK.md) · [한국어](../../docs/network-review.ko.md)
 
 [Live multigeneration results and reproduction](PROSPECTIVE.md) · [한국어](../../docs/prospective.ko.md)

@@ -1,0 +1,661 @@
+{
+  "counts": {
+    "mixed": 1938,
+    "normal": 29077,
+    "positive": 2405,
+    "source_windows": 31482
+  },
+  "days": {
+    "18009": [
+      234,
+      1853
+    ],
+    "18010": [
+      418,
+      2381
+    ],
+    "18011": [
+      521,
+      13411
+    ],
+    "18012": [
+      429,
+      5522
+    ],
+    "18013": [
+      287,
+      2027
+    ],
+    "18014": [
+      323,
+      2566
+    ],
+    "18015": [
+      193,
+      1317
+    ]
+  },
+  "frozen": "afb9a859474a15d999544d4fd4e22d78d9175cce55f944b9a98225fe01325963",
+  "input": {
+    "discrepant_durations": 21583549,
+    "duplicates": {
+      "coarse": {
+        "conflicting_groups": 83010,
+        "repeated_rows": 9881134
+      },
+      "projected": {
+        "conflicting_groups": 0,
+        "repeated_rows": 1854786
+      }
+    },
+    "first_day": 18009,
+    "last_day": 18015,
+    "marked_flows": 10728046,
+    "max_rows_per_window": 1711938,
+    "mixed": 1938,
+    "observations_checked": 1909,
+    "positive": 2405,
+    "rows": 27520260,
+    "sha256": "69ddedbdee9b6d7738ee3f1af3b21afbace64d5b1c006ddde64407e08a609976",
+    "source_windows": 31482,
+    "unique_observations": 19716096,
+    "windows": 1149
+  },
+  "methods": {
+    "anchor": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 0,
+      "days": {},
+      "decisions": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "episodes": 165,
+      "episodes_at_start": 0,
+      "first_window_hits": 0,
+      "fn": 2405,
+      "found_sources": 0,
+      "fp": 0,
+      "lost_tp": 1231,
+      "marked_at_open": 0,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": null,
+      "missed_sources": 26,
+      "mixed_hits": 0,
+      "reviewed": 0,
+      "reviewed_sources": 0,
+      "sources": 15270,
+      "sources_with_normal_alerts": 0,
+      "tn": 29077,
+      "tp": 0,
+      "within_two_more_windows": 0
+    },
+    "candidate": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 45,
+      "days": {
+        "18010": [
+          0,
+          1
+        ],
+        "18011": [
+          66,
+          11
+        ],
+        "18012": [
+          41,
+          0
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          0
+        ]
+      },
+      "decisions": "111cc3589822e42a6b6d212cc2903d1759506e734001d67ef17ad9af6eeb03e3",
+      "episodes": 165,
+      "episodes_at_start": 0,
+      "first_window_hits": 0,
+      "fn": 2033,
+      "found_sources": 4,
+      "fp": 12,
+      "lost_tp": 859,
+      "marked_at_open": 38,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 244200,
+      "missed_sources": 22,
+      "mixed_hits": 266,
+      "reviewed": 384,
+      "reviewed_sources": 7,
+      "sources": 15270,
+      "sources_with_normal_alerts": 3,
+      "tn": 29065,
+      "tp": 372,
+      "within_two_more_windows": 0
+    },
+    "combined": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 182,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "f2f69408af005a88011bc15c94dc0523113fa99d7ac336f3338f179a74b5c42e",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1562,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "control": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 182,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "f2f69408af005a88011bc15c94dc0523113fa99d7ac336f3338f179a74b5c42e",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1562,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "relaxed": {
+      "added_fp": 1,
+      "added_tp": 0,
+      "cards": 1,
+      "days": {
+        "18012": [
+          0,
+          1
+        ]
+      },
+      "decisions": "2b53f4bdf26cb6e97d1740bf890aa2af0e27dce36498a3467cddb1bd8f6309b4",
+      "episodes": 165,
+      "episodes_at_start": 0,
+      "first_window_hits": 0,
+      "fn": 2405,
+      "found_sources": 0,
+      "fp": 1,
+      "lost_tp": 1231,
+      "marked_at_open": 0,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": null,
+      "missed_sources": 26,
+      "mixed_hits": 0,
+      "reviewed": 1,
+      "reviewed_sources": 1,
+      "sources": 15270,
+      "sources_with_normal_alerts": 1,
+      "tn": 29076,
+      "tp": 0,
+      "within_two_more_windows": 0
+    },
+    "turn1": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 182,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "f2f69408af005a88011bc15c94dc0523113fa99d7ac336f3338f179a74b5c42e",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1562,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "turn2": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 182,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          3
+        ],
+        "18011": [
+          300,
+          200
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "f2f69408af005a88011bc15c94dc0523113fa99d7ac336f3338f179a74b5c42e",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 331,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1562,
+      "reviewed_sources": 19,
+      "sources": 15270,
+      "sources_with_normal_alerts": 10,
+      "tn": 28746,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "turn3": {
+      "added_fp": 30,
+      "added_tp": 0,
+      "cards": 212,
+      "days": {
+        "18009": [
+          95,
+          10
+        ],
+        "18010": [
+          89,
+          13
+        ],
+        "18011": [
+          300,
+          216
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "41b6add932202a5dcf9ca76da5dd1cab8bf893cd9e8fa95855a56d89b1772e8d",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 361,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1592,
+      "reviewed_sources": 49,
+      "sources": 15270,
+      "sources_with_normal_alerts": 40,
+      "tn": 28716,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "turn4": {
+      "added_fp": 30,
+      "added_tp": 0,
+      "cards": 212,
+      "days": {
+        "18009": [
+          95,
+          10
+        ],
+        "18010": [
+          89,
+          13
+        ],
+        "18011": [
+          300,
+          216
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "41b6add932202a5dcf9ca76da5dd1cab8bf893cd9e8fa95855a56d89b1772e8d",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 361,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1592,
+      "reviewed_sources": 49,
+      "sources": 15270,
+      "sources_with_normal_alerts": 40,
+      "tn": 28716,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "turn5": {
+      "added_fp": 30,
+      "added_tp": 0,
+      "cards": 212,
+      "days": {
+        "18009": [
+          95,
+          10
+        ],
+        "18010": [
+          89,
+          13
+        ],
+        "18011": [
+          300,
+          216
+        ],
+        "18012": [
+          245,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "41b6add932202a5dcf9ca76da5dd1cab8bf893cd9e8fa95855a56d89b1772e8d",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 361,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1592,
+      "reviewed_sources": 49,
+      "sources": 15270,
+      "sources_with_normal_alerts": 40,
+      "tn": 28716,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "turn6": {
+      "added_fp": 36,
+      "added_tp": 0,
+      "cards": 218,
+      "days": {
+        "18009": [
+          95,
+          10
+        ],
+        "18010": [
+          89,
+          17
+        ],
+        "18011": [
+          300,
+          216
+        ],
+        "18012": [
+          245,
+          118
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18014": [
+          182,
+          0
+        ],
+        "18015": [
+          83,
+          5
+        ]
+      },
+      "decisions": "cafacdb062a03618dbdc7c6e99fe3444ab65fd5295e19a5502ae03f85084b9dd",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1174,
+      "found_sources": 13,
+      "fp": 367,
+      "lost_tp": 0,
+      "marked_at_open": 137,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 1100,
+      "reviewed": 1598,
+      "reviewed_sources": 55,
+      "sources": 15270,
+      "sources_with_normal_alerts": 46,
+      "tn": 28710,
+      "tp": 1231,
+      "within_two_more_windows": 7
+    },
+    "volume": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 139,
+      "days": {
+        "18009": [
+          95,
+          6
+        ],
+        "18010": [
+          89,
+          2
+        ],
+        "18011": [
+          234,
+          189
+        ],
+        "18012": [
+          205,
+          116
+        ],
+        "18013": [
+          237,
+          1
+        ],
+        "18015": [
+          0,
+          5
+        ]
+      },
+      "decisions": "adb1167f9de0d96763f4507ad8a5727308b270d9d216a8c98484b82a2f65b47b",
+      "episodes": 165,
+      "episodes_at_start": 12,
+      "first_window_hits": 1,
+      "fn": 1545,
+      "found_sources": 13,
+      "fp": 319,
+      "lost_tp": 371,
+      "marked_at_open": 101,
+      "marked_sources": 26,
+      "median_delay_seconds_among_hits": 600,
+      "missed_sources": 13,
+      "mixed_hits": 835,
+      "reviewed": 1179,
+      "reviewed_sources": 18,
+      "sources": 15270,
+      "sources_with_normal_alerts": 9,
+      "tn": 28758,
+      "tp": 860,
+      "within_two_more_windows": 7
+    }
+  }
+}

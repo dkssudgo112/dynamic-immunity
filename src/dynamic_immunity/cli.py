@@ -258,13 +258,21 @@ def cmd_prepare(args: argparse.Namespace) -> int:
 
 
 def cmd_flow_review(args: argparse.Namespace) -> int:
+    import sqlite3
     import time
     from .control.flow_review import review_file
     try:
+        if args.timeline or args.journal is not None or args.review_sample:
+            from .control.flow_journal import review
+            _print(review(args.input, time.time(), folder=args.journal, labels=args.labels,
+                          references=args.show_references, sample=args.review_sample))
+            return 0
+        if args.input is None:
+            raise ValueError("a flow file is required")
         _print(review_file(args.input, time.time(), labels=args.labels, references=args.show_references))
         return 0
-    except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError):
-        print("Flow comparison unavailable. Check the bundled study, closed windows, aliases and labels.",
+    except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError, sqlite3.Error, RecursionError):
+        print("Flow comparison unavailable. Check the private journal, closed windows, aliases, labels and profile.",
               file=sys.stderr)
         return 2
 
@@ -1321,9 +1329,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
     p.add_argument("--surface", choices=("server", "agent"), default="server")
     p = add("flow-review", cmd_flow_review, "compare frozen research scores on completed local network flows")
-    p.add_argument("input", type=Path)
+    p.add_argument("input", type=Path, nargs="?", help="new complete windows, omit only to revisit a journal")
     p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")
-    p.add_argument("--show-references", action="store_true", help="include up to 200 flagged local source aliases")
+    p.add_argument("--timeline", action="store_true", help="include first-hit and temporal research comparisons")
+    p.add_argument("--journal", type=Path, help="private folder for one tenant, retains a rolling 90-day timeline")
+    output = p.add_mutually_exclusive_group()
+    output.add_argument("--show-references", action="store_true", help="include up to 200 flagged local source aliases")
+    output.add_argument("--review-sample", type=int, default=0, metavar="N",
+                        help="blind sample of up to 200 unlabelled items, including unflagged ones")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")

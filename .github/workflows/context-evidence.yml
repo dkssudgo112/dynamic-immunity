@@ -1,0 +1,85 @@
+name: Early network detection evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  development:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Recompute all six selections on the original development data without credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$RUNNER_TEMP/study"
+          python benchmarks/external/flow_fetch.py "$base/source" all
+          for part in dev test; do
+            python -u benchmarks/external/flow_prepare.py "$base/source" "$part"
+          done
+          python -u benchmarks/external/context_study.py "$base" --verify
+
+  external:
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [UNSW-NB15, CICIDS2018, ToN-IoT, BoT-IoT]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    env:
+      PYTHONPATH: src:benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+      DATASET: ${{ matrix.corpus }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build an isolated wheel and verify the hash of a public NetFlow file
+        run: |
+          set -euo pipefail
+          umask 077
+          unset PYTHONPATH
+          python -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -m venv "$RUNNER_TEMP/venv"
+          installed="$RUNNER_TEMP/venv/bin/python"
+          "$installed" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$installed" -I -m pip install --only-binary=:all: --require-hashes -r .github/netflow-replay.txt
+          "$installed" -I -c 'import pathlib, sys, dynamic_immunity as di; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$installed" benchmarks/external/netflow_fetch.py "$RUNNER_TEMP/net" "$DATASET"
+          "$installed" -u benchmarks/external/netflow_windows.py "$RUNNER_TEMP/net" "$DATASET"
+      - name: Check a fresh operator process after every closed window of the peak replay
+        run: |
+          set -euo pipefail
+          umask 077
+          unset PYTHONPATH
+          "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/netflow_operator.py "$RUNNER_TEMP/net" "$DATASET"
+      - name: Compare every decision set, first-hit accounting and the delayed feedback diagnostic
+        run: |
+          set -euo pipefail
+          umask 077
+          python -u benchmarks/external/netflow_eval.py "$RUNNER_TEMP/net" "$DATASET" --verify &
+          original=$!
+          env -u PYTHONPATH python -B -u benchmarks/external/netflow_crosscheck.py "$RUNNER_TEMP/net" "$DATASET" &
+          separate=$!
+          python -u benchmarks/external/flow_feedback.py "$RUNNER_TEMP/net" "$DATASET" --verify &
+          history=$!
+          status=0
+          wait "$original" || status=1
+          wait "$separate" || status=1
+          wait "$history" || status=1
+          exit "$status"

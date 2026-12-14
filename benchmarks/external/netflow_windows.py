@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 import hashlib
 import json
 
-from dynamic_immunity.control.flow_review import HISTORY, describe, FIELDS
+from dynamic_immunity.control.flow_aggregate import Summary as Accumulator
+from dynamic_immunity.control.flow_review import HISTORY, describe
 from netflow_fetch import NAMES, MANIFEST, check, verified
 
 # The string identifiers and ports remain in the disposable conversion process. Input to the
@@ -74,35 +75,14 @@ def stream(db):
         yield from batch
 
 
-class Summary:
+class Summary(Accumulator):
     def __init__(self, verify):
-        self.times = Counter()
-        self.peers = Counter()
-        self.services = Counter()
-        self.sizes = Counter()
-        self.pairs = Counter()
+        super().__init__()
         self.verify = [] if verify else None
-        self.n = self.tcp = self.udp = self.oneway = self.single = self.short = self.small = 0
-        self.bytes = self.sent = self.ms = self.packets = 0
 
     def add(self, t, dst, proto, service, packets, size, sent, ms, n):
         key = (proto, service)
-        self.times[t] += n
-        self.peers[dst] += n
-        self.services[key] += n
-        self.sizes[size] += n
-        self.pairs[dst, key] += n
-        self.n += n
-        self.tcp += n * (proto == 6)
-        self.udp += n * (proto == 17)
-        self.single += n * (packets == 1)
-        self.oneway += n * (size == sent and size > 0)
-        self.short += n * (ms <= 1000)
-        self.small += n * (size <= 256)
-        self.packets += n * packets
-        self.bytes += n * size
-        self.sent += n * sent
-        self.ms += n * ms
+        super().add(t, dst, proto, key, packets, size, sent, ms, n)
         if self.verify is not None:
             if self.n <= 4000:
                 transport = "tcp" if proto == 6 else "udp" if proto == 17 else "other"
@@ -111,55 +91,7 @@ class Summary:
                 self.verify = None
 
     def values(self, window, history, degree):
-        n, k = self.n, len(self.peers)
-        old = set().union(*(p for _, (_, p) in history))
-
-        def pct(count):
-            return 100 * count // n
-
-        def peak(counts):
-            return pct(max(counts.values()))
-
-        x = (
-            n,
-            k,
-            len(self.services),
-            len(self.pairs),
-            pct(self.tcp),
-            pct(self.udp),
-            pct(self.oneway),
-            pct(self.single),
-            pct(self.short),
-            pct(self.small),
-            self.sent * 100 // max(1, self.bytes),
-            peak(self.peers),
-            peak(self.services),
-            peak(self.sizes),
-            pct(sum(c == 1 for c in self.peers.values())),
-            len(self.times),
-            peak(self.times),
-            max(self.times) - min(self.times),
-            n.bit_length(),
-            k.bit_length(),
-            self.packets.bit_length(),
-            self.bytes.bit_length(),
-            (self.bytes // n).bit_length(),
-            (self.packets // n).bit_length(),
-            (self.ms // n).bit_length(),
-            (self.sent // n).bit_length(),
-            ((self.bytes - self.sent) // n).bit_length(),
-            len(history),
-            history[-1][1][0] if history and history[-1][0] == window - 1 else 0,
-            max((len(peers) for _, (_, peers) in history), default=0),
-            100 * sum(d not in old for d in self.peers) // k,
-            sum(c for _, (c, _) in history) // max(1, len(history)),
-            sum(degree[d] for d in self.peers) // k,
-            100 * sum(degree[d] == 1 for d in self.peers) // k,
-            pct(len(self.sizes)),
-            peak(self.pairs),
-        )
-        check(len(x) == len(FIELDS) and min(x) >= 0)
-        result = tuple(min(255, v) for v in x)
+        result = super().values(window, history, degree)
         if self.verify is not None:
             check(result == describe(window, self.verify, history, degree))
         return result

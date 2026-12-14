@@ -1,0 +1,46 @@
+{
+  "checks": {
+    "eligible": true,
+    "normal_budget": true,
+    "three_corpora": false,
+    "two_improving_turns": false,
+    "workload_budget": true
+  },
+  "deployment": false,
+  "episodes_at_start": [
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    45
+  ],
+  "meets_transfer_criteria": false,
+  "per_corpus": {
+    "BoT-IoT": {
+      "early_gain": false,
+      "eligible": true,
+      "normal_budget": true,
+      "workload_budget": true
+    },
+    "CICIDS2018": {
+      "early_gain": true,
+      "eligible": true,
+      "normal_budget": true,
+      "workload_budget": true
+    },
+    "ToN-IoT": {
+      "early_gain": false,
+      "eligible": true,
+      "normal_budget": true,
+      "workload_budget": true
+    },
+    "UNSW-NB15": {
+      "early_gain": false,
+      "eligible": true,
+      "normal_budget": true,
+      "workload_budget": true
+    }
+  }
+}

@@ -288,6 +288,8 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
+In a [four-corpus transfer study](benchmarks/external/CONTEXT.md), six further model turns added one true and 792 false alerts over the previous combination. The method remains an offline comparison. Use `immunity flow-review --journal` to measure first hits across rotated files and collect delayed judgements without changing policy.
+
 The [network study](benchmarks/external/NETWORK.md) compares six generations on later CTU-13 captures. The forest with AI additions flagged 30 of 824 marked source windows, up from 1 for the original forest and 9 with a relaxed threshold. Gains stalled after generation two. There were 161 further flags with no reliable label. `immunity flow-review` compares these methods offline on pseudonymous local flow records and optional independent labels. It cannot block traffic.
 
 [Paired WAF measurements](benchmarks/external/WAF.md) cover 815,660 HTTP requests. A [58-day enterprise access study](benchmarks/external/AUTH.md) found that six model turns did not beat a simple statistical control. The local `immunity access-review` command uses that control for offline prioritization. The dashboard separately records human case judgements and checks proposed denial rules against confirmed normal activity.

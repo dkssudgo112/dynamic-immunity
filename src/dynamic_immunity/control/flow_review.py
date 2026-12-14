@@ -66,11 +66,11 @@ FIELDS = (
 KEYS = ("closed", "source", "destination", "service", "transport", "packets", "bytes", "sent", "duration_ms")
 
 
-def observations(windows, *, recent=None):
+def observations(windows):
     """Consume (window, rows) in order. Each row is a completed connection, in any order within a window."""
-    past = recent if recent is not None else deque()
-    previous = past[-1][0] if past else -1
-    size = sum(n for _, _, n in past)
+    past = deque()
+    previous = -1
+    size = 0
     for t, items in windows:
         require(type(t) is int and t > previous)
         previous = t
@@ -155,13 +155,16 @@ def describe(t, rows, lasts, degree):
     return tuple(min(255, x) for x in values)
 
 
-def read_rows(path, now):
+def read_rows(path, now, *, weighted=False):
     with Path(path).open("rb") as stream:
         n = 0
         while raw := stream.readline(2049):
-            n += 1
-            require(n <= MAX_ROWS)
             row = parse(raw, 2048)
+            require(type(row) is dict)
+            copies = row.pop("copies", 1) if weighted else 1
+            require(type(copies) is int and copies > 0)
+            n += copies
+            require(n <= MAX_ROWS)
             exact(row, KEYS)
             t, src, dst, service, transport, packets, size, sent, ms = (row[k] for k in KEYS)
             require(type(t) is int and 0 <= t // SPAN < int(now // SPAN))
@@ -169,7 +172,8 @@ def read_rows(path, now):
             require(transport in ("tcp", "udp", "other"))
             require(all(type(x) is int and 0 <= x < 2**53 for x in (packets, size, sent, ms)))
             require(sent <= size)
-            yield t, src, dst, service, transport, packets, size, sent, ms
+            event = (t, src, dst, service, transport, packets, size, sent, ms)
+            yield (*event, copies) if weighted else event
 
 
 def forest_score(trees, x):

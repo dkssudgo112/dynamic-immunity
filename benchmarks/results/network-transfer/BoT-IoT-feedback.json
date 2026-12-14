@@ -1,0 +1,190 @@
+{
+  "methods": {
+    "either": {
+      "added_fp": 87,
+      "added_tp": 567,
+      "cards": 99,
+      "days": {
+        "17666": [
+          1,
+          0
+        ],
+        "17672": [
+          369,
+          61
+        ],
+        "17673": [
+          269,
+          26
+        ],
+        "17686": [
+          158,
+          0
+        ]
+      },
+      "decisions": "6168216458aea66a152a70aca66e45b8749e39959891ac16f6d4e82e8796e649",
+      "episodes": 76,
+      "episodes_at_start": 26,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 0,
+      "fn": 486,
+      "found_sources": 5,
+      "found_without_prior_case": 2,
+      "fp": 87,
+      "lost_tp": 0,
+      "marked_at_open": 74,
+      "marked_sources": 8,
+      "median_delay_seconds_among_hits": 531900,
+      "missed_sources": 3,
+      "mixed_hits": 436,
+      "reviewed": 884,
+      "reviewed_sources": 5,
+      "sources": 20,
+      "sources_with_normal_alerts": 4,
+      "tn": 1603,
+      "tp": 797,
+      "within_two_more_windows": 0
+    },
+    "original": {
+      "added_fp": 0,
+      "added_tp": 0,
+      "cards": 56,
+      "days": {
+        "17666": [
+          1,
+          0
+        ],
+        "17672": [
+          37,
+          0
+        ],
+        "17673": [
+          34,
+          0
+        ],
+        "17686": [
+          158,
+          0
+        ]
+      },
+      "decisions": "9431d23590ffa9dcd61b1da4c6a83f5804ac431fe5c9390f60d7d7c7e4b5c492",
+      "episodes": 76,
+      "episodes_at_start": 15,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 0,
+      "fn": 1053,
+      "found_sources": 5,
+      "found_without_prior_case": 3,
+      "fp": 0,
+      "lost_tp": 0,
+      "marked_at_open": 56,
+      "marked_sources": 8,
+      "median_delay_seconds_among_hits": 531900,
+      "missed_sources": 3,
+      "mixed_hits": 99,
+      "reviewed": 230,
+      "reviewed_sources": 5,
+      "sources": 20,
+      "sources_with_normal_alerts": 0,
+      "tn": 1690,
+      "tp": 230,
+      "within_two_more_windows": 0
+    },
+    "same_source": {
+      "added_fp": 87,
+      "added_tp": 565,
+      "cards": 99,
+      "days": {
+        "17666": [
+          1,
+          0
+        ],
+        "17672": [
+          369,
+          61
+        ],
+        "17673": [
+          267,
+          26
+        ],
+        "17686": [
+          158,
+          0
+        ]
+      },
+      "decisions": "a8bb9a1c57288b0573f4fe37f115ba03afb43a6a3aa90ca42e49218ef7072b78",
+      "episodes": 76,
+      "episodes_at_start": 26,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 0,
+      "fn": 488,
+      "found_sources": 5,
+      "found_without_prior_case": 2,
+      "fp": 87,
+      "lost_tp": 0,
+      "marked_at_open": 74,
+      "marked_sources": 8,
+      "median_delay_seconds_among_hits": 531900,
+      "missed_sources": 3,
+      "mixed_hits": 434,
+      "reviewed": 882,
+      "reviewed_sources": 5,
+      "sources": 20,
+      "sources_with_normal_alerts": 4,
+      "tn": 1603,
+      "tp": 795,
+      "within_two_more_windows": 0
+    },
+    "shape": {
+      "added_fp": 0,
+      "added_tp": 8,
+      "cards": 56,
+      "days": {
+        "17666": [
+          1,
+          0
+        ],
+        "17672": [
+          37,
+          0
+        ],
+        "17673": [
+          42,
+          0
+        ],
+        "17686": [
+          158,
+          0
+        ]
+      },
+      "decisions": "4add894944f244382f191e3faa0ff8c0453f27d427ceb3b13d4b3a287d52e7a8",
+      "episodes": 76,
+      "episodes_at_start": 15,
+      "extra_sources_never_found_by_original": 0,
+      "first_window_hits": 0,
+      "fn": 1045,
+      "found_sources": 5,
+      "found_without_prior_case": 3,
+      "fp": 0,
+      "lost_tp": 0,
+      "marked_at_open": 56,
+      "marked_sources": 8,
+      "median_delay_seconds_among_hits": 531900,
+      "missed_sources": 3,
+      "mixed_hits": 107,
+      "reviewed": 238,
+      "reviewed_sources": 5,
+      "sources": 20,
+      "sources_with_normal_alerts": 0,
+      "tn": 1690,
+      "tp": 238,
+      "within_two_more_windows": 0
+    }
+  },
+  "simulation_only": true,
+  "work": {
+    "observed_shifts": 9,
+    "sampled_alerts": 61,
+    "sampled_others": 90
+  }
+}

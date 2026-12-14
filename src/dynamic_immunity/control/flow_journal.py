@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import sqlite3
 
+from . import flow_aggregate
 from . import flow_review as flow
 from .flow_timeline import CONTEXT, FirstHit, PeerHistory, rule
 from .model import HEX, parse, require
@@ -104,7 +105,7 @@ def _restore(db, last):
         batch = {}
         size = 0
         for _, src, n, encoded, vector in items:
-            require(HEX.fullmatch(src) and 0 < n <= flow.MAX_PER_WINDOW)
+            require(HEX.fullmatch(src) and 0 < n <= flow.MAX_ROWS)
             peers = json.loads(encoded)
             require(type(peers) is list and 0 < len(peers) <= n and all(HEX.fullmatch(v) for v in peers))
             require(type(vector) is bytes and len(vector) == len(flow.FIELDS))
@@ -122,10 +123,14 @@ def _restore(db, last):
 def _ingest(db, path, now, method):
     last = db.execute("SELECT max(w) FROM facts").fetchone()[0]
     recent, peer = _restore(db, last)
-    groups = groupby(flow.read_rows(path, now), key=lambda r: r[0] // flow.SPAN)
+    groups = groupby(flow.read_rows(path, now, weighted=True), key=lambda r: r[0] // flow.SPAN)
     metadata = {}
     n = 0
-    for w, vectors in flow.observations(groups, recent=recent):
+    first = None
+    for w, vectors in flow_aggregate.windows(groups, recent):
+        if first is None:
+            first = w
+        require(w - first < RETENTION)
         extended = peer.extend(w, vectors)
 
         def decisions():
@@ -266,6 +271,8 @@ def review(path, now, *, folder=None, labels=None, references=False, sample=0):
         profile=PROFILE,
         persistent=folder is not None,
         mode="offline_timeline",
+        timeline_evidence="failed_external_transfer",
+        baseline="combined",
         policy_changed=False,
         added=added,
         expired=expired,

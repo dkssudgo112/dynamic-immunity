@@ -1,5 +1,7 @@
 # AI가 새로운 네트워크 기록에서도 더 잘 찾았을까
 
+[후속 검증과 장기 기록 사용법](network-transfer.ko.md)에서는 별도 자료 네 종류에 여섯 세대를 추가로 시험하고 첫 탐지와 오탐을 측정했다.
+
 **기존 분류기에 AI가 작성한 계산식을 더하자 감염 표시가 있는 824개 구간 중 찾아낸 구간이 1개에서 30개로 늘었다.** 그러나 30개 중 26개가 하루에 집중됐다. 3세대부터는 추가 개선이 없었다. 정상으로 표시된 구간 1,298개에서 오탐은 없었지만, 정답을 모르는 구간 161개를 검토 대상으로 올렸다. 이 결과로 차단 정책을 바꾸지 않았다.
 
 [재현 방법](../benchmarks/external/NETWORK.md) · [선택한 계산식](../benchmarks/results/network-review/frozen.json) · [후속 시험](../benchmarks/results/network-review/audit.json) · [검토 업무량](../benchmarks/results/network-review/followup.json)
