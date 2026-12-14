@@ -1,0 +1,56 @@
+{
+  "fields": [
+    "rule_n",
+    "rule_positive",
+    "recent_n",
+    "recent_positive",
+    "context_n",
+    "context_positive",
+    "pair_n",
+    "pair_positive",
+    "shape_n",
+    "shape_positive",
+    "site_n",
+    "site_positive",
+    "last_verdict",
+    "days_since_verdict",
+    "previous_days_seen",
+    "days_since_seen",
+    "prior_groups",
+    "today_rule_groups",
+    "today_identical_groups",
+    "size_bin",
+    "outlier",
+    "rule_rate",
+    "pair_rate",
+    "context_rate",
+    "shape_rate",
+    "site_rate"
+  ],
+  "profiles": {
+    "guide-authored": {
+      "budget": 3,
+      "name": "g4_1",
+      "source": "def rank(counts):\n    prior = (counts[23] + 2 * counts[24] + counts[25]) // 4\n    prior = min(prior, 1000)\n    base = (1000 * counts[1] + 4 * prior) // (counts[0] + 4)\n    base = min(base, 1000)\n    pair = (1000 * counts[7] + 5 * base) // (counts[6] + 5)\n    pair = min(pair, 1000)\n    recent = (1000 * counts[3] + 2 * pair) // (counts[2] + 2)\n    recent = min(recent, 1000)\n    s = (2 * pair + recent) // 3\n    s = min(s, 1000)\n    if counts[12] == 2:\n        s = min(s + 20, 1000)\n    d = min(counts[13], 999)\n    fresh = 999 - d\n    same = min(counts[18], 499)\n    tie = fresh // 2 + same\n    tie = min(tie, 999)\n    total = s * 1000 + tie\n    total = min(total, 1000000)\n    return [max(0, total)]",
+      "threshold": 593001
+    },
+    "guide-control": {
+      "budget": 3,
+      "name": "active",
+      "source": null,
+      "threshold": 522
+    },
+    "nad-authored": {
+      "budget": 33,
+      "name": "g5_2",
+      "source": "def rank(counts):\n    prior = (counts[23] + counts[24] + 2 * counts[25]) // 4\n    prior = min(prior, 1000)\n    base = (1000 * counts[1] + 3 * prior) // (counts[0] + 3)\n    base = min(base, 1000)\n    s = (1000 * counts[7] + 4 * base) // (counts[6] + 4)\n    s = min(s, 1000)\n    ex = max(counts[17] - 50, 0)\n    ex = min(ex, 1000)\n    s = s * 400 // (400 + ex)\n    d = min(counts[13], 999)\n    fresh = 999 - d\n    same = min(counts[18], 499)\n    tie = fresh // 2 + same\n    tie = min(tie, 999)\n    total = s * 1000 + tie\n    total = min(total, 1000000)\n    return [max(0, total)]\ndef explore(counts):\n    prior = (counts[23] + counts[24] + 2 * counts[25]) // 4\n    prior = min(prior, 1000)\n    base = (1000 * counts[1] + 3 * prior) // (counts[0] + 3)\n    base = min(base, 1000)\n    pair = (1000 * counts[7] + 4 * base) // (counts[6] + 4)\n    pair = min(pair, 1000)\n    r = min(counts[21], 1000)\n    gap = abs(500 - r)\n    gap = min(gap, 500)\n    unc = 500 - gap\n    o = min(counts[20], 1)\n    e = (o * 1000 + unc) * 600 + pair * 100\n    e = min(e, 1000000)\n    return [max(0, e)]",
+      "threshold": 729471
+    },
+    "nad-control": {
+      "budget": 33,
+      "name": "active",
+      "source": null,
+      "threshold": 825
+    }
+  }
+}
