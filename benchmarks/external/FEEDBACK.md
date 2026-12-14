@@ -42,3 +42,7 @@ Test the same nondecreasing trajectory and two strict improvements, three of fou
 ### Visibility of rejected proposals
 
 The first model turn did not displace either control. Before opening any withheld panel, also record a separate best-authored-only trajectory for each task and endpoint using the same development criteria and first-on-tie rule. It starts at the first generation and cannot promote a rejected candidate. This makes progress or regressions visible when a strong incumbent never changes. Thresholds, sampling, work budgets and primary conclusions remain unchanged.
+
+### Exploratory follow-up on different stages of detector history
+
+After inspecting both primary results and the history breakdown, test one specific combination on the same data. Preserve all decisions, review choices and history of the active sampling control. For the binary endpoint use the development-selected authored classifier with its frozen threshold only on a detector's first observed day in a site. For all other cases keep the control classification. Use the same rule on both datasets. Check both the one- and six-intervening-day assumptions, all panels, individual gains and losses and differences from the active control. Compare blind and previously seen rules separately. No model calls or fitting. This analysis reuses exposed outcomes, cannot satisfy a promotion criterion and must not be enabled as an operating policy.
