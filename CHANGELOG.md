@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional [offline incident review](benchmarks/external/PRIORITY.md) with separate expert ranks, dated operator verdicts and resumable local history. Six model generations improved agreement with expert queues but displaced priority cases and did not establish better threat detection.
+
 - Compare model-written relationship measurements and review rankings under a [constant hourly budget](benchmarks/external/QUEUE.md). Replay consecutive files with `flow-review --queue --queue-from HOUR`. The separate lab and early detection criteria failed, so enforcement remains unchanged.
 
 - Add opt-in source timelines, private resumable flow reviews, blind sampling and delayed labels. Report [four-corpus transfer results](benchmarks/external/CONTEXT.md) for six new model turns, including the failed early-coverage test. No changes to network enforcement.

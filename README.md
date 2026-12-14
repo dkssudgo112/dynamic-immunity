@@ -288,6 +288,8 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
+Compare incident review orders offline with `immunity incident-review`. In [400 withheld GUIDE queues](benchmarks/external/PRIORITY.md), the overlap with expert top-ten lists rose from 2,302 to 2,637 out of 4,000. Confirmed threats among those selections fell from 1,002 to 989. The original list stays visible, and no alert or policy changes.
+
 In the [fixed-workload study](benchmarks/external/QUEUE.md), the original combination selected 103 marked windows in 1,760 reviews. The sixth generation selected 140, gaining 84 and losing 47. Detection fell from 9 to 7 hits in the separate lab. Use `immunity flow-review --queue` for offline comparison. This does not change network enforcement.
 
 In a [four-corpus transfer study](benchmarks/external/CONTEXT.md), six further model turns added one true and 792 false alerts over the previous combination. The method remains an offline comparison. Use `immunity flow-review --journal` to measure first hits across rotated files and collect delayed judgements without changing policy.

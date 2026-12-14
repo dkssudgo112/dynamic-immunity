@@ -37,3 +37,65 @@ After the main comparison closed, a disposition audit joined the already selecte
 This motivated a secondary time-forward check using the **unchanged** six generations. It cannot rescue the expert-ranking gate. Use one history per organization, including verified Train incidents completed before 8 June 2024 UTC. Assume their consistent labels became available by 12 June, after at least four days. The source has no actual review times. Withhold all Test labels from the selectors. Include only new Test cases whose complete observed time range is within 12–17 June UTC, with no matching case or alert identity in the organization's pre-cutoff training data. Select using only evidence in their opening quarter. Report the original 400 evaluation organizations and, separately, organizations outside all 499 expert queues. The latter group was not used for selecting the programs, but its Train component frequencies contributed to the original public reference, and earlier project research used GUIDE grades. This diagnostic is exploratory.
 
 Each organization supplies its own reference for the secondary task. Use one choice per nonempty opening interval, and report contested intervals separately. Compare local rarity, the AI opening score, historical confirmation alone, confirmation with ties broken by the local or AI score, and a guarded alternative to local rarity. Count at most one vote per detector per completed case. Among detectors with at least twelve past cases take the largest add-one smoothed confirmation rate, in integer thousandths. Assign unknowns neutral priority for rate sorting. A guarded switch from the original to the AI choice requires reliable history for both and at least 200 additional points. Report lost and gained confirmations instead of only the net. The known incident grouping and retrospective cohort filtering mean this is a simulation of operator review, not proof of real-time effectiveness.
+
+## Results and limits
+
+[한국어 안내와 사용법](../../docs/incident-priority.ko.md) · [Programs and development decisions](../results/incident-priority/trajectory.json) · [Usage](../results/incident-priority/usage.json) · [Held-out results](../results/incident-priority/assessment.json)
+
+The [frozen search](https://github.com/dkssudgo112/dynamic-immunity/commit/539a15f) produced twelve pairs of functions in six accepted generations. Four turns used Claude Opus 5.5 and two used GPT-5.5. One additional GPT response was invalid. The meter reserves an estimate for this call. Billing totals are unknown. Both initial controls were local rarity. The selected programs came from generation three for full evidence and generation six for opening evidence.
+
+| Correct choices in 400 withheld organizations | Control | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Full top ten out of 4,000 | 2,302 | 2,458 | 2,458 | 2,637 | 2,637 | 2,637 | 2,637 |
+| Opening top ten out of 4,000 | 1,655 | 1,655 | 1,655 | 1,655 | 1,655 | 1,835 | 1,974 |
+| Contested priority choices out of 988 | 763 | 763 | 763 | 763 | 763 | 777 | 785 |
+
+Among 171,534 cases there were 97,769 occupied intervals and 32,491 with multiple new cases. Only 988 of those had an expert top-ten candidate. Full results exceeded all six controls in each group. The paired 95% intervals for the change in overlap were +6.60 to +10.20 percentage points for full and +6.55 to +9.35 for opening. Full gained 622 and displaced 287 previous matches, including 13 expert first choices. Opening gained 454 and displaced 135, including 11 first choices. **The prespecified gate failed on retention and preservation of first choices.**
+
+Additional analyses after opening the reserve are exploratory.
+
+- The [grade audit](../results/incident-priority/grades.json) counted 1,002 confirmed, 1,928 benign-positive and 1,070 false-positive cases under local rarity, versus 989, 2,064 and 947 in the final full list. The expert list itself contained 927 confirmations. Keeping all ten original cases and picking one more per organization yielded 134 extra expert matches and 95 confirmations from the control's next case, or 219 and 99 from the first AI choice outside the ten. Both cost 400 additional reviews.
+- The reference had 246,424 cases outside the 499 organizations. [Removing it](../results/incident-priority/cold.json) changed full overlap to 2,302 versus 1,926 and opening to 1,660 versus 1,687. [Using just each organization's Train cases](../results/incident-priority/local.json), excluding cases in Test, yielded 2,302 versus 2,293 and 1,655 versus 1,637. The selection of up to three techniques can affect the control as well. No pooled data or frequency table ships with the product.
+- In the [later study](../results/incident-priority/memory.json) 744 out of 2,750 organizations had simultaneous new cases, giving 13,816 choices. Local rarity chose 2,723 confirmed cases, the opening program 2,700, past confirmations alone 3,077 and past confirmations with AI tie breaking 3,087. The latter gained 995 confirmed cases and displaced 631 versus local rarity, with 37 more false positives. The marginal difference versus history alone had a paired interval spanning zero. The guarded variant changed only twelve choices and found 2,726 confirmations. None of these results measures the proportion of attacks that never generated alerts.
+
+### Operator comparison
+
+Use `immunity incident-review --help` with completed 15-minute intervals and one organization per private directory. Supply one JSON line per alert with integer Unix seconds in `at`, lowercase 64-digit hexadecimal aliases in `scope`, `case`, `alert` and `detector`, and a list of up to 128 unique technique aliases in `techniques`. Use domain-separated HMACs under the organization's secret and a trusted collector. The CLI validates syntax only. It cannot establish provenance or anonymity.
+
+```sh
+immunity incident-review current.jsonl --reference past.jsonl --journal ./review
+immunity incident-review next.jsonl --journal ./review --feedback verdicts.jsonl
+immunity incident-review --journal ./review --labels ranks.jsonl --show-references
+```
+
+Put a disjoint local reference in the first import. Observation intervals must advance across imports. Dated feedback contains `scope`, `case`, receipt time `at` and `verdict` of `incident` or `benign`. Only earlier completed intervals can influence a choice. Supply ranks as separate `case` and `rank` records from 1 through at most 20. Ranks are evaluation-only. The original list and alternative remain separate. No runtime model calls, blocking, alert suppression or policy updates occur. The optional POSIX journal replays stored aliases and decisions on each run. Use protected storage and apply your own retention policy. The file has no built-in encryption or automatic expiry.
+
+### Reproduction
+
+Use the manual [priority evidence workflow](../../.github/workflows/priority-evidence.yml) or follow these steps from a clean checkout on Ubuntu with CPython 3.13, curl and several GB of private temporary storage. Check the data terms before downloading. The first data step fetches the pinned public archive, or verifies an existing copy at `$work/source/guide.zip`. No model credentials are needed. The check replays committed programs, and cannot establish that a repeat model request would return the same programs.
+
+```sh
+set -eu
+umask 077
+tmp=$(mktemp -d)
+work="$tmp/study"
+python3.13 -I -m venv "$tmp/venv"
+py="$tmp/venv/bin/python"
+"$py" -I -m pip install --no-deps .
+"$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/netflow-replay.txt
+export PYTHONPATH=benchmarks/external PYTHONDONTWRITEBYTECODE=1
+"$py" benchmarks/external/check_priority.py
+"$py" benchmarks/external/priority_data.py "$work" development
+"$py" benchmarks/external/priority_study.py "$work" --verify
+"$py" benchmarks/external/priority_data.py "$work" audit
+"$py" benchmarks/external/priority_audit.py "$work" all --verify
+"$py" benchmarks/external/priority_grades.py "$work" --verify
+python3.13 -S benchmarks/external/priority_independent.py "$work/source/guide.zip"
+"$py" benchmarks/external/priority_cold.py "$work" --verify
+"$py" benchmarks/external/priority_cold.py "$work" --local --verify
+"$py" benchmarks/external/priority_memory.py "$work" --verify
+"$py" benchmarks/external/priority_operator.py "$work" queues
+"$py" benchmarks/external/priority_operator.py "$work" memory
+```
+
+The standard-library reader reconstructs all 80 held-out order digests from the original CSVs without DuckDB or the installed engine. The CLI exercise covers the largest queue in each group and restarts across dated imports on two busy organizations. Keep all intermediate organization data private and remove the temporary workspace after verification. A second implementation and a separate runner are useful reproducibility checks. Independent teams, prospective customer trials and long-term results remain outstanding.
