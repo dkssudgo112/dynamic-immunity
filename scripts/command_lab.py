@@ -62,6 +62,7 @@ def redis(root, binary, protocol="redis", *, driver=False):
                                       DI_SITE_CLIENT=key, DI_COMMAND_POLICY=key))
         _, port, worker = outer.enter_context(reviewed(folder, keys(folder), "policy", spec, panel))
         policy = {"protocol": protocol, "mode": "gate", "reads_per_second": 100, "max_batch": 2,
+                  "requests": probes.REQUESTS, "protect_writes": True,
                   "scripts": probes.script_rules(), "responses": probes.RESPONSES, "max_transaction": 2,
                   "namespaces": {"orders": {"prefix": "ord:", "commands": ["GET", "SET", "MGET", "DEL"]},
                                  "finance": {"prefix": "fin:", "commands": ["GET", "MGET"]}},
@@ -133,9 +134,10 @@ def redis(root, binary, protocol="redis", *, driver=False):
         gate.refresh()
         report = poll()
         counts = report["systems"][0]["command_checks"]
-        require(report["stream_command_gates"] == 1 and counts["denied"] == 8
+        require(report["stream_command_gates"] == 1 and counts["denied"] == 10
                 and counts["adapter_denied"] == 1 and not counts["adapter_errors"])
         require(counts["response_denied"] == counts["transaction_rejected"] == counts["parameter_rejected"] == 1)
+        require(counts["input_rejected"] == counts["preflight_rejected"] == 1 and counts["script_rejected"] == 3)
         require(not counts["invalid_frames"])
         samples = command_guard.samples(gate.site, "data", 64)
         require(len(samples) == counts["seen"] and all("label" not in row for row in samples))
@@ -144,6 +146,7 @@ def redis(root, binary, protocol="redis", *, driver=False):
         return {"native_mtls": True, "direct_app_checked": driver, "fragment_and_pipeline": True, "learned_denials": counts["adapter_denied"],
                 "oversize_batches_blocked": 1, "mixed_namespace_deletes_blocked": 1,
                 "native_acl_without_gateway": True, "native_stats": True, "response_withheld": 1, "transaction_discarded": True,
+                "input_rejected": 1, "protected_exec_withheld": True,
                 "lua_rejected": 4, "mixed_transaction_rejected": 1, "eval_and_evalsha": True,
                 "blocked_commands_applied": 0, "inspected": counts["seen"], "other_principal_preserved": True}
 
@@ -153,10 +156,14 @@ UPDATE = "UPDATE amounts SET amount=7 WHERE id=1"
 PARAMETER = "SELECT amount FROM amounts WHERE id="
 PRIVATE = "SELECT 'visible' AS label UNION ALL SELECT 'restricted-sample'"
 CHANGE = "UPDATE amounts SET amount="
+ONE = CHANGE+"amount+1 WHERE id=1"
+BOTH = CHANGE+"amount+1"
+RETURNING = CHANGE+"amount+1 WHERE id=1 RETURNING 'restricted-sample'"
+BEGIN = "START TRANSACTION"
 
 
 def policy_for(protocol):
-    setup = [] if protocol == "postgresql" else [
+    setup = ["DEALLOCATE ALL"] if protocol == "postgresql" else [
         "SET NAMES 'utf8mb4' COLLATE 'utf8mb4_0900_ai_ci'", "SET @@session.autocommit = ON"]
     prepared = PARAMETER + ("$1" if protocol == "postgresql" else "?")
     statements = {hashlib.sha256(text.encode()).hexdigest():
@@ -169,11 +176,15 @@ def policy_for(protocol):
         "parameters": [{"kind": "integer", "min": 1, "max": 100}]}
     statements[hashlib.sha256(PRIVATE.encode()).hexdigest()] = {
         "resource": "labels", "target": "service.read", "units": 1}
-    return {"mode": "gate", "protocol": protocol, "statements": statements, "max_batch": 5, "reads_per_second": 3,
+    for text in (BEGIN, "COMMIT", "ROLLBACK", ONE, BOTH, RETURNING):
+        statements[hashlib.sha256(text.encode()).hexdigest()] = {
+            "target": "service.write", "units": 1, "resource": "amounts"}
+    return {"mode": "gate", "protocol": protocol, "protect_writes": True,
+            "max_affected_rows": 1, "statements": statements, "max_batch": 5, "reads_per_second": 3,
             "responses": {"max_bytes": 4096, "max_items": 10, "deny_contains": ["restricted-sample"]}}
 
 
-def direct_sql(db, protocol):
+def direct_sql(db, admin, protocol):
     statement = PARAMETER + "%s"
     key = hashlib.sha256(statement.encode()).hexdigest()
     policy = policy_for(protocol)
@@ -190,6 +201,18 @@ def direct_sql(db, protocol):
             raise RuntimeError("native query was not contained")
     require(app.status()["denied"] == app.status()["response_denied"] == 1)
     require(app.query(statement, (1,)) == [(42,)])
+    sql.query(admin, "INSERT INTO amounts VALUES (3, 12)")
+    try:
+        app.query(BOTH)
+    except PermissionError:
+        require(app.status()["rolled_back"] == 2)
+    else:
+        raise RuntimeError("the direct row limit did not stop the write")
+    require(sql.query(admin, "SELECT amount FROM amounts ORDER BY id FOR UPDATE") == [(42,), (12,)])
+    app.query(ONE)
+    require(sql.query(admin, SELECT) == [(43,)])
+    sql.query(admin, "UPDATE amounts SET amount=42 WHERE id=1")
+    sql.query(admin, "DELETE FROM amounts WHERE id=3")
 
 
 def databases(root, args):
@@ -207,10 +230,10 @@ def databases(root, args):
         sql.query(my, "GRANT UPDATE ON reports.amounts TO 'reader'@'localhost'")
         with closing(psycopg.connect(host=str(root/"ledger"), port=pgport, user="reader", password=pgpass,
                                      dbname="postgres", connect_timeout=4)) as direct:
-            direct_sql(direct, "postgresql")
+            direct_sql(direct, pg, "postgresql")
         with closing(mysql.connector.connect(user="reader", password=mypass, database="reports", use_pure=True,
                      unix_socket=str(root/"mysql"/"billing.sock"), connection_timeout=4, read_timeout=4)) as direct:
-            direct_sql(direct, "mysql")
+            direct_sql(direct, my, "mysql")
         inspection = {"records": policy_for("postgresql"), "sales": policy_for("mysql")}
         scope = sorted({target for entry in inspection.values() for target in commands.operation_scope(entry)})
         front = available_port()
@@ -273,22 +296,63 @@ def databases(root, args):
                 pass
             else:
                 raise RuntimeError("released the first row of a restricted response")
+            advance(2)
+            sql.query(admin, "INSERT INTO amounts VALUES (2, 12)")
+            check = "SELECT amount FROM amounts ORDER BY id FOR UPDATE"
+            before = [(42,), (12,)]
+            # The second connection takes a lock so an unfinished transaction cannot masquerade as a rollback.
+            sql.query(admin, "SET lock_timeout = '3s'" if admin is pg else "SET SESSION innodb_lock_wait_timeout=3")
+            for steps in ((ONE,), (BEGIN, BOTH), (BEGIN, ONE, PRIVATE), (BEGIN, ONE, ONE)):
+                guarded = connect()
+                for text in steps[:-1]:
+                    sql.query(guarded, text)
+                try:
+                    sql.query(guarded, steps[-1])
+                except (psycopg.OperationalError, mysql.connector.Error):
+                    pass
+                else:
+                    raise RuntimeError("a protected write was released prematurely")
+                require(sql.query(admin, check) == before)
+            if admin is pg:
+                guarded = connect()
+                sql.query(guarded, BEGIN)
+                try:
+                    sql.query(guarded, RETURNING)
+                except psycopg.OperationalError:
+                    pass
+                else:
+                    raise RuntimeError("a restricted write response reached the client")
+                require(sql.query(admin, check) == before)
+            for finish in ("ROLLBACK", "COMMIT"):
+                guarded = connect()
+                sql.query(guarded, BEGIN)
+                cur = guarded.cursor(**({} if admin is pg else {"prepared": True}))
+                cur.execute(CHANGE+"%s WHERE id=1", (43,), **({"prepare": True} if admin is pg else {}))
+                cur.close()
+                sql.query(guarded, finish)
+                expected = before if finish == "ROLLBACK" else [(43,), (12,)]
+                require(sql.query(admin, check) == expected)
         gate.refresh()
         report = poll()
         require(report["stream_command_gates"] == 2)
         result = {}
         for entry in report["systems"]:
             stats = entry["command_checks"]
-            require(stats["denied"] == 3 and stats["unknown"] == stats["burst"] == 1 and not stats["invalid_frames"])
-            require(stats["response_denied"] == stats["parameter_rejected"] == 1 and stats["parameter_checks"] == 4)
-            samples = command_guard.samples(gate.site, entry["channel"], 32)
+            require(stats["denied"] == 4 and stats["unknown"] == stats["burst"] == 1 and not stats["invalid_frames"])
+            pg_result = stats["protocol"] == "postgresql"
+            require(stats["response_denied"] == 4 + int(pg_result))
+            require(stats["parameter_rejected"] == 1 and stats["parameter_checks"] == 6)
+            require(stats["commit_prevented"] == 3 + int(pg_result) and stats["preflight_rejected"] == 1)
+            samples = command_guard.samples(gate.site, entry["channel"], 100)
             executions = [row["event"] for row in samples if row["event"]["verb"] == "EXECUTE" and row["target"] == "service.read"]
             require([op["pace"] for op in executions] == ["typical", "typical", "limit"])
             require(all(raw not in canonical([report, samples]) for raw in (pgpass.encode(), mypass.encode(),
                     SELECT.encode(), UPDATE.encode(), PARAMETER.encode(), b"restricted-sample")))
             result[stats["protocol"]] = {"inspected": stats["seen"], "prepared_reads": 2, "prepared_reads_blocked": 1,
-                                         "blocked_updates": 2, "row_unchanged": True,
-                                         "parameter_rejected": 1, "response_withheld": 1, "direct_app_checked": True}
+                                         "blocked_updates": 3, "approved_commit": True, "explicit_rollback": True,
+                                         "direct_row_limit_rollback": True,
+                                         "denied_transactions_unchanged": 3 + int(pg_result),
+                                         "parameter_rejected": 1, "response_withheld": stats["response_denied"], "direct_app_checked": True}
         return result
 
 

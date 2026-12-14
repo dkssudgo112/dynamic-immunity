@@ -7,6 +7,7 @@ from . import cache_wire
 from .command_values import MAX_ARGS, MAX_FRAME, Response, mysql_execute, pg_bind, release, write_frame
 from .commands import MAX_HANDLES, RESP, bound, sql_command
 from .model import require
+from .sql_boundary import Boundary
 
 # MySQL Classic client capability flags relevant to the packet format.
 PROTOCOL_41 = 0x200
@@ -34,7 +35,7 @@ def _bind(table, name, command):
     table[name] = command
 
 
-async def _pg_responses(reader, writer, allowed, ready, rule, check):
+async def _pg_responses(reader, writer, allowed, ready, rule, check, boundary=None):
     """A server error can skip Parse/Bind/Close until Sync. Acknowledge whole cycles in order."""
     failed = False
     result = None
@@ -43,12 +44,17 @@ async def _pg_responses(reader, writer, allowed, ready, rule, check):
         kind, length = head[:1], int.from_bytes(head[1:], "big")
         require(4 <= length <= MAX_FRAME and kind not in (b"G", b"H", b"W"))  # no COPY streams
         body = await reader.readexactly(length - 4)
-        if rule and (kind in (b"D", b"E") or result is not None):
+        writing = boundary and boundary.pending == "dml"
+        if rule and (kind in (b"D", b"E") or result is not None or (writing and kind == b"C")):
             if result is None:
                 result = Response(rule)
             result.append(head + body, int(kind == b"D"))
             if kind in (b"C", b"s", b"E"):
-                await release(result, writer, allowed, check)
+                if writing and kind == b"C":
+                    require(await check(boundary.pg_decision(result, body)))
+                    await write_frame(writer, result.buffer, allowed)
+                else:
+                    await release(result, writer, allowed, check, provisional=bool(boundary and boundary.affected))
                 result = None
             else:
                 require(kind in (b"D", b"N", b"A", b"S"))
@@ -58,11 +64,14 @@ async def _pg_responses(reader, writer, allowed, ready, rule, check):
             failed = True
         if kind == b"Z":
             require(len(body) == 1 and ready.empty())
+            if boundary:
+                require(body in (b"T", b"I", b"E"))
+                boundary.finish(body in (b"T", b"E"), failed=failed or body == b"E")
             ready.put_nowait(failed)
             failed = False
 
 
-async def _postgres(reader, writer, allowed, policy, check, ready):
+async def _postgres(reader, writer, allowed, policy, check, ready, boundary=None):
     header = await reader.readexactly(4)
     length = int.from_bytes(header, "big")
     require(8 <= length <= 10000)
@@ -84,18 +93,24 @@ async def _postgres(reader, writer, allowed, policy, check, ready):
         if startup_pending:
             require(not await ready.get())
             startup_pending = False
+        if boundary and boundary.pending:
+            require(kind in (b"S", b"H", b"X"), "one execution per protected cycle")
         if kind == b"Q":
             sql, rest = _string(body)
             require(not rest)
             statements.pop(b"", None)
             portals.pop(b"", None)
-            require(await check(sql_command(policy, sql)))
+            op = sql_command(policy, sql)
+            if sql.strip().upper() == b"DEALLOCATE ALL":
+                statements.clear()
+                portals.clear()
+            require(await check(boundary.start(op) if boundary else op))
         elif kind == b"P":
             statement, tail = _string(body)
             sql, params = _string(tail)
             require(len(params) == 2 + 4 * int.from_bytes(params[:2], "big"))
             op = sql_command(policy, sql, prepared=True)
-            if not op.approved and policy["mode"] == "gate":
+            if op.refused and policy["mode"] == "gate":
                 await check(op)
                 return
             require(len(params) <= 2 + MAX_ARGS*4)
@@ -118,7 +133,8 @@ async def _postgres(reader, writer, allowed, policy, check, ready):
             require(portal in portals and len(rest) == 4)
             # A suspended portal would split one result over multiple response budgets.
             require("responses" not in policy or rest == bytes(4))
-            require(await check(portals[portal]))
+            op = portals[portal]
+            require(await check(boundary.start(op) if boundary else op))
         elif kind in (b"C", b"D"):
             require(body[:1] in (b"S", b"P"))
             handle, rest = _string(body[1:])
@@ -178,7 +194,7 @@ def _columns(data):
     return int.from_bytes(data[1:3], "little")
 
 
-async def _response(front, back, allowed, prepared, handles, *, policy=None, check=None):
+async def _response(front, back, allowed, prepared, handles, *, policy=None, check=None, boundary=None):
     """Keep the server-assigned statement ID tied to its exact prepare response."""
     sequence = 1
 
@@ -194,6 +210,20 @@ async def _response(front, back, allowed, prepared, handles, *, policy=None, che
     rule = (policy or {}).get("responses")
     first_packet = await relay(hold=True)
     first = first_packet[4:]
+    if boundary and boundary.pending:
+        if first[0] == 0xff:
+            # Native errors may roll back an entire transaction. Never guess the next state.
+            raise PermissionError("protected SQL execution failed")
+        if first[0] == 0:
+            count, active = boundary.mysql_status(first)
+            if boundary.pending == "dml":
+                require(active, "write requires transactional storage")
+                result = Response(rule)
+                result.append(first_packet)
+                require(await check(boundary.decision(result, count)))
+            boundary.finish(active)
+        else:
+            require(boundary.pending == "read")
     if first[0] == 0xff and rule:
         error = Response(rule)
         error.append(first_packet)
@@ -228,16 +258,22 @@ async def _response(front, back, allowed, prepared, handles, *, policy=None, che
             if result:
                 result.append(packet, int(not end))
                 if end:
-                    await release(result, front[1], allowed, check)
+                    await release(result, front[1], allowed, check, provisional=bool(boundary and boundary.affected))
             else:
                 await write_frame(front[1], packet, allowed)
             if end:
+                if boundary and boundary.pending:
+                    require(row[0] == 0xfe and len(row) >= 5)
+                    status = int.from_bytes(row[3:5], "little")
+                    require(not status & 8)
+                    boundary.finish(bool(status & 1))
                 break
 
 
 async def _mysql(front, back, allowed, policy, check):
     attributes = await _handshake(front, back, allowed)
     handles, counts, types = {}, {}, {}
+    boundary = Boundary(policy) if policy.get("protect_writes") else None
     while True:
         packet = await _packet(front[0], 0)
         code, data = packet[4], packet[5:]
@@ -246,10 +282,11 @@ async def _mysql(front, back, allowed, policy, check):
             if attributes:
                 require(data.startswith(b"\0\1"))  # no extra query attributes
                 data = data[2:]
-            require(await check(sql_command(policy, data)))
+            op = sql_command(policy, data)
+            require(await check(boundary.start(op) if boundary else op))
         elif code == 0x16:  # COM_STMT_PREPARE
             prepared = sql_command(policy, data, prepared=True)
-            if not prepared.approved and policy["mode"] == "gate":
+            if prepared.refused and policy["mode"] == "gate":
                 await check(prepared)
                 return
         elif code == 0x17:  # COM_STMT_EXECUTE
@@ -262,7 +299,7 @@ async def _mysql(front, back, allowed, policy, check):
                 require(counts[handle] == len(rules))
                 valid, types[handle] = mysql_execute(data[9:], rules, attributes, types.get(handle, ()))
                 op = bound(op, valid)
-            require(await check(op))
+            require(await check(boundary.start(op) if boundary else op))
         elif code in (0x19, 0x1a):  # CLOSE / RESET
             require(len(data) == 4 and data in handles)
             types.pop(data, None)
@@ -271,6 +308,7 @@ async def _mysql(front, back, allowed, policy, check):
                 counts.pop(data, None)
         elif code == 0x1f:  # RESET_CONNECTION
             require(not data)
+            require(not boundary or not boundary.active)
             handles.clear()
             types.clear()
             counts.clear()
@@ -280,7 +318,7 @@ async def _mysql(front, back, allowed, policy, check):
         if code == 1:
             return
         if code != 0x19:
-            info = await _response(front, back, allowed, prepared, handles, policy=policy, check=check)
+            info = await _response(front, back, allowed, prepared, handles, policy=policy, check=check, boundary=boundary)
             if info:
                 handle, count = info
                 counts[handle] = count
@@ -294,8 +332,9 @@ async def exchange(front, back, allowed, policy, check, copy):
         return await _mysql(front, back, allowed, policy, check)
     if policy["protocol"] == "postgresql":
         ready = asyncio.Queue(maxsize=1)
-        requests = _postgres(front[0], back[1], allowed, policy, check, ready)
-        responses = _pg_responses(back[0], front[1], allowed, ready, policy.get("responses"), check)
+        boundary = Boundary(policy) if policy.get("protect_writes") else None
+        requests = _postgres(front[0], back[1], allowed, policy, check, ready, boundary)
+        responses = _pg_responses(back[0], front[1], allowed, ready, policy.get("responses"), check, boundary)
     else:
         if policy["protocol"] == "memcached":
             return await cache_wire.memcached(front, back, allowed, policy, check)

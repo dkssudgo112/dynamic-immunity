@@ -1,0 +1,47 @@
+{
+  "scope": "Disposable Unix sockets, generated ACL accounts, local modules and synthetic data",
+  "trials": [
+    {
+      "blocked_input_unchanged": true,
+      "gateway": false,
+      "inspected_successes": 4,
+      "other_account_preserved": true,
+      "responses_withheld": 2,
+      "server": "redis",
+      "transparent_commands": false,
+      "unregistered_command_denied": true,
+      "version": "7.0.15"
+    },
+    {
+      "blocked_input_unchanged": true,
+      "gateway": false,
+      "inspected_successes": 4,
+      "other_account_preserved": true,
+      "responses_withheld": 2,
+      "server": "redis",
+      "transparent_commands": true,
+      "unregistered_command_denied": true,
+      "version": "7.4.12"
+    },
+    {
+      "blocked_input_unchanged": true,
+      "gateway": false,
+      "inspected_successes": 4,
+      "other_account_preserved": true,
+      "responses_withheld": 2,
+      "server": "valkey",
+      "transparent_commands": true,
+      "unregistered_command_denied": true,
+      "version": "9.2.2"
+    }
+  ],
+  "versions": {
+    "redis": [
+      "7.0.15",
+      "7.4.12"
+    ],
+    "valkey": [
+      "9.2.2"
+    ]
+  }
+}

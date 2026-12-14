@@ -59,6 +59,12 @@
           "keys": 1,
           "parameters": []
         }
+      },
+      "requests": {
+        "max_bytes": 65536,
+        "deny_contains": [
+          "restricted-input"
+        ]
       }
     },
     "records": {

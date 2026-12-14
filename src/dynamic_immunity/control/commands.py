@@ -5,6 +5,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field, replace
 
+from . import lua_review, sql_boundary
 from .command_values import MAX_ARGS, MAX_FRAME, accepts, validate_parameters, validate_responses
 from .model import HEX, exact, name, require
 
@@ -49,6 +50,8 @@ class Command:
     statement: str = field(default="", repr=False)
     parameters: bool = False
     issue: str = ""
+    action: str = ""
+    script: lua_review.Analysis | None = field(default=None, repr=False)
 
     @property
     def refused(self):
@@ -60,12 +63,27 @@ def validate(policy):
     kind = policy["protocol"]
     require(kind in (*CACHES, "postgresql", "mysql"))
     table = "namespaces" if kind in CACHES else "statements"
-    fields = {"protocol", "mode", table, "max_batch", "reads_per_second", "adapter", "share_findings", "responses"}
+    fields = {"protocol", "mode", table, "max_batch", "reads_per_second", "adapter",
+              "share_findings", "responses", "protect_writes"}
+    if kind in CACHES:
+        fields.add("requests")
+    elif "max_affected_rows" in policy:
+        fields.add("max_affected_rows")
+        limit = policy["max_affected_rows"]
+        require(policy.get("protect_writes") and type(limit) is int and 1 <= limit <= 1_000_000)
     if kind in RESP:
         fields.update(("scripts", "max_transaction"))
     require(set(policy) <= fields)
     if "responses" in policy:
         validate_responses(policy["responses"])
+    if "requests" in policy:
+        exact(policy["requests"], ("max_bytes", "deny_contains"))
+        validate_responses(dict(policy["requests"], max_items=1))
+    if "protect_writes" in policy:
+        require(type(policy["protect_writes"]) is bool)
+        if policy["protect_writes"]:
+            require("responses" in policy and policy["mode"] == "gate",
+                    "pre-commit checks require a gate with response limits")
     if "max_transaction" in policy:
         require(type(policy["max_transaction"]) is int and 1 <= policy["max_transaction"] <= 128)
     require(type(policy.get("share_findings", False)) is bool)
@@ -137,7 +155,14 @@ def operation_scope(policy):
 
 def summary(policy):
     """Expose the reviewed scope without publishing local prefixes or statement hashes."""
-    return {"protocol": policy["protocol"], "mode": policy["mode"], "targets": operation_scope(policy)}
+    result = {"protocol": policy["protocol"], "mode": policy["mode"], "targets": operation_scope(policy)}
+    if "requests" in policy:
+        result["request_checks"] = True
+    if policy.get("protect_writes"):
+        result["protect_writes"] = True
+        if policy["protocol"] not in CACHES:
+            result["max_affected_rows"] = policy.get("max_affected_rows", policy["max_batch"])
+    return result
 
 
 def facts(policy):
@@ -145,24 +170,43 @@ def facts(policy):
 
 
 def _script(policy, verb, args, cached):
-    if len(args) >= 3:
-        if verb in ("EVAL", "EVAL_RO"):
-            fingerprint = hashlib.sha256(args[1]).hexdigest()
-        else:
-            fingerprint = cached.get(args[1].lower()) if len(args[1]) == 40 else None
-        spec = policy.get("scripts", {}).get(fingerprint)
-        if spec and verb.endswith("_RO") == (spec["target"] != WRITE):
-            alias, n = spec["namespace"], spec["keys"]
-            prefix = policy["namespaces"][alias]["prefix"].encode()
-            if args[2] == str(n).encode() and len(args) >= 3+n and all(
-                    key.startswith(prefix) for key in args[3:3+n]):
-                valid = accepts(spec["parameters"], args[3+n:])
-                return Command(verb, spec["target"], alias, n, parameters=True,
-                               issue="" if valid else "parameter")
-    return Command(verb, ADMIN, "other", approved=False)
+    denied = Command(verb, ADMIN, "other", approved=False, issue="script")
+    if len(args) < 3:
+        return denied
+    scripts = policy.get("scripts", {})
+    if verb in ("EVALSHA", "EVALSHA_RO"):
+        analysis = cached.get(args[1].lower()) if len(args[1]) == 40 else None
+    else:
+        body = args[2] if verb == "LOAD" else args[1]
+        if hashlib.sha256(body).hexdigest() not in scripts:
+            return denied
+        analysis = lua_review.analyze(body)
+    if not analysis or analysis.digest not in scripts:
+        return denied
+    spec = scripts[analysis.digest]
+    alias, n = spec["namespace"], spec["keys"]
+    namespace = policy["namespaces"][alias]
+    if not analysis.matches(spec, namespace):
+        return denied
+    if verb == "LOAD":
+        return Command("LOAD", ADMIN, alias, script=analysis)
+    prefix = namespace["prefix"].encode()
+    if (verb.endswith("_RO") != (spec["target"] != WRITE) or args[2] != str(n).encode()
+            or len(args) < 3+n or not all(k.startswith(prefix) for k in args[3:3+n])):
+        return denied
+    valid = accepts(spec["parameters"], args[3+n:])
+    return Command(verb, spec["target"], alias, len(analysis.keys), parameters=True,
+                   issue="" if valid else "parameter", script=analysis)
 
 
-def redis_command(policy, args, cached=None):
+def redis_command(policy, args, cached=None, *, direct=False):
+    op = _redis_command(policy, args, cached or {})
+    if op is None:
+        return None
+    return cache_request(policy, op, args[1:], direct=direct)
+
+
+def _redis_command(policy, args, cached):
     # AUTH and HELLO retain native Redis authentication. No credential argument is a feature.
     op = args[0].upper() if 0 < len(args[0]) <= 32 else b""
     if op in CONTROL or (op == b"CLIENT" and len(args) >= 2 and len(args[1]) <= 16
@@ -170,11 +214,9 @@ def redis_command(policy, args, cached=None):
         return None
     verb = op.decode("ascii") if op.isascii() else ""
     if verb == "SCRIPT" and len(args) == 3 and args[1].upper() == b"LOAD":
-        rule = policy.get("scripts", {}).get(hashlib.sha256(args[2]).hexdigest())
-        if rule:
-            return Command("LOAD", ADMIN, rule["namespace"])
+        return _script(policy, "LOAD", args, cached)
     if verb in ("EVAL", "EVAL_RO", "EVALSHA", "EVALSHA_RO"):
-        return _script(policy, verb, args, cached or {})
+        return _script(policy, verb, args, cached)
     if verb not in REDIS:
         return Command(verb if verb in BULK else "OTHER", EXPORT if verb in BULK else ADMIN, "other", approved=False)
     require(len(args) > 1, "missing key")
@@ -210,12 +252,18 @@ def sql_command(policy, sql, *, prepared=False):
     if not entry or not sql or b"\x00" in sql:
         return Command("OTHER", ADMIN, "other", approved=False)
     missing = not prepared and bool(entry.get("parameters"))
+    action = ""
+    issue = "parameter" if missing else ""
+    if policy.get("protect_writes"):
+        action = sql_boundary.operation(sql, entry["target"], prepared)
+        if not action:
+            issue = "preflight"
     return Command("EXECUTE" if prepared else "QUERY", entry["target"], entry["resource"], entry["units"],
-                   statement=fingerprint, parameters=missing, issue="parameter" if missing else "")
+                   statement=fingerprint, parameters=missing, action=action, issue=issue)
 
 
 def bound(op, accepted):
-    return replace(op, parameters=True, issue="" if accepted else "parameter")
+    return replace(op, parameters=True, issue=op.issue if accepted else "parameter")
 
 
 def acl_preview(policy, user):
@@ -236,7 +284,7 @@ def acl_preview(policy, user):
     return {"active": False, "protocol": policy["protocol"], "user": user,
             "acl": " ".join(["user", user, "reset", "off", "-@all", "+ping", *selectors]),
             "scope": "native command and key permissions only",
-            "excluded": ["scripts", "transactions", "rate", "batch", "responses", "adapter"]}
+            "excluded": ["scripts", "transactions", "rate", "batch", "requests", "responses", "protect_writes", "adapter"]}
 
 
 def cache_stats(policy, data):
@@ -273,3 +321,33 @@ def cache_stats(policy, data):
     require(counters, "supply an INFO commandstats snapshot")
     return {"scope": "server totals", "verified_operations": 0, "commands": counters,
             "outside_contract": sorted(v for v in counters if v != "OTHER" and v not in declared)}
+
+
+def _possible_replies(op, args, direct):
+    """Enumerate successful mutation replies. An empty set means the effect is not predictable."""
+    if (op.verb == "SET" and len(args) == 2) or op.verb == "MSET" or (op.script and op.script.fixed_ok):
+        return (b"True\0", b"OK\0") if direct else (b"+OK\r\n",)
+    if op.verb in ("DEL", "UNLINK"):
+        return tuple((b"%d\0" if direct else b":%d\r\n") % n for n in range(op.units+1))
+    return ()
+
+
+def cache_request(policy, op, args, *, direct=False):
+    if op.refused:
+        return op
+    rule = policy.get("requests")
+    if rule and (sum(map(len, args)) > rule["max_bytes"]
+                 or any(m.encode() in arg for m in rule["deny_contains"] for arg in args)):
+        return replace(op, issue="input")
+    if policy.get("protect_writes") and op.target == WRITE:
+        if policy["protocol"] == "memcached":
+            replies = {"SET": (b"STORED\r\n",), "ADD": (b"STORED\r\n",), "REPLACE": (b"STORED\r\n",),
+                       "DELETE": (b"DELETED\r\n",), "TOUCH": (b"TOUCHED\r\n",), "CAS": (b"STORED\r\n",)}
+            choices = (b"True\0",) if direct else replies.get(op.verb, ())
+        else:
+            choices = _possible_replies(op, args, direct)
+        rule = policy["responses"]
+        if not choices or any(len(reply) > rule["max_bytes"] or
+                              any(m.encode() in reply for m in rule["deny_contains"]) for reply in choices):
+            return replace(op, issue="preflight")
+    return op

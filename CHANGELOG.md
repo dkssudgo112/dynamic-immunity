@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Protect [dedicated Redis and Valkey accounts on the server](docs/write-protection.md). Check cache inputs and predicted mutation replies. Statically review Lua calls and key references. Gate mode now rejects pinned scripts outside the supported grammar. Exercise provisional SQL writes and confirm rollback through an independent connection.
+
 - Add [memory dreaming](docs/dreaming.md) for recurring issues, bounded method recall, independent transfer tests and monthly trends. Renew worker leases during long tasks, recover interrupted jobs under the new owner, and reject stale acknowledgements.
 
 - Inspect reviewed Redis and Valkey scripts, transactions, Memcached text commands, SQL parameters and bounded responses. Add [native ACL previews, server counters and in-process driver checks](docs/stream-commands.md#without-a-session-gateway). Verify on [five disposable servers](benchmarks/results/stream-commands.json).

@@ -1,37 +1,46 @@
 {
   "memcached": {
     "direct_app_checked": true,
-    "inspected": 7,
-    "rejected": 3,
+    "input_rejected": 1,
+    "inspected": 9,
+    "rejected": 5,
     "response_withheld": 1,
-    "unapproved_key_absent": true
+    "unapproved_key_absent": true,
+    "write_prevented": true
   },
   "mysql": {
-    "blocked_updates": 2,
+    "approved_commit": true,
+    "blocked_updates": 3,
+    "denied_transactions_unchanged": 3,
     "direct_app_checked": true,
-    "inspected": 15,
+    "direct_row_limit_rollback": true,
+    "explicit_rollback": true,
+    "inspected": 42,
     "parameter_rejected": 1,
     "prepared_reads": 2,
     "prepared_reads_blocked": 1,
-    "response_withheld": 1,
-    "row_unchanged": true
+    "response_withheld": 4
   },
   "postgresql": {
-    "blocked_updates": 2,
+    "approved_commit": true,
+    "blocked_updates": 3,
+    "denied_transactions_unchanged": 4,
     "direct_app_checked": true,
-    "inspected": 7,
+    "direct_row_limit_rollback": true,
+    "explicit_rollback": true,
+    "inspected": 25,
     "parameter_rejected": 1,
     "prepared_reads": 2,
     "prepared_reads_blocked": 1,
-    "response_withheld": 1,
-    "row_unchanged": true
+    "response_withheld": 5
   },
   "redis": {
     "blocked_commands_applied": 0,
     "direct_app_checked": true,
     "eval_and_evalsha": true,
     "fragment_and_pipeline": true,
-    "inspected": 19,
+    "input_rejected": 1,
+    "inspected": 21,
     "learned_denials": 1,
     "lua_rejected": 4,
     "mixed_namespace_deletes_blocked": 1,
@@ -41,6 +50,7 @@
     "native_stats": true,
     "other_principal_preserved": true,
     "oversize_batches_blocked": 1,
+    "protected_exec_withheld": true,
     "response_withheld": 1,
     "transaction_discarded": true
   },
@@ -50,7 +60,8 @@
     "direct_app_checked": true,
     "eval_and_evalsha": true,
     "fragment_and_pipeline": true,
-    "inspected": 19,
+    "input_rejected": 1,
+    "inspected": 21,
     "learned_denials": 1,
     "lua_rejected": 4,
     "mixed_namespace_deletes_blocked": 1,
@@ -60,6 +71,7 @@
     "native_stats": true,
     "other_principal_preserved": true,
     "oversize_batches_blocked": 1,
+    "protected_exec_withheld": true,
     "response_withheld": 1,
     "transaction_discarded": true
   }

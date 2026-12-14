@@ -228,6 +228,10 @@ def run(args):
         if args.task == "coverage-config":
             emit(scope.configure(args))
             return 0
+        if args.task == "cache-module":
+            from . import cache_module
+            emit(cache_module.prepare(stream_access.cache_policy(args), args.user, args.directory))
+            return 0
         if args.task == "cache-stats":
             policy = stream_access.cache_policy(args)
             emit(command_rules.cache_stats(policy, sys.stdin.buffer.read(command_rules.MAX_FRAME + 1)))
@@ -235,6 +239,11 @@ def run(args):
         if args.task == "cache-acl":
             emit(command_rules.acl_preview(stream_access.cache_policy(args), args.user))
             return 0
+        if args.task == "script-review":
+            from ..control import lua_review
+            report = lua_review.report(sys.stdin.buffer.read(65537))
+            emit(report)
+            return 0 if report["stage"] == "analyzed" else 2
         if args.task in ("statement-id", "script-id"):
             import hashlib
             data = sys.stdin.buffer.read(command_rules.MAX_FRAME + 1)

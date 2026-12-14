@@ -87,7 +87,8 @@ class Direct:
         key = args[1]
         require(1 <= len(key) <= 250 and all(32 < byte < 127 for byte in key))
         code = verb.decode("ascii")
-        self._permit(commands.key_command(self._policy, code, commands.MEMCACHED[code], [key], 1))
+        op = commands.key_command(self._policy, code, commands.MEMCACHED[code], [key], 1)
+        self._permit(commands.cache_request(self._policy, op, args[1:], direct=True))
         try:
             if verb == b"GET":
                 return self._connection.get(key)
@@ -106,7 +107,7 @@ class Direct:
             if self._policy["protocol"] == "memcached":
                 reply = self._memcached(frozen)
             else:
-                op = commands.redis_command(self._policy, frozen)
+                op = commands.redis_command(self._policy, frozen, direct=True)
                 require(op is None or op.verb not in ("WATCH", "LOAD"), "use reviewed EVAL bodies and single commands")
                 self._permit(op)
                 try:
@@ -146,6 +147,11 @@ class Direct:
                         for row in cursor:
                             _append(result, row)
                             rows.append(row)
+                    if op.action == "dml":
+                        limit = self._policy.get("max_affected_rows", self._policy["max_batch"])
+                        require(0 <= cursor.rowcount <= limit, "transaction row limit")
+                        require(db.info.transaction_status == 2 if postgres else db.in_transaction is True,
+                                "expected an open native transaction")
                     require(not cursor.nextset(), "multiple results are unsupported")
                     self._inspect(result)
                 finally:
@@ -155,6 +161,7 @@ class Direct:
             except Exception:
                 try:
                     db.rollback()
+                    self._counts["rolled_back"] += 1
                 except Exception:
                     db.close()
                 raise PermissionError("direct database operation refused or failed") from None

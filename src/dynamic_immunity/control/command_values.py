@@ -66,6 +66,7 @@ class Result:
     """Only these booleans can reach the site. Never persist a result or a matched substring."""
     excess: bool
     sensitive: bool
+    provisional: bool = False
 
     @property
     def blocked(self):
@@ -84,10 +85,10 @@ class Response:
         require(self.items <= MAX_ITEMS and len(self.buffer) + len(frame) <= MAX_FRAME, "response buffer limit")
         self.buffer.extend(frame)
 
-    def verdict(self):
+    def verdict(self, provisional=False):
         rule = self.rule
         excess = self.items > rule["max_items"] or len(self.buffer) > rule["max_bytes"]
-        return Result(excess, any(marker.encode() in self.buffer for marker in rule["deny_contains"]))
+        return Result(excess, any(marker.encode() in self.buffer for marker in rule["deny_contains"]), provisional)
 
 
 async def write_frame(writer, frame, allowed):
@@ -97,8 +98,8 @@ async def write_frame(writer, frame, allowed):
     await writer.drain()
 
 
-async def release(response, writer, allowed, check):
-    require(await check(response.verdict()))
+async def release(response, writer, allowed, check, *, provisional=False):
+    require(await check(response.verdict(provisional)))
     await write_frame(writer, response.buffer, allowed)
 
 

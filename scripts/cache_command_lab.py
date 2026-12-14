@@ -17,6 +17,7 @@ from dynamic_immunity.control.direct import Direct
 from dynamic_immunity.control.model import require
 
 SCRIPT = b"return redis.call('SET',KEYS[1],ARGV[1])"
+REQUESTS = {"max_bytes": 4096, "deny_contains": ["restricted-input"]}
 RESPONSES = {"max_items": 10, "max_bytes": 4096, "deny_contains": ["restricted-sample"]}
 
 
@@ -73,6 +74,16 @@ def exercise(session, eof, admin, reader):
         blocked = session()
         blocked[0].sendall(encode_redis(args))
         require(eof(blocked))
+    rejected = session()
+    rejected[0].sendall(b"SET ord:a restricted-input\r\n")
+    require(eof(rejected))
+    # A restricted result in the second operation must stop EXEC before the first mutation.
+    rejected = session()
+    rejected[0].sendall(b"MULTI\r\nSET ord:a restricted-sample\r\nGET ord:a\r\n")
+    expected = b"+OK\r\n+QUEUED\r\n+QUEUED\r\n"
+    require(rejected[1].read(len(expected)) == expected)
+    rejected[0].sendall(b"EXEC\r\n")
+    require(eof(rejected))
     admin.sendall(b"GET ord:a\r\nGET fin:x\r\nSET ord:hidden restricted-sample\r\n")
     require(reader.read(14) == b"$8\r\nok-write\r\n" and reader.read(12) == b"$6\r\nsample\r\n")
     require(reader.readline() == b"+OK\r\n")
@@ -85,7 +96,8 @@ def memcached(root, server, eof, *, driver=False):
     db.mkdir(mode=0o700)
     front = available_port()
     policy = {"protocol": "memcached", "mode": "gate", "max_batch": 2, "reads_per_second": 100,
-              "responses": RESPONSES, "namespaces": {"orders": {
+              "requests": REQUESTS, "protect_writes": True,
+              "responses": dict(RESPONSES, deny_contains=["restricted-sample", "DELETED"]), "namespaces": {"orders": {
                   "prefix": "ord:", "commands": ["GET", "GETS", "SET", "DELETE"]}}}
 
     def configure(path, _):
@@ -117,6 +129,10 @@ def memcached(root, server, eof, *, driver=False):
             blocked = session()
             blocked[0].sendall(request)
             require(eof(blocked))
+        for request in (b"set ord:a 0 0 16\r\nrestricted-input\r\n", b"delete ord:a\r\n"):
+            blocked = session()
+            blocked[0].sendall(request)
+            require(eof(blocked))
         conn.sendall(b"set ord:hidden 0 0 17\r\nrestricted-sample\r\n")
         require(reader.readline() == b"STORED\r\n")
         conn.sendall(b"get ord:a ord:hidden\r\n")
@@ -124,9 +140,10 @@ def memcached(root, server, eof, *, driver=False):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as direct:
             direct.settimeout(3)
             direct.connect(str(sock))
-            direct.sendall(b"get out:a\r\n")
+            direct.sendall(b"get out:a ord:a\r\n")
             with direct.makefile("rb") as response:
-                require(response.readline() == b"END\r\n")
+                verified = b"VALUE ord:a 0 3\r\none\r\nEND\r\n"
+                require(response.read(len(verified)) == verified)
         if driver:
             from pymemcache.client.base import Client
             client = Client(str(sock), timeout=3, connect_timeout=3, default_noreply=False)
@@ -144,6 +161,7 @@ def memcached(root, server, eof, *, driver=False):
         gate.refresh()
         report = poll()
         checks = report["systems"][0]["command_checks"]
-        require(checks["denied"] == 3 and checks["response_denied"] == 1 and not checks["invalid_frames"])
-        return {"inspected": checks["seen"], "rejected": checks["denied"], "response_withheld": 1,
+        require(checks["denied"] == 5 and checks["response_denied"] == 1 and not checks["invalid_frames"])
+        require(checks["input_rejected"] == checks["preflight_rejected"] == 1)
+        return {"write_prevented": True, "input_rejected": 1, "inspected": checks["seen"], "rejected": checks["denied"], "response_withheld": 1,
                 "unapproved_key_absent": True, "direct_app_checked": driver}

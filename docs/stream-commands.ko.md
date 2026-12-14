@@ -13,6 +13,8 @@
 
 게이트웨이는 요청을 평문으로 볼 수 있는 신뢰 지점이다. 인증 정보와 데이터가 프로세스 메모리를 거친다. 접근을 제한하고 제품의 인증과 권한 검사를 유지한다. PostgreSQL `trust`나 중계 계정만으로 로그인되는 소켓은 피한다. 아래 단계는 격리한 시범 환경에서 시작한다.
 
+서버 내부의 전용 계정, Lua 분석과 커밋 전 검사는 [쓰기 보호와 서버 모듈](write-protection.ko.md)을 참고한다.
+
 ## 1. 현재 앱의 명령 확인하기
 
 [세션 가이드](stream-access.ko.md)의 `items.csv`, `roster.json`과 동일한 역할을 쓰는 [예제 계획](stream-command-plan.json)을 비공개 폴더의 `plan.json`으로 복사한다. 실제 도메인·소켓·접두사는 그 폴더에서만 편집한다. Redis만 시험할 때는 `caches` 채널과 `cache-tier` 역할만 남긴다. 기존 계획에는 필요한 채널만 `inspection`에 추가할 수 있다.
@@ -67,7 +69,7 @@ printf '%s' 'SELECT amount FROM amounts WHERE id=?' | immunity onboard statement
 printf '%s' "return redis.call('GET',KEYS[1])" | immunity onboard script-id
 ```
 
-- 읽기·반출은 `EVAL_RO`, 쓰기는 `EVAL`을 사용한다. `SCRIPT LOAD`에는 `service.admin`도 필요하다. [EVALSHA](https://redis.io/docs/latest/commands/evalsha/) 계열의 SHA-1은 서버 식별자로만 쓴다. 동일 연결에서 먼저 승인된 본문을 로드하거나 실행해 식별자를 확인해야 한다. 재접속 후에는 다시 등록한다. 스크립트가 선언한 키만 사용하는지와 제품 자체 권한도 검토한다. 임의 Lua 코드의 의미를 자동으로 분석하지 않는다.
+- 읽기·반출은 `EVAL_RO`, 쓰기는 `EVAL`을 사용한다. `SCRIPT LOAD`에는 `service.admin`도 필요하다. [EVALSHA](https://redis.io/docs/latest/commands/evalsha/) 계열의 SHA-1은 서버 식별자로만 쓴다. 동일 연결에서 먼저 승인된 본문을 로드하거나 실행해 식별자를 확인해야 한다. 재접속 후에는 다시 등록한다. 스크립트가 선언한 키만 사용하는지와 제품 자체 권한도 검토한다. `immunity onboard script-review`로 실제 호출과 키 사용을 먼저 분석한다. 기존에 등록한 해시라도 동작을 확인할 수 없으면 차단 모드에서 거절하므로 업그레이드 전에 호환성을 확인한다.
 - `max_transaction`을 1~128로 지정하면 [MULTI·EXEC·DISCARD](https://redis.io/docs/latest/develop/using-commands/transactions/)를 지원한다. `WATCH`는 허용 목록에도 추가한다. 한 트랜잭션은 단일 키 범위, 지정한 명령 수, 합산 `max_batch`와 1 MiB 이내로 제한한다. 서버의 실제 대기 응답을 확인하고 `EXEC` 직전에 각 명령의 현장 판정을 마친다. 하나라도 거절되면 `EXEC`를 보내지 않고 연결을 종료한다. 이미 실행을 마친 트랜잭션은 취소할 수 없다.
 
 ### SQL 값과 응답 검사
@@ -141,6 +143,6 @@ immunity --home OBSERVER onboard connections --history
 
 `stream_opened`는 실제 백엔드 연결, `stream_command_observers`는 관찰이 발생한 서비스, `stream_command_gates`는 최근 승인 범위 안의 명령을 판정한 서비스 수다. `command_checks`에서 `seen`, `verified`, `denied`, `unknown`, `invalid_frames`, `adapter_denied`, `adapter_errors`를 구분한다. `--require-gates`에서 필요한 작업이 남아 있으면 `awaiting_commands`, 제품 정책을 확인할 수 없으면 `command_policy_unavailable`을 확인한다. [독립 명부](connecting-products.ko.md)의 경로에 `"backend":true`와 `"targets":["service.access","service.read","service.write"]`를 함께 지정하면 세 가지 검사와 실제 연결을 각각 요구한다.
 
-`parameter_checks`와 `parameter_rejected`는 바인딩 값 검사 및 위반 수다. `transaction_rejected`는 명령 수·범위·합산 한도를 위반한 건을 센다. `response_checks`, `response_matches`와 `response_denied`는 결과를 검사한 횟수, 제한에 걸린 횟수, 실제로 전달을 막은 횟수다. 응답 거절로 서버의 쓰기가 취소되지는 않는다.
+`parameter_checks`와 `parameter_rejected`는 바인딩 값 검사 및 위반 수다. `transaction_rejected`는 명령 수·범위·합산 한도를 위반한 건을 센다. `response_checks`, `response_matches`와 `response_denied`는 결과를 검사한 횟수, 제한에 걸린 횟수, 실제로 전달을 막은 횟수다. 이미 확정된 쓰기는 남는다. [쓰기 보호](write-protection.ko.md)를 켜면 캐시 변경을 미리 검사하고 DB 변경은 커밋 전에 중단할 수 있다.
 
 [격리 시험과 재현 명령](stream-commands.md#reproduce-the-checks)은 합성 데이터, 시험용 승인과 가상 심사 시간을 사용한다. 서비스 처리량과 지연은 현장 부하로 따로 측정한다.

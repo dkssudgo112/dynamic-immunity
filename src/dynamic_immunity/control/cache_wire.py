@@ -8,7 +8,7 @@ import time
 from dataclasses import replace
 
 from .command_values import MAX_ARGS, MAX_FRAME, MAX_ITEMS, Response, release, write_frame
-from .commands import ADMIN, MEMCACHED, Command, key_command, redis_command
+from .commands import ADMIN, MEMCACHED, WRITE, Command, cache_request, key_command, redis_command
 from .model import require
 
 
@@ -97,6 +97,7 @@ async def _reply(result, writer, allowed, check, *, inspect=True):
 async def redis_exchange(front, back, allowed, policy, check):
     # Each connection owns its native MULTI state and reviewed script handles.
     queued, cached = None, {}
+    projected = []
     queued_bytes = 0
     while True:
         args = await redis_frame(front[0])
@@ -107,11 +108,15 @@ async def redis_exchange(front, back, allowed, policy, check):
         if transaction and op == b"MULTI":
             require(queued is None and len(args) == 1)
             queued, queued_bytes = [], 0
+            projected.clear()
             inspect = False
         elif transaction and op in (b"DISCARD", b"EXEC"):
             require(queued is not None and len(args) == 1)
             if op == b"EXEC":
                 # Nothing queued executes until this frame. Re-evaluate the complete set at commit.
+                if projected and not _predict_transaction(projected, policy["responses"]):
+                    await check(replace(queued[-1], issue="preflight"))
+                    return
                 started = time.monotonic()
                 for command in queued:
                     require(await check(command))
@@ -119,6 +124,7 @@ async def redis_exchange(front, back, allowed, policy, check):
             else:
                 inspect = False
             queued = None
+            projected.clear()
         elif transaction and op == b"UNWATCH":
             require(queued is None and len(args) == 1)
             inspect = False
@@ -136,6 +142,8 @@ async def redis_exchange(front, back, allowed, policy, check):
                     await check(command)
                     return  # Closing the native connection drops the queue without EXEC.
                 queued.append(command)
+                if policy.get("protect_writes"):
+                    projected.append((command, args))
                 inspect = False
             elif command is None:
                 inspect = False
@@ -149,17 +157,13 @@ async def redis_exchange(front, back, allowed, policy, check):
         elif op == b"DISCARD" and transaction:
             require(result.buffer == b"+OK\r\n")
         elif op in (b"EVAL", b"EVAL_RO", b"SCRIPT") and result.buffer[:1] not in (b"-", b"!"):
-            script = args[2] if op == b"SCRIPT" and len(args) == 3 and args[1].upper() == b"LOAD" else None
-            if op != b"SCRIPT" and len(args) >= 3:
-                script = args[1]
-            if script is not None:
-                pin = hashlib.sha256(script).hexdigest()
-                if pin in policy.get("scripts", {}):
-                    # SHA-1 is only the native protocol ID. Admission always starts from approved SHA-256.
-                    handle = hashlib.sha1(script, usedforsecurity=False).hexdigest().encode()
-                    if op == b"SCRIPT":
-                        require(result.buffer == b"$40\r\n" + handle + b"\r\n")
-                    cached[handle] = pin
+            if command and command.script and not command.refused:
+                body = args[2] if command.verb == "LOAD" else args[1]
+                # SHA-1 is just the native handle, never the source of authority.
+                handle = hashlib.sha1(body, usedforsecurity=False).hexdigest().encode()
+                if command.verb == "LOAD":
+                    require(result.buffer == b"$40\r\n" + handle + b"\r\n")
+                cached[handle] = command.script
         await _reply(result, front[1], allowed, check, inspect=inspect)
         if op == b"QUIT":
             return
@@ -181,6 +185,7 @@ async def memcached(front, back, allowed, policy, check):
         keys = parts[1:] if read else parts[1:2]
         require(all(1 <= len(key) <= 250 for key in keys))
         packet = line+b"\r\n"
+        inspected = keys
         if not read:
             count = {"DELETE": 2, "TOUCH": 3, "INCR": 3, "DECR": 3, "CAS": 6}.get(verb, 5)
             require(len(parts) == count and all(len(n) <= 20 and n.isdigit() for n in parts[2:]))
@@ -190,8 +195,9 @@ async def memcached(front, back, allowed, policy, check):
                 body = await front[0].readexactly(length+2)
                 require(body.endswith(b"\r\n"))
                 packet += body
+                inspected = [keys[0], body[:-2]]
         command = key_command(policy, verb, MEMCACHED[verb], keys, len(keys))
-        require(await check(command))
+        require(await check(cache_request(policy, command, inspected)))
         await write_frame(back[1], packet, allowed)
         result = Response(policy.get("responses"))
         while True:
@@ -208,3 +214,25 @@ async def memcached(front, back, allowed, policy, check):
             result.append(body, 1)
         await _reply(result, front[1], allowed, check)
         await asyncio.sleep(0)
+
+
+def _predict_transaction(entries, rule):
+    """Only stage a mutable queue when the entire normal reply is known without touching server data."""
+    if not any(op.target == WRITE for op, _ in entries):
+        return True
+    known = {}
+    result = Response(rule)
+    result.append(b"*%d\r\n" % len(entries))
+    for op, args in entries:
+        if op.verb == "SET" and len(args) == 3:
+            known[args[1]] = args[2]
+            reply = b"+OK\r\n"
+        elif op.verb == "GET" and len(args) == 2 and args[1] in known:
+            value = known[args[1]]
+            reply = b"$%d\r\n" % len(value) + value + b"\r\n"
+        else:
+            return False
+        if len(reply) + len(result.buffer) > rule["max_bytes"]:
+            return False
+        result.append(reply, 1)
+    return not result.verdict().blocked

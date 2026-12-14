@@ -15,8 +15,10 @@ SAMPLES = 8192
 COUNTS = ("seen", "verified", "denied", "would_deny", "unknown", "burst", "unusual", "adapter_checks",
           "adapter_denied", "adapter_errors", "adapter_unavailable", "invalid_frames",
           "parameter_checks", "parameter_rejected", "transaction_rejected", "response_checks",
-          "response_matches", "response_denied")
-LEGACY_COUNT = COUNTS.index("parameter_checks")
+          "response_matches", "response_denied", "input_rejected", "script_rejected", "preflight_rejected",
+          "commit_prevented")
+LEGACY_COUNTS = (COUNTS.index("parameter_checks"), COUNTS.index("input_rejected"))
+LEGACY_COUNT = LEGACY_COUNTS[0]
 
 
 def setup(store):
@@ -147,6 +149,7 @@ def _decide(gate, session, policy, op, event, shape, now, adapter=None):
     learned = bool(adapter and adapter["denied"])
     would_deny = op.refused or event["pace"] == "limit" or event["batch"] == "large" or learned or failed
     denied = enforce and would_deny
+    control = op.action in ("begin", "commit", "rollback")
     if enforce:
         # Only pre-approved facts, at most one per type and sampling window.
         # A lone local anomaly cannot satisfy a multi-domain policy.
@@ -155,17 +158,25 @@ def _decide(gate, session, policy, op, event, shape, now, adapter=None):
                 envoy.sample(gate, channel, session.ref, session.actor, product="stream",
                              share=policy.get("share_findings", False), marker=marker)
         if op.approved and not failed:
-            identity = {"actor": session.actor, "session": None}
-            denied = gate._record(channel, session.ref, op.target, identity, veto=would_deny)["decision"] != "pass"
+            if control:
+                # Transaction boundaries require live permission but provide no evidence of DML.
+                denied = would_deny or site._decide(op.target, {"actor": session.subject}, None)["decision"] != "pass"
+            else:
+                identity = {"actor": session.actor, "session": None}
+                denied = gate._record(channel, session.ref, op.target, identity, veto=would_deny)["decision"] != "pass"
         if site._decide(envoy.TARGET, {"actor": session.subject}, None)["decision"] != "pass":
             denied = True
             gate.stream_stats.revoke(session.subject)
-    _count(store, session, now, seen=1, verified=enforce and op.approved and not failed,
+    _count(store, session, now, seen=1, verified=enforce and op.approved and not failed and not control,
            denied=denied, would_deny=would_deny,
+           input_rejected=op.issue == "input", script_rejected=op.issue == "script",
+           preflight_rejected=op.issue == "preflight",
            parameter_checks=op.parameters, parameter_rejected=op.issue == "parameter",
            transaction_rejected=op.issue == "transaction", unknown=not op.approved,
            burst=burst, unusual=unusual, adapter_checks=bool(adapter),
            adapter_denied=learned, adapter_errors=failed)
+    if control:
+        return not denied
     if not would_deny and not denied and not burst:
         store._run("INSERT INTO command_patterns VALUES(?,?,?,1,?) ON CONFLICT(owner,shape,period) "
                    "DO UPDATE SET seen=seen+1,updated=excluded.updated",
@@ -187,7 +198,7 @@ def check(gate, session, op):
             require("responses" in policy)
             denied = policy["mode"] == "gate" and op.blocked
             _count(gate.site.store, session, now, response_checks=1, response_matches=op.blocked,
-                   response_denied=denied)
+                   response_denied=denied, commit_prevented=denied and op.provisional)
             if denied:
                 envoy.sample(gate, session.channel, session.ref, session.actor, product="stream",
                              share=policy.get("share_findings", False),

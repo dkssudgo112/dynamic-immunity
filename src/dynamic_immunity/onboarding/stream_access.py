@@ -107,12 +107,16 @@ def validate_groups(groups, options):
 
 
 def register(add):
+    module = add("cache-module", "prepare private Redis or Valkey server module inputs without installing them",
+                 "inventory", "channel", "user", "directory")
+    module.add_argument("--sha256", required=True, help="reviewed stream-config digest")
     acl = add("cache-acl", "preview a disabled Redis or Valkey ACL user from a reviewed channel",
               "inventory", "channel", "user")
     acl.add_argument("--sha256", required=True, help="reviewed stream-config digest")
     stats = add("cache-stats", "compare native INFO commandstats from stdin with a cache channel",
                 "inventory", "channel")
     stats.add_argument("--sha256", required=True, help="reviewed stream-config digest")
+    add("script-review", "analyze cache script operations from stdin without executing code")
     add("script-id", "hash exact Lua script bytes from stdin for a reviewed cache contract")
     add("statement-id", "hash exact SQL bytes from stdin for a reviewed stream contract")
     cmd = add("stream-config", "prepare continuous checks for TCP sessions including server-first services",

@@ -45,7 +45,8 @@ immunity = "dynamic_immunity.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "onboarding/Admission.java"]
+dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "onboarding/Admission.java",
+                    "onboarding/di_guard.c"]
 
 [tool.setuptools.data-files]
 "share/dynamic-immunity/immunity-connect" = [".agents/skills/immunity-connect/SKILL.md"]

@@ -191,7 +191,7 @@ AI로 어댑터를 작성하려면 [게이트웨이](docs/ai-gateway.ko.md)에�
 | 원격 데스크톱 | [Apache Guacamole](docs/guacamole.ko.md) | 11번에서 PostgreSQL·MySQL 기반 연결을 자동 등록합니다. 전용 브로커는 연결 전 권한을 검사하고 터널이 열린 뒤 다시 확인합니다. [실제 VNC 화면 시험](benchmarks/results/desktop-lab.json) |
 | 여러 업무 서비스 | [Envoy와 관리 명부](docs/mesh.ko.md) | 12번에서 역할별로 HTTP 요청과 TCP 연결을 검사합니다. [Kubernetes와 Redis 시험](benchmarks/results/mesh-lab.json)에서 서비스를 추가·삭제해 실행 중인 프록시의 경로를 자동 갱신했습니다. |
 | 서버가 먼저 응답하는 서비스와 장기 연결 | [TCP 세션과 클라이언트 자동 등록](docs/stream-access.ko.md) | 13번에서 인증서별로 로컬 접속 경로를 발급하고 철회합니다. [두 계정의 DB 자동 등록](benchmarks/results/stream-agents.json) · [Redis 연결 96개](benchmarks/results/stream-redis.json) |
-| Redis·Valkey·Memcached·PostgreSQL·MySQL | [요청·응답 검사](docs/stream-commands.ko.md) | 승인된 Lua와 트랜잭션, SQL 인자와 결과 데이터를 검사합니다. 기존 경로에는 캐시 ACL 또는 앱 내부 검사를 적용할 수 있습니다. [실제 서버 5종 시험](benchmarks/results/stream-commands.json) |
+| Redis·Valkey·Memcached·PostgreSQL·MySQL | [요청·응답 검사](docs/stream-commands.ko.md) · [쓰기 보호](docs/write-protection.ko.md) | Redis·Valkey 서버에서 전용 계정을 검사하고 Lua의 호출과 키를 분석합니다. 캐시 변경은 실행 전에, SQL 변경은 커밋 전에 검사합니다. [실제 서버 시험](benchmarks/results/stream-commands.json) |
 | Windows 업무 프로그램 | [로그인 세션 전용 파이프](docs/windows-stream.ko.md) | 13번에서 인증서에 허용한 서비스만 제공합니다. [MySQL 클라이언트 시험](benchmarks/results/windows-stream.json)에서 선택적 연결 종료와 서비스 재등록을 확인했습니다. |
 | 누락과 검사 만료 | [기준 명부와 실제 동작 대조](docs/connecting-products.ko.md) | 14번에서 독립적인 기준 명부를 준비합니다. 여러 관측기에서 작업별 검사와 관측 전용 대상을 구분합니다. |
 | VDI·IAM·PAM·호스트·네트워크 | [수집기와 현장 실행 노드](docs/enterprise.ko.md#설치와-데이터-계약) | 인증 기록과 Falco·Tetragon·Suricata 경보 등을 계정, 세션, 장비 기준으로 연결합니다. |

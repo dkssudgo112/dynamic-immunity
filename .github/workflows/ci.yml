@@ -72,6 +72,17 @@ jobs:
           echo "3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8  valkey.tar.gz" | sha256sum -c -
           tar xzf valkey.tar.gz
           make -C valkey-9.2.2 -j2 BUILD_TLS=yes valkey-server
+          mkdir redis-include
+          curl -fsSL --proto '=https' --retry 3 --max-time 60 \
+            https://raw.githubusercontent.com/redis/redis/7.4.12/src/redismodule.h -o redis-include/redismodule.h
+          echo "69052148e4fdf6df1afceee325ca7ae770e667cee0317d103a4274f868aa3381  redis-include/redismodule.h" | sha256sum -c -
+      - name: Exercise protected server accounts without a gateway
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/cache_module_lab.py redis --server /usr/bin/redis-server --include "$RUNNER_TEMP/redis-include"
+          python scripts/cache_module_lab.py valkey --server "$RUNNER_TEMP/valkey-9.2.2/src/valkey-server" \
+            --include "$RUNNER_TEMP/valkey-9.2.2/src"
       - name: Check native ACLs, direct clients, transactions, scripts and withheld results
         env:
           PYTHONPATH: src

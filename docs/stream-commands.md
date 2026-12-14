@@ -13,6 +13,8 @@ Application → private socket → stream-agent → mutual TLS → fleet-serve �
 
 Treat the gateway as a trusted protocol endpoint. Credentials and application data pass through its memory. Restrict access and keep native authentication and authorization in force. Avoid socket authentication that grants the gateway account's privileges to every client.
 
+For a server-side cache account, script analysis and provisional database writes, follow [write protection](write-protection.md).
+
 ## Start with one channel
 
 1. Copy the [observation plan](stream-command-plan.json) into a private pilot directory as `plan.json`. It uses the channels, roles and directory in the [session guide](stream-access.md). For a Redis-only trial keep the `caches` channel and `cache-tier` role. For an existing plan add only the desired entries to its top-level `inspection` object.
@@ -63,7 +65,7 @@ For `redis` and `valkey`, review the [Lua body](https://redis.io/docs/latest/com
 printf '%s' "return redis.call('GET',KEYS[1])" | immunity onboard script-id
 ```
 
-Use `EVAL_RO` for reads and exports and `EVAL` for writes. Enabling scripts adds `service.admin` for `SCRIPT LOAD`. The SHA-1 for [EVALSHA](https://redis.io/docs/latest/commands/evalsha/) and its read-only variant is a native handle. First load or execute the reviewed body on that connection. Reestablish the binding on reconnect. Review that the script uses only declared keys and retain native ACLs. There is no general Lua interpreter or static proof of script behavior in the gateway.
+Use `EVAL_RO` for reads and exports and `EVAL` for writes. Enabling scripts adds `service.admin` for `SCRIPT LOAD`. The SHA-1 for [EVALSHA](https://redis.io/docs/latest/commands/evalsha/) and its read-only variant is a native handle. First load or execute the reviewed body on that connection. Reestablish the binding on reconnect. Review that the script uses only declared keys and retain native ACLs. Run `immunity onboard script-review` on the original source. Gate mode now rejects unresolved behavior even for previously registered bodies. Validate your existing scripts before upgrading.
 
 Set `max_transaction` between 1 and 128 to allow [MULTI, EXEC and DISCARD](https://redis.io/docs/latest/develop/using-commands/transactions/). Add `WATCH` to the command list if needed. The queue must fit one namespace, the configured command count, aggregate `max_batch` and 1 MiB. The gateway verifies native queue acknowledgments and checks every operation just before `EXEC`. If a decision fails it closes without sending `EXEC`. Completed transactions cannot be undone.
 
@@ -140,6 +142,8 @@ Provision a dedicated shared key as `DI_SITE_CLIENT` on the product site and `DI
 `stream_opened` counts services with backend connections. `stream_command_observers` counts services with actual observations. `stream_command_gates` requires a recent scoped operation decision. Inspect per-service `command_checks` for `seen`, `verified`, `denied`, `unknown`, `invalid_frames`, `adapter_denied` and `adapter_errors`. With `--require-gates` look for `awaiting_commands` when targets are missing and `command_policy_unavailable` when the product decision cannot be verified. A [reference path](connecting-products.md) can combine `"backend":true` with `"targets":["service.access","service.read","service.write"]` to require all three checks and the actual connection. No counter attests a successful business transaction.
 
 `parameter_checks` and `parameter_rejected` count value checks and violations. `transaction_rejected` counts command-count, namespace and aggregate budget violations. `response_checks`, `response_matches` and `response_denied` distinguish a checked result, a policy match and withheld data. Withholding a result cannot cancel a completed native write.
+
+Enable [write protection](write-protection.md) explicitly to reject uncertain cache changes and require a verified transaction for database writes.
 
 ## Reproduce the checks
 
