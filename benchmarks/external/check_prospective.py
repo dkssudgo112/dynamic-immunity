@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dynamic_immunity.immune import web_install
 from dynamic_immunity.innate import web_profile as web
+from host_replay import score_fingerprint
 from prospective import PARENTS, alerts, candidate, digest, eligible, identity, load, require, winner
 from prospective_audit import lineage
 from prospective_author import validate_packet
@@ -23,8 +24,34 @@ def paired(before, after):
         require(sum(before[k] for k in keys) == sum(after[k] for k in keys))
 
 
+def check_parity(state, audit, proof):
+    require(proof["study"] == digest(state) and proof["audit"] == digest(audit))
+    require(proof["models"].keys() == {t["name"] for t in eligible(state)})
+    expected = 0
+    for trial in eligible(state):
+        key = trial["name"]
+        model = proof["models"][key]
+        require(model["numpy"]["utility"] == trial["utility"])
+        for stage, metrics in (("cal", trial["calibration"]), ("dev", trial["dev"]["all"])):
+            expected += counts(metrics)
+            drift = model[stage + "_drift"]
+            require(0 <= drift["count"] <= counts(metrics) and 0 <= drift["max"] <= 10000)
+            require(bool(drift["max"]) == bool(drift["count"]) ==
+                    (model["numpy"][stage] != model["native"][stage]))
+        for name, panel in audit["panels"].items():
+            require((key in panel["scores"]) == (name in model))
+            if name in model:
+                expected += panel["alerts"]
+                require(model["numpy"] == model["native"] and len(bytes.fromhex(model[name])) == 32)
+    require(proof["scores"] == expected)
+    # Swapping two scores can leave all aggregate decisions unchanged.
+    require(score_fingerprint([(1,), (2,)], 3) != score_fingerprint([(2,), (1,)], 3))
+    require(score_fingerprint([(1,), (2,)], 3) != score_fingerprint([(1,), (2,)], 2))
+
+
 def check():
     corpus = {p.stem: load(p) for p in DIRECTORY.glob("*.json")}
+    check_parity(corpus["guide-frozen"], corpus["guide-audit"], corpus["guide-parity"])
     proof = {}
     for task in ("web", "guide"):
         state, result = (corpus[task + "-" + key] for key in ("frozen", "audit"))

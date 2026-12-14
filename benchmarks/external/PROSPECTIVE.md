@@ -80,6 +80,7 @@ python benchmarks/external/prospective_local.py "$work" "$out/local-audit.json" 
 python benchmarks/external/prospective_web.py "$work" "$out/web-guarded.json" --verify
 python benchmarks/external/prospective_controls.py "$work" "$out/extra-controls.json" --verify
 python benchmarks/external/prospective_crs.py "$work" "$out/crs.json" --verify
+python benchmarks/external/host_replay.py "$work" guide
 ```
 
 ### A new live study
@@ -102,3 +103,7 @@ The separate [loopback window](../results/prospective/loopback-window.json) is a
 ## Replay on another host
 
 [External defensive replay](../../.github/workflows/external-replay.yml) is a manual GitHub Actions workflow. Choose one dataset or all five. This fetches large third-party public files under their provider terms. It has read-only repository permissions, no model credentials, no services to target and no upload step. Each ephemeral Linux job verifies source digests and rebuilds a separate panel. The GUIDE job compares the development programs, thresholds, group-level intervals and later decisions. It reports how many raw fitted tree hashes match, separately from exact numerical checks on reported scores. The HTTP jobs use a separate streaming confusion matrix and repeat the production calibration. CSIC and ECML also exercise a local approval, restart and withdrawal. This checks portability. The decision engine itself is shared with the original evaluation.
+
+The [first Linux run](https://github.com/dkssudgo112/dynamic-immunity/actions/runs/49292732380) reproduced every checked aggregate but none of the eleven raw GUIDE fit digests. The subsequent GUIDE check binds ordered integer scores, cuts and decisions to the pinned inputs. It re-trains the product's standard-library learner and the NumPy learner independently. It also fingerprints the exact tree topology, priors and leaf weights rounded to eight decimal places. Prediction always uses unrounded weights. To regenerate the reference on the original platform, append `--record-guide NEW_FILE` to the last command above. Only a run with all eleven original fit hashes can create a reference.
+
+There are 209,484 calibration and development comparisons across eleven models, then 227,600 comparisons on the two audit panels across the five previously selected models and controls. On macOS, the two implementations made the same decisions. Rejected proposal `g3_1` chose a different split in tree 23 and produced 52 different development scores. The absolute change was 177 on a scale of 10,000. Its development utility was 0.61911433 with NumPy and 0.61908950 with the product learner. The check pins both sequences independently. It requires identical winning programs, cuts and decisions, and full score agreement between the two trainers for every control and winner. Rejected proposals are never evaluated on the audit panels.
