@@ -1,0 +1,53 @@
+{
+  "fingerprint": "29888b011efe1e279e5e109af84652933a6912c151c60073b62c7db8a5fc1bb0",
+  "panels": {
+    "wcp": {
+      "lost": 0,
+      "new_cost": 0,
+      "cost": 339,
+      "utility_lost": 0,
+      "gained": 145,
+      "missed": 21041,
+      "utility_gained": 0,
+      "negative": 65166,
+      "positive": 73924,
+      "utility": 0
+    },
+    "csic": {
+      "lost": 0,
+      "new_cost": 0,
+      "cost": 0,
+      "utility_lost": 0,
+      "gained": 0,
+      "missed": 20933,
+      "utility_gained": 0,
+      "negative": 36000,
+      "positive": 25065,
+      "utility": 0
+    },
+    "ecml": {
+      "lost": 0,
+      "new_cost": 2,
+      "cost": 15,
+      "utility_lost": 0,
+      "gained": 46,
+      "missed": 10127,
+      "utility_gained": 0,
+      "negative": 10502,
+      "positive": 15110,
+      "utility": 0
+    },
+    "sr-bh": {
+      "lost": 0,
+      "new_cost": 0,
+      "cost": 41740,
+      "utility_lost": 0,
+      "gained": 0,
+      "missed": 306547,
+      "utility_gained": 0,
+      "negative": 525195,
+      "positive": 382620,
+      "utility": 0
+    }
+  }
+}

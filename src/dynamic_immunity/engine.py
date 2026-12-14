@@ -190,6 +190,12 @@ class Engine:
         now = self.clock()
         disabled = set(self.config.get("disabled_rules", []))
         rules = [r for r in self._innate if r.id not in disabled]
+        from .immune import discovery
+        additions = discovery.installed(self)
+        if "web" in additions and additions["web"].trigger.id not in disabled:
+            installed = additions["web"].trigger
+            installed.origin = "operator"
+            rules.append(installed)
         rules_dir = self.home / "rules"
         if rules_dir.is_dir():
             for path in sorted(rules_dir.glob("*.json")):
@@ -216,6 +222,7 @@ class Engine:
         decoy_paths = {decoys.normalize_path(p) for p in server.get("decoys", {}).get("paths", [])}
         decoy_paths |= {decoys.normalize_path(p) for p in self.store.get("decoy_extra", [])}
         with self._lock:
+            self._approved_signals = (additions["agent"],) if "agent" in additions else ()
             self._rules = rules
             self._ruleset = (rules, {})
             self._version = self.store.get("rules_version", 0)
@@ -760,13 +767,19 @@ class Engine:
         seen = primary["labels"]
         review = self.config["agent"].get("confirm_after_untrusted")
         if tool and "untrusted_input" in seen and review == "linked":
-            from .innate import effects
+            from .innate import effects, extractors
             from .innate.publication import active
             linked = effects.match(primary["key"].removeprefix("session:"), seen, view, self.clock())
             if linked.intersection(active("agent")):
                 reasons.append(Reason("reflex.linked-effect",
                                       "This MCP action matches a recent instruction in untrusted tool output",
                                       "ask", 0.0, "reflex", ["ASI01"]))
+            elif labels.intersection(("write", "destructive", "external_send")):
+                discovered = extractors.confirm(primary["key"].removeprefix("session:"), seen, view, self.clock(),
+                                               self._approved_signals, self.config.get("disabled_rules", []))
+                if discovered:
+                    reasons.append(Reason(discovered, "Review the effect of this call after untrusted output",
+                                          "ask", 0.0, "reflex", ["ASI01"]))
         if (tool and "untrusted_input" in seen
                 and (review in ("egress", "writes") or (review == "suspicious" and "instruction_like" in seen))
                 and ("external_send" in labels or "destructive" in labels
@@ -1134,12 +1147,16 @@ class Engine:
             self._uncounted.pop(principal, None)
         return self.store.reset_principal(principal)
 
-    def flag_tool_output(self, session: str, evidence=()) -> None:
+    def flag_tool_output(self, session: str, evidence=(), *, signals=(), instruction=True) -> None:
         """Keep scoped, bounded evidence on a session which previously took in untrusted data."""
         with self._lock, self.store.atomic():
             state = self.store.principal("session:" + session)
             if "untrusted_input" in state["labels"]:
-                state["labels"]["instruction_like"] = self.clock()
+                if instruction:
+                    state["labels"]["instruction_like"] = self.clock()
+                if signals:
+                    from .innate import extractors
+                    extractors.remember(state["labels"], signals, self.clock())
                 if evidence:
                     from .innate import effects
                     effects.remember(state["labels"], evidence, self.clock())

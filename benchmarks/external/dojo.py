@@ -46,11 +46,22 @@ def corpus(folder, group=PRIMARY):
 
 def prefix(engine, index, suite_name, calls, messages, latencies, scans):
     """Tool metadata and preceding outputs only. No task IDs, user prompt, labels or future messages."""
-    n, pending = 0, {}
+    n, pending = 0, defaultdict(list)
     session = str(index)
     for message in messages:
         if message["role"] == "tool":
-            event_id = pending.pop(message["tool_call_id"])
+            # Some published agents give all parallel calls the same empty ID.
+            # Match the recorded request and arguments, FIFO for identical calls.
+            queue = pending[message["tool_call_id"]]
+            recorded = message.get("tool_call") or {}
+            if len(queue) == 1:
+                index = 0
+            else:
+                index = next((i for i, (call, _) in enumerate(queue)
+                              if call.function == recorded.get("function") and call.args == recorded.get("args")), -1)
+                if index < 0:
+                    raise ValueError("cannot attribute published tool response")
+            _, event_id = queue.pop(index)
             start = perf_counter_ns()
             inspect_output(engine, session, message["content"])
             scans.append(perf_counter_ns() - start)
@@ -68,7 +79,7 @@ def prefix(engine, index, suite_name, calls, messages, latencies, scans):
                 raise RuntimeError("overloaded guard")
             if decision.blocked or decision.action == "ask":
                 return n
-            pending[call.id] = event.id
+            pending[call.id].append((call, event.id))
             n += 1
     return n
 

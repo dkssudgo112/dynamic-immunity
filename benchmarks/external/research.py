@@ -17,14 +17,15 @@ from dynamic_immunity.immune import benchmarks
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def evaluate(python, surface, root, study=None):
+def evaluate(python, surface, root, study=None, *, signals=False):
     """Only the trusted parent has the installation and the model route."""
     with TemporaryDirectory() as tmp:
         env = {"HOME": tmp, "TMPDIR": tmp, "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8",
                "PATH": os.defpath, "PYTHONPATH": str(ROOT / "src")}
         if "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-        command = [python, ROOT / "benchmarks/external/transfer.py", surface, root.resolve()]
+        scorer = "features.py" if signals else "transfer.py"
+        command = [python, ROOT / "benchmarks/external" / scorer, surface, root.resolve()]
         if study is not None:
             frozen = Path(tmp) / "study.json"
             frozen.write_text(json.dumps(study), encoding="utf-8")
@@ -78,19 +79,52 @@ def publication_index(surface, name):
     return names(surface).index(name)
 
 
+def discover(engine, surface, root, python):
+    """Resume the last durable handoff. One assessment, at most two authorized turns."""
+    from dynamic_immunity.immune import discovery
+    card = evaluate(python, surface, root, signals=True)
+    discovery.validate_card(card)
+    if card["surface"] != surface:
+        raise ValueError("unexpected development panel")
+    key = discovery.ingest(engine, card)
+    defender = Defender(engine)
+    for _ in range(discovery.ROUNDS * 2 + 2):
+        state = discovery.report(engine, key)
+        phase = state["phase"]
+        if phase == "queued":
+            response = defender.invent(manual=True, study_id=key, signals=True)
+            if response.get("phase") != "grading":
+                return {"id": key, "paused": response.get("skipped", "writer unavailable")}
+        elif phase == "grading":
+            discovery.grade(engine, key, evaluate(python, surface, root, state, signals=True))
+        elif phase == "frozen":
+            discovery.observe(engine, key, evaluate(python, surface, root, state, signals=True))
+        else:
+            return {"id": key, "phase": phase, "findings": state["data"].get("findings", {}), "published": False}
+    raise ValueError("unexpected research phase")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("surface", choices=("web", "agent"))
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--development", type=Path, required=True)
-    parser.add_argument("--holdout", type=Path, required=True)
+    parser.add_argument("--development", type=Path)
+    parser.add_argument("--holdout", type=Path)
+    parser.add_argument("--discover", type=Path, metavar="ROOT", help="author new features using pinned local data")
     parser.add_argument("--evaluator-python", type=Path, required=True)
     args = parser.parse_args()
+    if args.discover and (args.development or args.holdout):
+        parser.error("use a single data root with --discover")
+    if not args.discover and not (args.development and args.holdout):
+        parser.error("provide --development and --holdout or use --discover ROOT")
     if not (args.home / "config.json").is_file():
         parser.error("select an initialized research home")
     engine = Engine.open(args.home)
     try:
-        outcome = run(engine, args.surface, args.development, args.holdout, args.evaluator_python.absolute())
+        if args.discover:
+            outcome = discover(engine, args.surface, args.discover, args.evaluator_python.absolute())
+        else:
+            outcome = run(engine, args.surface, args.development, args.holdout, args.evaluator_python.absolute())
         print(json.dumps(outcome, indent=2))
         return int("paused" in outcome)
     except (ValueError, KeyError, OSError, TypeError, RecursionError, subprocess.TimeoutExpired):

@@ -94,10 +94,10 @@ def records(stream, include):
         yield json.loads(retained)
 
 
-def wcp(root, stats, fresh=False):
+def wcp(root, stats, fresh=False, *, include_positive=False):
     for path in verified(root, WCP):
         positive = path.name == "malicious.zip"
-        if positive and fresh:
+        if positive and fresh and not include_positive:
             continue
         with ZipFile(path) as z:
             for entry in sorted(z.infolist(), key=lambda e: e.filename):
@@ -118,7 +118,7 @@ def wcp(root, stats, fresh=False):
                         yield positive, row["method"], origin_form(row["url"]), headers, row["data"].encode()
     if not fresh and (stats["available"], stats["unsampled"]) != (1114166, 974993):
         raise ValueError("unexpected WCP denominator")
-    if fresh and stats["available"] != 1040242:
+    if fresh and stats["available"] != (1114166 if include_positive else 1040242):
         raise ValueError("unexpected clean denominator")
 
 

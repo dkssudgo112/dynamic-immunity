@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 from collections import Counter, defaultdict
-from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
 import json
 import os
 from pathlib import Path
@@ -14,13 +14,17 @@ from unittest.mock import patch
 from common import guard, require_revision
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import benchmarks
-from dynamic_immunity.innate import publication, http_signals
+from dynamic_immunity.innate import extractors, publication, http_signals
 
 
+@contextmanager
 def portfolio(surface, names):
     """Change only the set of reviewed predicates inside this isolated comparator process."""
     original = publication.active
-    return patch.object(publication, "active", lambda k: frozenset(names) if k == surface else original(k))
+    # The original selection experiment predates authored feature programs.
+    with patch.object(publication, "active", lambda k: frozenset(names) if k == surface else original(k)), \
+            patch.object(extractors, "published", lambda k: ()):
+        yield
 
 
 def web_card(root):

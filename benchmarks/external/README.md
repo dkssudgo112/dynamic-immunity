@@ -1,6 +1,6 @@
 # Original defensive comparisons
 
-**[Current defaults and independent evaluation](TRANSFER.md)** · [한국어](../../docs/external-research.ko.md)
+**[Current defaults and feature discovery](DISCOVERY.md)** · [Earlier selection study](TRANSFER.md) · [한국어](../../docs/signal-discovery.ko.md)
 
 The tables below preserve the baseline before the external research update. The replay scripts now include the current policy.
 

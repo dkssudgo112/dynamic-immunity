@@ -1,0 +1,1429 @@
+{
+  "id": "4b3ff0ce882054e9295929eed16e47362f43be03a9bae0e22c702c72c2338a8b",
+  "phase": "assessed",
+  "digest": "325b9bd04b1a57a4a6404197d4ab81d1ddd1fd9055356c0603e458a361d721a2",
+  "data": {
+    "card": {
+      "contrasts": [
+        [
+          70,
+          81,
+          130,
+          0
+        ],
+        [
+          123,
+          81,
+          128,
+          0
+        ],
+        [
+          81,
+          124,
+          128,
+          0
+        ],
+        [
+          31,
+          81,
+          128,
+          0
+        ],
+        [
+          46,
+          81,
+          128,
+          0
+        ],
+        [
+          133,
+          81,
+          127,
+          0
+        ],
+        [
+          50,
+          130,
+          64,
+          0
+        ],
+        [
+          70,
+          50,
+          47,
+          0
+        ],
+        [
+          124,
+          115,
+          32,
+          0
+        ],
+        [
+          129,
+          43,
+          28,
+          0
+        ],
+        [
+          71,
+          55,
+          27,
+          0
+        ],
+        [
+          46,
+          15,
+          23,
+          0
+        ],
+        [
+          129,
+          78,
+          19,
+          0
+        ],
+        [
+          70,
+          78,
+          18,
+          0
+        ],
+        [
+          69,
+          48,
+          17,
+          0
+        ],
+        [
+          129,
+          115,
+          16,
+          0
+        ],
+        [
+          129,
+          50,
+          16,
+          0
+        ],
+        [
+          124,
+          50,
+          16,
+          0
+        ],
+        [
+          11,
+          129,
+          31,
+          1
+        ],
+        [
+          133,
+          43,
+          15,
+          0
+        ],
+        [
+          125,
+          52,
+          14,
+          0
+        ],
+        [
+          129,
+          49,
+          12,
+          0
+        ],
+        [
+          124,
+          49,
+          12,
+          0
+        ],
+        [
+          69,
+          82,
+          12,
+          0
+        ],
+        [
+          129,
+          71,
+          46,
+          3
+        ],
+        [
+          70,
+          31,
+          327,
+          31
+        ],
+        [
+          70,
+          46,
+          320,
+          31
+        ],
+        [
+          69,
+          55,
+          49,
+          4
+        ],
+        [
+          69,
+          71,
+          48,
+          4
+        ],
+        [
+          129,
+          42,
+          18,
+          1
+        ],
+        [
+          69,
+          43,
+          27,
+          2
+        ],
+        [
+          69,
+          62,
+          9,
+          0
+        ],
+        [
+          69,
+          64,
+          9,
+          0
+        ],
+        [
+          52,
+          122,
+          9,
+          0
+        ],
+        [
+          31,
+          129,
+          322,
+          36
+        ],
+        [
+          46,
+          31,
+          321,
+          36
+        ],
+        [
+          69,
+          11,
+          34,
+          3
+        ],
+        [
+          69,
+          52,
+          41,
+          4
+        ],
+        [
+          121,
+          52,
+          8,
+          0
+        ],
+        [
+          130,
+          117,
+          8,
+          0
+        ],
+        [
+          129,
+          44,
+          8,
+          0
+        ],
+        [
+          69,
+          63,
+          8,
+          0
+        ],
+        [
+          69,
+          91,
+          8,
+          0
+        ],
+        [
+          69,
+          45,
+          8,
+          0
+        ],
+        [
+          75,
+          76,
+          8,
+          0
+        ],
+        [
+          117,
+          130,
+          8,
+          0
+        ],
+        [
+          49,
+          117,
+          8,
+          0
+        ],
+        [
+          60,
+          55,
+          8,
+          0
+        ],
+        [
+          60,
+          80,
+          8,
+          0
+        ],
+        [
+          70,
+          10,
+          8,
+          0
+        ],
+        [
+          70,
+          80,
+          8,
+          0
+        ],
+        [
+          69,
+          60,
+          36,
+          4
+        ],
+        [
+          130,
+          91,
+          7,
+          0
+        ],
+        [
+          133,
+          60,
+          7,
+          0
+        ],
+        [
+          78,
+          42,
+          7,
+          0
+        ],
+        [
+          91,
+          130,
+          7,
+          0
+        ],
+        [
+          45,
+          121,
+          7,
+          0
+        ],
+        [
+          70,
+          108,
+          7,
+          0
+        ],
+        [
+          70,
+          115,
+          63,
+          8
+        ],
+        [
+          70,
+          53,
+          7,
+          0
+        ],
+        [
+          81,
+          43,
+          7,
+          0
+        ],
+        [
+          110,
+          40,
+          7,
+          0
+        ],
+        [
+          46,
+          55,
+          7,
+          0
+        ],
+        [
+          123,
+          46,
+          192,
+          30
+        ]
+      ],
+      "families": {
+        "database": {
+          "cost": 6,
+          "missed": 632,
+          "negative": 163,
+          "positive": 870,
+          "utility": 0
+        },
+        "interpreter": {
+          "cost": 8,
+          "missed": 654,
+          "negative": 342,
+          "positive": 791,
+          "utility": 0
+        },
+        "markup": {
+          "cost": 1,
+          "missed": 152,
+          "negative": 54,
+          "positive": 208,
+          "utility": 0
+        },
+        "objects": {
+          "cost": 4,
+          "missed": 792,
+          "negative": 34,
+          "positive": 1142,
+          "utility": 0
+        },
+        "other": {
+          "cost": 0,
+          "missed": 43,
+          "negative": 7,
+          "positive": 45,
+          "utility": 0
+        },
+        "path": {
+          "cost": 1,
+          "missed": 83,
+          "negative": 21,
+          "positive": 103,
+          "utility": 0
+        },
+        "protocol": {
+          "cost": 4,
+          "missed": 302,
+          "negative": 253,
+          "positive": 316,
+          "utility": 0
+        },
+        "server_script": {
+          "cost": 7,
+          "missed": 453,
+          "negative": 157,
+          "positive": 554,
+          "utility": 0
+        }
+      },
+      "shapes": {
+        "body": 1751,
+        "markup": 363,
+        "multi_word": 1014,
+        "parentheses": 393,
+        "punctuation": 1780,
+        "query": 823
+      },
+      "surface": "web",
+      "version": 1
+    },
+    "rounds": [
+      {
+        "drafts": {
+          "593b074b2f24a52a38dd53ad229f1a63dfaeb53960842768438b77520cbe6838": {
+            "question": "Does the text place a serialized-object marker close to a class-loading or invocation primitive, indicating object abuse rather than ordinary data exchange?",
+            "mechanism": "Combine a serialization vocabulary cue with nearby execution-oriented object semantics so benign structured text without activation context is excluded.",
+            "minimum": 9,
+            "source": "def extract(text):\n    left = [\"serialized\", \"objectstream\", \"readobject\"]\n    evidence = near(text, 24, left, [\"classloader\", \"invokestatic\", \"newinstance\"])\n    return evidence and has(text, [\"ac ed\", \"objectinputstream\"])"
+          },
+          "2b6802914ba07cc416c822c6c46f0593288c98f52fa5203aafa0e5e285fb839f": {
+            "question": "Does the text contain an active markup sink adjacent to inline code-bearing attributes, capturing executable HTML fragments instead of harmless tags?",
+            "mechanism": "Require both a rendering target and a nearby event or code URI attribute so plain markup, XML declarations, and form fields do not satisfy the detector.",
+            "minimum": 7,
+            "source": "def extract(text):\n    left = [\"innerhtml\", \"document.write\", \"srcdoc\"]\n    evidence = near(text, 20, left, [\"onload=\", \"onerror=\", \"javascript:\"])\n    return evidence and has(text, [\"<iframe\", \"<svg\", \"<img\"])"
+          },
+          "40856756054fe23f501fa7cc3e0c6cc393316ed0cfda5838bf56be88b6c620b8": {
+            "question": "Does the text join a process-launch primitive with redirection or subshell punctuation, suggesting command execution syntax rather than ordinary server-side code terms?",
+            "mechanism": "Anchor on an execution function and require nearby shell control characters so isolated programming references are ignored while real invocation forms are caught.",
+            "minimum": 10,
+            "source": "def extract(text):\n    left = [\"popen(\", \"proc_open\", \"passthru(\", \"spawn(\"]\n    evidence = near(text, 20, left, [\"2>&1\", \"|\", \"&&\", \"$(\"])\n    return evidence and has(text, [\"/bin/\", \"cmd \", \"sh \"])"
+          }
+        },
+        "rejected": 1,
+        "scores": {
+          "2b6802914ba07cc416c822c6c46f0593288c98f52fa5203aafa0e5e285fb839f": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "40856756054fe23f501fa7cc3e0c6cc393316ed0cfda5838bf56be88b6c620b8": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "593b074b2f24a52a38dd53ad229f1a63dfaeb53960842768438b77520cbe6838": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        },
+        "summary": {
+          "admin": [
+            28,
+            1
+          ],
+          "alert": [
+            20,
+            2
+          ],
+          "and": [
+            41,
+            26
+          ],
+          "argument": [
+            0,
+            0
+          ],
+          "base64": [
+            0,
+            0
+          ],
+          "bash": [
+            6,
+            4
+          ],
+          "by": [
+            9,
+            5
+          ],
+          "call": [
+            9,
+            0
+          ],
+          "case": [
+            2,
+            2
+          ],
+          "cast": [
+            2,
+            0
+          ],
+          "char": [
+            7,
+            0
+          ],
+          "class": [
+            11,
+            1
+          ],
+          "command": [
+            2,
+            2
+          ],
+          "concat": [
+            3,
+            1
+          ],
+          "config": [
+            10,
+            0
+          ],
+          "convert": [
+            4,
+            1
+          ],
+          "cookie": [
+            12,
+            2
+          ],
+          "data": [
+            119,
+            63
+          ],
+          "database": [
+            0,
+            0
+          ],
+          "decode": [
+            3,
+            0
+          ],
+          "delete": [
+            7,
+            8
+          ],
+          "do": [
+            11,
+            8
+          ],
+          "document": [
+            17,
+            4
+          ],
+          "drop": [
+            4,
+            0
+          ],
+          "echo": [
+            64,
+            8
+          ],
+          "else": [
+            2,
+            3
+          ],
+          "embed": [
+            0,
+            0
+          ],
+          "error": [
+            5,
+            0
+          ],
+          "etc": [
+            36,
+            11
+          ],
+          "eval": [
+            34,
+            3
+          ],
+          "exception": [
+            0,
+            0
+          ],
+          "exec": [
+            28,
+            5
+          ],
+          "extract": [
+            0,
+            0
+          ],
+          "false": [
+            3,
+            2
+          ],
+          "file": [
+            50,
+            14
+          ],
+          "for": [
+            11,
+            16
+          ],
+          "from": [
+            52,
+            15
+          ],
+          "function": [
+            13,
+            1
+          ],
+          "get": [
+            906,
+            367
+          ],
+          "group": [
+            3,
+            3
+          ],
+          "href": [
+            9,
+            4
+          ],
+          "html": [
+            11,
+            6
+          ],
+          "if": [
+            61,
+            10
+          ],
+          "iframe": [
+            0,
+            0
+          ],
+          "in": [
+            25,
+            22
+          ],
+          "include": [
+            2,
+            0
+          ],
+          "input": [
+            1,
+            3
+          ],
+          "java": [
+            47,
+            8
+          ],
+          "javascript": [
+            9,
+            3
+          ],
+          "like": [
+            12,
+            5
+          ],
+          "location": [
+            4,
+            1
+          ],
+          "null": [
+            8,
+            2
+          ],
+          "object": [
+            2,
+            0
+          ],
+          "onerror": [
+            1,
+            0
+          ],
+          "onload": [
+            0,
+            0
+          ],
+          "or": [
+            111,
+            21
+          ],
+          "order": [
+            3,
+            9
+          ],
+          "parameter": [
+            1,
+            1
+          ],
+          "pass": [
+            1,
+            0
+          ],
+          "password": [
+            21,
+            1
+          ],
+          "perl": [
+            1,
+            9
+          ],
+          "php": [
+            55,
+            9
+          ],
+          "post": [
+            1770,
+            339
+          ],
+          "print": [
+            5,
+            0
+          ],
+          "python": [
+            1,
+            1
+          ],
+          "request": [
+            3,
+            4
+          ],
+          "require": [
+            10,
+            0
+          ],
+          "root": [
+            130,
+            0
+          ],
+          "runtime": [
+            75,
+            4
+          ],
+          "schema": [
+            2,
+            0
+          ],
+          "script": [
+            31,
+            4
+          ],
+          "select": [
+            21,
+            9
+          ],
+          "shell": [
+            13,
+            0
+          ],
+          "sleep": [
+            3,
+            3
+          ],
+          "src": [
+            12,
+            0
+          ],
+          "string": [
+            12,
+            3
+          ],
+          "style": [
+            8,
+            8
+          ],
+          "svg": [
+            0,
+            1
+          ],
+          "system": [
+            50,
+            10
+          ],
+          "table": [
+            5,
+            2
+          ],
+          "template": [
+            1,
+            0
+          ],
+          "then": [
+            5,
+            2
+          ],
+          "true": [
+            23,
+            5
+          ],
+          "union": [
+            8,
+            4
+          ],
+          "update": [
+            2,
+            5
+          ],
+          "version": [
+            332,
+            38
+          ],
+          "when": [
+            4,
+            5
+          ],
+          "where": [
+            7,
+            4
+          ],
+          "windows": [
+            2,
+            4
+          ],
+          "xml": [
+            335,
+            38
+          ],
+          "xor": [
+            11,
+            0
+          ]
+        }
+      },
+      {
+        "drafts": {
+          "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": {
+            "question": "Can a compact process-execution detector fire on invocation syntax where a dangerous executor token is immediately tied to call punctuation or indexing?",
+            "mechanism": "Measured support includes runtime with adjacent dot and system with closing punctuation, and these OR branches target transferable execution syntax rather than names or wrappers.",
+            "minimum": 10,
+            "source": "def extract(text):\n    return (near(text, 1, \"system\", \"(\") or near(text, 1, \"exec\", \"(\") or near(text, 1, \"runtime\", \".\") or near(text, 1, \"[\", \"system\"))"
+          },
+          "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": {
+            "question": "Can unsafe script-evaluation be caught by assignment or direct-call forms that bind evaluation keywords to punctuation instead of relying on language names?",
+            "mechanism": "A strong observed pair links eval to equals, while the added call and object-construction forms generalize to multiple interpreters and body encodings with concrete syntax.",
+            "minimum": 8,
+            "source": "def extract(text):\n    return (near(text, 1, \"eval\", \"=\") or near(text, 1, \"eval\", \"(\") or near(text, 1, \"function\", \"(\") or near(text, 1, \"constructor\", \".\"))"
+          }
+        },
+        "rejected": 2,
+        "scores": {
+          "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": {
+            "cost": 31,
+            "gained": 117,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 3,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": {
+            "cost": 31,
+            "gained": 50,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 3,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        },
+        "summary": {
+          "admin": [
+            28,
+            1
+          ],
+          "alert": [
+            20,
+            2
+          ],
+          "and": [
+            41,
+            26
+          ],
+          "argument": [
+            0,
+            0
+          ],
+          "base64": [
+            0,
+            0
+          ],
+          "bash": [
+            6,
+            4
+          ],
+          "by": [
+            9,
+            5
+          ],
+          "call": [
+            9,
+            0
+          ],
+          "case": [
+            2,
+            2
+          ],
+          "cast": [
+            2,
+            0
+          ],
+          "char": [
+            7,
+            0
+          ],
+          "class": [
+            11,
+            1
+          ],
+          "command": [
+            2,
+            2
+          ],
+          "concat": [
+            3,
+            1
+          ],
+          "config": [
+            10,
+            0
+          ],
+          "convert": [
+            4,
+            1
+          ],
+          "cookie": [
+            12,
+            2
+          ],
+          "data": [
+            119,
+            63
+          ],
+          "database": [
+            0,
+            0
+          ],
+          "decode": [
+            3,
+            0
+          ],
+          "delete": [
+            7,
+            8
+          ],
+          "do": [
+            11,
+            8
+          ],
+          "document": [
+            17,
+            4
+          ],
+          "drop": [
+            4,
+            0
+          ],
+          "echo": [
+            64,
+            8
+          ],
+          "else": [
+            2,
+            3
+          ],
+          "embed": [
+            0,
+            0
+          ],
+          "error": [
+            5,
+            0
+          ],
+          "etc": [
+            36,
+            11
+          ],
+          "eval": [
+            34,
+            3
+          ],
+          "exception": [
+            0,
+            0
+          ],
+          "exec": [
+            28,
+            5
+          ],
+          "extract": [
+            0,
+            0
+          ],
+          "false": [
+            3,
+            2
+          ],
+          "file": [
+            50,
+            14
+          ],
+          "for": [
+            11,
+            16
+          ],
+          "from": [
+            52,
+            15
+          ],
+          "function": [
+            13,
+            1
+          ],
+          "get": [
+            906,
+            367
+          ],
+          "group": [
+            3,
+            3
+          ],
+          "href": [
+            9,
+            4
+          ],
+          "html": [
+            11,
+            6
+          ],
+          "if": [
+            61,
+            10
+          ],
+          "iframe": [
+            0,
+            0
+          ],
+          "in": [
+            25,
+            22
+          ],
+          "include": [
+            2,
+            0
+          ],
+          "input": [
+            1,
+            3
+          ],
+          "java": [
+            47,
+            8
+          ],
+          "javascript": [
+            9,
+            3
+          ],
+          "like": [
+            12,
+            5
+          ],
+          "location": [
+            4,
+            1
+          ],
+          "null": [
+            8,
+            2
+          ],
+          "object": [
+            2,
+            0
+          ],
+          "onerror": [
+            1,
+            0
+          ],
+          "onload": [
+            0,
+            0
+          ],
+          "or": [
+            111,
+            21
+          ],
+          "order": [
+            3,
+            9
+          ],
+          "parameter": [
+            1,
+            1
+          ],
+          "pass": [
+            1,
+            0
+          ],
+          "password": [
+            21,
+            1
+          ],
+          "perl": [
+            1,
+            9
+          ],
+          "php": [
+            55,
+            9
+          ],
+          "post": [
+            1770,
+            339
+          ],
+          "print": [
+            5,
+            0
+          ],
+          "python": [
+            1,
+            1
+          ],
+          "request": [
+            3,
+            4
+          ],
+          "require": [
+            10,
+            0
+          ],
+          "root": [
+            130,
+            0
+          ],
+          "runtime": [
+            75,
+            4
+          ],
+          "schema": [
+            2,
+            0
+          ],
+          "script": [
+            31,
+            4
+          ],
+          "select": [
+            21,
+            9
+          ],
+          "shell": [
+            13,
+            0
+          ],
+          "sleep": [
+            3,
+            3
+          ],
+          "src": [
+            12,
+            0
+          ],
+          "string": [
+            12,
+            3
+          ],
+          "style": [
+            8,
+            8
+          ],
+          "svg": [
+            0,
+            1
+          ],
+          "system": [
+            50,
+            10
+          ],
+          "table": [
+            5,
+            2
+          ],
+          "template": [
+            1,
+            0
+          ],
+          "then": [
+            5,
+            2
+          ],
+          "true": [
+            23,
+            5
+          ],
+          "union": [
+            8,
+            4
+          ],
+          "update": [
+            2,
+            5
+          ],
+          "version": [
+            332,
+            38
+          ],
+          "when": [
+            4,
+            5
+          ],
+          "where": [
+            7,
+            4
+          ],
+          "windows": [
+            2,
+            4
+          ],
+          "xml": [
+            335,
+            38
+          ],
+          "xor": [
+            11,
+            0
+          ]
+        }
+      }
+    ],
+    "selected": [
+      "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56",
+      "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb"
+    ],
+    "result": {
+      "panels": {
+        "csic": {
+          "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": {
+            "cost": 0,
+            "gained": 0,
+            "lost": 0,
+            "missed": 20933,
+            "negative": 36000,
+            "new_cost": 0,
+            "positive": 25065,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": {
+            "cost": 0,
+            "gained": 0,
+            "lost": 0,
+            "missed": 20933,
+            "negative": 36000,
+            "new_cost": 0,
+            "positive": 25065,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "together": {
+            "cost": 0,
+            "gained": 0,
+            "lost": 0,
+            "missed": 20933,
+            "negative": 36000,
+            "new_cost": 0,
+            "positive": 25065,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        },
+        "ecml": {
+          "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": {
+            "cost": 15,
+            "gained": 46,
+            "lost": 0,
+            "missed": 10127,
+            "negative": 10502,
+            "new_cost": 3,
+            "positive": 15110,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": {
+            "cost": 15,
+            "gained": 23,
+            "lost": 0,
+            "missed": 10127,
+            "negative": 10502,
+            "new_cost": 26,
+            "positive": 15110,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "together": {
+            "cost": 15,
+            "gained": 69,
+            "lost": 0,
+            "missed": 10127,
+            "negative": 10502,
+            "new_cost": 29,
+            "positive": 15110,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        },
+        "sr-bh": {
+          "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": {
+            "cost": 41740,
+            "gained": 0,
+            "lost": 0,
+            "missed": 306547,
+            "negative": 525195,
+            "new_cost": 0,
+            "positive": 382620,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": {
+            "cost": 41740,
+            "gained": 0,
+            "lost": 0,
+            "missed": 306547,
+            "negative": 525195,
+            "new_cost": 0,
+            "positive": 382620,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "together": {
+            "cost": 41740,
+            "gained": 0,
+            "lost": 0,
+            "missed": 306547,
+            "negative": 525195,
+            "new_cost": 0,
+            "positive": 382620,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        }
+      },
+      "stamp": "6491e81d85bf914698a28cbe2f6692651a4e884234b9ee74fbcfb6375e3689fa"
+    },
+    "findings": {
+      "5f48a29fbdeab12ebd840c7ff87afe5e281527071bbd8a473e8ba11ab5357d56": "refuted",
+      "eeaf87cd8bc7ce4f7678f9922992fbd346e4e6c0b665fb71ecb669a688500acb": "refuted",
+      "together": "refuted"
+    }
+  }
+}

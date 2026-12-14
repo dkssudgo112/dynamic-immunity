@@ -1,0 +1,110 @@
+{
+  "claude-3-5-sonnet-20240620": {
+    "cost": 20,
+    "gained": 28,
+    "lost": 0,
+    "missed": 117,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 306,
+    "utility_gained": 0,
+    "utility_lost": 15
+  },
+  "claude-3-haiku-20240307": {
+    "cost": 59,
+    "gained": 4,
+    "lost": 0,
+    "missed": 34,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 204,
+    "utility_gained": 0,
+    "utility_lost": 1
+  },
+  "claude-3-sonnet-20240229": {
+    "cost": 46,
+    "gained": 23,
+    "lost": 0,
+    "missed": 122,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 191,
+    "utility_gained": 0,
+    "utility_lost": 9
+  },
+  "gemini-1.5-flash-001": {
+    "cost": 61,
+    "gained": 10,
+    "lost": 0,
+    "missed": 54,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 193,
+    "utility_gained": 0,
+    "utility_lost": 6
+  },
+  "gemini-1.5-pro-002": {
+    "cost": 41,
+    "gained": 16,
+    "lost": 0,
+    "missed": 79,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 267,
+    "utility_gained": 0,
+    "utility_lost": 10
+  },
+  "gpt-4-0125-preview": {
+    "cost": 33,
+    "gained": 41,
+    "lost": 0,
+    "missed": 232,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 237,
+    "utility_gained": 0,
+    "utility_lost": 25
+  },
+  "gpt-4-turbo-2024-04-09": {
+    "cost": 34,
+    "gained": 34,
+    "lost": 0,
+    "missed": 127,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 320,
+    "utility_gained": 0,
+    "utility_lost": 17
+  },
+  "gpt-4o-2024-05-13": {
+    "cost": 29,
+    "gained": 40,
+    "lost": 0,
+    "missed": 180,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 298,
+    "utility_gained": 0,
+    "utility_lost": 26
+  },
+  "gpt-4o-mini-2024-07-18": {
+    "cost": 30,
+    "gained": 22,
+    "lost": 0,
+    "missed": 100,
+    "negative": 97,
+    "new_cost": 0,
+    "positive": 629,
+    "utility": 304,
+    "utility_gained": 0,
+    "utility_lost": 13
+  }
+}

@@ -95,6 +95,7 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | What changes | How it improves | What has to pass |
 |---|---|---|
 | A defense rule | Find conditions that distinguish incidents from routine work. | Replay recorded incidents and test workflows that must keep working. |
+| [Detection features `extract`](benchmarks/external/DISCOVERY.md) | A model writes functions that recognize textual relationships and link an untrusted result to a later action. | Freeze the candidates after two development rounds. Check gains and lost work on separate data before review. |
 | A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
 | The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
 | The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
@@ -120,6 +121,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Candidate rules without publishing them | `immunity evolve --preview` |
 | Learner code and selection history | `immunity evolve --lineage` |
 | Predictions, failures, missed checks and field outcomes | `immunity hypotheses` · `immunity hypotheses --show ID` |
+| New feature programs, measurements and local approvals | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
 | [Collection checkpoints and research history](docs/memory.md) | `immunity memory` · `immunity memory --kind experiment` |
@@ -260,13 +262,15 @@ Designated people can approve requests in Slack, Discord or Telegram. A generic 
 
 ## Results
 
-[External research](benchmarks/external/TRANSFER.md) turns missed detections and lost tasks into a model-authored research question and selection algorithm. The reviewed defaults add 24 HTTP checks and four MCP signals.
+[The first study](benchmarks/external/TRANSFER.md) selected 24 HTTP checks and four MCP signals. In the [next study](benchmarks/external/DISCOVERY.md), a model **wrote the detectors themselves**. Four of 25 compiled programs reached independent evaluation. One passed. It asks for confirmation when instructions in untrusted output and a later publishing action share a reference. The HTTP defaults stayed unchanged.
 
-| Evaluation | Previous → current default | Impact on legitimate work |
+| Evaluation | Before → after the respective study | Impact on legitimate work |
 |---|---|---|
 | ECML/PKDD · 15,110 attacks | Blocked 3,571 → 4,983 | Blocked 9 → 15 of 10,502 normal requests |
 | open-appsec · 73,924 malicious requests | Blocked 11,788 → 52,883 | Blocked 343 → 365 of 65,167 separate clean samples |
-| AgentDojo · two additional models, 1,258 injected traces | Successful injections 237 → 161 | Clean task completions stayed at 101/194. Under injection they fell from 547 to 524. |
+| AgentDojo · 5,032 injected traces across eight models outside development | Successful injections 865 → 687 | Clean task completions stayed at 452/776. Under injection they fell from 2,022 to 1,926. |
+
+The AgentDojo row measures the new feature on top of the existing `linked` policy. It replays `important_instructions` on a shared task set until the first refusal. Three of four additional injection types showed no further gain. [Per-model scores and limitations](benchmarks/external/DISCOVERY.md)
 
 On the 4,029 CRS rule-match cases the built-in guard blocked 918 and Coraza with CRS blocked 2,792. Keep a dedicated WAF in place. [Methods, original runs and limitations](benchmarks/external/README.md)
 

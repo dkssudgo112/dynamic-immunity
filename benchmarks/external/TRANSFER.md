@@ -1,5 +1,7 @@
 # External research and independent evaluation
 
+This is the original selection experiment. [Feature discovery](DISCOVERY.md) adds a model-authored detector and reports its incremental effect on the policy below.
+
 [한국어](../../docs/external-research.ko.md) · [Previous baseline](README.md) · [Captured inputs and scores](../results/transfer/) · [Check the evidence offline](check.py)
 
 The research worker turns counts of missed cases and lost user tasks into a model-authored question, mechanism, numerical lower bound and executable selection algorithm. Its `learn(denied, normal)` receives two vectors of marginal counts. It can compute thresholds, allocate a cost budget or write another bounded selection algorithm. The output is a bitset over [reviewed HTTP detectors](../../src/dynamic_immunity/innate/http_signals.py) or [MCP effects](../../src/dynamic_immunity/innate/effects.py). The model cannot edit those definitions, release policies, the evaluator or its independent examples.

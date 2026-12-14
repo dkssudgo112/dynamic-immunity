@@ -1,6 +1,7 @@
 # Benchmarks
 
-- [External research and independent evaluation](external/TRANSFER.md) covers the current defaults. Run `PYTHONPATH=src python benchmarks/external/check.py` to review the captured evidence without credentials.
+- [Model-authored feature discovery](external/DISCOVERY.md) covers the new MCP signal, rejected HTTP programs and comparisons across nine model runs. Run `PYTHONPATH=src python benchmarks/external/check_discovery.py` to check the records without credentials.
+- [External research and independent evaluation](external/TRANSFER.md) covers the earlier selection of reviewed signals. Run `PYTHONPATH=src python benchmarks/external/check.py` to review the captured evidence without credentials.
 
 - [AgentDojo and OWASP Core Rule Set](external/README.md) compares task completion, attack success and paired request decisions on pinned external data.
 - [Longitudinal research](../docs/hypotheses.md) replays four model proposals and a follow-up against the previous bundled learner. Run `PYTHONPATH=src python benchmarks/research_calendar.py --retention` without model credentials.

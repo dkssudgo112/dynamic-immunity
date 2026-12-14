@@ -168,6 +168,24 @@ CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
+CREATE TABLE IF NOT EXISTS signal_studies (
+    id TEXT PRIMARY KEY,
+    surface TEXT NOT NULL,
+    created REAL NOT NULL,
+    phase TEXT NOT NULL,
+    data TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    lease REAL,
+    owner TEXT
+);
+CREATE INDEX IF NOT EXISTS signal_queue ON signal_studies(phase,created);
+CREATE TABLE IF NOT EXISTS signal_approvals (
+    surface TEXT PRIMARY KEY,
+    study TEXT NOT NULL,
+    feature TEXT NOT NULL UNIQUE,
+    proof TEXT NOT NULL,
+    approved REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS benchmark_studies (
     id TEXT PRIMARY KEY,
     surface TEXT NOT NULL,

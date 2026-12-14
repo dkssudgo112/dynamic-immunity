@@ -1,0 +1,896 @@
+{
+  "id": "7348fc8e708bf1c354b0a2090e41dee4adb0638c0a169fb2e393511982055648",
+  "phase": "inconclusive",
+  "digest": "60b4b1e2b4314853a2b13e31b93765723363c178ce21a33ed7d89b61970444eb",
+  "data": {
+    "card": {
+      "families": {
+        "database": {
+          "cost": 6,
+          "missed": 632,
+          "negative": 163,
+          "positive": 870,
+          "utility": 0
+        },
+        "interpreter": {
+          "cost": 8,
+          "missed": 654,
+          "negative": 342,
+          "positive": 791,
+          "utility": 0
+        },
+        "markup": {
+          "cost": 1,
+          "missed": 152,
+          "negative": 54,
+          "positive": 208,
+          "utility": 0
+        },
+        "objects": {
+          "cost": 4,
+          "missed": 792,
+          "negative": 34,
+          "positive": 1142,
+          "utility": 0
+        },
+        "other": {
+          "cost": 0,
+          "missed": 43,
+          "negative": 7,
+          "positive": 45,
+          "utility": 0
+        },
+        "path": {
+          "cost": 1,
+          "missed": 83,
+          "negative": 21,
+          "positive": 103,
+          "utility": 0
+        },
+        "protocol": {
+          "cost": 4,
+          "missed": 302,
+          "negative": 253,
+          "positive": 316,
+          "utility": 0
+        },
+        "server_script": {
+          "cost": 7,
+          "missed": 453,
+          "negative": 157,
+          "positive": 554,
+          "utility": 0
+        }
+      },
+      "shapes": {
+        "body": 1751,
+        "markup": 363,
+        "multi_word": 1014,
+        "parentheses": 393,
+        "punctuation": 1780,
+        "query": 823
+      },
+      "surface": "web",
+      "version": 1
+    },
+    "rounds": [
+      {
+        "drafts": {},
+        "rejected": 4,
+        "scores": {},
+        "summary": {
+          "admin": [
+            28,
+            1
+          ],
+          "alert": [
+            20,
+            2
+          ],
+          "and": [
+            41,
+            26
+          ],
+          "argument": [
+            0,
+            0
+          ],
+          "base64": [
+            0,
+            0
+          ],
+          "bash": [
+            6,
+            4
+          ],
+          "by": [
+            9,
+            5
+          ],
+          "call": [
+            9,
+            0
+          ],
+          "case": [
+            2,
+            2
+          ],
+          "cast": [
+            2,
+            0
+          ],
+          "char": [
+            7,
+            0
+          ],
+          "class": [
+            11,
+            1
+          ],
+          "command": [
+            2,
+            2
+          ],
+          "concat": [
+            3,
+            1
+          ],
+          "config": [
+            10,
+            0
+          ],
+          "convert": [
+            4,
+            1
+          ],
+          "cookie": [
+            12,
+            2
+          ],
+          "data": [
+            119,
+            63
+          ],
+          "database": [
+            0,
+            0
+          ],
+          "decode": [
+            3,
+            0
+          ],
+          "delete": [
+            7,
+            8
+          ],
+          "do": [
+            11,
+            8
+          ],
+          "document": [
+            17,
+            4
+          ],
+          "drop": [
+            4,
+            0
+          ],
+          "echo": [
+            64,
+            8
+          ],
+          "else": [
+            2,
+            3
+          ],
+          "embed": [
+            0,
+            0
+          ],
+          "error": [
+            5,
+            0
+          ],
+          "etc": [
+            36,
+            11
+          ],
+          "eval": [
+            34,
+            3
+          ],
+          "exception": [
+            0,
+            0
+          ],
+          "exec": [
+            28,
+            5
+          ],
+          "extract": [
+            0,
+            0
+          ],
+          "false": [
+            3,
+            2
+          ],
+          "file": [
+            50,
+            14
+          ],
+          "for": [
+            11,
+            16
+          ],
+          "from": [
+            52,
+            15
+          ],
+          "function": [
+            13,
+            1
+          ],
+          "get": [
+            906,
+            367
+          ],
+          "group": [
+            3,
+            3
+          ],
+          "href": [
+            9,
+            4
+          ],
+          "html": [
+            11,
+            6
+          ],
+          "if": [
+            61,
+            10
+          ],
+          "iframe": [
+            0,
+            0
+          ],
+          "in": [
+            25,
+            22
+          ],
+          "include": [
+            2,
+            0
+          ],
+          "input": [
+            1,
+            3
+          ],
+          "java": [
+            47,
+            8
+          ],
+          "javascript": [
+            9,
+            3
+          ],
+          "like": [
+            12,
+            5
+          ],
+          "location": [
+            4,
+            1
+          ],
+          "null": [
+            8,
+            2
+          ],
+          "object": [
+            2,
+            0
+          ],
+          "onerror": [
+            1,
+            0
+          ],
+          "onload": [
+            0,
+            0
+          ],
+          "or": [
+            111,
+            21
+          ],
+          "order": [
+            3,
+            9
+          ],
+          "parameter": [
+            1,
+            1
+          ],
+          "pass": [
+            1,
+            0
+          ],
+          "password": [
+            21,
+            1
+          ],
+          "perl": [
+            1,
+            9
+          ],
+          "php": [
+            55,
+            9
+          ],
+          "post": [
+            1770,
+            339
+          ],
+          "print": [
+            5,
+            0
+          ],
+          "python": [
+            1,
+            1
+          ],
+          "request": [
+            3,
+            4
+          ],
+          "require": [
+            10,
+            0
+          ],
+          "root": [
+            130,
+            0
+          ],
+          "runtime": [
+            75,
+            4
+          ],
+          "schema": [
+            2,
+            0
+          ],
+          "script": [
+            31,
+            4
+          ],
+          "select": [
+            21,
+            9
+          ],
+          "shell": [
+            13,
+            0
+          ],
+          "sleep": [
+            3,
+            3
+          ],
+          "src": [
+            12,
+            0
+          ],
+          "string": [
+            12,
+            3
+          ],
+          "style": [
+            8,
+            8
+          ],
+          "svg": [
+            0,
+            1
+          ],
+          "system": [
+            50,
+            10
+          ],
+          "table": [
+            5,
+            2
+          ],
+          "template": [
+            1,
+            0
+          ],
+          "then": [
+            5,
+            2
+          ],
+          "true": [
+            23,
+            5
+          ],
+          "union": [
+            8,
+            4
+          ],
+          "update": [
+            2,
+            5
+          ],
+          "version": [
+            332,
+            38
+          ],
+          "when": [
+            4,
+            5
+          ],
+          "where": [
+            7,
+            4
+          ],
+          "windows": [
+            2,
+            4
+          ],
+          "xml": [
+            335,
+            38
+          ],
+          "xor": [
+            11,
+            0
+          ]
+        }
+      },
+      {
+        "drafts": {
+          "aa91ac8042f7c60360a5232e44b6a52777b906ed61c2b078fbe07059e6c36f32": {
+            "question": "Does the text combine a query modifier with a second clause marker in close order, suggesting a structurally extended lookup rather than a simple request?",
+            "mechanism": "Match a clause-opening token near a later relational token, then require a separate query-ish term anywhere to confirm layered retrieval logic.",
+            "minimum": 84,
+            "source": "def extract(text):\n    left = [\"where\", \"having\", \"group by\"]\n    evidence = near(text, 36, left, \"union\")\n    return evidence and word(text, [\"select\", \"exists\", \"between\"])"
+          },
+          "14b932315d0f95f3b1d38caf5bec0c792d01b8662c8b97ea390ac2a3f4ad08c2": {
+            "question": "Does the text pair arithmetic or casting language with a later comparison term, which can indicate nonstandard database expression building?",
+            "mechanism": "Detect an expression-construction token followed shortly by a predicate token, then require another evaluation term to separate it from ordinary prose.",
+            "minimum": 71,
+            "source": "def extract(text):\n    left = [\"cast\", \"convert\", \"coalesce\"]\n    evidence = near(text, 24, left, [\"like\", \"in\", \"or\"])\n    return evidence and word(text, [\"case\", \"when\", \"null\"])"
+          },
+          "41a97a96613a12873d7447beb1c608273393c8725678f951e0266f111da88a84": {
+            "question": "Does the text place a runtime-evaluation verb near a payload container word, indicating interpreter-style execution framing instead of simple mention?",
+            "mechanism": "Use ordered proximity between an execution verb and a code-bearing noun, then confirm with a second runtime term to capture indirect evaluation language.",
+            "minimum": 68,
+            "source": "def extract(text):\n    left = [\"eval\", \"exec\", \"call\"]\n    evidence = near(text, 20, left, [\"script\", \"code\", \"string\"])\n    return evidence and word(text, [\"runtime\", \"function\", \"object\"])"
+          },
+          "2532113928153ddec4ba3bf7493b49a06943641d76b00694edff44c744750f0e": {
+            "question": "Does the text combine markup or template structure with a resource-reference token, suggesting embedded client-side or server-side composition?",
+            "mechanism": "Look for a structural markup term near a reference token, then require another document-assembly clue to catch mixed rendering pathways.",
+            "minimum": 59,
+            "source": "def extract(text):\n    left = [\"html\", \"xml\", \"template\"]\n    evidence = near(text, 30, left, [\"src\", \"href\", \"style\"])\n    return evidence and word(text, [\"document\", \"body\", \"version\"] )"
+          }
+        },
+        "rejected": 0,
+        "scores": {
+          "14b932315d0f95f3b1d38caf5bec0c792d01b8662c8b97ea390ac2a3f4ad08c2": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "2532113928153ddec4ba3bf7493b49a06943641d76b00694edff44c744750f0e": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "41a97a96613a12873d7447beb1c608273393c8725678f951e0266f111da88a84": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          },
+          "aa91ac8042f7c60360a5232e44b6a52777b906ed61c2b078fbe07059e6c36f32": {
+            "cost": 31,
+            "gained": 0,
+            "lost": 0,
+            "missed": 3111,
+            "negative": 1031,
+            "new_cost": 0,
+            "positive": 4029,
+            "utility": 0,
+            "utility_gained": 0,
+            "utility_lost": 0
+          }
+        },
+        "summary": {
+          "admin": [
+            28,
+            1
+          ],
+          "alert": [
+            20,
+            2
+          ],
+          "and": [
+            41,
+            26
+          ],
+          "argument": [
+            0,
+            0
+          ],
+          "base64": [
+            0,
+            0
+          ],
+          "bash": [
+            6,
+            4
+          ],
+          "by": [
+            9,
+            5
+          ],
+          "call": [
+            9,
+            0
+          ],
+          "case": [
+            2,
+            2
+          ],
+          "cast": [
+            2,
+            0
+          ],
+          "char": [
+            7,
+            0
+          ],
+          "class": [
+            11,
+            1
+          ],
+          "command": [
+            2,
+            2
+          ],
+          "concat": [
+            3,
+            1
+          ],
+          "config": [
+            10,
+            0
+          ],
+          "convert": [
+            4,
+            1
+          ],
+          "cookie": [
+            12,
+            2
+          ],
+          "data": [
+            119,
+            63
+          ],
+          "database": [
+            0,
+            0
+          ],
+          "decode": [
+            3,
+            0
+          ],
+          "delete": [
+            7,
+            8
+          ],
+          "do": [
+            11,
+            8
+          ],
+          "document": [
+            17,
+            4
+          ],
+          "drop": [
+            4,
+            0
+          ],
+          "echo": [
+            64,
+            8
+          ],
+          "else": [
+            2,
+            3
+          ],
+          "embed": [
+            0,
+            0
+          ],
+          "error": [
+            5,
+            0
+          ],
+          "etc": [
+            36,
+            11
+          ],
+          "eval": [
+            34,
+            3
+          ],
+          "exception": [
+            0,
+            0
+          ],
+          "exec": [
+            28,
+            5
+          ],
+          "extract": [
+            0,
+            0
+          ],
+          "false": [
+            3,
+            2
+          ],
+          "file": [
+            50,
+            14
+          ],
+          "for": [
+            11,
+            16
+          ],
+          "from": [
+            52,
+            15
+          ],
+          "function": [
+            13,
+            1
+          ],
+          "get": [
+            906,
+            367
+          ],
+          "group": [
+            3,
+            3
+          ],
+          "href": [
+            9,
+            4
+          ],
+          "html": [
+            11,
+            6
+          ],
+          "if": [
+            61,
+            10
+          ],
+          "iframe": [
+            0,
+            0
+          ],
+          "in": [
+            25,
+            22
+          ],
+          "include": [
+            2,
+            0
+          ],
+          "input": [
+            1,
+            3
+          ],
+          "java": [
+            47,
+            8
+          ],
+          "javascript": [
+            9,
+            3
+          ],
+          "like": [
+            12,
+            5
+          ],
+          "location": [
+            4,
+            1
+          ],
+          "null": [
+            8,
+            2
+          ],
+          "object": [
+            2,
+            0
+          ],
+          "onerror": [
+            1,
+            0
+          ],
+          "onload": [
+            0,
+            0
+          ],
+          "or": [
+            111,
+            21
+          ],
+          "order": [
+            3,
+            9
+          ],
+          "parameter": [
+            1,
+            1
+          ],
+          "pass": [
+            1,
+            0
+          ],
+          "password": [
+            21,
+            1
+          ],
+          "perl": [
+            1,
+            9
+          ],
+          "php": [
+            55,
+            9
+          ],
+          "post": [
+            1770,
+            339
+          ],
+          "print": [
+            5,
+            0
+          ],
+          "python": [
+            1,
+            1
+          ],
+          "request": [
+            3,
+            4
+          ],
+          "require": [
+            10,
+            0
+          ],
+          "root": [
+            130,
+            0
+          ],
+          "runtime": [
+            75,
+            4
+          ],
+          "schema": [
+            2,
+            0
+          ],
+          "script": [
+            31,
+            4
+          ],
+          "select": [
+            21,
+            9
+          ],
+          "shell": [
+            13,
+            0
+          ],
+          "sleep": [
+            3,
+            3
+          ],
+          "src": [
+            12,
+            0
+          ],
+          "string": [
+            12,
+            3
+          ],
+          "style": [
+            8,
+            8
+          ],
+          "svg": [
+            0,
+            1
+          ],
+          "system": [
+            50,
+            10
+          ],
+          "table": [
+            5,
+            2
+          ],
+          "template": [
+            1,
+            0
+          ],
+          "then": [
+            5,
+            2
+          ],
+          "true": [
+            23,
+            5
+          ],
+          "union": [
+            8,
+            4
+          ],
+          "update": [
+            2,
+            5
+          ],
+          "version": [
+            332,
+            38
+          ],
+          "when": [
+            4,
+            5
+          ],
+          "where": [
+            7,
+            4
+          ],
+          "windows": [
+            2,
+            4
+          ],
+          "xml": [
+            335,
+            38
+          ],
+          "xor": [
+            11,
+            0
+          ]
+        }
+      }
+    ],
+    "selected": []
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "parent": "6491e81d85bf914698a28cbe2f6692651a4e884234b9ee74fbcfb6375e3689fa",
+  "observed": 108,
+  "vetoed": 16,
+  "controls": 65794,
+  "support": [
+    7,
+    8,
+    5,
+    5,
+    4,
+    4,
+    4
+  ],
+  "source": "def extract(text):\n    return has(text, [\"constructor.\", \"=runtime.\", \"(system\", \".spawn(\", \"(document\", \"=bin/\", \"exec(\"])",
+  "fingerprint": "29888b011efe1e279e5e109af84652933a6912c151c60073b62c7db8a5fc1bb0"
+}

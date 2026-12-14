@@ -327,6 +327,25 @@ def kinds(dumped):
 
 @unittest.skipUnless(BINARY.is_file(), "the edge is not built: cd edge && cargo build --release")
 class TheTwoEnginesAgree(unittest.TestCase):
+    def test_authored_feature_keeps_word_boundaries_order_and_field_scope(self):
+        from dynamic_immunity.immune import discovery
+        from dynamic_immunity.innate import extractors
+
+        detector = extractors.compile_source("web", """def extract(text):
+    first = near(text, 8, ['blue', 'red'], 'receipt')
+    return first and word(text, ['review', 'ledger'])
+""")
+        with mock.patch.object(discovery, "installed", return_value={"web": detector}):
+            pair = Pair(self)
+            pair.request("/review/receipt-blue")
+            pair.request("/preview/blue-receipt")
+            pair.request("/review", method="POST", body=b"red-receipt")
+            self.assertNotIn(detector.trigger.id, pair.seen)
+            pair.request("/review/blue-receipt")
+            pair.request("/audit", method="POST", body=b"ledger red-receipt", ip="203.0.113.8")
+            self.assertEqual(pair.seen.get(detector.trigger.id), 2)
+            pair.finish()
+
     def test_ordinary_requests_and_the_record_that_is_not_rewritten_every_time(self):
         pair = Pair(self)
         pair.establish("203.0.113.7")

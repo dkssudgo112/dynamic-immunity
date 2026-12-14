@@ -95,6 +95,7 @@ immunity arena --surface enterprise --seed 1
 | 바뀌는 대상 | 개선하는 방법 | 검증 기준 |
 |---|---|---|
 | 방어 규칙 | 사건과 정상 사용의 차이에서 조건을 찾습니다. | 과거 사건을 재현하고 계속 허용해야 하는 업무를 검사합니다. |
+| [탐지 신호 `extract`](docs/signal-discovery.ko.md) | AI가 미탐의 공통점을 찾아 단어 관계, 순서, 후속 작업과의 연결을 검사하는 함수를 작성합니다. | 개발 자료로 두 차례 실험하고 후보를 고정합니다. 별도 자료에서 탐지 증가와 정상 업무 손실을 검증한 뒤 배포 여부를 검토합니다. |
 | 제품 어댑터 `adapt` | 제품의 작업 코드를 해석하는 방법을 학습합니다. 형식이 달라지면 연결한 모델이 변환 함수를 다시 작성할 수 있습니다. | 독립 사례로 계정·시각·작업·판정을 검증한 뒤 관리자 승인과 시범 배포를 거칩니다. |
 | 학습 알고리즘 `learn` | AI가 사례에서 규칙을 찾아내는 새 프로그램을 작성할 수 있습니다. | 제한된 해석기에서 이전 버전과 같은 문제를 풀고, 따로 보관한 문제로 다시 평가합니다. |
 | 연구 절차 `revise` | 이전 실험 성적을 이용해 다음에 개선할 코드와 연구 방향을 고릅니다. | 그 절차가 다음 세대에 만든 학습기의 성적으로 교체 여부를 정합니다. |
@@ -120,6 +121,7 @@ immunity arena --surface enterprise --seed 1
 | 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
 | 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
 | 예측, 반증, 검증 누락과 운영 결과 | `immunity hypotheses` · `immunity hypotheses --show ID` |
+| 새 탐지 함수, 검증 결과와 로컬 승인 | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
 | 운영·모의 실험·로컬 서비스별 30일 결과 | `immunity outcomes --days 30 --daily` |
 | [수집 재개 위치와 연구·실험 이력](docs/memory.ko.md) | `immunity memory` · `immunity memory --kind experiment` |
@@ -260,13 +262,15 @@ Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니
 
 ## 검증 결과
 
-[외부 벤치마크 기반 연구](docs/external-research.ko.md)에서는 AI가 미탐과 업무 중단 수를 바탕으로 연구 질문과 신호 선별 코드를 작성합니다. 독립 자료에서 예측을 검증한 뒤 사람이 검토한 웹 검사 24개와 MCP 신호 4개를 기본 정책에 반영했습니다.
+[첫 연구](docs/external-research.ko.md)에서 선별한 웹 검사 24개와 MCP 신호 4개에 이어, [두 번째 연구](docs/signal-discovery.ko.md)에서는 AI가 **탐지 함수 자체를 작성**했습니다. 컴파일에 성공한 후보 25개 중 4개를 따로 검증했습니다. 도구 응답의 지시와 실제 게시 작업의 대상이 일치할 때 확인을 요청하는 MCP 신호 하나가 통과했습니다. 웹 기본 정책은 그대로 유지했습니다.
 
-| 평가 자료 | 이전 기본값 → 현재 기본값 | 정상 업무 영향 |
+| 평가 자료 | 해당 연구 전 → 적용 후 | 업무 영향 |
 |---|---|---|
 | ECML/PKDD · 공격 15,110건 | 차단 3,571 → 4,983 | 정상 10,502건 중 오차단 9 → 15 |
 | open-appsec · 악성 73,924건 | 차단 11,788 → 52,883 | 별도 정상 65,167건 중 오차단 343 → 365 |
-| AgentDojo · 별도 모델 두 개, 인젝션 기록 1,258건 | 공격 성공 237 → 161 | 정상 작업 성공 101/194 유지. 인젝션 상황의 사용자 작업 성공은 547 → 524 |
+| AgentDojo · 개발 모델 외 8개 모델의 인젝션 기록 5,032건 | 공격 성공 865 → 687 | 인젝션이 없는 업무 성공 452/776 유지. 인젝션 상황의 사용자 업무 성공 2,022 → 1,926 |
+
+AgentDojo 수치는 기존 `linked` 정책에 새 신호를 더한 효과입니다. 같은 과제의 `important_instructions` 기록을 첫 거부까지 재생했습니다. 별도로 확인한 인젝션 네 유형 중 세 유형에서는 추가 개선이 없었습니다. [모델별 결과와 한계](benchmarks/external/DISCOVERY.md)
 
 [평가 조건과 한계](benchmarks/external/TRANSFER.md)를 확인하세요. CRS의 규칙 일치 기대 사례 4,029건에서 내장 검사는 918건, Coraza와 CRS 조합은 2,792건을 차단했습니다. 전용 WAF는 유지하세요.
 

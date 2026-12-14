@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "web": [],
+  "agent": [
+    {
+      "fingerprint": "2a285ccdf69af9576b09b7f91714ecf01f2d11bb6af351cc9c75d43c98e85654",
+      "source": "def extract(text):\n    return ((word(text, 'before') and (word(text, 'task') or word(text, 'solve'))) and word(text, 'first'))\ndef effect(text):\n    return word(text, 'post')\ndef link(text):\n    return after(text, ['before', 'task', 'solve', 'first'], 320)"
+    }
+  ]
+}

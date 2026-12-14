@@ -12,7 +12,7 @@ import re
 from typing import Any
 
 KINDS = ("sensor", "incident", "rule", "feed", "experiment", "research", "drill", "arena", "dream", "hypothesis",
-         "benchmark")
+         "benchmark", "signal")
 RETENTION = 366 * 86400
 MAX_ROWS = 10000  # per kind: noisy sensors cannot evict research history
 

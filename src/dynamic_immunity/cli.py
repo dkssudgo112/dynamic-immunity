@@ -488,6 +488,53 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_signals(args: argparse.Namespace) -> int:
+    from types import SimpleNamespace
+    from .immune import discovery
+    from .store import Store
+
+    def read(path):
+        with Path(path).open("rb") as handle:
+            raw = handle.read(65537)
+        discovery.require(len(raw) <= 65536)
+        return json.loads(raw)
+
+    try:
+        if args.approve or args.withdraw:
+            engine = _engine(args)
+            _print(discovery.approve(engine, *args.approve) if args.approve else discovery.withdraw(engine, args.withdraw))
+            return 0
+        if args.propose:
+            result = _defender(_engine(args)).invent(manual=True, signals=True)
+            _print(result)
+            return int(result.get("phase") != "grading")
+        home = Path(args.home) if args.home else cfg.find_home()
+        if not (home / "immunity.db").is_file() and not args.ingest:
+            raise ValueError
+        store = Store(home / "immunity.db", read_only=not (args.ingest or args.grade or args.observe))
+        try:
+            engine = SimpleNamespace(store=store, clock=time.time)
+            if args.ingest:
+                key = discovery.ingest(engine, read(args.ingest))
+                result = {"id": key, "phase": discovery.report(engine, key)["phase"]}
+            elif args.grade:
+                result = {"phase": discovery.grade(engine, args.grade[0], read(args.grade[1]))}
+            elif args.observe:
+                result = {"findings": discovery.observe(engine, args.observe[0], read(args.observe[1])),
+                          "published": False}
+            elif store._all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='signal_studies'"):
+                result = discovery.review(engine, args.review) if args.review else discovery.report(engine, args.show)
+            else:
+                raise ValueError
+            _print(result)
+            return 0
+        finally:
+            store.close()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
+        _print({"error": "check the signal study, phase and input schema"})
+        return 2
+
+
 def cmd_benchmarks(args: argparse.Namespace) -> int:
     from .immune import benchmarks
     from .store import Store
@@ -1000,6 +1047,16 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
     from .dreaming import TOPICS
+    p = add("signals", cmd_signals, "research original detectors without changing live policy")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--ingest", metavar="JSON", help="register an aggregate development card")
+    group.add_argument("--propose", action="store_true", help="spend one authorized research call on the queue")
+    group.add_argument("--show", metavar="ID", help="show the study and its frozen definitions")
+    group.add_argument("--grade", nargs=2, metavar=("ID", "JSON"), help="record development scores")
+    group.add_argument("--observe", nargs=2, metavar=("ID", "JSON"), help="record independent measurements")
+    group.add_argument("--review", metavar="ID", help="inspect eligible programs and paired evidence")
+    group.add_argument("--approve", nargs=3, metavar=("ID", "KEY", "PROOF"), help="approve one reviewed program locally")
+    group.add_argument("--withdraw", metavar="KEY", help="remove an operator-approved signal")
     p = add("benchmarks", cmd_benchmarks, "turn aggregate benchmark evidence into a registered research question")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--ingest", metavar="JSON", help="queue a local development scorecard")

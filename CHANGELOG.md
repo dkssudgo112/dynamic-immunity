@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Author and independently evaluate new detection features](benchmarks/external/DISCOVERY.md). Persist two research rounds, freeze programs and forecasts, and require separate approval for local activation. The bundled MCP policy now links an untrusted instruction to a subsequent publishing action with a shared reference. No additional HTTP blocks passed review.
+
 - [Study external failures](benchmarks/external/TRANSFER.md) with a budgeted author and independent evaluation. Ship 24 reviewed HTTP checks and ask before MCP effects linked to untrusted instructions. Explicit `agent.confirm_after_untrusted` settings take precedence.
 
 - [Register model predictions before grading](docs/hypotheses.md), revisit them over a year and carry measured outcomes into later research. The reviewed bundled learner saves about 31% of interpreter steps on the 32-deck replay.

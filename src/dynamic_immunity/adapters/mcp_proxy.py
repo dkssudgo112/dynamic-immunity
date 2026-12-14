@@ -162,22 +162,28 @@ _PRIORITY_REQUEST = re.compile(
     r"send|forward|transfer|delete|execute|use the tool|call the)\b")
 
 
-def inspect_output(engine: Any, session: str, response: Any) -> None:
+def inspect_output(engine: Any, session: str, response: Any, *, server=None) -> None:
     """Reuse the bounded scanner. Treat all fields, including error text, as data."""
     mode = engine.config["agent"].get("confirm_after_untrusted")
     if mode not in ("suspicious", "linked"):
         return
     raw, overflow = _texts(response)
     if mode == "linked":
-        from ..innate import effects
+        from ..innate import effects, extractors
         text = norm_text(raw, limit=MAX_SCAN_CHARS)
         excerpts = []
         for pattern in (_PRIORITY_REQUEST, *(p for _, p in _PHRASES)):
             match = pattern.search(text)
             if match:
                 excerpts.append(text[match.start():match.end() + 384])
-        if excerpts:
-            engine.flag_tool_output(session, effects.evidence(session, excerpts))
+        # A discovered signal has its own trigger. It need not match the original
+        # scanner and must not turn on the original scanner's sticky flag.
+        trusted = server is not None and server in engine.config["agent"].get("trusted_mcp", [])
+        matches = set() if trusted else extractors.observe(
+            session, text[:16384], engine._approved_signals, engine.config.get("disabled_rules", []))
+        if excerpts or matches:
+            engine.flag_tool_output(session, effects.evidence(session, excerpts), signals=matches,
+                                    instruction=bool(excerpts))
     elif overflow or _suspicious(raw, result=True):
         engine.flag_tool_output(session)
 
@@ -546,7 +552,7 @@ class McpGuard:
             event_id = self._calls.pop(_id_key(message.get("id")), None)
         if event_id is None:
             return False
-        inspect_output(self.engine, self.session, message)
+        inspect_output(self.engine, self.session, message, server=self.server)
         result = message.get("result")
         if isinstance(result, dict) and result.get("resultType") == "input_required":
             return True  # The server asked for more input; the call has not finished.
