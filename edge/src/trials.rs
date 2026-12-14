@@ -685,8 +685,15 @@ fn a_rule_that_cannot_be_evaluated_here_is_reported_and_does_not_match() {
     // for some requests only: how Python would have spelled a zero that arrives as -0.0 is not known.
     let path = home.dir().join("edge").join("policy.json");
     let mut policy: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    // The front and the standalone engine must start with the same reviewed HTTP rules.
+    let published: Vec<_> = policy["rules"].as_array().unwrap().iter()
+        .map(|r| (r["id"].clone(), r["match"].clone())).collect();
     let rules = policy["engine"]["rules"].as_array_mut().unwrap();
-    let first = rules.len();
+    assert_eq!(published, rules.iter().map(|r| (r["id"].clone(), r["match"].clone())).collect::<Vec<_>>());
+    assert!(rules.iter().all(|r| r["origin"] == "innate" && r["surface"] == "server"));
+    for expected in ["innate.srv.sqli", "innate.http.query-body"] {
+        assert!(rules.iter().any(|r| r["id"] == expected), "missing {expected}");
+    }
     rules.push(json!({"id": "site.again", "title": "The same thing twice", "match": {"all": [{"field": "target", "op": "regex", "value": "^/files/(\\w+)/\\1"}]},
         "surface": "server", "action": "deny", "danger": 40, "labels": [], "taxonomy": [], "origin": "operator", "state": "active", "note": "", "scope": "all", "proven": false}));
     rules.push(json!({"id": "site.zero", "title": "Nothing of something", "match": {"all": [{"field": "ratio", "op": "eq", "value": "0"}]},
@@ -709,7 +716,6 @@ fn a_rule_that_cannot_be_evaluated_here_is_reported_and_does_not_match() {
     let alerts = home.alerts();
     let reported: Vec<&str> = alerts.iter().filter(|alert| alert["kind"] == "rule-not-portable").map(|alert| alert["id"].as_str().unwrap()).collect();
     assert_eq!(reported, ["site.again", "site.zero"]); // once for each rule and policy
-    assert_eq!(first, 16);
 }
 
 #[test]
@@ -825,7 +831,7 @@ fn throughput() {
     let every_time = Duration::ZERO;
     let now_and_then = Duration::from_micros(100);
     for (rules, feedback, shared, look, label) in [
-        (true, false, true, every_time, "established clients, ordinary requests, the 16 innate rules, three fingerprints for all"),
+        (true, false, true, every_time, "established clients, ordinary requests, the innate rules, three fingerprints for all"),
         (true, true, true, every_time, "the same, each followed by feedback(ok)"),
         (true, false, false, every_time, "the same, a fingerprint of its own for every client"),
         (false, false, true, every_time, "without rules: the engine and the store alone"),
