@@ -1,0 +1,69 @@
+{
+  "duration_hours": 42,
+  "scope": "Loopback fixture, earliest retained interval, no model attribution",
+  "sources": {
+    "loopback": {
+      "action": {
+        "failed": 0,
+        "failure_rate_bounds": [
+          0.0,
+          0.0
+        ],
+        "first_delay_seconds": 121.193,
+        "hours_with_evidence": 1,
+        "largest_internal_gap_seconds": 122.827,
+        "last_age_seconds": 150955.979,
+        "ok": 2,
+        "samples": 2,
+        "span_seconds": 122.827,
+        "unknown": 0
+      },
+      "normal": {
+        "failed": 8,
+        "failure_rate_bounds": [
+          0.000814000814000814,
+          0.000814000814000814
+        ],
+        "first_delay_seconds": 0.0,
+        "hours_with_evidence": 42,
+        "largest_internal_gap_seconds": 104.279,
+        "last_age_seconds": 27.312,
+        "ok": 9820,
+        "samples": 9828,
+        "span_seconds": 151172.688,
+        "unknown": 0
+      },
+      "recovery": {
+        "failed": 0,
+        "failure_rate_bounds": [
+          0.0,
+          0.0
+        ],
+        "first_delay_seconds": 0.047,
+        "hours_with_evidence": 2,
+        "largest_internal_gap_seconds": 86417.372,
+        "last_age_seconds": 64782.581,
+        "ok": 2,
+        "samples": 2,
+        "span_seconds": 86417.372,
+        "unknown": 0
+      },
+      "restricted": {
+        "failed": 10,
+        "failure_rate_bounds": [
+          0.00135666802333469,
+          0.002442002442002442
+        ],
+        "first_delay_seconds": 0.026,
+        "hours_with_evidence": 42,
+        "largest_internal_gap_seconds": 104.299,
+        "last_age_seconds": 27.298,
+        "ok": 7353,
+        "samples": 7371,
+        "span_seconds": 151172.676,
+        "unknown": 8
+      }
+    }
+  },
+  "window_seconds": 151200.0
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": 2666,
+  "cuts": [
+    55,
+    42
+  ],
+  "distinct_false": 0,
+  "distinct_new": 376435,
+  "new_false": 0,
+  "normal": 520362
+}

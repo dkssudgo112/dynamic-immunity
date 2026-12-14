@@ -1,0 +1,243 @@
+{
+  "alerts": 49066,
+  "organizations": 1151,
+  "panel": "4d51f93d6a7afb950071f7fce9657183243e0ea10accc03c0665f0e48029841a",
+  "scores": {
+    "g2_1": {
+      "balanced_delta_interval": [
+        0.083834,
+        0.218528
+      ],
+      "conservative": {
+        "fn": 1268,
+        "fp": 15167,
+        "gained": 51,
+        "lost": 0,
+        "new_false": 1,
+        "restored": 0,
+        "tn": 23222,
+        "tp": 9409
+      },
+      "local": {
+        "all": {
+          "auc": 0.961729,
+          "balanced": 0.894616,
+          "fn": 1777,
+          "fp": 1702,
+          "tn": 36687,
+          "tp": 8900
+        },
+        "first": {
+          "auc": 0.962216,
+          "balanced": 0.898215,
+          "fn": 963,
+          "fp": 1192,
+          "tn": 28889,
+          "tp": 4911
+        },
+        "unseen": {
+          "auc": 0.720576,
+          "balanced": 0.655733,
+          "fn": 93,
+          "fp": 86,
+          "tn": 1453,
+          "tp": 54
+        }
+      },
+      "paired": {
+        "fn": 1777,
+        "fp": 1702,
+        "gained": 709,
+        "lost": 1167,
+        "new_false": 281,
+        "restored": 13745,
+        "tn": 36687,
+        "tp": 8900
+      },
+      "prior": {
+        "all": {
+          "auc": 0.821146,
+          "balanced": 0.740701,
+          "fn": 1319,
+          "fp": 15166,
+          "tn": 23223,
+          "tp": 9358
+        },
+        "first": {
+          "auc": 0.823466,
+          "balanced": 0.738056,
+          "fn": 637,
+          "fp": 12497,
+          "tn": 17584,
+          "tp": 5237
+        },
+        "unseen": {
+          "auc": 0.677335,
+          "balanced": 0.595689,
+          "fn": 99,
+          "fp": 208,
+          "tn": 1331,
+          "tp": 48
+        }
+      }
+    },
+    "previous": {
+      "balanced_delta_interval": [
+        0.0429,
+        0.164034
+      ],
+      "conservative": {
+        "fn": 1082,
+        "fp": 12260,
+        "gained": 53,
+        "lost": 0,
+        "new_false": 1,
+        "restored": 0,
+        "tn": 26129,
+        "tp": 9595
+      },
+      "local": {
+        "all": {
+          "auc": 0.964825,
+          "balanced": 0.8888,
+          "fn": 1924,
+          "fp": 1620,
+          "tn": 36769,
+          "tp": 8753
+        },
+        "first": {
+          "auc": 0.964121,
+          "balanced": 0.894122,
+          "fn": 1023,
+          "fp": 1131,
+          "tn": 28950,
+          "tp": 4851
+        },
+        "unseen": {
+          "auc": 0.7247,
+          "balanced": 0.564546,
+          "fn": 120,
+          "fp": 84,
+          "tn": 1455,
+          "tp": 27
+        }
+      },
+      "paired": {
+        "fn": 1924,
+        "fp": 1620,
+        "gained": 463,
+        "lost": 1252,
+        "new_false": 287,
+        "restored": 10926,
+        "tn": 36769,
+        "tp": 8753
+      },
+      "prior": {
+        "all": {
+          "auc": 0.850939,
+          "balanced": 0.78718,
+          "fn": 1135,
+          "fp": 12259,
+          "tn": 26130,
+          "tp": 9542
+        },
+        "first": {
+          "auc": 0.824991,
+          "balanced": 0.77531,
+          "fn": 775,
+          "fp": 9549,
+          "tn": 20532,
+          "tp": 5099
+        },
+        "unseen": {
+          "auc": 0.640881,
+          "balanced": 0.514461,
+          "fn": 131,
+          "fp": 123,
+          "tn": 1416,
+          "tp": 16
+        }
+      }
+    },
+    "raw": {
+      "balanced_delta_interval": [
+        0.075102,
+        0.233883
+      ],
+      "conservative": {
+        "fn": 2035,
+        "fp": 13483,
+        "gained": 53,
+        "lost": 0,
+        "new_false": 0,
+        "restored": 0,
+        "tn": 24906,
+        "tp": 8642
+      },
+      "local": {
+        "all": {
+          "auc": 0.961854,
+          "balanced": 0.883417,
+          "fn": 2032,
+          "fp": 1645,
+          "tn": 36744,
+          "tp": 8645
+        },
+        "first": {
+          "auc": 0.963816,
+          "balanced": 0.890806,
+          "fn": 1060,
+          "fp": 1141,
+          "tn": 28940,
+          "tp": 4814
+        },
+        "unseen": {
+          "auc": 0.699516,
+          "balanced": 0.566496,
+          "fn": 120,
+          "fp": 78,
+          "tn": 1461,
+          "tp": 27
+        }
+      },
+      "paired": {
+        "fn": 2032,
+        "fp": 1645,
+        "gained": 1169,
+        "lost": 1113,
+        "new_false": 280,
+        "restored": 12118,
+        "tn": 36744,
+        "tp": 8645
+      },
+      "prior": {
+        "all": {
+          "auc": 0.809975,
+          "balanced": 0.72661,
+          "fn": 2088,
+          "fp": 13483,
+          "tn": 24906,
+          "tp": 8589
+        },
+        "first": {
+          "auc": 0.839601,
+          "balanced": 0.740524,
+          "fn": 864,
+          "fp": 11186,
+          "tn": 18895,
+          "tp": 5010
+        },
+        "unseen": {
+          "auc": 0.608404,
+          "balanced": 0.51515,
+          "fn": 135,
+          "fp": 79,
+          "tn": 1460,
+          "tp": 12
+        }
+      }
+    }
+  },
+  "study": "4e1cd8ff6e857e3e4282d41a4ae8a0de306ad16d66376b56f3c77411cbbf3b6c",
+  "supported": 45949
+}

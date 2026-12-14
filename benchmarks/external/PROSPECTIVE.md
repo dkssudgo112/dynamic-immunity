@@ -22,3 +22,79 @@ Keep the development period unchanged. Rank on four views of it, namely all rows
 The last question changes the population. Use previously unscored official Test alerts in the June 12–17 UTC window from the original fitting organizations (residues 1, 2, 6 and 7). Exclude every alert or incident identity present in that organization's Train data before June 8. Only Train labels from before June 8 may influence local history. This assumes those verdicts became available in time. Their actual review dates are unknown.
 
 Compare the raw control, the earlier mixed observation program and the original contest winner, all frozen. For each one, measure its own operating point and a local correction. Estimate local rates by the existing triage hierarchy with one vote per incident at each level and at least twelve examples. Combine with twelve global pseudo-observations centered at the global threshold. Report an additional conservative variant which preserves all prior alerts and only adds local rates of at least 99% with at least 100 observations. Never promote any of these from benchmark results.
+
+## Findings
+
+[한국어 결과와 운영 절차](../../docs/prospective.ko.md) · [All measured artifacts](../results/prospective)
+
+Twelve metered research requests produced ten accepted batches of proposals. One GUIDE and one HTTP request had invalid responses. They count against the budget. The provider reported 21,922 input and 13,129 output tokens across the ten completed calls. There was no configured price. The two failed reservations are estimates. [Usage by turn](../results/prospective/usage.json) includes neither keys nor live provider output beyond validated programs.
+
+The initial development leaders were the elementary alert features and the previously published HTTP scoring program. Guide development improved twice and plateaued. The HTTP program improved once. **There is no evidence of sustained improvement on external data.** All programs remain subject to local validation and operator review.
+
+| GUIDE cohort | Alerts | Elementary | Generation 1 | Generations 2–4 | Previous mixed program |
+|---|---:|---:|---:|---:|---:|
+| Later organizations, residue 3 | 16,538 | 55.40% | 67.14% | 67.05% | 77.60% |
+| Transfer, residues 0 and 5 | 28,982 | 54.65% | 63.57% | 63.38% | 75.34% |
+
+These are balanced accuracies. The paired organization bootstrap intervals for the final change from the elementary control included zero. The earlier mixed program beat the new winner on both audit populations. Retaining the earlier reviews and requiring the calibration maximum to be exceeded produced no new detections. The capped follow-up also failed. Its two rounds retained the elementary control. On 18,259 reserved alerts its balanced accuracy was 37.80%, versus 51.41% for the uncapped earlier mixed program.
+
+In a separate population of 49,066 later alerts from 1,151 fitting organizations, local context increased the second-generation candidate's balanced accuracy from 74.07% to 89.46%. It restored 13,745 benign alerts but lost 1,167 earlier hits. The conservative variant recovered 51 positives and added one false alarm. Neither passes the deployment gate. The elementary and earlier mixed controls also improved with local context, to 88.34% and 88.88%. This gain cannot be attributed solely to model authorship.
+
+| HTTP panel | Packaged hits / positives | First frozen winner, extra hits / new clean | Recalibrated control | Guarded, extra hits / new clean |
+|---|---:|---:|---:|---:|
+| CSIC | 4,132 / 25,065 | 6,202 / 14 | 2,714 / 0 | 2,858 / 0 |
+| ECML | 4,983 / 15,110 | 3,469 / 1 | 626 / 0 | 661 / 0 |
+| SR-BH | 48,111 / 167,413 | 1,084 / 234 | 838 / 77 | 895 / 77 |
+| Open-appsec | 39,711 / 55,491 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The recalibration is exploratory because the earlier failures were known. Use four grouped clean folds, a margin of 50% over each channel's maximum, and separate scales for the incumbent expression and the new branch of the model-written expression. A [single shared scale](../results/prospective/single-cut.json) had suppressed detections. The numbers above use the exact production scorer. CSIC and ECML also ran through disposable installations with independent validation, simulated approval, restart in observe mode and withdrawal. The installation reader excluded 386 ECML targets outside origin form. SR-BH is unsafe for this variant. The second open-appsec check added no clean hits on 520,362 additional controls. A previous study used the same buckets.
+
+CRS 4.31 supplies 4,029 named-rule expectations and 1,031 named non-matches. Applying the CSIC profile out of domain added 816 and 96 respectively. This is a stress test of transfer, not an application-level false positive estimate. See the [CRS comparison](../results/prospective/crs.json).
+
+## Reproduction without API calls
+
+The [CI check](check_prospective.py) verifies only the recorded lineage, scoring expressions, totals and gates. It cannot rebuild the source data. The independent rebuild below re-trains from the public input files with the frozen, model-written programs. A live model is not expected to return identical text. The two local reproductions used CPython 3.14.2 and 3.13.11 on the same macOS arm64 machine. They are not independent organizations. DuckDB, NumPy and floating point differences may affect exact hashes on other platforms.
+
+Use an empty private directory outside the repository. Follow the [pinned HTTP file instructions](WEB.md#reproduction), including the CSIC and ECML data, open-appsec ZIP files, SR-BH CSV and the CRS checkout. Use that directory as `$work/data`. Download the [original GUIDE archive](https://www.kaggle.com/datasets/microsoft/microsoft-security-incident-prediction) there as `guide.zip` under the provider's terms. Do not execute downloaded examples or publish raw records. The verifiers check the source digests. Install DuckDB 2.0.1, NumPy 2.5.5 and PyYAML 6.0.4 in a disposable environment. From the repository root run the following offline.
+
+```sh
+set -eu
+umask 077
+export PYTHONPATH=src:benchmarks/external
+out=benchmarks/results/prospective
+mkdir "$work/http"
+python benchmarks/external/check_prospective.py
+python -c 'import sys; from pathlib import Path; from guide import prepare; prepare(Path(sys.argv[1]))' "$work/data"
+for site in csic ecml wcp sr-bh; do
+  python benchmarks/external/web_cases.py "$work/data" "$work/http" "$site"
+done
+for task in guide web; do
+  for phase in dev audit; do
+    python benchmarks/external/prospective_data.py "$work" "$task" "$phase"
+  done
+  python benchmarks/external/prospective_audit.py "$work" "$out/$task-frozen.json" "$out/$task-audit.json" --verify
+done
+python benchmarks/external/prospective_data.py "$work" guide reserve
+python benchmarks/external/prospective_groups.py "$work" verify 6
+python benchmarks/external/prospective_local.py "$work" "$out/local-audit.json" --verify
+python benchmarks/external/prospective_web.py "$work" "$out/web-guarded.json" --verify
+python benchmarks/external/prospective_controls.py "$work" "$out/extra-controls.json" --verify
+python benchmarks/external/prospective_crs.py "$work" "$out/crs.json" --verify
+```
+
+### A new live study
+
+Use a separate research home with one explicitly authorized `research` profile for Anthropic or OpenAI Responses, bounded daily calls, output tokens and an operator-set price if using a currency budget. Use a **new** private work directory with just the development partitions described above. Keep keys out of the offline evaluator. Author calls incur costs. Model proposals have no installation or activation path here.
+
+```sh
+task=guide  # or web
+python benchmarks/external/prospective.py "$work" "$task" 0
+for n in 1 2 3 4; do
+  python benchmarks/external/prospective_author.py "$work" "$task" "$n" --home "$home" --profile "$profile"
+  python benchmarks/external/prospective.py "$work" "$task" "$n"
+done
+```
+
+Record the digest of `$work/$task-4.json` before preparing the audit. Run `prospective_audit.py` with that frozen file and a new result path, omitting `--verify`. The optional capped follow-up to the committed GUIDE study uses `prospective_groups.py "$work" start 5`, then `author` and `measure` for turns 5 and 6 with the same profile controls. The published follow-up verifier reads the checked-in selections.
+
+The separate [loopback window](../results/prospective/loopback-window.json) is a historical measurement on the previously running reporting fixture. To read the first retained 42 hours of an existing fixture run `PYTHONPATH=src python benchmarks/field_window.py DIRECTORY --hours 42`. A new service run has its own timing and outcomes. It does not reproduce historical wall-clock events.

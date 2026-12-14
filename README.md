@@ -276,6 +276,8 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
+[Ten live model turns across two tasks](benchmarks/external/PROSPECTIVE.md) produced gains on some HTTP panels. Alert triage did not improve consistently across organizations. The optional `guarded` web profile requires local validation and approval. Run `immunity observer --field-report` to compare earlier human judgements with recorded predictions without changing policy.
+
 ### Site-specific web learning
 
 [Cross-service evaluation](benchmarks/external/ADAPTATION.md) found 63 additional clean hits when applying a transferred dictionary directly to ECML. Calibration on clean site traffic added 167 detections with no new clean hits. A higher-recall model added 3,315 detections but failed local approval with one additional clean hit. A model fitted to prior labels on SR-BH added 7,505 detections and 29 clean hits. It also failed the gate.

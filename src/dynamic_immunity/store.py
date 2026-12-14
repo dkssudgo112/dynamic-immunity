@@ -170,7 +170,7 @@ CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
 CREATE TABLE IF NOT EXISTS sensor_cases (
     id TEXT PRIMARY KEY, tenant TEXT NOT NULL, actor TEXT NOT NULL, ts INTEGER NOT NULL,
-    fact TEXT NOT NULL, counts TEXT NOT NULL, decision TEXT, label TEXT NOT NULL DEFAULT ''
+    fact TEXT NOT NULL, counts TEXT NOT NULL, decision TEXT, label TEXT NOT NULL DEFAULT '', reviewed_at REAL
 );
 CREATE INDEX IF NOT EXISTS sensor_cases_time ON sensor_cases(tenant,ts);
 CREATE INDEX IF NOT EXISTS sensor_cases_review ON sensor_cases(tenant,label,ts);
@@ -323,6 +323,9 @@ class Store:
             # Historical notes may contain operator or model text. Never infer
             # permission to retry a retired rule from that text.
             self.conn.execute("ALTER TABLE antibodies ADD COLUMN retirement TEXT NOT NULL DEFAULT ''")
+        if "reviewed_at" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(sensor_cases)")}:
+            # Existing verdicts have no defensible availability time. Never backdate them.
+            self.conn.execute("ALTER TABLE sensor_cases ADD COLUMN reviewed_at REAL")
         columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(corpus)")}
         for name in ("principal", "event"):
             if name not in columns:

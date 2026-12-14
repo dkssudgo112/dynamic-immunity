@@ -93,6 +93,36 @@ def report(engine, days: int = 30, source: str | None = None, *, daily: bool = F
     return result
 
 
+def continuity(store, start, end, source=None):
+    """Evidence span and gaps within a fixed window. A gap need not mean service downtime."""
+    if (not _number(start) or not _number(end) or not 0 < end - start <= 366 * DAY
+            or source is not None and source not in SOURCES):
+        raise ValueError("invalid continuity window")
+    sql = """WITH ordered AS (
+        SELECT source,kind,ts,verdict,ts-lag(ts) OVER (PARTITION BY source,kind ORDER BY ts) gap
+        FROM defense_outcomes WHERE ts>=? AND ts<?"""
+    params = [start, end]
+    if source is not None:
+        sql += " AND source=?"
+        params.append(source)
+    rows = store._all(sql + """)
+        SELECT source,kind,count(*) n,sum(verdict='ok') healthy,sum(verdict='failed') failed,
+               min(ts) first,max(ts) last,max(gap) largest,count(distinct CAST((ts-?)/3600 AS INTEGER)) hours
+        FROM ordered GROUP BY source,kind ORDER BY source,kind""", [*params, start])
+    groups = {}
+    for row in rows:
+        n, ok, failed = row["n"], row["healthy"], row["failed"]
+        unknown = n - ok - failed
+        groups.setdefault(row["source"], {})[row["kind"]] = {
+            "samples": n, "ok": ok, "failed": failed, "unknown": unknown,
+            "span_seconds": round(row["last"] - row["first"], 3),
+            "hours_with_evidence": row["hours"], "first_delay_seconds": round(row["first"] - start, 3),
+            "last_age_seconds": round(end - row["last"], 3),
+            "largest_internal_gap_seconds": round(row["largest"], 3) if row["largest"] is not None else None,
+            "failure_rate_bounds": [failed/n, (failed + unknown)/n]}
+    return {"window_seconds": end - start, "sources": groups}
+
+
 def prune(engine) -> None:
     engine.store._run("DELETE FROM defense_outcomes WHERE ts < ?", (engine.clock() - 366 * DAY,))
 

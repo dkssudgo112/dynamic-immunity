@@ -535,6 +535,9 @@ def cmd_observer(args: argparse.Namespace) -> int:
                 result = library.status(engine)
         elif args.enable or args.disable or args.automatic:
             result = observer.configure(engine, args.enable or args.automatic, args.automatic)
+        elif args.field_report:
+            from .control import history_review
+            result = history_review.report(engine.store, engine.clock())
         elif args.cases or args.pending:
             result = observation.cases(engine.store, engine.clock(), open_only=args.pending)
         elif args.label:
@@ -853,6 +856,10 @@ def cmd_outcomes(args: argparse.Namespace) -> int:
                 raise ValueError("expected a local JSON array of at most 4 MiB")
             added = outcomes.ingest(engine, json.loads(path.read_bytes()))
         report = outcomes.report(engine, args.days, args.source, daily=args.daily)
+        if args.continuity:
+            end = engine.clock()
+            report["continuity"] = outcomes.continuity(engine.store, max(0, end - args.days * outcomes.DAY),
+                                                       end, args.source)
         report.update(added=added, exposure=exposure.context(engine)[1],
                       last_exposure_review=engine.store.get("exposure_review"))
         if args.assets:
@@ -1329,6 +1336,7 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--automatic", action="store_true", help="enable capture, studies and budgeted AI turns")
     group.add_argument("--disable", action="store_true", help="pause recording, scoring and research")
     group.add_argument("--cases", action="store_true", help="inspect recent signed signal summaries")
+    group.add_argument("--field-report", action="store_true", help="compare recorded predictions to earlier local labels")
     group.add_argument("--pending", action="store_true", help="show only signals awaiting individual review")
     group.add_argument("--label", nargs=2, metavar=("ID", "VERDICT"), help="record normal or incident")
     group.add_argument("--start", action="store_true", help="reserve fresh disjoint cohorts")
@@ -1416,6 +1424,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--days", type=int, default=30)
     p.add_argument("--source", choices=("operator", "runtime", "replay", "loopback"))
     p.add_argument("--daily", action="store_true", help="include daily UTC buckets")
+    p.add_argument("--continuity", action="store_true", help="report observation gaps and bounds for unknown outcomes")
     p.add_argument("--labels", help="ingest an operator-verified local JSON array")
     p.add_argument("--assets", action="store_true", help="include local package coordinates from the last scan")
     p = add("evolve", cmd_evolve, "compare defensive candidates on local evidence and operator contracts")

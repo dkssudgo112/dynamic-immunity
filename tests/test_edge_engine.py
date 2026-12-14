@@ -347,6 +347,24 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertEqual(pair.seen["web.profile"], 1)
         pair.finish()
 
+    def test_guarded_dual_scores_agree_with_the_python_runtime(self):
+        from dynamic_immunity.immune import web_install
+        from dynamic_immunity.innate import web_profile as w
+        salt = b"8"*32
+        normal = w.sample(http_event("GET", "/invoice/172?sort=red", {}).view, salt)
+        spec = json.loads(web_install.ADAPTIVE.read_bytes())["cross_fit"]
+        rows = [(f"{i:02x}", normal) for i in range(256)]
+        program, profile, peaks = web_install.guarded_profile(spec, rows)
+        model = {"version": 1, "kind": "context", "salt": salt.hex(), "program": program.spec,
+                 "profile": profile, "threshold": 1, "use_history": False, "variant": "guarded",
+                 "fold_peaks": peaks}
+        pair = self.profile_pair(model)
+        pair.request("/invoice/456?sort=red")
+        self.assertNotIn("web.profile", pair.seen)
+        pair.request("/invoice/456?extra=blue")
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.finish()
+
     def test_transfer_dictionary_is_local_to_one_field_and_needs_corroboration(self):
         from dynamic_immunity.innate.web_transfer import tokens
         value = list(tokens("orange:blue"))

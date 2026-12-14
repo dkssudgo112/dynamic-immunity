@@ -145,7 +145,8 @@ def capture(store, state, event, now):
         record = active["record"]
         try:
             value = state["sensor"](fact.partition(".")[0], fact, raw)
-            decision = json.dumps({"model": active["proof"], "score": value, "review": value >= record["cut"]})
+            decision = json.dumps({"model": active["proof"], "score": value, "cut": record["cut"],
+                                   "review": value >= record["cut"]})
         except (KeyError, TypeError, ValueError, ArithmeticError, IndexError):
             store.put("observer_invalid", int(now))
     ok = store._run(
@@ -178,8 +179,8 @@ def label(store, now, case, verdict):
     require(verdict in ("incident", "normal"))
     require(
         store._run(
-            "UPDATE sensor_cases SET label=? WHERE id=? AND tenant=? AND label='' AND ts>=?",
-            (verdict, case, owner(store), now - 90 * DAY),
+            "UPDATE sensor_cases SET label=?, reviewed_at=? WHERE id=? AND tenant=? AND label='' AND ts>=?",
+            (verdict, now, case, owner(store), now - 90 * DAY),
         ).rowcount
         == 1,
         "unknown or reviewed signal",

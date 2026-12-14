@@ -1,0 +1,255 @@
+{
+  "exploratory": true,
+  "installation": {
+    "csic": {
+      "excluded": {
+        "test": 0,
+        "train": 0
+      },
+      "trial": {
+        "eligible": true,
+        "evidence": {
+          "additional": 2728,
+          "additional_clean": 0,
+          "additional_distinct": 1743,
+          "calibration": 6492,
+          "clean": 36000,
+          "clean_distinct": 8996,
+          "conflicting": 10,
+          "positive": 25065,
+          "prior_clean": 0,
+          "prior_positive": 4132,
+          "training": 29508
+        },
+        "restart": {
+          "additional": 2728,
+          "prior": 4132,
+          "total_clean_hits": 0
+        },
+        "withdrawn": true
+      }
+    },
+    "ecml": {
+      "excluded": {
+        "test": 386,
+        "train": 0
+      },
+      "trial": {
+        "eligible": true,
+        "evidence": {
+          "additional": 408,
+          "additional_clean": 0,
+          "additional_distinct": 408,
+          "calibration": 6186,
+          "clean": 10502,
+          "clean_distinct": 10487,
+          "conflicting": 0,
+          "positive": 14724,
+          "prior_clean": 15,
+          "prior_positive": 4591,
+          "training": 18318
+        },
+        "restart": {
+          "additional": 408,
+          "prior": 4591,
+          "total_clean_hits": 15
+        },
+        "withdrawn": true
+      }
+    }
+  },
+  "sites": {
+    "csic": {
+      "guarded": {
+        "cut": 16,
+        "metrics": {
+          "blocked": 4132,
+          "cost": 0,
+          "distinct_cost": 0,
+          "distinct_gain": 1784,
+          "gained": 2728,
+          "negative": 36000,
+          "new_cost": 0,
+          "peak": 48,
+          "positive": 25065,
+          "threshold": 16,
+          "untimed_cost": 0,
+          "untimed_gain": 2728
+        },
+        "peaks": [
+          7,
+          10,
+          8,
+          10
+        ]
+      },
+      "previous": {
+        "cut": 16,
+        "metrics": {
+          "blocked": 4132,
+          "cost": 0,
+          "distinct_cost": 0,
+          "distinct_gain": 1770,
+          "gained": 2714,
+          "negative": 36000,
+          "new_cost": 0,
+          "peak": 48,
+          "positive": 25065,
+          "threshold": 16,
+          "untimed_cost": 0,
+          "untimed_gain": 2714
+        },
+        "peaks": [
+          7,
+          10,
+          8,
+          10
+        ]
+      }
+    },
+    "ecml": {
+      "guarded": {
+        "cut": 21,
+        "metrics": {
+          "blocked": 4983,
+          "cost": 15,
+          "distinct_cost": 0,
+          "distinct_gain": 408,
+          "gained": 408,
+          "negative": 10502,
+          "new_cost": 0,
+          "peak": 33,
+          "positive": 15110,
+          "threshold": 21,
+          "untimed_cost": 0,
+          "untimed_gain": 408
+        },
+        "peaks": [
+          13,
+          10,
+          11,
+          11
+        ]
+      },
+      "previous": {
+        "cut": 13,
+        "metrics": {
+          "blocked": 4983,
+          "cost": 15,
+          "distinct_cost": 0,
+          "distinct_gain": 626,
+          "gained": 626,
+          "negative": 10502,
+          "new_cost": 0,
+          "peak": 16,
+          "positive": 15110,
+          "threshold": 13,
+          "untimed_cost": 0,
+          "untimed_gain": 626
+        },
+        "peaks": [
+          8,
+          8,
+          6,
+          7
+        ]
+      }
+    },
+    "sr-bh": {
+      "guarded": {
+        "cut": 33,
+        "metrics": {
+          "blocked": 48111,
+          "cost": 12053,
+          "distinct_cost": 76,
+          "distinct_gain": 838,
+          "gained": 838,
+          "negative": 441378,
+          "new_cost": 77,
+          "peak": 53,
+          "positive": 167413,
+          "threshold": 33,
+          "untimed_cost": 77,
+          "untimed_gain": 838
+        },
+        "peaks": [
+          21,
+          15,
+          15,
+          15
+        ]
+      },
+      "previous": {
+        "cut": 33,
+        "metrics": {
+          "blocked": 48111,
+          "cost": 12053,
+          "distinct_cost": 76,
+          "distinct_gain": 838,
+          "gained": 838,
+          "negative": 441378,
+          "new_cost": 77,
+          "peak": 53,
+          "positive": 167413,
+          "threshold": 33,
+          "untimed_cost": 77,
+          "untimed_gain": 838
+        },
+        "peaks": [
+          21,
+          15,
+          15,
+          15
+        ]
+      }
+    },
+    "wcp": {
+      "guarded": {
+        "cut": 55,
+        "metrics": {
+          "blocked": 39711,
+          "cost": 340,
+          "distinct_cost": 0,
+          "distinct_gain": 0,
+          "gained": 0,
+          "negative": 64701,
+          "new_cost": 0,
+          "peak": 24,
+          "positive": 55491,
+          "threshold": 55,
+          "untimed_cost": 0,
+          "untimed_gain": 0
+        },
+        "peaks": [
+          35,
+          35,
+          35,
+          36
+        ]
+      },
+      "previous": {
+        "cut": 55,
+        "metrics": {
+          "blocked": 39711,
+          "cost": 340,
+          "distinct_cost": 0,
+          "distinct_gain": 0,
+          "gained": 0,
+          "negative": 64701,
+          "new_cost": 0,
+          "peak": 13,
+          "positive": 55491,
+          "threshold": 55,
+          "untimed_cost": 0,
+          "untimed_gain": 0
+        },
+        "peaks": [
+          35,
+          35,
+          35,
+          36
+        ]
+      }
+    }
+  }
+}

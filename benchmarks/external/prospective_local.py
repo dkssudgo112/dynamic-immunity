@@ -7,6 +7,7 @@ from pathlib import Path
 import argparse
 
 from dynamic_immunity.control.long_cases import Triage
+from dynamic_immunity.control.history_review import local_review
 from guide import database
 from observations import source, stream
 from prospective import alerts, digest, eligible, epoch, guide_fit, load, read_guide, require, save, winner
@@ -54,19 +55,6 @@ def panel(root):
     finally:
         db.close()
     return tables, rows
-
-
-def local_review(table, category, signal, score, cut):
-    """Preserve the global decision at zero support. Use a local estimate only with direct support."""
-    rate, n = table.rate(Triage.keys(category, signal))
-    if n < 12:
-        return score, False, False
-    # Local score is on the historical triage scale. No score is an enforcement decision.
-    # Keep the base score as 12 pseudo-observations after centering it at its chosen threshold.
-    normalized = (score * (10000-cut)) / max(1, score * (10000-cut) + (10000-score) * cut)
-    combined = (rate * n + 12 * normalized) / (n + 12)
-    value = cut + round((combined - .5) * 2 * (10000 - cut if combined >= .5 else cut))
-    return value, True, n >= 100 and rate >= .99
 
 
 def audit(root):

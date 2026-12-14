@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publish [time-forward external comparisons](benchmarks/external/PROSPECTIVE.md) of model-authored programs. Add the optional `guarded` HTTP profile, an advisory field comparison based on dated judgements, and outcome continuity measurements.
+
 - Add [adaptive arena training](docs/arena.md#adaptive-training-on-a-local-replica), local decision parity checks, an optional multi-model synthetic red team and a paired loopback service replica. Research candidates must also retain prior arena decisions. Explicit model refusals stop author fallback.
 
 - [Adapt HTTP models to new services](benchmarks/external/ADAPTATION.md) with clean calibration, four-fold normal scoring and labeled history. Add optional account behavior analysis for authenticated ASGI and WSGI requests. Review new training releases on the Defender cycle, compare against all prior verification cohorts and keep one previous model for rollback.

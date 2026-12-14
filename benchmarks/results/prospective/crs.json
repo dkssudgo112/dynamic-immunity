@@ -1,0 +1,27 @@
+{
+  "baseline": {
+    "already_intervened": 31,
+    "already_matched": 918,
+    "matches": 4029,
+    "non_matches": 1031
+  },
+  "crs": "af4996c059bb1bdfc269f685b5c816d33027f242",
+  "profiles": {
+    "csic": {
+      "extra_match": 816,
+      "extra_non_match": 96
+    },
+    "ecml": {
+      "extra_match": 22,
+      "extra_non_match": 6
+    },
+    "sr-bh": {
+      "extra_match": 274,
+      "extra_non_match": 30
+    },
+    "wcp": {
+      "extra_match": 0,
+      "extra_non_match": 0
+    }
+  }
+}

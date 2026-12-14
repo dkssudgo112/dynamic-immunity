@@ -20,7 +20,18 @@ ACTIVE = "web_profile_active"
 PENDING = "web_profile_pending"
 PREVIOUS = "web_profile_previous"
 ADAPTIVE = MODELS.with_name("transfer.json")
-KINDS = ("contract", "context", "patterns", "crossfit", "transfer", "history")
+ADAPTIVE_KINDS = ("crossfit", "transfer", "history", "guarded")
+KINDS = ("contract", "context", "patterns", *ADAPTIVE_KINDS)
+# Reviewed scoring expression from the frozen multi-generation study. Only
+# the formula is portable. The profile and threshold must be learned locally.
+GUARDED = {
+    "study": "68b62dfe5aa9079f7716ba1719b29189acb669a339f69749cb10275845943159",
+    "extension": (
+        "min(uncommon,32) * rarity // 40 + min(min(uncommon,1) * marks, 10) "
+        "+ 2 * min(min(uncommon,1) * depth, 4) + 2 * min(min(uncommon,1) * imbalance, 4)"
+    ),
+    "margin_percent": 50,
+}
 
 
 def templates():
@@ -35,8 +46,10 @@ def templates():
 
 def baseline(kind=None):
     parts = [discovery.baseline("web"), templates()]
-    if kind in ("crossfit", "transfer", "history"):
+    if kind in ADAPTIVE_KINDS:
         parts.extend([transfer.VERSION, json.loads(ADAPTIVE.read_bytes())])
+    if kind == "guarded":
+        parts.append(GUARDED)
     return memory.fingerprint(parts)
 
 
@@ -77,6 +90,24 @@ def _records(path, salt, *, labeled=False, digest=None, with_group=False):
             yield web.sample(view, salt), client, stamp, event, label, key
 
 
+def guarded_cut(peaks):
+    """A safety margin over the worst clean fold. Never infer clearance from this alone."""
+    web.require(len(peaks) == 4 and all(type(p) is int and 0 <= p <= web.LIMIT for p in peaks))
+    margin = 100 + GUARDED["margin_percent"]
+    return min(web.LIMIT, (max(peaks) * margin + 99) // 100) + 1
+
+
+def guarded_profile(spec, rows):
+    """Preserve the control channel's sensitivity if the new score has a different scale."""
+    control = web.Program(spec)
+    extra = web.Program(dict(spec, score=GUARDED["extension"]))
+    profile, peaks = transfer.cross_fit_scores((control, extra), rows)
+    left, right = map(guarded_cut, peaks)
+    # The same bounded integer instructions run on both Python and Rust.
+    score = f"max(({spec['score']})//{left}, ({extra.spec['score']})//{right})"
+    return web.Program(dict(spec, score=score)), profile, peaks
+
+
 def _adaptive(engine, kind, model, train, calibrate, salt):
     require(calibrate)
     prior = json.loads(ADAPTIVE.read_bytes())
@@ -84,7 +115,7 @@ def _adaptive(engine, kind, model, train, calibrate, salt):
     seen = set()
     rows = []
     counts = {"training": 0, "calibration": 0}
-    if kind == "crossfit":
+    if kind in ("crossfit", "guarded"):
         require(train)
         for part, path in (("training", train), ("calibration", calibrate)):
             for row, _, _, _, _, (ref, group) in _records(path, salt, with_group=True):
@@ -92,9 +123,15 @@ def _adaptive(engine, kind, model, train, calibrate, salt):
                 rows.append((group, row))
                 counts[part] += 1
         require(counts["training"] >= 1024 and counts["calibration"] >= 256 and len(seen) >= 100)
-        program = web.Program(prior["cross_fit"])
-        profile, peaks = transfer.cross_fit(program, rows)
-        model.update(kind="context", program=program.spec, profile=profile, threshold=max(peaks)+1,
+        spec = prior["cross_fit"]
+        if kind == "guarded":
+            program, profile, peaks = guarded_profile(spec, rows)
+            threshold = 1
+        else:
+            program = web.Program(spec)
+            profile, peaks = transfer.cross_fit(program, rows)
+            threshold = max(peaks) + 1
+        model.update(kind="context", program=program.spec, profile=profile, threshold=threshold,
                      use_history=False, variant=kind, fold_peaks=peaks)
         return model, seen, counts
     patterns = set(map(tuple, prior["patterns"]))
@@ -135,7 +172,7 @@ def _adaptive(engine, kind, model, train, calibrate, salt):
 def build(engine, kind, train, calibrate, salt, source=None):
     require(kind in KINDS)
     model = {"kind": kind, "version": web.VERSION, "salt": salt.hex()}
-    if kind in ("crossfit", "transfer", "history"):
+    if kind in ADAPTIVE_KINDS:
         require(not source)
         return _adaptive(engine, kind, model, train, calibrate, salt)
     seen = set()

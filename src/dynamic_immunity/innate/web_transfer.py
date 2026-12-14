@@ -199,15 +199,30 @@ def cross_fit(program, samples):
     Each entry is a protocol-stable hash and web_profile.sample. No label from
     independent replay enters either the threshold or the final normal profile.
     """
+    profile, peaks = cross_fit_scores([program], samples)
+    return profile, peaks[0]
+
+
+def cross_fit_scores(programs, samples):
+    """Share normal profiles, but calibrate each compatible scoring expression independently."""
     from . import web_profile as web
-    web.require(not program.timed)
+    web.require(1 <= len(programs) <= 2)
+    program = programs[0]
+    representation = (program.mapping, program.bands, program.orders)
+    web.require(all(not p.timed and (p.mapping, p.bands, p.orders) == representation for p in programs))
     folds = [[] for _ in range(4)]
     for ref, sample in samples:
         folds[int(ref[:2], 16)//64].append(sample)
     web.require(all(len(rows) >= 20 for rows in folds))
-    peaks = []
+    peaks = [[] for _ in programs]
     for held in folds:
         model = web.fit(program, [row for group in folds if group is not held for row in group])
-        peaks.append(max(web.risk(program, web.measure(program, model, row)[0]) for row in held))
+        maxima = [0] * len(programs)
+        for row in held:
+            stats, _ = web.measure(program, model, row)
+            for i, scorer in enumerate(programs):
+                maxima[i] = max(maxima[i], web.risk(scorer, stats))
+        for series, peak in zip(peaks, maxima):
+            series.append(peak)
     model = web.fit(program, [sample for _, sample in samples])
     return model, peaks

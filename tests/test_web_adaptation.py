@@ -269,6 +269,44 @@ class Profiles(Home):
         self.assertEqual(stats["training"], 1100)
         self.assertEqual(len(seen), 1400)
 
+    def test_guarded_channels_require_local_review_and_survive_restart(self):
+        fit, cal, labelled = self.fixtures("guarded", ["view"], "view", "extra")
+        before = install.baseline("crossfit")
+        candidate = self.command("web-profile", "--prepare", "guarded", "--train", fit,
+                                 "--calibrate", cal, "--validate", labelled)
+        self.assertEqual(candidate["evidence"]["additional_clean"], 0)
+        self.assertEqual(candidate["evidence"]["additional"], 6)
+        self.assertFalse(install.installed(self.e))
+        proof = candidate["proof"]
+        self.assertTrue(proof)
+        with self.assertRaises(ValueError):
+            install.change(self.e, "0"*64)
+        install.change(self.e, proof)
+        self.reopen()
+        runtime = install.installed(self.e)
+        self.assertEqual([len(row) for row in runtime.model["fold_peaks"]], [4, 4])
+        self.assertEqual(runtime.model["threshold"], 1)
+        self.assertTrue(self.denied("extra"))
+        self.assertFalse(self.denied("view"))
+        self.assertEqual(install.baseline("crossfit"), before)
+        with patch.dict(install.GUARDED, margin_percent=100):
+            self.assertEqual(install.baseline("crossfit"), before)
+            self.assertIsNone(install.installed(self.e))
+        install.change(self.e, proof, withdraw=True)
+        self.assertFalse(self.denied("extra"))
+
+    def test_guarded_rejects_new_clean_hits_and_mismatched_representations(self):
+        fit, cal, labelled = self.fixtures("deny", ["view"], "extra", "extra")
+        result = install.prepare(self.e, "guarded", labelled, fit, cal)
+        self.assertGreater(result["evidence"]["additional_clean"], 0)
+        self.assertIsNone(result["proof"])
+        spec = json.loads(install.ADAPTIVE.read_bytes())["cross_fit"]
+        with self.assertRaises(ValueError):
+            transfer.cross_fit_scores([web.Program(spec), web.Program(dict(spec, bands=[1]))], [])
+        self.assertEqual(install.guarded_cut([7, 11, 10, 10]), 18)
+        self.assertRaises(ValueError, install.guarded_cut, [True]*4)
+        self.assertRaises(ValueError, install.guarded_cut, [1, 2, 3])
+
     def stage(self):
         self.first()
         inbox = self.home / "incoming"

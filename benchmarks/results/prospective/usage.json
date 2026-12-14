@@ -1,0 +1,135 @@
+{
+  "completed": [
+    {
+      "author": "claude-opus-5-5",
+      "packet": "f8c7051133e879fd453f18a6b726018960f47d193e8eddc75e415fab3e33e906",
+      "round": 1,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 1756,
+        "output": 1077
+      },
+      "track": "guide"
+    },
+    {
+      "author": "gpt-5.5",
+      "packet": "9d0ac4e2fc486adadb18d649efe815c75cdcb57e113fbc1fba978d50dc457d32",
+      "round": 2,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 1740,
+        "output": 2503
+      },
+      "track": "guide"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "30dddf4ee56d85723065612a24aad48f200559c9b982a3e3cdb240342c678ad4",
+      "round": 3,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2474,
+        "output": 909
+      },
+      "track": "guide"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "0ae9b8933842619b227c4fa8a38cd19bd74d376edc6660800f2365eea91561f9",
+      "round": 4,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2675,
+        "output": 1126
+      },
+      "track": "guide"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "f6087d3f9a813ce586814cf6fc053340f977302e814a08671b4af5819446122d",
+      "round": 5,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2130,
+        "output": 1139
+      },
+      "track": "groups"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "a245a1d6d691940081d7db542f3bcd9376e62c126ec23008a165444e51c142c5",
+      "round": 6,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2420,
+        "output": 992
+      },
+      "track": "groups"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "34ebde0f69486b47b1f02f896e6903794bb68686bbccd004641496e8775b5ccd",
+      "round": 1,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 1586,
+        "output": 1160
+      },
+      "track": "web"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "76b616f28edae1ecf969fba7acfa57807d47ad1fb3d17a88e9d0ca9374681769",
+      "round": 2,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2154,
+        "output": 1574
+      },
+      "track": "web"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "11ea15d2d9ccac9712eac5cfe197c08d3b65ff3783a6a43fc46efd287c5ccc77",
+      "round": 3,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2481,
+        "output": 1535
+      },
+      "track": "web"
+    },
+    {
+      "author": "claude-opus-5-5",
+      "packet": "94435bc8679df1e8221cf19d57072dbff2df680cfe1c775a27e09b6d917f2798",
+      "round": 4,
+      "tokens": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2506,
+        "output": 1114
+      },
+      "track": "web"
+    }
+  ],
+  "gateway_calls": 12,
+  "incomplete": [
+    {
+      "calls": 2,
+      "estimated_calls": 2,
+      "input": 10437,
+      "output": 8100,
+      "state": "invalid_reply"
+    }
+  ],
+  "pricing": "not configured"
+}
