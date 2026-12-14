@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
 from functools import lru_cache
+import hashlib
 from itertools import groupby
 from pathlib import Path
 
@@ -18,6 +19,9 @@ HISTORY = 6
 MAX_ROWS = 10_000_000
 MAX_PER_WINDOW = 500_000
 MAX_HISTORY = 1_000_000
+MAX_LABELS = 250_000
+MAX_REFERENCES = 200
+TRIAL_SHA256 = "e5de5b29861cfce0645b39612677704221ce3d61ae0e7a5772b6806785d9613f"
 FIELDS = (
     "flows", "peers", "services", "pairs", "tcp_pct", "udp_pct", "one_way_pct",
     "single_packet_pct", "one_second_pct", "small_pct", "outbound_byte_pct",
@@ -146,3 +150,91 @@ def program_score(code):
     for n in (0, 1, 100, 255):
         score((n,) * len(FIELDS))
     return score
+
+
+def study():
+    # Only the reviewed, pinned bundle is eligible for offline comparisons. No model loading from logs.
+    with Path(__file__).with_name("flow_trial.json").open("rb") as f:
+        raw = f.read(65537)
+    require(len(raw) <= 65536 and hashlib.sha256(raw.strip()).hexdigest() == TRIAL_SHA256)
+    profile = parse(raw)
+    require(profile["fields"] == list(FIELDS))
+    trees = profile["trees"]
+    extras = [(program_score(p["code"]), p["cut"]) for p in profile["extras"]]
+
+    def compare(x):
+        score = forest_score(trees, x)
+        original = score > profile["anchor"]
+        relaxed = score > profile["relaxed"]
+        candidate = original or any(rule(x) > cut for rule, cut in extras)
+        return original, relaxed, candidate
+
+    return compare
+
+
+def _labels(path):
+    answers = {}
+    if path is None:
+        return answers
+    with Path(path).open("rb") as f:
+        while raw := f.readline(513):
+            item = parse(raw, 512)
+            exact(item, ("window", "source", "verdict"))
+            w, src, v = item["window"], item["source"], item["verdict"]
+            require(type(w) is int and w >= 0 and type(src) is str and HEX.fullmatch(src))
+            require(v in ("incident", "normal") and len(answers) < MAX_LABELS and (w, src) not in answers)
+            answers[w, src] = v
+    require(answers)
+    return answers
+
+
+def _counts():
+    return {name: Counter(reviewed=0, unconfirmed=0, tp=0, fp=0, fn=0, tn=0, new_hits=0,
+                          new_normal=0, lost_hits=0) for name in ("anchor", "relaxed", "candidate")}
+
+
+def _record(tally, decisions, truth):
+    for counts, verdict in zip(tally.values(), decisions, strict=True):
+        counts["reviewed"] += int(verdict)
+        if truth is None:
+            counts["unconfirmed"] += int(verdict)
+        elif truth == "incident":
+            counts["tp" if verdict else "fn"] += 1
+            counts["new_hits"] += int(verdict and not decisions[0])
+            counts["lost_hits"] += int(decisions[0] and not verdict)
+        else:
+            counts["fp" if verdict else "tn"] += 1
+            counts["new_normal"] += int(verdict and not decisions[0])
+
+
+def review_file(path, now, *, labels=None, references=False):
+    """One tenant only. Report workload and optional adjudicated outcomes, without writing policy."""
+    compare = study()
+    answers = _labels(labels)
+    stats, daily = _counts(), {}
+    samples = []
+    evaluated = matching = flagged = 0
+    groups = groupby(read_rows(path, now), key=lambda r:r[0] // SPAN)
+    for w, vectors in observations(groups):
+        day = str(w // (86400 // SPAN))
+        if day not in daily:
+            require(len(daily) < 366)
+            daily[day] = _counts()
+        for src in sorted(vectors):
+            decisions = compare(vectors[src])
+            truth = answers.pop((w, src), None)
+            evaluated += 1
+            matching += truth is not None
+            flagged += any(decisions)
+            _record(stats, decisions, truth)
+            _record(daily[day], decisions, truth)
+            if references and any(decisions) and len(samples) < MAX_REFERENCES:
+                samples.append({"window":w, "source":src, **dict(zip(stats, decisions, strict=True))})
+    require(evaluated and not answers)
+    report = {"mode":"offline_comparison", "policy_changed":False, "profile":TRIAL_SHA256,
+              "source_windows":evaluated, "adjudicated":matching, "unlabelled":evaluated-matching,
+              "results":stats, "days_utc_since_epoch":daily}
+    if references:
+        report["references"] = samples
+        report["references_truncated"] = flagged > len(samples)
+    return report

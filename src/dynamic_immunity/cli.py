@@ -257,6 +257,18 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     return _prepare(_engine(args), args.wait, surface=args.surface, check_only=args.check_only)
 
 
+def cmd_flow_review(args: argparse.Namespace) -> int:
+    import time
+    from .control.flow_review import review_file
+    try:
+        _print(review_file(args.input, time.time(), labels=args.labels, references=args.show_references))
+        return 0
+    except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError):
+        print("Flow comparison unavailable. Check the signed-off study bundle, closed windows, aliases and labels.",
+              file=sys.stderr)
+        return 2
+
+
 def cmd_access_review(args: argparse.Namespace) -> int:
     import time
     from .control.access_review import review_file
@@ -1308,6 +1320,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")
     p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
     p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p = add("flow-review", cmd_flow_review, "compare frozen research scores on completed local network flows")
+    p.add_argument("input", type=Path)
+    p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")
+    p.add_argument("--show-references", action="store_true", help="include up to 200 flagged local source aliases")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")

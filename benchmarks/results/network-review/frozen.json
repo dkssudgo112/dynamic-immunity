@@ -1,0 +1,1063 @@
+{
+  "controls": {
+    "anchor": {
+      "cut": 4485916,
+      "stats": {
+        "13": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "b4612ecb28af1d091e9dd12574b721ad3966199007886754e35f32b29e7c0bc0",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 196,
+          "new_normal": 0,
+          "normal": 369,
+          "reviewed": 19,
+          "tp": 19,
+          "unconfirmed": 0,
+          "unknown": 20063
+        },
+        "2": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "6ac7b2aa5e59f5d148e025500fbdd0a011b63cff159b4c216b7f4c761ae54598",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 43,
+          "new_normal": 0,
+          "normal": 95,
+          "reviewed": 78,
+          "tp": 39,
+          "unconfirmed": 39,
+          "unknown": 8212
+        },
+        "4": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "df098c1a7f1dad45f589adf1017a3bc88ef22e1a3732470382ff178b8d6895fa",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 35,
+          "new_normal": 0,
+          "normal": 189,
+          "reviewed": 38,
+          "tp": 0,
+          "unconfirmed": 38,
+          "unknown": 7933
+        }
+      }
+    },
+    "peers": {
+      "cut": 10,
+      "stats": {
+        "13": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "38084c81495f55fb1fddae6b7b761cecac75ec5a14c96029c92e45279cea79b5",
+          "fp": 0,
+          "gained": 0,
+          "lost": 19,
+          "marked": 196,
+          "new_normal": 0,
+          "normal": 369,
+          "reviewed": 26,
+          "tp": 0,
+          "unconfirmed": 26,
+          "unknown": 20063
+        },
+        "2": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "639a7b701dc107c6ad7f7c1fef5209630fb6551949cb106eaa8f8167c0e63f1f",
+          "fp": 0,
+          "gained": 0,
+          "lost": 39,
+          "marked": 43,
+          "new_normal": 0,
+          "normal": 95,
+          "reviewed": 33,
+          "tp": 0,
+          "unconfirmed": 33,
+          "unknown": 8212
+        },
+        "4": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "cdc0aea78294e4a152398e439d2dd3bfbf80819dc7c9b833bcac1d5d6feca3cc",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 35,
+          "new_normal": 0,
+          "normal": 189,
+          "reviewed": 31,
+          "tp": 0,
+          "unconfirmed": 31,
+          "unknown": 7933
+        }
+      }
+    },
+    "relaxed": {
+      "cut": 4377197,
+      "stats": {
+        "13": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "f9cd2587e91c895af3591f4ce11c124e0a299fea774c7bfd63743131d14b1731",
+          "fp": 0,
+          "gained": 2,
+          "lost": 0,
+          "marked": 196,
+          "new_normal": 0,
+          "normal": 369,
+          "reviewed": 44,
+          "tp": 21,
+          "unconfirmed": 23,
+          "unknown": 20063
+        },
+        "2": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "1c5ee4aad074b8b45921f0bc7f5e62858440f820b4d85d0f80552e7cce2a2e77",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 43,
+          "new_normal": 0,
+          "normal": 95,
+          "reviewed": 97,
+          "tp": 39,
+          "unconfirmed": 58,
+          "unknown": 8212
+        },
+        "4": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "6ac45061f42cbff96447cf9a8e8678603848c05c4b04d616414c119ab5ff2457",
+          "fp": 0,
+          "gained": 1,
+          "lost": 0,
+          "marked": 35,
+          "new_normal": 0,
+          "normal": 189,
+          "reviewed": 58,
+          "tp": 1,
+          "unconfirmed": 57,
+          "unknown": 7933
+        }
+      }
+    },
+    "volume": {
+      "cut": 12,
+      "stats": {
+        "13": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "cb3bb670ab13c19a6869d99bd1147402bf34f984bd37074a41a351fb895d0f8d",
+          "fp": 0,
+          "gained": 0,
+          "lost": 19,
+          "marked": 196,
+          "new_normal": 0,
+          "normal": 369,
+          "reviewed": 4,
+          "tp": 0,
+          "unconfirmed": 4,
+          "unknown": 20063
+        },
+        "2": {
+          "actors": 1,
+          "actors_found": 1,
+          "decisions": "83befb18da2485914cecb67cbe8069f5b8f6cacf6cc65d14bef59878b67c0d84",
+          "fp": 0,
+          "gained": 0,
+          "lost": 38,
+          "marked": 43,
+          "new_normal": 0,
+          "normal": 95,
+          "reviewed": 44,
+          "tp": 1,
+          "unconfirmed": 43,
+          "unknown": 8212
+        },
+        "4": {
+          "actors": 1,
+          "actors_found": 0,
+          "decisions": "ecaf6152ea3a14a33da8a0da23b3321066f70507c26f45172d84d967f53fea2e",
+          "fp": 0,
+          "gained": 0,
+          "lost": 0,
+          "marked": 35,
+          "new_normal": 0,
+          "normal": 189,
+          "reviewed": 38,
+          "tp": 0,
+          "unconfirmed": 38,
+          "unknown": 7933
+        }
+      }
+    }
+  },
+  "features": [
+    "flows",
+    "peers",
+    "services",
+    "pairs",
+    "tcp_pct",
+    "udp_pct",
+    "one_way_pct",
+    "single_packet_pct",
+    "one_second_pct",
+    "small_pct",
+    "outbound_byte_pct",
+    "top_peer_pct",
+    "top_service_pct",
+    "top_size_pct",
+    "unique_peer_pct",
+    "active_seconds",
+    "peak_second_pct",
+    "seconds_span",
+    "flows_bits",
+    "peers_bits",
+    "packets_bits",
+    "bytes_bits",
+    "mean_bytes_bits",
+    "mean_packets_bits",
+    "mean_duration_ms_bits",
+    "mean_outgoing_bits",
+    "mean_incoming_bits",
+    "prior_active_windows",
+    "previous_flows",
+    "prior_max_peers",
+    "new_peer_pct",
+    "prior_avg_flows",
+    "mean_peer_sources",
+    "exclusive_peer_pct",
+    "distinct_size_pct",
+    "dominant_pair_pct"
+  ],
+  "forest": "0db0912d8e84f26353bc509a0eaed99aa3e2227d7120644d2fc30741d20007ef",
+  "inputs": {
+    "1": {
+      "crossing": 0,
+      "included": 1579214,
+      "out_of_scope_marked_flows": 0,
+      "sha256": "0f44827ca60511fd2cfa6ad58814599b19e81a7d9f42b641b666679b9ed765f7",
+      "total": 2824636,
+      "windows": {
+        "0": 11681,
+        "1": 59,
+        "2": 257
+      }
+    },
+    "13": {
+      "crossing": 0,
+      "included": 1201478,
+      "out_of_scope_marked_flows": 0,
+      "sha256": "2c2745c1f92851484e094e97adc9281145695a1ced492c09085d3582530a0fd1",
+      "total": 1925149,
+      "windows": {
+        "0": 20063,
+        "1": 196,
+        "2": 369
+      }
+    },
+    "2": {
+      "crossing": 0,
+      "included": 1049676,
+      "out_of_scope_marked_flows": 0,
+      "sha256": "07b254f5e352016c00855cdfca1326a85264cd8d3b1952bcfe9628d491ac5303",
+      "total": 1808122,
+      "windows": {
+        "0": 8212,
+        "1": 43,
+        "2": 95
+      }
+    },
+    "3": {
+      "crossing": 0,
+      "included": 3215706,
+      "out_of_scope_marked_flows": 63,
+      "sha256": "f45a47a8bf1afa0ea9dd58bce4852ca410c819287a55ad7be85ab4530387e59d",
+      "total": 4710638,
+      "windows": {
+        "0": 76379,
+        "1": 183,
+        "2": 1441
+      }
+    },
+    "4": {
+      "crossing": 0,
+      "included": 865723,
+      "out_of_scope_marked_flows": 0,
+      "sha256": "af0e51944c91fa443a57be96a32551259078bcb460b576c8602121cd0b26b477",
+      "total": 1121076,
+      "windows": {
+        "0": 7933,
+        "1": 35,
+        "2": 189
+      }
+    },
+    "5": {
+      "crossing": 0,
+      "included": 94758,
+      "out_of_scope_marked_flows": 0,
+      "sha256": "5eb6a39c474350b2bc572465bf23b2c15d9b804d01fc40cb975c2dd8106d0f56",
+      "total": 129832,
+      "windows": {
+        "0": 973,
+        "1": 5,
+        "2": 28
+      }
+    }
+  },
+  "turns": [
+    {
+      "accepted": "g1_1",
+      "author": "claude-opus-5-5",
+      "generation": 1,
+      "parent": "anchor",
+      "request": "a42d1b8ae031225acfe843f3ef4c95dda6c5f568e5330d91739b88009cd5e1ed",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    t = counts[4]\n    lg = 100 - min(counts[8], 100)\n    ex = counts[33]\n    ns = 100 - min(counts[9], 100)\n    np = 100 - min(counts[7], 100)\n    m = min(min(t, lg), min(ex, ns))\n    m = min(m, np)\n    act = min(counts[15], 240)\n    rep = counts[13]\n    con = counts[11]\n    fl = min(counts[18], 12)\n    s = m * m // 10\n    s = s * (act + 10) // 25\n    s = s * (rep + con + 20) // 40\n    s = s * (fl + 1) // 8\n    if counts[5] > 40:\n        s = s // 4\n    if counts[19] > 8:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 2657,
+          "id": "g1_1",
+          "key": "142a65bca02ebd83cc13de8c302950ce30b8847bd82b8d49e316df9e990199f1",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "b54a5a775d4ae06a5df7ef35f3fc0c1832b459a559d8cc718ed05a0d7b5d420d",
+              "fp": 0,
+              "gained": 147,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 210,
+              "tp": 166,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3fdc75ae2818f2f287b602c11ffa5047464475b6412888365879aa35fc5cd8de",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 100,
+              "tp": 39,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 0,
+              "decisions": "9d66ed3a85dbeb37cbb56eeaae1fce91e51fc1a2ffd892043f056dc94c455d80",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 41,
+              "tp": 0,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 292319
+        },
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    a = ow * (sp + 10) // 100\n    ts = counts[12]\n    nw = counts[30]\n    ps = counts[32]\n    pb = counts[19]\n    sz = counts[13]\n    s = a * (ts + 10) // 10\n    s = s * (nw + 20) // 20\n    s = s * (ps + 10) // 20\n    s = s * (sz + 20) // 40\n    s = s * 4 // (pb + 3)\n    if counts[0] < 8:\n        s = s // 4\n    if counts[1] > 60:\n        s = s // 3\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 60439,
+          "id": "g1_2",
+          "key": "ef51f3c6bcacc8692c6b685097c21d00dac48a5b90a336375dd6b79a4f914255",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "b4612ecb28af1d091e9dd12574b721ad3966199007886754e35f32b29e7c0bc0",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 19,
+              "tp": 19,
+              "unconfirmed": 0,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "6ac7b2aa5e59f5d148e025500fbdd0a011b63cff159b4c216b7f4c761ae54598",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 78,
+              "tp": 39,
+              "unconfirmed": 39,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 0,
+              "decisions": "df098c1a7f1dad45f589adf1017a3bc88ef22e1a3732470382ff178b8d6895fa",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 38,
+              "tp": 0,
+              "unconfirmed": 38,
+              "unknown": 7933
+            }
+          },
+          "utility": 167319
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2350,
+        "output": 2523
+      },
+      "utility": 292319
+    },
+    {
+      "accepted": "g2_1",
+      "author": "claude-opus-5-5",
+      "generation": 2,
+      "parent": "g1_1",
+      "request": "9f3ea94b56cab966c246bc4668655d43761f0d46a9af64a0cdde4aacf948cb8d",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    ex = counts[33]\n    lg = 100 - min(counts[8], 100)\n    np = 100 - min(counts[7], 100)\n    ps = 30 - min(counts[32], 30)\n    m = min(ex, lg)\n    m = min(m, np)\n    m = min(m, ps * 4)\n    pr = min(counts[1], 150)\n    sv = counts[2]\n    act = min(counts[15], 240)\n    s = m * m // 10\n    s = s * (act + 10) // 25\n    s = s * (pr + 10) // 40\n    s = s * 8 // (sv + 4)\n    if counts[1] > 140:\n        s = s // 4\n    if counts[27] < 3:\n        s = s // 2\n    if counts[0] < 20:\n        s = s // 3\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 2819,
+          "id": "g2_1",
+          "key": "9b7526d72490d6cda55f5c8b131cb6330386c0e96cc183cb9bdda2ed86aff2ad",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3fdc75ae2818f2f287b602c11ffa5047464475b6412888365879aa35fc5cd8de",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 100,
+              "tp": 39,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 330073
+        },
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    up = counts[14]\n    pe = min(counts[1] * 4, 100)\n    sv = min(counts[2] * 12, 100)\n    m = min(ow, sp)\n    m = min(m, up)\n    m = min(m, pe)\n    m = min(m, sv)\n    ts = counts[12]\n    nw = counts[30]\n    s = m * m\n    s = s * (ts + 20) // 50\n    s = s * (nw + 20) // 50\n    fl = min(counts[18], 10)\n    s = s * (fl + 2) // 6\n    if counts[1] > 80:\n        s = s // 4\n    if counts[2] > 40:\n        s = s // 4\n    if counts[0] < 6:\n        s = s // 4\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 5078,
+          "id": "g2_2",
+          "key": "2c97c95cfdfea57fa6aaedf2765b436175362ddb4235dfb0e2f7ca7be5039fef",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "043d0329bcbe1f856a56bd8256799b3ac83629eb9bf06796341175e69e9e1884",
+              "fp": 0,
+              "gained": 147,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 218,
+              "tp": 166,
+              "unconfirmed": 52,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3fdc75ae2818f2f287b602c11ffa5047464475b6412888365879aa35fc5cd8de",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 100,
+              "tp": 39,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 0,
+              "decisions": "5981dfeda2b5cd635feffbfa0d43200374f0c09a937f58c0831539092cffd6d7",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 47,
+              "tp": 0,
+              "unconfirmed": 47,
+              "unknown": 7933
+            }
+          },
+          "utility": 292319
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3200,
+        "output": 3165
+      },
+      "utility": 330073
+    },
+    {
+      "accepted": "g3_1",
+      "author": "claude-opus-5-5",
+      "generation": 3,
+      "parent": "g2_1",
+      "request": "c5c778fa8b033168657e772d5113eeed63011cc58f9d8c4029de3da70ce68a71",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    ex = counts[33]\n    lg = 120 - min(counts[8], 100)\n    np = 100 - min(counts[7], 100)\n    ps = 50 - min(counts[32], 50)\n    ow = counts[6]\n    nw = counts[30]\n    m = min(ex, lg)\n    m = min(m, ps * 3)\n    m = min(m, np + ow // 2)\n    pr = min(counts[1], 150)\n    sv = min(counts[2], 30)\n    act = min(counts[15], 240)\n    s = m * m // 10\n    s = s * (act + 30) // 40\n    s = s * (pr + 10) // 40\n    s = s * (ow + 20) // 30\n    s = s * (nw + 20) // 40\n    s = s * (sv + 4) // 8\n    if counts[1] > 140:\n        s = s // 4\n    if counts[2] > 40:\n        s = s // 4\n    if counts[27] < 2:\n        s = s // 2\n    if counts[0] < 12:\n        s = s // 3\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 67554,
+          "id": "g3_1",
+          "key": "890f34a47186f0315dd256198e6ffe35d31841b2dcbfe77b46fac4199010e440",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        },
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    ts = counts[13]\n    up = counts[14]\n    sv = min(counts[2], 24)\n    pa = min(counts[3], 64)\n    a = min(ow + sp, 150)\n    b = min(ts, up * 2)\n    b = min(b, 100)\n    s = a * (b + 10) // 10\n    s = s * (sv + 2) // 4\n    s = s * (pa + 8) // 16\n    if counts[2] > 40:\n        s = s // 4\n    if counts[1] > 100:\n        s = s // 4\n    if counts[0] < 8:\n        s = s // 3\n    if counts[2] < 2:\n        s = s // 4\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 35266,
+          "id": "g3_2",
+          "key": "7eeebd18fa04042b9fb561c37f4802dfc28cb4d48488da38b14984a49f191cb7",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3fdc75ae2818f2f287b602c11ffa5047464475b6412888365879aa35fc5cd8de",
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 100,
+              "tp": 39,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 330073
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3379,
+        "output": 2691
+      },
+      "utility": 333949
+    },
+    {
+      "accepted": null,
+      "author": "claude-opus-5-5",
+      "generation": 4,
+      "parent": "g3_1",
+      "request": "f4b78145cceb54e4a2e4fd57bc82c29fd3ba96830f39428a730330c8aeed397d",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    ts = counts[13]\n    up = counts[14]\n    sv = min(counts[2], 30)\n    pr = min(counts[1], 80)\n    pa = min(counts[3], 80)\n    a = min(ow + 10, sp * 2 + 10)\n    a = min(a, 120)\n    b = min(ts, up * 2)\n    b = min(b, 100)\n    s = a * a * (b + 10) // 100\n    s = s * (sv + 2) // 6\n    s = s * (pr + 5) // 20\n    s = s * (pa + 10) // 30\n    if counts[1] > 100:\n        s = s // 8\n    if counts[2] > 40:\n        s = s // 4\n    if counts[0] < 8:\n        s = s // 3\n    if counts[2] < 3:\n        s = s // 4\n    if counts[27] < 1:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 444120,
+          "id": "g4_1",
+          "key": "54bb6d0dba1dd98aaed0f17efd979d25f0bbf61af05924e78d4d5bd63dafe4a4",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        },
+        {
+          "code": "def rank(counts):\n    fl = counts[0]\n    pa = counts[3]\n    fan = pa * 100 // (fl + 4)\n    fan = min(fan, 100)\n    ow = counts[6]\n    sp = counts[7]\n    sv = min(counts[2], 30)\n    ob = counts[10]\n    sm = counts[9]\n    up = counts[14]\n    d = min(ow + sp + 10, 210)\n    s = fan * d\n    s = s * (sv + 1) // 4\n    s = s * (ob + 10) // 40\n    s = s * (sm + 20) // 60\n    s = s * (up + 10) // 40\n    if counts[1] > 100:\n        s = s // 8\n    if counts[2] > 40:\n        s = s // 4\n    if counts[2] < 3:\n        s = s // 4\n    if fl < 10:\n        s = s // 3\n    if ow < 10:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 293201,
+          "id": "g4_2",
+          "key": "7a281cd7f78db07c025b24d83bef96b456f61614871b3b994a59b7730cbff10f",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "7623b0a41eeca2991e5497468763d23f6518203b6c93be9eb4bb49c64d9607d2",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 233,
+              "tp": 188,
+              "unconfirmed": 45,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3444,
+        "output": 2024
+      },
+      "utility": 333949
+    },
+    {
+      "accepted": null,
+      "author": "claude-opus-5-5",
+      "generation": 5,
+      "parent": "g3_1",
+      "request": "596eda773552edd8507f332b683f7c689fcac8ae2b9f8aba458f262438b58eae",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    sv = min(counts[2], 20)\n    pr = min(counts[1], 80)\n    ts = counts[13]\n    up = counts[14]\n    ob = counts[10]\n    core = min(ow, sp + 20) * (sp + 5)\n    s = core * (sv + 2) // 10\n    s = s * (ts + 20) // 60\n    s = s * (up + 20) // 50\n    s = s * (pr + 5) // 20\n    s = s * (ob + 30) // 60\n    act = min(counts[15], 200)\n    s = s * 200 // (act + 100)\n    if counts[1] > 120:\n        s = s // 8\n    if counts[2] > 40:\n        s = s // 8\n    if counts[2] < 3:\n        s = s // 4\n    if counts[0] < 8:\n        s = s // 3\n    if ow < 10:\n        s = s // 3\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 281060,
+          "id": "g5_1",
+          "key": "70d77b1d0aadb23a3cf2147490ad9666c1c8097c4637a0360b6b464866cf3696",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        },
+        {
+          "code": "def rank(counts):\n    fl = counts[0]\n    pa = counts[3]\n    fan = pa * 100 // (fl + 4)\n    fan = min(fan, 100)\n    tcp = counts[4]\n    os = min(counts[8], 100)\n    lg = 110 - os\n    ts = counts[13]\n    sv = min(counts[2], 20)\n    ex = counts[33]\n    s = fan * fan // 10\n    s = s * (tcp + 20) // 40\n    s = s * lg // 30\n    s = s * (ts + 20) // 50\n    s = s * (sv + 2) // 6\n    s = s * (ex + 20) // 60\n    if counts[1] > 100:\n        s = s // 8\n    if counts[2] > 40:\n        s = s // 8\n    if fl < 8:\n        s = s // 3\n    if pa < 4:\n        s = s // 4\n    if counts[27] < 2:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 28341,
+          "id": "g5_2",
+          "key": "b67353d458f4c3668cfbc76e6e5cea621eaeca8899da0939b2c3eceeb9aac265",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "c570084066cdeb90348ad3489d495a17928f791045b2f43eb19773079da5c25d",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 233,
+              "tp": 188,
+              "unconfirmed": 45,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3517,
+        "output": 2719
+      },
+      "utility": 333949
+    },
+    {
+      "accepted": null,
+      "author": "claude-opus-5-5",
+      "generation": 6,
+      "parent": "g3_1",
+      "request": "49197b3673c8e7a41efd409bf4aa14044d95b7f676ec2db5fb2aacb86b3c92c6",
+      "trials": [
+        {
+          "code": "def rank(counts):\n    ow = counts[6]\n    sp = counts[7]\n    ts = counts[13]\n    up = counts[14]\n    sv = min(counts[2], 40)\n    pr = min(counts[1], 80)\n    tp = counts[11]\n    nw = counts[30]\n    m = min(ow, sp + 25)\n    m = min(m, ts + 10)\n    m = min(m, up + 30)\n    s = m * m // 10\n    s = s * (sv + 2) // 6\n    s = s * (pr + 10) // 30\n    s = s * (nw + 20) // 40\n    s = s * (tp + 20) // 60\n    if counts[1] > 120:\n        s = s // 4\n    if counts[2] > 60:\n        s = s // 4\n    if counts[0] < 6:\n        s = s // 3\n    if counts[27] < 2:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 10758,
+          "id": "g6_1",
+          "key": "5bf8721eb5897c0a12ebdb555b7322703bff31a6cd84dc07a00deeb2c37dcb2f",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "fc726c9fa2a52ad5066e4edda096cb88aeeca628a1337ed017185978ecfd67d7",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 232,
+              "tp": 188,
+              "unconfirmed": 44,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        },
+        {
+          "code": "def rank(counts):\n    fl = counts[0]\n    pa = counts[3]\n    fan = pa * 100 // (fl + 4)\n    fan = min(fan, 100)\n    up = counts[14]\n    sm = counts[9]\n    sv = min(counts[2], 30)\n    pk = counts[6] + counts[7]\n    ds = counts[34]\n    s = fan * (up + 10) // 10\n    s = s * (sm + 20) // 40\n    s = s * (pk + 10) // 40\n    s = s * (sv + 3) // 6\n    s = s * (ds + 20) // 80\n    if counts[1] > 100:\n        s = s // 8\n    if counts[2] > 50:\n        s = s // 4\n    if fl < 6:\n        s = s // 3\n    if pa < 3:\n        s = s // 4\n    if counts[27] < 2:\n        s = s // 2\n    s = max(0, min(s, 1000000))\n    return [s]\n",
+          "cut": 15546,
+          "id": "g6_2",
+          "key": "66f8a31278c1aaf6e323dcd90173de41aaebb4031f3e5ddd681695d0db5b8424",
+          "stats": {
+            "13": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "7623b0a41eeca2991e5497468763d23f6518203b6c93be9eb4bb49c64d9607d2",
+              "fp": 0,
+              "gained": 169,
+              "lost": 0,
+              "marked": 196,
+              "new_normal": 0,
+              "normal": 369,
+              "reviewed": 233,
+              "tp": 188,
+              "unconfirmed": 45,
+              "unknown": 20063
+            },
+            "2": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "3548fc927bf52901732405badc4f342e52134c693f76069bab288d167c5ec14e",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 43,
+              "new_normal": 0,
+              "normal": 95,
+              "reviewed": 101,
+              "tp": 40,
+              "unconfirmed": 61,
+              "unknown": 8212
+            },
+            "4": {
+              "actors": 1,
+              "actors_found": 1,
+              "decisions": "40b91b7d755f9e843e966796cdf263a642b0cca2daf67c3f009295d73a9411f9",
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "marked": 35,
+              "new_normal": 0,
+              "normal": 189,
+              "reviewed": 42,
+              "tp": 1,
+              "unconfirmed": 41,
+              "unknown": 7933
+            }
+          },
+          "utility": 333949
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 3526,
+        "output": 2325
+      },
+      "utility": 333949
+    }
+  ]
+}
