@@ -240,6 +240,7 @@ def accept(engine, ref, proof):
 def forget(engine, ref):
     with engine.store.atomic():
         require(engine.store._run("DELETE FROM web_users WHERE ref=?", (ref,)).rowcount)
+        engine.store._run("DELETE FROM workflow_runs WHERE account=?", (ref,))
     return {"forgotten": ref}
 
 

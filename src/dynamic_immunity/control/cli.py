@@ -32,6 +32,9 @@ def register(parent):
     command("ingest", "verify a batch of up to 256 signed JSON lines from stdin")
     command("tick", "consume signed events and process cases or local containment")
     command("cases", "show recent cross-domain cases")
+    command("timelines", "review historical associations without enforcement")
+    command("review-timeline", "label a historical association", "case_id").add_argument(
+        "verdict", choices=("normal", "incident"))
     command("label", "adjudicate a case", "case_id").add_argument("verdict", choices=("normal", "incident"))
     command("learn", "propose an additive policy from labelled cases")
     command("candidate", "print the latest candidate for an independent review")
@@ -195,9 +198,16 @@ def _execute(args):
     if op == "session-ingest":
         from .sessions import ingest
         return ingest(store, config, args.source, _incoming(), now)
-    if op in ("cases", "label", "learn", "candidate", "tick", "status") and not config.get("node"):
+    if op in ("cases", "label", "timelines", "review-timeline", "learn", "candidate", "tick", "status") and not config.get("node"):
         require(config.get("audience") == "central", "central destination required")
         stream.bind(store, config)
+        if op in ("timelines", "review-timeline"):
+            from . import long_cases
+            with store.atomic():
+                long_cases.expire(store, now)
+                if op == "timelines":
+                    return long_cases.review(store,config["tenant"])
+                return long_cases.adjudicate(store,config["tenant"],args.case_id,args.verdict)
         if op == "cases":
             return stream.cases(store, config["tenant"])
         if op == "label":

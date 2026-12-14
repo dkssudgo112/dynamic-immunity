@@ -27,7 +27,9 @@ MAX_TARPITS = 32
 
 class ImmunityMiddleware:
     def __init__(self, app: Any, engine: Engine | None = None, home: str | None = None, *,
-                 authenticated_user: Callable[[Scope], tuple[str, str] | None] | None = None) -> None:
+                 authenticated_user: Callable[[Scope], tuple[str, str] | None] | None = None,
+                 workflow: Callable[[Scope], tuple[str, str, str | None] | None] | None = None) -> None:
+        self.workflow = workflow
         self.app = app
         self.authenticated_user = authenticated_user
         self.engine = engine or Engine.open(home)
@@ -79,6 +81,8 @@ class ImmunityMiddleware:
             try:
                 identity = self.authenticated_user(scope)
                 await loop.run_in_executor(None, engine.record_identity, event, decision, identity)
+                if identity and self.workflow:
+                    await loop.run_in_executor(None, engine.record_workflow, event, decision, identity, self.workflow(scope))
             except Exception as exc:
                 notify.emit(engine.home, "guard-failure", {"where": "asgi-account", "error": type(exc).__name__})
         if decision.enforced:

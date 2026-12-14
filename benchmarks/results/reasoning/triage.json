@@ -1,0 +1,136 @@
+{
+  "auc": {
+    "all": {
+      "category": 0.760482,
+      "detector": 0.888511,
+      "fallback": 0.870274,
+      "history": 0.928235,
+      "same_threshold": 0.928235
+    },
+    "first_per_incident": {
+      "category": 0.583777,
+      "detector": 0.625938,
+      "fallback": 0.623935,
+      "history": 0.630167,
+      "same_threshold": 0.630167
+    },
+    "unseen_detector": {
+      "category": 0.837867,
+      "detector": 0.837867,
+      "fallback": 0.837867,
+      "history": 0.837867,
+      "same_threshold": 0.837867
+    }
+  },
+  "counts": {
+    "dev": 142903,
+    "fit": 566396,
+    "test": 158417
+  },
+  "panels": {
+    "all": {
+      "category": {
+        "fn": 233,
+        "fp": 34875,
+        "tn": 10152,
+        "tp": 113157
+      },
+      "detector": {
+        "fn": 3010,
+        "fp": 23850,
+        "tn": 21177,
+        "tp": 110380
+      },
+      "fallback": {
+        "fn": 4846,
+        "fp": 22917,
+        "tn": 22110,
+        "tp": 108544
+      },
+      "history": {
+        "fn": 24655,
+        "fp": 4007,
+        "tn": 41020,
+        "tp": 88735
+      },
+      "same_threshold": {
+        "fn": 4164,
+        "fp": 23463,
+        "tn": 21564,
+        "tp": 109226
+      }
+    },
+    "first_per_incident": {
+      "category": {
+        "fn": 107,
+        "fp": 27417,
+        "tn": 4775,
+        "tp": 9257
+      },
+      "detector": {
+        "fn": 2064,
+        "fp": 18956,
+        "tn": 13236,
+        "tp": 7300
+      },
+      "fallback": {
+        "fn": 2313,
+        "fp": 18328,
+        "tn": 13864,
+        "tp": 7051
+      },
+      "history": {
+        "fn": 7111,
+        "fp": 3002,
+        "tn": 29190,
+        "tp": 2253
+      },
+      "same_threshold": {
+        "fn": 2157,
+        "fp": 18692,
+        "tn": 13500,
+        "tp": 7207
+      }
+    },
+    "unseen_detector": {
+      "category": {
+        "fn": 178,
+        "fp": 5523,
+        "tn": 9677,
+        "tp": 2161
+      },
+      "detector": {
+        "fn": 603,
+        "fp": 4110,
+        "tn": 11090,
+        "tp": 1736
+      },
+      "fallback": {
+        "fn": 603,
+        "fp": 4110,
+        "tn": 11090,
+        "tp": 1736
+      },
+      "history": {
+        "fn": 2339,
+        "fp": 0,
+        "tn": 15200,
+        "tp": 0
+      },
+      "same_threshold": {
+        "fn": 603,
+        "fp": 4110,
+        "tn": 11090,
+        "tp": 1736
+      }
+    }
+  },
+  "sha256": "23ea64ee8f950c77142935064b3e515f3be1e17120bc229233d932ed4a079ed3",
+  "threshold_per_10000": {
+    "category": 808,
+    "detector": 2328,
+    "fallback": 0,
+    "history": 5045,
+    "same_threshold": 2328
+  }
+}

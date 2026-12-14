@@ -198,13 +198,58 @@ def eligible(evidence):
             and evidence["additional_distinct"] >= 3)
 
 
-def _comparison(engine, model, path, seen, incumbent=None):
+def _correct(engine, parent, path):
+    """Derive a minimal monotone relaxation from operator-confirmed false positives."""
+    runtime = web.Runtime(parent)
+    model = dict(parent)
+    digest = hashlib.sha256()
+    seen, changed = set(), set()
+    if runtime.kind == "patterns":
+        fragments = {f: web.Motifs(parent["program"], [f]) for f in parent["fragments"]}
+    for row, client, now, event, positive, ref in _records(path, runtime.salt, labeled=True, digest=digest):
+        require(not positive and ref not in seen and len(seen) < 256)
+        require(engine.evaluate(event).action not in ("deny", "decoy"))
+        seen.add(ref)
+        if runtime.kind == "context":
+            # A timed context requires all preceding observations. Use full retraining there.
+            require(not runtime.use_history)
+            stats, _ = web.measure(runtime.program, runtime.profile, row)
+            score = web.risk(runtime.program, stats)
+            require(runtime.threshold <= score < web.LIMIT)
+            model["threshold"] = max(model["threshold"], score + 1)
+        else:
+            require(runtime.evaluate(row, client, now, view=event.view))
+            if runtime.kind == "contract":
+                require(row[2] and any(s.startswith(row[0] + "/") for s in runtime.catalog))
+                changed.add(row[0] + "/" + web._schema(row[2]))
+            elif runtime.kind == "patterns":
+                changed.update(f for f, detector in fragments.items() if detector.hit(row))
+            else:
+                changed.update(set(map(tuple, parent["patterns"])) & transfer.pieces(transfer.fields(event.view)))
+    require(seen)
+    if runtime.kind == "contract":
+        require(len(changed) == 1)
+        model["schemas"] = sorted(runtime.catalog | changed)
+    elif runtime.kind == "patterns":
+        model["fragments"] = [f for f in parent["fragments"] if f not in changed]
+    elif runtime.kind == "transfer":
+        model["patterns"] = [p for p in parent["patterns"] if tuple(p) not in changed]
+    require(model != parent)
+    updated = web.Runtime(model)
+    verify_digest = hashlib.sha256()
+    for row, client, now, event, _, _ in _records(path, runtime.salt, labeled=True, digest=verify_digest):
+        require(not updated.evaluate(row, client, now, view=event.view))
+    require(digest.digest() == verify_digest.digest())
+    return model, seen, {"reviewed": len(seen), "review_digest": digest.hexdigest()}
+
+
+def _comparison(engine, model, path, seen, incumbent=None, *, correction=False):
     """Paired replay. Each cohort starts with new, separate temporal buffers."""
     runtime = web.Runtime(model)
     old = web.Runtime(incumbent) if incumbent else None
     stats = dict(clean=0, positive=0, additional_clean=0, additional=0, prior_clean=0, prior_positive=0)
     labels, ambiguous = {}, set()
-    clean, gains = set(), set()
+    clean, gains, restored = set(), set(), set()
     changes = dict(lost=0, gained=0, restored=0, prior_extra=0, prior_extra_clean=0)
     last = {}
     timed = False
@@ -234,6 +279,8 @@ def _comparison(engine, model, path, seen, incumbent=None):
                 changes["gained"] += int(not previous and hit)
             else:
                 changes["restored"] += int(previous and not hit)
+                if correction and previous and not hit and ref not in seen:
+                    restored.add(ref)
         if not pos and ref not in seen:
             clean.add(ref)
         if hit:
@@ -243,6 +290,8 @@ def _comparison(engine, model, path, seen, incumbent=None):
     stats.update(clean_distinct=len(clean-ambiguous), additional_distinct=len(gains-ambiguous),
                  conflicting=len(ambiguous))
     require(stats["clean"] > 0 and (not model.get("use_history") or timed))
+    if correction:
+        stats["restored_distinct"] = len(restored - ambiguous)
     return stats, changes, digest.hexdigest(), labels.keys()
 
 
@@ -252,9 +301,15 @@ def _lock(store):
 
 
 def _candidate(engine, kind, validate, train, calibrate, source, current, regression):
-    stamp = baseline(kind)
-    model, seen, sizes = build(engine, kind, train, calibrate, secrets.token_bytes(32), source)
     prior_model = current["record"]["model"] if current else None
+    correction = kind == "correction"
+    if correction:
+        require(prior_model and train and not calibrate and not source)
+        model, seen, sizes = _correct(engine, prior_model, train)
+        reviewed = seen.copy()
+    else:
+        model, seen, sizes = build(engine, kind, train, calibrate, secrets.token_bytes(32), source)
+    stamp = baseline(model.get("variant"))
     ledger, earlier = [], []
     if current:
         parent = current["record"]
@@ -262,22 +317,32 @@ def _candidate(engine, kind, validate, train, calibrate, source, current, regres
         require(len(regression) == len(expected))
         for path, required in zip(regression, expected):
             check, diff, digest, examples = _comparison(engine, model, path, seen, prior_model)
+            if correction:
+                require(reviewed.isdisjoint(examples))
             if required is None:
                 # The first release had counts but no file digest. Require the same
                 # denominators and all original outcomes before anchoring its archive.
                 evidence = parent["evidence"]
-                require(all(check[k] == evidence[k] for k in ("positive", "clean", "prior_clean", "prior_positive")))
-                require(diff["prior_extra"] == evidence["additional"]
-                        and diff["prior_extra_clean"] == evidence["additional_clean"])
+                require(
+                    all(check[k] == evidence[k] for k in ("positive", "clean", "prior_clean", "prior_positive"))
+                )
+                require(
+                    diff["prior_extra"] == evidence["additional"]
+                    and diff["prior_extra_clean"] == evidence["additional_clean"]
+                )
             else:
                 require(digest == required)
             earlier.append(dict(digest=digest, clean_hits=check["additional_clean"], **diff))
             ledger.append(digest)
             seen.update(examples)
-    stats, changes, digest, _ = _comparison(engine, model, validate, seen, prior_model)
+    stats, changes, digest, fresh = _comparison(engine, model, validate, seen, prior_model, correction=correction)
+    if correction:
+        require(reviewed.isdisjoint(fresh))
     stats.update(sizes)
     require(digest not in ledger)
     record = {"model": model, "baseline": stamp, "evidence": stats, "cohorts": [*ledger, digest]}
+    if correction:
+        record["correction"] = True
     if current:
         record.update(parent=current["proof"], regression=earlier, changes=changes)
     return record
@@ -286,11 +351,19 @@ def _candidate(engine, kind, validate, train, calibrate, source, current, regres
 def _qualifies(record):
     if not eligible(record["evidence"]):
         return False
+    if record.get("correction"):
+        evidence = record["evidence"]
+        if not record.get("parent") or evidence["conflicting"] or evidence["restored_distinct"] < web.SUPPORT:
+            return False
     if not record.get("parent"):
         return True
     changes = record["changes"]
-    return (bool(record["regression"]) and not any(r["lost"] or r["clean_hits"] for r in record["regression"])
-            and not changes["lost"] and (changes["gained"] > 0 or changes["restored"] > 0))
+    return (
+        bool(record["regression"])
+        and not any(r["lost"] or r["clean_hits"] for r in record["regression"])
+        and not changes["lost"]
+        and (changes["gained"] > 0 or changes["restored"] > 0)
+    )
 
 
 def prepare(engine, kind, validate, train=None, calibrate=None, source=None, *, regression=(), ticket=None):
@@ -317,6 +390,8 @@ def prepare(engine, kind, validate, train=None, calibrate=None, source=None, *, 
         if ticket:
             from . import web_watch
             web_watch.commit(engine, ticket, current, ok)
+        if kind=="correction":
+            require(not engine.store.get(PENDING))
         engine.store.put(PENDING, {"proof": digest, "record": record} if ok else None)
         memory.record(engine, "signal", digest, "verified" if ok else "refuted", model=kind,
                       parent=record.get("parent"), changes=record.get("changes"), **record["evidence"])

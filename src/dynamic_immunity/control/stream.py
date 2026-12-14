@@ -4,10 +4,12 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
+from . import long_cases
 from .adapters import validate_ingress, verify
 from .model import PRESENCE, SUBJECTS, WINDOW, canonical, digest, name, require
 
 SCHEMA = (
+    *long_cases.SCHEMA,
     """CREATE TABLE IF NOT EXISTS control_events(
        id TEXT PRIMARY KEY, tenant TEXT NOT NULL, ts INTEGER NOT NULL,
        actor TEXT NOT NULL, session TEXT NOT NULL, asset TEXT NOT NULL,
@@ -121,13 +123,20 @@ def evidence(events, clause):
 
 def process(store, tenant, now, consume=None, limit=256):
     """Drain once. Callback runs inside the same local transaction as the cursor advance."""
-    changed = []
+    changed, reviews = [], []
     with store.atomic():
+        central = consume is None and store.get("control_owner")==[tenant,"central"]
+        if central:
+            long_cases.expire(store,now)
         pending = store._all("SELECT data FROM control_events WHERE tenant=? AND processed=0 AND ts<=? "
                              "ORDER BY ts,id LIMIT ?", (tenant, now, limit))
         for row in pending:
             pivot = json.loads(row["data"])
             store._run("UPDATE control_events SET processed=1 WHERE id=?", (pivot["id"],))
+            if central:
+                candidate = long_cases.observe(store,pivot,now)
+                if candidate:
+                    reviews.append(candidate)
             if pivot["time"] <= now - WINDOW:
                 continue
             try:
@@ -165,7 +174,10 @@ def process(store, tenant, now, consume=None, limit=256):
                 changed.append(identifier)
         store._run("DELETE FROM control_events WHERE ts<=?", (now - 2 * WINDOW,))
         store._run("DELETE FROM control_cases WHERE updated<?", (now - 90 * 86400,))
-    return {"processed": len(pending), "cases": changed}
+    result = {"processed": len(pending), "cases": changed}
+    if reviews:
+        result["long_cases"] = reviews
+    return result
 
 
 def cases(store, tenant, limit=50):

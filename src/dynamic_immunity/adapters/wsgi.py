@@ -68,7 +68,9 @@ def _inspect(environ: dict[str, Any], limit: int) -> bytes:
 
 class ImmunityMiddleware:
     def __init__(self, app: Callable[..., Iterable[bytes]], engine: Engine | None = None, home: str | None = None,
-                 *, authenticated_user: Callable[[dict], tuple[str, str] | None] | None = None):
+                 *, authenticated_user: Callable[[dict], tuple[str, str] | None] | None = None,
+                 workflow: Callable[[dict], tuple[str, str, str | None] | None] | None = None):
+        self.workflow = workflow
         self.app = app
         self.authenticated_user = authenticated_user
         self.engine = engine or Engine.open(home)
@@ -100,6 +102,8 @@ class ImmunityMiddleware:
             try:
                 identity = self.authenticated_user(environ)
                 engine.record_identity(event, decision, identity)
+                if identity and self.workflow:
+                    engine.record_workflow(event, decision, identity, self.workflow(environ))
             except Exception as exc:
                 notify.emit(engine.home, "guard-failure", {"where": "wsgi-account", "error": type(exc).__name__})
         if decision.enforced:

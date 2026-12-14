@@ -1,0 +1,19 @@
+{
+  "correction": {
+    "lost": 0,
+    "protected": 12,
+    "rejected_losses": 12,
+    "restored_distinct": 1200,
+    "reviewed": 1,
+    "rolled_back": true
+  },
+  "loopback": {
+    "correct": 60,
+    "days": 120,
+    "evaluated_days": 60,
+    "linked": 116,
+    "requests": 720,
+    "restarts": 11,
+    "retained_reviews": 91
+  }
+}

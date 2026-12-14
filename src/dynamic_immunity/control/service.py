@@ -83,6 +83,10 @@ def central(engine, config, outbox=None):
                 outbox.notify("control", "Cross-domain activity needs review",
                               "Review the linked evidence and normal workflow context locally. Case " + identifier,
                               severity="warning", dedupe="case-" + identifier)
+        if outbox and result.get("long_cases"):
+            outbox.notify("control", "Long-term associations ready for review",
+                          "Review identity-linked timelines locally. These hypotheses cannot issue actions.",
+                          dedupe="historical-review-" + str(int(now//86400)))
         if outbox and (result["rejected"] or store.get("control_overflow") == int(now)):
             outbox.notify("control", "Evidence rejected or correlation limit reached",
                           "Check collector health, trust bindings, clocks and volume locally.",

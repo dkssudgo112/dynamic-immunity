@@ -95,6 +95,9 @@ immunity arena --surface enterprise --seed 1
 | 바뀌는 대상 | 개선하는 방법 | 검증 기준 |
 |---|---|---|
 | 방어 규칙 | 사건과 정상 사용의 차이에서 조건을 찾습니다. | 과거 사건을 재현하고 계속 허용해야 하는 업무를 검사합니다. |
+| [업무 흐름 `encode`](docs/workflows.ko.md) | AI가 필요한 통계를 요청하고 여러 요청의 순서와 시간으로 업무 단계를 추론하는 코드를 작성합니다. | 별도 기간의 결과를 비교합니다. 승인 후에도 예측은 참고용입니다. |
+| [여러 시스템의 장기 사건](docs/workflows.ko.md#장기-사건-검토) | 중앙 수집기가 같은 사용자의 신호를 최대 14일간 연결하고 담당자 판정으로 우선 검토할 신호 쌍을 고릅니다. | 서로 다른 신뢰 구역과 출처가 필요합니다. 차단은 기존 5분 근거만 사용합니다. |
+| [오차단 교정](docs/workflows.ko.md#오차단-교정) | 담당자가 확인한 정상 사례로 현재 웹 모델을 수정합니다. | 기존 탐지 손실이 없고 새로운 정상 요청이 복구되는지 확인한 뒤 승인을 기다립니다. |
 | [요청 문법과 정상 동작](docs/web-profiles.ko.md) | AI가 입력 표현과 분석 수식을 작성하고 로컬 학습기가 서비스별 문법과 요청 흐름을 학습합니다. | 별도 자료에서 기존 탐지와 오차단을 비교합니다. 사이트별 검증과 승인을 거쳐야 적용됩니다. |
 | [탐지 신호 `extract`](docs/signal-discovery.ko.md) | AI가 미탐의 공통점을 찾아 단어 관계, 순서, 후속 작업과의 연결을 검사하는 함수를 작성합니다. | 개발 자료로 두 차례 실험하고 후보를 고정합니다. 별도 자료에서 탐지 증가와 정상 업무 손실을 검증한 뒤 배포 여부를 검토합니다. |
 | 제품 어댑터 `adapt` | 제품의 작업 코드를 해석하는 방법을 학습합니다. 형식이 달라지면 연결한 모델이 변환 함수를 다시 작성할 수 있습니다. | 독립 사례로 계정·시각·작업·판정을 검증한 뒤 관리자 승인과 시범 배포를 거칩니다. |
@@ -122,6 +125,7 @@ immunity arena --surface enterprise --seed 1
 | 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
 | 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
 | 서비스별 웹 모델, 승인과 연구 이력 | `immunity web-profile` · `immunity web-profile --show ID` |
+| [업무 예측과 장기 사건 검토](docs/workflows.ko.md) | `immunity workflow` · `immunity workflow --metrics TENANT` · `immunity control timelines` |
 | [인증된 계정의 90일 이력과 업무 변경 검토](docs/web-adaptation.ko.md) | `immunity web-users` · `immunity web-users --show REF` |
 | 예측, 반증, 검증 누락과 운영 결과 | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | 새 탐지 함수, 검증 결과와 로컬 승인 | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |

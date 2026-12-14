@@ -72,6 +72,7 @@ class Decision:
     # True when the request was not judged because too many decisions were in progress. Nothing was
     # recorded for it, so there is nothing to report back with ``feedback``.
     shed: bool = False
+    workflow: dict[str, Any] | None = None
 
     @property
     def blocked(self) -> bool:
@@ -91,6 +92,7 @@ class Decision:
             "danger": round(self.danger, 1), "total": round(self.total, 1), "delay_ms": self.delay_ms,
             "incident": self.incident, "fever": self.fever, "enforced": self.enforced, "observed": self.observed,
             "shed": self.shed, "reasons": [vars(r) for r in self.reasons],
+            **({"workflow": self.workflow} if self.workflow else {}),
         }
 
 
@@ -454,11 +456,24 @@ class Engine:
             notify.emit(self.home, "fever", {"until": self._fever_until, "escalations": len(recent)})
 
     # ── the decision ──────────────────────────────────────
-    def evaluate_authenticated(self, event: Event, *, tenant: str, subject: str) -> Decision:
+    def evaluate_authenticated(self, event: Event, *, tenant: str, subject: str,
+                               workflow: tuple[str, str, str | None] | None = None) -> Decision:
         """Use account identifiers supplied by the application's own authentication layer."""
         decision = self.evaluate(event)
         self.record_identity(event, decision, (tenant, subject))
+        if workflow is not None:
+            self.record_workflow(event, decision, (tenant, subject), workflow)
         return decision
+
+    def record_workflow(self, event, decision, identity, descriptor):
+        from .immune import workflows
+        if identity is None or descriptor is None:
+            return
+        try:
+            with self._lock:
+                workflows.note(self, event, decision, identity, descriptor)
+        except Exception as exc:
+            notify.emit(self.home, "guard-failure", {"where": "workflow", "error": type(exc).__name__})
 
     def record_identity(self, event, decision, identity):
         from .immune import web_users
@@ -993,6 +1008,12 @@ class Engine:
                        "observed": [r[8:] for r in row["rules"] if r.startswith("observe:")],
                        "surface": row["surface"], "principal": row["principal"], "path": ""}
         good = ok if ok is not None else (status is not None and status < 400)
+        if pending.get("workflow_receipt"):
+            from .immune import workflows
+            try:
+                workflows.complete(self, pending["workflow_receipt"], status, ok)
+            except Exception as exc:
+                notify.emit(self.home, "guard-failure", {"where": "workflow-feedback", "error": type(exc).__name__})
         if pending.get("account_receipt"):
             from .immune import web_users
             try:
@@ -1006,7 +1027,6 @@ class Engine:
                 probe = self.config["server"]["probe"]
                 self.behavior.miss(pending["principal"], now, probe["seconds"])
         benign = pending["benign"] and good
-        learning = self.config["learning"]
         # As it is now: danger decays, and a record read as it was written would put a client under
         # watch that no longer is.
         state = self._load(pending["principal"], now) if pending["observed"] else None

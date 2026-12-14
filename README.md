@@ -95,6 +95,9 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | What changes | How it improves | What has to pass |
 |---|---|---|
 | A defense rule | Find conditions that distinguish incidents from routine work. | Replay recorded incidents and test workflows that must keep working. |
+| [Workflow representation `encode`](benchmarks/external/REASONING.md) | A research model requests evidence and writes code that maps the sequence and timing of actions to business phases. | Check the frozen forecast on later cases. Approval enables advisory predictions only. |
+| [Historical incident review](benchmarks/external/REASONING.md#incident-association) | Connect signed signals from independent systems over 14 days. Learn from local review decisions. | Require a shared authenticated identity. The five-minute enforcement window stays intact. |
+| [False positive correction](benchmarks/external/REASONING.md#correcting-false-positives) | Derive a change to the active web model from confirmed mistakes. | Replay prior cohorts, preserve every earlier detection and recover new normal work before approval. |
 | [Request grammar and normal behavior](benchmarks/external/WEB.md) | A model writes an encoding and score. A local learner fits the grammar and history of one service. | Compare on separate data, then require independent site validation and explicit approval. |
 | [Detection features `extract`](benchmarks/external/DISCOVERY.md) | A model writes functions that recognize textual relationships and link an untrusted result to a later action. | Freeze the candidates after two development rounds. Check gains and lost work on separate data before review. |
 | A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
@@ -124,6 +127,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Predictions, failures, missed checks and field outcomes | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | Site web models, approvals and research | `immunity web-profile` · `immunity web-profile --show ID` |
 | [Authenticated account history and workflow changes](benchmarks/external/ADAPTATION.md) | `immunity web-users` · `immunity web-users --show REF` |
+| [Workflow forecasts and historical incident review](benchmarks/external/REASONING.md) | `immunity workflow` · `immunity workflow --metrics TENANT` · `immunity control timelines` |
 | New feature programs, measurements and local approvals | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |

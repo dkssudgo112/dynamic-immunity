@@ -168,6 +168,21 @@ CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
+CREATE TABLE IF NOT EXISTS workflow_studies (
+    id TEXT PRIMARY KEY, created REAL NOT NULL, state TEXT NOT NULL, owner TEXT,
+    lease REAL, samples TEXT NOT NULL, history TEXT NOT NULL, stamp TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workflow_runs (
+    id TEXT PRIMARY KEY, group_id TEXT NOT NULL, account TEXT NOT NULL, started INTEGER NOT NULL,
+    updated INTEGER NOT NULL, steps TEXT NOT NULL, goal TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS workflow_recency ON workflow_runs(updated);
+CREATE INDEX IF NOT EXISTS workflow_owner ON workflow_runs(account);
+CREATE TABLE IF NOT EXISTS workflow_metrics (
+    group_id TEXT NOT NULL, day INTEGER NOT NULL, study TEXT NOT NULL,
+    completed INTEGER NOT NULL, correct INTEGER NOT NULL, unknown INTEGER NOT NULL,
+    PRIMARY KEY(group_id, day, study)
+);
 CREATE TABLE IF NOT EXISTS web_users (
     ref TEXT PRIMARY KEY,
     touched INTEGER NOT NULL,

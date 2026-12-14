@@ -509,6 +509,62 @@ def cmd_web_users(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_workflow(args: argparse.Namespace) -> int:
+    from .immune import meaning, workflows
+
+    home = Path(args.home) if args.home else cfg.find_home()
+    if not (home / "config.json").is_file():
+        print("Initialize the service home first.", file=sys.stderr)
+        return 2
+    engine = _engine(args)
+    try:
+        if (args.knowledge or args.share_symbols or args.tenant) and not args.study:
+            raise ValueError
+        if args.study:
+            facts = meaning.read(args.knowledge, 256) if args.knowledge else []
+            data = meaning.dataset(*(meaning.read(p) for p in args.study), facts=facts, share=args.share_symbols)
+            if args.tenant:
+                data["scope"] = workflows.scope(engine, args.tenant)
+            result = {"id": meaning.register(engine, data)}
+        elif args.follow or args.unfollow:
+            result = workflows.follow(engine, args.follow or args.unfollow, bool(args.follow))
+        elif args.collect:
+            result = workflows.collect(engine, workflows.scope(engine, args.collect))
+        elif args.metrics:
+            result = workflows.metrics(engine, args.metrics)
+        elif args.forget:
+            result = workflows.forget(engine, args.forget)
+        elif args.research:
+            from .defender.loop import Defender
+
+            result = Defender(engine).invent(manual=True, study_id=args.research, workflow=True)
+        elif args.assess:
+            result = meaning.evaluate(engine, args.assess)
+        elif args.approve:
+            result = workflows.activate(engine, *args.approve)
+        elif args.withdraw:
+            result = workflows.withdraw(engine, args.withdraw)
+        elif args.show:
+            result = workflows.review(engine, args.show)
+        else:
+            result = {
+                "following": len(engine.store.get("workflow_watch", {})),
+                "studies": [
+                    dict(r)
+                    for r in engine.store._all(
+                        "SELECT id,state,created FROM workflow_studies ORDER BY created DESC"
+                    )
+                ],
+            }
+        _print(result)
+        return 0
+    except (KeyError, ValueError, TypeError, OSError, RecursionError, OverflowError):
+        print("Check the workflow files, phase, model and approval digest.", file=sys.stderr)
+        return 2
+    finally:
+        engine.store.close()
+
+
 def cmd_web_profile(args: argparse.Namespace) -> int:
     from .immune import web_install, web_research, web_watch
     home = Path(args.home) if args.home else cfg.find_home()
@@ -517,14 +573,18 @@ def cmd_web_profile(args: argparse.Namespace) -> int:
         return 2
     engine = _engine(args)
     try:
-        if not (args.prepare or args.retrain or args.stage) and (args.train or args.calibrate or args.validate or args.study):
+        if not (args.prepare or args.retrain or args.stage or args.correct) and (args.train or args.calibrate or args.validate or args.study):
             raise ValueError
-        if bool(args.retrain or args.stage) != bool(args.regression):
+        if bool(args.retrain or args.stage or args.correct) != bool(args.regression):
             raise ValueError
         if args.stage:
             if args.study:
                 raise ValueError
             result = web_watch.stage(engine, args.stage, args.train, args.calibrate, args.validate, args.regression)
+        elif args.correct:
+            if not args.validate or args.train or args.calibrate or args.study:
+                raise ValueError
+            result = web_install.prepare(engine,"correction",args.validate,args.correct,regression=args.regression)
         elif args.prepare or args.retrain:
             if not args.validate:
                 raise ValueError
@@ -547,7 +607,7 @@ def cmd_web_profile(args: argparse.Namespace) -> int:
             result["studies"] = [dict(r) for r in engine.store._all(
                 "SELECT id,created,phase FROM web_studies ORDER BY created DESC LIMIT 50")]
         _print(result)
-        return int(bool((args.prepare or args.retrain) and not result.get("proof")))
+        return int(bool((args.prepare or args.retrain or args.correct) and not result.get("proof")))
     except (KeyError, ValueError, OSError, OverflowError, RecursionError, TypeError):
         print("Web profile unchanged. Check the input files, active profile and approval digest.", file=sys.stderr)
         return 2
@@ -1117,6 +1177,23 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--show", metavar="REF", help="view masked account history and a proposed change")
     group.add_argument("--accept", nargs=2, metavar=("REF", "PROOF"), help="accept reviewed behavioral changes")
     group.add_argument("--forget", metavar="REF", help="remove this account history")
+    p = add("workflow", cmd_workflow, "research business sequences and review advisory forecasts")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--study", nargs=3, metavar=("FIT", "DEV", "TEST"), help="queue a symbolic study")
+    p.add_argument("--knowledge", metavar="JSONL", help="local symbolic knowledge triples and source names")
+    p.add_argument("--tenant", help="bind a study to one application tenant for later approval")
+    p.add_argument("--share-symbols", action="store_true", help="permit named terms and matching facts in research")
+    group.add_argument("--collect", metavar="TENANT", help="queue completed local workflows once")
+    group.add_argument("--metrics", metavar="TENANT", help="daily forecast errors and unknown operations")
+    group.add_argument("--forget", metavar="ID", help="discard an inactive study")
+    group.add_argument("--follow", metavar="TENANT", help="enable recurring workflow studies for one tenant")
+    group.add_argument("--unfollow", metavar="TENANT", help="stop collecting future studies")
+    group.add_argument("--research", metavar="ID", help="run one budgeted AI turn")
+    group.add_argument("--assess", metavar="ID", help="grade the frozen selection")
+    group.add_argument("--show", metavar="ID", help="inspect questions, evidence, model and results")
+    group.add_argument("--approve", nargs=2, metavar=("ID", "PROOF"), help="activate advisory predictions only")
+    group.add_argument("--withdraw", metavar="ID", help="stop using an approved forecast")
+
     p = add("web-profile", cmd_web_profile, "fit and verify a web model for a single protected service")
     group = p.add_mutually_exclusive_group()
     from .immune.web_install import KINDS as web_models
@@ -1124,7 +1201,8 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--retrain", choices=web_models, help="compare against the active profile without replacing it")
     group.add_argument("--rollback", metavar="PROOF", help="restore the preceding approved profile")
     group.add_argument("--watch", metavar="DIRECTORY", help="review new retraining inputs on each Defender cycle")
-    group.add_argument("--stage", choices=web_models, help="copy a training release to the configured watch directory")
+    group.add_argument("--stage", choices=(*web_models,"correction"), help="copy a training release to the configured watch directory")
+    group.add_argument("--correct",metavar="JSONL",help="repair confirmed false positives on the approved model")
     group.add_argument("--stop-watch", action="store_true", help="stop automatic evaluation")
     group.add_argument("--refresh", action="store_true", help="evaluate a new local release now")
     group.add_argument("--discard", metavar="PROOF", help="drop a pending proposal")

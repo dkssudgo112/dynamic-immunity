@@ -60,7 +60,7 @@ def _manifest(root):
     item = json.loads(_read(root / MANIFEST, 65536))
     require(type(item) is dict and set(item) == {"version", "parent", "kind", "train", "calibrate",
                                                    "validate", "regression"})
-    require(type(item["version"]) is int and item["version"] == 1 and item["kind"] in install.KINDS)
+    require(type(item["version"]) is int and item["version"] == 1 and item["kind"] in (*install.KINDS,"correction"))
     require(_valid(item["parent"]) and _valid(item["validate"]))
     require(type(item["regression"]) is list and 1 <= len(item["regression"]) <= 512
             and all(_valid(ref) for ref in item["regression"]))
@@ -73,10 +73,10 @@ def stage(engine, kind, train, calibrate, validate, regression):
     """Explicit local publisher for an already configured, private data directory."""
     watch = engine.store.get(WATCH)
     current = engine.store.get(install.ACTIVE)
-    require(watch and current and kind in install.KINDS and validate and regression)
+    require(watch and current and kind in (*install.KINDS,"correction") and validate and regression)
     install.verify(current)
     require(len(regression) == len(current["record"].get("cohorts", [None])))
-    require(bool(train) == (kind not in ("transfer", "patterns")) and bool(calibrate) == (kind != "patterns"))
+    require(bool(train) == (kind not in ("transfer", "patterns")) and bool(calibrate) == (kind not in ("patterns","correction")))
     root = Path(watch["root"])
     require(root.resolve(strict=True) == root)
     limit = MAX_BYTES

@@ -1,0 +1,6 @@
+{"source":"bpi2012_bose","subject":"a","relation":"activity_family","object":"application_state"}
+{"source":"bpi2012_bose","subject":"o","relation":"activity_family","object":"offer_state"}
+{"source":"bpi2012_bose","subject":"w","relation":"activity_family","object":"work_item"}
+{"source":"bpi2012_protocol","subject":"gaps","relation":"unit","object":"seconds"}
+{"source":"bpi2012_protocol","subject":"duration","relation":"bin","object":"binary_length_seconds"}
+{"source":"bpi2012_protocol","subject":"goal","relation":"target","object":"next_completed_work_item"}

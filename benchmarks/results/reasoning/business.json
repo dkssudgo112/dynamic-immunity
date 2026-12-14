@@ -1,0 +1,1462 @@
+{
+  "counts": {
+    "dev": 1109,
+    "fit": 3483,
+    "test": 1198
+  },
+  "history": {
+    "baseline": [
+      {
+        "by_goal": {
+          "w_afhandelen_leads": [
+            38,
+            98
+          ],
+          "w_beoordelen_fraude": [
+            1,
+            2
+          ],
+          "w_completeren_aanvraag": [
+            679,
+            697
+          ],
+          "w_nabellen_incomplete_dossiers": [
+            4,
+            7
+          ],
+          "w_nabellen_offertes": [
+            127,
+            254
+          ],
+          "w_valideren_aanvraag": [
+            25,
+            51
+          ]
+        },
+        "correct": 874,
+        "n": 1109
+      },
+      {
+        "by_goal": {
+          "w_afhandelen_leads": [
+            65,
+            98
+          ],
+          "w_beoordelen_fraude": [
+            2,
+            2
+          ],
+          "w_completeren_aanvraag": [
+            696,
+            697
+          ],
+          "w_nabellen_incomplete_dossiers": [
+            5,
+            7
+          ],
+          "w_nabellen_offertes": [
+            254,
+            254
+          ],
+          "w_valideren_aanvraag": [
+            44,
+            51
+          ]
+        },
+        "correct": 1066,
+        "n": 1109
+      }
+    ],
+    "checkpoint": "4fed5a6c8eb548b32826dcac00c74a0cd7d063b302c8f3601a210e0b5a9b0bd7",
+    "frozen": "b03f5e4d98be52a5efa2884120aabbf249e694fe2faed3b9141e76ed35cf5703",
+    "grounding": {
+      "observations": [
+        {
+          "fit_cases": 19,
+          "hypotheses": [
+            "fraud_check"
+          ],
+          "observed": [
+            [
+              "previous",
+              "a_partlysubmitted",
+              18
+            ],
+            [
+              "previous",
+              "w_beoordelen_fraude",
+              12
+            ],
+            [
+              "previous",
+              "w_afhandelen_leads",
+              5
+            ],
+            [
+              "next",
+              "w_beoordelen_fraude",
+              12
+            ],
+            [
+              "next",
+              "a_declined",
+              6
+            ],
+            [
+              "next",
+              "w_afhandelen_leads",
+              6
+            ],
+            [
+              "outcome",
+              "w_beoordelen_fraude",
+              12
+            ],
+            [
+              "outcome",
+              "w_afhandelen_leads",
+              4
+            ],
+            [
+              "outcome",
+              "w_completeren_aanvraag",
+              3
+            ]
+          ],
+          "subject": "w_beoordelen_fraude"
+        },
+        {
+          "fit_cases": 833,
+          "hypotheses": [
+            "offer_followup"
+          ],
+          "observed": [
+            [
+              "previous",
+              "w_completeren_aanvraag",
+              692
+            ],
+            [
+              "previous",
+              "w_nabellen_offertes",
+              424
+            ],
+            [
+              "previous",
+              "o_sent_back",
+              273
+            ],
+            [
+              "previous",
+              "o_sent",
+              49
+            ],
+            [
+              "next",
+              "w_nabellen_offertes",
+              424
+            ],
+            [
+              "next",
+              "o_sent_back",
+              226
+            ],
+            [
+              "next",
+              "w_valideren_aanvraag",
+              132
+            ],
+            [
+              "next",
+              "o_cancelled",
+              48
+            ],
+            [
+              "outcome",
+              "w_nabellen_offertes",
+              560
+            ],
+            [
+              "outcome",
+              "w_valideren_aanvraag",
+              210
+            ],
+            [
+              "outcome",
+              "w_nabellen_incomplete_dossiers",
+              63
+            ]
+          ],
+          "subject": "w_nabellen_offertes"
+        }
+      ],
+      "source": "fit",
+      "unanswered": [
+        "w_beoordelen_fraude",
+        "w_nabellen_offertes"
+      ]
+    },
+    "independent": {
+      "baselines": [
+        {
+          "by_goal": {
+            "w_afhandelen_leads": [
+              38,
+              96
+            ],
+            "w_beoordelen_fraude": [
+              2,
+              3
+            ],
+            "w_completeren_aanvraag": [
+              705,
+              718
+            ],
+            "w_nabellen_incomplete_dossiers": [
+              9,
+              23
+            ],
+            "w_nabellen_offertes": [
+              174,
+              294
+            ],
+            "w_valideren_aanvraag": [
+              32,
+              64
+            ]
+          },
+          "correct": 960,
+          "n": 1198
+        },
+        {
+          "by_goal": {
+            "w_afhandelen_leads": [
+              66,
+              96
+            ],
+            "w_beoordelen_fraude": [
+              2,
+              3
+            ],
+            "w_completeren_aanvraag": [
+              718,
+              718
+            ],
+            "w_nabellen_incomplete_dossiers": [
+              13,
+              23
+            ],
+            "w_nabellen_offertes": [
+              293,
+              294
+            ],
+            "w_valideren_aanvraag": [
+              58,
+              64
+            ]
+          },
+          "correct": 1150,
+          "n": 1198
+        }
+      ],
+      "selected": {
+        "by_goal": {
+          "w_afhandelen_leads": [
+            95,
+            96
+          ],
+          "w_beoordelen_fraude": [
+            2,
+            3
+          ],
+          "w_completeren_aanvraag": [
+            714,
+            718
+          ],
+          "w_nabellen_incomplete_dossiers": [
+            14,
+            23
+          ],
+          "w_nabellen_offertes": [
+            292,
+            294
+          ],
+          "w_valideren_aanvraag": [
+            58,
+            64
+          ]
+        },
+        "correct": 1175,
+        "n": 1198
+      },
+      "supported": true
+    },
+    "selected": "def encode(steps, gaps):\n    n = len(steps)\n    last = steps[n - 1]\n    phase = 0\n    lastw = 0\n    cntw = 0\n    nval = 0\n    ninc = 0\n    nlead = 0\n    fraud = 0\n    oacc = 0\n    for i in range(n):\n        s = steps[i]\n        if s == 1 and phase < 1:\n            phase = 1\n        if s == 13 and phase < 2:\n            phase = 2\n        if s == 16 and phase < 3:\n            phase = 3\n        if s == 17 and phase < 4:\n            phase = 4\n        if s == 23:\n            nval = nval + 1\n        if s == 21:\n            ninc = ninc + 1\n        if s == 18:\n            nlead = nlead + 1\n        if s == 11:\n            oacc = 1\n        if s == 19:\n            fraud = 1\n        if s >= 18 and s <= 23:\n            if s == lastw:\n                cntw = cntw + 1\n            else:\n                lastw = s\n                cntw = 1\n    g = gaps[n - 1]\n    gb = 0\n    if g >= 60:\n        gb = 1\n    if g >= 3600:\n        gb = 2\n    if g >= 86400:\n        gb = 3\n    lg = 0\n    h = g\n    for i in range(24):\n        if h >= 2:\n            h = h // 2\n            lg = lg + 1\n    lb = min(n // 4, 7)\n    return [last * 10 + phase, lastw, gb, min(cntw, 5), min(nval, 3) * 2 + fraud, lg, min(ninc, 3) * 4 + min(nlead, 3), oacc, lb]",
+    "turns": [
+      {
+        "queries": [
+          {
+            "kind": "transitions",
+            "terms": [
+              "w_afhandelen_leads",
+              "a_preaccepted",
+              "a_partlysubmitted"
+            ]
+          },
+          {
+            "kind": "contrast",
+            "terms": [
+              "w_valideren_aanvraag",
+              "w_nabellen_incomplete_dossiers",
+              "w_beoordelen_fraude"
+            ]
+          },
+          {
+            "kind": "errors",
+            "terms": []
+          },
+          {
+            "kind": "duration",
+            "terms": [
+              "w_afhandelen_leads",
+              "w_completeren_aanvraag",
+              "a_declined"
+            ]
+          }
+        ],
+        "question": "Which adjacent operations and waiting times separate lead handling, quote follow-up, validation, and incomplete-dossier calls? The last-step and suffix baseline already reaches 1066/1109, so the remaining confusion is concentrated in leads, validation, and the rare fraud and incomplete-dossier outcomes.",
+        "results": [
+          {
+            "kind": "transitions",
+            "matches": 17,
+            "rows": [
+              [
+                "a_submitted",
+                "a_partlysubmitted",
+                3483
+              ],
+              [
+                "a_partlysubmitted",
+                "a_preaccepted",
+                3189
+              ],
+              [
+                "a_preaccepted",
+                "w_completeren_aanvraag",
+                1178
+              ],
+              [
+                "a_preaccepted",
+                "w_afhandelen_leads",
+                915
+              ],
+              [
+                "a_preaccepted",
+                "a_accepted",
+                903
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_completeren_aanvraag",
+                537
+              ],
+              [
+                "w_afhandelen_leads",
+                "a_accepted",
+                257
+              ],
+              [
+                "a_partlysubmitted",
+                "w_afhandelen_leads",
+                197
+              ],
+              [
+                "w_afhandelen_leads",
+                "a_preaccepted",
+                119
+              ],
+              [
+                "a_partlysubmitted",
+                "a_declined",
+                79
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_afhandelen_leads",
+                38
+              ],
+              [
+                "w_afhandelen_leads",
+                "a_declined",
+                33
+              ],
+              [
+                "a_partlysubmitted",
+                "w_beoordelen_fraude",
+                18
+              ],
+              [
+                "w_beoordelen_fraude",
+                "w_afhandelen_leads",
+                6
+              ],
+              [
+                "a_preaccepted",
+                "a_cancelled",
+                5
+              ],
+              [
+                "a_preaccepted",
+                "a_declined",
+                5
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_beoordelen_fraude",
+                5
+              ]
+            ]
+          },
+          {
+            "kind": "contrast",
+            "matches": 40,
+            "rows": [
+              [
+                "a_accepted",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "a_finalized",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "a_partlysubmitted",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "a_preaccepted",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "a_submitted",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "o_created",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "o_selected",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "o_sent",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "o_sent_back",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "w_completeren_aanvraag",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "w_nabellen_offertes",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "w_valideren_aanvraag",
+                "w_valideren_aanvraag",
+                69
+              ],
+              [
+                "a_accepted",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "a_finalized",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "a_partlysubmitted",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "a_preaccepted",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "a_submitted",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "o_accepted",
+                "w_valideren_aanvraag",
+                63
+              ],
+              [
+                "o_created",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "o_selected",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "o_sent",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "o_sent_back",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "w_completeren_aanvraag",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "w_nabellen_offertes",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ]
+            ]
+          },
+          {
+            "kind": "errors",
+            "matches": 1,
+            "rows": [
+              [
+                "w_afhandelen_leads",
+                "w_completeren_aanvraag",
+                "a_submitted",
+                "a_partlysubmitted",
+                "a_preaccepted",
+                33
+              ]
+            ]
+          },
+          {
+            "kind": "duration",
+            "matches": 51,
+            "rows": [
+              [
+                "w_completeren_aanvraag",
+                "2",
+                730
+              ],
+              [
+                "w_afhandelen_leads",
+                "1",
+                578
+              ],
+              [
+                "w_completeren_aanvraag",
+                "14",
+                572
+              ],
+              [
+                "w_completeren_aanvraag",
+                "16",
+                565
+              ],
+              [
+                "w_completeren_aanvraag",
+                "13",
+                412
+              ],
+              [
+                "w_completeren_aanvraag",
+                "1",
+                403
+              ],
+              [
+                "w_completeren_aanvraag",
+                "15",
+                382
+              ],
+              [
+                "w_completeren_aanvraag",
+                "12",
+                359
+              ],
+              [
+                "w_afhandelen_leads",
+                "2",
+                327
+              ],
+              [
+                "w_completeren_aanvraag",
+                "11",
+                294
+              ],
+              [
+                "w_completeren_aanvraag",
+                "17",
+                280
+              ],
+              [
+                "w_completeren_aanvraag",
+                "10",
+                252
+              ],
+              [
+                "w_completeren_aanvraag",
+                "9",
+                193
+              ],
+              [
+                "w_completeren_aanvraag",
+                "18",
+                189
+              ],
+              [
+                "w_completeren_aanvraag",
+                "8",
+                143
+              ],
+              [
+                "w_completeren_aanvraag",
+                "7",
+                74
+              ],
+              [
+                "w_completeren_aanvraag",
+                "6",
+                63
+              ],
+              [
+                "w_completeren_aanvraag",
+                "5",
+                54
+              ],
+              [
+                "w_afhandelen_leads",
+                "16",
+                49
+              ],
+              [
+                "w_afhandelen_leads",
+                "10",
+                31
+              ],
+              [
+                "w_afhandelen_leads",
+                "11",
+                31
+              ],
+              [
+                "w_afhandelen_leads",
+                "12",
+                30
+              ],
+              [
+                "w_afhandelen_leads",
+                "13",
+                29
+              ],
+              [
+                "w_afhandelen_leads",
+                "9",
+                24
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "code": "def encode(steps, gaps):\n    n = len(steps)\n    last = steps[n - 1]\n    phase = 0\n    lastw = 0\n    cntw = 0\n    nval = 0\n    fraud = 0\n    for i in range(n):\n        s = steps[i]\n        if s == 1 and phase < 1:\n            phase = 1\n        if s == 13 and phase < 2:\n            phase = 2\n        if s == 16 and phase < 3:\n            phase = 3\n        if s == 17 and phase < 4:\n            phase = 4\n        if s == 23:\n            nval = nval + 1\n        if s == 19:\n            fraud = 1\n        if s >= 18 and s <= 23:\n            if s == lastw:\n                cntw = cntw + 1\n            else:\n                lastw = s\n                cntw = 1\n    g = gaps[n - 1]\n    gb = 0\n    if g >= 60:\n        gb = 1\n    if g >= 3600:\n        gb = 2\n    if g >= 86400:\n        gb = 3\n    lb = min(n // 4, 7)\n    return [last * 10 + phase, lastw, gb, min(cntw, 5), min(nval, 3) * 2 + fraud, lb]",
+        "concepts": [
+          {
+            "members": [
+              10,
+              7,
+              8,
+              18
+            ],
+            "name": "lead_intake"
+          },
+          {
+            "members": [
+              1,
+              9,
+              20
+            ],
+            "name": "application_completion"
+          },
+          {
+            "members": [
+              13,
+              15,
+              16,
+              22
+            ],
+            "name": "offer_followup"
+          },
+          {
+            "members": [
+              17,
+              23,
+              21,
+              11,
+              2,
+              3
+            ],
+            "name": "validation_phase"
+          },
+          {
+            "members": [
+              19
+            ],
+            "name": "fraud_check"
+          },
+          {
+            "members": [
+              4,
+              5,
+              12,
+              14,
+              6
+            ],
+            "name": "closure"
+          }
+        ],
+        "queries": [
+          {
+            "kind": "transitions",
+            "terms": [
+              "o_sent_back",
+              "w_valideren_aanvraag",
+              "w_nabellen_incomplete_dossiers"
+            ]
+          },
+          {
+            "kind": "duration",
+            "terms": [
+              "a_preaccepted",
+              "a_partlysubmitted",
+              "o_sent"
+            ]
+          },
+          {
+            "kind": "errors",
+            "terms": [
+              "w_afhandelen_leads",
+              "w_valideren_aanvraag"
+            ]
+          },
+          {
+            "kind": "knowledge",
+            "terms": [
+              "w_beoordelen_fraude",
+              "w_nabellen_offertes"
+            ]
+          }
+        ],
+        "question": "Hypothesis: the next work item follows from the latest operation and the furthest milestone reached. The milestones run from lead to accepted, then offer created, offer sent and offer returned. The latest work item and the waiting gap since the previous step then separate leads from completion and validation from incomplete-dossier calls.",
+        "results": [
+          {
+            "kind": "transitions",
+            "matches": 11,
+            "rows": [
+              [
+                "o_sent_back",
+                "w_nabellen_offertes",
+                273
+              ],
+              [
+                "w_nabellen_offertes",
+                "o_sent_back",
+                226
+              ],
+              [
+                "w_nabellen_offertes",
+                "w_valideren_aanvraag",
+                132
+              ],
+              [
+                "w_completeren_aanvraag",
+                "o_sent_back",
+                126
+              ],
+              [
+                "w_valideren_aanvraag",
+                "w_nabellen_incomplete_dossiers",
+                51
+              ],
+              [
+                "w_valideren_aanvraag",
+                "w_valideren_aanvraag",
+                26
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "w_nabellen_incomplete_dossiers",
+                21
+              ],
+              [
+                "w_valideren_aanvraag",
+                "o_accepted",
+                13
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "w_valideren_aanvraag",
+                5
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "o_accepted",
+                3
+              ],
+              [
+                "w_valideren_aanvraag",
+                "a_declined",
+                3
+              ]
+            ]
+          },
+          {
+            "kind": "duration",
+            "matches": 32,
+            "rows": [
+              [
+                "a_partlysubmitted",
+                "0",
+                2177
+              ],
+              [
+                "a_preaccepted",
+                "6",
+                2145
+              ],
+              [
+                "o_sent",
+                "0",
+                1300
+              ],
+              [
+                "a_partlysubmitted",
+                "1",
+                1086
+              ],
+              [
+                "a_preaccepted",
+                "16",
+                180
+              ],
+              [
+                "a_partlysubmitted",
+                "2",
+                156
+              ],
+              [
+                "o_sent_back",
+                "19",
+                134
+              ],
+              [
+                "a_preaccepted",
+                "11",
+                118
+              ],
+              [
+                "a_preaccepted",
+                "8",
+                118
+              ],
+              [
+                "a_preaccepted",
+                "12",
+                117
+              ],
+              [
+                "a_preaccepted",
+                "10",
+                114
+              ],
+              [
+                "a_preaccepted",
+                "7",
+                104
+              ],
+              [
+                "a_preaccepted",
+                "5",
+                101
+              ],
+              [
+                "a_preaccepted",
+                "9",
+                101
+              ],
+              [
+                "a_preaccepted",
+                "13",
+                81
+              ],
+              [
+                "o_sent_back",
+                "20",
+                71
+              ],
+              [
+                "o_sent",
+                "1",
+                68
+              ],
+              [
+                "o_sent_back",
+                "18",
+                68
+              ],
+              [
+                "a_preaccepted",
+                "17",
+                53
+              ],
+              [
+                "a_partlysubmitted",
+                "3",
+                47
+              ],
+              [
+                "a_preaccepted",
+                "14",
+                43
+              ],
+              [
+                "o_sent_back",
+                "16",
+                26
+              ],
+              [
+                "o_sent_back",
+                "17",
+                19
+              ],
+              [
+                "a_partlysubmitted",
+                "4",
+                15
+              ]
+            ]
+          },
+          {
+            "kind": "errors",
+            "matches": 1,
+            "rows": [
+              [
+                "w_afhandelen_leads",
+                "w_completeren_aanvraag",
+                "a_submitted",
+                "a_partlysubmitted",
+                "a_preaccepted",
+                33
+              ]
+            ]
+          },
+          {
+            "kind": "knowledge",
+            "matches": 0,
+            "rows": []
+          }
+        ],
+        "score": {
+          "by_goal": {
+            "w_afhandelen_leads": [
+              93,
+              98
+            ],
+            "w_beoordelen_fraude": [
+              2,
+              2
+            ],
+            "w_completeren_aanvraag": [
+              691,
+              697
+            ],
+            "w_nabellen_incomplete_dossiers": [
+              4,
+              7
+            ],
+            "w_nabellen_offertes": [
+              253,
+              254
+            ],
+            "w_valideren_aanvraag": [
+              42,
+              51
+            ]
+          },
+          "correct": 1085,
+          "n": 1109
+        }
+      },
+      {
+        "code": "def encode(steps, gaps):\n    n = len(steps)\n    last = steps[n - 1]\n    phase = 0\n    lastw = 0\n    cntw = 0\n    nval = 0\n    ninc = 0\n    nlead = 0\n    fraud = 0\n    oacc = 0\n    for i in range(n):\n        s = steps[i]\n        if s == 1 and phase < 1:\n            phase = 1\n        if s == 13 and phase < 2:\n            phase = 2\n        if s == 16 and phase < 3:\n            phase = 3\n        if s == 17 and phase < 4:\n            phase = 4\n        if s == 23:\n            nval = nval + 1\n        if s == 21:\n            ninc = ninc + 1\n        if s == 18:\n            nlead = nlead + 1\n        if s == 11:\n            oacc = 1\n        if s == 19:\n            fraud = 1\n        if s >= 18 and s <= 23:\n            if s == lastw:\n                cntw = cntw + 1\n            else:\n                lastw = s\n                cntw = 1\n    g = gaps[n - 1]\n    gb = 0\n    if g >= 60:\n        gb = 1\n    if g >= 3600:\n        gb = 2\n    if g >= 86400:\n        gb = 3\n    lg = 0\n    h = g\n    for i in range(24):\n        if h >= 2:\n            h = h // 2\n            lg = lg + 1\n    lb = min(n // 4, 7)\n    return [last * 10 + phase, lastw, gb, min(cntw, 5), min(nval, 3) * 2 + fraud, lg, min(ninc, 3) * 4 + min(nlead, 3), oacc, lb]",
+        "concepts": [
+          {
+            "members": [
+              10,
+              7,
+              8
+            ],
+            "name": "intake_phase"
+          },
+          {
+            "members": [
+              18,
+              20,
+              1
+            ],
+            "name": "lead_and_completion"
+          },
+          {
+            "members": [
+              13,
+              15,
+              16
+            ],
+            "name": "offer_phase"
+          },
+          {
+            "members": [
+              17,
+              22
+            ],
+            "name": "offer_followup"
+          },
+          {
+            "members": [
+              23,
+              21,
+              11,
+              6
+            ],
+            "name": "validation_phase"
+          },
+          {
+            "members": [
+              19
+            ],
+            "name": "fraud_check"
+          }
+        ],
+        "queries": [
+          {
+            "kind": "duration",
+            "terms": [
+              "w_valideren_aanvraag",
+              "w_nabellen_incomplete_dossiers",
+              "o_accepted"
+            ]
+          },
+          {
+            "kind": "errors",
+            "terms": [
+              "w_valideren_aanvraag",
+              "w_nabellen_incomplete_dossiers",
+              "w_beoordelen_fraude"
+            ]
+          },
+          {
+            "kind": "contrast",
+            "terms": [
+              "w_afhandelen_leads",
+              "a_preaccepted"
+            ]
+          },
+          {
+            "kind": "experience",
+            "terms": []
+          }
+        ],
+        "question": "Hypothesis: the latent phases are intake (a_submitted, a_partlysubmitted, a_preaccepted), lead handling and completion (w_afhandelen_leads, w_completeren_aanvraag), offer (o_created, o_sent), offer follow-up (o_sent_back, w_nabellen_offertes), and validation with incomplete-dossier calls (w_valideren_aanvraag, w_nabellen_incomplete_dossiers). The remaining errors are leads-versus-completion after a_preaccepted and validation-versus-incomplete-dossier after validation. Can a finer log2 bucket of the last gap, plus repeat counts of validation and incomplete-dossier calls, separate these cases?",
+        "results": [
+          {
+            "kind": "duration",
+            "matches": 31,
+            "rows": [
+              [
+                "w_valideren_aanvraag",
+                "19",
+                42
+              ],
+              [
+                "w_valideren_aanvraag",
+                "18",
+                34
+              ],
+              [
+                "w_valideren_aanvraag",
+                "17",
+                23
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "12",
+                16
+              ],
+              [
+                "o_accepted",
+                "19",
+                14
+              ],
+              [
+                "w_valideren_aanvraag",
+                "12",
+                13
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "11",
+                12
+              ],
+              [
+                "o_accepted",
+                "0",
+                11
+              ],
+              [
+                "o_accepted",
+                "18",
+                11
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "13",
+                11
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "14",
+                8
+              ],
+              [
+                "o_accepted",
+                "12",
+                7
+              ],
+              [
+                "w_valideren_aanvraag",
+                "11",
+                7
+              ],
+              [
+                "w_valideren_aanvraag",
+                "14",
+                7
+              ],
+              [
+                "o_accepted",
+                "10",
+                5
+              ],
+              [
+                "w_valideren_aanvraag",
+                "10",
+                5
+              ],
+              [
+                "w_valideren_aanvraag",
+                "13",
+                5
+              ],
+              [
+                "w_valideren_aanvraag",
+                "15",
+                5
+              ],
+              [
+                "o_accepted",
+                "9",
+                4
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "15",
+                4
+              ],
+              [
+                "w_nabellen_incomplete_dossiers",
+                "16",
+                4
+              ],
+              [
+                "w_valideren_aanvraag",
+                "16",
+                4
+              ],
+              [
+                "w_valideren_aanvraag",
+                "20",
+                4
+              ],
+              [
+                "w_valideren_aanvraag",
+                "9",
+                4
+              ]
+            ]
+          },
+          {
+            "kind": "errors",
+            "matches": 0,
+            "rows": []
+          },
+          {
+            "kind": "contrast",
+            "matches": 14,
+            "rows": [
+              [
+                "a_preaccepted",
+                "w_completeren_aanvraag",
+                2065
+              ],
+              [
+                "a_preaccepted",
+                "w_nabellen_offertes",
+                869
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_completeren_aanvraag",
+                646
+              ],
+              [
+                "a_partlysubmitted",
+                "w_afhandelen_leads",
+                264
+              ],
+              [
+                "a_submitted",
+                "w_afhandelen_leads",
+                264
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_nabellen_offertes",
+                211
+              ],
+              [
+                "a_preaccepted",
+                "w_valideren_aanvraag",
+                210
+              ],
+              [
+                "a_preaccepted",
+                "w_afhandelen_leads",
+                103
+              ],
+              [
+                "a_declined",
+                "w_afhandelen_leads",
+                102
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_afhandelen_leads",
+                102
+              ],
+              [
+                "a_preaccepted",
+                "w_nabellen_incomplete_dossiers",
+                63
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_valideren_aanvraag",
+                45
+              ],
+              [
+                "w_afhandelen_leads",
+                "w_nabellen_incomplete_dossiers",
+                13
+              ],
+              [
+                "w_beoordelen_fraude",
+                "w_afhandelen_leads",
+                4
+              ]
+            ]
+          },
+          {
+            "kind": "experience",
+            "results": [
+              {
+                "index": 1,
+                "score": {
+                  "by_goal": {
+                    "w_afhandelen_leads": [
+                      93,
+                      98
+                    ],
+                    "w_beoordelen_fraude": [
+                      2,
+                      2
+                    ],
+                    "w_completeren_aanvraag": [
+                      691,
+                      697
+                    ],
+                    "w_nabellen_incomplete_dossiers": [
+                      4,
+                      7
+                    ],
+                    "w_nabellen_offertes": [
+                      253,
+                      254
+                    ],
+                    "w_valideren_aanvraag": [
+                      42,
+                      51
+                    ]
+                  },
+                  "correct": 1085,
+                  "n": 1109
+                }
+              }
+            ]
+          }
+        ],
+        "score": {
+          "by_goal": {
+            "w_afhandelen_leads": [
+              95,
+              98
+            ],
+            "w_beoordelen_fraude": [
+              2,
+              2
+            ],
+            "w_completeren_aanvraag": [
+              689,
+              697
+            ],
+            "w_nabellen_incomplete_dossiers": [
+              4,
+              7
+            ],
+            "w_nabellen_offertes": [
+              253,
+              254
+            ],
+            "w_valideren_aanvraag": [
+              44,
+              51
+            ]
+          },
+          "correct": 1087,
+          "n": 1109
+        }
+      },
+      {
+        "code": "def encode(steps, gaps):\n    n = len(steps)\n    last = steps[n - 1]\n    phase = 0\n    lastw = 0\n    cntw = 0\n    nval = 0\n    ninc = 0\n    nlead = 0\n    fraud = 0\n    oacc = 0\n    for i in range(n):\n        s = steps[i]\n        if s == 1 and phase < 1:\n            phase = 1\n        if s == 13 and phase < 2:\n            phase = 2\n        if s == 16 and phase < 3:\n            phase = 3\n        if s == 17 and phase < 4:\n            phase = 4\n        if s == 23:\n            nval = nval + 1\n        if s == 21:\n            ninc = ninc + 1\n        if s == 18:\n            nlead = nlead + 1\n        if s == 11:\n            oacc = 1\n        if s == 19:\n            fraud = 1\n        if s >= 18 and s <= 23:\n            if s == lastw:\n                cntw = cntw + 1\n            else:\n                lastw = s\n                cntw = 1\n    g = gaps[n - 1]\n    gb = 0\n    if g >= 60:\n        gb = 1\n    if g >= 3600:\n        gb = 2\n    if g >= 86400:\n        gb = 3\n    lg = 0\n    h = g\n    for i in range(24):\n        if h >= 2:\n            h = h // 2\n            lg = lg + 1\n    lb = min(n // 4, 7)\n    return [last * 10 + phase, lastw, gb, min(cntw, 5), min(nval, 3) * 2 + fraud, lg, min(ninc, 3) * 4 + min(nlead, 3), oacc, lb]",
+        "concepts": [
+          {
+            "members": [
+              10,
+              7,
+              8
+            ],
+            "name": "intake_submission"
+          },
+          {
+            "members": [
+              18,
+              19,
+              5
+            ],
+            "name": "lead_and_fraud_screening"
+          },
+          {
+            "members": [
+              1,
+              20,
+              13,
+              15
+            ],
+            "name": "application_completion"
+          },
+          {
+            "members": [
+              16,
+              22,
+              17,
+              12
+            ],
+            "name": "offer_followup"
+          },
+          {
+            "members": [
+              23,
+              21,
+              11,
+              3,
+              6,
+              2
+            ],
+            "name": "validation_loop"
+          }
+        ],
+        "queries": [],
+        "question": "Final hypothesis: the next work item is best predicted by a coarse key made of the last operation and the furthest milestone reached (accepted, offer created, offer sent, offer sent back). Finer keys refine it with work-item streaks, timing, validation and fraud history, incomplete-dossier and lead loops, and offer acceptance. This keeps the stable states for completion and offer follow-up while separating the rarer validation and incomplete-dossier loops.",
+        "results": [],
+        "score": {
+          "by_goal": {
+            "w_afhandelen_leads": [
+              95,
+              98
+            ],
+            "w_beoordelen_fraude": [
+              2,
+              2
+            ],
+            "w_completeren_aanvraag": [
+              689,
+              697
+            ],
+            "w_nabellen_incomplete_dossiers": [
+              4,
+              7
+            ],
+            "w_nabellen_offertes": [
+              253,
+              254
+            ],
+            "w_valideren_aanvraag": [
+              44,
+              51
+            ]
+          },
+          "correct": 1087,
+          "n": 1109
+        }
+      }
+    ]
+  },
+  "provider": "claude-opus-5-5",
+  "study": "8f7d16eac45928b93162dd7bba108460a19dd698d6005c9a23a1f0c385729168"
+}

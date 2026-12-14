@@ -1,0 +1,71 @@
+{
+  "dataset_sha256": "23ea64ee8f950c77142935064b3e515f3be1e17120bc229233d932ed4a079ed3",
+  "folds": {
+    "Test": {
+      "alerts": 158417,
+      "cases": 41556,
+      "multiday": 257,
+      "multiday_detectors": 191,
+      "tenants": 889
+    },
+    "Train": {
+      "alerts": 709299,
+      "cases": 466198,
+      "multiday": 1339,
+      "multiday_detectors": 779,
+      "tenants": 4257
+    }
+  },
+  "reachable_multiday": 140,
+  "results": {
+    "coarse": {
+      "different": 46746,
+      "incidents": 1397,
+      "multiday_different": 17763,
+      "multiday_incidents": 88,
+      "multiday_same": 1106,
+      "same": 41875
+    },
+    "coarse_priority": {
+      "different": 0,
+      "incidents": 0,
+      "multiday_different": 0,
+      "multiday_incidents": 0,
+      "multiday_same": 0,
+      "same": 0
+    },
+    "five_minutes": {
+      "different": 527,
+      "incidents": 143,
+      "multiday_different": 0,
+      "multiday_incidents": 0,
+      "multiday_same": 0,
+      "same": 1242
+    },
+    "fortnight": {
+      "different": 46502,
+      "incidents": 1389,
+      "multiday_different": 17781,
+      "multiday_incidents": 87,
+      "multiday_same": 1086,
+      "same": 42119
+    },
+    "learned": {
+      "different": 46742,
+      "incidents": 1400,
+      "multiday_different": 19166,
+      "multiday_incidents": 91,
+      "multiday_same": 1389,
+      "same": 41879
+    },
+    "priority": {
+      "different": 89,
+      "incidents": 87,
+      "multiday_different": 21,
+      "multiday_incidents": 1,
+      "multiday_same": 4,
+      "same": 415
+    }
+  },
+  "training_pairs": 1783477
+}
