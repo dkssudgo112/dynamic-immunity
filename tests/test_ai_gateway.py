@@ -240,7 +240,8 @@ class Installer(unittest.TestCase):
             meter = Meter(engine.store)
             try:
                 return meter.reserve("main", "investigate", (10, 20), 3000, {"daily_usd": .015}, {})
-            except ProviderError:
+            except ProviderError as exc:
+                self.assertEqual(str(exc), "AI gateway refused: daily_usd")
                 return None
         with ThreadPoolExecutor(8) as pool:
             tickets = list(pool.map(reserve, range(36)))
@@ -249,6 +250,29 @@ class Installer(unittest.TestCase):
         self.assertEqual(usage["calls"], 5)
         self.assertEqual(usage["denied"], {"daily_usd": 31})
         self.assertEqual(usage["cost_usd"], .015)
+
+    def test_review_workers_share_a_memory_ledger_without_losing_refusals(self):
+        from dynamic_immunity.store import Store
+        store = Store(":memory:")
+        self.addCleanup(store.close)
+        shared = Meter(store)
+
+        def request(i):
+            ledger = shared if i % 2 else Meter(store)
+            try:
+                return ledger.reserve("reviewer", "review", (10, 20), 3000, {"daily_usd": .015}, {})
+            except ProviderError as exc:
+                self.assertEqual(str(exc), "AI gateway refused: daily_usd")
+                return None
+
+        with ThreadPoolExecutor(8) as pool:
+            tickets = list(pool.map(request, range(100)))
+        self.assertEqual(len([v for v in tickets if v is not None]), 5)
+        usage = Meter(store).usage()
+        self.assertEqual(usage["calls"], 5)
+        self.assertEqual(usage["denied"], {"daily_usd": 95})
+        self.assertEqual(usage["cost_usd"], .015)
+        self.assertFalse(Meter().usage()["calls"])
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission checks")
     def test_private_files_dotenv_stdin_and_rotation(self):

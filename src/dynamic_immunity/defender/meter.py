@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 import time
 import weakref
 from contextlib import contextmanager
@@ -32,36 +33,61 @@ def charge(price, counts):
     return int(cost.to_integral_value(rounding="ROUND_CEILING"))
 
 
+class _Ledger:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.connection = None
+
+
+_registry_lock = threading.Lock()
+_by_path: weakref.WeakValueDictionary[Path, _Ledger] = weakref.WeakValueDictionary()
+
+
+def _ledger(store, path):
+    """Serialize local connections, including creation of a new usage database."""
+    with _registry_lock:
+        if path is not None:
+            return _by_path.setdefault(path.absolute(), _Ledger())
+        if store is None:
+            return _Ledger()
+        # The dashboard and worker construct separate meters for the same in-memory home.
+        if not hasattr(store, "_ai_ledger"):
+            store._ai_ledger = _Ledger()
+        return store._ai_ledger
+
+
 class Meter:
     def __init__(self, store=None):
         path = getattr(store, "path", ":memory:")
         self.path = None if path == ":memory:" else Path(str(path) + ".ai")
-        self.memory = None
+        self._ledger = _ledger(store, self.path)
 
     @contextmanager
     def transaction(self):
-        db = None
-        try:
-            if self.path:
-                check(not self.path.is_symlink(), "invalid AI usage database")
-                db = sqlite3.connect(self.path, timeout=5)
-            else:
-                if self.memory is None:
-                    self.memory = sqlite3.connect(":memory:", check_same_thread=False)
-                    weakref.finalize(self, self.memory.close)
-                db = self.memory
-            db.executescript(SCHEMA)
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                yield db
-        except sqlite3.Error:
-            raise ProviderError("cannot account for AI usage") from None
-        finally:
-            if self.path and db is not None:
-                db.close()
+        with self._ledger.lock:
+            db = None
+            try:
+                if self.path:
+                    check(not self.path.is_symlink(), "invalid AI usage database")
+                    db = sqlite3.connect(self.path, timeout=5)
+                else:
+                    if self._ledger.connection is None:
+                        self._ledger.connection = sqlite3.connect(":memory:", check_same_thread=False)
+                        weakref.finalize(self._ledger, self._ledger.connection.close)
+                    db = self._ledger.connection
+                with db:
+                    # Cross-process exclusion must cover schema creation too. An executescript()
+                    # on an already open transaction would implicitly commit another caller's work.
+                    db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
+                    yield db
+            except sqlite3.Error:
+                raise ProviderError("cannot account for AI usage") from None
+            finally:
+                if self.path and db is not None:
+                    db.close()
 
     def health(self, key):
-        if not self.memory and (not self.path or not self.path.exists()):
+        if self._ledger.connection is None and (not self.path or not self.path.exists()):
             return {}
         with self.transaction() as db:
             row = db.execute("SELECT until,state,checked FROM health WHERE id=?", (key,)).fetchone()
