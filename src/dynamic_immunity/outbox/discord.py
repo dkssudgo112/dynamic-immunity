@@ -23,7 +23,7 @@ import urllib.parse
 from typing import Any
 
 from .base import UNTRUSTED_LABEL, Channel, Message, Vote
-from .text import parse_decision
+from .text import QUESTIONS, parse_response
 from .transport import ChannelError
 
 APPROVE = "\u2705"   # white heavy check mark
@@ -108,6 +108,9 @@ class DiscordChannel(Channel):
             "allowed_mentions": {"parse": []},
             "flags": _SUPPRESS_EMBEDS,
         }
+        from .interactions import settings,discord_buttons
+        if message.can_approve and settings(self):
+            body["components"]=discord_buttons(message.approval_id)
         if message.reply_to and message.reply_to.get("message_id"):
             body["message_reference"] = {"message_id": str(message.reply_to["message_id"]),
                                          "fail_if_not_exists": False}
@@ -140,12 +143,13 @@ class DiscordChannel(Channel):
                 cursor = max(cursor, _snowflake(item.get("id")))
                 author = item.get("author") if isinstance(item.get("author"), dict) else {}
                 user = str(author.get("id") or "")
-                parsed = parse_decision(item.get("content"))
+                parsed = parse_response(item.get("content"))
                 if not parsed or not user:
                     continue
                 reference = item.get("message_reference") if isinstance(item.get("message_reference"), dict) else {}
                 vote = Vote(parsed[0], user, "reply", named_id=parsed[1], event=str(item.get("id") or ""),
-                            bot=user in self._self_ids)
+                            bot=user in self._self_ids or bool(author.get("bot") or item.get("webhook_id")),
+                            question=parsed[2])
                 self._buffer.append((vote, str(reference.get("message_id") or "")))
             if len(page) < _PAGE:
                 break
@@ -155,7 +159,9 @@ class DiscordChannel(Channel):
         message_id = str(ref.get("message_id") or "")
         channel_id = str(ref.get("channel_id") or self.target)
         votes = [vote for vote, replied_to in self._buffer
-                 if vote.named_id == approval["id"] or (message_id and replied_to == message_id)]
+                 if (message_id and replied_to == message_id)
+                 or (vote.decision in QUESTIONS and replied_to in ref.get("answers",()))
+                 or (vote.named_id == approval["id"] and not replied_to)]
         if self._halted or not self._self_ids or not message_id:
             return votes
         try:

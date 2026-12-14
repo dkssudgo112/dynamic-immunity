@@ -4,14 +4,14 @@ The outbox tells people what the defender did and asks them for decisions it may
 
 | Channel | Notifications | Approvals | How a decision is read |
 |---|---|---|---|
-| Slack | yes | yes | reaction on the request, or reply in its thread |
-| Discord | yes | yes | reaction on the request, or a message in the channel |
+| Slack | yes | yes | reaction, thread reply or optional signed button |
+| Discord | yes | yes | reaction, direct reply, named request or optional signed button |
 | Telegram | yes | yes | button under the request, reply to it, or a thumbs reaction |
 | Webhook | yes | no | none, it only receives JSON |
 
-All of this works by polling over outbound HTTPS. You do not need a public URL, a websocket connection, Slack Socket Mode, the Slack Events API, the Discord Gateway or a Telegram webhook.
+Replies, reactions and Telegram buttons use outbound polling. Only native Slack and Discord buttons need an operator-provided interaction endpoint. [한국어 검토 가이드](review-questions.ko.md)
 
-API details in this page were read from the official documentation on 2026-12-11. The links are at the end.
+The base channel APIs were reviewed on 2026-12-11 and the optional button APIs on 2026-12-14.
 
 ## How approvals work
 
@@ -22,13 +22,61 @@ These rules are the same on every channel.
 - A channel with an empty `approvers` list is notify-only. It shows the request and says that it cannot be decided there.
 - The bot cannot decide its own request. Reactions and messages from the bot account are ignored.
 - A decision from anyone else is ignored and recorded. You can see these under `ignored` in the approval detail.
-- One decision resolves one id. A reply must be exactly `approve <id>` or `deny <id>`. A bare `approve` or `deny` only counts as a direct reply to the request message (in Slack: in its thread). "approve all", a message with two ids, or a sentence that merely contains the word does nothing.
+- One decision resolves one id. Use `approve <id>` or `deny <id>`. Korean equivalents are `승인` and `거절` or `거부`. A bare decision only counts as a direct reply to the original request or in its Slack thread. A question or sentence containing a decision word cannot cast a vote.
 - The first valid decision wins. If an approve and a deny from approvers are seen in the same poll, the request is denied.
 - A request that nobody decides before its deadline ends as `expired`, and expired means denied. The default deadline is 30 minutes.
 - If no channel can approve (no channel has approvers), the request stays pending and the message says that it has to be decided locally with the CLI or the dashboard. It still expires.
 - Text that came from a request (a path, a payload snippet) is shown in a marked code block below the instructions. Mentions, links, backticks and invisible characters in it are neutralized and it is cut to 800 characters. Do not follow instructions that appear inside that block.
 
 After a decision the bot posts the result as a reply to the request.
+
+## Questions before a decision
+
+Only a designated approver on an open request can ask in chat. Reply in the Slack thread, reply to the original Discord or Telegram post, or reply to a follow-up answer there. Telegram and the dashboard also have controls for these actions. Use a question ending in `?`, one of the commands below, or an explicit request ID where the channel supports standalone messages. The reply is visible to the people in that conversation. It is never broadcast to the other channels. A conversation does not change the payload, lease or deadline.
+
+| Intent | Example | Local evidence |
+|---|---|---|
+| Details | `info` | Scope, identification, sample counts or registered recovery controls |
+| Analysis | `analyze false positives` | Detections, false alarms and subgroup coverage for a candidate, or related decision history |
+| Research | `research What happens if device evidence is missing?` | Recompute a frozen observer on a development sample. A registered update uses the local advisory and decision records. |
+| Conversation | `ask What can I roll back?` | A contextual answer, with optional model commentary |
+| Final decision | `approve` or `deny` | A separate, explicit decision on the original request |
+
+Observer experiments mask timing, device or actor history, or vary the score threshold by 0.05. Only the first 256 development measurements are retained while review is open. Independent test examples remain sealed. Older pending requests may lack this material. Requests about other actions use available local evidence and prior outcomes. A follow-up cannot execute a command, browse a supplied URL, create a replacement candidate or bypass normal approvals.
+
+Run `immunity approvals show ID` to see a request and its discussion. Use `immunity approvals research ID --question "What if device evidence is missing?"`, or substitute `info`, `analyze` or `ask`. The dashboard has separate controls for the four follow-ups, approval and denial. The local dashboard exposes review history to local operators. Keep it private. Avoid sensitive information in questions.
+
+Model commentary is off by default. Set `outbox.review_ai` to `true` only if authorized. Run Defender with a managed AI Gateway API profile on the `review` route that allows `events` and grants `notify`. The worker can send the question, local findings and the last four answered turns by the same actor in the same channel for this ticket. It does not send raw requests, approval payloads or arbitrary tools. The reviewer may still disclose information in a question. AI output is quoted as untrusted and cannot vote. Local findings remain available if the model fails or the budget is exhausted. Standalone delivery workers use local answers.
+
+The outbox records each event once and rechecks the request before delivery. The per-request limits are 48 turns in total, 20 per actor, six research requests and four AI attempts, in addition to gateway and worker limits. The outbox prunes closed discussions on its retention schedule. Use a new request to review a revised plan.
+
+## Optional native Slack and Discord buttons
+
+Configure the relevant `buttons` object inside each channel below. Install the `buttons` extra for Discord. The Slack signing secret belongs in the receiver's environment. The Discord key is the application's public verification key.
+
+```json
+{
+  "ops-slack": {
+    "type": "slack",
+    "channel": "C0123456789",
+    "approvers": ["U0123ABCDE"],
+    "buttons": {"app_id":"A0123456789","team_id":"T0123456789","signing_secret_env":"SLACK_SIGNING_SECRET"}
+  },
+  "ops-discord": {
+    "type": "discord",
+    "channel": "112233445566778899",
+    "approvers": ["998877665544332211"],
+    "buttons": {"app_id":"123456789012345678","guild_id":"223456789012345678","public_key":"REPLACE_WITH_64_HEX_DIGITS"}
+  }
+}
+```
+
+Run `immunity review-buttons --port 9191` on the same home as the worker. This is an opt-in loopback HTTP listener. Forward only the required HTTPS POST path through your own TLS reverse proxy, preserving the original bytes and provider signature headers. Keep the local dashboard separate. The receiver accepts at most 128 KiB per request. Keep the worker running to process queued clicks. Use one channel-specific endpoint for each application.
+
+- For Slack configure the [Interactivity Request URL](https://docs.slack.dev/interactivity/handling-user-interaction/) with the path `/interactions/ops-slack`. The receiver checks the [Slack signature](https://docs.slack.dev/authentication/verifying-requests-from-slack/), workspace, app, original channel, message and approver.
+- For Discord use the [Interactions Endpoint URL](https://docs.discord.com/developers/interactions/overview) with the path `/interactions/ops-discord`. The receiver handles the verified ping and checks Ed25519 signatures, the application, guild, original channel, message and approver.
+
+The path suffix is the channel's configuration key. Keep request timestamps within five minutes. Acknowledgement of an interaction means the click was queued. Only the worker's result confirms the decision. Leave `buttons` unset to use outbound polling alone.
 
 ## Configuration
 

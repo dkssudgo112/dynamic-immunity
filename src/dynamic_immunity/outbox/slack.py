@@ -19,7 +19,7 @@ import urllib.parse
 from typing import Any
 
 from .base import UNTRUSTED_LABEL, Channel, Message, Vote
-from .text import parse_decision
+from .text import parse_response
 from .transport import ChannelError
 
 # Errors that retrying the same call cannot fix: a message Slack will not take, or one that no longer exists.
@@ -53,6 +53,14 @@ class SlackChannel(Channel):
             return "slack: 'channel' (the channel id) is not set"
         return ""
 
+    def secrets(self):
+        from .interactions import settings
+        import os
+
+        options = settings(self)
+        extra = os.environ.get(options["signing_secret_env"], "") if options else ""
+        return (*super().secrets(),extra) if extra else super().secrets()
+
     def _call(self, http_method: str, api_method: str, *, params: dict[str, Any] | None = None,
               body: Any = None) -> dict[str, Any]:
         url = f"{self.api_base}/{api_method}"
@@ -85,6 +93,9 @@ class SlackChannel(Channel):
             "unfurl_links": False,
             "unfurl_media": False,
         }
+        from .interactions import settings,slack_blocks
+        if message.can_approve and settings(self):
+            body["blocks"]=slack_blocks(body["text"],message.approval_id)
         if message.reply_to and message.reply_to.get("ts"):
             body["thread_ts"] = str(message.reply_to["ts"])
         data = self._call("POST", "chat.postMessage", body=body)
@@ -147,12 +158,13 @@ class SlackChannel(Channel):
                     continue  # the request message itself
                 if _ts_key(item_ts) > _ts_key(newest):
                     newest = item_ts
-                parsed = parse_decision(item.get("text"))
+                parsed = parse_response(item.get("text"))
                 user = str(item.get("user") or item.get("bot_id") or "")
                 if not parsed or not user:
                     continue
                 own = user in self._self_ids or str(item.get("bot_id") or "") in self._self_ids
-                votes.append(Vote(parsed[0], user, "reply", named_id=parsed[1], event=item_ts, bot=own))
+                votes.append(Vote(parsed[0], user, "reply", named_id=parsed[1], event=item_ts,
+                                  bot=own or bool(item.get("bot_id")),question=parsed[2]))
             metadata = data.get("response_metadata") if isinstance(data.get("response_metadata"), dict) else {}
             cursor = metadata.get("next_cursor") if data.get("has_more") else ""
             if not cursor:

@@ -1,7 +1,7 @@
 """Outbox: notifications to people and human approvals over chat.
 
-Channels: Slack, Discord, Telegram and a generic webhook. Decisions are read
-by polling; no public callback URL and no websocket connection is needed.
+Slack, Discord and Telegram support follow-up questions and decisions by polling.
+Optional signed endpoints handle native Slack and Discord buttons. Webhooks only notify.
 See ``docs/channels.md`` for the operator guide.
 """
 

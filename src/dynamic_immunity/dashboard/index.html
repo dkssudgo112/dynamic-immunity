@@ -54,6 +54,18 @@
   .t-rejected, .t-retired, .t-unreviewed, .t-none { color: var(--muted); border-color: var(--line); }
   .muted { color: var(--muted); } .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0; width: 100%; }
   .verdict { background: var(--panel-2); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .review-card { overflow-wrap:anywhere; border: 1px solid var(--line); }
+  .review-card summary { cursor:pointer; color:var(--cyan); font-size:12px; margin:8px 0; }
+  .review-buttons { display:flex; flex-wrap:wrap; gap:6px; padding-top:8px; }
+  .review-buttons button { font-size:12px; padding:5px 10px; }
+  .review-card textarea { width:100%; resize:vertical; padding:8px; margin-top:8px; font:inherit; border-radius:6px;
+    background:var(--bg); color:var(--text); border:1px solid var(--line); }
+  .review-card .exchange { border-left:2px solid var(--cyan); padding:0 8px; margin:10px 0; font-size:13px; }
+  .review-card .transcript { overflow:auto; max-height:300px; margin-top:8px; }
+  .review-card .report { white-space:pre-wrap; font-size:13px; }
+  .review-card .advice { color:var(--amber); white-space:pre-wrap; }
+  .review-card .decision { border-top:1px solid var(--line); margin-top:12px; }
+  .review-card button:disabled { opacity:.55; }
   .verdict p { margin: 6px 0 0; }
   .timeline { max-height: 380px; overflow: auto; border-top: 1px solid var(--line); }
   .event { display: grid; grid-template-columns: 64px 62px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
@@ -292,21 +304,82 @@ function renderAntibodies(list) {
     body.append(tr);
   }
 }
+function reviewCard(p) {
+  const card = el("div", "verdict review-card");
+  card.dataset.ticket = p.id;
+  card.append(el("strong", "", p.title), el("p", "muted mono", p.id + " · " + p.kind));
+  card.append(el("p", "muted", "Expires " + new Date(p.expires * 1000).toLocaleString()));
+  card.append(el("p", "report", p.context));
+  const plan = el("details", "");
+  plan.open = p.kind !== "observer-review";
+  plan.append(el("summary", "", "Original request · " + p.payload_sha256.slice(0, 16)), el("p", "report mono", p.body));
+  card.append(plan);
+  const transcript = el("div", "transcript");
+  transcript.setAttribute("aria-live","polite");
+  card.append(transcript);
+  const input = el("textarea", "");
+  input.rows = 2;
+  input.maxLength = 300;
+  input.placeholder = "Ask about this request. Omit private data.";
+  input.setAttribute("aria-label","Review question");
+  const buttons = el("div","review-buttons");
+  const status = el("p","muted");
+  status.setAttribute("role","status");
+  for (const [mode,label] of [["info","Details"],["analyze","Analyze"],["research","Research"],["ask","Ask"]]) {
+    const button = el("button","",label);
+    button.onclick = async () => {
+      const question = input.value.trim();
+      if (mode === "ask" && !question) { input.focus(); status.textContent = "Enter a question first."; return; }
+      const event = crypto.randomUUID();
+      for (const b of buttons.children) b.disabled = true;
+      status.textContent = "Requesting review…";
+      try {
+        const result = await fetch("/api/approvals/ask",{method:"POST",headers:{"Content-Type":"application/json","X-Immunity-Token":TOKEN},
+          body:JSON.stringify({id:p.id,mode,question,event})});
+        if (!result.ok || !(await result.json()).ok) throw new Error();
+        if (input.value.trim() === question) input.value="";
+        status.textContent = "Question recorded. The approval deadline is unchanged.";
+        await refresh();
+      } catch (_) {
+        status.textContent = "Request unavailable. Check the deadline and request limits.";
+      } finally {
+        for (const b of buttons.children) b.disabled = false;
+      }
+    };
+    buttons.append(button);
+  }
+  card.append(input,buttons,status);
+  const decisions = el("div","review-buttons decision");
+  for (const [action,label,style] of [["approved","Approve","ok"],["denied","Deny","no"]]) {
+    const button = el("button",style,label);
+    button.onclick = () => decide(p.id,action);
+    decisions.append(button);
+  }
+  card.append(decisions);
+  return card;
+}
 function renderApprovals(a) {
-  const box = $("approvals"); clear(box);
-  if (!a.pending.length) { box.append(el("div", "empty", "Nothing is waiting. The defender asks here when it wants to loosen something or run an update.")); return; }
+  const box = $("approvals");
+  const live = new Set(a.pending.map(p=>p.id));
+  for (const card of Array.from(box.children)) if (!live.has(card.dataset.ticket)) card.remove();
+  if (!live.size) { box.append(el("div","empty","Nothing is waiting for approval.")); return; }
   for (const p of a.pending) {
-    const item = el("div", "verdict"); item.append(el("div", "", p.title), el("p", "muted mono", p.id + " · " + p.kind));
-    if (p.kind === "update" || p.kind === "observer-review") {
-      const source = p.payload && p.payload.advisory;
-      if (source) item.append(el("p", "mono", source.package + " " + source.version + " · " + source.ids.join(", ")));
-      const plan = el("p", "mono", p.body);
-      plan.style.whiteSpace = "pre-wrap"; plan.style.overflowWrap = "anywhere";
-      item.append(plan);
+    let card = Array.from(box.children).find(c => c.dataset.ticket === p.id);
+    if (!card) { card=reviewCard(p); box.append(card); }
+    const transcript=card.querySelector(".transcript");
+    const version=p.discussion.map(t=>t.id+"-"+t.state).join(",");
+    if (transcript.dataset.version === version) continue;
+    transcript.dataset.version=version;
+    clear(transcript);
+    for (const t of p.discussion) {
+      const exchange=el("div","exchange");
+      exchange.append(el("strong","",t.mode+" · "+t.channel));
+      if (t.question) exchange.append(el("p","report",t.question));
+      exchange.append(el("p","report",t.answer || "Waiting for the worker…"));
+      if (t.note) exchange.append(el("p","advice","AI commentary · "+t.note));
+      transcript.append(exchange);
     }
-    const row = el("p"); const yes = el("button", "ok", "Approve"); const no = el("button", "no", "Deny");
-    yes.onclick = () => decide(p.id, "approved"); no.onclick = () => decide(p.id, "denied"); row.append(yes, document.createTextNode(" "), no);
-    item.append(row); box.append(item);
+    transcript.scrollTop=transcript.scrollHeight;
   }
 }
 async function refresh() {

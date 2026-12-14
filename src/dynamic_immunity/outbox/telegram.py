@@ -23,13 +23,13 @@ import urllib.parse
 from typing import Any
 
 from .base import UNTRUSTED_LABEL, Channel, Message, Vote
-from .text import ID_PATTERN, parse_decision, utf16_len
+from .text import ID_PATTERN, QUESTIONS, parse_response, utf16_len
 from .transport import ChannelError
 
 APPROVE_REACTION = "\U0001F44D"   # thumbs up
 DENY_REACTION = "\U0001F44E"      # thumbs down
 ALLOWED_UPDATES = ["message", "callback_query", "message_reaction"]
-_BUTTON = re.compile(r"^di:(approve|deny):(" + ID_PATTERN + r")$")
+_BUTTON = re.compile(r"^di:(approve|deny|info|analyze|research):(" + ID_PATTERN + r")$")
 _BATCH = 100
 _BATCHES = 5
 _PERMANENT = frozenset({400, 403})
@@ -92,10 +92,22 @@ class TelegramChannel(Channel):
             "link_preview_options": {"is_disabled": True},
         }
         if message.role == "request" and message.can_approve:
-            body["reply_markup"] = {"inline_keyboard": [[
-                {"text": "Approve", "callback_data": f"di:approve:{message.approval_id}"},
-                {"text": "Deny", "callback_data": f"di:deny:{message.approval_id}"},
-            ]]}
+            body["reply_markup"] = {
+                "inline_keyboard": [
+                    [
+                        {"text": "Approve", "callback_data": f"di:approve:{message.approval_id}"},
+                        {"text": "Deny", "callback_data": f"di:deny:{message.approval_id}"},
+                    ],
+                    [
+                        {"text": label, "callback_data": f"di:{action}:{message.approval_id}"}
+                        for action, label in (
+                            ("info", "상세 정보"),
+                            ("analyze", "추가 분석"),
+                            ("research", "추가 연구"),
+                        )
+                    ],
+                ]
+            }
         if message.reply_to and message.reply_to.get("message_id"):
             body["reply_parameters"] = {"message_id": int(message.reply_to["message_id"]),
                                         "allow_sending_without_reply": True}
@@ -149,19 +161,20 @@ class TelegramChannel(Channel):
             chat = origin.get("chat") if isinstance(origin.get("chat"), dict) else {}
             match = _BUTTON.match(str(query.get("data") or ""))
             if match and "id" in sender and "message_id" in origin and "id" in chat:
-                vote = Vote("approved" if match.group(1) == "approve" else "denied", str(sender["id"]), "button",
-                            named_id=match.group(2), event=event, bot=str(sender["id"]) in self._self_ids)
+                action={"approve":"approved","deny":"denied"}.get(match.group(1),match.group(1))
+                vote = Vote(action, str(sender["id"]), "button", named_id=match.group(2), event=event,
+                            bot=bool(sender.get("is_bot")) or str(sender["id"]) in self._self_ids)
                 self._buffer.append((vote, str(chat["id"]), str(origin["message_id"])))
             return
         message = update.get("message")
         if isinstance(message, dict):
             sender = message.get("from") if isinstance(message.get("from"), dict) else {}
             chat = message.get("chat") if isinstance(message.get("chat"), dict) else {}
-            parsed = parse_decision(message.get("text"))
+            parsed = parse_response(message.get("text"))
             if parsed and "id" in sender and "id" in chat:
                 replied = message.get("reply_to_message") if isinstance(message.get("reply_to_message"), dict) else {}
                 vote = Vote(parsed[0], str(sender["id"]), "reply", named_id=parsed[1], event=event,
-                            bot=str(sender["id"]) in self._self_ids)
+                            bot=bool(sender.get("is_bot")) or str(sender["id"]) in self._self_ids,question=parsed[2])
                 self._buffer.append((vote, str(chat["id"]), str(replied.get("message_id", ""))))
             return
         reaction = update.get("message_reaction")
@@ -184,7 +197,9 @@ class TelegramChannel(Channel):
             return []
         # Only the chat the request was posted in counts: anyone can open a private chat with a bot.
         return [vote for vote, chat, attached in self._buffer
-                if chat == chat_id and (vote.named_id == approval["id"] or attached == message_id)]
+                if chat == chat_id and (attached==message_id
+                     or (vote.decision in QUESTIONS and vote.via=="reply" and attached in ref.get("answers",()))
+                     or (vote.named_id==approval["id"] and not attached and vote.via=="reply"))]
 
     def end_poll(self) -> None:
         if self._next_offset is not None:

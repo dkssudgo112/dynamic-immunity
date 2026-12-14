@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
           tools="$RUNNER_TEMP/mesh"
           python -m unittest discover -s tests -p 'test_mesh.py'
+          python -m unittest discover -s tests -p 'test_review_questions.py'
           args=(--envoy "$tools/envoy" --redis /usr/bin/redis-server --envtest "$tools/controller-tools/envtest")
           python scripts/mesh_lab.py "${args[@]}"
           python scripts/mesh_lab.py "${args[@]}" --dynamic

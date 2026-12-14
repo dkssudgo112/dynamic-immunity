@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import __version__
+from . import interactions, review
 from .base import Channel, ChannelState, Message, Vote
 from .discord import DiscordChannel
 from .slack import SlackChannel
@@ -47,6 +48,7 @@ CHANNEL_TYPES: dict[str, type[Channel]] = {
 }
 
 SCHEMA = (
+    *review.SCHEMA,
     """CREATE TABLE IF NOT EXISTS outbox_messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ts REAL NOT NULL,
@@ -348,7 +350,8 @@ class Outbox:
             now = self.clock()
             self._expire(now)
             self._deliver(now)
-            if self._poll(now):
+            resolved=self._poll(now)
+            if review.dispatch(self,inbox) or resolved:
                 self._deliver(now)  # post the results right away
             self._prune(now)
             if deliver_only:
@@ -377,6 +380,7 @@ class Outbox:
             f"WHERE id = ? AND status = 'pending' AND {condition}", (decision, by, via, now, approval_id, now))
         if cursor.rowcount != 1:
             return False
+        review.cancel(self,approval_id)
         if self._announce:
             self._queue_result(approval_id, decision, by, via, now)
         return True
@@ -442,14 +446,18 @@ class Outbox:
                     found = self.store._all("SELECT * FROM outbox_approvals WHERE id = ?", (row["approval_id"],))
                     approvals[row["approval_id"]] = found[0] if found else None
                 approval = approvals[row["approval_id"]]
-            if row["role"] == "request" and (approval is None or approval["status"] != "pending"):
+            if row["role"] in ("request","answer") and (approval is None or approval["status"] != "pending"):
                 self._close_delivery(delivery_id, "failed", "the approval was resolved before this message was sent")
                 continue
             claim = self.store._run("UPDATE outbox_deliveries SET status = 'sending', claimed = ? "
                                     "WHERE id = ? AND status = 'queued'", (now, delivery_id))
             if claim.rowcount != 1:
                 continue  # another pump took it
-            reply_to = self._request_ref(row["approval_id"], name) if row["role"] == "result" else None
+            reply_to = self._request_ref(row["approval_id"], name) if row["role"] in ("result","answer") else None
+            if row["role"]=="answer" and (not reply_to or reply_to.get("destination")!=review.destination(channel)
+                    or approval["expires"]<=self.clock() or not self.verify(self._public(approval))):
+                self._close_delivery(delivery_id,"failed","original review is no longer available")
+                continue
             error = None
             ref: Any = None
             try:
@@ -457,6 +465,10 @@ class Outbox:
                 if issue:
                     raise ChannelError(issue)
                 ref = channel.send(self._message(row, approval, reply_to))
+                if row["role"]=="request" and isinstance(ref,dict):
+                    ref["destination"]=review.destination(channel)
+                    if row["can_approve"] and interactions.binding(channel):
+                        ref["buttons"]=interactions.binding(channel)
             except ChannelError as exc:
                 error = exc
             except Exception as exc:  # a channel bug or a malformed reply must not stop the pump
@@ -495,8 +507,11 @@ class Outbox:
 
     def _message(self, row: Any, approval: Any, reply_to: dict[str, Any] | None) -> Message:
         request = row["role"] == "request"
+        body=row["body"]
+        if request and approval is not None and row["can_approve"]:
+            body=review.card(self,self._public(approval),body)
         return Message(
-            ts=row["ts"], kind=row["kind"], title=row["title"], body=row["body"], severity=row["severity"],
+            ts=row["ts"], kind=row["kind"], title=row["title"], body=body, severity=row["severity"],
             incident=row["incident"], fields=_load(row["fields"], {}), untrusted=row["untrusted"], role=row["role"],
             approval_id=row["approval_id"],
             payload_sha256=approval["payload_sha256"] if request and approval is not None else "",
@@ -519,7 +534,12 @@ class Outbox:
             approval = approvals.get(row["approval_id"])
             if approval is None or not approval["approvers"].get(row["channel"]):
                 continue  # resolved, or this channel is notify-only for this request
-            waiting.setdefault(row["channel"], []).append((approval, row["id"], _load(row["ref"], {})))
+            ref=_load(row["ref"],{})
+            current=self._channels.get(row["channel"])
+            if current and ref.get("destination") and ref["destination"]!=review.destination(current):
+                continue
+            ref["answers"]=review.answer_refs(self,approval["id"],row["channel"])
+            waiting.setdefault(row["channel"], []).append((approval, row["id"],ref))
 
         valid: dict[str, list[tuple[Vote, str]]] = {}
         for name, items in waiting.items():
@@ -555,11 +575,7 @@ class Outbox:
                 for vote in votes or []:
                     if not isinstance(vote, Vote):
                         continue
-                    reason = self._judge(vote, approval, channel)
-                    if reason:
-                        self._record_attempt(approval["id"], now, name, vote, reason)
-                    else:
-                        valid.setdefault(approval["id"], []).append((vote, name))
+                    self._receive(vote,approval,channel,valid,now)
             _, error = self._attempt(channel, "polling", channel.end_poll)
             if error is not None and not failed:
                 self._channel_failed(channel, error, now, "poll")
@@ -567,24 +583,71 @@ class Outbox:
             if not failed and not noted:
                 self._channel_ok(channel, "poll")
 
+        # Never split two opposing signed clicks on one approval across polling batches.
+        for click in self.store._all("SELECT * FROM review_buttons WHERE handled=0 AND ticket IN "
+                                     "(SELECT ticket FROM review_buttons WHERE handled=0 GROUP BY ticket "
+                                     "ORDER BY min(received) LIMIT 100) ORDER BY received"):
+            channel = self._channels.get(click["channel"])
+            approval = approvals.get(click["ticket"])
+            if channel and approval and channel.configured:
+                ref=self._request_ref(approval["id"],channel.name)
+                if (not ref or ref.get("destination")!=review.destination(channel)
+                        or not ref.get("buttons") or ref["buttons"]!=interactions.binding(channel)):
+                    self.store._run("UPDATE review_buttons SET handled=1 WHERE channel=? AND event=?",
+                                    (channel.name,click["event"]))
+                    continue
+                self._receive(
+                    Vote(click["intent"], click["actor"], "button", named_id=click["ticket"], event=click["event"]),
+                    approval,
+                    channel,
+                    valid,
+                    now,
+                )
+                if click["intent"] in review.QUESTIONS:
+                    self.store._run(
+                        "UPDATE review_buttons SET handled=1 WHERE channel=? AND event=?",
+                        (channel.name, click["event"]),
+                    )
         resolved = False
         for approval_id, votes in valid.items():
             # An approve and a deny in the same poll: nobody can say which came first, so the safe one wins.
             decision = "denied" if any(vote.decision == "denied" for vote, _ in votes) else "approved"
             winner, name = next((vote, name) for vote, name in votes if vote.decision == decision)
-            won = self._resolve(approval_id, decision, winner.user, f"{name}:{winner.via}", now)
+            won = self._resolve(approval_id, decision, winner.user, f"{name}:{winner.via}", self.clock())
             resolved = resolved or won
             for vote, source in votes:
                 if vote is not winner:
                     self._record_attempt(approval_id, now, source, vote, "superseded" if won else "late")
             if not won:
                 self._record_attempt(approval_id, now, name, winner, "late")
+        self.store._run(
+            "UPDATE review_buttons SET handled=1 WHERE handled=0 AND received<=? AND ticket IN "
+            "(SELECT id FROM outbox_approvals WHERE status!='pending')",
+            (now,),
+        )
         return resolved
+
+    def _receive(self, vote, approval, channel, valid, now):
+        reason = self._judge(vote, approval, channel)
+        if reason:
+            self._record_attempt(approval["id"], now, channel.name, vote, reason)
+        elif vote.decision in review.QUESTIONS:
+            review.ask(
+                self,
+                approval["id"],
+                vote.decision,
+                vote.question,
+                channel=channel.name,
+                actor=vote.user,
+                event=vote.event,
+            )
+        else:
+            valid.setdefault(approval["id"], []).append((vote, channel.name))
 
     @staticmethod
     def _judge(vote: Vote, approval: dict[str, Any], channel: Channel) -> str:
         """Why a vote does not count, or ``""`` when it does."""
-        if vote.decision not in ("approved", "denied") or not vote.user:
+        if vote.decision not in ("approved", "denied", *review.QUESTIONS) or not vote.user:
             return "malformed"
         if vote.bot or vote.user in channel.self_ids():
             return "bot"
@@ -695,6 +758,9 @@ class Outbox:
         self.store._run("DELETE FROM outbox_messages WHERE ts < ? AND id NOT IN "
                         "(SELECT message_id FROM outbox_deliveries)", (cutoff,))
         self.store._run("DELETE FROM outbox_attempts WHERE ts < ?", (cutoff,))
+        self.store._run("DELETE FROM review_turns WHERE created<? AND ticket NOT IN "
+                        "(SELECT id FROM outbox_approvals WHERE status='pending')",(cutoff,))
+        self.store._run("DELETE FROM review_buttons WHERE received<?",(cutoff,))
 
 
 def _load(text: Any, default: Any) -> Any:

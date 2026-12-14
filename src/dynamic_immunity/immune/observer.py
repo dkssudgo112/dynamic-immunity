@@ -342,8 +342,11 @@ def assess(engine):
         passed = False
     study["test"] = test
     study["phase"] = "review" if passed else "rejected"
-    study.pop("parts")
+    parts = study.pop("parts")
     if passed:
+        # Only development measurements for read-only robustness checks while approval is pending.
+        # Drop the grouping key. Independent rows never return to any research worker.
+        study["review_inputs"] = [row[1:] for row in parts[1][:256]]
         record = {
             "id": study["id"],
             "parent": study["parent"],
@@ -432,7 +435,7 @@ def status(engine):
         result["last_invalid_model"] = store.get("observer_invalid")
     if store.get(STUDY):
         study, _ = _read(engine)
-        result["study"] = {k: v for k, v in study.items() if k not in ("parts", "trials", "baseline", "candidate")}
+        result["study"] = {k: v for k, v in study.items() if k not in ("parts", "review_inputs", "trials", "baseline", "candidate")}
         result["study"]["trials"] = [{k: v for k, v in r.items() if k != "model"} for r in study["trials"]]
         result["study"]["baseline"] = study["baseline"]["dev"]
         if study.get("candidate"):

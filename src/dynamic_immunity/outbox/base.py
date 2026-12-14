@@ -29,7 +29,7 @@ class Message:
     incident: str = ""
     fields: dict[str, str] = field(default_factory=dict)
     untrusted: str = ""
-    role: str = "notice"            # notice | request | result
+    role: str = "notice"            # notice | request | result | answer
     approval_id: str = ""
     payload_sha256: str = ""
     expires: float = 0.0
@@ -48,6 +48,7 @@ class Vote:
     named_id: str = ""   # approval id written in the reply or carried by the button; "" otherwise
     event: str = ""      # platform id of the reaction, message or update, for the audit trail
     bot: bool = False    # authored by this bot account itself
+    question: str = ""   # read-only follow-up, never parsed as a decision
 
 
 @dataclass
@@ -223,6 +224,8 @@ class Channel:
             tag = "approval needed"
         elif message.role == "result":
             tag = "approval"
+        elif message.role == "answer":
+            tag = "review"
         else:
             tag = message.severity
         header = f"[{tag}] {message.title}"
@@ -236,6 +239,7 @@ class Channel:
                 tail.append(f"Payload sha256 starts with: {message.payload_sha256[:16]}")
             if message.can_approve:
                 tail.append(self.approve_hint.replace("{id}", message.approval_id))
+                tail.append("답장으로 정보 · 분석 · 연구 · 질문을 요청할 수 있습니다. 예) 질문 오탐은 얼마나 늘었어?")
                 tail.append("Only the approvers configured for this channel count. One decision resolves one id.")
             elif message.route == "chat":
                 tail.append("This channel cannot approve this request. Approvers decide in another channel, "
@@ -251,6 +255,20 @@ class Channel:
 
         untrusted = message.untrusted
         fixed = measure(header) + measure(tail_text) + overhead + 8
+        if message.role == "request" and message.can_approve:
+            # Preserve the decision scope ahead of optional evidence on small surfaces.
+            if untrusted:
+                budget = max(160, self.max_text - fixed - measure(UNTRUSTED_LABEL) - measure(message.body))
+                untrusted = fit(untrusted, budget, measure)
+            if (
+                fixed + measure(message.body) + (measure(UNTRUSTED_LABEL) + measure(untrusted) if untrusted else 0)
+                > self.max_text
+            ):
+                warning = (
+                    f"세부 내용 일부 생략 · 승인 전 전체 요청 확인: immunity approvals show {message.approval_id}"
+                )
+                tail_text=warning+"\n"+tail_text
+                fixed+=measure(warning)+1
         if untrusted:
             fixed += measure(UNTRUSTED_LABEL) + measure(untrusted)
         room = self.max_text - fixed

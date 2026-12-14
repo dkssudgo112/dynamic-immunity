@@ -267,7 +267,9 @@ An update can run only if the operation was registered by the operator and still
 </p>
 <p align="center"><sub>The local dashboard shows an update awaiting approval at the top right.</sub></p>
 
-Designated people can approve requests in Slack, Discord or Telegram. A generic webhook receives notices only. Review requests locally with `immunity approvals` or the dashboard. Enterprise policy releases also require an independent signature after the approval decision. [Set up notifications and approvals](docs/channels.md)
+Designated reviewers can ask questions, compare evidence, or request another experiment before deciding in Slack, Discord, Telegram or the dashboard. For example, reply `research What happens without device evidence?` to an observation model request. The worker reruns the comparison on development data. The candidate and deadline stay fixed.
+
+Telegram and the dashboard provide buttons by default. Slack and Discord support replies and reactions, with optional signed button callbacks. Webhooks only notify. Enterprise policy releases also require an independent signature. [Set up notifications, follow-ups and approvals](docs/channels.md)
 
 ## Results
 

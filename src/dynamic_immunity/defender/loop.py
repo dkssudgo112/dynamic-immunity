@@ -288,6 +288,11 @@ class Defender:
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
 
     def _handle(self, kind: str, payload: dict[str, Any]) -> Any:
+        if kind=="review-question" and self.outbox is not None:
+            from ..outbox import review
+            result=review.process(self.outbox,payload["turn"],self)
+            self.outbox.pump(inbox=self.inbox)
+            return result
         if kind == "onboard":
             from ..onboarding.workflow import refresh
             if not self.engine.config["learning"]["enabled"]:

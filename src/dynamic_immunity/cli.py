@@ -1047,7 +1047,22 @@ def cmd_keep(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_review_buttons(args: argparse.Namespace) -> int:
+    from .outbox.interactions import serve
+
+    try:
+        serve(_outbox(_engine(args)), args.port)
+    except (ValueError, OSError):
+        print(
+            "Check the button channel, verification keys, Discord buttons extra and loopback port.", file=sys.stderr
+        )
+        return 2
+    return 0
+
+
 def cmd_approvals(args: argparse.Namespace) -> int:
+    from .outbox import review
+
     engine = _engine(args)
     outbox = _outbox(engine)
     if outbox is None:
@@ -1055,8 +1070,20 @@ def cmd_approvals(args: argparse.Namespace) -> int:
         return 1
     if args.action == "show":
         item = outbox.get(args.id)
+        if item:
+            item["discussion"] = review.turns(outbox, args.id)
+            if item["status"] == "pending":
+                item["review"] = review.overview(outbox, item)
         _print(item or {"error": "unknown approval"})
         return 0 if item else 1
+    if args.action in review.QUESTIONS:
+        number = review.ask(outbox, args.id, args.action, args.question or "", channel=review.CLI, actor="cli")
+        if not number:
+            _print({"error": "Check the approval ID, status or question limit."})
+            return 1
+        review.process(outbox, number, _defender(engine))
+        _print(next(r for r in review.turns(outbox, args.id) if r["id"] == number))
+        return 0
     if args.action in ("approve", "deny"):
         ok = outbox.decide(args.id, "approved" if args.action == "approve" else "denied", by=args.by, via="cli")
         print("Recorded." if ok else "No such pending request.")
@@ -1065,8 +1092,10 @@ def cmd_approvals(args: argparse.Namespace) -> int:
             defender.outbox = outbox
             _print(defender.tick())
         return 0 if ok else 1
-    rows = [[a["id"], a["kind"], ui.clip(a["title"], 60), ui.ago(a.get("created_at", time.time()))]
-            for a in outbox.pending()]
+    rows = [
+        [a["id"], a["kind"], ui.clip(a["title"], 60), ui.ago(a.get("created_at", time.time()))]
+        for a in outbox.pending()
+    ]
     print(ui.table(rows, ["id", "kind", "what", "asked"]) if rows else "Nothing is waiting for approval.")
     return 0
 
@@ -1393,9 +1422,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
     p.add_argument("example", nargs="*", help='"GET /path?query", or {"tool": ..., "input": {...}} with --surface agent')
     p.add_argument("--surface", choices=["server", "agent"], default="server")
-    p = add("approvals", cmd_approvals, "requests waiting for a person: list, approve ID, deny ID")
-    p.add_argument("action", nargs="?", choices=["list", "show", "approve", "deny"], default="list")
+    p = add("review-buttons", cmd_review_buttons, "loopback receiver for signed Slack and Discord buttons")
+    p.add_argument("--port", type=int, default=9191)
+    p = add("approvals", cmd_approvals, "review, question or decide a pending request")
+    p.add_argument(
+        "action",
+        nargs="?",
+        choices=["list", "show", "approve", "deny", "info", "ask", "analyze", "research"],
+        default="list",
+    )
     p.add_argument("id", nargs="?")
+    p.add_argument("--question", help="follow-up question for an open review")
     p.add_argument("--by", default="operator")
     p = add("canary", cmd_canary, "decoy files: plant DIR, check")
     p.add_argument("action", choices=["plant", "check"])

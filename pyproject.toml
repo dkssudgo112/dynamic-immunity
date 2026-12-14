@@ -24,6 +24,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+buttons = ["cryptography>=45"]
 bedrock = ["boto3>=1.35"]
 keyring = ["keyring>=25"]
 windows = ["pywin32>=311,<313; sys_platform == 'win32'"]

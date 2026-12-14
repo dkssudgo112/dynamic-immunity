@@ -161,8 +161,8 @@ def fit(text: str, room: int, measure=len) -> str:
 
 _LEADING_MENTION = re.compile(r"^(?:<@[!&]?[a-z0-9]+(?:\|[^>]*)?>|@[a-z0-9_]+)[\s,:]*")
 _EMPHASIS = re.compile(r"\*{1,2}([^*]+)\*{1,2}")
-_DECISION = re.compile(r"^(approve|deny)(?: (" + ID_PATTERN + r"))?[.!]?$")
-_WORDS = {"approve": "approved", "deny": "denied"}
+_DECISION = re.compile(r"^(approve|deny|승인|거절|거부)(?: (" + ID_PATTERN + r"))?[.!]?$")
+_WORDS = {"approve": "approved", "deny": "denied", "승인": "approved", "거절": "denied", "거부": "denied"}
 
 
 def parse_decision(text: Any) -> tuple[str, str] | None:
@@ -188,6 +188,50 @@ def parse_decision(text: Any) -> tuple[str, str] | None:
     if not match:
         return None
     return _WORDS[match.group(1)], match.group(2) or ""
+
+
+QUESTIONS = ("info", "analyze", "research", "ask")
+_INTENTS = {
+    "정보": "info",
+    "상세": "info",
+    "근거": "info",
+    "분석": "analyze",
+    "연구": "research",
+    "질문": "ask",
+    "analysis": "analyze",
+    "analyse": "analyze",
+    "details": "info",
+}
+_QUESTION = re.compile(
+    r"^/?(?:추가\s*)?(info|details|analy[sz]e|analysis|research|ask|정보|상세|근거|분석|연구|질문)"
+    r"(?:해\s*줘|해\s*주세요|해\s*봐)?(?=\s|$|[?:：])[\s:：]*(?:("
+    + ID_PATTERN
+    + r")(?=\s|$|[?:：])[\s:：]*)?(.*)$",
+    re.I,
+)
+
+
+def parse_response(text):
+    """Only a complete decision command is a vote. All other supported intents are read-only."""
+    if not isinstance(text, str) or len(text) > 600:
+        return None
+    vote = parse_decision(text)
+    if vote:
+        return (*vote, "")
+    line = " ".join(strip_invisible(text).split())
+    mention = _LEADING_MENTION.match(line.lower())
+    if mention:
+        line = line[mention.end():]
+    match = _QUESTION.fullmatch(line)
+    if match:
+        verb, identifier, question = match.groups()
+        if re.search(r"\bapr_", question, re.I):
+            return None
+        return _INTENTS.get(verb.lower(), verb.lower()), (identifier or "").lower(), question
+    # Free-form questions require an actual reply/thread association in the adapter.
+    if line.endswith(("?", "？")) and not re.search(r"\bapr_", line, re.I):
+        return "ask", "", line
+    return None
 
 
 def utf16_len(text: str) -> int:

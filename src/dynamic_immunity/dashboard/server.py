@@ -147,7 +147,23 @@ class Api:
     def approvals(self) -> dict[str, Any]:
         if self.outbox is None:
             return {"pending": [], "history": []}
-        return {"pending": self.outbox.pending(), "history": self.outbox.history(20)}
+        from ..outbox import review
+
+        pending = self.outbox.pending()
+        for item in pending:
+            item["context"] = review.overview(self.outbox, item)
+            item["discussion"] = review.turns(self.outbox, item["id"])
+        return {"pending": pending, "history": self.outbox.history(20)}
+
+    def ask(self, ticket, mode, question, event):
+        from ..outbox import review
+
+        if not self.outbox or not isinstance(event, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{8,64}", event):
+            return {"ok": False}
+        number = review.ask(self.outbox, ticket, mode, question, event=event)
+        if number and not self.outbox.config.get("outbox", {}).get("review_ai"):
+            review.process(self.outbox, number)
+        return {"ok": bool(number), "turn": number}
 
     def decide(self, approval_id: str, decision: str) -> dict[str, Any]:
         if self.outbox is None or decision not in ("approved", "denied"):
@@ -210,11 +226,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         api: Api = self.server.api  # type: ignore[attr-defined]
         token_ok = secrets.compare_digest(self.headers.get("X-Immunity-Token", ""), self.server.token)  # type: ignore[attr-defined]
-        if not self._local() or not token_ok or urlsplit(self.path).path != "/api/approvals/decide":
+        path = urlsplit(self.path).path
+        if not self._local() or not token_ok or path not in ("/api/approvals/decide", "/api/approvals/ask"):
             self._json({"error": "forbidden"}, 403)
             return
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+            if path == "/api/approvals/ask":
+                self._json(
+                    api.ask(
+                        str(body.get("id", "")),
+                        str(body.get("mode", "")),
+                        body.get("question", ""),
+                        body.get("event"),
+                    )
+                )
+                return
             self._json(api.decide(str(body.get("id", "")), str(body.get("decision", ""))))
         except (ValueError, TypeError):
             self._json({"ok": False}, 400)
