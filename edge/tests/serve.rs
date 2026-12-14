@@ -1,9 +1,11 @@
 //! `immunity-edge serve` between a client and a stand-in for the engine.
 
+mod support;
+
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -90,35 +92,10 @@ impl Edge {
         if let Some(text) = policy_text {
             std::fs::write(dir.join("policy.json"), text).unwrap();
         }
-        // A port that was free a moment ago may have been taken by the edge of another test, which
-        // run side by side. Then this edge ends at once, and what answers on the port is the other
-        // one: so the edge must be seen to be running, and is started again elsewhere if it is not.
-        for _ in 0..20 {
-            let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-            let mut child = Command::new(env!("CARGO_BIN_EXE_immunity-edge"))
-                .args(["serve", "--listen", &format!("127.0.0.1:{port}"), "--engine", &format!("127.0.0.1:{engine_port}"), "--dir"])
-                .arg(&dir)
-                .args(extra)
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap();
-            let deadline = Instant::now() + Duration::from_secs(10);
-            let running = loop {
-                if child.try_wait().unwrap().is_some() {
-                    break false;
-                }
-                if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                    std::thread::sleep(Duration::from_millis(30));
-                    break child.try_wait().unwrap().is_none();
-                }
-                assert!(Instant::now() < deadline, "the edge did not start");
-                std::thread::sleep(Duration::from_millis(20));
-            };
-            if running {
-                return Edge { child, port, dir };
-            }
-        }
-        panic!("the edge did not find a port of its own");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_immunity-edge"));
+        command.args(["serve", "--engine", &format!("127.0.0.1:{engine_port}"), "--dir"]).arg(&dir).args(extra);
+        let (child, port) = support::start(&mut command, &dir);
+        Edge { child, port, dir }
     }
 
     fn connect(&self) -> TcpStream {

@@ -9,13 +9,15 @@
 //! `../src`). Without a Python that can do that the tests say so and pass.
 //! `tests/test_edge_proxy.py` puts the same proxy beside the Python one.
 
+mod support;
+
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const PREPARE: &str = r#"
 import json, sys
@@ -186,34 +188,11 @@ impl Proxy {
             .expect("python runs");
         assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
         let application = Application::start();
-        // A port that was free a moment ago may have been taken by the proxy of another test, which
-        // run side by side: the proxy must be seen to be running, and is started elsewhere if it is not.
-        for _ in 0..20 {
-            let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-            let mut child = Command::new(env!("CARGO_BIN_EXE_immunity-edge"))
-                .args(["proxy", "--listen", &format!("127.0.0.1:{port}"), "--upstream", &format!("http://127.0.0.1:{}", port_named.unwrap_or(application.port)), "--shadow", "0", "--home"])
-                .arg(&home)
-                .args(further)
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap();
-            let deadline = Instant::now() + Duration::from_secs(10);
-            let running = loop {
-                if child.try_wait().unwrap().is_some() {
-                    break false;
-                }
-                if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                    std::thread::sleep(Duration::from_millis(30));
-                    break child.try_wait().unwrap().is_none();
-                }
-                assert!(Instant::now() < deadline, "the proxy did not start");
-                std::thread::sleep(Duration::from_millis(20));
-            };
-            if running {
-                return Some(Proxy { child, port, home, application });
-            }
-        }
-        panic!("the proxy did not find a port of its own");
+        let upstream = format!("http://127.0.0.1:{}", port_named.unwrap_or(application.port));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_immunity-edge"));
+        command.args(["proxy", "--upstream", &upstream, "--shadow", "0", "--home"]).arg(&home).args(further);
+        let (child, port) = support::start(&mut command, &home);
+        Some(Proxy { child, port, home, application })
     }
 
     fn connect(&self) -> TcpStream {
@@ -652,9 +631,11 @@ fn an_application_that_cannot_be_reached_and_an_upstream_that_is_not_plain_http(
         assert_eq!(done.status.code(), Some(2), "{upstream}");
         assert!(stderr.contains(said) && stderr.contains(upstream), "{stderr}");
     }
-    // Nothing listens where the application should be.
-    let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let Some(proxy) = Proxy::start_with(Some(unused), &[]) else { return };
+    // Reserve the simulated unavailable port until both the application and
+    // the proxy have their own sockets, then leave it with no listener.
+    let reserved = TcpListener::bind("127.0.0.1:0").unwrap();
+    let Some(proxy) = Proxy::start_with(Some(reserved.local_addr().unwrap().port()), &[]) else { return };
+    drop(reserved);
     let mut stream = proxy.connect();
     for _ in 0..3 {
         stream.write_all(b"POST /a HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: 203.0.113.9\r\nContent-Length: 2\r\n\r\nhi").unwrap();
