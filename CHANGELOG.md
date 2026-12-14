@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [adaptive arena training](docs/arena.md#adaptive-training-on-a-local-replica), local decision parity checks, an optional multi-model synthetic red team and a paired loopback service replica. Research candidates must also retain prior arena decisions. Explicit model refusals stop author fallback.
+
 - [Adapt HTTP models to new services](benchmarks/external/ADAPTATION.md) with clean calibration, four-fold normal scoring and labeled history. Add optional account behavior analysis for authenticated ASGI and WSGI requests. Review new training releases on the Defender cycle, compare against all prior verification cohorts and keep one previous model for rollback.
 
 - [Research web representations](benchmarks/external/WEB.md) with model-authored token classes, grammar orders, temporal windows and bounded scoring programs. Add `immunity web-profile` for site-specific verification, approval and withdrawal in Python and Rust Edge. Existing sites retain their current policies.

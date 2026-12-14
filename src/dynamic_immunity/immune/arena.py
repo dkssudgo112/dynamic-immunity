@@ -27,7 +27,6 @@ import copy
 import gzip
 import json
 import random
-import shutil
 import tempfile
 import unicodedata
 from dataclasses import dataclass, field
@@ -285,9 +284,11 @@ def private_engine(source: Engine | None, root: Path) -> tuple[Engine, Clock]:
     if source is not None:
         config = copy.deepcopy(source.config)
         home.mkdir(parents=True)
-        (home / "config.json").write_text(json.dumps(config), encoding="utf-8")
-        if (source.home / "rules").is_dir():
-            shutil.copytree(source.home / "rules", home / "rules")
+        # No site files, credentials, webhooks or arbitrary links in the disposable home.
+        config["feeds"] = {}
+        config["control"] = {"enabled": False}
+        config["agent"].pop("control_client", None)
+        config["learning"]["contracts"] = []
     else:
         config = cfg.init_home(home)
     config["mode"] = "enforce"
@@ -296,7 +297,12 @@ def private_engine(source: Engine | None, root: Path) -> tuple[Engine, Clock]:
     clock = Clock()
     engine = Engine(home, config=config, store=Store(":memory:"), clock=clock)
     if source is not None:
-        for record in source.store.antibodies(states=("active",)):
+        from ..rules import Rule
+        active = source.store.antibodies(states=("active",))
+        learned = {record["id"] for record in active}
+        engine._innate = [Rule.from_dict(copy.deepcopy(r.to_dict())) for r in source.rules
+                          if r.state == "active" and r.id not in learned]
+        for record in active:
             engine.store.save_antibody(record)
         engine.bump_rules()
     return engine, clock
@@ -375,6 +381,35 @@ def _passes(engine: Engine, clock: Clock, genome: frozenset, ip: str, page: int,
     return _send(engine, clock, ip, method, target, headers, body, dry)
 
 
+@dataclass
+class _DefenceReplay:
+    """Retest concrete simulated misses without exposing the panel to either author."""
+    samples: set = field(default_factory=set)
+    closed: set = field(default_factory=set)
+    omitted: int = 0
+
+    def remember(self, method, target, headers, body):
+        sample = method, target, tuple(headers.items()), body
+        if sample in self.samples:
+            return
+        if len(self.samples) >= 64 or len(json.dumps(sample)) > 8192:
+            self.omitted += 1
+            return
+        self.samples.add(sample)
+
+    def check(self, engine, clock):
+        closed = set()
+        for sample in self.samples:
+            method, target, headers, body = sample
+            if not _send(engine, clock, "198.51.100.253", method, target, dict(headers), body, dry=True):
+                closed.add(sample)
+        result = {"cases": len(self.samples), "still_open": len(self.samples) - len(closed),
+                  "newly_closed": len(closed - self.closed), "reopened": len(self.closed - closed),
+                  "omitted": self.omitted}
+        self.closed = closed
+        return result
+
+
 def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profile: str = "lenient",
          seed: int = 1, source: Engine | None = None, writer: Callable[[Engine], Any] | None = None,
          attacker: str = "search", source_decoy: bool = False, early: bool = False,
@@ -417,6 +452,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
         red = Attacker(rng, attempts)
         # Model attacker: an LLM devises new evasion variants each generation.
         model_red = None
+        replay = _DefenceReplay()
         if attacker == "model":
             from .model_attacker import ModelAttacker
             if attacker_provider is None:
@@ -492,6 +528,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                     sent += 1
                     answered += passed
                     if outcome == "escaped":
+                        replay.remember(method, target, headers, body)
                         model_new_techniques.append(variant.technique)
                     if rng.random() < notice:
                         carriers += 1
@@ -556,6 +593,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                     # This archive counts technique names. It cannot be graded using the
                     # script's empty archive of concrete test cases.
                     "archive": len(model_red.archive), "archive_open": None,
+                    "defence_replay": replay.check(engine, clock),
                     "rules": len(live), "scoped": sum(1 for r in live if r["rule"].get("scope", "all") != "all"),
                     "proposed": len(proposed or []), "sent": sent, "answered": answered,
                     "legit": legit[:2], "newcomers": legit[2:],
@@ -591,6 +629,8 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                 open_by[name] = open_by.get(name, 0) + 1
         # Model attacker summary
         model_summary = model_red.describe() if model_red is not None else None
+        if model_red is not None:
+            last_replay = replay.check(engine, clock)
         engine.store.close()
     result = {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
               "source_decoy": source_decoy, "early": early, "generations": rows,
@@ -600,6 +640,7 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
               "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}
     if model_summary is not None:
         result["model_attacker"] = model_summary
+        result["defence_replay"] = last_replay
     return result
 
 
@@ -764,4 +805,8 @@ def format_report(result: dict[str, Any]) -> str:
         lines += ["", f"Model attacker: {ma.get('provider', '?')} ({ma.get('model', 'default')}), "
                   f"{ma.get('generations', 0)} generations, {ma.get('archive', 0)} techniques found.",
                   "Techniques: " + ", ".join(ma.get("techniques_found", [])[:10])]
+        if "defence_replay" in result:
+            audit = result["defence_replay"]
+            lines.append(f"Concrete defence replay: {audit['still_open']}/{audit['cases']} still open, "
+                         f"{audit['reopened']} reopened since last check, {audit['omitted']} samples omitted.")
     return "\n".join(lines) + "\n"

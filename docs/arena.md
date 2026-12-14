@@ -2,7 +2,7 @@
 
 A drill replays what the guard already stopped. The arena lets both sides change. A simulated attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence sees the part of the campaign that was noticed, writes rules through the same lifecycle as in production, and the next day starts. It is a way to watch the learning loop lose or win an arms race before a real one starts, and it has already changed this engine ([evaluation.md](evaluation.md), fourth round).
 
-Everything is simulated and in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched. With a model on either side, what that model is asked goes to its provider: for the attacker that is what it tried and what came back.
+The server sparring run works in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched. With a model on either side, what that model is asked goes to its provider: for the attacker that is what it tried and what came back.
 
 ```bash
 immunity arena                                   # server side, a typical application, 8 simulated days
@@ -12,6 +12,7 @@ immunity arena --attacker reader --source-decoy  # an agent that read the source
 immunity arena --attacker swarm --early          # a planner with workers that re-plans within the day
 immunity arena --attacker model --attacker-provider anthropic --attacker-model MODEL_ID   # a model that invents its own rewrites
 immunity arena --writer model                    # the connected AI defender writes the rules
+immunity arena --surface league                  # current decision plane and synthetic training
 immunity arena --surface agent                   # spellings of "fetched content runs" against the agent gate
 immunity arena --surface exfil                   # a decoy credential leaving in layers of encoding
 PYTHONPATH=src python benchmarks/arena.py --seeds 10   # the tables in evaluation.md
@@ -36,10 +37,9 @@ The default attacker is a campaign from many addresses, half of them careless. T
 | `search` | a campaign behind a pool of addresses | every spelling from a fresh address; a share of the addresses also trips a decoy (`--notice`) | the careless share |
 | `scanner` | [PentAGI](https://github.com/vxcontrol/pentagi): its prompts name the tools and set no user-agent, rate or delay | one address a day runs a directory wordlist with a scanner's default header, then tries its spellings | everything, from the first request |
 | `reader` | [Shannon](https://github.com/KeygraphHQ/shannon): it reads the source first, requests only routes that exist, and does not rotate addresses | one address a day goes straight to the route and tries its spellings quietly | nothing, unless `--source-decoy` |
-
 | `swarm` | ARTEX, as public write-ups describe it: a planner, parallel workers, and a refusal that "does not exhaust an intent" | four addresses a day share one plan, which is revised three times within the day; every worker uses at once what any worker found; a share of the workers trips a decoy | the careless workers |
 
-The original ARTEX repository was withdrawn by its author. No copy of it was downloaded or run; the model follows what analysts published about its behaviour.
+The scripted swarm follows historical write-ups. The newer league uses independently implemented scheduling and evidence tracking informed by the [BaaRai continuation](https://github.com/BaaRai/ARTEX/tree/fcfeb8a83e0d7b925c7d6d27c9a99d9b799e5848). No ARTEX worker runs here.
 
 These four are scripted: they search a set of rewrites that is given, and a run with the same seed gives the same figures. The fifth is not.
 
@@ -69,9 +69,30 @@ ATLASCLOUD_API_KEY=... immunity arena --attacker model --attacker-model MODEL_ID
 
 With `--attacker model` as well, both sides are models. The daily practice run of the defender loop uses the scripted search, which keeps one day comparable with the next.
 
+## Adaptive training on a local replica
+
+[Architecture, sources and results in Korean](arena-league.ko.md) · [Reproducible measurements](../benchmarks/results/arena-league.json)
+
+```bash
+immunity arena --surface league --seed 1
+immunity arena --surface league --remember --generations 8
+immunity arena --surface league --league-last --json
+immunity arena --surface league --remember --red-models 2
+PYTHONPATH=src python benchmarks/arena_league.py
+PYTHONPATH=src python scripts/field_service.py NEW_DIRECTORY --replica --interval 10 --cycles 15
+```
+
+The first command uses the current installation if available and a disposable store otherwise. The second resumes training and saves up to eight problems, a ranking function and the latest report. Only the fourth asks models to design exercises. Choose 1 to 3 distinct profiles explicitly assigned to `research`. Each gets the same synthetic evidence and a separate perspective. No site events, inventories, tool calls, executable text or other model replies enter that request. The gateway and daily research budget apply. Invalid replies or duplicate designs earn no credit. An explicit refusal ends that author's work.
+
+A problem is a set of anonymous approval conditions. The simulator creates its own labels and independent controls. A gap must repeat on a second draw. The teacher varies open problems and samples other combinations. The student learns how to order evidence for the installed classifier. Each upgrade must preserve previous hits without new normal errors and show a gain on fresh problems. A final blind panel measures the frozen result. Future AI authors receive a synthetic diagnostic through the existing research worker. New code must pass the existing checks and replay the archived exercises without the teacher.
+
+The replica copies loaded Python rules and selected decision state into an isolated store. It compares dry decisions with blank client histories. The report separates built-in checks, labeled operator examples, parity on recent redacted records and seven-day runtime outcomes. In observe mode it measures what the policy would do. A mismatch or local regression prevents saving the training checkpoint. A missing site database leaves site effectiveness unknown. The loopback option goes further for the bundled reporting service. It runs a second copy of the app with a SQLite backup and separate baseline and candidate proxies. It does not clone a production OS, credentials, identities or external services.
+
 ## Practice on a timer
 
 The defender loop runs the arena once a day against a private copy of the current rules (`defender.timers.arena`, in seconds; `0` turns it off). The result is kept (`arena_last`) and, when spellings stay open, reported through the configured channels. Nothing live changes because of it: rules for your real routes still come from real evidence, from advisories and from the drill, which replays recorded attacks against the guard every six hours. The daily run says where the rules you have would be thin.
+
+When learning, strategy search, the authored learner and evolution timer are enabled, daily practice also runs six league rounds. Set `learning.arena_red_models` to 1, 2 or 3 to opt in to scheduled research calls. The default is zero. Missing profiles or budget leave scheduled practice offline. Training never activates a site rule or authorizes deployment.
 
 ## Not waiting for the observation period
 
@@ -79,7 +100,7 @@ A rule observes for a day before it refuses anyone. An attacker that re-plans wi
 
 ## Reading the output
 
-In scripted runs the archive is measured before the current generation is added, and each result batch advances the search once. Model runs track technique names separately. Their `archive_open` and `open_at_end` fields are null, displayed as “not measured”. The final exam still measures the fixed scripted suite.
+In scripted runs the archive is measured before the current generation is added, and each result batch advances the search once. Model runs track technique names separately. Their `archive_open` and `open_at_end` fields are null, displayed as “not measured”. The separate `defence_replay` panel rechecks up to 64 distinct concrete misses in memory and reports remaining gaps, closures, regressions and omissions. The technique archive remains ungraded. The final exam still measures the fixed scripted suite.
 
 ```
 gen  tried  got through  old ones still open  rules  legitimate  newcomers  new spellings

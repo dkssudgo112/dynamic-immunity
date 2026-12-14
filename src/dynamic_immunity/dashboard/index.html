@@ -190,6 +190,15 @@ function renderOverview(o) {
     const p = o.practice;
     $("progress").textContent += " · Practice misses " + p.got_through_last_day.join("/") +
       " · Still open after learning " + p.open_at_end.join("/") + " · Exam covered " + p.exam.join("/");
+    if (p.league) {
+      const l = p.league;
+      $("progress").textContent += " · Synthetic training round " + l.step + " · Replayed " + l.replayed +
+        " · Red team reproduced " + l.reproduced + " · Closed " + l.closed +
+        " · Open goals " + l.open + "/" + l.goals + " · Independent exam " + l.before.hits + " → " +
+        l.after.hits + "/" + l.after.positive + " · Normal errors " + l.after.harm + "/" + l.after.normal +
+        " · Replica differences " + l.target.different + "/" + l.target.checked;
+    }
+    if (p.league_skipped) $("progress").textContent += " · League skipped · " + p.league_skipped;
   }
   const measures = $("measurements"); clear(measures);
   if (o.research) {

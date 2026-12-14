@@ -213,7 +213,8 @@ class Engine:
         for record in self.store.antibodies(states=("active", "observing")):
             if record["expires"] and record["expires"] < now:
                 from .immune.lifecycle import expire
-                expire(self, record)
+                if not self.store._read_only:
+                    expire(self, record)
                 continue
             data = dict(record["rule"])
             data.update(id=record["id"], state=record["state"], origin=record["origin"])

@@ -15,7 +15,7 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 from dynamic_immunity import config, outcomes
 from dynamic_immunity.adapters.http_proxy import make_server
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.immune import evolution, lifecycle
+from dynamic_immunity.immune import arena_league, arena_twin, evolution, hyper, lifecycle
 
 LOCAL = "127.0.0.1"
 NORMAL = ("/orders?region=local&format=full", "/orders?region=all&format=summary", "/orders?mode=monthly")
@@ -39,7 +39,19 @@ def ledger_contract():
                      + ["GET /ledger?team=north&view=central"]}
 
 
-def serve(root: Path, interval: int = 60, cycles: int = 0):
+@contextmanager
+def _serving(server):
+    with server:
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .05}, daemon=True)
+        worker.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     marker = root / "loopback-v1"
     if not marker.exists():
@@ -57,6 +69,8 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
         conn.commit()
 
     class Reports(BaseHTTPRequestHandler):
+        database = db
+
         def log_message(self, fmt, *args):
             pass
 
@@ -66,7 +80,7 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
                 self.send_error(503 if paused.is_set() else 404)
                 return
             region = parse_qs(url.query).get("region", ["local"])[0]
-            with closing(sqlite3.connect(db)) as conn:
+            with closing(sqlite3.connect(self.database)) as conn:
                 units = conn.execute("SELECT sum(units) FROM orders WHERE region=? OR ?='all'",
                                      (region, region)).fetchone()[0]
             payload = json.dumps({"units": units}).encode()
@@ -111,10 +125,10 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
     for server in (app, proxy):
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def request(path, ip):
+    def request(path, ip, gateway=proxy):
         start = time.monotonic()
         try:
-            with closing(http.client.HTTPConnection(LOCAL, proxy.server_port, timeout=4)) as client:
+            with closing(http.client.HTTPConnection(LOCAL, gateway.server_port, timeout=4)) as client:
                 client.request("GET", path, headers={"X-Forwarded-For": ip, "User-Agent": "Mozilla/5.0 Firefox/140.0",
                                                     "Accept": "application/json", "Accept-Language": "en-US"})
                 response = client.getresponse()
@@ -126,6 +140,41 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
             status = 0
         return status, time.monotonic() - start
 
+    comparison = {"checked": 0, "different": 0, "inconclusive": 0, "extra": 0, "lost": 0, "new_normal_errors": 0}
+
+    def compare_replicas(work):
+        # Only this fixed fixture can be copied. Never accept a database, port, URL or
+        # executable from a model. Run the same application with its own SQLite backup.
+        now = engine.clock()
+        with arena_twin.replica(engine, now) as baseline, arena_twin.replica(engine, now) as candidate:
+            class Copy(Reports):
+                database = baseline.home / "orders.sqlite3"
+
+            with closing(sqlite3.connect(db)) as original, closing(sqlite3.connect(Copy.database)) as backup:
+                original.backup(backup)
+            study = arena_league.practice(engine, rounds=4, seed=rounds, remember=False)
+            if "skipped" in study:
+                comparison["inconclusive"] += len(work)
+                return
+            arena_twin._stage(candidate, evolution.contracts(engine), hyper.current(engine), study["weights"])
+            with _serving(ThreadingHTTPServer((LOCAL, 0), Copy)) as cloned:
+                upstream = f"http://{LOCAL}:{cloned.server_port}"
+                with _serving(make_server(baseline, (LOCAL, 0), upstream)) as old, \
+                        _serving(make_server(candidate, (LOCAL, 0), upstream)) as new:
+                    for path, ip, normal, observed in work:
+                        prior, _ = request(path, ip, old)
+                        trial, _ = request(path, ip, new)
+                        if not {observed, prior, trial} <= {200, 403}:
+                            comparison["inconclusive"] += 1
+                            continue
+                        comparison["checked"] += 1
+                        if prior != observed:
+                            comparison["different"] += 1
+                            continue
+                        comparison["extra"] += not normal and prior == 200 and trial == 403
+                        comparison["lost"] += not normal and prior == 403 and trial == 200
+                        comparison["new_normal_errors"] += normal and prior == 200 and trial == 403
+
     def publish(running):
         data = {"running": running, "pid": os.getpid(), "observed": time.time(), "interval": interval,
                 "app_port": app.server_port, "proxy_port": proxy.server_port,
@@ -134,6 +183,8 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
                 "active_learners": [r["rule"].get("_author_code", "local")
                                     for r in engine.store.antibodies(states=("active",))],
                 "per_workflow": engine.store.get("loopback_workflows", {})}
+        if compare:
+            data["replica"] = comparison
         pending = root / "health.tmp"
         pending.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         pending.replace(root / "health.json")
@@ -153,10 +204,13 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
             allowed = NORMAL + (f"/ledger?team={team}&view=brief",)
             denied = RESTRICTED + (f"/ledger?team={team}&view={team}",)
             metrics = engine.store.get("loopback_workflows", {})
+            work = []
             for i, line in enumerate(allowed + denied):
                 normal = i < len(allowed)
                 ip = f"192.0.2.{i + 1}" if normal else f"198.51.100.{10 + i + 3 * (int(start // interval) % 75)}"
-                code, duration = request(line + f"&batch={1000 + rounds}", ip)
+                path = line + f"&batch={1000 + rounds}"
+                code, duration = request(path, ip)
+                work.append((path, ip, normal, code))
                 verdict = ("ok" if code == 200 else "failed") if normal else (
                     "ok" if code == 403 else "failed" if code == 200 else "unknown")
                 outcomes.record(engine, "loopback", "normal" if normal else "restricted", cycle + str(i),
@@ -178,6 +232,8 @@ def serve(root: Path, interval: int = 60, cycles: int = 0):
                     row["regressions"] += int("protected" in row)
                 else:
                     row["errors"] += 1
+            if compare:
+                compare_replicas(work)
             engine.store.put("loopback_workflows", metrics)
             # Separate a controlled outage from the normal probes. Only a
             # verified return of the original response counts as recovery.
@@ -211,8 +267,9 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--interval", type=int, default=60)
     parser.add_argument("--cycles", type=int, default=0)
+    parser.add_argument("--replica", action="store_true", help="compare two isolated copies of the loopback service")
     options = parser.parse_args()
     if not 10 <= options.interval <= 86400 or options.cycles < 0:
         parser.error("interval must be 10 to 86400 seconds and cycles non-negative")
     os.umask(0o077)
-    serve(options.root, options.interval, options.cycles)
+    serve(options.root, options.interval, options.cycles, compare=options.replica)

@@ -418,19 +418,15 @@ class Defender:
         allowed = [authors.isolated(configured[k]) for k in dict.fromkeys(names) if k in configured]
         return [p for p in allowed if authors.ready(p)] or None
 
-    def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None, signals=False,
-               web=False, workflow=False, sensor=False):
-        from ..immune import benchmarks, discovery, hyper, web_research, meaning, observer
-
-        providers = self._research_provider(manual)
-        if not providers:
-            return {"skipped": "no authorized research provider or learning disabled"}
+    def _research_budget(self):
         store = self.engine.store
         day = int(self.engine.clock() // 86400)
         maximum = min(32, int(self.engine.config["learning"].get("research_calls_per_day", 4)))
 
         def reserve():
             with store.atomic():
+                # Acquire the SQLite writer before reading either daily allowance.
+                store._run("UPDATE kv SET value=value WHERE key='research_budget'")
                 counts = store.get("research_budget", {})
                 used = counts.get("calls", 0) if counts.get("day") == day else 0
                 if used >= maximum or not self._spend():
@@ -439,12 +435,46 @@ class Defender:
 
         counts = store.get("research_budget", {})
         used = counts.get("calls", 0) if counts.get("day") == day else 0
+        return maximum - used, reserve
+
+    def league(self, seed, rounds, count, *, remember, scheduled=False):
+        """Pin each author to a distinct approved research profile, even on transport failure."""
+        from ..immune import arena_league
+        if type(count) is not int or not 0 <= count <= min(rounds, 3):
+            return {"skipped": "choose 0..3 red models and at least one round per model"}
+        routes = []
+        reason = None
+        if count:
+            providers = {}
+            for provider in self._research_provider() or ():
+                providers.setdefault(self.roster.gateway.identity(provider.name), provider)
+            available, reserve = self._research_budget()
+            if len(providers) < count:
+                reason = "too few distinct authorized research profiles"
+            elif available < count:
+                reason = "research budget exhausted"
+            else:
+                pool = list(providers.values())
+                offset = seed % len(pool)
+                routes = [authors.Route([p], reserve) for p in (pool[offset:] + pool[:offset])[:count]]
+            if reason and not scheduled:
+                return {"skipped": reason}
+        return arena_league.practice(self.engine, seed, rounds, routes=routes, remember=remember, reason=reason)
+
+    def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None, signals=False,
+               web=False, workflow=False, sensor=False):
+        from ..immune import benchmarks, discovery, hyper, web_research, meaning, observer
+
+        providers = self._research_provider(manual)
+        if not providers:
+            return {"skipped": "no authorized research provider or learning disabled"}
+        available, reserve = self._research_budget()
         external = benchmark or study_id is not None or (scheduled and benchmarks.pending(self.engine))
         discover = signals or (scheduled and discovery.pending(self.engine))
         grammar = web or (scheduled and web_research.pending(self.engine))
         business = workflow or (scheduled and meaning.pending(self.engine))
         observe = sensor or (scheduled and observer.pending(self.engine))
-        if maximum - used < (2 if not (external or discover or grammar or business or observe) and hyper.installed(self.engine).get("challenger") else 1):
+        if available < (2 if not (external or discover or grammar or business or observe) and hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
         if observe:
             return observer.write(self.engine, authors.Route(providers, reserve))
@@ -474,9 +504,9 @@ class Defender:
     def spar(self) -> dict[str, Any]:
         """Idle-time practice: a simulated attacker against a private, in-memory copy of the current rules.
 
-        Nothing live is touched and nothing is sent anywhere. The result is kept for ``immunity status``
-        and the dashboard, and spellings that the rules do not cover are reported. Rules for the real
-        routes still come from real evidence and from the drill; this says where they would be thin.
+        No exercise is sent upstream. Optional problem designers see synthetic inputs only.
+        Save results for status and the dashboard. The league replays the installed policy and
+        retains training progress without publishing rules.
         """
         from ..immune import arena, evolution
 
@@ -495,6 +525,13 @@ class Defender:
                    "extra_proposals": writer.proposed if writer else None,
                    "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
                    "open_examples": result["open_examples"][:5]}
+        if writer is not None and learning.get("authored", True):
+            league = self.league(int(now // 86400), 6, learning.get("arena_red_models", 0),
+                                 remember=True, scheduled=True)
+            if "skipped" in league:
+                summary["league_skipped"] = league["skipped"]
+            else:
+                summary["league"] = league["summary"]
         gaps = last["escaped"] or result["open_at_end"] or result["exam"][0] < result["exam"][1]
         with self.engine.store.atomic():
             self.engine.store.put("arena_last", summary)

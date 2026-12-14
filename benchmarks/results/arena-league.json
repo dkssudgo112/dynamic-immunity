@@ -1,0 +1,47 @@
+{
+  "protocol": 1,
+  "synthetic_only": true,
+  "seeds": 32,
+  "rounds": 8,
+  "learner": "26f2b2235cf76659",
+  "independent": {
+    "uniform": {
+      "trials": 256,
+      "reproduced": 41,
+      "layouts": 253,
+      "improved": 23,
+      "worse": 0,
+      "positive": 2043,
+      "initial_hits": 1418,
+      "final_hits": 1891,
+      "normal": 5405,
+      "errors": 0,
+      "invalid": 0
+    },
+    "adaptive": {
+      "trials": 256,
+      "reproduced": 115,
+      "layouts": 245,
+      "improved": 32,
+      "worse": 0,
+      "positive": 2043,
+      "initial_hits": 1418,
+      "final_hits": 2008,
+      "normal": 5405,
+      "errors": 0,
+      "invalid": 0
+    }
+  },
+  "continued": {
+    "days": 30,
+    "replayed": 232,
+    "improvements": 1,
+    "initial_hits": 1345,
+    "warm_hits": 1923,
+    "final_hits": 1949,
+    "positive": 1949,
+    "normal": 5037,
+    "errors": 0,
+    "invalid": 0
+  }
+}

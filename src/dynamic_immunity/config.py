@@ -97,6 +97,7 @@ DEFAULTS: dict[str, Any] = {
         "asset_routes": [],  # explicit local package-to-capability bindings
         "authored": True,  # re-use an independently qualified classifier
         "research_calls_per_day": 4,  # only API providers selected for defender.roles.research
+        "arena_red_models": 0,  # opt in to 1..3 synthetic problem designers on the daily timer
         "min_support": 3,
         "observe_seconds": 86400,
         # A match only counts as "normal traffic" when it comes from a client with a clean history this

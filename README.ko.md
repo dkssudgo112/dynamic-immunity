@@ -66,6 +66,7 @@ python -m pip install -e .
 
 immunity demo all
 immunity arena --surface enterprise --seed 1
+immunity arena --surface league --seed 1
 ```
 
 **메모 앱에서 본인 자료만 내보내는 요청과 모든 사용자의 자료를 내보내는 요청을 비교해 보세요.** 처음에는 둘 다 통과합니다. 반복된 전체 내보내기 요청을 분석해 새 규칙을 만들고 관찰을 마치면, 다른 주소에서 같은 작업을 시도해도 차단합니다.
@@ -107,6 +108,8 @@ immunity arena --surface enterprise --seed 1
 | [연구 가설](docs/hypotheses.ko.md) | AI가 과거 실패에서 새 원리를 제안하고 예상 개선 폭을 코드와 함께 기록합니다. | 첫날부터 365일까지 일곱 시점에 같은 기준으로 재검증합니다. 실제 오탐에 따른 철회도 기록합니다. |
 
 기본 설정에서는 실행 중인 Defender가 6시간마다 방어 실험을 진행합니다. [Arena](docs/arena.md)에서는 실제 공격이 없어도 격리된 시나리오로 방어를 시험할 수 있습니다. 주기적으로 새 코드를 작성하려면 [모델에 `research` 역할을 배정](docs/defender.md#model-authored-research)하세요. 모델 호출에는 요금이 발생할 수 있습니다.
+
+매일 [아레나 훈련](docs/arena-league.ko.md)에서 현재 규칙을 복제하고, 담당자가 등록한 업무 예시와 최근 기록으로 판정이 일치하는지 확인합니다. 레드팀은 학습기가 놓친 조건을 바꿔 다시 시험합니다. 검증된 훈련 방법과 미해결 과제는 다음 날에도 이어집니다. 여러 모델에 과제 설계를 맡기는 기능은 선택 사항입니다.
 
 <p align="center">
   <a href="docs/assets/evolution.ko.svg"><img src="docs/assets/evolution.ko.svg" alt="연구 모델이 제안한 코드를 두 차례 비교하고 회귀 검사를 거쳐 학습기를 선택합니다. 학습기가 제안한 규칙은 별도의 재현과 관찰을 거칩니다." width="100%"></a>

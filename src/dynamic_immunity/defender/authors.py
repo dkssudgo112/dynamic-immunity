@@ -9,7 +9,7 @@ from pathlib import Path
 from ..control.model import Refused, require
 from .catalog import offline, valid_id
 from .gateway import Client, Gateway
-from .providers import REGISTRY, CliProvider, ProviderError, Roster
+from .providers import REGISTRY, CliProvider, ProviderError, Refused as ModelRefused, Roster
 
 FLAGS = {
     "codex": ("--ignore-user-config", "--ephemeral", "--sandbox", "--disable"),
@@ -125,7 +125,7 @@ class Route:
                     raw = raw.split("\n", 1)[1][:-3].strip()
                 self.name = provider.name
                 return raw
-            except Refused:
+            except (Refused, ModelRefused):
                 raise
             except (ProviderError, OSError, ValueError, TypeError, AttributeError, KeyError):
                 continue

@@ -66,6 +66,7 @@ python -m pip install -e .
 
 immunity demo all
 immunity arena --surface enterprise --seed 1
+immunity arena --surface league --seed 1
 ```
 
 **Watch two people use the same export feature.** In the notes demo, the app initially accepts both requests. The defender compares repeated bulk exports with ordinary use, proposes a rule and observes its matches. Once the rule is active, it also catches the same bulk operation from a new address.
@@ -107,6 +108,8 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | [Research hypotheses](docs/hypotheses.md) | A model proposes a mechanism and a measurable improvement based on earlier failures. | Freeze the prediction with the programs and retest at seven checkpoints through day 365. Track operator withdrawals separately. |
 
 With Defender running, the default schedule tests defenses every six hours. [Arena](docs/arena.md) supplies isolated scenarios between incidents. To let a model write new code on that schedule, [assign the `research` role](docs/defender.md#model-authored-research). These calls can incur charges.
+
+The [daily arena](docs/arena.md#adaptive-training-on-a-local-replica) copies the loaded decision rules and checks its decisions against operator examples and recent records. The red team varies workflows that exposed gaps. Training carries verified improvements and open problems into the next session. Multiple model authors are optional.
 
 <p align="center">
   <a href="docs/assets/evolution.svg"><img src="docs/assets/evolution.svg" alt="The research model proposes code. Two evaluations and a regression test decide which learner will propose future rules. Each rule goes through replay and observation." width="100%"></a>

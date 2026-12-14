@@ -284,6 +284,14 @@ def _author(provider, archive, guide, history, feedback, stalled):
                         "to decide which invariant to keep. Find work whose result is already certified by "
                         "the independent validator, or derive a cheaper mathematically equivalent test. "
                         "A fast result missing a single hit is a failure.")
+    if "arena" in feedback:
+        user["arena_goal"] = (
+            "The arena also found workflows with simultaneous approvals and shared prerequisites. "
+            "The diagnostic is a fictional training set. Learn from its original arrival order. "
+            "The simulated teacher can sort rows by a weighted sum of bit count, singleton differences, "
+            "and counts of normal and denied rows covering those differences. Your new learn function "
+            "must generalize without that teacher, under changes of order, context and feature numbering. "
+            "Preserve every previously correct decision. The hypothesis still refers to the fixed panels.")
     raw = provider.complete(SYSTEM, json.dumps(user, sort_keys=True), role="research", timeout=60)
     if not isinstance(raw, str) or len(raw) > 16000:
         raise Invalid("oversized reply")
@@ -404,9 +412,15 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     if focus in ("precision", "coverage", "transfer"):
         feedback["research_focus"] = focus
     references = []
+    practice = None
     if registry is not None:
-        from . import hypotheses
+        from . import arena_league, hypotheses
         feedback["experience"] = hypotheses.experience(registry, references)
+        checkpoint = registry.store.get(arena_league.KEY)
+        diagnostic = arena_league.feedback(checkpoint, champion["learn"])
+        if diagnostic:
+            practice = checkpoint
+            feedback["arena"] = diagnostic
     records, proposals = [], []
     stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
                    len(last.get("history", [])))
@@ -457,6 +471,10 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
             continue
         replay = _retest(entry["agent"]["learn"], panels, solved)
         replay["enterprise_losses"] = _enterprise_losses(enterprise, _enterprise(entry["agent"]["learn"], n))
+        if practice:
+            league = arena_league.retention(practice, champion["learn"], entry["agent"]["learn"], n)
+            records[i]["arena"] = league
+            replay["arena_losses"] = league["lost"] + league["invalid"] + league["harm"]
         records[i]["retention"] = replay
         if any(replay.values()):
             records[i]["result"] = "regression"
@@ -570,7 +588,7 @@ def train(engine, provider, *, require_forecast=False):
         # provider configuration or examples into the cross-run index.
         for child in record["children"]:
             metrics = {k: child[k] for k in ("role", "researcher", "parent", "child", "selection", "audit", "retention",
-                                             "hypothesis", "forecast_missing")
+                                             "hypothesis", "forecast_missing", "arena")
                        if k in child}
             memory.record(engine, "research", child.get("child", child["researcher"]), child["result"],
                           generation=record["generation"], active=record["active"], previous=record["old"],

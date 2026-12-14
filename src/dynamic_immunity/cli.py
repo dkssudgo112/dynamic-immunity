@@ -136,6 +136,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         correct, exam = practice["exam"]
         print(f"Practice misses {misses}/{total} · remaining in archive {remaining}/{archived} "
               f"· exam covered {correct}/{exam}")
+        if league := practice.get("league"):
+            print(f"Red team reproduced {league['reproduced']} · closed {league['closed']} · "
+                  f"replica differences {league['target']['different']}/{league['target']['checked']}")
+        if practice.get("league_skipped"):
+            print("League practice skipped · " + practice["league_skipped"])
     if defender.get("last_feed") and defender["last_feed"]["errors"]:
         print("Incomplete feed check · " + ", ".join(defender["last_feed"]["errors"]))
     priority = (defender.get("last_feed") or {}).get("kev")
@@ -892,10 +897,49 @@ def cmd_evolve(args: argparse.Namespace) -> int:
 
 
 def cmd_arena(args: argparse.Namespace) -> int:
-    """Spar with a simulated attacker. A private copy of the rules, in memory; nothing live is touched."""
+    """Run isolated exercises. Only explicit training checkpoints and AI usage are recorded."""
     from .defender.gateway import select
     from .immune import arena
 
+    if (args.remember or args.league_last or args.red_models) and args.surface != "league":
+        _print({"error": "--remember, --red-models and --league-last require --surface league"})
+        return 2
+    if args.surface == "league":
+        from .immune import arena_league
+        from .store import Store
+        if args.attacker not in ("search", "model") or args.writer != "synth":
+            _print({"error": "league uses synthetic workflows. Use evolve --invent for AI research after --remember"})
+            return 2
+        models = args.red_models or (2 if args.attacker == "model" else 0)
+        if models and args.league_last:
+            _print({"error": "--league-last only reads past results"})
+            return 2
+        if not 1 <= args.generations <= arena_league.MAX_ROUNDS:
+            _print({"error": f"league requires 1..{arena_league.MAX_ROUNDS} generations"})
+            return 2
+        home = Path(args.home) if args.home else cfg.find_home()
+        database = home / "immunity.db"
+        if args.league_last:
+            result = {"skipped": "no saved practice"}
+            if database.is_file():
+                store = Store(database, read_only=True)
+                try:
+                    result = store.get(arena_league.KEY + "_last", result)
+                finally:
+                    store.close()
+        elif models:
+            from .defender.loop import Defender
+            result = Defender(_engine(args)).league(args.seed, args.generations, models, remember=args.remember)
+        elif args.remember:
+            result = arena_league.practice(_engine(args), args.seed, args.generations)
+        else:
+            store = Store(database, read_only=True) if database.is_file() else Store(":memory:")
+            try:
+                result = arena_league.practice(Engine(home, store=store), args.seed, args.generations, remember=False)
+            finally:
+                store.close()
+        _print(result) if args.json else print(arena_league.report(result))
+        return int("skipped" in result)
     if args.surface == "enterprise":
         from .control.arena import evaluate, report
         result = evaluate(args.seed, args.generations)
@@ -1387,7 +1431,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--provider", help="defender for the configured normal_check route, or a profile")
     p.add_argument("--model", help="override the Anthropic model or specify an Atlas Cloud model ID")
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
-    p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise"), default="server")
+    p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise", "league"), default="server")
+    practice = p.add_mutually_exclusive_group()
+    practice.add_argument("--remember", action="store_true", help="league: continue and save a synthetic curriculum")
+    practice.add_argument("--league-last", action="store_true", help="league: show the most recent saved trials")
+    p.add_argument("--red-models", type=int, choices=(1, 2, 3),
+                   help="league: ask this many distinct research profiles for independent synthetic challenges")
     p.add_argument("--attacker", choices=("search", "scanner", "reader", "swarm", "model"), default="search",
                    help="many careless addresses, an agent driving scanners, one that read the source, "
                         "a planner with workers that re-plans within the day, "
