@@ -20,7 +20,7 @@ ACTIVE = "web_profile_active"
 PENDING = "web_profile_pending"
 PREVIOUS = "web_profile_previous"
 ADAPTIVE = MODELS.with_name("transfer.json")
-ADAPTIVE_KINDS = ("crossfit", "transfer", "history", "guarded")
+ADAPTIVE_KINDS = ("crossfit", "transfer", "history", "guarded", "extension")
 KINDS = ("contract", "context", "patterns", *ADAPTIVE_KINDS)
 # Reviewed scoring expression from the frozen multi-generation study. Only
 # the formula is portable. The profile and threshold must be learned locally.
@@ -50,6 +50,8 @@ def baseline(kind=None):
         parts.extend([transfer.VERSION, json.loads(ADAPTIVE.read_bytes())])
     if kind == "guarded":
         parts.append(GUARDED)
+    elif kind == "extension":
+        parts.extend([kind, GUARDED])
     return memory.fingerprint(parts)
 
 
@@ -108,6 +110,13 @@ def guarded_profile(spec, rows):
     return web.Program(dict(spec, score=score)), profile, peaks
 
 
+def extension_profile(spec, rows):
+    """Calibrate just the authored term, keeping all built-in policy decisions."""
+    program = web.Program(dict(spec, score=GUARDED["extension"]))
+    profile, peaks = transfer.cross_fit(program, rows)
+    return program, profile, peaks
+
+
 def _adaptive(engine, kind, model, train, calibrate, salt):
     require(calibrate)
     prior = json.loads(ADAPTIVE.read_bytes())
@@ -115,7 +124,7 @@ def _adaptive(engine, kind, model, train, calibrate, salt):
     seen = set()
     rows = []
     counts = {"training": 0, "calibration": 0}
-    if kind in ("crossfit", "guarded"):
+    if kind in ("crossfit", "guarded", "extension"):
         require(train)
         for part, path in (("training", train), ("calibration", calibrate)):
             for row, _, _, _, _, (ref, group) in _records(path, salt, with_group=True):
@@ -127,6 +136,9 @@ def _adaptive(engine, kind, model, train, calibrate, salt):
         if kind == "guarded":
             program, profile, peaks = guarded_profile(spec, rows)
             threshold = 1
+        elif kind == "extension":
+            program, profile, peaks = extension_profile(spec, rows)
+            threshold = guarded_cut(peaks)
         else:
             program = web.Program(spec)
             profile, peaks = transfer.cross_fit(program, rows)

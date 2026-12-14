@@ -149,9 +149,15 @@ def web_replay(root, site):
             require([counts[1, True], counts[1, False], counts[0, True], counts[0, False]] ==
                     [reference[k] for k in ("tp", "fn", "fp", "tn")])
     guarded = load(ARTIFACTS / "web-guarded.json")
-    require(compare(root, site) == guarded["sites"][site])
+    extension = load(ARTIFACTS / "web-extension.json")
+    require(extension["control"] == digest(guarded))
+    scores = compare(root, site, include_extension=True)
+    require(scores.pop("extension") == extension["sites"][site])
+    require(scores == guarded["sites"][site])
     if site in ("csic", "ecml"):
         require(site_check(root, site) == guarded["installation"][site])
+    if site != "wcp":
+        require(site_check(root, site, "extension") == extension["installation"][site])
     print("Verified", site, result["cases"], "requests")
 
 

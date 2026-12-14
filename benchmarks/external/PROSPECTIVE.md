@@ -51,6 +51,12 @@ The recalibration is exploratory because the earlier failures were known. Use fo
 
 CRS 4.31 supplies 4,029 named-rule expectations and 1,031 named non-matches. Applying the CSIC profile out of domain added 816 and 96 respectively. This is a stress test of transfer, not an application-level false positive estimate. See the [CRS comparison](../results/prospective/crs.json).
 
+### Isolating the authored term
+
+After seeing the SR-BH errors, we tested the [standalone term](../results/prospective/web-extension.json) using its existing clean calibration and no threshold search. It adds 1,171 CSIC, 408 ECML, 60 SR-BH and zero open-appsec detections to the packaged engine. It adds zero clean interventions across these four panels. The original engine already intervened on 12,053 SR-BH negatives. Each of the 77 additional SR-BH errors under the combined method also occurred with the recalibrated control alone. This is a post-hoc comparison. Choose a profile before evaluating it on a fresh local cohort. Neither method becomes active without explicit approval.
+
+Separate disposable installations exercised approval, restart and withdrawal for CSIC, ECML and SR-BH. The SR-BH offline evaluation uses all 608,791 test records. The installation reader limits each input to 100,000 rows. Grouping only by request triple exceeded that limit due to repeated inputs. The local check instead keeps observations whose SHA-256 of the eight-byte big-endian time tick followed by the request triple starts with a byte below 32. Of 76,303 selected requests, it recovered six and added no false positives. The rest were never used to train that installation. Its reader excluded 13 training and 453 evaluation requests outside origin form. The validation data have been seen before and do not provide an independent performance estimate.
+
 ## Reproduction without API calls
 
 The [CI check](check_prospective.py) verifies only the recorded lineage, scoring expressions, totals and gates. It cannot rebuild the source data. The independent rebuild below re-trains from the public input files with the frozen, model-written programs. A live model is not expected to return identical text. The two local reproductions used CPython 3.14.2 and 3.13.11 on the same macOS arm64 machine. They are not independent organizations. DuckDB, NumPy and floating point differences may affect exact hashes on other platforms.
@@ -78,6 +84,7 @@ python benchmarks/external/prospective_data.py "$work" guide reserve
 python benchmarks/external/prospective_groups.py "$work" verify 6
 python benchmarks/external/prospective_local.py "$work" "$out/local-audit.json" --verify
 python benchmarks/external/prospective_web.py "$work" "$out/web-guarded.json" --verify
+python benchmarks/external/prospective_web.py "$work" "$out/web-extension.json" --extension --verify
 python benchmarks/external/prospective_controls.py "$work" "$out/extra-controls.json" --verify
 python benchmarks/external/prospective_crs.py "$work" "$out/crs.json" --verify
 python benchmarks/external/host_replay.py "$work" guide

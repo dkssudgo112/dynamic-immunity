@@ -276,7 +276,7 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
-[Ten live model turns across two tasks](benchmarks/external/PROSPECTIVE.md) produced gains on some HTTP panels. Alert triage did not improve consistently across organizations. The optional `guarded` web profile requires local validation and approval. Run `immunity observer --field-report` to compare earlier human judgements with recorded predictions without changing policy.
+[Ten live model turns across two tasks](benchmarks/external/PROSPECTIVE.md) produced gains on some HTTP panels. Alert triage did not improve consistently across organizations. The optional `extension` profile adds the new scoring term alone. The `guarded` profile calibrates both terms. Both require local validation and approval. Run `immunity observer --field-report` to compare earlier human judgements with recorded predictions without changing policy.
 
 ### Site-specific web learning
 

@@ -365,6 +365,25 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertEqual(pair.seen["web.profile"], 1)
         pair.finish()
 
+    def test_standalone_extension_uses_the_local_cut_in_both_runtimes(self):
+        from dynamic_immunity.immune import web_install
+        from dynamic_immunity.innate import web_profile as w
+        salt = b"6"*32
+        normal = w.sample(http_event("GET", "/orders?view=100", {}).view, salt)
+        spec = json.loads(web_install.ADAPTIVE.read_bytes())["cross_fit"]
+        rows = [(f"{i:02x}", normal) for i in range(256)]
+        program, profile, peaks = web_install.extension_profile(spec, rows)
+        model = {"version": 1, "kind": "context", "salt": salt.hex(), "program": program.spec,
+                 "profile": profile, "threshold": web_install.guarded_cut(peaks), "use_history": False,
+                 "variant": "extension", "fold_peaks": peaks}
+        pair = self.profile_pair(model)
+        pair.request("/orders?view=120")
+        pair.request("/orders?extra=120")
+        self.assertNotIn("web.profile", pair.seen)
+        pair.request("/orders?extra=north-shipments-99")
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.finish()
+
     def test_transfer_dictionary_is_local_to_one_field_and_needs_corroboration(self):
         from dynamic_immunity.innate.web_transfer import tokens
         value = list(tokens("orange:blue"))

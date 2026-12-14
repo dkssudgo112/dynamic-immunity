@@ -119,10 +119,30 @@ def check():
     require(winner(frozen)["code"] == candidate()["score"][:-1] + ", " + web_install.GUARDED["extension"] + ")")
     web.Program(dict(candidate(), score=web_install.GUARDED["extension"]))
     checks = corpus["web-guarded"]
+    standalone = corpus["web-extension"]
+    require(standalone["control"] == digest(checks) and standalone["exploratory"])
+    require(standalone["sites"].keys() == checks["sites"].keys())
+    require(set(standalone["installation"]) == {"csic", "ecml", "sr-bh"})
     for name, site in checks["sites"].items():
         arm = site["guarded"]
         require(list(map(web_install.guarded_cut, arm["peaks"])) == arm["cuts"])
-        require(arm["metrics"]["gained"] >= site["previous"]["metrics"]["gained"])
+        single = standalone["sites"][name]
+        require(single["peaks"] == arm["peaks"][1] and single["cut"] == arm["cuts"][1])
+        require(single["metrics"]["threshold"] == single["cut"])
+        for k in ("positive", "negative", "blocked", "cost"):
+            require(single["metrics"][k] == arm["metrics"][k] == site["previous"]["metrics"][k])
+        for k in ("gained", "new_cost"):
+            a, b = single["metrics"][k], site["previous"]["metrics"][k]
+            require(max(a, b) <= arm["metrics"][k] <= a+b)
+        if name in standalone["installation"]:
+            check = standalone["installation"][name]
+            trial, excluded = check["trial"], check["excluded"]
+            evidence = trial["evidence"]
+            require(trial["eligible"] and trial["withdrawn"] and web_install.eligible(evidence))
+            require(evidence["clean"] + evidence["positive"] + excluded["test"] + excluded.get("outside_sample", 0)
+                    == arm["metrics"]["positive"] + arm["metrics"]["negative"])
+            require(trial["restart"]["additional"] == evidence["additional"])
+            require(trial["restart"]["total_clean_hits"] == evidence["prior_clean"])
         if name in checks["installation"]:
             receipt = checks["installation"][name]["trial"]
             require(receipt["eligible"] and receipt["withdrawn"] and not receipt["evidence"]["additional_clean"])

@@ -1,0 +1,185 @@
+{
+  "control": "48489eb8c1ddda626bd50539ee82ff9bf91fe2c5519d24cfd4cf731a3536ae4e",
+  "exploratory": true,
+  "installation": {
+    "csic": {
+      "excluded": {
+        "test": 0,
+        "train": 0
+      },
+      "trial": {
+        "eligible": true,
+        "evidence": {
+          "additional": 1171,
+          "additional_clean": 0,
+          "additional_distinct": 815,
+          "calibration": 6492,
+          "clean": 36000,
+          "clean_distinct": 8996,
+          "conflicting": 10,
+          "positive": 25065,
+          "prior_clean": 0,
+          "prior_positive": 4132,
+          "training": 29508
+        },
+        "restart": {
+          "additional": 1171,
+          "prior": 4132,
+          "total_clean_hits": 0
+        },
+        "withdrawn": true
+      }
+    },
+    "ecml": {
+      "excluded": {
+        "test": 386,
+        "train": 0
+      },
+      "trial": {
+        "eligible": true,
+        "evidence": {
+          "additional": 408,
+          "additional_clean": 0,
+          "additional_distinct": 408,
+          "calibration": 6186,
+          "clean": 10502,
+          "clean_distinct": 10487,
+          "conflicting": 0,
+          "positive": 14724,
+          "prior_clean": 15,
+          "prior_positive": 4591,
+          "training": 18318
+        },
+        "restart": {
+          "additional": 408,
+          "prior": 4591,
+          "total_clean_hits": 15
+        },
+        "withdrawn": true
+      }
+    },
+    "sr-bh": {
+      "excluded": {
+        "outside_sample": 532035,
+        "test": 453,
+        "train": 13
+      },
+      "trial": {
+        "eligible": true,
+        "evidence": {
+          "additional": 6,
+          "additional_clean": 0,
+          "additional_distinct": 6,
+          "calibration": 10306,
+          "clean": 55440,
+          "clean_distinct": 5035,
+          "conflicting": 188,
+          "positive": 20863,
+          "prior_clean": 1524,
+          "prior_positive": 5835,
+          "training": 30895
+        },
+        "restart": {
+          "additional": 6,
+          "prior": 5835,
+          "total_clean_hits": 1524
+        },
+        "withdrawn": true
+      }
+    }
+  },
+  "sites": {
+    "csic": {
+      "cut": 9,
+      "metrics": {
+        "blocked": 4132,
+        "cost": 0,
+        "distinct_cost": 0,
+        "distinct_gain": 827,
+        "gained": 1171,
+        "negative": 36000,
+        "new_cost": 0,
+        "peak": 24,
+        "positive": 25065,
+        "threshold": 9,
+        "untimed_cost": 0,
+        "untimed_gain": 1171
+      },
+      "peaks": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "ecml": {
+      "cut": 21,
+      "metrics": {
+        "blocked": 4983,
+        "cost": 15,
+        "distinct_cost": 0,
+        "distinct_gain": 408,
+        "gained": 408,
+        "negative": 10502,
+        "new_cost": 0,
+        "peak": 33,
+        "positive": 15110,
+        "threshold": 21,
+        "untimed_cost": 0,
+        "untimed_gain": 408
+      },
+      "peaks": [
+        13,
+        10,
+        11,
+        11
+      ]
+    },
+    "sr-bh": {
+      "cut": 22,
+      "metrics": {
+        "blocked": 48111,
+        "cost": 12053,
+        "distinct_cost": 0,
+        "distinct_gain": 36,
+        "gained": 60,
+        "negative": 441378,
+        "new_cost": 0,
+        "peak": 30,
+        "positive": 167413,
+        "threshold": 22,
+        "untimed_cost": 0,
+        "untimed_gain": 60
+      },
+      "peaks": [
+        14,
+        7,
+        14,
+        14
+      ]
+    },
+    "wcp": {
+      "cut": 42,
+      "metrics": {
+        "blocked": 39711,
+        "cost": 340,
+        "distinct_cost": 0,
+        "distinct_gain": 0,
+        "gained": 0,
+        "negative": 64701,
+        "new_cost": 0,
+        "peak": 24,
+        "positive": 55491,
+        "threshold": 42,
+        "untimed_cost": 0,
+        "untimed_gain": 0
+      },
+      "peaks": [
+        27,
+        26,
+        26,
+        26
+      ]
+    }
+  }
+}

@@ -307,6 +307,35 @@ class Profiles(Home):
         self.assertRaises(ValueError, install.guarded_cut, [True]*4)
         self.assertRaises(ValueError, install.guarded_cut, [1, 2, 3])
 
+    def test_extension_requires_its_own_evidence_and_approval(self):
+        fit, cal, plain = self.fixtures("extension", ["view"], "view", "extra")
+        # The other optional channel detects these. Its evidence cannot qualify this one.
+        self.assertIsNone(install.prepare(self.e, "extension", plain, fit, cal)["proof"])
+        clean = [row(i) for i in range(1500, 2530)]
+        held = [row(f"north-shipments-{i}", "extra", True) for i in range(6)]
+        bad = file(self.home, "bad", clean + held + [row("north-shipments-21", "extra")])
+        self.assertIsNone(install.prepare(self.e, "extension", bad, fit, cal)["proof"])
+        labels = file(self.home, "independent", clean + held)
+        pending = self.command("web-profile", "--prepare", "extension", "--train", fit,
+                               "--calibrate", cal, "--validate", labels)
+        self.assertEqual(pending["evidence"]["additional"], 6)
+        self.assertFalse(install.installed(self.e))
+        proof = pending["proof"]
+        self.assertTrue(proof)
+        install.change(self.e, proof)
+        self.reopen()
+        model = install.installed(self.e).model
+        self.assertEqual(model["variant"], "extension")
+        self.assertEqual(model["program"]["score"], install.GUARDED["extension"])
+        self.assertEqual(model["threshold"], install.guarded_cut(model["fold_peaks"]))
+        self.assertNotEqual(install.baseline("guarded"), install.baseline("extension"))
+        self.assertFalse(self.denied("extra"))
+        self.assertTrue(self.e.evaluate(event("/orders?extra=north-shipments-99", dry_run=True)).blocked)
+        with patch.dict(install.GUARDED, margin_percent=100):
+            self.assertIsNone(install.installed(self.e))
+        install.change(self.e, proof, withdraw=True)
+        self.assertIsNone(install.installed(self.e))
+
     def stage(self):
         self.first()
         inbox = self.home / "incoming"
