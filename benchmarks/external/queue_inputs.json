@@ -1,0 +1,57 @@
+{
+  "cidds": {
+    "1": {
+      "bytes": 402679606,
+      "file": "CIDDS-001.zip",
+      "sha256": "5145d13b2c4ee278390743964f242759ffbf2823336dc7361b4d7255a04c54d9"
+    },
+    "2": {
+      "bytes": 214257978,
+      "file": "CIDDS-002.zip",
+      "sha256": "514e02f95d58d7b541cce78ef880330a2a93e66b5f28477e5954a478379ed132"
+    }
+  },
+  "commit": "70bac6246d99cf046186a02e1cce6883e2ffe7ea",
+  "files": {
+    "0": {
+      "bytes": 23048086,
+      "file": "traffic_labels/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv.parquet",
+      "sha256": "7c5876d52189fc01af54bad6cf23afe9f7fbc0e3ca6c3595920754f0c3ba8f66"
+    },
+    "1": {
+      "bytes": 18632427,
+      "file": "traffic_labels/Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv.parquet",
+      "sha256": "4d78cee297c27f1a9947b9384793e587a46c7a3ea89db199553dabddc9835d4a"
+    },
+    "2": {
+      "bytes": 21999571,
+      "file": "traffic_labels/Friday-WorkingHours-Morning.pcap_ISCX.csv.parquet",
+      "sha256": "2c00236b13a69f4b1c222b8f4a89451dc2148cb04a8cd0c45c2a87af51471774"
+    },
+    "3": {
+      "bytes": 65465382,
+      "file": "traffic_labels/Monday-WorkingHours.pcap_ISCX.csv.parquet",
+      "sha256": "dfdcef4b8670e52af54dc4f82174834365a393473e877174cca46d17b12dfd02"
+    },
+    "4": {
+      "bytes": 27901448,
+      "file": "traffic_labels/Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv.parquet",
+      "sha256": "5da010354f0fc1040fd1fe65967096e1063475de8dd30ae4f657c07201d728a7"
+    },
+    "5": {
+      "bytes": 19674280,
+      "file": "traffic_labels/Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv.parquet",
+      "sha256": "d8110c04a7af91124ada1c5ad901c4210879df1af8882dc637767532e7165350"
+    },
+    "6": {
+      "bytes": 52701751,
+      "file": "traffic_labels/Tuesday-WorkingHours.pcap_ISCX.csv.parquet",
+      "sha256": "27e83d518cb093faefd0f883cb4df3ad8b353f150934004f28d0e7962f9f31c4"
+    },
+    "7": {
+      "bytes": 76512727,
+      "file": "traffic_labels/Wednesday-workingHours.pcap_ISCX.csv.parquet",
+      "sha256": "d23a259820b16e1ad54f9f3b58d5727c5032d383015f90bc7c07cebbdf8a7140"
+    }
+  }
+}
