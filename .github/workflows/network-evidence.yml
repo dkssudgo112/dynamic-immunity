@@ -41,6 +41,11 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          # A wheel build leaves metadata in src. Do not let pip see the checkout as an installation.
+          unset PYTHONPATH
           python -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
-          python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
-          python -u benchmarks/external/flow_operator.py "$RUNNER_TEMP/net" "$RUNNER_TEMP/summary.json"
+          python -m venv "$RUNNER_TEMP/clean"
+          installed="$RUNNER_TEMP/clean/bin/python"
+          "$installed" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$installed" -I -c 'import sys, pathlib, dynamic_immunity as di; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$installed" -u benchmarks/external/flow_operator.py "$RUNNER_TEMP/net" "$RUNNER_TEMP/summary.json"

@@ -31,9 +31,12 @@ python3 benchmarks/external/flow_prepare.py "$work" test
 python3 benchmarks/external/flow_study.py "$work" verify
 python3 benchmarks/external/flow_followup.py "$work" --verify
 python3 -I -B benchmarks/external/flow_independent.py "$work"
+unset PYTHONPATH
+python3 -m pip wheel --no-deps -w "$work/wheels" .
 python3 -m venv "$work/env"
-"$work/env/bin/python" -m pip install --no-deps .
+"$work/env/bin/python" -I -m pip install --no-index --no-deps "$work"/wheels/*.whl
 "$work/env/bin/python" benchmarks/external/flow_operator.py "$work" "$work/installed.json"
+export PYTHONPATH=src:benchmarks/external
 ```
 
 The last step writes per-capture timing and aggregate outcomes. It creates temporary pseudonymous JSONL records with new keyed aliases per capture, passes them to the wheel in isolated mode and deletes them. Remove the disposable work directory when finished. Never commit raw captures, aliases or per-device observations.
