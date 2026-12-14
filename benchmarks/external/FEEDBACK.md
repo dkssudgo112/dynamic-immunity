@@ -46,3 +46,63 @@ The first model turn did not displace either control. Before opening any withhel
 ### Exploratory follow-up on different stages of detector history
 
 After inspecting both primary results and the history breakdown, test one specific combination on the same data. Preserve all decisions, review choices and history of the active sampling control. For the binary endpoint use the development-selected authored classifier with its frozen threshold only on a detector's first observed day in a site. For all other cases keep the control classification. Use the same rule on both datasets. Check both the one- and six-intervening-day assumptions, all panels, individual gains and losses and differences from the active control. Compare blind and previously seen rules separately. No model calls or fitting. This analysis reuses exposed outcomes, cannot satisfy a promotion criterion and must not be enabled as an operating policy.
+
+## Outcome
+
+[한국어 상세 안내](../../docs/review-cycle.ko.md) · [Frozen trajectory](../results/selective-feedback/trajectory.json) · [Meter](../results/selective-feedback/usage.json) · [Network](../results/selective-feedback/nad.json) · [Incident](../results/selective-feedback/guide.json)
+
+Neither task passed either promotion test. Six accepted real model turns produced twelve pairs or single scoring programs. Claude Opus 5.5 supplied turns 1, 2, 3 and 5. GPT-5.5 supplied turns 4 and 6. One earlier invalid reply consumed a reservation. Its token counts are estimates, and the provider bill is unknown. See [the protocol](https://github.com/dkssudgo112/dynamic-immunity/commit/0a6585f), [the supplemental registration](https://github.com/dkssudgo112/dynamic-immunity/commit/3d12313) and [the frozen decisions](https://github.com/dkssudgo112/dynamic-immunity/commit/4bf32e4). The supplementary score columns compare the strongest development control with the best authored development challenger. The original leader is retained when no development program wins.
+
+| Evaluation | Control | Authored challenger | TP | FP | FN | TN | F1 |
+|---|---|---|---:|---:|---:|---:|---:|
+| NAD-CD | active | | 156,677 | 527 | 265 | 7,932,496 | 99.75% |
+| NAD-CD | | generation 5, second | 123,255 | 382 | 33,687 | 7,932,641 | 87.86% |
+| GUIDE | active | | 93,677 | 13,632 | 24,753 | 457,183 | 83.00% |
+| GUIDE | | generation 4, first | 90,518 | 10,992 | 27,912 | 459,823 | 82.31% |
+
+- The network task evaluated all 8,089,965 groups over 366 days with 12,078 reviews. The primary review leader fell from 11,824 to 11,822 correct picks. No authored detector overtook active sampling in development. The high control F1 hides [poor specificity on new rules](../results/selective-feedback/nad-history.json). On first observation days the control flagged 216 of 220 unimportant groups. With earlier votes it missed only 56 of 153,132 important groups. No inference about undetected intrusions follows.
+- GUIDE evaluated 603,008 incidents in 4,325 organizations with 38,668 reviews. There were 13,763 unknown grades. The review leader held at 9,694 true-positive choices. The final classification leader gained 2,398 positive incidents and displaced 5,557. The difference in paired F1 had a 95% interval of −1.95 to +0.24 percentage points. [Results by prior votes](../results/selective-feedback/guide-history.json) depend on what each policy chose to review.
+- The [first-day diagnostic](../results/selective-feedback/first-day.json) held the active control's feedback and selections fixed. Substituting the authored flag only on each detector's first day added 30 important network groups with no losses and 186 fewer false flags. All net false-flag savings occurred in one quarter. In GUIDE the same substitution displaced 413 confirmed cases and added 12. These exploratory results reuse observed outcomes.
+- The data reader initially ran two DuckDB processes with the same spill directory. One stopped. We isolated spill directories and rebuilt both inputs. The completed incident audit was byte-identical. The second CSV reader reconstructs every input and outcome independently. A separate history implementation and arithmetic interpreter verify each reported policy's daily order and flag digests. This is reproducibility within the project, pending external review.
+
+### Local operator comparison
+
+Run `immunity review-cycle --help`. Use a private folder per organization, pseudonymization key and profile. Select `nad-control`, `nad-authored`, `guide-control` or `guide-authored` explicitly. Each is an offline advisory experiment. The authored profiles include rejected candidates. Never infer that zero flags means safe. Without feedback some scorers returned no positive flags at all.
+
+Supply one JSON object per group in closed UTC day order, with `scope`, `case`, `detector` and `context` as domain-separated, locally keyed HMAC-SHA-256 aliases in lowercase hex. Include Unix seconds in `at`, group size in `size` (1–1,000,000) and a Boolean `outlier`. Use stable detector and service category aliases, unique case aliases and complete days. Trusted operators may submit selected cases only, with the same `scope`, `case`, actual receipt second `at` and `verdict` of `positive` or `negative`. A verdict received on a later day within 90 days enters learning from the following day. Never backdate verdicts. Conflicts roll back the import.
+
+```sh
+immunity review-cycle days.jsonl --profile guide-control --journal ./private --show-references
+immunity review-cycle next.jsonl --profile guide-control --journal ./private --feedback outcomes.jsonl
+immunity review-cycle --profile guide-control --journal ./private --show-references
+```
+
+The optional journal stores per-scope observations in aggregate and retains selected aliases until the next input more than 90 days after selection. Paired 7/30/90-day reports use the chosen profile's reviewed sample and common history. They do not estimate population false-positive rates. Use protected storage. There is no built-in encryption or wall-clock deletion. The snapshot is bounded at 32 MiB. Daily groups are capped at 250,000 and imports at 2 million groups and 100,000 feedback records.
+
+### Reproduce without model keys
+
+Use the [manual workflow](../../.github/workflows/feedback-evidence.yml) or start in a clean checkout with CPython 3.13, curl, bzip2 and at least 12 GB of private temporary storage. Review the dataset licenses first. To use local copies, put both pinned archives under `$work/source` as `nad-cd.csv.bz2` and `guide.zip`. Otherwise the readers fetch them. The operator replay maps recorded network dates to separate UTC days to preserve the source calendar. Use separate temporary directories outside the repository and delete all raw and intermediate data after validation.
+
+```sh
+set -eu
+umask 077
+work=$(mktemp -d)
+python3.13 -I -m venv "$work/venv"
+py="$work/venv/bin/python"
+"$py" -I -m pip install --no-deps .
+"$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/netflow-replay.txt
+export PYTHONPATH=benchmarks/external PYTHONDONTWRITEBYTECODE=1
+"$py" benchmarks/external/check_feedback.py
+"$py" benchmarks/external/feedback_data.py "$work" dev
+"$py" benchmarks/external/feedback_study.py "$work" --verify
+for panel in nad guide; do
+  "$py" benchmarks/external/feedback_data.py "$work" audit --task "$panel"
+  "$py" benchmarks/external/feedback_audit.py "$work" "$panel" --verify
+  "$py" benchmarks/external/feedback_first.py "$work" --task "$panel" --verify
+  python3.13 -S benchmarks/external/feedback_source.py "$work" "$panel"
+  python3.13 -S benchmarks/external/feedback_independent.py "$work" "$panel" --verify
+  "$py" benchmarks/external/feedback_operator.py "$work" "$panel"
+done
+```
+
+To research new programs, use a new private workspace and an explicitly metered research-only route. Run `feedback_study.py "$work" 0` after preparing development data. For each turn 1–6 run `feedback_author.py "$work/packets" "$n" --home "$home" --profile "$profile"` and then `feedback_study.py "$work" "$n"`. Use a scoped credential only for authoring. Keep failed attempts in the budget. Register new untouched data for any confirmatory study since this release already exposes both outcomes.

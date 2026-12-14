@@ -1,0 +1,73 @@
+name: Delayed feedback evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [development, nad, guide]
+    env:
+      PANEL: ${{ matrix.panel }}
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install a clean wheel and verify the frozen thresholds
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -I -m venv "$RUNNER_TEMP/venv"
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/netflow-replay.txt
+          "$py" -I -c 'import dynamic_immunity as di, sys, pathlib; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$py" benchmarks/external/check_feedback.py
+      - name: Recompute model decisions using a second arithmetic interpreter without credentials
+        if: matrix.panel == 'development'
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          "$py" -u benchmarks/external/feedback_data.py "$RUNNER_TEMP/study" dev
+          "$py" -u benchmarks/external/feedback_study.py "$RUNNER_TEMP/study" --verify
+      - name: Replay each policy on its own delayed feedback
+        if: matrix.panel != 'development'
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          work="$RUNNER_TEMP/study"
+          if [[ "$PANEL" == guide ]]; then
+            "$py" -u benchmarks/external/feedback_data.py "$work" dev --task guide
+          fi
+          "$py" -u benchmarks/external/feedback_data.py "$work" audit --task "$PANEL"
+          "$py" -u benchmarks/external/feedback_audit.py "$work" "$PANEL" --verify
+          "$py" -u benchmarks/external/feedback_first.py "$work" --task "$PANEL" --verify
+      - name: Rebuild every input, review order and flag without DuckDB or the product
+        if: matrix.panel != 'development'
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/study"
+          python -S -u benchmarks/external/feedback_source.py "$work" "$PANEL"
+          python -S -u benchmarks/external/feedback_independent.py "$work" "$PANEL" --verify
+      - name: Check installed comparison profiles and process restarts on the original groups
+        if: matrix.panel != 'development'
+        run: |
+          set -euo pipefail
+          umask 077
+          "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/feedback_operator.py "$RUNNER_TEMP/study" "$PANEL"

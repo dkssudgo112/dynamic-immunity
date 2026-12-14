@@ -87,9 +87,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("work", type=Path)
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--task", choices=TASKS)
     args = ap.parse_args()
+    check(args.verify or not args.task)
     result = {}
-    for task in TASKS:
+    for task in [args.task] if args.task else TASKS:
         rows = batches(args.work, task, True)
         result[task] = {}
         for lag in (2, 7):
@@ -103,6 +105,7 @@ if __name__ == "__main__":
                 flush=True,
             )
     if args.verify:
-        check(result == load(ROOT / "first-day.json"))
+        reference = load(ROOT / "first-day.json")
+        check(all(v == reference[k] for k, v in result.items()))
     else:
         write(args.work / "first-day.json", result)

@@ -288,6 +288,8 @@ Telegram and the dashboard provide buttons by default. Slack and Discord support
 
 ## Results
 
+[Delayed feedback experiments](benchmarks/external/FEEDBACK.md) compare six model generations with eight controls. Try `immunity review-cycle` to track the same reviewed sample over 7, 30 and 90 days. The strongest authored classifier missed more positive cases on both external tasks. Profiles remain advisory.
+
 Compare incident review orders offline with `immunity incident-review`. In [400 withheld GUIDE queues](benchmarks/external/PRIORITY.md), the overlap with expert top-ten lists rose from 2,302 to 2,637 out of 4,000. Confirmed threats among those selections fell from 1,002 to 989. The original list stays visible, and no alert or policy changes.
 
 In the [fixed-workload study](benchmarks/external/QUEUE.md), the original combination selected 103 marked windows in 1,760 reviews. The sixth generation selected 140, gaining 84 and losing 47. Detection fell from 9 to 7 hits in the separate lab. Use `immunity flow-review --queue` for offline comparison. This does not change network enforcement.

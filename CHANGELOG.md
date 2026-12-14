@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record delayed verdicts and compare local daily review profiles with `immunity review-cycle`. [Six real model generations](benchmarks/external/FEEDBACK.md) failed to sustain gains on either external task. No change to alert handling or enforcement.
+
 - Add optional [offline incident review](benchmarks/external/PRIORITY.md) with separate expert ranks, dated operator verdicts and resumable local history. Six model generations improved agreement with expert queues but displaced priority cases and did not establish better threat detection.
 
 - Compare model-written relationship measurements and review rankings under a [constant hourly budget](benchmarks/external/QUEUE.md). Replay consecutive files with `flow-review --queue --queue-from HOUR`. The separate lab and early detection criteria failed, so enforcement remains unchanged.
