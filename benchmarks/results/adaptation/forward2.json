@@ -1,0 +1,25 @@
+{
+  "fingerprint": "af5dd1d485d3fb452a03646c8f3390bcbb0d9b022e02f3ebd4e1c55555f03538",
+  "later_original": {
+    "blocked": 47824,
+    "cost": 10111,
+    "extra": 46,
+    "gain": 11398,
+    "negative": 394800,
+    "novel_extra": 34,
+    "novel_gain": 10305,
+    "positive": 145853
+  },
+  "later_recalibrated": {
+    "blocked": 47824,
+    "cost": 10111,
+    "extra": 46,
+    "gain": 11347,
+    "negative": 394800,
+    "novel_extra": 34,
+    "novel_gain": 10254,
+    "positive": 145853
+  },
+  "pilot_rows": 68138,
+  "remaining": 358
+}

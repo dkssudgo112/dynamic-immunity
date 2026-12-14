@@ -1,5 +1,7 @@
 # Learning HTTP representations, syntax and request history
 
+[Service adaptation and safe relearning](ADAPTATION.md) adds normal-only cross-fitting, transferable dictionaries, authenticated account history and regression-gated model replacement.
+
 [한국어 및 운영 절차](../../docs/web-profiles.ko.md) · [Captured study](../results/web-research/study.json) · [Independent checks](check_web.py) · [Previous feature study](DISCOVERY.md)
 
 A model designs a lossy alphabet, run lengths, grammar orders, time horizon and scoring expression. A local learner fits a different normal profile per service. The [compiler](../../src/dynamic_immunity/innate/web_profile.py) accepts only predefined numeric variables, integer arithmetic, min and max. It emits at most 96 stack instructions. Numbers saturate at one million. All learned programs require evidence of a current deviation. The author cannot read examples, execute Python or grant itself deployment rights.

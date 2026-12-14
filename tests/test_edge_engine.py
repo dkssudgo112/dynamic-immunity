@@ -347,6 +347,24 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertEqual(pair.seen["web.profile"], 1)
         pair.finish()
 
+    def test_transfer_dictionary_is_local_to_one_field_and_needs_corroboration(self):
+        from dynamic_immunity.innate.web_transfer import tokens
+        value = list(tokens("orange:blue"))
+        path = list(tokens("/ledger-429"))
+        config = {"version": 1, "kind": "transfer", "salt": "43"*32, "patterns": [
+            ["v", *value], ["p", *path], ["P", "/", "A", "-", "D", "/"],
+            ["v", *list(tokens("plum:"))], ["v", *list(tokens("red."))]]}
+        pair = self.profile_pair(config)
+        pair.request("/ledger-215")
+        pair.request("/ledger?color=orange")
+        pair.request("/ledger?color=plum:", body=b"red.", method="POST")
+        self.assertNotIn("web.profile", pair.seen)
+        pair.request("/ledger?color=orange:blue")
+        pair.request("/ledger-215/")
+        pair.request("/ledger?color=plum:red.")
+        self.assertEqual(pair.seen["web.profile"], 3)
+        pair.finish()
+
     def test_web_profile_patterns_use_only_values(self):
         from dynamic_immunity.immune import web_install
         from dynamic_immunity.innate import web_profile as w

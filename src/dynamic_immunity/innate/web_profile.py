@@ -379,7 +379,10 @@ class Runtime:
         self.kind = model["kind"]
         self.salt = bytes.fromhex(model["salt"])
         require(len(self.salt) == 32)
-        if self.kind == "contract":
+        if self.kind == "transfer":
+            from .web_transfer import Matcher
+            self.matcher = Matcher(model["patterns"])
+        elif self.kind == "contract":
             require(1 <= len(model["schemas"]) <= 1024)
             self.catalog = frozenset(model["schemas"])
         elif self.kind == "patterns":
@@ -396,13 +399,17 @@ class Runtime:
     def export(self):
         # Ship validated, typed instructions to the native engine. Never parse author text there.
         fields = {k: v for k, v in self.model.items() if k != "program"}
-        if self.kind != "contract":
+        if self.kind not in ("contract", "transfer"):
             program = self.program if self.kind == "context" else self.detector.program
             fields.update(mapping=program.mapping, bands=program.bands, orders=program.orders,
                           window=program.window, code=program.code)
         return fields
 
-    def evaluate(self, row, client, now):
+    def evaluate(self, row, client, now, *, view=None):
+        if self.kind == "transfer":
+            from .web_transfer import fields
+            require(view is not None)
+            return self.matcher.hit(fields(view))
         if self.kind == "contract":
             return outside(self.catalog, row)
         if self.kind == "patterns":
@@ -414,4 +421,4 @@ class Runtime:
 
     def matches(self, view, principal, now, *, dry=False):
         client = None if dry or principal in ("ip:0.0.0.0", "ip:::", "ip:", "") else digest(self.salt, principal)
-        return self.evaluate(sample(view, self.salt), client, now)
+        return self.evaluate(sample(view, self.salt), client, now, view=view)

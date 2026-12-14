@@ -1,0 +1,24 @@
+{
+  "excluded_non_origin_form": {
+    "test": 386,
+    "train": 0
+  },
+  "profile": {
+    "eligible": true,
+    "evidence": {
+      "additional": 167,
+      "additional_clean": 0,
+      "additional_distinct": 167,
+      "calibration": 24504,
+      "clean": 10502,
+      "clean_distinct": 10487,
+      "conflicting": 0,
+      "positive": 14724,
+      "prior_clean": 15,
+      "prior_positive": 4591,
+      "training": 0
+    },
+    "restart_gain": 167,
+    "withdrawn": true
+  }
+}

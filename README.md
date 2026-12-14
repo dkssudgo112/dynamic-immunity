@@ -123,6 +123,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Learner code and selection history | `immunity evolve --lineage` |
 | Predictions, failures, missed checks and field outcomes | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | Site web models, approvals and research | `immunity web-profile` · `immunity web-profile --show ID` |
+| [Authenticated account history and workflow changes](benchmarks/external/ADAPTATION.md) | `immunity web-users` · `immunity web-users --show REF` |
 | New feature programs, measurements and local approvals | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |
@@ -265,6 +266,10 @@ Designated people can approve requests in Slack, Discord or Telegram. A generic 
 ## Results
 
 ### Site-specific web learning
+
+[Cross-service evaluation](benchmarks/external/ADAPTATION.md) found 63 additional clean hits when applying a transferred dictionary directly to ECML. Calibration on clean site traffic added 167 detections with no new clean hits. A higher-recall model added 3,315 detections but failed local approval with one additional clean hit. A model fitted to prior labels on SR-BH added 7,505 detections and 29 clean hits. It also failed the gate.
+
+Defender can retrain from an operator-controlled release directory and replay previous verification sets while the incumbent stays live. A [120-day simulation](benchmarks/results/adaptation/behavior.json) exercises account drift, regression rejection, approval and rollback.
 
 In the [web study](benchmarks/external/WEB.md), GPT-5.4 wrote input encodings and scoring expressions. We compared each approach to the same policy on the same records. The methods are alternatives.
 

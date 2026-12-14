@@ -1,0 +1,51 @@
+{
+  "account_history": {
+    "after_review": 0,
+    "change_alerts": 18,
+    "days": 120,
+    "events": 1452,
+    "restarts": 11,
+    "retained_after_inactivity": 0,
+    "retained_days": 90,
+    "routine_alerts": 0,
+    "timing_alerts": 12,
+    "users": 12
+  },
+  "workflow": {
+    "after_rejection": [
+      false,
+      true,
+      true
+    ],
+    "approved": [
+      false,
+      false,
+      true
+    ],
+    "automatic_review": "review",
+    "before": [
+      false,
+      true,
+      true
+    ],
+    "during_review": [
+      false,
+      true,
+      true
+    ],
+    "lost_by_rejected_candidate": 12,
+    "lost_prior_detections": 0,
+    "repeat": "already evaluated",
+    "restarted": [
+      false,
+      false,
+      true
+    ],
+    "restored": 1200,
+    "rolled_back": [
+      false,
+      true,
+      true
+    ]
+  }
+}

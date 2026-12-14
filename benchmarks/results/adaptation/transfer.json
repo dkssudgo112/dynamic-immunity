@@ -1,0 +1,314 @@
+{
+  "paired": {
+    "ecml": {
+      "models": {
+        "calibrated": {
+          "count": 240,
+          "digest": "28c134fdb320a2483d00d67a8ba7afaac3996cfe5bd31121ffa488a9faed5538"
+        },
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 0,
+          "gain": 167,
+          "negative": 10502,
+          "novel_extra": 0,
+          "novel_gain": 167,
+          "positive": 15110
+        },
+        "cold": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 63,
+          "gain": 418,
+          "negative": 10502,
+          "novel_extra": 63,
+          "novel_gain": 418,
+          "positive": 15110
+        }
+      }
+    },
+    "sr-bh": {
+      "models": {
+        "calibrated": {
+          "count": 300,
+          "digest": "d477dce60b6ed45721f5d7c143262809d21226a10beaa6969a172790df31bc11"
+        },
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        },
+        "history": {
+          "count": 384,
+          "digest": "0ac96e7321de77141dad18e615bac99602f26c467ca327635cb5146f73907162"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 0,
+          "gain": 1,
+          "negative": 441378,
+          "novel_extra": 0,
+          "novel_gain": 1,
+          "positive": 167413
+        },
+        "cold": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 0,
+          "gain": 1,
+          "negative": 441378,
+          "novel_extra": 0,
+          "novel_gain": 1,
+          "positive": 167413
+        },
+        "history": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 29,
+          "gain": 7505,
+          "negative": 441378,
+          "novel_extra": 21,
+          "novel_gain": 7498,
+          "positive": 167413
+        }
+      }
+    },
+    "wcp": {
+      "models": {
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        }
+      },
+      "scores": {
+        "cold": {
+          "blocked": 39711,
+          "cost": 340,
+          "extra": 0,
+          "gain": 3040,
+          "negative": 64701,
+          "novel_extra": 0,
+          "novel_gain": 3040,
+          "positive": 55491
+        }
+      }
+    }
+  },
+  "separate": {
+    "ecml": {
+      "models": {
+        "calibrated": {
+          "count": 306,
+          "digest": "06c6c441ceb0497162673b3a086a0227f2f280227302aeb67c8f4cd0f74b9780"
+        },
+        "cold": {
+          "count": 384,
+          "digest": "a1b83cea7fd8774ecfb71273549f6f891845628a58da4150ec4d8375f128a483"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 0,
+          "gain": 89,
+          "negative": 10502,
+          "novel_extra": 0,
+          "novel_gain": 89,
+          "positive": 15110
+        },
+        "cold": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 68,
+          "gain": 500,
+          "negative": 10502,
+          "novel_extra": 68,
+          "novel_gain": 500,
+          "positive": 15110
+        }
+      }
+    },
+    "sr-bh": {
+      "models": {
+        "calibrated": {
+          "count": 377,
+          "digest": "0338ab53b6aea1541c6c9e745f47dda89f2c94297a9d465a2f3e8e7aff23003e"
+        },
+        "cold": {
+          "count": 384,
+          "digest": "a1b83cea7fd8774ecfb71273549f6f891845628a58da4150ec4d8375f128a483"
+        },
+        "history": {
+          "count": 384,
+          "digest": "e13c97b2623476713c1493c4ce576e8c42398d7cf10eeca404d439cd2fa748c7"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 0,
+          "gain": 3,
+          "negative": 441378,
+          "novel_extra": 0,
+          "novel_gain": 2,
+          "positive": 167413
+        },
+        "cold": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 0,
+          "gain": 4,
+          "negative": 441378,
+          "novel_extra": 0,
+          "novel_gain": 3,
+          "positive": 167413
+        },
+        "history": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 297,
+          "gain": 12040,
+          "negative": 441378,
+          "novel_extra": 262,
+          "novel_gain": 10890,
+          "positive": 167413
+        }
+      }
+    },
+    "wcp": {
+      "models": {
+        "cold": {
+          "count": 384,
+          "digest": "a1b83cea7fd8774ecfb71273549f6f891845628a58da4150ec4d8375f128a483"
+        }
+      },
+      "scores": {
+        "cold": {
+          "blocked": 39711,
+          "cost": 340,
+          "extra": 0,
+          "gain": 12431,
+          "negative": 64701,
+          "novel_extra": 0,
+          "novel_gain": 12431,
+          "positive": 55491
+        }
+      }
+    }
+  },
+  "single": {
+    "ecml": {
+      "models": {
+        "calibrated": {
+          "count": 240,
+          "digest": "28c134fdb320a2483d00d67a8ba7afaac3996cfe5bd31121ffa488a9faed5538"
+        },
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 7,
+          "gain": 1098,
+          "negative": 10502,
+          "novel_extra": 7,
+          "novel_gain": 1098,
+          "positive": 15110
+        },
+        "cold": {
+          "blocked": 4983,
+          "cost": 15,
+          "extra": 1080,
+          "gain": 2481,
+          "negative": 10502,
+          "novel_extra": 1080,
+          "novel_gain": 2481,
+          "positive": 15110
+        }
+      }
+    },
+    "sr-bh": {
+      "models": {
+        "calibrated": {
+          "count": 300,
+          "digest": "d477dce60b6ed45721f5d7c143262809d21226a10beaa6969a172790df31bc11"
+        },
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        },
+        "history": {
+          "count": 384,
+          "digest": "0ac96e7321de77141dad18e615bac99602f26c467ca327635cb5146f73907162"
+        }
+      },
+      "scores": {
+        "calibrated": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 15,
+          "gain": 237,
+          "negative": 441378,
+          "novel_extra": 15,
+          "novel_gain": 237,
+          "positive": 167413
+        },
+        "cold": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 15,
+          "gain": 253,
+          "negative": 441378,
+          "novel_extra": 15,
+          "novel_gain": 253,
+          "positive": 167413
+        },
+        "history": {
+          "blocked": 48111,
+          "cost": 12053,
+          "extra": 2593,
+          "gain": 19768,
+          "negative": 441378,
+          "novel_extra": 2030,
+          "novel_gain": 18137,
+          "positive": 167413
+        }
+      }
+    },
+    "wcp": {
+      "models": {
+        "cold": {
+          "count": 305,
+          "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab"
+        }
+      },
+      "scores": {
+        "cold": {
+          "blocked": 39711,
+          "cost": 340,
+          "extra": 7,
+          "gain": 15340,
+          "negative": 64701,
+          "novel_extra": 7,
+          "novel_gain": 15340,
+          "positive": 55491
+        }
+      }
+    }
+  }
+}

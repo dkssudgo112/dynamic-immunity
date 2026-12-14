@@ -122,6 +122,7 @@ immunity arena --surface enterprise --seed 1
 | 후보 규칙을 배포 없이 시험 | `immunity evolve --preview` |
 | 학습기 코드와 세대별 채택 기록 | `immunity evolve --lineage` |
 | 서비스별 웹 모델, 승인과 연구 이력 | `immunity web-profile` · `immunity web-profile --show ID` |
+| [인증된 계정의 90일 이력과 업무 변경 검토](docs/web-adaptation.ko.md) | `immunity web-users` · `immunity web-users --show REF` |
 | 예측, 반증, 검증 누락과 운영 결과 | `immunity hypotheses` · `immunity hypotheses --show ID` |
 | 새 탐지 함수, 검증 결과와 로컬 승인 | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | [직접 등록한 정상 요청](docs/deployment.md#requests-that-must-keep-working)과 충돌하는 규칙 | `immunity check-normal` |
@@ -265,6 +266,10 @@ Slack·Discord·Telegram에서는 지정된 담당자가 승인할 수 있습니
 ## 검증 결과
 
 ### 웹 서비스별 학습
+
+[새 서비스에 적응하는 방법](docs/web-adaptation.ko.md)을 검증했습니다. ECML에서 다른 서비스의 사전을 그대로 쓰면 정상 요청을 63건 더 막았습니다. 현장 정상 자료로 보정한 뒤에는 이상 요청 167건을 추가 탐지했고 오차단은 늘지 않았습니다. 더 민감한 후보는 3,315건을 더 탐지했지만 오차단 1건으로 승인 기준에 미달했습니다. SR-BH에서 과거 라벨을 쓴 모델도 추가 탐지 7,505건에 오차단 29건이 발생해 승인하지 않았습니다.
+
+서비스의 업무가 바뀌면 Defender가 지정한 자료를 다시 학습하고 과거 검증 기록을 재생합니다. 기존 모델은 승인 전까지 계속 동작합니다. [120일 모의 운영](benchmarks/results/adaptation/behavior.json)에서 계정별 업무 변화, 회귀가 있는 후보 거부, 교체와 복구를 확인했습니다.
 
 [웹 연구](docs/web-profiles.ko.md)에서 GPT-5.4가 입력값을 기호로 바꾸는 방법과 점수식을 작성했습니다. 같은 자료에서 기존 정책과 비교했습니다. 사용 환경에 따라 한 가지 방식을 선택합니다.
 

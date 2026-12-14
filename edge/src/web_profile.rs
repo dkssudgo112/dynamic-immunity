@@ -49,6 +49,7 @@ pub struct Model {
     timed: bool,
     threshold: usize,
     patterns: HashSet<Vec<u8>>,
+    transfer: Option<crate::transfer::Node>,
     catalog: HashSet<String>,
     learned: Value,
 }
@@ -170,9 +171,14 @@ impl Model {
             timed: false,
             threshold: 0,
             patterns: HashSet::new(),
+            transfer: None,
             catalog: HashSet::new(),
             learned: Value::Null,
         };
+        if model.kind == "transfer" {
+            model.transfer = Some(crate::transfer::Node::parse(&raw["patterns"])?);
+            return Some(model);
+        }
         if model.kind == "contract" {
             for s in raw["schemas"].as_array()? {
                 model.catalog.insert(s.as_str()?.to_string());
@@ -336,6 +342,9 @@ impl Model {
         now: f64,
         history: &Mutex<History>,
     ) -> bool {
+        if let Some(matcher) = &self.transfer {
+            return matcher.matches(view);
+        }
         let mut args = Vec::new();
         if let Some(values) = view.get("args").and_then(Value::as_array) {
             for name_value in values.iter().take(32).filter_map(Value::as_str) {

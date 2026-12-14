@@ -1,6 +1,7 @@
 """Operator-only calibration, independent replay, approval and withdrawal of site web models."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -8,7 +9,7 @@ import secrets
 
 from .. import memory
 from ..events import http_event
-from ..innate import web_profile as web
+from ..innate import web_profile as web, web_transfer as transfer
 from ..innate.web_profile import require
 from . import discovery, web_research
 
@@ -17,6 +18,9 @@ MAX_ROWS = 100_000
 MAX_LINE = 128 * 1024
 ACTIVE = "web_profile_active"
 PENDING = "web_profile_pending"
+PREVIOUS = "web_profile_previous"
+ADAPTIVE = MODELS.with_name("transfer.json")
+KINDS = ("contract", "context", "patterns", "crossfit", "transfer", "history")
 
 
 def templates():
@@ -29,11 +33,14 @@ def templates():
     return data
 
 
-def baseline():
-    return memory.fingerprint([discovery.baseline("web"), templates()])
+def baseline(kind=None):
+    parts = [discovery.baseline("web"), templates()]
+    if kind in ("crossfit", "transfer", "history"):
+        parts.extend([transfer.VERSION, json.loads(ADAPTIVE.read_bytes())])
+    return memory.fingerprint(parts)
 
 
-def _records(path, salt, *, labeled=False):
+def _records(path, salt, *, labeled=False, digest=None, with_group=False):
     """Never import a caller's precomputed feature, prior decision or score."""
     last = -1
     with Path(path).open("rb") as f:
@@ -43,6 +50,8 @@ def _records(path, salt, *, labeled=False):
                 return
             require(index < MAX_ROWS and len(line) <= MAX_LINE)
             raw = json.loads(line)
+            if digest is not None:
+                digest.update(memory.fingerprint(raw).encode("ascii"))
             require(type(raw) is dict and set(raw) <= {"method", "target", "body", "content_type",
                                                       "timestamp", "client", "positive"})
             require(all(isinstance(v, str) for k, v in raw.items() if k not in ("timestamp", "positive")))
@@ -61,13 +70,74 @@ def _records(path, salt, *, labeled=False):
             view = event.view
             require(not view.get("unreadable"))
             key = memory.fingerprint([view[k] for k in ("method", "target", "body", "args")])
+            if with_group:
+                triple = b"\0".join(raw.get(k, "").encode("utf-8") for k in ("method", "target", "body"))
+                key = key, hashlib.sha256(triple).hexdigest()
             client = web.digest(salt, raw["client"]) if "client" in raw else None
             yield web.sample(view, salt), client, stamp, event, label, key
 
 
+def _adaptive(engine, kind, model, train, calibrate, salt):
+    require(calibrate)
+    prior = json.loads(ADAPTIVE.read_bytes())
+    require(prior["version"] == transfer.VERSION and prior["origin"] == web_research.identifier(prior["cross_fit"]))
+    seen = set()
+    rows = []
+    counts = {"training": 0, "calibration": 0}
+    if kind == "crossfit":
+        require(train)
+        for part, path in (("training", train), ("calibration", calibrate)):
+            for row, _, _, _, _, (ref, group) in _records(path, salt, with_group=True):
+                seen.add(ref)
+                rows.append((group, row))
+                counts[part] += 1
+        require(counts["training"] >= 1024 and counts["calibration"] >= 256 and len(seen) >= 100)
+        program = web.Program(prior["cross_fit"])
+        profile, peaks = transfer.cross_fit(program, rows)
+        model.update(kind="context", program=program.spec, profile=profile, threshold=max(peaks)+1,
+                     use_history=False, variant=kind, fold_peaks=peaks)
+        return model, seen, counts
+    patterns = set(map(tuple, prior["patterns"]))
+    if kind == "history":
+        require(train)
+        positives, controls = [], []
+        for _, _, _, event, positive, ref in _records(train, salt, labeled=True):
+            seen.add(ref)
+            counts["training"] += 1
+            if positive and engine.evaluate(event).action in ("deny", "decoy"):
+                continue
+            (positives if positive else controls).append((ref, transfer.fields(event.view)))
+        require(counts["training"] >= 1024 and len(positives) >= 6)
+    else:
+        require(not train)
+    clean = set()
+    for _, _, _, event, _, ref in _records(calibrate, salt):
+        clean.add(ref)
+        counts["calibration"] += 1
+        sample = transfer.fields(event.view)
+        if kind == "history":
+            controls.append((ref, sample))
+        else:
+            patterns.difference_update(transfer.pieces(sample))
+    require(counts["calibration"] >= 256 and len(clean-seen) >= 20)
+    if kind == "history":
+        # Prefer the conservative cover. A tiny or repetitive history may
+        # otherwise select only one shape and never provide a second signal.
+        dictionary, selection = transfer.history(positives, controls)
+        model["selection"] = selection
+    else:
+        dictionary = [row for row in prior["patterns"] if tuple(row) in patterns]
+    transfer.validate(dictionary)
+    model.update(kind="transfer", patterns=dictionary, variant=kind)
+    return model, seen | clean, counts
+
+
 def build(engine, kind, train, calibrate, salt, source=None):
-    require(kind in ("contract", "context", "patterns"))
+    require(kind in KINDS)
     model = {"kind": kind, "version": web.VERSION, "salt": salt.hex()}
+    if kind in ("crossfit", "transfer", "history"):
+        require(not source)
+        return _adaptive(engine, kind, model, train, calibrate, salt)
     seen = set()
     if kind == "patterns":
         require(not train and not calibrate and not source)
@@ -128,58 +198,139 @@ def eligible(evidence):
             and evidence["additional_distinct"] >= 3)
 
 
-def prepare(engine, kind, validate, train=None, calibrate=None, source=None):
-    require(not engine.store.get(ACTIVE))
-    stamp = baseline()
-    model, seen, stats = build(engine, kind, train, calibrate, secrets.token_bytes(32), source)
+def _comparison(engine, model, path, seen, incumbent=None):
+    """Paired replay. Each cohort starts with new, separate temporal buffers."""
     runtime = web.Runtime(model)
-    stats.update(clean=0, positive=0, clean_distinct=0, additional_clean=0, additional=0,
-                 additional_distinct=0, prior_clean=0, prior_positive=0)
-    # Identical normalized inputs can carry conflicting labels. Neither label
-    # earns independent credit. Every clean intervention still vetoes activation.
+    old = web.Runtime(incumbent) if incumbent else None
+    stats = dict(clean=0, positive=0, additional_clean=0, additional=0, prior_clean=0, prior_positive=0)
     labels, ambiguous = {}, set()
     clean, gains = set(), set()
+    changes = dict(lost=0, gained=0, restored=0, prior_extra=0, prior_extra_clean=0)
     last = {}
     timed = False
-    for row, client, now, event, pos, ref in _records(validate, runtime.salt, labeled=True):
-        if kind == "context" and runtime.program.timed:
+    digest = hashlib.sha256()
+    for row, client, now, event, pos, ref in _records(path, runtime.salt, labeled=True, digest=digest):
+        if runtime.kind == "context" and runtime.program.timed:
             require(runtime.use_history == bool(client))
             if client:
-                timed |= 0 < now - last.get(client, now) <= runtime.program.window
+                timed |= 0 < now-last.get(client, now) <= runtime.program.window
                 last[client] = now
         if labels.setdefault(ref, pos) != pos:
             ambiguous.add(ref)
-        hit = runtime.evaluate(row, client, now)
+        hit = runtime.evaluate(row, client, now, view=event.view)
+        if old:
+            previous = old.evaluate(web.sample(event.view, old.salt), client, now, view=event.view)
         prior = engine.evaluate(event)
         require(not prior.shed)
         stats["positive" if pos else "clean"] += 1
         if prior.action in ("deny", "decoy"):
             stats["prior_positive" if pos else "prior_clean"] += 1
-        else:
-            if not pos and ref not in seen:
-                clean.add(ref)
-            if hit:
-                stats["additional" if pos else "additional_clean"] += 1
-                if pos and ref not in seen:
-                    gains.add(ref)
+            continue
+        if old:
+            if previous:
+                changes["prior_extra" if pos else "prior_extra_clean"] += 1
+            if pos:
+                changes["lost"] += int(previous and not hit)
+                changes["gained"] += int(not previous and hit)
+            else:
+                changes["restored"] += int(previous and not hit)
+        if not pos and ref not in seen:
+            clean.add(ref)
+        if hit:
+            stats["additional" if pos else "additional_clean"] += 1
+            if pos and ref not in seen:
+                gains.add(ref)
     stats.update(clean_distinct=len(clean-ambiguous), additional_distinct=len(gains-ambiguous),
                  conflicting=len(ambiguous))
     require(stats["clean"] > 0 and (not model.get("use_history") or timed))
-    record = {"model": model, "baseline": stamp, "evidence": stats}
+    return stats, changes, digest.hexdigest(), labels.keys()
+
+
+def _lock(store):
+    # Serialize approval/withdrawal across separate CLI processes before reading either pointer.
+    store._run("UPDATE kv SET value=value WHERE key=?", (ACTIVE,))
+
+
+def _candidate(engine, kind, validate, train, calibrate, source, current, regression):
+    stamp = baseline(kind)
+    model, seen, sizes = build(engine, kind, train, calibrate, secrets.token_bytes(32), source)
+    prior_model = current["record"]["model"] if current else None
+    ledger, earlier = [], []
+    if current:
+        parent = current["record"]
+        expected = parent.get("cohorts", [None])
+        require(len(regression) == len(expected))
+        for path, required in zip(regression, expected):
+            check, diff, digest, examples = _comparison(engine, model, path, seen, prior_model)
+            if required is None:
+                # The first release had counts but no file digest. Require the same
+                # denominators and all original outcomes before anchoring its archive.
+                evidence = parent["evidence"]
+                require(all(check[k] == evidence[k] for k in ("positive", "clean", "prior_clean", "prior_positive")))
+                require(diff["prior_extra"] == evidence["additional"]
+                        and diff["prior_extra_clean"] == evidence["additional_clean"])
+            else:
+                require(digest == required)
+            earlier.append(dict(digest=digest, clean_hits=check["additional_clean"], **diff))
+            ledger.append(digest)
+            seen.update(examples)
+    stats, changes, digest, _ = _comparison(engine, model, validate, seen, prior_model)
+    stats.update(sizes)
+    require(digest not in ledger)
+    record = {"model": model, "baseline": stamp, "evidence": stats, "cohorts": [*ledger, digest]}
+    if current:
+        record.update(parent=current["proof"], regression=earlier, changes=changes)
+    return record
+
+
+def _qualifies(record):
+    if not eligible(record["evidence"]):
+        return False
+    if not record.get("parent"):
+        return True
+    changes = record["changes"]
+    return (bool(record["regression"]) and not any(r["lost"] or r["clean_hits"] for r in record["regression"])
+            and not changes["lost"] and (changes["gained"] > 0 or changes["restored"] > 0))
+
+
+def prepare(engine, kind, validate, train=None, calibrate=None, source=None, *, regression=(), ticket=None):
+    current = engine.store.get(ACTIVE)
+    require(bool(current) == bool(regression))
+    judge = engine
+    if current:
+        from ..engine import Engine
+        verify(current)
+        require(web.RULE_ID not in engine.config.get("disabled_rules", []))
+        # A separate dry evaluator retains the installation's other rules. The
+        # active model stays live throughout fitting and is evaluated explicitly.
+        config = dict(engine.config, disabled_rules=[*engine.config.get("disabled_rules", []), web.RULE_ID])
+        judge = Engine(engine.home, config=config, store=engine.store, clock=engine.clock)
+    version = engine.store.get("rules_version", 0)
+    record = _candidate(judge, kind, validate, train, calibrate, source, current, regression)
+    record["rules_version"] = version
     require(len(json.dumps(record)) <= 16_000_000)
     digest = memory.fingerprint(record)
-    ok = eligible(stats)
+    ok = _qualifies(record)
     with engine.store.atomic():
-        require(not engine.store.get(ACTIVE))
+        _lock(engine.store)
+        require(engine.store.get(ACTIVE) == current and engine.store.get("rules_version", 0) == version)
+        if ticket:
+            from . import web_watch
+            web_watch.commit(engine, ticket, current, ok)
         engine.store.put(PENDING, {"proof": digest, "record": record} if ok else None)
-        memory.record(engine, "signal", digest, "verified" if ok else "refuted", model=kind, **stats)
-    return {"kind": kind, "evidence": stats, "proof": digest if ok else None, "active": False}
+        memory.record(engine, "signal", digest, "verified" if ok else "refuted", model=kind,
+                      parent=record.get("parent"), changes=record.get("changes"), **record["evidence"])
+    if ticket:
+        from .. import notify
+        notify.emit(engine.home, "web-retraining", {"outcome": "review" if ok else "refused"})
+    return {"kind": kind, "evidence": record["evidence"], "proof": digest if ok else None, "active": False,
+            **{k: record[k] for k in ("parent", "regression", "changes") if k in record}}
 
 
 def verify(item):
     record = item["record"]
-    require(item["proof"] == memory.fingerprint(record) and eligible(record["evidence"]))
-    require(record["baseline"] == baseline())
+    require(item["proof"] == memory.fingerprint(record) and _qualifies(record))
+    require(record["baseline"] == baseline(record["model"].get("variant")))
     return web.Runtime(record["model"])
 
 
@@ -193,32 +344,64 @@ def installed(engine):
     return None
 
 
-def change(engine, proof, *, withdraw=False):
+def change(engine, proof, *, withdraw=False, rollback=False):
+    require(not (withdraw and rollback))
     with engine.store.atomic():
-        source = ACTIVE if withdraw else PENDING
-        item = engine.store.get(source)
-        require(item and item["proof"] == proof)
-        if not withdraw:
-            require(not engine.store.get(ACTIVE) and web.RULE_ID not in engine.config.get("disabled_rules", []))
+        _lock(engine.store)
+        live = engine.store.get(ACTIVE)
+        if withdraw or rollback:
+            require(live and live["proof"] == proof)
+            restored = None
+            if rollback:
+                restored = engine.store.get(PREVIOUS)
+                require(restored and restored["proof"] == live["record"].get("parent"))
+                verify(restored)
+            engine.store.put(ACTIVE, restored)
+            engine.store.put(PREVIOUS, None)
+            result = "rolled-back" if rollback else "withdrawn"
+        else:
+            item = engine.store.get(PENDING)
+            require(item and item["proof"] == proof and web.RULE_ID not in engine.config.get("disabled_rules", []))
+            require(item["record"].get("rules_version") == engine.store.get("rules_version", 0))
             verify(item)
+            require(item["record"].get("parent") == (live["proof"] if live else None))
+            if live:
+                verify(live)
+            engine.store.put(PREVIOUS, live)
             engine.store.put(ACTIVE, item)
-        engine.store.put(source, None)
+            result = "retrained" if live else "approved"
+        engine.store.put(PENDING, None)
         engine.store.put("rules_version", engine.clock())
-        memory.record(engine, "signal", proof, "withdrawn" if withdraw else "approved", surface="web")
+        memory.record(engine, "signal", proof, result, surface="web")
     engine.bump_rules()
+    return status(engine)
+
+
+def discard(engine, proof):
+    with engine.store.atomic():
+        _lock(engine.store)
+        pending = engine.store.get(PENDING)
+        require(pending and pending["proof"] == proof)
+        engine.store.put(PENDING, None)
+        memory.record(engine, "signal", proof, "discarded", surface="web")
     return status(engine)
 
 
 def status(engine):
     out = {"loaded": bool(installed(engine)), "mode": engine.config["mode"]}
+    previous = engine.store.get(PREVIOUS)
+    if previous:
+        out["rollback_to"] = previous["proof"]
     for name in (ACTIVE, PENDING):
         item = engine.store.get(name)
         if item:
             record = item["record"]
             model = record["model"]
             out["approved" if name == ACTIVE else "pending"] = {
-                "proof": item["proof"], "kind": model["kind"], "program": model.get("program"),
-                "use_history": model.get("use_history", False),
+                "proof": item["proof"], "kind": model.get("variant", model["kind"]), "program": model.get("program"),
+                "use_history": model.get("use_history", False), "patterns": len(model.get("patterns", [])),
                 "threshold": model.get("threshold"), "schema_count": len(model.get("schemas", [])),
-                "evidence": record["evidence"]}
+                "selection": model.get("selection"), "fold_peaks": model.get("fold_peaks"),
+                "evidence": record["evidence"], "cohorts": record.get("cohorts"), "parent": record.get("parent"),
+                "changes": record.get("changes"), "regression": record.get("regression")}
     return out

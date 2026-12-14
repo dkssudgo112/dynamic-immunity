@@ -488,30 +488,66 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_web_profile(args: argparse.Namespace) -> int:
-    from .immune import web_install, web_research
+def cmd_web_users(args: argparse.Namespace) -> int:
+    from .immune import web_users
     home = Path(args.home) if args.home else cfg.find_home()
     if not (home / "config.json").is_file():
         print("Initialize the web service home first.", file=sys.stderr)
         return 2
     engine = _engine(args)
     try:
-        if not args.prepare and (args.train or args.calibrate or args.validate or args.study):
+        if args.accept:
+            result = web_users.accept(engine, *args.accept)
+        elif args.forget:
+            result = web_users.forget(engine, args.forget)
+        else:
+            result = web_users.review(engine, args.show)
+        _print(result)
+        return 0
+    except (ValueError, KeyError, TypeError):
+        print("Unknown or expired account history, or review evidence changed.", file=sys.stderr)
+        return 2
+
+
+def cmd_web_profile(args: argparse.Namespace) -> int:
+    from .immune import web_install, web_research, web_watch
+    home = Path(args.home) if args.home else cfg.find_home()
+    if not (home / "config.json").is_file():
+        print("Initialize the web service home first.", file=sys.stderr)
+        return 2
+    engine = _engine(args)
+    try:
+        if not (args.prepare or args.retrain or args.stage) and (args.train or args.calibrate or args.validate or args.study):
             raise ValueError
-        if args.prepare:
+        if bool(args.retrain or args.stage) != bool(args.regression):
+            raise ValueError
+        if args.stage:
+            if args.study:
+                raise ValueError
+            result = web_watch.stage(engine, args.stage, args.train, args.calibrate, args.validate, args.regression)
+        elif args.prepare or args.retrain:
             if not args.validate:
                 raise ValueError
-            result = web_install.prepare(engine, args.prepare, args.validate, args.train, args.calibrate, args.study)
-        elif args.approve or args.withdraw:
-            result = web_install.change(engine, args.approve or args.withdraw, withdraw=bool(args.withdraw))
+            result = web_install.prepare(engine, args.prepare or args.retrain, args.validate, args.train,
+                                         args.calibrate, args.study, regression=args.regression)
+        elif args.watch or args.stop_watch:
+            result = web_watch.configure(engine, args.watch)
+        elif args.refresh:
+            result = web_watch.refresh(engine)
+        elif args.discard:
+            result = web_install.discard(engine, args.discard)
+        elif args.approve or args.withdraw or args.rollback:
+            result = web_install.change(engine, args.approve or args.withdraw or args.rollback,
+                                        withdraw=bool(args.withdraw), rollback=bool(args.rollback))
         elif args.show:
             result = web_research.report(engine, args.show)
         else:
             result = web_install.status(engine)
+            result["watch"] = web_watch.status(engine)
             result["studies"] = [dict(r) for r in engine.store._all(
                 "SELECT id,created,phase FROM web_studies ORDER BY created DESC LIMIT 50")]
         _print(result)
-        return int(bool(args.prepare and not result.get("proof")))
+        return int(bool((args.prepare or args.retrain) and not result.get("proof")))
     except (KeyError, ValueError, OSError, OverflowError, RecursionError, TypeError):
         print("Web profile unchanged. Check the input files, active profile and approval digest.", file=sys.stderr)
         return 2
@@ -1076,14 +1112,29 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
     from .dreaming import TOPICS
+    p = add("web-users", cmd_web_users, "inspect long-term authenticated account activity")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--show", metavar="REF", help="view masked account history and a proposed change")
+    group.add_argument("--accept", nargs=2, metavar=("REF", "PROOF"), help="accept reviewed behavioral changes")
+    group.add_argument("--forget", metavar="REF", help="remove this account history")
     p = add("web-profile", cmd_web_profile, "fit and verify a web model for a single protected service")
     group = p.add_mutually_exclusive_group()
-    group.add_argument("--prepare", choices=("patterns", "contract", "context"), help="measure a model offline")
+    from .immune.web_install import KINDS as web_models
+    group.add_argument("--prepare", choices=web_models, help="measure a model offline")
+    group.add_argument("--retrain", choices=web_models, help="compare against the active profile without replacing it")
+    group.add_argument("--rollback", metavar="PROOF", help="restore the preceding approved profile")
+    group.add_argument("--watch", metavar="DIRECTORY", help="review new retraining inputs on each Defender cycle")
+    group.add_argument("--stage", choices=web_models, help="copy a training release to the configured watch directory")
+    group.add_argument("--stop-watch", action="store_true", help="stop automatic evaluation")
+    group.add_argument("--refresh", action="store_true", help="evaluate a new local release now")
+    group.add_argument("--discard", metavar="PROOF", help="drop a pending proposal")
+    p.add_argument("--regression", action="append", default=[], metavar="JSONL",
+                   help="prior validation cohort, repeat in original order")
     group.add_argument("--show", metavar="ID", help="read a representation study")
     group.add_argument("--approve", metavar="PROOF", help="activate the verified profile")
     group.add_argument("--withdraw", metavar="PROOF", help="remove the approved profile")
     p.add_argument("--study", nargs=2, metavar=("ID", "PROGRAM"), help="use a supported new context model")
-    p.add_argument("--train", metavar="JSONL", help="trusted examples for contract or context")
+    p.add_argument("--train", metavar="JSONL", help="trusted examples, labeled for history")
     p.add_argument("--calibrate", metavar="JSONL", help="separate clean examples")
     p.add_argument("--validate", metavar="JSONL", help="labeled independent requests")
     p = add("signals", cmd_signals, "research original detectors without changing live policy")

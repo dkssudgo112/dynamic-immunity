@@ -27,7 +27,7 @@ def manifest(site):
     return (site, profile.VERSION, discovery.baseline("web"))
 
 
-def sr_cases(root):
+def sr_cases(root, *, include_labeled_history=False):
     # One recorded source address across the timed rows. This is a pooled stream.
     csv.field_size_limit(16 << 20)
     file = next(panels.verified(root, SR_BH))
@@ -46,7 +46,7 @@ def sr_cases(root):
             hour, minute, second = map(int, stamp[12:20].split(":"))
             tick = day * 86400 + hour * 3600 + minute * 60 + second
             if day == 17:
-                if row[24] != "1":
+                if row[24] != "1" and not include_labeled_history:
                     continue
                 phase = "train"
             else:

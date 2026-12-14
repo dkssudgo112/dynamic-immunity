@@ -1,5 +1,7 @@
 # 웹 애플리케이션의 정상 동작과 요청 문법 학습
 
+[새 서비스 적응과 안전한 재학습](web-adaptation.ko.md)에서 `transfer`, `crossfit`, `history` 사용법, 계정별 장기 이력과 업무 변경 검증을 설명한다.
+
 [실험 절차와 데이터 출처](../benchmarks/external/WEB.md) · [후보와 전체 결과](../benchmarks/results/web-research/) · [Python 구현](../src/dynamic_immunity/innate/web_profile.py) · [Rust 구현](../edge/src/web_profile.rs)
 
 같은 요청이라도 주문 API와 문서 편집기에서 정상적인 입력 형식은 다르다. Dynamic Immunity는 서비스별로 신뢰하는 요청을 학습하고, 새로운 형식이나 연속 요청이 실제로 위험을 구분하는지 따로 시험할 수 있다. **기본 차단 정책은 유지된다.** 운영자가 해당 서비스에 승인한 모델만 추가 판정에 참여한다.
@@ -100,7 +102,7 @@ immunity --home "$home" web-profile --approve PROOF
 immunity --home "$home" memory --kind signal
 ```
 
-`PROOF`는 검토한 모델과 측정 결과에 연결되는 해시다. 입력 자료의 진위나 사람의 신원을 인증하는 서명이 아니다. 검증 파일과 설치 DB에 대한 쓰기 권한을 보호한다. 관찰 모드에서는 승인 후에도 판정만 기록한다. 기본 정책 또는 모델 패키지가 달라지면 기존 승인을 재검사하며 증거가 맞지 않으면 로드하지 않는다. 교체하려면 현재 승인된 해시로 먼저 철회한다.
+`PROOF`는 검토한 모델과 측정 결과에 연결되는 해시다. 입력 자료의 진위나 사람의 신원을 인증하는 서명이 아니다. 검증 파일과 설치 DB에 대한 쓰기 권한을 보호한다. 관찰 모드에서는 승인 후에도 판정만 기록한다. 기본 정책 또는 모델 패키지가 달라지면 기존 승인을 재검사하며 증거가 맞지 않으면 로드하지 않는다. 교체할 때는 [재학습과 이전 버전 복구 절차](web-adaptation.ko.md)를 사용한다. 아래 명령은 프로필을 완전히 철회하는 경우에 사용한다.
 
 ```sh
 immunity --home "$home" web-profile --withdraw PROOF

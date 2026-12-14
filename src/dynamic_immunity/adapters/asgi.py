@@ -26,8 +26,10 @@ MAX_TARPITS = 32
 
 
 class ImmunityMiddleware:
-    def __init__(self, app: Any, engine: Engine | None = None, home: str | None = None) -> None:
+    def __init__(self, app: Any, engine: Engine | None = None, home: str | None = None, *,
+                 authenticated_user: Callable[[Scope], tuple[str, str] | None] | None = None) -> None:
         self.app = app
+        self.authenticated_user = authenticated_user
         self.engine = engine or Engine.open(home)
         self._tarpits = 0       # responses being slowed down right now; see MAX_TARPITS in the WSGI adapter
 
@@ -73,6 +75,12 @@ class ImmunityMiddleware:
             await self.app(scope, replay, send)
             return
 
+        if self.authenticated_user:
+            try:
+                identity = self.authenticated_user(scope)
+                await loop.run_in_executor(None, engine.record_identity, event, decision, identity)
+            except Exception as exc:
+                notify.emit(engine.home, "guard-failure", {"where": "asgi-account", "error": type(exc).__name__})
         if decision.enforced:
             if decision.delay_ms and self._tarpits < MAX_TARPITS:
                 self._tarpits += 1

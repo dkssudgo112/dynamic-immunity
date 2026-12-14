@@ -67,8 +67,10 @@ def _inspect(environ: dict[str, Any], limit: int) -> bytes:
 
 
 class ImmunityMiddleware:
-    def __init__(self, app: Callable[..., Iterable[bytes]], engine: Engine | None = None, home: str | None = None):
+    def __init__(self, app: Callable[..., Iterable[bytes]], engine: Engine | None = None, home: str | None = None,
+                 *, authenticated_user: Callable[[dict], tuple[str, str] | None] | None = None):
         self.app = app
+        self.authenticated_user = authenticated_user
         self.engine = engine or Engine.open(home)
         # A slowed response holds a worker. Only so many at a time, or the clients being slowed
         # down would decide how many workers are left for everyone else.
@@ -94,6 +96,12 @@ class ImmunityMiddleware:
             notify.emit(engine.home, "guard-failure", {"where": "wsgi", "error": type(exc).__name__})
             return self.app(environ, start_response)
 
+        if self.authenticated_user:
+            try:
+                identity = self.authenticated_user(environ)
+                engine.record_identity(event, decision, identity)
+            except Exception as exc:
+                notify.emit(engine.home, "guard-failure", {"where": "wsgi-account", "error": type(exc).__name__})
         if decision.enforced:
             if decision.delay_ms and self._tarpits.acquire(blocking=False):
                 try:

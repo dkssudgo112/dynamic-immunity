@@ -1,0 +1,34 @@
+{
+  "history": {
+    "controls": 83815,
+    "digest": "0ac96e7321de77141dad18e615bac99602f26c467ca327635cb5146f73907162",
+    "offered": 32794,
+    "recovered": 128628,
+    "size": 384,
+    "vetoed": 11661
+  },
+  "history2": {
+    "controls": 83815,
+    "digest": "e13c97b2623476713c1493c4ce576e8c42398d7cf10eeca404d439cd2fa748c7",
+    "offered": 32794,
+    "recovered": 124605,
+    "size": 384,
+    "vetoed": 11661
+  },
+  "source": {
+    "controls": 267865,
+    "digest": "0f61b749bf7cda6c05a93dd12f0c0748027f4eeb9f79ddbad60495709a56bdab",
+    "offered": 45570,
+    "recovered": 18362,
+    "size": 305,
+    "vetoed": 19090
+  },
+  "source2": {
+    "controls": 267865,
+    "digest": "a1b83cea7fd8774ecfb71273549f6f891845628a58da4150ec4d8375f128a483",
+    "offered": 45570,
+    "recovered": 18002,
+    "size": 384,
+    "vetoed": 19090
+  }
+}

@@ -30,6 +30,7 @@ mod rules;
 mod server;
 mod spool;
 mod store;
+mod transfer;
 #[cfg(test)]
 mod trials;
 mod world;

@@ -454,6 +454,19 @@ class Engine:
             notify.emit(self.home, "fever", {"until": self._fever_until, "escalations": len(recent)})
 
     # ── the decision ──────────────────────────────────────
+    def evaluate_authenticated(self, event: Event, *, tenant: str, subject: str) -> Decision:
+        """Use account identifiers supplied by the application's own authentication layer."""
+        decision = self.evaluate(event)
+        self.record_identity(event, decision, (tenant, subject))
+        return decision
+
+    def record_identity(self, event, decision, identity):
+        from .immune import web_users
+        try:
+            web_users.note(self, event, decision, identity)
+        except Exception as exc:
+            notify.emit(self.home, "guard-failure", {"where": "web-user", "error": type(exc).__name__})
+
     def evaluate(self, event: Event) -> Decision:
         now = self.clock()
         self._refresh(now)
@@ -980,6 +993,12 @@ class Engine:
                        "observed": [r[8:] for r in row["rules"] if r.startswith("observe:")],
                        "surface": row["surface"], "principal": row["principal"], "path": ""}
         good = ok if ok is not None else (status is not None and status < 400)
+        if pending.get("account_receipt"):
+            from .immune import web_users
+            try:
+                web_users.complete(self, pending["account_receipt"], status, ok)
+            except Exception as exc:
+                notify.emit(self.home, "guard-failure", {"where": "web-user-feedback", "error": type(exc).__name__})
         if pending["surface"] == "server" and status is not None:
             if pending.get("stored", True):     # most requests leave no event behind to write the outcome to
                 self.store.set_outcome(event_id, str(status))

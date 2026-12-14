@@ -279,6 +279,10 @@ class Defender:
             elif kind == "antibody" and alert.get("state") in ("active", "rejected"):
                 self.outbox.notify("antibody", f"Antibody {alert.get('id')} is now {alert.get('state')}",
                                    str(alert.get("why", "")), severity="info", untrusted=str(alert.get("title", "")))
+            elif kind in ("web-user-change", "web-retraining"):
+                title = ("Review authenticated account changes with immunity web-users" if kind == "web-user-change"
+                         else "Review the local training result with immunity web-profile")
+                self.outbox.notify(kind, title, severity="warning", dedupe=f"{kind}:{int(self.engine.clock()//3600)}")
             elif kind in ("fever", "canary", "tool-drift", "tool-held", "guard-overload", "edge-missed", "edge-diverged"):
                 self.outbox.notify(kind, f"Engine alert: {kind}", severity="critical" if kind == "canary" else "warning",
                                    untrusted=json.dumps({k: v for k, v in alert.items() if k not in ("ts", "kind")})[:600])
@@ -333,9 +337,14 @@ class Defender:
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
+                from ..immune import web_users
+                web_users.prune(self.engine)
                 self.engine.store.put("outcome_prune_at", self.engine.clock() + outcomes.DAY)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
+            if self.engine.store.get("web_retraining"):
+                from ..immune import web_watch
+                web_watch.refresh(self.engine)
             return changed
         if kind == "patrol":
             return self.patrol()

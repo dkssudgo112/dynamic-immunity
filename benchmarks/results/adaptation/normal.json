@@ -1,0 +1,150 @@
+{
+  "csic": {
+    "fit": 36000,
+    "margin": {
+      "blocked": 4132,
+      "cost": 0,
+      "distinct_cost": 0,
+      "distinct_gain": 2203,
+      "gained": 3620,
+      "negative": 36000,
+      "new_cost": 0,
+      "peak": 48,
+      "positive": 25065,
+      "threshold": 14,
+      "untimed_cost": 0,
+      "untimed_gain": 3620
+    },
+    "max": {
+      "blocked": 4132,
+      "cost": 0,
+      "distinct_cost": 2,
+      "distinct_gain": 2882,
+      "gained": 5040,
+      "negative": 36000,
+      "new_cost": 2,
+      "peak": 48,
+      "positive": 25065,
+      "threshold": 11,
+      "untimed_cost": 2,
+      "untimed_gain": 5040
+    },
+    "peaks": [
+      7,
+      10,
+      8,
+      10
+    ]
+  },
+  "ecml": {
+    "fit": 24504,
+    "margin": {
+      "blocked": 4983,
+      "cost": 15,
+      "distinct_cost": 1,
+      "distinct_gain": 1310,
+      "gained": 1310,
+      "negative": 10502,
+      "new_cost": 1,
+      "peak": 16,
+      "positive": 15110,
+      "threshold": 11,
+      "untimed_cost": 1,
+      "untimed_gain": 1310
+    },
+    "max": {
+      "blocked": 4983,
+      "cost": 15,
+      "distinct_cost": 1,
+      "distinct_gain": 3315,
+      "gained": 3315,
+      "negative": 10502,
+      "new_cost": 1,
+      "peak": 16,
+      "positive": 15110,
+      "threshold": 9,
+      "untimed_cost": 1,
+      "untimed_gain": 3315
+    },
+    "peaks": [
+      8,
+      8,
+      6,
+      7
+    ]
+  },
+  "sr-bh": {
+    "fit": 41214,
+    "margin": {
+      "blocked": 48111,
+      "cost": 12053,
+      "distinct_cost": 149,
+      "distinct_gain": 858,
+      "gained": 858,
+      "negative": 441378,
+      "new_cost": 150,
+      "peak": 53,
+      "positive": 167413,
+      "threshold": 28,
+      "untimed_cost": 150,
+      "untimed_gain": 858
+    },
+    "max": {
+      "blocked": 48111,
+      "cost": 12053,
+      "distinct_cost": 233,
+      "distinct_gain": 935,
+      "gained": 935,
+      "negative": 441378,
+      "new_cost": 234,
+      "peak": 53,
+      "positive": 167413,
+      "threshold": 22,
+      "untimed_cost": 234,
+      "untimed_gain": 935
+    },
+    "peaks": [
+      21,
+      15,
+      15,
+      15
+    ]
+  },
+  "wcp": {
+    "fit": 129992,
+    "margin": {
+      "blocked": 39711,
+      "cost": 340,
+      "distinct_cost": 0,
+      "distinct_gain": 0,
+      "gained": 0,
+      "negative": 64701,
+      "new_cost": 0,
+      "peak": 13,
+      "positive": 55491,
+      "threshold": 46,
+      "untimed_cost": 0,
+      "untimed_gain": 0
+    },
+    "max": {
+      "blocked": 39711,
+      "cost": 340,
+      "distinct_cost": 0,
+      "distinct_gain": 0,
+      "gained": 0,
+      "negative": 64701,
+      "new_cost": 0,
+      "peak": 13,
+      "positive": 55491,
+      "threshold": 37,
+      "untimed_cost": 0,
+      "untimed_gain": 0
+    },
+    "peaks": [
+      35,
+      35,
+      35,
+      36
+    ]
+  }
+}
