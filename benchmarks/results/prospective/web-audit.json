@@ -1,0 +1,558 @@
+{
+  "frozen": "68b62dfe5aa9079f7716ba1719b29189acb669a339f69749cb10275845943159",
+  "panels": {
+    "csic": {
+      "base": {
+        "fn": 20933,
+        "fp": 0,
+        "gained": 0,
+        "lost": 0,
+        "new_false": 0,
+        "restored": 0,
+        "tn": 36000,
+        "tp": 4132
+      },
+      "cal": "c53f62c7358a843b2806dad6c19261192d9b3f22d69403b44af091553acd1449",
+      "cases": 61065,
+      "conflicts": 0,
+      "input": "3b33693dbac560443e867352e286e480b68f5baa8f0c341076b0d1ef943fba47",
+      "new_unique": 24949,
+      "scores": {
+        "g1_1": {
+          "all": {
+            "fn": 14731,
+            "fp": 14,
+            "gained": 6202,
+            "lost": 0,
+            "new_false": 14,
+            "restored": 0,
+            "tn": 35986,
+            "tp": 10334
+          },
+          "cut": 8,
+          "new_unique": {
+            "fn": 9495,
+            "fp": 14,
+            "gained": 3925,
+            "lost": 0,
+            "new_false": 14,
+            "restored": 0,
+            "tn": 8982,
+            "tp": 6458
+          }
+        },
+        "previous": {
+          "all": {
+            "fn": 14731,
+            "fp": 14,
+            "gained": 6202,
+            "lost": 0,
+            "new_false": 14,
+            "restored": 0,
+            "tn": 35986,
+            "tp": 10334
+          },
+          "cut": 8,
+          "new_unique": {
+            "fn": 9495,
+            "fp": 14,
+            "gained": 3925,
+            "lost": 0,
+            "new_false": 14,
+            "restored": 0,
+            "tn": 8982,
+            "tp": 6458
+          }
+        }
+      },
+      "selected_by_generation": [
+        "previous",
+        "g1_1",
+        "g1_1",
+        "g1_1",
+        "g1_1"
+      ]
+    },
+    "ecml": {
+      "base": {
+        "fn": 10127,
+        "fp": 15,
+        "gained": 0,
+        "lost": 0,
+        "new_false": 0,
+        "restored": 0,
+        "tn": 10487,
+        "tp": 4983
+      },
+      "cal": "10d0c9215fc23e1da47aab9fe7388e497973bef562a3d939ad14747631fc98e7",
+      "cases": 25612,
+      "conflicts": 0,
+      "input": "0c12db840d978cd70f1804cdfee1ac0c66c00d3497f261d8a8c22bc0ee6e52e3",
+      "new_unique": 24231,
+      "scores": {
+        "g1_1": {
+          "all": {
+            "fn": 6658,
+            "fp": 16,
+            "gained": 3469,
+            "lost": 0,
+            "new_false": 1,
+            "restored": 0,
+            "tn": 10486,
+            "tp": 8452
+          },
+          "cut": 14,
+          "new_unique": {
+            "fn": 6417,
+            "fp": 16,
+            "gained": 3469,
+            "lost": 0,
+            "new_false": 1,
+            "restored": 0,
+            "tn": 10486,
+            "tp": 7312
+          }
+        },
+        "previous": {
+          "all": {
+            "fn": 6249,
+            "fp": 17,
+            "gained": 3878,
+            "lost": 0,
+            "new_false": 2,
+            "restored": 0,
+            "tn": 10485,
+            "tp": 8861
+          },
+          "cut": 9,
+          "new_unique": {
+            "fn": 6008,
+            "fp": 17,
+            "gained": 3878,
+            "lost": 0,
+            "new_false": 2,
+            "restored": 0,
+            "tn": 10485,
+            "tp": 7721
+          }
+        }
+      },
+      "selected_by_generation": [
+        "previous",
+        "g1_1",
+        "g1_1",
+        "g1_1",
+        "g1_1"
+      ]
+    },
+    "sr-bh": {
+      "base": {
+        "fn": 119302,
+        "fp": 12053,
+        "gained": 0,
+        "lost": 0,
+        "new_false": 0,
+        "restored": 0,
+        "tn": 429325,
+        "tp": 48111
+      },
+      "cal": "20f7286ddac2a838b60d6f953145c69bf95523828dd61a4029753d514a515fa5",
+      "cases": 608791,
+      "conflicts": 208,
+      "input": "26dbe2433ea56337513ec0c85a33fa2d3824a6b270a3c82636a9090b4c9e0465",
+      "new_unique": 167299,
+      "scores": {
+        "g1_1": {
+          "all": {
+            "fn": 118218,
+            "fp": 12287,
+            "gained": 1084,
+            "lost": 0,
+            "new_false": 234,
+            "restored": 0,
+            "tn": 429091,
+            "tp": 49195
+          },
+          "cut": 22,
+          "daily": {
+            "124": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 1,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 4665,
+              "tp": 1
+            },
+            "18": {
+              "fn": 92290,
+              "fp": 9248,
+              "gained": 1022,
+              "lost": 0,
+              "new_false": 234,
+              "restored": 0,
+              "tn": 48348,
+              "tp": 40972
+            },
+            "19": {
+              "fn": 25928,
+              "fp": 3039,
+              "gained": 61,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 18270,
+              "tp": 8222
+            },
+            "20": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 8108,
+              "tp": 0
+            },
+            "21": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10546,
+              "tp": 0
+            },
+            "22": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10362,
+              "tp": 0
+            },
+            "23": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10449,
+              "tp": 0
+            },
+            "24": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11249,
+              "tp": 0
+            },
+            "25": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11270,
+              "tp": 0
+            },
+            "26": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11225,
+              "tp": 0
+            },
+            "27": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 2812,
+              "tp": 0
+            },
+            "28": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 1931,
+              "tp": 0
+            },
+            "29": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 279856,
+              "tp": 0
+            }
+          },
+          "new_unique": {
+            "fn": 80402,
+            "fp": 7908,
+            "gained": 1060,
+            "lost": 0,
+            "new_false": 233,
+            "restored": 0,
+            "tn": 36410,
+            "tp": 42579
+          }
+        },
+        "previous": {
+          "all": {
+            "fn": 118352,
+            "fp": 12287,
+            "gained": 950,
+            "lost": 0,
+            "new_false": 234,
+            "restored": 0,
+            "tn": 429091,
+            "tp": 49061
+          },
+          "cut": 22,
+          "daily": {
+            "124": {
+              "fn": 1,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 4665,
+              "tp": 0
+            },
+            "18": {
+              "fn": 92380,
+              "fp": 9248,
+              "gained": 932,
+              "lost": 0,
+              "new_false": 234,
+              "restored": 0,
+              "tn": 48348,
+              "tp": 40882
+            },
+            "19": {
+              "fn": 25971,
+              "fp": 3039,
+              "gained": 18,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 18270,
+              "tp": 8179
+            },
+            "20": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 8108,
+              "tp": 0
+            },
+            "21": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10546,
+              "tp": 0
+            },
+            "22": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10362,
+              "tp": 0
+            },
+            "23": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 10449,
+              "tp": 0
+            },
+            "24": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11249,
+              "tp": 0
+            },
+            "25": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11270,
+              "tp": 0
+            },
+            "26": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 11225,
+              "tp": 0
+            },
+            "27": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 2812,
+              "tp": 0
+            },
+            "28": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 1931,
+              "tp": 0
+            },
+            "29": {
+              "fn": 0,
+              "fp": 0,
+              "gained": 0,
+              "lost": 0,
+              "new_false": 0,
+              "restored": 0,
+              "tn": 279856,
+              "tp": 0
+            }
+          },
+          "new_unique": {
+            "fn": 80512,
+            "fp": 7908,
+            "gained": 950,
+            "lost": 0,
+            "new_false": 233,
+            "restored": 0,
+            "tn": 36410,
+            "tp": 42469
+          }
+        }
+      },
+      "selected_by_generation": [
+        "previous",
+        "g1_1",
+        "g1_1",
+        "g1_1",
+        "g1_1"
+      ]
+    },
+    "wcp": {
+      "base": {
+        "fn": 15780,
+        "fp": 340,
+        "gained": 0,
+        "lost": 0,
+        "new_false": 0,
+        "restored": 0,
+        "tn": 64361,
+        "tp": 39711
+      },
+      "cal": "360c6b49f0541fc4da37c9677586dde5f184589ec7212c746aa6c5d4d65ad909",
+      "cases": 120192,
+      "conflicts": 0,
+      "input": "721f8cbabc04071123edd890f7f7f2a8287d6264d79220c7f6fc6c7c39720cce",
+      "new_unique": 105101,
+      "scores": {
+        "g1_1": {
+          "all": {
+            "fn": 15780,
+            "fp": 340,
+            "gained": 0,
+            "lost": 0,
+            "new_false": 0,
+            "restored": 0,
+            "tn": 64361,
+            "tp": 39711
+          },
+          "cut": 37,
+          "new_unique": {
+            "fn": 15780,
+            "fp": 336,
+            "gained": 0,
+            "lost": 0,
+            "new_false": 0,
+            "restored": 0,
+            "tn": 49274,
+            "tp": 39711
+          }
+        },
+        "previous": {
+          "all": {
+            "fn": 15780,
+            "fp": 340,
+            "gained": 0,
+            "lost": 0,
+            "new_false": 0,
+            "restored": 0,
+            "tn": 64361,
+            "tp": 39711
+          },
+          "cut": 37,
+          "new_unique": {
+            "fn": 15780,
+            "fp": 336,
+            "gained": 0,
+            "lost": 0,
+            "new_false": 0,
+            "restored": 0,
+            "tn": 49274,
+            "tp": 39711
+          }
+        }
+      },
+      "selected_by_generation": [
+        "previous",
+        "g1_1",
+        "g1_1",
+        "g1_1",
+        "g1_1"
+      ]
+    }
+  },
+  "task": "web"
+}

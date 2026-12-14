@@ -54,7 +54,8 @@ def validate_packet(packet, task):
         return type(v) in (int, float) and -10_000_000 <= v <= 10_000_000
 
     require(set(packet) == {"generation", "parent", "recent", "nonzero_normal_positive"})
-    require(type(packet["generation"]) is int and 1 <= packet["generation"] <= ROUNDS)
+    limit = ROUNDS + 2 if task == "guide" else ROUNDS
+    require(type(packet["generation"]) is int and 1 <= packet["generation"] <= limit)
     counts = packet["nonzero_normal_positive"]
     if task == "web":
         require(set(counts) == set(WEB_DEV))
@@ -94,7 +95,15 @@ def author(home, profile, packet, task):
         require(left > 0)
         route = authors.Route(choices, reserve)
         before = gateway.meter.usage()
-        answer = route.complete(FORMAT + (ALERT if task == "guide" else WEB), json.dumps(packet, sort_keys=True),
+        system = FORMAT + (ALERT if task == "guide" else WEB)
+        if packet["generation"] > ROUNDS:
+            system += """
+Follow-up study on distribution shift. Each organization is now capped in fit and calibration.
+Measure robustness under changes in group sizes and time. Prioritize mechanisms that hold across
+organizations. Current scores mix accuracy and discrimination across both days and a rebalanced slice.
+Explore evidence relationships AND strictly earlier behavioural evidence. Consider rare groups.
+Preserve the advantages of the earlier mixed evidence control instead of focusing on the largest source."""
+        answer = route.complete(system, json.dumps(packet, sort_keys=True),
                                 role="research", timeout=120)
         after = gateway.meter.usage()
         result = extract_json(answer)
