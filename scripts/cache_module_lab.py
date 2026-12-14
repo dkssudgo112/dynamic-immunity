@@ -92,6 +92,9 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     require(os.name == "posix" and os.geteuid() != 0)
     os.umask(0o077)
+    # Ubuntu's redis-server links to redis-check-rdb. The executable selects its mode by argv[0].
+    server = opts.server.absolute()
+    require(server.is_file() and os.access(server, os.X_OK))
     with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(exercise(Path(tmp).resolve(), opts.kind, opts.server.resolve(strict=True),
+        print(json.dumps(exercise(Path(tmp).resolve(), opts.kind, server,
                                   opts.include.resolve(strict=True)), indent=2, sort_keys=True))
