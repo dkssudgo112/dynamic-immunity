@@ -10,6 +10,7 @@ from datetime import date
 from hashlib import sha256
 from itertools import groupby
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from flow_independent import check
 from netflow_fetch import verified
@@ -170,15 +171,18 @@ def build(work, task, audit):
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     check(not folder.is_symlink())
     path = work / (task + ("-audit" if audit else "-dev"))
-    with closing(
-        duckdb.connect(
-            config={
-                "memory_limit": "2600MB",
-                "threads": 3,
-                "temp_directory": str(work / "dbtemp"),
-            }
-        )
-    ) as db:
+    with (
+        TemporaryDirectory(dir=work, prefix="sorting-") as temp,
+        closing(
+            duckdb.connect(
+                config={
+                    "memory_limit": "2600MB",
+                    "threads": 3,
+                    "temp_directory": temp,
+                }
+            )
+        ) as db,
+    ):
         (nad if task == "nad" else guide)(db, folder, audit)
         db.execute("SET threads=3; SET preserve_insertion_order=false")
         check(

@@ -1,0 +1,48 @@
+{
+  "active": {
+    "new_rule": {
+      "fn": 133,
+      "fp": 216,
+      "tn": 4,
+      "tp": 1870,
+      "unknown": 0
+    },
+    "seen_without_votes": {
+      "fn": 76,
+      "fp": 311,
+      "tn": 3,
+      "tp": 1731,
+      "unknown": 0
+    },
+    "voted": {
+      "fn": 56,
+      "fp": 0,
+      "tn": 7932489,
+      "tp": 153076,
+      "unknown": 0
+    }
+  },
+  "g5_2": {
+    "new_rule": {
+      "fn": 105,
+      "fp": 30,
+      "tn": 190,
+      "tp": 1898,
+      "unknown": 0
+    },
+    "seen_without_votes": {
+      "fn": 685,
+      "fp": 352,
+      "tn": 5743142,
+      "tp": 1019,
+      "unknown": 0
+    },
+    "voted": {
+      "fn": 32897,
+      "fp": 0,
+      "tn": 2189309,
+      "tp": 120338,
+      "unknown": 0
+    }
+  }
+}

@@ -1,0 +1,2728 @@
+{
+  "comparisons": {
+    "detect": {
+      "authored": [
+        "g1_2",
+        "g2_2",
+        "g3_2",
+        "g3_2",
+        "g5_2",
+        "g5_2"
+      ],
+      "authored_stages": [
+        749601,
+        895041,
+        940607,
+        940607,
+        878576,
+        878576
+      ],
+      "challenger_change": {
+        "gain": 138,
+        "kept": 123117,
+        "lost": 33560,
+        "paired": {
+          "clusters": 53,
+          "high_ppm": -62553,
+          "low_ppm": -164637
+        }
+      },
+      "changes": {
+        "gain": 0,
+        "kept": 156677,
+        "lost": 0,
+        "paired": {
+          "clusters": 53,
+          "high_ppm": 0,
+          "low_ppm": 0
+        }
+      },
+      "checks": {
+        "beats_controls": false,
+        "no_more_false": true,
+        "no_more_misses": true,
+        "nondecreasing": true,
+        "positive_bound": false,
+        "retains_prior": true,
+        "seven_days": false,
+        "three_panels": false,
+        "two_strict": false
+      },
+      "leaders": [
+        "active",
+        "active",
+        "active",
+        "active",
+        "active",
+        "active",
+        "active"
+      ],
+      "passed": false,
+      "shared_history": {
+        "active": {
+          "f1_ppm": 997478,
+          "fn": 265,
+          "fp": 527,
+          "fpr_ppm": 66,
+          "precision_ppm": 996647,
+          "recall_ppm": 998311,
+          "tn": 7932496,
+          "tp": 156677,
+          "unknown": 0
+        },
+        "g5_2": {
+          "f1_ppm": 877499,
+          "fn": 34225,
+          "fp": 38,
+          "fpr_ppm": 4,
+          "precision_ppm": 999690,
+          "recall_ppm": 781925,
+          "tn": 7932985,
+          "tp": 122717,
+          "unknown": 0
+        }
+      },
+      "stages": [
+        997478,
+        997478,
+        997478,
+        997478,
+        997478,
+        997478,
+        997478
+      ],
+      "without_feedback": {
+        "active": {
+          "f1_ppm": 0,
+          "fn": 156942,
+          "fp": 0,
+          "fpr_ppm": 0,
+          "precision_ppm": 0,
+          "recall_ppm": 0,
+          "tn": 7933023,
+          "tp": 0,
+          "unknown": 0
+        },
+        "g5_2": {
+          "f1_ppm": 0,
+          "fn": 156942,
+          "fp": 0,
+          "fpr_ppm": 0,
+          "precision_ppm": 0,
+          "recall_ppm": 0,
+          "tn": 7933023,
+          "tp": 0,
+          "unknown": 0
+        }
+      }
+    },
+    "review": {
+      "authored": [
+        "g1_1",
+        "g2_1",
+        "g2_1",
+        "g2_1",
+        "g5_1",
+        "g5_1"
+      ],
+      "authored_stages": [
+        11167,
+        11822,
+        11822,
+        11822,
+        11822,
+        11822
+      ],
+      "challenger_change": {
+        "gain": 1964,
+        "kept": 9858,
+        "lost": 1966,
+        "paired": {
+          "clusters": 53,
+          "high_ppm": 828,
+          "low_ppm": -1144
+        }
+      },
+      "changes": {
+        "gain": 1964,
+        "kept": 9858,
+        "lost": 1966,
+        "paired": {
+          "clusters": 53,
+          "high_ppm": 828,
+          "low_ppm": -1144
+        }
+      },
+      "checks": {
+        "beats_controls": false,
+        "breadth": true,
+        "no_more_explicit_false": true,
+        "nondecreasing": false,
+        "positive_bound": false,
+        "retains_prior": false,
+        "seven_days": true,
+        "three_panels": false,
+        "two_strict": false
+      },
+      "leaders": [
+        "context",
+        "context",
+        "context",
+        "context",
+        "context",
+        "g5_1",
+        "g5_1"
+      ],
+      "passed": false,
+      "shared_history": {
+        "g5_1": {
+          "breadth": 454,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 261,
+          "positive": 11817,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      },
+      "stages": [
+        11824,
+        11824,
+        11824,
+        11824,
+        11824,
+        11822,
+        11822
+      ],
+      "without_feedback": {
+        "g5_1": {
+          "breadth": 413,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 7774,
+          "positive": 4304,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    }
+  },
+  "deployment": false,
+  "frozen": "09c5c9b755f1c09108fd2c0c40bd07cabd894eabdcf582c3ebe1855ab38d2cec",
+  "inputs": {
+    "inputs": "7d94b5e718c18ca6ef35e166e632e596b18ec419accde51d0150d52bbcfcb423",
+    "labels": "ebb9833e6206671f2e9048169d2858f5dd90b2d5ff7af28175f635408f3c4038",
+    "population": {
+      "-1": 587054,
+      "0": 3058154,
+      "1": 2072401,
+      "2": 1932286,
+      "3": 1960131,
+      "4": 2125147
+    }
+  },
+  "lag_seven": {
+    "active": {
+      "detect": {
+        "f1_ppm": 995700,
+        "fn": 721,
+        "fp": 628,
+        "fpr_ppm": 79,
+        "precision_ppm": 995996,
+        "recall_ppm": 995405,
+        "tn": 7932395,
+        "tp": 156221,
+        "unknown": 0
+      },
+      "review": {
+        "breadth": 811,
+        "candidate_bins": 123874,
+        "capacity_bound": 11835,
+        "days": 366,
+        "explore_hits": 1798,
+        "explored": 2196,
+        "false_positive": 0,
+        "groups": 8089965,
+        "other": 436,
+        "positive": 11642,
+        "positive_population": 156942,
+        "representative_bound": 11835,
+        "reviews": 12078,
+        "unknown": 0
+      }
+    },
+    "context": {
+      "detect": {
+        "f1_ppm": 953246,
+        "fn": 10978,
+        "fp": 3340,
+        "fpr_ppm": 421,
+        "precision_ppm": 977629,
+        "recall_ppm": 930050,
+        "tn": 7929683,
+        "tp": 145964,
+        "unknown": 0
+      },
+      "review": {
+        "breadth": 450,
+        "candidate_bins": 123874,
+        "capacity_bound": 11835,
+        "days": 366,
+        "explore_hits": 0,
+        "explored": 0,
+        "false_positive": 0,
+        "groups": 8089965,
+        "other": 257,
+        "positive": 11821,
+        "positive_population": 156942,
+        "representative_bound": 11835,
+        "reviews": 12078,
+        "unknown": 0
+      }
+    },
+    "g5_1": {
+      "detect": {
+        "f1_ppm": 796032,
+        "fn": 52021,
+        "fp": 1747,
+        "fpr_ppm": 220,
+        "precision_ppm": 983622,
+        "recall_ppm": 668533,
+        "tn": 7931276,
+        "tp": 104921,
+        "unknown": 0
+      },
+      "review": {
+        "breadth": 454,
+        "candidate_bins": 123874,
+        "capacity_bound": 11835,
+        "days": 366,
+        "explore_hits": 0,
+        "explored": 0,
+        "false_positive": 0,
+        "groups": 8089965,
+        "other": 256,
+        "positive": 11822,
+        "positive_population": 156942,
+        "representative_bound": 11835,
+        "reviews": 12078,
+        "unknown": 0
+      }
+    },
+    "g5_2": {
+      "detect": {
+        "f1_ppm": 871166,
+        "fn": 35578,
+        "fp": 318,
+        "fpr_ppm": 40,
+        "precision_ppm": 997386,
+        "recall_ppm": 773304,
+        "tn": 7932705,
+        "tp": 121364,
+        "unknown": 0
+      },
+      "review": {
+        "breadth": 823,
+        "candidate_bins": 123874,
+        "capacity_bound": 11835,
+        "days": 366,
+        "explore_hits": 1882,
+        "explored": 2196,
+        "false_positive": 0,
+        "groups": 8089965,
+        "other": 352,
+        "positive": 11726,
+        "positive_population": 156942,
+        "representative_bound": 11835,
+        "reviews": 12078,
+        "unknown": 0
+      }
+    }
+  },
+  "policies": {
+    "active": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 994590,
+            "fn": 184,
+            "fp": 508,
+            "fpr_ppm": 252,
+            "order": "75434acaea47371445ba6072f26d8bceeef65e8544f7308ac0c3d910c3567ebd",
+            "precision_ppm": 992077,
+            "recall_ppm": 997116,
+            "tn": 2008092,
+            "tp": 63617,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 406,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 408,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "0b93b6a696e962d78b87fa9da44bf633a5816d6bc04d12e4bc877c017ad4059e",
+            "other": 149,
+            "positive": 2854,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 997998,
+            "fn": 78,
+            "fp": 10,
+            "fpr_ppm": 5,
+            "order": "3be9d899dcbdfbe485c19a67ac5f145ce5f1b0a2ee82c71d18df6abbf223c8ce",
+            "precision_ppm": 999544,
+            "recall_ppm": 996458,
+            "tn": 1910254,
+            "tp": 21944,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 395,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 454,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "1c211de52ed54e9e46619e8d8a212a1c53366be7de0c6c2b6abc197792d770ae",
+            "other": 112,
+            "positive": 2924,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 999969,
+            "fn": 1,
+            "fp": 1,
+            "fpr_ppm": 0,
+            "order": "bfdbdc9a9a248af2d0a62bf0a9e26cab6a9e4c96a4fe0fe943c7ddbf05db6356",
+            "precision_ppm": 999969,
+            "recall_ppm": 999969,
+            "tn": 1927088,
+            "tp": 33041,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 396,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 488,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "54f0b0a52931d707befe13069401e17788ea6751d23c38c39280ea90786ce956",
+            "other": 66,
+            "positive": 2970,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 999868,
+            "fn": 2,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "45b699394aa3c9f34551361f7284481f25843e9c1e8087a24ca0a45b8905ae3b",
+            "precision_ppm": 999789,
+            "recall_ppm": 999947,
+            "tn": 2087062,
+            "tp": 38075,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 393,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 439,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "d8c1ae939fe46894b0d6baf67bdeb6beeaaa4c87cbb5ae6890d04cd5eeb38984",
+            "other": 118,
+            "positive": 2885,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 825,
+      "total": {
+        "detect": {
+          "f1_ppm": 997478,
+          "fn": 265,
+          "fp": 527,
+          "fpr_ppm": 66,
+          "precision_ppm": 996647,
+          "recall_ppm": 998311,
+          "tn": 7932496,
+          "tp": 156677,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 835,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1789,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 445,
+          "positive": 11633,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "blind": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 59733,
+            "fn": 0,
+            "fp": 2008600,
+            "fpr_ppm": 1000000,
+            "order": "b34ea15a294b417e316bc744561e2dd24ca2857c022129104e194a7868edc83f",
+            "precision_ppm": 30786,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 63801,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 159,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "676a0a282bed3b9dafa4690f6ff9dbb67a689c8a218b47a1989e25a6208b8d91",
+            "other": 2612,
+            "positive": 391,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 22536,
+            "fn": 0,
+            "fp": 1910264,
+            "fpr_ppm": 1000000,
+            "order": "4e82cf1b8f4d45333f7cf327951d9694858dabbea9692963e4ca92771c017bfd",
+            "precision_ppm": 11396,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 22022,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 154,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "edef40acd43bf51878be7afa416ba81ac31ea94d96baf46380833b6c5573fd2b",
+            "other": 2604,
+            "positive": 432,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 33155,
+            "fn": 0,
+            "fp": 1927089,
+            "fpr_ppm": 1000000,
+            "order": "799732765d2c3cf7dcf26fea836e753d76f9ecc923578010b924a4fc68f31724",
+            "precision_ppm": 16857,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 33042,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 197,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "2b8204d79ac4cb45c4b09a3bc382bdd108eabb660380df8e1e392a996b85d2e6",
+            "other": 2389,
+            "positive": 647,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 35203,
+            "fn": 0,
+            "fp": 2087070,
+            "fpr_ppm": 1000000,
+            "order": "edf231fb3cebb988420121aaa31518b92b1f96fcbba701c09f316f99fc740442",
+            "precision_ppm": 17917,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 38077,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 221,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "a8b797ea0aafb7edfca782d95db59c5a49a961f331f03209eec154ab8bc2924f",
+            "other": 2308,
+            "positive": 695,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 0,
+      "total": {
+        "detect": {
+          "f1_ppm": 38060,
+          "fn": 0,
+          "fp": 7933023,
+          "fpr_ppm": 1000000,
+          "precision_ppm": 19399,
+          "recall_ppm": 1000000,
+          "tn": 0,
+          "tp": 156942,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 404,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 9913,
+          "positive": 2165,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "context": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 966640,
+            "fn": 2357,
+            "fp": 1884,
+            "fpr_ppm": 937,
+            "order": "15a89d6f638a6df8b230c0d4408afe99d7bdfd2db7c80df3babe6647f196429e",
+            "precision_ppm": 970250,
+            "recall_ppm": 963057,
+            "tn": 2006716,
+            "tp": 61444,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 275,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "dcfb1956d5a030e34cd5379d03a365c3ad292e246dc00292bad6283ea05ae2e1",
+            "other": 83,
+            "positive": 2920,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 991661,
+            "fn": 259,
+            "fp": 107,
+            "fpr_ppm": 56,
+            "order": "ab081b41a463b3f862e9135e36a334572f48cf531dd69da524c9eeee31bcff8a",
+            "precision_ppm": 995107,
+            "recall_ppm": 988239,
+            "tn": 1910157,
+            "tp": 21763,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 240,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "6f484007494485a78f2bd925363970800327a87c9d640db895f6ea12d8d07e20",
+            "other": 77,
+            "positive": 2959,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 979892,
+            "fn": 927,
+            "fp": 391,
+            "fpr_ppm": 202,
+            "order": "559ca937286e33b81c655facb204b9a4547cae47821c023d5a270e60fd57fa3e",
+            "precision_ppm": 987971,
+            "recall_ppm": 971944,
+            "tn": 1926698,
+            "tp": 32115,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 204,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "2f90ad30fb3fc1c84205028bb1ccd9e63d0b87c1ed3c940d92bf23e661879568",
+            "other": 22,
+            "positive": 3014,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 997216,
+            "fn": 108,
+            "fp": 104,
+            "fpr_ppm": 49,
+            "order": "13c1ebd67b7740a0740b36143dfd2c20a449bcd2b0227e562dd07fccc14936ca",
+            "precision_ppm": 997268,
+            "recall_ppm": 997163,
+            "tn": 2086966,
+            "tp": 37969,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 262,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "79a3256cc34730eaf31a3bc749c79949e3014c98ff78e56da3119cd7750f41a3",
+            "other": 72,
+            "positive": 2931,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 806,
+      "total": {
+        "detect": {
+          "f1_ppm": 980375,
+          "fn": 3651,
+          "fp": 2486,
+          "fpr_ppm": 313,
+          "precision_ppm": 984041,
+          "recall_ppm": 976736,
+          "tn": 7930537,
+          "tp": 153291,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 442,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 254,
+          "positive": 11824,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g1_1": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 541006,
+            "fn": 40139,
+            "fp": 11,
+            "fpr_ppm": 5,
+            "order": "0ea9d784c916dacd154f1759cda7e7f738ab709e8a82d5840da762a01d300f71",
+            "precision_ppm": 999535,
+            "recall_ppm": 370871,
+            "tn": 2008589,
+            "tp": 23662,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 458,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 286,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "81f8d9b10e02d2498e1fb8fad2724289fffd9b27972ea46129cfad5c1216792a",
+            "other": 271,
+            "positive": 2732,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 957751,
+            "fn": 1778,
+            "fp": 8,
+            "fpr_ppm": 4,
+            "order": "4537280aa00adbd5754cd46d5a94ea431efdb0866b30e714d14bb7fe9633e85f",
+            "precision_ppm": 999604,
+            "recall_ppm": 919262,
+            "tn": 1910256,
+            "tp": 20244,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 468,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 329,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "b24d90a634122d8b150a42464071d63f4814e21eaff6390ee6b4f443d2e1db2d",
+            "other": 237,
+            "positive": 2799,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 858933,
+            "fn": 8169,
+            "fp": 1,
+            "fpr_ppm": 0,
+            "order": "dff0d17a194889711eb54457b132e819daddd35aede3d29478df5adaa522562b",
+            "precision_ppm": 999959,
+            "recall_ppm": 752769,
+            "tn": 1927088,
+            "tp": 24873,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 511,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 399,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "85bcd1d2abc6fa6973160a275b4d2aa6d7e105d0955f174c7a7820db863a9f62",
+            "other": 155,
+            "positive": 2881,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 707383,
+            "fn": 17235,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "859c35979da94b3f7904012012aa8dceec300bb5150e03d2e85b9744ce59fec2",
+            "precision_ppm": 999616,
+            "recall_ppm": 547364,
+            "tn": 2087062,
+            "tp": 20842,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 472,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 309,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "691b0f0b63b81746414219423c3d9916aee1896edc3e8792da6f1e5887c9e29e",
+            "other": 248,
+            "positive": 2755,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 822502,
+      "total": {
+        "detect": {
+          "f1_ppm": 726879,
+          "fn": 67321,
+          "fp": 28,
+          "fpr_ppm": 3,
+          "precision_ppm": 999687,
+          "recall_ppm": 571045,
+          "tn": 7932995,
+          "tp": 89621,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 839,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1323,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 911,
+          "positive": 11167,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g1_2": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 567949,
+            "fn": 38477,
+            "fp": 52,
+            "fpr_ppm": 25,
+            "order": "bcd3ca6c46a0126b7ec4aa352a7ef722fe67170791593aa72ebe13d682ed4f46",
+            "precision_ppm": 997950,
+            "recall_ppm": 396921,
+            "tn": 2008548,
+            "tp": 25324,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 443,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 305,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "7722f80322de7211bc8ba2e70635b404073ecd93840263943da9197357229d8c",
+            "other": 252,
+            "positive": 2751,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 967572,
+            "fn": 1374,
+            "fp": 10,
+            "fpr_ppm": 5,
+            "order": "578f821f539a3367d727ca94fab01b758dfd06d46292d9ee1aeda7d866e68709",
+            "precision_ppm": 999515,
+            "recall_ppm": 937607,
+            "tn": 1910254,
+            "tp": 20648,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 452,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 315,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "e87fa33e4df930ce127f2c136ac3006ccc291d290dd93962eb707dd4e30f8d38",
+            "other": 251,
+            "positive": 2785,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 875965,
+            "fn": 7286,
+            "fp": 8,
+            "fpr_ppm": 4,
+            "order": "d1655256f9738a3490e69f75f42c44e1f77300e4a790281323aa6196966a5610",
+            "precision_ppm": 999689,
+            "recall_ppm": 779492,
+            "tn": 1927081,
+            "tp": 25756,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 486,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 395,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "bbab7b0ed11e88bb57d7db674ab8e20603ed7c947f7114c2361c55410d19f0d5",
+            "other": 159,
+            "positive": 2877,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 740762,
+            "fn": 15673,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "9558163f562b22b8a1072dfb5de3667737077e0ed73aa87facb21fbb1135a4dd",
+            "precision_ppm": 999643,
+            "recall_ppm": 588386,
+            "tn": 2087062,
+            "tp": 22404,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 451,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 335,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "38322e8bb180996bb067524587b4e76776e73899fb2cfa32b460ef75900b0f4b",
+            "other": 222,
+            "positive": 2781,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 781999,
+      "total": {
+        "detect": {
+          "f1_ppm": 749601,
+          "fn": 62810,
+          "fp": 78,
+          "fpr_ppm": 9,
+          "precision_ppm": 999172,
+          "recall_ppm": 599788,
+          "tn": 7932945,
+          "tp": 94132,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 794,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1350,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 884,
+          "positive": 11194,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g2_1": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 970873,
+            "fn": 1985,
+            "fp": 1724,
+            "fpr_ppm": 858,
+            "order": "4de07c34c69371b975be6003d5ec12b91cf02c8ba1cd43d841787af88bb33a7d",
+            "precision_ppm": 972867,
+            "recall_ppm": 968887,
+            "tn": 2006876,
+            "tp": 61816,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 278,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "cf62fea1fa3e1339b45059e252a73e3c92f83e66aef3f7e91c1cd7161a89eca4",
+            "other": 85,
+            "positive": 2918,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 990406,
+            "fn": 290,
+            "fp": 131,
+            "fpr_ppm": 68,
+            "order": "42e1bba2e898267d2df4b40d0d085fa4783153882f19a68f5101a2bf49d1e732",
+            "precision_ppm": 994008,
+            "recall_ppm": 986831,
+            "tn": 1910133,
+            "tp": 21732,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 290,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "4647cc1a47d63fed5ffc9aeceae1d363e24a343ae7b17ab62a31fc596f903031",
+            "other": 77,
+            "positive": 2959,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 981362,
+            "fn": 844,
+            "fp": 379,
+            "fpr_ppm": 196,
+            "order": "b09c94fb449c6285a39c6c8b0fa30978bde23aedeff0e21e8814b619ace54d45",
+            "precision_ppm": 988366,
+            "recall_ppm": 974456,
+            "tn": 1926710,
+            "tp": 32198,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 287,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "ec01fb0fab4454322657b0337974dad7d5744240b7b52f2677a8867aab24d9c9",
+            "other": 22,
+            "positive": 3014,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 997359,
+            "fn": 115,
+            "fp": 86,
+            "fpr_ppm": 41,
+            "order": "da4ac7e52c3aca631fbea56efc83eae33d456a93991fe0f2b7e82eca2a83e814",
+            "precision_ppm": 997739,
+            "recall_ppm": 996979,
+            "tn": 2086984,
+            "tp": 37962,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 308,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "83b81d2b68b7b21fd05a06e2d3be5439d6466d4136f866e1f30d4605c68b47fa",
+            "other": 72,
+            "positive": 2931,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 847002,
+      "total": {
+        "detect": {
+          "f1_ppm": 982253,
+          "fn": 3234,
+          "fp": 2320,
+          "fpr_ppm": 292,
+          "precision_ppm": 985130,
+          "recall_ppm": 979393,
+          "tn": 7930703,
+          "tp": 153708,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 445,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 256,
+          "positive": 11822,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g2_2": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 839065,
+            "fn": 17683,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "0ef49ccad47f9fa57692eea16c64556e68f4cad4ccf745f287747c79e9e540e7",
+            "precision_ppm": 999826,
+            "recall_ppm": 722841,
+            "tn": 2008592,
+            "tp": 46118,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 443,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 342,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "284b911ec60b53c8e2b3ad420dcae5eaedf0d81e0a75a5d0991fdeae1a0bbdfb",
+            "other": 215,
+            "positive": 2788,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 987706,
+            "fn": 530,
+            "fp": 5,
+            "fpr_ppm": 2,
+            "order": "0cba23cb81f870a2cdc58181073564df2bc1634e98609a800cd95aedbd137d39",
+            "precision_ppm": 999767,
+            "recall_ppm": 975933,
+            "tn": 1910259,
+            "tp": 21492,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 463,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 389,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "8293adfc81ccfec6c4afc7e417663805c1c29d84633fdbe10428413bd945f881",
+            "other": 177,
+            "positive": 2859,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 944599,
+            "fn": 3468,
+            "fp": 1,
+            "fpr_ppm": 0,
+            "order": "8802e1fac72d00508502651c2f8d7452bb67aadbfa4fb908ecd336bf42cacc68",
+            "precision_ppm": 999966,
+            "recall_ppm": 895042,
+            "tn": 1927088,
+            "tp": 29574,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 503,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 414,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "b35282995ef20675c781b53d3cec315ab9e80a74ee0b30b020fdd55d5fe33958",
+            "other": 140,
+            "positive": 2896,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 880599,
+            "fn": 8119,
+            "fp": 5,
+            "fpr_ppm": 2,
+            "order": "0dee9c6b0c444deba22e7c452b69c6735b98817afcff13a4939f8bdb12e73d16",
+            "precision_ppm": 999833,
+            "recall_ppm": 786774,
+            "tn": 2087065,
+            "tp": 29958,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 467,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 352,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "d4ca862ec5c3ee9ddb84f27d2f1aa791b046b9dca178ef72c872a13c27b58248",
+            "other": 205,
+            "positive": 2798,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 874496,
+      "total": {
+        "detect": {
+          "f1_ppm": 895041,
+          "fn": 29800,
+          "fp": 19,
+          "fpr_ppm": 2,
+          "precision_ppm": 999850,
+          "recall_ppm": 810120,
+          "tn": 7933004,
+          "tp": 127142,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 837,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1497,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 737,
+          "positive": 11341,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g3_2": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 926000,
+            "fn": 8403,
+            "fp": 451,
+            "fpr_ppm": 224,
+            "order": "c3912971452f431d3e8fe50a3eff32157f3301e1ac258da2f9e7d7148b74216c",
+            "precision_ppm": 991924,
+            "recall_ppm": 868293,
+            "tn": 2008149,
+            "tp": 55398,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 465,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 471,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "8da59a745a1880821cf95aef215db02534c54015629e031e1a2f1174b81a4f53",
+            "other": 86,
+            "positive": 2917,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 991901,
+            "fn": 344,
+            "fp": 10,
+            "fpr_ppm": 5,
+            "order": "a7d502372d35137601f663ad94efb91aba6e42d39f4ec157659d5c53c5c18a99",
+            "precision_ppm": 999538,
+            "recall_ppm": 984379,
+            "tn": 1910254,
+            "tp": 21678,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 472,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 487,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "38fb0bf43ad6ef7ac7571bf73b3e13e0a2c6c99d6e7241d3508151879fd4e529",
+            "other": 79,
+            "positive": 2957,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 959723,
+            "fn": 2458,
+            "fp": 109,
+            "fpr_ppm": 56,
+            "order": "bb130fa4a6627d3ace84581dc8561c87173391179e5ac52d0e60bf43d65c7d3e",
+            "precision_ppm": 996448,
+            "recall_ppm": 925609,
+            "tn": 1926980,
+            "tp": 30584,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 510,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 527,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "81494fc503c8f38d4148a6c101d33680738d411e2ad14f046755988a5823985a",
+            "other": 27,
+            "positive": 3009,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 916238,
+            "fn": 5879,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "c17dfdcff9c8467478a29144aa721120c86a599b4bd8e339bb1132502a57e7b8",
+            "precision_ppm": 999751,
+            "recall_ppm": 845602,
+            "tn": 2087062,
+            "tp": 32198,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 483,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 483,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "21104a4fc3866d1ad1d338bebf0cbd537c6001d756ba9c46af47418da8bd37da",
+            "other": 74,
+            "positive": 2929,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 847498,
+      "total": {
+        "detect": {
+          "f1_ppm": 940607,
+          "fn": 17084,
+          "fp": 578,
+          "fpr_ppm": 72,
+          "precision_ppm": 995884,
+          "recall_ppm": 891144,
+          "tn": 7932445,
+          "tp": 139858,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 841,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1968,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 266,
+          "positive": 11812,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g5_1": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 672062,
+            "fn": 31043,
+            "fp": 926,
+            "fpr_ppm": 461,
+            "order": "c65e9094308f5fd737719adaaba5eeae2902c1bfe4d60192389333683bb18ac9",
+            "precision_ppm": 972509,
+            "recall_ppm": 513440,
+            "tn": 2007674,
+            "tp": 32758,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 278,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "de7c409542984a07bd94aa3920be02f146701a20a1f4de2e7f1c0149de206087",
+            "other": 85,
+            "positive": 2918,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 986119,
+            "fn": 424,
+            "fp": 184,
+            "fpr_ppm": 96,
+            "order": "acf483bc81ef9d57f5d0440a6c315e2a7c3fc0efc41c91e33e685fa4a3a9d6fd",
+            "precision_ppm": 991552,
+            "recall_ppm": 980746,
+            "tn": 1910080,
+            "tp": 21598,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 266,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "ef659133f1e7e77927cb8ec86fff3147d4f98f7cb79f2887e1892055a0a4a43e",
+            "other": 77,
+            "positive": 2959,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 888014,
+            "fn": 6295,
+            "fp": 451,
+            "fpr_ppm": 234,
+            "order": "52c876dc07e54314bd20d16c5392068dbbda4ff13ae4efda0a0b70966e104320",
+            "precision_ppm": 983417,
+            "recall_ppm": 809484,
+            "tn": 1926638,
+            "tp": 26747,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 259,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "e3fc374ccc65886934f4ba0c273e8bf45167a0ae06f5ba5d9172d25a5c208d71",
+            "other": 22,
+            "positive": 3014,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 798736,
+            "fn": 12674,
+            "fp": 128,
+            "fpr_ppm": 61,
+            "order": "de71ee27944ec133fcfede88c8ec44b4cf6ca838b5f7c771d6b12f3dfb2f0e6b",
+            "precision_ppm": 994986,
+            "recall_ppm": 667148,
+            "tn": 2086942,
+            "tp": 25403,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 296,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "3bf9b30315bcc82fb3b68676bedbe62ac2df51eaa3f8ebb65e4386d44bcdf405",
+            "other": 72,
+            "positive": 2931,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 744001,
+      "total": {
+        "detect": {
+          "f1_ppm": 803403,
+          "fn": 50436,
+          "fp": 1689,
+          "fpr_ppm": 212,
+          "precision_ppm": 984389,
+          "recall_ppm": 678632,
+          "tn": 7931334,
+          "tp": 106506,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 454,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 256,
+          "positive": 11822,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "g5_2": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 808404,
+            "fn": 20344,
+            "fp": 255,
+            "fpr_ppm": 126,
+            "order": "e426513bf2159f5f304d6f7cb873e2766be7aa0845e857b36133cc01e3bc93be",
+            "precision_ppm": 994166,
+            "recall_ppm": 681133,
+            "tn": 2008345,
+            "tp": 43457,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 415,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 444,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "74e2f838e81e714045eac9b660a26952009447ee881ca1790602eb68838efc51",
+            "other": 113,
+            "positive": 2890,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 993604,
+            "fn": 270,
+            "fp": 10,
+            "fpr_ppm": 5,
+            "order": "6d5055afb201f964684d16ca4d65971e76fb57ce342201c72c9c2e3effcb91e2",
+            "precision_ppm": 999540,
+            "recall_ppm": 987739,
+            "tn": 1910254,
+            "tp": 21752,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 393,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 478,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "82ac361c417efbb81d5481c5a35b259987cf8c5af736dbecd2420acb076cc401",
+            "other": 88,
+            "positive": 2948,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 931457,
+            "fn": 4144,
+            "fp": 109,
+            "fpr_ppm": 56,
+            "order": "aec4bdd9e8a62c6a3824ad001c42c0fde25b8d89a35fc9241c58efefacfbf1d8",
+            "precision_ppm": 996242,
+            "recall_ppm": 874583,
+            "tn": 1926980,
+            "tp": 28898,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 392,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 521,
+            "explored": 552,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "b491cb80dc483432d5b1ffc6a9ffe37ab6a4f71bc25b1dc5a18b0acc366e5ae8",
+            "other": 33,
+            "positive": 3003,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 867074,
+            "fn": 8929,
+            "fp": 8,
+            "fpr_ppm": 3,
+            "order": "50f025fc96287dd54f3d79b08c5d60b2777250908a4f64d3bb0151fba7dd682a",
+            "precision_ppm": 999725,
+            "recall_ppm": 765501,
+            "tn": 2087062,
+            "tp": 29148,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 391,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 461,
+            "explored": 546,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "7c9bdfcd5a298439205af555c4705f60cf700a4e07e37f65100228207011beb2",
+            "other": 96,
+            "positive": 2907,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 729471,
+      "total": {
+        "detect": {
+          "f1_ppm": 878576,
+          "fn": 33687,
+          "fp": 382,
+          "fpr_ppm": 48,
+          "precision_ppm": 996910,
+          "recall_ppm": 785353,
+          "tn": 7932641,
+          "tp": 123255,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 834,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 1904,
+          "explored": 2196,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 330,
+          "positive": 11748,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "history": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 481904,
+            "fn": 43548,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "dc97e89cd5ac8f2d51e52ae9e5e0facc8d41cc48f84a4bcd62ea8fd8ff3b2203",
+            "precision_ppm": 1000000,
+            "recall_ppm": 317440,
+            "tn": 2008600,
+            "tp": 20253,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 310,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "6048f13e1884b4ca683b271773ac96252516ca1b9685f990d7733ea1fc452c20",
+            "other": 168,
+            "positive": 2835,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 724582,
+            "fn": 9511,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "8ef189cf5e61dc7110a18a39917bf583f7218b64e2136219dd962170295c9413",
+            "precision_ppm": 1000000,
+            "recall_ppm": 568113,
+            "tn": 1910264,
+            "tp": 12511,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 282,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "89ca77d044ca75f59753e16edc564c61ee9a9ed278effe4cce29feb13ec47c9f",
+            "other": 106,
+            "positive": 2930,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 664214,
+            "fn": 16612,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "a8956e682f5b20a44e6b69959dd4b4ac5fb3c00cb821ba41c11bb856f007938b",
+            "precision_ppm": 1000000,
+            "recall_ppm": 497245,
+            "tn": 1927089,
+            "tp": 16430,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 224,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "234b61aa35339f3ac124441a6eee93c2476ca064e37a4225a5e2ab550557411c",
+            "other": 32,
+            "positive": 3004,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 806382,
+            "fn": 12353,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "07bd18b75d8a6c589741219f7320b574fd2642a8fcc32c040ae7d51c342789ae",
+            "precision_ppm": 1000000,
+            "recall_ppm": 675578,
+            "tn": 2087070,
+            "tp": 25724,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 256,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "2e5c4e4ce13d8e4c9218749d62300f30cd8b31ac714127aa61ac35d73711cfcc",
+            "other": 83,
+            "positive": 2920,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 928,
+      "total": {
+        "detect": {
+          "f1_ppm": 646234,
+          "fn": 82024,
+          "fp": 0,
+          "fpr_ppm": 0,
+          "precision_ppm": 1000000,
+          "recall_ppm": 477361,
+          "tn": 7933023,
+          "tp": 74918,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 548,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 389,
+          "positive": 11689,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "laplace": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 808905,
+            "fn": 20472,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "74e3d76e836e0d0084b6d4bf175076a12dc61292a70f37a21c0a333b4799ce59",
+            "precision_ppm": 1000000,
+            "recall_ppm": 679127,
+            "tn": 2008600,
+            "tp": 43329,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 259,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "066d274490b50b93bdb229a7cf59235b1adf45d74ae99fb64966449dccd0cf6d",
+            "other": 80,
+            "positive": 2923,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 896085,
+            "fn": 4146,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "00504e082b8f9169b5583d92f543ca3d6f2588fe001faffe65a483d2b529c136",
+            "precision_ppm": 1000000,
+            "recall_ppm": 811733,
+            "tn": 1910264,
+            "tp": 17876,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 231,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "e9541a27214af401751ed13b12a25411efadce4eb1c51584b2c2a94d57c4e437",
+            "other": 77,
+            "positive": 2959,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 894380,
+            "fn": 6313,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "c14372b116e41ebbcb8c0423858df1ac8f76ff5e3136aed689fadd9d90870cc5",
+            "precision_ppm": 1000000,
+            "recall_ppm": 808940,
+            "tn": 1927089,
+            "tp": 26729,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 205,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "5dc7e2a8a5c55349678d68d6f9a51f6647adbb6ebd7d34bffd7745feca0535b0",
+            "other": 22,
+            "positive": 3014,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 925319,
+            "fn": 5292,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "d396ebca33a3f3e5bcb8b9d56f1557028a14e4ee13b460c57de58242ba74d61c",
+            "precision_ppm": 1000000,
+            "recall_ppm": 861018,
+            "tn": 2087070,
+            "tp": 32785,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 245,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "82a1e249ebdb72373382356bb4c3e8bebb7b96f7f863fe91a028bd9316d5ecf4",
+            "other": 72,
+            "positive": 2931,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 666,
+      "total": {
+        "detect": {
+          "f1_ppm": 869542,
+          "fn": 36223,
+          "fp": 0,
+          "fpr_ppm": 0,
+          "precision_ppm": 1000000,
+          "recall_ppm": 769194,
+          "tn": 7933023,
+          "tp": 120719,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 428,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 251,
+          "positive": 11827,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "outlier": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 510314,
+            "fn": 0,
+            "fp": 122444,
+            "fpr_ppm": 60959,
+            "order": "66f8bd14862c239c64d82d0052d8cbf0a059130e1e42c365c702b42351fecbcc",
+            "precision_ppm": 342564,
+            "recall_ppm": 1000000,
+            "tn": 1886156,
+            "tp": 63801,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 341,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "c4d4f749fa836261c1fa70c42d51ffd4bd860b5ff787b044668dbc5dd0032651",
+            "other": 1184,
+            "positive": 1819,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 297228,
+            "fn": 21,
+            "fp": 104018,
+            "fpr_ppm": 54452,
+            "order": "431de1850b83f2bc3953150c009ba0edc3045c56dd3798d507adad86e4e9a0d3",
+            "precision_ppm": 174584,
+            "recall_ppm": 999046,
+            "tn": 1806246,
+            "tp": 22001,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 349,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "3b1e8498f5cbd33fa9988ea07af8d479714e91e27ed922d612abbf5adc8c9887",
+            "other": 1201,
+            "positive": 1835,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 438834,
+            "fn": 3497,
+            "fp": 72065,
+            "fpr_ppm": 37395,
+            "order": "2573dc15433b3ad3a5ce9b924ca13d91fb64a610435bc26ace6b66114ca1e5c3",
+            "precision_ppm": 290768,
+            "recall_ppm": 894165,
+            "tn": 1855024,
+            "tp": 29545,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 395,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "5aa258da2907e4b004e6ced79fbd84f49acfd1dcf81c05900b4237004f3e5446",
+            "other": 906,
+            "positive": 2130,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 660416,
+            "fn": 2082,
+            "fp": 34935,
+            "fpr_ppm": 16738,
+            "order": "b7898fc2ae7b43a51a4c9a313161a0db4f846a7a83146bab775ec806f536f9b2",
+            "precision_ppm": 507472,
+            "recall_ppm": 945321,
+            "tn": 2052135,
+            "tp": 35995,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 375,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "efef3bc8288c76e9aa6b7037380beb96a5b918d6a68aa9bf4904cd77aa912f30",
+            "other": 920,
+            "positive": 2083,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 1,
+      "total": {
+        "detect": {
+          "f1_ppm": 471657,
+          "fn": 5600,
+          "fp": 333462,
+          "fpr_ppm": 42034,
+          "precision_ppm": 312171,
+          "recall_ppm": 964318,
+          "tn": 7599561,
+          "tp": 151342,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 650,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 4211,
+          "positive": 7867,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "recent": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 491363,
+            "fn": 43021,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "3eefe2f28173759db7969da23529e0c116b4dbcf31e126940bff6a3c1f91950c",
+            "precision_ppm": 1000000,
+            "recall_ppm": 325700,
+            "tn": 2008600,
+            "tp": 20780,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 161,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "6f3c0cf0da90d226b9f420748e97e02cdc62ea93a28ede57f84d9405ab3b4ede",
+            "other": 487,
+            "positive": 2516,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 740376,
+            "fn": 9078,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "69fef3ee51f57f0921d9572a5c4f080a475b745b4d63e6f33a85cf53ccc3a33b",
+            "precision_ppm": 1000000,
+            "recall_ppm": 587775,
+            "tn": 1910264,
+            "tp": 12944,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 153,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "8fd4c59f2a3f3e70c860bc0bdf321f006c61157c059b7c8553a64090577899de",
+            "other": 431,
+            "positive": 2605,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 697390,
+            "fn": 15352,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "d81b2eeebd5ed51947408d590736da82da94855879ff23071826abec3855aa85",
+            "precision_ppm": 1000000,
+            "recall_ppm": 535379,
+            "tn": 1927089,
+            "tp": 17690,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 123,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "022fefd1bdca4dd94a20a4fc8689e93c4c97ef00cc674798a01b9a17023ea617",
+            "other": 331,
+            "positive": 2705,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 816344,
+            "fn": 11816,
+            "fp": 0,
+            "fpr_ppm": 0,
+            "order": "86d939ffc4f579307b105863e97cde3d024c6ea669e33fcb56492393535e8029",
+            "precision_ppm": 1000000,
+            "recall_ppm": 689681,
+            "tn": 2087070,
+            "tp": 26261,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 180,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "b88a886cc20b2027d4fe575332ac806b46aa6a3680d5b01b4560ac14ba92939a",
+            "other": 383,
+            "positive": 2620,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 666,
+      "total": {
+        "detect": {
+          "f1_ppm": 662142,
+          "fn": 79267,
+          "fp": 0,
+          "fpr_ppm": 0,
+          "precision_ppm": 1000000,
+          "recall_ppm": 494928,
+          "tn": 7933023,
+          "tp": 77675,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 334,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 1632,
+          "positive": 10446,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    },
+    "volume": {
+      "panels": {
+        "1": {
+          "detect": {
+            "f1_ppm": 59733,
+            "fn": 0,
+            "fp": 2008600,
+            "fpr_ppm": 1000000,
+            "order": "b34ea15a294b417e316bc744561e2dd24ca2857c022129104e194a7868edc83f",
+            "precision_ppm": 30786,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 63801,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 132,
+            "candidate_bins": 35946,
+            "capacity_bound": 2929,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2072401,
+            "order": "75109a8d4ca954f5252e609e3c8984fcbd5fa764fc51b09ac924cc97561a4e1b",
+            "other": 2566,
+            "positive": 437,
+            "positive_population": 63801,
+            "representative_bound": 2929,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        },
+        "2": {
+          "detect": {
+            "f1_ppm": 22536,
+            "fn": 0,
+            "fp": 1910264,
+            "fpr_ppm": 1000000,
+            "order": "4e82cf1b8f4d45333f7cf327951d9694858dabbea9692963e4ca92771c017bfd",
+            "precision_ppm": 11396,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 22022,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 145,
+            "candidate_bins": 30392,
+            "capacity_bound": 2960,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1932286,
+            "order": "2fffee6efa19e2824f087a8a47961c282f76fc967e137349992b048a51a4c730",
+            "other": 2584,
+            "positive": 452,
+            "positive_population": 22022,
+            "representative_bound": 2960,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "3": {
+          "detect": {
+            "f1_ppm": 33155,
+            "fn": 0,
+            "fp": 1927089,
+            "fpr_ppm": 1000000,
+            "order": "799732765d2c3cf7dcf26fea836e753d76f9ecc923578010b924a4fc68f31724",
+            "precision_ppm": 16857,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 33042,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 172,
+            "candidate_bins": 30091,
+            "capacity_bound": 3014,
+            "days": 92,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 1960131,
+            "order": "ac6d92028fb096384bd79a730d6ce5209d0cf4bba4e65d2f04b95e72887ca5b7",
+            "other": 2363,
+            "positive": 673,
+            "positive_population": 33042,
+            "representative_bound": 3014,
+            "reviews": 3036,
+            "unknown": 0
+          }
+        },
+        "4": {
+          "detect": {
+            "f1_ppm": 35203,
+            "fn": 0,
+            "fp": 2087070,
+            "fpr_ppm": 1000000,
+            "order": "edf231fb3cebb988420121aaa31518b92b1f96fcbba701c09f316f99fc740442",
+            "precision_ppm": 17917,
+            "recall_ppm": 1000000,
+            "tn": 0,
+            "tp": 38077,
+            "unknown": 0
+          },
+          "review": {
+            "breadth": 228,
+            "candidate_bins": 27445,
+            "capacity_bound": 2932,
+            "days": 91,
+            "explore_hits": 0,
+            "explored": 0,
+            "false_positive": 0,
+            "groups": 2125147,
+            "order": "a64ec2b7a4550fc09bdb6cbdddde56f219e3313f1c9b0241518e70ef886a324d",
+            "other": 2336,
+            "positive": 667,
+            "positive_population": 38077,
+            "representative_bound": 2932,
+            "reviews": 3003,
+            "unknown": 0
+          }
+        }
+      },
+      "threshold": 1,
+      "total": {
+        "detect": {
+          "f1_ppm": 38060,
+          "fn": 0,
+          "fp": 7933023,
+          "fpr_ppm": 1000000,
+          "precision_ppm": 19399,
+          "recall_ppm": 1000000,
+          "tn": 0,
+          "tp": 156942,
+          "unknown": 0
+        },
+        "review": {
+          "breadth": 350,
+          "candidate_bins": 123874,
+          "capacity_bound": 11835,
+          "days": 366,
+          "explore_hits": 0,
+          "explored": 0,
+          "false_positive": 0,
+          "groups": 8089965,
+          "other": 9849,
+          "positive": 2229,
+          "positive_population": 156942,
+          "representative_bound": 11835,
+          "reviews": 12078,
+          "unknown": 0
+        }
+      }
+    }
+  }
+}
