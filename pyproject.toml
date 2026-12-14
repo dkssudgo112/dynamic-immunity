@@ -47,7 +47,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "control/flow_trial.json",
-                    "control/flow_context.json", "control/flow_queue.json", "control/incident_priority.json",
+                    "control/flow_context.json", "control/flow_queue.json", "control/incident_priority.json", "control/daily_review.json",
                     "onboarding/Admission.java",
                     "onboarding/di_guard.c", "waf_worker/*.go", "waf_worker/go.mod", "waf_worker/go.sum"]
 

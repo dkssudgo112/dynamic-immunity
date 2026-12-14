@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 from .model import require
 
 
 def private_journal(folder, name):
-    require(name in ("flow-reviews.sqlite3", "incident-reviews.sqlite3"))
+    require(
+        name
+        in ("flow-reviews.sqlite3", "incident-reviews.sqlite3", "review-cycle.sqlite3")
+    )
     if folder is None:
         return sqlite3.connect(":memory:", isolation_level=None)
     directory = Path(folder)

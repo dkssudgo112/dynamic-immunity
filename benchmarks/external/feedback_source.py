@@ -41,7 +41,6 @@ def record(book, org, d, rule, ctx, count, bit, alias, y, last):
 
 
 def nad(folder):
-    book = {}
     with (folder / "nad.csv").open(encoding="utf-8", newline="") as src:
         data = csv.reader(src)
         header = next(data)
@@ -56,8 +55,7 @@ def nad(folder):
                 + int(0 <= int(row[10]) < 1024)
             )
             ctx = int(row[6]) * 16 + ports
-            record(
-                book,
+            yield (
                 0,
                 d,
                 int(row[3]),
@@ -69,10 +67,9 @@ def nad(folder):
                 d,
             )
     check(n == 11735173)
-    return book
 
 
-def guide(folder):
+def guide(folder, site=None):
     events = {}
     labels = {"TruePositive": 1, "FalsePositive": 2, "BenignPositive": 0}
     for split in ("Train", "Test"):
@@ -82,6 +79,8 @@ def guide(folder):
             check(head[4] == "Timestamp" and head[9] == "IncidentGrade")
             for row in data:
                 k = (int(row[1]), int(row[2]))
+                if site is not None and k[0] != site:
+                    continue
                 stamp = row[4]
                 check(len(stamp) == 24)
                 seq = (stamp, int(row[3]), int(row[5]))
@@ -99,12 +98,10 @@ def guide(folder):
                 elif seq == e[0]:
                     e[3] = min(e[3], row[7])
                     e[4] += 1
-    book = {}
     for (org, case), (first, last, grade, ctx, count) in events.items():
         d = day(first[0][:10])
         if day("2024-06-03") <= d < day("2024-06-17"):
-            record(
-                book,
+            yield (
                 org,
                 d,
                 first[2],
@@ -115,11 +112,12 @@ def guide(folder):
                 grade,
                 last,
             )
-    return book
 
 
 def verify(work, task):
-    book = (nad if task == "nad" else guide)(work / "source")
+    book = {}
+    for item in (nad if task == "nad" else guide)(work / "source"):
+        record(book, *item)
     for phase in ("dev", "audit"):
         obs, truth = sha256(), sha256()
         count = total = 0

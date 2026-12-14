@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from typing import NamedTuple
 
-from .incident_priority import FIELDS as WIDTH_SOURCE
 from .incident_priority import compile_score
 from .model import require
 
@@ -172,8 +171,11 @@ def control(name):
     return rank, None
 
 
-def programs(source, compiler=compile_score):
-    require(len(WIDTH_SOURCE) == len(FEATURES))
+def _compile(text):
+    return compile_score(text, width=len(FEATURES))
+
+
+def programs(source, compiler=_compile):
     require(type(source) is str and source.isascii() and 0 < len(source) <= 1800)
     parts = source.strip().split("\ndef explore(counts):")
     require(len(parts) <= 2 and parts[0].startswith("def rank(counts):"))

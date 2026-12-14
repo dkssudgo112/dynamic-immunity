@@ -7,12 +7,12 @@ evidence row. Only integer tuples reach the restricted research interpreter.
 from __future__ import annotations
 
 import ast
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 from hashlib import sha256
 from itertools import groupby
-import math
 
 from ..immune.program import Program
 from .model import require
@@ -136,7 +136,7 @@ def components(case, base, local, *, known_locally):
         require(0 <= earlier <= m)
 
         # BM25 k1=2, b=1/2. Quantize IDF before using exact integer ratios.
-        def weight(tf, size):
+        def weight(tf, size, rarity=rarity):
             return (3 * tf * rarity * base.length) // max(
                 1, (tf + 1) * base.length + size * n
             )
@@ -173,8 +173,12 @@ def components(case, base, local, *, known_locally):
         yield key, tuple(min(1_000_000, v) for v in values)
 
 
-def compile_score(text, kind="rank"):
+FIELD_COUNT = len(FIELDS)
+
+
+def compile_score(text, kind="rank", *, width=FIELD_COUNT):
     """Restrict generated code to the small arithmetic subset supported by both scorers."""
+    require(type(width) is int and 1 <= width <= 64)
     require(
         type(text) is str
         and text.isascii()
@@ -245,7 +249,7 @@ def compile_score(text, kind="rank"):
             require(
                 isinstance(parent.slice, ast.Constant)
                 and type(parent.slice.value) is int
-                and 0 <= parent.slice.value < len(FIELDS)
+                and 0 <= parent.slice.value < width
             )
             used.add(parent.slice.value)
         for child in ast.iter_child_nodes(parent):
@@ -256,7 +260,7 @@ def compile_score(text, kind="rank"):
 
     @lru_cache(maxsize=32000)
     def run(values):
-        full = [0] * len(FIELDS)
+        full = [0] * width
         for j, v in zip(columns, values, strict=True):
             full[j] = v
         out = program.run(full, fuel=1400).value
@@ -269,13 +273,13 @@ def compile_score(text, kind="rank"):
 
     def score(row):
         require(
-            len(row) == len(FIELDS)
+            len(row) == width
             and all(type(v) is int and 0 <= v <= 1_000_000 for v in row)
         )
         return run(tuple(row[j] for j in columns))
 
     for v in (0, 1, 1000, 1_000_000):
-        score((v,) * len(FIELDS))
+        score((v,) * width)
     return score
 
 
