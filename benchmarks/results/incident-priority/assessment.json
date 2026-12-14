@@ -1,0 +1,315 @@
+{
+  "better_than_controls": [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta"
+  ],
+  "cases": 171534,
+  "changes": {
+    "full": {
+      "gain": 622,
+      "lost": 287,
+      "number_one_gain": 11,
+      "number_one_lost": 13,
+      "orgs_ahead": 215,
+      "orgs_behind": 68,
+      "orgs_even": 117,
+      "paired_95": {
+        "denominator": 4000,
+        "high": 408,
+        "low": 264,
+        "net": 335
+      },
+      "retained": 2015
+    },
+    "opening": {
+      "gain": 454,
+      "live_gain": 32,
+      "live_lost": 10,
+      "live_shared": 3685,
+      "lost": 135,
+      "number_one_gain": 46,
+      "number_one_lost": 11,
+      "orgs_ahead": 203,
+      "orgs_behind": 48,
+      "orgs_even": 149,
+      "paired_95": {
+        "denominator": 4000,
+        "high": 374,
+        "low": 262,
+        "net": 319
+      },
+      "retained": 1520
+    }
+  },
+  "checks": {
+    "contested_improves": true,
+    "full_monotone": true,
+    "full_positive_bound": true,
+    "full_repeated": true,
+    "opening_improves": true,
+    "opening_positive_bound": true,
+    "preserves_first": false,
+    "retained": false,
+    "three_groups": true
+  },
+  "deployment": false,
+  "metrics": {
+    "full": {
+      "bm25": {
+        "at1": 195,
+        "at10": 2225,
+        "at20": 4424,
+        "at5": 1112,
+        "top20_in_ten": 2876
+      },
+      "breadth": {
+        "at1": 196,
+        "at10": 1855,
+        "at20": 3693,
+        "at5": 955,
+        "top20_in_ten": 2408
+      },
+      "capped": {
+        "at1": 201,
+        "at10": 2243,
+        "at20": 4433,
+        "at5": 1126,
+        "top20_in_ten": 2887
+      },
+      "g1_1": {
+        "at1": 231,
+        "at10": 2458,
+        "at20": 4847,
+        "at5": 1247,
+        "top20_in_ten": 3031
+      },
+      "g3_1": {
+        "at1": 250,
+        "at10": 2637,
+        "at20": 5319,
+        "at5": 1297,
+        "top20_in_ten": 3271
+      },
+      "g5_2": {
+        "at1": 238,
+        "at10": 2422,
+        "at20": 4754,
+        "at5": 1230,
+        "top20_in_ten": 2921
+      },
+      "g6_1": {
+        "at1": 256,
+        "at10": 2665,
+        "at20": 5156,
+        "at5": 1345,
+        "top20_in_ten": 3218
+      },
+      "local": {
+        "at1": 234,
+        "at10": 2302,
+        "at20": 4504,
+        "at5": 1149,
+        "top20_in_ten": 2798
+      },
+      "tfidf": {
+        "at1": 130,
+        "at10": 1865,
+        "at20": 4086,
+        "at5": 848,
+        "top20_in_ten": 2404
+      },
+      "volume": {
+        "at1": 55,
+        "at10": 1045,
+        "at20": 2491,
+        "at5": 459,
+        "top20_in_ten": 1608
+      }
+    },
+    "opening": {
+      "bm25": {
+        "action_windows": 32491,
+        "actionable": 663,
+        "at1": 89,
+        "at10": 1748,
+        "at20": 3650,
+        "at5": 832,
+        "contested_capacity": 988,
+        "delivered": 3595,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2443
+      },
+      "breadth": {
+        "action_windows": 32491,
+        "actionable": 653,
+        "at1": 65,
+        "at10": 1292,
+        "at20": 2891,
+        "at5": 596,
+        "contested_capacity": 988,
+        "delivered": 3585,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 1861
+      },
+      "capped": {
+        "action_windows": 32491,
+        "actionable": 664,
+        "at1": 94,
+        "at10": 1753,
+        "at20": 3649,
+        "at5": 842,
+        "contested_capacity": 988,
+        "delivered": 3596,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2435
+      },
+      "g1_1": {
+        "action_windows": 32491,
+        "actionable": 733,
+        "at1": 102,
+        "at10": 1853,
+        "at20": 3791,
+        "at5": 862,
+        "contested_capacity": 988,
+        "delivered": 3665,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2532
+      },
+      "g3_1": {
+        "action_windows": 32491,
+        "actionable": 739,
+        "at1": 103,
+        "at10": 1863,
+        "at20": 3978,
+        "at5": 841,
+        "contested_capacity": 988,
+        "delivered": 3671,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2640
+      },
+      "g5_2": {
+        "action_windows": 32491,
+        "actionable": 777,
+        "at1": 100,
+        "at10": 1835,
+        "at20": 3796,
+        "at5": 837,
+        "contested_capacity": 988,
+        "delivered": 3709,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2420
+      },
+      "g6_1": {
+        "action_windows": 32491,
+        "actionable": 785,
+        "at1": 112,
+        "at10": 1974,
+        "at20": 4094,
+        "at5": 912,
+        "contested_capacity": 988,
+        "delivered": 3717,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2629
+      },
+      "local": {
+        "action_windows": 32491,
+        "actionable": 763,
+        "at1": 84,
+        "at10": 1655,
+        "at20": 3557,
+        "at5": 718,
+        "contested_capacity": 988,
+        "delivered": 3695,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2246
+      },
+      "tfidf": {
+        "action_windows": 32491,
+        "actionable": 659,
+        "at1": 94,
+        "at10": 1770,
+        "at20": 3744,
+        "at5": 848,
+        "contested_capacity": 988,
+        "delivered": 3591,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 2480
+      },
+      "volume": {
+        "action_windows": 32491,
+        "actionable": 451,
+        "at1": 8,
+        "at10": 320,
+        "at20": 1223,
+        "at5": 85,
+        "contested_capacity": 988,
+        "delivered": 3383,
+        "high_in_competition": 1068,
+        "tickets": 97769,
+        "top20_in_ten": 668
+      }
+    }
+  },
+  "organizations": 400,
+  "research_gate": false,
+  "stages": {
+    "contested": [
+      763,
+      763,
+      763,
+      763,
+      763,
+      777,
+      785
+    ],
+    "full": [
+      2302,
+      2458,
+      2458,
+      2637,
+      2637,
+      2637,
+      2637
+    ],
+    "opening": [
+      1655,
+      1655,
+      1655,
+      1655,
+      1655,
+      1835,
+      1974
+    ]
+  },
+  "winners": {
+    "full": [
+      "local",
+      "g1_1",
+      "g1_1",
+      "g3_1",
+      "g3_1",
+      "g3_1",
+      "g3_1"
+    ],
+    "opening": [
+      "local",
+      "local",
+      "local",
+      "local",
+      "local",
+      "g5_2",
+      "g6_1"
+    ]
+  }
+}
