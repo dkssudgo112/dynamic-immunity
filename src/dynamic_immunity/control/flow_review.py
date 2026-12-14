@@ -155,13 +155,17 @@ def describe(t, rows, lasts, degree):
     return tuple(min(255, x) for x in values)
 
 
-def read_rows(path, now, *, weighted=False):
+def read_rows(path, now, *, weighted=False, relationships=False):
+    require(not relationships or weighted)
     with Path(path).open("rb") as stream:
         n = 0
         while raw := stream.readline(2049):
             row = parse(raw, 2048)
             require(type(row) is dict)
             copies = row.pop("copies", 1) if weighted else 1
+            if relationships:
+                origin = row.pop("origin_service", None)
+                require(type(origin) is str and HEX.fullmatch(origin))
             require(type(copies) is int and copies > 0)
             n += copies
             require(n <= MAX_ROWS)
@@ -173,7 +177,10 @@ def read_rows(path, now, *, weighted=False):
             require(all(type(x) is int and 0 <= x < 2**53 for x in (packets, size, sent, ms)))
             require(sent <= size)
             event = (t, src, dst, service, transport, packets, size, sent, ms)
-            yield (*event, copies) if weighted else event
+            if relationships:
+                yield (*event, copies, origin)
+            else:
+                yield (*event, copies) if weighted else event
 
 
 def forest_score(trees, x):

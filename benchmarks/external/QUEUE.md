@@ -28,3 +28,44 @@ The [relationship concentration study](https://doi.org/10.1007/s44354-026-00048-
 Round two raised the weighted development utility while reducing exact hits from 79 to 47. This motivated a separate experiment before any of the later data were opened. The first experiment and model feedback stay unchanged. Keep the top source and window of the original best development control fixed. Use the other ranker for the first available *different* source. This changes only the second slot. First compare all five non-new rankers as second-slot selectors against the original queue. Then, at each generation, consider just the new proposals for that slot.
 
 A replacement must preserve or increase both hits and opening hits on the office week and the pooled other development traces separately. It cannot increase normal plus response reviews or unconfirmed reviews on either population. Among eligible replacements require strict improvement in total hits, then total opening hits in case of a tie. Keep the incumbent on exact ties. Do not consult test scores. Freeze this second path together with the original six generations. Apply the same external criteria independently to both paths, comparing the second one with its own starting pair and with all five unmodified controls. Its result cannot rescue or replace the primary result. Neither path controls live operations.
+
+## Reproduction
+
+The release stores aggregates, interpreter source, deterministic selection receipts and hashes. It contains neither flows nor address lists. Keep the raw data, all temporary tables, evidence files, keys and authentication aliases outside the checkout, restrict access and follow the source terms above. The public alias scheme is only for reproducible benchmarks. Use private, per-tenant keyed aliases for operational data. Allow about 20 GB of working space. Run from a clean checkout with CPython 3.13, curl and the pinned DuckDB wheel on a supported platform. Use one private empty directory on a filesystem with space for the data.
+
+```sh
+set -eu
+umask 077
+work=$(mktemp -d)
+python3.13 -m venv "$work/env"
+py="$work/env/bin/python"
+"$py" -I -m pip install --only-binary=:all: --require-hashes -r .github/netflow-replay.txt
+"$py" -I -m pip wheel --no-deps -w "$work/wheels" .
+"$py" -I -m pip install --no-index --no-deps "$work"/wheels/*.whl
+export PYTHONPATH=benchmarks/external
+"$py" benchmarks/external/check_queue.py
+"$py" benchmarks/external/queue_fetch.py "$work" 1
+"$py" benchmarks/external/flow_fetch.py "$work/dev" all
+"$py" -u benchmarks/external/queue_prepare.py "$work" fit
+"$py" -u benchmarks/external/queue_study.py "$work" --verify
+"$py" benchmarks/external/queue_cost.py "$work"
+for site in 2 cic
+do
+    "$py" benchmarks/external/queue_fetch.py "$work" "$site"
+done
+for panel in office2 office3 office4 second1 second2 campus
+do
+    "$py" -u benchmarks/external/queue_prepare.py "$work" "$panel"
+    "$py" -u benchmarks/external/queue_operator.py "$work" "$panel"
+    "$py" -u benchmarks/external/queue_eval.py "$work" "$panel" --verify
+done
+"$py" benchmarks/external/queue_eval.py "$work" assessment --verify
+```
+
+`check_queue.py` checks the saved counts and selection logic, without downloading data. `queue_study.py --verify` recomputes the numeric prompts and both selection paths from the prepared development data. `queue_eval.py --verify` recomputes the decisions and compares the whole report, including decision hashes. The arithmetic comparison uses a separately written interpreter. For CIDDS an independent text reader recomputes each source label and exercise overlap. For CIC a second timestamp and label reducer shares the Parquet reader. These are internal cross-checks. They share the underlying data and do not constitute a third-party audit. The [manual Linux workflow](../../.github/workflows/queue-evidence.yml) uses a clean runner for each later panel.
+
+The operator check uses the busiest hour by flow count and one preceding hour of context, if present. It tests the installed command with no labels and then with available answers. Only the target hour earns tickets. There is no network access to monitored machines. A result that overlaps two exercise IDs in one five-minute window can give weak credit to both. The `single_id` count requires at least one selected window with a single exercise ID. The `first_window` count requires selecting the first marked window for that exercise. Neither establishes attribution to a particular flow.
+
+### Authoring a new trajectory
+
+Use a separate work directory and only the development inputs. Create a private `packets` subdirectory. Run `queue_study.py "$work"` without model credentials. As each request appears, invoke `queue_author.py "$work/packets" N --home "$home" --profile "$profile"` with a separately authorized gateway research profile and just that provider credential. Configure up to eight calls in both the research and profile limits, including any failed attempts, and only one author per round. The author reads only the named numeric packet and previously validated code. Replies, usage and model choice are recorded. Stop and inspect any rejected reply. Never run the text as Python. After six rounds, `queue_second.py "$work" --round 6` recomputes the second-slot study. This is a different, chargeable experiment, and these public panels are no longer fresh evidence for further tuning.

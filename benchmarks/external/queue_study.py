@@ -306,6 +306,10 @@ def replay(work, verify):
         print("retained", n, incumbent, history[-1], flush=True)
     if verify:
         check(records == frozen)
+        from queue_second import select
+
+        check(select(data, picks, records) == load(ROOT / "second.json"))
+        print("reproduced both trajectories", flush=True)
     return records
 
 

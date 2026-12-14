@@ -262,6 +262,15 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
     import time
     from .control.flow_review import review_file
     try:
+        if args.queue_from is not None and not args.queue:
+            raise ValueError("the hourly boundary applies only to queues")
+        if args.queue:
+            from .control.flow_queue import review
+            if args.input is None or args.timeline or args.journal is not None or args.review_sample:
+                raise ValueError("a queue needs a separate file of completed hours")
+            _print(review(args.input, time.time(), labels=args.labels, references=args.show_references,
+                          start=0 if args.queue_from is None else args.queue_from))
+            return 0
         if args.timeline or args.journal is not None or args.review_sample:
             from .control.flow_journal import review
             _print(review(args.input, time.time(), folder=args.journal, labels=args.labels,
@@ -1332,6 +1341,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("input", type=Path, nargs="?", help="new complete windows, omit only to revisit a journal")
     p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")
     p.add_argument("--timeline", action="store_true", help="include first-hit and temporal research comparisons")
+    p.add_argument("--queue", action="store_true", help="compare two reviews per completed hour, requires origin_service")
+    p.add_argument("--queue-from", type=int, metavar="HOUR", help="use earlier rows only as history, HOUR is Unix seconds divided by 3600")
     p.add_argument("--journal", type=Path, help="private folder for one tenant, retains a rolling 90-day timeline")
     output = p.add_mutually_exclusive_group()
     output.add_argument("--show-references", action="store_true", help="include up to 200 flagged local source aliases")
