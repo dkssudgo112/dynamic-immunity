@@ -12,10 +12,9 @@ import hashlib
 import heapq
 from itertools import groupby
 import json
-import os
 from pathlib import Path
-import sqlite3
 
+from .review_store import private_journal
 from . import flow_aggregate
 from . import flow_review as flow
 from .flow_timeline import CONTEXT, FirstHit, PeerHistory, rule
@@ -45,32 +44,6 @@ def classifier():
         return (*base, simple, research)
 
     return compare
-
-
-def _connect(folder):
-    if folder is None:
-        return sqlite3.connect(":memory:", isolation_level=None)
-    directory = Path(folder)
-    require(not directory.is_symlink())
-    directory.mkdir(mode=0o700, exist_ok=True, parents=True)
-    require(directory.is_dir())
-    if os.name == "posix":
-        require(directory.stat().st_uid == os.getuid() and not directory.stat().st_mode & 0o077)
-    name = "flow-reviews.sqlite3"
-    path = directory / name
-    for child in directory.iterdir():
-        require(
-            child.name in (name, name + "-journal")
-            and not child.is_symlink()
-            and child.is_file()
-            and child.stat().st_nlink == 1
-        )
-    if not path.exists():
-        require(not any(directory.iterdir()))
-        os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-    if os.name == "posix":
-        require(path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077)
-    return sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True, timeout=10, isolation_level=None)
 
 
 def _begin(db):
@@ -260,7 +233,7 @@ def review(path, now, *, folder=None, labels=None, references=False, sample=0):
     require(type(sample) is int and 0 <= sample <= flow.MAX_REFERENCES and not (references and sample))
     require(path is not None or (folder is not None and (Path(folder) / "flow-reviews.sqlite3").is_file()))
     method = classifier()
-    with closing(_connect(folder)) as db:
+    with closing(private_journal(folder, "flow-reviews.sqlite3")) as db:
         _begin(db)
         added, expired = _ingest(db, path, now, method) if path is not None else (0, 0)
         changed = _judge(db, labels)

@@ -32,6 +32,52 @@
       "TruePositive": 172,
       "unclear": 0
     },
+    "extra": {
+      "full": {
+        "candidate": {
+          "first": 1,
+          "grades": {
+            "BenignPositive": 67,
+            "FalsePositive": 17,
+            "TruePositive": 16,
+            "unclear": 0
+          },
+          "top_ten": 49
+        },
+        "control": {
+          "first": 1,
+          "grades": {
+            "BenignPositive": 53,
+            "FalsePositive": 26,
+            "TruePositive": 21,
+            "unclear": 0
+          },
+          "top_ten": 25
+        }
+      },
+      "opening": {
+        "candidate": {
+          "first": 5,
+          "grades": {
+            "BenignPositive": 57,
+            "FalsePositive": 21,
+            "TruePositive": 22,
+            "unclear": 0
+          },
+          "top_ten": 44
+        },
+        "control": {
+          "first": 2,
+          "grades": {
+            "BenignPositive": 59,
+            "FalsePositive": 26,
+            "TruePositive": 15,
+            "unclear": 0
+          },
+          "top_ten": 24
+        }
+      }
+    },
     "full": {
       "added": {
         "BenignPositive": 250,
@@ -117,6 +163,52 @@
       "FalsePositive": 227,
       "TruePositive": 209,
       "unclear": 0
+    },
+    "extra": {
+      "full": {
+        "candidate": {
+          "first": 2,
+          "grades": {
+            "BenignPositive": 54,
+            "FalsePositive": 22,
+            "TruePositive": 24,
+            "unclear": 0
+          },
+          "top_ten": 51
+        },
+        "control": {
+          "first": 1,
+          "grades": {
+            "BenignPositive": 59,
+            "FalsePositive": 24,
+            "TruePositive": 17,
+            "unclear": 0
+          },
+          "top_ten": 39
+        }
+      },
+      "opening": {
+        "candidate": {
+          "first": 6,
+          "grades": {
+            "BenignPositive": 57,
+            "FalsePositive": 22,
+            "TruePositive": 21,
+            "unclear": 0
+          },
+          "top_ten": 43
+        },
+        "control": {
+          "first": 0,
+          "grades": {
+            "BenignPositive": 53,
+            "FalsePositive": 28,
+            "TruePositive": 19,
+            "unclear": 0
+          },
+          "top_ten": 18
+        }
+      }
     },
     "full": {
       "added": {
@@ -204,6 +296,52 @@
       "TruePositive": 297,
       "unclear": 0
     },
+    "extra": {
+      "full": {
+        "candidate": {
+          "first": 0,
+          "grades": {
+            "BenignPositive": 40,
+            "FalsePositive": 27,
+            "TruePositive": 33,
+            "unclear": 0
+          },
+          "top_ten": 63
+        },
+        "control": {
+          "first": 0,
+          "grades": {
+            "BenignPositive": 44,
+            "FalsePositive": 29,
+            "TruePositive": 27,
+            "unclear": 0
+          },
+          "top_ten": 36
+        }
+      },
+      "opening": {
+        "candidate": {
+          "first": 7,
+          "grades": {
+            "BenignPositive": 46,
+            "FalsePositive": 29,
+            "TruePositive": 25,
+            "unclear": 0
+          },
+          "top_ten": 47
+        },
+        "control": {
+          "first": 2,
+          "grades": {
+            "BenignPositive": 45,
+            "FalsePositive": 29,
+            "TruePositive": 26,
+            "unclear": 0
+          },
+          "top_ten": 26
+        }
+      }
+    },
     "full": {
       "added": {
         "BenignPositive": 155,
@@ -289,6 +427,52 @@
       "FalsePositive": 219,
       "TruePositive": 249,
       "unclear": 0
+    },
+    "extra": {
+      "full": {
+        "candidate": {
+          "first": 2,
+          "grades": {
+            "BenignPositive": 51,
+            "FalsePositive": 23,
+            "TruePositive": 26,
+            "unclear": 0
+          },
+          "top_ten": 56
+        },
+        "control": {
+          "first": 0,
+          "grades": {
+            "BenignPositive": 44,
+            "FalsePositive": 26,
+            "TruePositive": 30,
+            "unclear": 0
+          },
+          "top_ten": 34
+        }
+      },
+      "opening": {
+        "candidate": {
+          "first": 5,
+          "grades": {
+            "BenignPositive": 53,
+            "FalsePositive": 25,
+            "TruePositive": 22,
+            "unclear": 0
+          },
+          "top_ten": 43
+        },
+        "control": {
+          "first": 2,
+          "grades": {
+            "BenignPositive": 48,
+            "FalsePositive": 31,
+            "TruePositive": 21,
+            "unclear": 0
+          },
+          "top_ten": 25
+        }
+      }
     },
     "full": {
       "added": {

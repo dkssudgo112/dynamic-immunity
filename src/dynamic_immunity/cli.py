@@ -286,6 +286,20 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_incident_review(args: argparse.Namespace) -> int:
+    import sqlite3
+    import time
+    from .control.incident_review import review
+    try:
+        _print(review(args.input, time.time(), reference=args.reference, folder=args.journal,
+                      labels=args.labels, feedback=args.feedback, references=args.show_references))
+        return 0
+    except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError, sqlite3.Error, RecursionError):
+        print("Incident review unavailable. Check aliases, closed intervals, reference data and journal.",
+              file=sys.stderr)
+        return 2
+
+
 def cmd_access_review(args: argparse.Namespace) -> int:
     import time
     from .control.access_review import review_file
@@ -1348,6 +1362,13 @@ def build_parser() -> argparse.ArgumentParser:
     output.add_argument("--show-references", action="store_true", help="include up to 200 flagged local source aliases")
     output.add_argument("--review-sample", type=int, default=0, metavar="N",
                         help="blind sample of up to 200 unlabelled items, including unflagged ones")
+    p = add("incident-review", cmd_incident_review, "compare advisory priorities for already grouped cases")
+    p.add_argument("input", type=Path, nargs="?", help="new alerts in completed UTC 15-minute intervals")
+    p.add_argument("--reference", type=Path, help="historical alerts for frequency estimates, separate cases")
+    p.add_argument("--journal", type=Path, help="private folder dedicated to one organization and ranking profile")
+    p.add_argument("--labels", type=Path, help="optional expert top ranks for retrospective evaluation only")
+    p.add_argument("--feedback", type=Path, help="dated operator dispositions for a separate guarded comparison")
+    p.add_argument("--show-references", action="store_true", help="include local case aliases and top contributions")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")

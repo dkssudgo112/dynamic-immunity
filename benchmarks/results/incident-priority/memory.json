@@ -1,0 +1,382 @@
+{
+  "expert": {
+    "all": {
+      "methods": {
+        "ai": {
+          "BenignPositive": 16746,
+          "FalsePositive": 7821,
+          "TruePositive": 5490,
+          "changed": 560,
+          "gained": 83,
+          "lost": 115,
+          "order": "626567967341df0b32db119df6daad28bd393ed1ff63c901bec95da7d33e897e",
+          "unclear": 0
+        },
+        "delay_14": {
+          "BenignPositive": 16745,
+          "FalsePositive": 7822,
+          "TruePositive": 5490,
+          "changed": 582,
+          "gained": 82,
+          "lost": 114,
+          "order": "28dde2e1e72c74ea669937c93b7c2431f4448c6b55ee11f104c556bd073044d5",
+          "unclear": 0
+        },
+        "delay_7": {
+          "BenignPositive": 16382,
+          "FalsePositive": 7847,
+          "TruePositive": 5828,
+          "changed": 1822,
+          "gained": 867,
+          "lost": 561,
+          "order": "e1ad6ad94a55e10f7772c0f6d8be7e53dc473e6c724dd1f12115bbca22a949c0",
+          "unclear": 0
+        },
+        "guarded": {
+          "BenignPositive": 16731,
+          "FalsePositive": 7801,
+          "TruePositive": 5525,
+          "changed": 12,
+          "gained": 8,
+          "lost": 5,
+          "order": "3900a45f853ca3f4b4e5670198ab822c6d5f9e397790d4e28237a0d2e26dd485",
+          "unclear": 0
+        },
+        "history": {
+          "BenignPositive": 16349,
+          "FalsePositive": 7845,
+          "TruePositive": 5863,
+          "changed": 2415,
+          "gained": 946,
+          "lost": 605,
+          "order": "67413727d9f83d3f19c03afdac564fa41d1324c73861fd74748751116a2e2281",
+          "unclear": 0
+        },
+        "history_ai": {
+          "BenignPositive": 16342,
+          "FalsePositive": 7852,
+          "TruePositive": 5863,
+          "changed": 1923,
+          "gained": 937,
+          "lost": 596,
+          "order": "245dba6733f893aa7b976d8a3468d9782af8eb56bf89abc7ecdccc1065fff287",
+          "unclear": 0
+        },
+        "history_local": {
+          "BenignPositive": 16340,
+          "FalsePositive": 7855,
+          "TruePositive": 5862,
+          "changed": 1847,
+          "gained": 916,
+          "lost": 576,
+          "order": "04d93f9c2852d3b2944ee31dd13fd46e63bdcf43d3be32a62aa5e02b03d395df",
+          "unclear": 0
+        },
+        "local": {
+          "BenignPositive": 16733,
+          "FalsePositive": 7802,
+          "TruePositive": 5522,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "7e7e1cf9b12b8a8b69e68e58441ae3bfa9cad66010e43e8b93daa6fbd9b62e75",
+          "unclear": 0
+        }
+      },
+      "tickets": 30057
+    },
+    "contested": {
+      "methods": {
+        "ai": {
+          "BenignPositive": 5688,
+          "FalsePositive": 2661,
+          "TruePositive": 1791,
+          "changed": 560,
+          "gained": 83,
+          "lost": 115,
+          "order": "a784d66bf705b1c4bea1599f9e01ebcdaaf5c27a5402cc04a7cc0faebd70e7f2",
+          "unclear": 0
+        },
+        "delay_14": {
+          "BenignPositive": 5687,
+          "FalsePositive": 2662,
+          "TruePositive": 1791,
+          "changed": 582,
+          "gained": 82,
+          "lost": 114,
+          "order": "36b671445bd1575988ec2364bb41de96615e5a0074d1514063797d4c7874f4fa",
+          "unclear": 0
+        },
+        "delay_7": {
+          "BenignPositive": 5324,
+          "FalsePositive": 2687,
+          "TruePositive": 2129,
+          "changed": 1822,
+          "gained": 867,
+          "lost": 561,
+          "order": "b0c4b44734519b33edbc1c9033435116fad402acb58b488eed08da7d0f05730f",
+          "unclear": 0
+        },
+        "guarded": {
+          "BenignPositive": 5673,
+          "FalsePositive": 2641,
+          "TruePositive": 1826,
+          "changed": 12,
+          "gained": 8,
+          "lost": 5,
+          "order": "1291cea235f0b43a687487279bd896f33b312515f8ad64edb47bd49b1986cbc3",
+          "unclear": 0
+        },
+        "history": {
+          "BenignPositive": 5291,
+          "FalsePositive": 2685,
+          "TruePositive": 2164,
+          "changed": 2415,
+          "gained": 946,
+          "lost": 605,
+          "order": "f58c52acf79517dbfaa61ea0433f9b853f5564e391b784adc02d1d76e6c07a16",
+          "unclear": 0
+        },
+        "history_ai": {
+          "BenignPositive": 5284,
+          "FalsePositive": 2692,
+          "TruePositive": 2164,
+          "changed": 1923,
+          "gained": 937,
+          "lost": 596,
+          "order": "046c91943199272c1ea8280101e34b769b9ba9366edf2fa5fb3b42eadab8be64",
+          "unclear": 0
+        },
+        "history_local": {
+          "BenignPositive": 5282,
+          "FalsePositive": 2695,
+          "TruePositive": 2163,
+          "changed": 1847,
+          "gained": 916,
+          "lost": 576,
+          "order": "3d12155a5aa2c5e172d05592ec9579846586c1b64d653a47536e4cc22f705435",
+          "unclear": 0
+        },
+        "local": {
+          "BenignPositive": 5675,
+          "FalsePositive": 2642,
+          "TruePositive": 1823,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "c5bc0d977751e1fb01567ce055721bbe9564effc5c835e29aecbc9cbfaa599ee",
+          "unclear": 0
+        }
+      },
+      "tickets": 10140
+    },
+    "volumes": {
+      "cases": 53238,
+      "organizations": 396,
+      "prior_cases": 171115
+    }
+  },
+  "other": {
+    "all": {
+      "methods": {
+        "ai": {
+          "BenignPositive": 5730,
+          "FalsePositive": 10277,
+          "TruePositive": 3798,
+          "changed": 69,
+          "gained": 28,
+          "lost": 19,
+          "order": "a4913d3c047ebea77be1822a0c8b77b4dd8373126260fdd3157b561237503c65",
+          "unclear": 0
+        },
+        "delay_14": {
+          "BenignPositive": 5730,
+          "FalsePositive": 10277,
+          "TruePositive": 3798,
+          "changed": 72,
+          "gained": 28,
+          "lost": 19,
+          "order": "13311e9571b84a53ad1448521d1cdf9bfb02c122de0bd5be6468e8e320cba581",
+          "unclear": 0
+        },
+        "delay_7": {
+          "BenignPositive": 5724,
+          "FalsePositive": 10277,
+          "TruePositive": 3804,
+          "changed": 172,
+          "gained": 85,
+          "lost": 70,
+          "order": "046ede2cb8e3cb25f403b8381d344357f0721fc34afd9225f6626ef42e6475cb",
+          "unclear": 0
+        },
+        "guarded": {
+          "BenignPositive": 5735,
+          "FalsePositive": 10281,
+          "TruePositive": 3789,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "7e577bf35243719fb01103c2a2145b8fa72aecbee188dbfa342336ff41f1aaf2",
+          "unclear": 0
+        },
+        "history": {
+          "BenignPositive": 5731,
+          "FalsePositive": 10272,
+          "TruePositive": 3802,
+          "changed": 200,
+          "gained": 57,
+          "lost": 44,
+          "order": "1f0a3f5bdf500ab16aca2b8726b78c128118b7823e15e58c27dd1803c78e9a80",
+          "unclear": 0
+        },
+        "history_ai": {
+          "BenignPositive": 5725,
+          "FalsePositive": 10268,
+          "TruePositive": 3812,
+          "changed": 181,
+          "gained": 58,
+          "lost": 35,
+          "order": "e1dfe824b3e356a1eae6978b49d5a72d07333fc023aa25522453e7e7f4dfee72",
+          "unclear": 0
+        },
+        "history_local": {
+          "BenignPositive": 5727,
+          "FalsePositive": 10273,
+          "TruePositive": 3805,
+          "changed": 147,
+          "gained": 37,
+          "lost": 21,
+          "order": "63829a4208af8a0e708200cd4bcff9f1ca6b4ff2b9e3de091546900135ac6a0c",
+          "unclear": 0
+        },
+        "local": {
+          "BenignPositive": 5735,
+          "FalsePositive": 10281,
+          "TruePositive": 3789,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "7e577bf35243719fb01103c2a2145b8fa72aecbee188dbfa342336ff41f1aaf2",
+          "unclear": 0
+        }
+      },
+      "tickets": 19805
+    },
+    "contested": {
+      "methods": {
+        "ai": {
+          "BenignPositive": 857,
+          "FalsePositive": 1910,
+          "TruePositive": 909,
+          "changed": 69,
+          "gained": 28,
+          "lost": 19,
+          "order": "79723b36e4c12417a744ab7df8c25316b8339280bd9d731317140572060cd19a",
+          "unclear": 0
+        },
+        "delay_14": {
+          "BenignPositive": 857,
+          "FalsePositive": 1910,
+          "TruePositive": 909,
+          "changed": 72,
+          "gained": 28,
+          "lost": 19,
+          "order": "5155c00ddbb2682b39d39a0a0652cea5fd4d45df96d281bb0720b4b7bad9c5cd",
+          "unclear": 0
+        },
+        "delay_7": {
+          "BenignPositive": 851,
+          "FalsePositive": 1910,
+          "TruePositive": 915,
+          "changed": 172,
+          "gained": 85,
+          "lost": 70,
+          "order": "fa3dcc3f9aff6327a15806e110bafbd9cb907c188555d8270dc57002da295313",
+          "unclear": 0
+        },
+        "guarded": {
+          "BenignPositive": 862,
+          "FalsePositive": 1914,
+          "TruePositive": 900,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "8e3bf837d5ab00f9a6b10132bff7c3e480da3030cfe3b17f1f55d73afe9b413d",
+          "unclear": 0
+        },
+        "history": {
+          "BenignPositive": 858,
+          "FalsePositive": 1905,
+          "TruePositive": 913,
+          "changed": 200,
+          "gained": 57,
+          "lost": 44,
+          "order": "8ac3ee6427fd573b18938398f6c7e27cf58167d3aaed955e370cbbdc9ee31e7b",
+          "unclear": 0
+        },
+        "history_ai": {
+          "BenignPositive": 852,
+          "FalsePositive": 1901,
+          "TruePositive": 923,
+          "changed": 181,
+          "gained": 58,
+          "lost": 35,
+          "order": "8b263388f500ea3e7ac3dbf270276311a2e01e1316797b6b8bce8f3ae7782655",
+          "unclear": 0
+        },
+        "history_local": {
+          "BenignPositive": 854,
+          "FalsePositive": 1906,
+          "TruePositive": 916,
+          "changed": 147,
+          "gained": 37,
+          "lost": 21,
+          "order": "429f3799d7edf8eaf3b87c9e9388d942021d5a096e600d419149c19200eafee3",
+          "unclear": 0
+        },
+        "local": {
+          "BenignPositive": 862,
+          "FalsePositive": 1914,
+          "TruePositive": 900,
+          "changed": 0,
+          "gained": 0,
+          "lost": 0,
+          "order": "8e3bf837d5ab00f9a6b10132bff7c3e480da3030cfe3b17f1f55d73afe9b413d",
+          "unclear": 0
+        }
+      },
+      "tickets": 3676
+    },
+    "volumes": {
+      "cases": 31888,
+      "organizations": 2354,
+      "prior_cases": 82862
+    }
+  },
+  "paired_contested": {
+    "history": {
+      "ahead": 21,
+      "behind": 9,
+      "high_basis_points": 17,
+      "low_basis_points": -2,
+      "net": 10,
+      "teams": 744
+    },
+    "history_local": {
+      "ahead": 8,
+      "behind": 3,
+      "high_basis_points": 13,
+      "low_basis_points": 0,
+      "net": 8,
+      "teams": 744
+    },
+    "local": {
+      "ahead": 68,
+      "behind": 13,
+      "high_basis_points": 408,
+      "low_basis_points": 152,
+      "net": 364,
+      "teams": 744
+    }
+  }
+}

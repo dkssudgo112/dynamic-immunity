@@ -65,7 +65,7 @@ def panel(work, key, paths, programs, stored):
 
 def run(work, source):
     paths, formulas = lineage(load(ROOT / "trajectory.json"))
-    programs = {k: {"rank": code} for k,code in formulas.items()}
+    programs = {k: {"rank": code} for k, code in formulas.items()}
     decisions = {
         k: panel(work, k, paths, programs, load(source / (k + ".json"))) for k in AUDIT
     }
@@ -78,6 +78,26 @@ def run(work, source):
     for p, (ranks, chosen) in decisions.items():
         _, ids, _ = labels(work / "source", p)
         table[p] = dict(experts=empty())
+        # Secondary diagnostic after the ten-slot evaluation. Keep the original ten
+        # and compare the two different ways to spend a single additional review.
+        table[p]["extra"] = {}
+        for v in VIEWS:
+            alternative = {
+                role: dict(top_ten=0, first=0, grades=empty())
+                for role in ("control", "candidate")
+            }
+            for org, index in ids.items():
+                original, ranked = (choices[index][0] for choices in chosen[v])
+                current = set(original[:10])
+                for name, key in (
+                    ("control", original[10]),
+                    ("candidate", next(k for k in ranked if k not in current)),
+                ):
+                    check(key not in current)
+                    alternative[name]["grades"][mapping[org][key]] += 1
+                    alternative[name]["top_ten"] += int(ranks[index].get(key, 21) <= 10)
+                    alternative[name]["first"] += int(ranks[index].get(key, 21) == 1)
+            table[p]["extra"][v] = alternative
         for v in (*VIEWS, "dispatch"):
             actual = v if v in VIEWS else "opening"
             box = {

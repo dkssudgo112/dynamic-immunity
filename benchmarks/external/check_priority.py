@@ -61,6 +61,94 @@ def selection(proof):
     )
 
 
+def supplementary(proof, panels):
+    usage = load(ROOT / "usage.json")
+    check(
+        usage["accepted"]
+        == {
+            k: sum(t["usage"][k] for t in proof["turns"])
+            for k in ("calls", "input", "output")
+        }
+    )
+    check(
+        usage["calls"] <= 8
+        and all(
+            usage[k] == sum(row[k] for row in usage["attempts"])
+            for k in ("calls", "input", "output", "estimated_calls")
+        )
+    )
+    for variant in ("cold", "local"):
+        trial = load(ROOT / (variant + ".json"))
+        for key, p in panels.items():
+            for view in VIEWS:
+                s = trial[key][view]
+                check(
+                    s["control"]["counts"]["at10"]
+                    + s["changes"]["gain"]
+                    - s["changes"]["lost"]
+                    == s["candidate"]["counts"]["at10"]
+                )
+                if view == "opening":
+                    for label in ("control", "candidate"):
+                        check(
+                            s[label]["counts"]["tickets"]
+                            == p["arms"]["local"][view]["counts"]["tickets"]
+                        )
+    grades = load(ROOT / "grades.json")
+    for key, part in grades.items():
+        check(sum(part["experts"].values()) == 1000)
+        for name in ("dispatch", *VIEWS):
+            s = part[name]
+            expected = (
+                1000
+                if name != "dispatch"
+                else panels[key]["arms"]["local"]["opening"]["counts"]["tickets"]
+            )
+            check(
+                sum(s["control"].values()) == sum(s["candidate"].values()) == expected
+            )
+            for grade, n in s["control"].items():
+                check(
+                    s["candidate"][grade]
+                    == n + s["added"][grade] - s["displaced"][grade]
+                )
+            if name != "dispatch":
+                for extension in part["extra"][name].values():
+                    check(
+                        sum(extension["grades"].values()) == 100
+                        and 0 <= extension["first"] <= extension["top_ten"] <= 100
+                    )
+    memory = load(ROOT / "memory.json")
+    for collection in ("expert", "other"):
+        for variant in ("all", "contested"):
+            rows = memory[collection][variant]
+            for stats in rows["methods"].values():
+                check(
+                    sum(
+                        stats[g]
+                        for g in (
+                            "TruePositive",
+                            "FalsePositive",
+                            "BenignPositive",
+                            "unclear",
+                        )
+                    )
+                    == rows["tickets"]
+                )
+                check(
+                    stats["TruePositive"]
+                    == rows["methods"]["local"]["TruePositive"]
+                    + stats["gained"]
+                    - stats["lost"]
+                )
+    for control, interval in memory["paired_contested"].items():
+        total = 0
+        for collection in ("expert", "other"):
+            m = memory[collection]["contested"]["methods"]
+            total += m["history_ai"]["TruePositive"] - m[control]["TruePositive"]
+        check(total == interval["net"])
+
+
 def verify():
     proof = load(ROOT / "trajectory.json")
     expected = selection(proof)
@@ -92,6 +180,7 @@ def verify():
                 )
     outcome = assess(panels, proof)
     check(outcome == load(ROOT / "assessment.json"))
+    supplementary(proof, panels)
     print("Expert priority and first-slice accounting verified", outcome["checks"])
 
 

@@ -1,0 +1,69 @@
+name: Incident priority evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install a clean wheel and prepare the 99 development queues
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          python -I -m venv "$RUNNER_TEMP/venv"
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/netflow-replay.txt
+          "$py" -I -c 'import dynamic_immunity as di, sys, pathlib; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$py" -u benchmarks/external/priority_data.py "$RUNNER_TEMP/study" development
+      - name: Verify both program roles and all requested diagnostics without model calls
+        run: |
+          set -euo pipefail
+          umask 077
+          "$RUNNER_TEMP/venv/bin/python" -u benchmarks/external/priority_study.py "$RUNNER_TEMP/study" --verify
+      - name: Recompute 400 withheld rankings and link dispositions after selection
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          work="$RUNNER_TEMP/study"
+          "$py" -u benchmarks/external/priority_data.py "$work" audit
+          "$py" -u benchmarks/external/priority_audit.py "$work" all --verify
+          "$py" -u benchmarks/external/priority_grades.py "$work" --verify
+      - name: Verify all order hashes from the original CSV files without the package or DuckDB
+        run: |
+          set -euo pipefail
+          umask 077
+          python -S -u benchmarks/external/priority_independent.py "$RUNNER_TEMP/study/source/guide.zip"
+      - name: Verify cold starts, local-only references and later operator decisions
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          work="$RUNNER_TEMP/study"
+          "$py" -u benchmarks/external/priority_cold.py "$work" --verify
+          "$py" -u benchmarks/external/priority_cold.py "$work" --local --verify
+          "$py" -u benchmarks/external/priority_memory.py "$work" --verify
+      - name: Check the largest queues and cross-process journal continuity using the installed CLI
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/venv/bin/python"
+          work="$RUNNER_TEMP/study"
+          "$py" -u benchmarks/external/priority_operator.py "$work" queues
+          "$py" -u benchmarks/external/priority_operator.py "$work" memory

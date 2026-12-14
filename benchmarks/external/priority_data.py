@@ -150,15 +150,17 @@ def component(kind, value):
     return kind, sha256(f"di-guide-key/{kind}/{value}".encode()).hexdigest()
 
 
-def records(folder, orgs, reference, work):
+def records(folder, orgs, reference, work, *, within=False):
     name = "Train.csv" if reference else "Test.csv"
-    for org, case, alarm, t, d, raw in tables(folder / name, orgs, reference, work):
+    for org, case, alarm, t, d, raw in tables(
+        folder / name, orgs, reference and not within, work
+    ):
         check(type(d) is int and type(alarm) is int and type(t) is int)
         values = {k for codes in raw if codes for k in codes.split(";")}
         check(all(re.fullmatch(r"T[0-9.]+", k) for k in values))
         yield (
             t,
-            0 if reference else orgs[org],
+            0 if reference and not within else orgs[org],
             alias(org, case),
             component(0, d),
             tuple(sorted(component(1, v) for v in values)),
