@@ -1,0 +1,1500 @@
+{
+  "comparison": {
+    "0e351570725a553b0268eb2a5b87cc6051d4e1b4dbddcb4b3534e3c5baff5122": {
+      "controls": 339153,
+      "coverage": 15141,
+      "offered": 28569,
+      "proposal": "0e351570725a553b0268eb2a5b87cc6051d4e1b4dbddcb4b3534e3c5baff5122",
+      "selected": [
+        {
+          "additional": 2630,
+          "fit": 7924,
+          "fragment": "70540254015402540154"
+        },
+        {
+          "additional": 2113,
+          "fit": 6044,
+          "fragment": "70540154068406"
+        },
+        {
+          "additional": 2004,
+          "fit": 6027,
+          "fragment": "70660142074866014207486601"
+        },
+        {
+          "additional": 1986,
+          "fit": 6029,
+          "fragment": "705401541e061e841e06"
+        },
+        {
+          "additional": 1962,
+          "fit": 6057,
+          "fragment": "705401543c063c843c06"
+        },
+        {
+          "additional": 384,
+          "fit": 1143,
+          "fragment": "700c0254070c6c"
+        },
+        {
+          "additional": 360,
+          "fit": 1044,
+          "fragment": "70301e5561546c"
+        },
+        {
+          "additional": 340,
+          "fit": 1110,
+          "fragment": "7054015561546c"
+        },
+        {
+          "additional": 325,
+          "fit": 1078,
+          "fragment": "70303c5561546c"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "76660142074866014207486601"
+        },
+        {
+          "additional": 118,
+          "fit": 308,
+          "fragment": "70486c0160026c"
+        },
+        {
+          "additional": 117,
+          "fit": 308,
+          "fragment": "70426c0160026c"
+        },
+        {
+          "additional": 104,
+          "fit": 273,
+          "fragment": "705407366c076c"
+        },
+        {
+          "additional": 102,
+          "fit": 378,
+          "fragment": "76061201120684"
+        },
+        {
+          "additional": 101,
+          "fit": 267,
+          "fragment": "7630020c3002ff"
+        },
+        {
+          "additional": 97,
+          "fit": 286,
+          "fragment": "70301e556154ff"
+        },
+        {
+          "additional": 97,
+          "fit": 303,
+          "fragment": "700c0254070cff"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "763006010c3006"
+        },
+        {
+          "additional": 94,
+          "fit": 292,
+          "fragment": "706c0160023602"
+        },
+        {
+          "additional": 92,
+          "fit": 291,
+          "fragment": "70303c556154ff"
+        },
+        {
+          "additional": 91,
+          "fit": 240,
+          "fragment": "763601126c016c"
+        },
+        {
+          "additional": 90,
+          "fit": 245,
+          "fragment": "76126c016c02ff"
+        },
+        {
+          "additional": 88,
+          "fit": 302,
+          "fragment": "705401556154ff"
+        },
+        {
+          "additional": 86,
+          "fit": 290,
+          "fragment": "700254076c076c"
+        },
+        {
+          "additional": 85,
+          "fit": 245,
+          "fragment": "767801126c016c"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "763000070130000702ff"
+        },
+        {
+          "additional": 68,
+          "fit": 228,
+          "fragment": "760d02070d020d010d02"
+        },
+        {
+          "additional": 67,
+          "fit": 163,
+          "fragment": "70600278025407"
+        },
+        {
+          "additional": 63,
+          "fit": 166,
+          "fragment": "7060021e36025407361e"
+        },
+        {
+          "additional": 63,
+          "fit": 176,
+          "fragment": "705407366c0160026c02"
+        },
+        {
+          "additional": 63,
+          "fit": 140,
+          "fragment": "701e78025407781e6c07"
+        },
+        {
+          "additional": 61,
+          "fit": 223,
+          "fragment": "761e1201121e061e841e"
+        },
+        {
+          "additional": 61,
+          "fit": 177,
+          "fragment": "700254076c0160026c02"
+        },
+        {
+          "additional": 59,
+          "fit": 168,
+          "fragment": "7060023c36025407363c"
+        },
+        {
+          "additional": 59,
+          "fit": 144,
+          "fragment": "703c36025407363c6c07"
+        },
+        {
+          "additional": 57,
+          "fit": 172,
+          "fragment": "7060023c78025407783c"
+        },
+        {
+          "additional": 57,
+          "fit": 151,
+          "fragment": "70025407ba6c0160026c"
+        },
+        {
+          "additional": 56,
+          "fit": 144,
+          "fragment": "70025407ba6c07"
+        },
+        {
+          "additional": 55,
+          "fit": 153,
+          "fragment": "701e78025407781e6c0160026c"
+        },
+        {
+          "additional": 55,
+          "fit": 125,
+          "fragment": "706c016c486c02"
+        },
+        {
+          "additional": 55,
+          "fit": 143,
+          "fragment": "706c0160023c1e"
+        },
+        {
+          "additional": 54,
+          "fit": 123,
+          "fragment": "763001060130010602ff"
+        },
+        {
+          "additional": 54,
+          "fit": 168,
+          "fragment": "703c1e6c0160026c026c"
+        },
+        {
+          "additional": 53,
+          "fit": 149,
+          "fragment": "703c78025407783c6c07"
+        },
+        {
+          "additional": 53,
+          "fit": 139,
+          "fragment": "706002ba025407"
+        },
+        {
+          "additional": 51,
+          "fit": 133,
+          "fragment": "706c016c1e6c02"
+        },
+        {
+          "additional": 50,
+          "fit": 143,
+          "fragment": "706c016002c602540724"
+        },
+        {
+          "additional": 50,
+          "fit": 146,
+          "fragment": "76c602120724ff"
+        }
+      ],
+      "vetoed": 8148
+    },
+    "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324": {
+      "controls": 339153,
+      "coverage": 15056,
+      "offered": 21698,
+      "proposal": "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324",
+      "selected": [
+        {
+          "additional": 3948,
+          "fit": 12086,
+          "fragment": "700113061306"
+        },
+        {
+          "additional": 2090,
+          "fit": 6157,
+          "fragment": "700112021202126113"
+        },
+        {
+          "additional": 2021,
+          "fit": 6091,
+          "fragment": "700212011207130112"
+        },
+        {
+          "additional": 1056,
+          "fit": 3023,
+          "fragment": "700612061261"
+        },
+        {
+          "additional": 524,
+          "fit": 1714,
+          "fragment": "7002120112021202126112ff"
+        },
+        {
+          "additional": 481,
+          "fit": 1446,
+          "fragment": "700c0212070c"
+        },
+        {
+          "additional": 321,
+          "fit": 1053,
+          "fragment": "701201136113"
+        },
+        {
+          "additional": 313,
+          "fit": 836,
+          "fragment": "701207130812"
+        },
+        {
+          "additional": 280,
+          "fit": 856,
+          "fragment": "701202146113"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "761301120713011207130112"
+        },
+        {
+          "additional": 217,
+          "fit": 677,
+          "fragment": "70fe12021201600213021207"
+        },
+        {
+          "additional": 159,
+          "fit": 421,
+          "fragment": "701202120160021202120713"
+        },
+        {
+          "additional": 157,
+          "fit": 442,
+          "fragment": "701207130212011208"
+        },
+        {
+          "additional": 147,
+          "fit": 451,
+          "fragment": "701201146113"
+        },
+        {
+          "additional": 145,
+          "fit": 431,
+          "fragment": "700212071307"
+        },
+        {
+          "additional": 137,
+          "fit": 421,
+          "fragment": "701207130160021202120812"
+        },
+        {
+          "additional": 133,
+          "fit": 352,
+          "fragment": "70fe13016002120212"
+        },
+        {
+          "additional": 125,
+          "fit": 407,
+          "fragment": "701201120612061202120112"
+        },
+        {
+          "additional": 125,
+          "fit": 406,
+          "fragment": "760d010d02ff"
+        },
+        {
+          "additional": 122,
+          "fit": 304,
+          "fragment": "701201120612061201600212"
+        },
+        {
+          "additional": 118,
+          "fit": 320,
+          "fragment": "7613011301120213ff"
+        },
+        {
+          "additional": 116,
+          "fit": 330,
+          "fragment": "701201120212071302"
+        },
+        {
+          "additional": 115,
+          "fit": 353,
+          "fragment": "706002146113"
+        },
+        {
+          "additional": 114,
+          "fit": 623,
+          "fragment": "701301600212026002140212"
+        },
+        {
+          "additional": 100,
+          "fit": 314,
+          "fragment": "700713016002120112"
+        },
+        {
+          "additional": 95,
+          "fit": 574,
+          "fragment": "701201600212011206120612"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "761206020c120602ff"
+        },
+        {
+          "additional": 88,
+          "fit": 239,
+          "fragment": "7001120112061206ff"
+        },
+        {
+          "additional": 86,
+          "fit": 256,
+          "fragment": "7001146112ff"
+        },
+        {
+          "additional": 85,
+          "fit": 303,
+          "fragment": "7601130613061361ff"
+        },
+        {
+          "additional": 84,
+          "fit": 226,
+          "fragment": "70fe12021302120812"
+        },
+        {
+          "additional": 84,
+          "fit": 262,
+          "fragment": "7002146112ff"
+        },
+        {
+          "additional": 82,
+          "fit": 289,
+          "fragment": "701208120713021207"
+        },
+        {
+          "additional": 81,
+          "fit": 810,
+          "fragment": "700713021201120212"
+        },
+        {
+          "additional": 80,
+          "fit": 443,
+          "fragment": "700212016002120213021207"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "7600080112000802ff"
+        },
+        {
+          "additional": 78,
+          "fit": 232,
+          "fragment": "70fe12021201600212021307"
+        },
+        {
+          "additional": 78,
+          "fit": 237,
+          "fragment": "701202120160021308"
+        },
+        {
+          "additional": 78,
+          "fit": 331,
+          "fragment": "701302600214"
+        },
+        {
+          "additional": 76,
+          "fit": 385,
+          "fragment": "700160021202120112061206"
+        },
+        {
+          "additional": 72,
+          "fit": 233,
+          "fragment": "761202070c12"
+        },
+        {
+          "additional": 66,
+          "fit": 249,
+          "fragment": "700212071303"
+        },
+        {
+          "additional": 65,
+          "fit": 273,
+          "fragment": "700713021201120260"
+        },
+        {
+          "additional": 62,
+          "fit": 213,
+          "fragment": "760e010e02ff"
+        },
+        {
+          "additional": 62,
+          "fit": 206,
+          "fragment": "701461130712"
+        },
+        {
+          "additional": 61,
+          "fit": 183,
+          "fragment": "701201120113021207"
+        },
+        {
+          "additional": 59,
+          "fit": 352,
+          "fragment": "701208120712011206120612"
+        },
+        {
+          "additional": 59,
+          "fit": 172,
+          "fragment": "701208120112061206120712"
+        }
+      ],
+      "vetoed": 11321
+    },
+    "22237b28ae43e2f02019f9cf286f42d118501897472347668cf87b88a6328d9d": {
+      "controls": 339153,
+      "coverage": 15141,
+      "offered": 28577,
+      "proposal": "22237b28ae43e2f02019f9cf286f42d118501897472347668cf87b88a6328d9d",
+      "selected": [
+        {
+          "additional": 2630,
+          "fit": 7924,
+          "fragment": "70540254015402540154"
+        },
+        {
+          "additional": 2113,
+          "fit": 6044,
+          "fragment": "70540154068406"
+        },
+        {
+          "additional": 2004,
+          "fit": 6027,
+          "fragment": "70660142074866014207486601"
+        },
+        {
+          "additional": 1986,
+          "fit": 6029,
+          "fragment": "705401541e061e841e06"
+        },
+        {
+          "additional": 1962,
+          "fit": 6057,
+          "fragment": "705401543c063c843c06"
+        },
+        {
+          "additional": 384,
+          "fit": 1143,
+          "fragment": "700c0254070c6c"
+        },
+        {
+          "additional": 360,
+          "fit": 1044,
+          "fragment": "70301e5561546c"
+        },
+        {
+          "additional": 340,
+          "fit": 1110,
+          "fragment": "7054015561546c"
+        },
+        {
+          "additional": 325,
+          "fit": 1078,
+          "fragment": "70303c5561546c"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "76660142074866014207486601"
+        },
+        {
+          "additional": 118,
+          "fit": 308,
+          "fragment": "70486c0160026c"
+        },
+        {
+          "additional": 117,
+          "fit": 308,
+          "fragment": "70426c0160026c"
+        },
+        {
+          "additional": 104,
+          "fit": 273,
+          "fragment": "705407366c076c"
+        },
+        {
+          "additional": 102,
+          "fit": 378,
+          "fragment": "76061201120684"
+        },
+        {
+          "additional": 101,
+          "fit": 267,
+          "fragment": "7630020c3002ff"
+        },
+        {
+          "additional": 97,
+          "fit": 286,
+          "fragment": "70301e556154ff"
+        },
+        {
+          "additional": 97,
+          "fit": 303,
+          "fragment": "700c0254070cff"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "763006010c3006"
+        },
+        {
+          "additional": 94,
+          "fit": 292,
+          "fragment": "706c0160023602"
+        },
+        {
+          "additional": 92,
+          "fit": 291,
+          "fragment": "70303c556154ff"
+        },
+        {
+          "additional": 91,
+          "fit": 240,
+          "fragment": "763601126c016c"
+        },
+        {
+          "additional": 90,
+          "fit": 245,
+          "fragment": "76126c016c02ff"
+        },
+        {
+          "additional": 88,
+          "fit": 302,
+          "fragment": "705401556154ff"
+        },
+        {
+          "additional": 86,
+          "fit": 290,
+          "fragment": "700254076c076c"
+        },
+        {
+          "additional": 85,
+          "fit": 245,
+          "fragment": "767801126c016c"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "763000070130000702ff"
+        },
+        {
+          "additional": 68,
+          "fit": 228,
+          "fragment": "760d02070d020d010d02"
+        },
+        {
+          "additional": 67,
+          "fit": 163,
+          "fragment": "70600278025407"
+        },
+        {
+          "additional": 63,
+          "fit": 166,
+          "fragment": "7060021e36025407361e"
+        },
+        {
+          "additional": 63,
+          "fit": 176,
+          "fragment": "705407366c0160026c02"
+        },
+        {
+          "additional": 63,
+          "fit": 140,
+          "fragment": "701e78025407781e6c07"
+        },
+        {
+          "additional": 61,
+          "fit": 223,
+          "fragment": "761e1201121e061e841e"
+        },
+        {
+          "additional": 61,
+          "fit": 177,
+          "fragment": "700254076c0160026c02"
+        },
+        {
+          "additional": 59,
+          "fit": 168,
+          "fragment": "7060023c36025407363c"
+        },
+        {
+          "additional": 59,
+          "fit": 144,
+          "fragment": "703c36025407363c6c07"
+        },
+        {
+          "additional": 57,
+          "fit": 172,
+          "fragment": "7060023c78025407783c"
+        },
+        {
+          "additional": 57,
+          "fit": 151,
+          "fragment": "70025407ba6c0160026c"
+        },
+        {
+          "additional": 56,
+          "fit": 144,
+          "fragment": "70025407ba6c07"
+        },
+        {
+          "additional": 55,
+          "fit": 153,
+          "fragment": "701e78025407781e6c0160026c"
+        },
+        {
+          "additional": 55,
+          "fit": 125,
+          "fragment": "706c016c486c02"
+        },
+        {
+          "additional": 55,
+          "fit": 143,
+          "fragment": "706c0160023c1e"
+        },
+        {
+          "additional": 54,
+          "fit": 123,
+          "fragment": "763001060130010602ff"
+        },
+        {
+          "additional": 54,
+          "fit": 168,
+          "fragment": "703c1e6c0160026c026c"
+        },
+        {
+          "additional": 53,
+          "fit": 149,
+          "fragment": "703c78025407783c6c07"
+        },
+        {
+          "additional": 53,
+          "fit": 139,
+          "fragment": "706002ba025407"
+        },
+        {
+          "additional": 51,
+          "fit": 133,
+          "fragment": "706c016c1e6c02"
+        },
+        {
+          "additional": 50,
+          "fit": 143,
+          "fragment": "706c016002c602540724"
+        },
+        {
+          "additional": 50,
+          "fit": 146,
+          "fragment": "76c602120724ff"
+        }
+      ],
+      "vetoed": 8148
+    },
+    "401df5c32a0f4919866e4e957831acd52aa6b0bc4842d288402431d2e53ccdb8": {
+      "controls": 339153,
+      "coverage": 14890,
+      "offered": 25433,
+      "proposal": "401df5c32a0f4919866e4e957831acd52aa6b0bc4842d288402431d2e53ccdb8",
+      "selected": [
+        {
+          "additional": 2630,
+          "fit": 7924,
+          "fragment": "70540154025402546154"
+        },
+        {
+          "additional": 2113,
+          "fit": 6044,
+          "fragment": "70540154068406"
+        },
+        {
+          "additional": 2004,
+          "fit": 6027,
+          "fragment": "70600142074860014207486001"
+        },
+        {
+          "additional": 1986,
+          "fit": 6029,
+          "fragment": "705401541e061e841e06"
+        },
+        {
+          "additional": 1962,
+          "fit": 6057,
+          "fragment": "705401543c063c843c06"
+        },
+        {
+          "additional": 393,
+          "fit": 1360,
+          "fragment": "70556154600260"
+        },
+        {
+          "additional": 384,
+          "fit": 1143,
+          "fragment": "700c0254070c60"
+        },
+        {
+          "additional": 321,
+          "fit": 897,
+          "fragment": "76011260016002"
+        },
+        {
+          "additional": 261,
+          "fit": 746,
+          "fragment": "70556154600160"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "76600142074860014207486001"
+        },
+        {
+          "additional": 134,
+          "fit": 1044,
+          "fragment": "70301e55615460"
+        },
+        {
+          "additional": 114,
+          "fit": 1062,
+          "fragment": "70540155615460"
+        },
+        {
+          "additional": 112,
+          "fit": 1078,
+          "fragment": "70303c55615460"
+        },
+        {
+          "additional": 102,
+          "fit": 378,
+          "fragment": "76061201120684"
+        },
+        {
+          "additional": 101,
+          "fit": 267,
+          "fragment": "7630020c3002ff"
+        },
+        {
+          "additional": 97,
+          "fit": 286,
+          "fragment": "70301e556154ff"
+        },
+        {
+          "additional": 97,
+          "fit": 303,
+          "fragment": "700c0254070cff"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "763006020c3006"
+        },
+        {
+          "additional": 92,
+          "fit": 291,
+          "fragment": "70303c556154ff"
+        },
+        {
+          "additional": 86,
+          "fit": 287,
+          "fragment": "705401556154ff"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "763000080130000802ff"
+        },
+        {
+          "additional": 77,
+          "fit": 182,
+          "fragment": "70540736600860"
+        },
+        {
+          "additional": 72,
+          "fit": 226,
+          "fragment": "70fe6002600160023602"
+        },
+        {
+          "additional": 70,
+          "fit": 178,
+          "fragment": "70026048600260"
+        },
+        {
+          "additional": 67,
+          "fit": 182,
+          "fragment": "70026042600260"
+        },
+        {
+          "additional": 62,
+          "fit": 187,
+          "fragment": "70026078600260"
+        },
+        {
+          "additional": 61,
+          "fit": 223,
+          "fragment": "761e1201121e061e841e"
+        },
+        {
+          "additional": 61,
+          "fit": 189,
+          "fragment": "7002601e600260"
+        },
+        {
+          "additional": 61,
+          "fit": 197,
+          "fragment": "70025407600860"
+        },
+        {
+          "additional": 55,
+          "fit": 133,
+          "fragment": "70600260016002780254"
+        },
+        {
+          "additional": 54,
+          "fit": 133,
+          "fragment": "706002600160021e3602540736"
+        },
+        {
+          "additional": 54,
+          "fit": 123,
+          "fragment": "763002060130020602ff"
+        },
+        {
+          "additional": 54,
+          "fit": 135,
+          "fragment": "70025407600260016002"
+        },
+        {
+          "additional": 54,
+          "fit": 153,
+          "fragment": "703c1e60026002"
+        },
+        {
+          "additional": 53,
+          "fit": 193,
+          "fragment": "760d02070d020d010d02"
+        },
+        {
+          "additional": 52,
+          "fit": 136,
+          "fragment": "706002600160023c3602540736"
+        },
+        {
+          "additional": 50,
+          "fit": 146,
+          "fragment": "76c602120724ff"
+        },
+        {
+          "additional": 50,
+          "fit": 145,
+          "fragment": "763602120736ff"
+        },
+        {
+          "additional": 50,
+          "fit": 146,
+          "fragment": "7636021207361e"
+        },
+        {
+          "additional": 50,
+          "fit": 145,
+          "fragment": "70486008600760"
+        },
+        {
+          "additional": 49,
+          "fit": 143,
+          "fragment": "70540736600260016002"
+        },
+        {
+          "additional": 49,
+          "fit": 147,
+          "fragment": "767802120778ff"
+        },
+        {
+          "additional": 48,
+          "fit": 139,
+          "fragment": "706002600160021e7802540778"
+        },
+        {
+          "additional": 48,
+          "fit": 125,
+          "fragment": "763001070130010702ff"
+        },
+        {
+          "additional": 48,
+          "fit": 120,
+          "fragment": "70600260016002ba0254"
+        },
+        {
+          "additional": 47,
+          "fit": 146,
+          "fragment": "76ba021207baff"
+        },
+        {
+          "additional": 47,
+          "fit": 148,
+          "fragment": "7636022a011207"
+        },
+        {
+          "additional": 47,
+          "fit": 162,
+          "fragment": "70540760026002"
+        }
+      ],
+      "vetoed": 7841
+    },
+    "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4": {
+      "controls": 339153,
+      "coverage": 15308,
+      "offered": 22624,
+      "proposal": "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4",
+      "selected": [
+        {
+          "additional": 2630,
+          "fit": 7924,
+          "fragment": "705402540154025402546154"
+        },
+        {
+          "additional": 2113,
+          "fit": 6044,
+          "fragment": "705401540684"
+        },
+        {
+          "additional": 2004,
+          "fit": 6027,
+          "fragment": "706001420748600142074860"
+        },
+        {
+          "additional": 1986,
+          "fit": 6029,
+          "fragment": "705401541e061e841e"
+        },
+        {
+          "additional": 1962,
+          "fit": 6057,
+          "fragment": "705401543c063c843c"
+        },
+        {
+          "additional": 481,
+          "fit": 1446,
+          "fragment": "700c0254070c"
+        },
+        {
+          "additional": 477,
+          "fit": 1592,
+          "fragment": "705561546002"
+        },
+        {
+          "additional": 322,
+          "fit": 899,
+          "fragment": "760112600160"
+        },
+        {
+          "additional": 285,
+          "fit": 1330,
+          "fragment": "70301e556154"
+        },
+        {
+          "additional": 264,
+          "fit": 1349,
+          "fragment": "705401556154"
+        },
+        {
+          "additional": 262,
+          "fit": 1369,
+          "fragment": "70303c556154"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "766001420748600142074860"
+        },
+        {
+          "additional": 144,
+          "fit": 442,
+          "fragment": "763602120736"
+        },
+        {
+          "additional": 125,
+          "fit": 406,
+          "fragment": "760d010d02ff"
+        },
+        {
+          "additional": 119,
+          "fit": 467,
+          "fragment": "767802120778"
+        },
+        {
+          "additional": 101,
+          "fit": 267,
+          "fragment": "7630020c3002"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "763006020c300602ff"
+        },
+        {
+          "additional": 86,
+          "fit": 246,
+          "fragment": "706002600160023602"
+        },
+        {
+          "additional": 81,
+          "fit": 200,
+          "fragment": "705407366008"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "763000080130000802"
+        },
+        {
+          "additional": 73,
+          "fit": 221,
+          "fragment": "766006120112068406"
+        },
+        {
+          "additional": 70,
+          "fit": 195,
+          "fragment": "76fe02120112068406"
+        },
+        {
+          "additional": 68,
+          "fit": 212,
+          "fragment": "700254076008"
+        },
+        {
+          "additional": 62,
+          "fit": 213,
+          "fragment": "760e010e02ff"
+        },
+        {
+          "additional": 61,
+          "fit": 223,
+          "fragment": "761e1201121e061e84"
+        },
+        {
+          "additional": 56,
+          "fit": 191,
+          "fragment": "706002603c1e600260"
+        },
+        {
+          "additional": 54,
+          "fit": 132,
+          "fragment": "706002600160027802540778"
+        },
+        {
+          "additional": 54,
+          "fit": 131,
+          "fragment": "706002600160021e36025407"
+        },
+        {
+          "additional": 54,
+          "fit": 123,
+          "fragment": "763002060130020602"
+        },
+        {
+          "additional": 54,
+          "fit": 141,
+          "fragment": "76c7021207ff"
+        },
+        {
+          "additional": 52,
+          "fit": 133,
+          "fragment": "705407600260016002"
+        },
+        {
+          "additional": 51,
+          "fit": 135,
+          "fragment": "706002600160023c36025407"
+        },
+        {
+          "additional": 51,
+          "fit": 111,
+          "fragment": "70fe60026048600260"
+        },
+        {
+          "additional": 50,
+          "fit": 146,
+          "fragment": "76c602120724"
+        },
+        {
+          "additional": 48,
+          "fit": 118,
+          "fragment": "70600260016002ba025407ba"
+        },
+        {
+          "additional": 48,
+          "fit": 125,
+          "fragment": "763001070130010702"
+        },
+        {
+          "additional": 48,
+          "fit": 153,
+          "fragment": "704260026002"
+        },
+        {
+          "additional": 47,
+          "fit": 138,
+          "fragment": "706002600160021e78025407"
+        },
+        {
+          "additional": 47,
+          "fit": 148,
+          "fragment": "7636022a01120736ff"
+        },
+        {
+          "additional": 47,
+          "fit": 141,
+          "fragment": "700736600260016002"
+        },
+        {
+          "additional": 47,
+          "fit": 146,
+          "fragment": "76ba021207ba"
+        },
+        {
+          "additional": 46,
+          "fit": 117,
+          "fragment": "70fe60026078600260"
+        },
+        {
+          "additional": 45,
+          "fit": 121,
+          "fragment": "70600260016002c602540724"
+        },
+        {
+          "additional": 45,
+          "fit": 135,
+          "fragment": "763c1201123c063c84"
+        },
+        {
+          "additional": 45,
+          "fit": 139,
+          "fragment": "706002600160023c1e"
+        },
+        {
+          "additional": 44,
+          "fit": 115,
+          "fragment": "706002600160027860"
+        },
+        {
+          "additional": 44,
+          "fit": 131,
+          "fragment": "704260026001600260"
+        },
+        {
+          "additional": 44,
+          "fit": 135,
+          "fragment": "76a2010ca202"
+        }
+      ],
+      "vetoed": 7533
+    },
+    "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52": {
+      "controls": 339153,
+      "coverage": 14746,
+      "offered": 25091,
+      "proposal": "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52",
+      "selected": [
+        {
+          "additional": 3911,
+          "fit": 11979,
+          "fragment": "70130113061306"
+        },
+        {
+          "additional": 2630,
+          "fit": 7924,
+          "fragment": "70021201120212021261"
+        },
+        {
+          "additional": 2021,
+          "fit": 6091,
+          "fragment": "70011207130112"
+        },
+        {
+          "additional": 1056,
+          "fit": 3023,
+          "fragment": "70120612061261"
+        },
+        {
+          "additional": 376,
+          "fit": 1140,
+          "fragment": "700c0212070c12"
+        },
+        {
+          "additional": 307,
+          "fit": 824,
+          "fragment": "70120713081207"
+        },
+        {
+          "additional": 237,
+          "fit": 743,
+          "fragment": "76130112071301120713011207"
+        },
+        {
+          "additional": 217,
+          "fit": 677,
+          "fragment": "70021201600213021207"
+        },
+        {
+          "additional": 188,
+          "fit": 601,
+          "fragment": "70021201136113"
+        },
+        {
+          "additional": 179,
+          "fit": 585,
+          "fragment": "70fe1202146113"
+        },
+        {
+          "additional": 164,
+          "fit": 508,
+          "fragment": "70021207130260"
+        },
+        {
+          "additional": 157,
+          "fit": 421,
+          "fragment": "70fe1202120160021202120713"
+        },
+        {
+          "additional": 156,
+          "fit": 727,
+          "fragment": "70130160021202600214"
+        },
+        {
+          "additional": 156,
+          "fit": 434,
+          "fragment": "70120713021201120812"
+        },
+        {
+          "additional": 147,
+          "fit": 377,
+          "fragment": "70120112061206120160"
+        },
+        {
+          "additional": 140,
+          "fit": 427,
+          "fragment": "70071301600212021208"
+        },
+        {
+          "additional": 127,
+          "fit": 698,
+          "fragment": "70016002120112061206"
+        },
+        {
+          "additional": 125,
+          "fit": 388,
+          "fragment": "7612010c1202ff"
+        },
+        {
+          "additional": 123,
+          "fit": 365,
+          "fragment": "70021207130712"
+        },
+        {
+          "additional": 121,
+          "fit": 425,
+          "fragment": "70021201146113"
+        },
+        {
+          "additional": 118,
+          "fit": 370,
+          "fragment": "70120212011206120612021201"
+        },
+        {
+          "additional": 100,
+          "fit": 314,
+          "fragment": "70120713016002120112"
+        },
+        {
+          "additional": 97,
+          "fit": 303,
+          "fragment": "700c0212070cff"
+        },
+        {
+          "additional": 95,
+          "fit": 303,
+          "fragment": "70120713021207"
+        },
+        {
+          "additional": 94,
+          "fit": 248,
+          "fragment": "761206020c1206"
+        },
+        {
+          "additional": 90,
+          "fit": 290,
+          "fragment": "70016002146113"
+        },
+        {
+          "additional": 85,
+          "fit": 230,
+          "fragment": "70fe1301600212021208"
+        },
+        {
+          "additional": 85,
+          "fit": 303,
+          "fragment": "76130613061361"
+        },
+        {
+          "additional": 84,
+          "fit": 226,
+          "fragment": "70fe1202130212081207"
+        },
+        {
+          "additional": 84,
+          "fit": 231,
+          "fragment": "701201120112061206ff"
+        },
+        {
+          "additional": 84,
+          "fit": 250,
+          "fragment": "701201146112ff"
+        },
+        {
+          "additional": 83,
+          "fit": 803,
+          "fragment": "70120713021201120212"
+        },
+        {
+          "additional": 81,
+          "fit": 280,
+          "fragment": "701201136112ff"
+        },
+        {
+          "additional": 80,
+          "fit": 260,
+          "fragment": "76080112000802"
+        },
+        {
+          "additional": 78,
+          "fit": 237,
+          "fragment": "70fe1202120160021308"
+        },
+        {
+          "additional": 78,
+          "fit": 232,
+          "fragment": "70021201600212021307"
+        },
+        {
+          "additional": 76,
+          "fit": 220,
+          "fragment": "70071302120112016002120260"
+        },
+        {
+          "additional": 75,
+          "fit": 692,
+          "fragment": "70fe1202120212011201120612"
+        },
+        {
+          "additional": 75,
+          "fit": 210,
+          "fragment": "700212021302120713ff"
+        },
+        {
+          "additional": 70,
+          "fit": 330,
+          "fragment": "70021201120212071302"
+        },
+        {
+          "additional": 67,
+          "fit": 148,
+          "fragment": "70021202146113"
+        },
+        {
+          "additional": 65,
+          "fit": 273,
+          "fragment": "70120713021201120260"
+        },
+        {
+          "additional": 64,
+          "fit": 214,
+          "fragment": "70011201136113"
+        },
+        {
+          "additional": 62,
+          "fit": 443,
+          "fragment": "70120212016002120213021207"
+        },
+        {
+          "additional": 61,
+          "fit": 307,
+          "fragment": "70120160021202120112061206"
+        },
+        {
+          "additional": 60,
+          "fit": 175,
+          "fragment": "70081201120612061207"
+        },
+        {
+          "additional": 59,
+          "fit": 356,
+          "fragment": "70081207120112061206"
+        },
+        {
+          "additional": 58,
+          "fit": 184,
+          "fragment": "70600212021208120712021207"
+        }
+      ],
+      "vetoed": 12105
+    }
+  },
+  "parent": "ca2f43f2ba77f2236abd9c722984a2911d8362454b1c17d47f17f0924fcaf69d",
+  "winner": "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4"
+}

@@ -488,6 +488,35 @@ def cmd_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_web_profile(args: argparse.Namespace) -> int:
+    from .immune import web_install, web_research
+    home = Path(args.home) if args.home else cfg.find_home()
+    if not (home / "config.json").is_file():
+        print("Initialize the web service home first.", file=sys.stderr)
+        return 2
+    engine = _engine(args)
+    try:
+        if not args.prepare and (args.train or args.calibrate or args.validate or args.study):
+            raise ValueError
+        if args.prepare:
+            if not args.validate:
+                raise ValueError
+            result = web_install.prepare(engine, args.prepare, args.validate, args.train, args.calibrate, args.study)
+        elif args.approve or args.withdraw:
+            result = web_install.change(engine, args.approve or args.withdraw, withdraw=bool(args.withdraw))
+        elif args.show:
+            result = web_research.report(engine, args.show)
+        else:
+            result = web_install.status(engine)
+            result["studies"] = [dict(r) for r in engine.store._all(
+                "SELECT id,created,phase FROM web_studies ORDER BY created DESC LIMIT 50")]
+        _print(result)
+        return int(bool(args.prepare and not result.get("proof")))
+    except (KeyError, ValueError, OSError, OverflowError, RecursionError, TypeError):
+        print("Web profile unchanged. Check the input files, active profile and approval digest.", file=sys.stderr)
+        return 2
+
+
 def cmd_signals(args: argparse.Namespace) -> int:
     from types import SimpleNamespace
     from .immune import discovery
@@ -1047,6 +1076,16 @@ def build_parser() -> argparse.ArgumentParser:
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
     from .dreaming import TOPICS
+    p = add("web-profile", cmd_web_profile, "fit and verify a web model for a single protected service")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--prepare", choices=("patterns", "contract", "context"), help="measure a model offline")
+    group.add_argument("--show", metavar="ID", help="read a representation study")
+    group.add_argument("--approve", metavar="PROOF", help="activate the verified profile")
+    group.add_argument("--withdraw", metavar="PROOF", help="remove the approved profile")
+    p.add_argument("--study", nargs=2, metavar=("ID", "PROGRAM"), help="use a supported new context model")
+    p.add_argument("--train", metavar="JSONL", help="trusted examples for contract or context")
+    p.add_argument("--calibrate", metavar="JSONL", help="separate clean examples")
+    p.add_argument("--validate", metavar="JSONL", help="labeled independent requests")
     p = add("signals", cmd_signals, "research original detectors without changing live policy")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--ingest", metavar="JSON", help="register an aggregate development card")

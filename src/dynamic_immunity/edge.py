@@ -69,6 +69,9 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
     config = engine.config
     server = config["server"]
     refer_all: list[str] = []
+    profile = getattr(engine, "_web_profile", None)
+    if profile:
+        refer_all.append("the approved web profile needs the full request stream")
     if config.get("mode", "enforce") == "observe":
         refer_all.append("observe mode: nothing is refused and everything is recorded")
     blocked: dict[str, float] = {}
@@ -93,7 +96,7 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
                 refer_all.append(reason)
     decoys = sorted(engine._decoy_paths) if server.get("decoys", {}).get("enabled") else []
     return {
-        "format": FORMAT,
+        "format": 2 if profile else FORMAT,
         "generated": now,
         "refer_all": refer_all,
         "blocked": blocked,
@@ -110,6 +113,7 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
         "rules_version": engine._version,
         "config": {key: config[key] for key in ENGINE_CONFIG if key in config},
         "engine": {
+            **({"web_profile": profile.export()} if profile else {}),
             "rules": [{**rule.to_dict(), "labels": list(rule.labels), "taxonomy": list(rule.taxonomy)}
                       for rule in engine.rules if rule.applies_to("server")],
             "decoy_paths": sorted(engine._decoy_paths),

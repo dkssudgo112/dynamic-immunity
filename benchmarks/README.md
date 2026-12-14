@@ -1,5 +1,7 @@
 # Benchmarks
 
+- [Web grammar and site profiles](external/WEB.md) compares six model-authored encodings, request history, structural fragments and normal route contracts on four public sources. Run `PYTHONPATH=src python benchmarks/external/check_web.py` without credentials.
+
 - [Model-authored feature discovery](external/DISCOVERY.md) covers the new MCP signal, rejected HTTP programs and comparisons across nine model runs. Run `PYTHONPATH=src python benchmarks/external/check_discovery.py` to check the records without credentials.
 - [External research and independent evaluation](external/TRANSFER.md) covers the earlier selection of reviewed signals. Run `PYTHONPATH=src python benchmarks/external/check.py` to review the captured evidence without credentials.
 

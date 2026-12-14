@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Research web representations](benchmarks/external/WEB.md) with model-authored token classes, grammar orders, temporal windows and bounded scoring programs. Add `immunity web-profile` for site-specific verification, approval and withdrawal in Python and Rust Edge. Existing sites retain their current policies.
+
 - [Author and independently evaluate new detection features](benchmarks/external/DISCOVERY.md). Persist two research rounds, freeze programs and forecasts, and require separate approval for local activation. The bundled MCP policy now links an untrusted instruction to a subsequent publishing action with a shared reference. No additional HTTP blocks passed review.
 
 - [Study external failures](benchmarks/external/TRANSFER.md) with a budgeted author and independent evaluation. Ship 24 reviewed HTTP checks and ask before MCP effects linked to untrusted instructions. Explicit `agent.confirm_after_untrusted` settings take precedence.

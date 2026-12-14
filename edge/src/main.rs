@@ -33,6 +33,7 @@ mod store;
 #[cfg(test)]
 mod trials;
 mod world;
+mod web_profile;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};

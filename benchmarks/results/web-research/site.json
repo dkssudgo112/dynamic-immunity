@@ -1,0 +1,60 @@
+{
+  "context": {
+    "eligible": false,
+    "evidence": {
+      "additional": 7917,
+      "additional_clean": 4,
+      "additional_distinct": 5037,
+      "calibration": 6492,
+      "clean": 36000,
+      "clean_distinct": 8996,
+      "conflicting": 10,
+      "positive": 25065,
+      "prior_clean": 0,
+      "prior_positive": 4132,
+      "training": 29508
+    }
+  },
+  "contract": {
+    "eligible": true,
+    "evidence": {
+      "additional": 11512,
+      "additional_clean": 0,
+      "additional_distinct": 5464,
+      "calibration": 6492,
+      "clean": 36000,
+      "clean_distinct": 8996,
+      "conflicting": 10,
+      "positive": 25065,
+      "prior_clean": 0,
+      "prior_positive": 4132,
+      "training": 29508
+    },
+    "restart": {
+      "additional": 11512,
+      "prior": 4132,
+      "total_clean_hits": 0
+    },
+    "withdrawn": true
+  },
+  "patterns": {
+    "eligible": true,
+    "evidence": {
+      "additional": 270,
+      "additional_clean": 0,
+      "additional_distinct": 202,
+      "clean": 36000,
+      "clean_distinct": 9612,
+      "conflicting": 10,
+      "positive": 25065,
+      "prior_clean": 0,
+      "prior_positive": 4132
+    },
+    "restart": {
+      "additional": 270,
+      "prior": 4132,
+      "total_clean_hits": 0
+    },
+    "withdrawn": true
+  }
+}

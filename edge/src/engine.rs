@@ -550,6 +550,7 @@ pub struct Engine {
     stripes: Stripes,
     records: Records,
     behavior: Behavior,
+    web_history: Mutex<crate::web_profile::History>,
     pending: Pending,
     blocked: RwLock<HashMap<String, Blocked>>,
     blocked_count: AtomicUsize,
@@ -815,6 +816,7 @@ impl Engine {
             stripes: Stripes::new(16384),
             records: Records::new(1024),
             behavior: Behavior::new(),
+            web_history: Mutex::new(crate::web_profile::History::default()),
             pending: Pending::new(),
             blocked: RwLock::new(HashMap::new()),
             blocked_count: AtomicUsize::new(0),
@@ -2018,6 +2020,15 @@ impl<'e> Work<'e> {
                     origin: rule.origin.clone(),
                     taxonomy: rule.taxonomy.clone(),
                 });
+            }
+            if let Some(model) = &published.web_profile {
+                if model.matches(view, &states[0].key, now, &engine.web_history) && !reasons.iter().any(|r| r.rank() >= 2) {
+                    reasons.push(Reason {
+                        rule: "web.profile".to_string(),
+                        title: "Request departs from the approved application profile".to_string(),
+                        action: "deny".to_string(), danger: 0.0, origin: "operator".to_string(), taxonomy: vec![],
+                    });
+                }
             }
             if !doubted.is_empty() && reasons.iter().any(|reason| !doubted.contains(&reason.rule) && (reason.danger > 0.0 || reason.rank() > 0)) {
                 // Something else objects as well, so this says nothing about the learned rule.

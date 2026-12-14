@@ -43,8 +43,8 @@ def origin_form(target):
     return re.sub(r"^https?://[^/?#]*", "", target, flags=re.I) or "/"
 
 
-def csic(root, stats):
-    for path in verified(root / "csic" / "OriginalDataSets" / "csic_2010", CSIC):
+def csic(root, stats, *, manifest=CSIC):
+    for path in verified(root / "csic" / "OriginalDataSets" / "csic_2010", manifest):
         raw = path.read_bytes()
         positive = path.name.startswith("anomalous")
         starts = list(re.finditer(rb"^([A-Z]+) (.+?) (HTTP/1\.[01])\n", raw, re.M))
@@ -122,12 +122,12 @@ def wcp(root, stats, fresh=False, *, include_positive=False):
         raise ValueError("unexpected clean denominator")
 
 
-def ecml(root, stats):
+def ecml(root, stats, *, manifest=ECML, size=25612):
     where = root / "csic" / "OriginalDataSets" / "ecml_pkdd" / "dataset_ecml_pkdd_train_test"
-    raw = next(verified(where, ECML)).read_bytes()
+    raw = next(verified(where, manifest)).read_bytes()
     begin = list(re.finditer(rb"^Start - Id: (\d+)\nclass: (\w+)\n([A-Z]+) (.+?) HTTP/1\.[01]\n", raw, re.M))
     end = list(re.finditer(rb"^End - Id: (\d+)\s*$", raw, re.M))
-    if len(begin) != 25612 or len(end) != len(begin):
+    if len(begin) != size or len(end) != len(begin):
         raise ValueError("incomplete ECML split")
     for row, stop in zip(begin, end):
         if row[1] != stop[1] or row.end() >= stop.start():

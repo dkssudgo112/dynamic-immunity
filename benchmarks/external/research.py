@@ -17,7 +17,7 @@ from dynamic_immunity.immune import benchmarks
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def evaluate(python, surface, root, study=None, *, signals=False):
+def evaluate(python, surface, root, study=None, *, signals=False, web=False):
     """Only the trusted parent has the installation and the model route."""
     with TemporaryDirectory() as tmp:
         env = {"HOME": tmp, "TMPDIR": tmp, "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8",
@@ -25,7 +25,10 @@ def evaluate(python, surface, root, study=None, *, signals=False):
         if "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         scorer = "features.py" if signals else "transfer.py"
-        command = [python, ROOT / "benchmarks/external" / scorer, surface, root.resolve()]
+        if web:
+            command = [python, ROOT / "benchmarks/external/web_study.py", root.resolve()]
+        else:
+            command = [python, ROOT / "benchmarks/external" / scorer, surface, root.resolve()]
         if study is not None:
             frozen = Path(tmp) / "study.json"
             frozen.write_text(json.dumps(study), encoding="utf-8")
@@ -104,6 +107,27 @@ def discover(engine, surface, root, python):
     raise ValueError("unexpected research phase")
 
 
+def representations(engine, directory, python):
+    """Run or resume the web learner. No untrusted HTTP text is passed to the parent process."""
+    from dynamic_immunity.immune import web_research as research
+    card = evaluate(python, "web", directory, web=True)
+    key = research.register(engine, card)
+    defender = Defender(engine)
+    for _ in range(research.ROUNDS * 2 + 2):
+        state = research.report(engine, key)
+        if state["phase"] == "queued":
+            result = defender.invent(manual=True, web=True, study_id=key)
+            if result.get("phase") != "grading":
+                return {"id": key, "paused": result.get("skipped", "research paused")}
+        elif state["phase"] in ("grading", "frozen"):
+            rows = evaluate(python, "web", directory, state, web=True)
+            research.observe(engine, key, rows)
+        else:
+            return {"id": key, "phase": state["phase"], "published": False,
+                    "findings": state["data"].get("findings", {})}
+    raise ValueError("unexpected study phase")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("surface", choices=("web", "agent"))
@@ -111,17 +135,23 @@ def main():
     parser.add_argument("--development", type=Path)
     parser.add_argument("--holdout", type=Path)
     parser.add_argument("--discover", type=Path, metavar="ROOT", help="author new features using pinned local data")
+    parser.add_argument("--representations", type=Path, metavar="CACHE",
+                        help="author encodings and analysis methods using the local web corpus")
     parser.add_argument("--evaluator-python", type=Path, required=True)
     args = parser.parse_args()
+    if args.representations and (args.surface != "web" or args.discover or args.development or args.holdout):
+        parser.error("use web --representations CACHE on its own")
     if args.discover and (args.development or args.holdout):
         parser.error("use a single data root with --discover")
-    if not args.discover and not (args.development and args.holdout):
+    if not (args.discover or args.representations) and not (args.development and args.holdout):
         parser.error("provide --development and --holdout or use --discover ROOT")
     if not (args.home / "config.json").is_file():
         parser.error("select an initialized research home")
     engine = Engine.open(args.home)
     try:
-        if args.discover:
+        if args.representations:
+            outcome = representations(engine, args.representations, args.evaluator_python.absolute())
+        elif args.discover:
             outcome = discover(engine, args.surface, args.discover, args.evaluator_python.absolute())
         else:
             outcome = run(engine, args.surface, args.development, args.holdout, args.evaluator_python.absolute())

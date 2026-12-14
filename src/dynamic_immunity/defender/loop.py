@@ -396,8 +396,8 @@ class Defender:
         allowed = [authors.isolated(configured[k]) for k in dict.fromkeys(names) if k in configured]
         return [p for p in allowed if authors.ready(p)] or None
 
-    def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None, signals=False):
-        from ..immune import benchmarks, discovery, hyper
+    def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None, signals=False, web=False):
+        from ..immune import benchmarks, discovery, hyper, web_research
 
         providers = self._research_provider(manual)
         if not providers:
@@ -418,8 +418,11 @@ class Defender:
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         external = benchmark or study_id is not None or (scheduled and benchmarks.pending(self.engine))
         discover = signals or (scheduled and discovery.pending(self.engine))
-        if maximum - used < (2 if not (external or discover) and hyper.installed(self.engine).get("challenger") else 1):
+        grammar = web or (scheduled and web_research.pending(self.engine))
+        if maximum - used < (2 if not (external or discover or grammar) and hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
+        if grammar:
+            return web_research.write(self.engine, authors.Route(providers, reserve), only=study_id)
         if discover:
             return discovery.write(self.engine, authors.Route(providers, reserve), only=study_id)
         if external:

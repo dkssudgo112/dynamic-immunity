@@ -236,6 +236,7 @@ jobs:
           python benchmarks/research_calendar.py
           python benchmarks/external/check.py
           python benchmarks/external/check_discovery.py
+          python benchmarks/external/check_web.py
           PYTHONPATH=src:scripts python benchmarks/managed_gate.py --rounds 1
           python scripts/prepare_lab.py --observe 5
           python benchmarks/managed_assets.py --size 128 --rounds 2

@@ -190,8 +190,9 @@ class Engine:
         now = self.clock()
         disabled = set(self.config.get("disabled_rules", []))
         rules = [r for r in self._innate if r.id not in disabled]
-        from .immune import discovery
+        from .immune import discovery, web_install
         additions = discovery.installed(self)
+        profile = web_install.installed(self)
         if "web" in additions and additions["web"].trigger.id not in disabled:
             installed = additions["web"].trigger
             installed.origin = "operator"
@@ -223,6 +224,8 @@ class Engine:
         decoy_paths |= {decoys.normalize_path(p) for p in self.store.get("decoy_extra", [])}
         with self._lock:
             self._approved_signals = (additions["agent"],) if "agent" in additions else ()
+            if not (profile and getattr(self, "_web_profile", None) and self._web_profile.model == profile.model):
+                self._web_profile = profile
             self._rules = rules
             self._ruleset = (rules, {})
             self._version = self.store.get("rules_version", 0)
@@ -638,6 +641,11 @@ class Engine:
                     action = "ask"
                 reasons.append(Reason(rule.id, rule.title, action, float(rule.danger), rule.origin,
                                       list(rule.taxonomy)))
+            if event.surface == "server" and self._web_profile:
+                from .innate.web_profile import RULE_ID, TITLE
+                if self._web_profile.matches(view, primary["key"], now, dry=dry) and not any(
+                        r.action in ("deny", "decoy") for r in reasons):
+                    reasons.append(Reason(RULE_ID, TITLE, "deny", 0.0, "operator"))
             if doubted and any(r.rule not in doubted and (r.danger > 0 or RANK[r.action] > 0) for r in reasons):
                 doubted = []    # something else objects as well, so this says nothing about the learned rule
             for rule_id in list(doubted):

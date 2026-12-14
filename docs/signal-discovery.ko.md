@@ -1,5 +1,7 @@
 # AI가 새 탐지 신호를 만드는 과정
 
+이후 [웹 문법과 정상 동작 연구](web-profiles.ko.md)에서 입력을 표현하는 방식과 연속 요청을 분석하는 수식으로 연구 범위를 넓혔다.
+
 [실험 절차와 원자료 출처](../benchmarks/external/DISCOVERY.md) · [후보와 점수](../benchmarks/results/discovery/) · [연구 제어 코드](../src/dynamic_immunity/immune/discovery.py) · [컴파일러](../src/dynamic_immunity/innate/extractors.py)
 
 AI가 어떤 특징을 추출하고 어떤 조건에서 함께 쓸지 함수로 작성한다. 예를 들어 외부 문서에서 업무 순서를 바꾸라는 지시를 읽은 뒤, 같은 대상을 언급한 게시 작업이 이어질 때만 확인이 필요하다는 가설을 세울 수 있다. 이번 연구에서 이 가설을 구현한 [함수 하나](../src/dynamic_immunity/innate/extractors.json)가 기본 MCP 정책에 추가됐다.

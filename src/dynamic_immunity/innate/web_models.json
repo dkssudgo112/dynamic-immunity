@@ -1,0 +1,73 @@
+{
+  "context": {
+    "origin": "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324",
+    "program": {
+      "bands": [
+        1,
+        3,
+        8,
+        32
+      ],
+      "groups": [
+        "a",
+        "0",
+        "-_",
+        " {}[]():,./?&=+*\"'!@#$%^~|\\;<>`"
+      ],
+      "orders": [
+        1,
+        2
+      ],
+      "score": "max(new_route + odd + min(foreign,4) + min(broken,5) + min(uncommon,5) + min((spread + unusual + recent)//3,8), new_path + odd + min(foreign,3) + min(broken,4) + min((variants + unusual)//2,6) + min(switches//8,4))",
+      "window": 30
+    }
+  },
+  "patterns": {
+    "digest": "5d165f7be23763e31411856e8501d17a592ffc9ac44b9907aef7a7036232a410",
+    "fragments": [
+      "760112600160",
+      "760d010d02ff",
+      "760e010e02ff",
+      "761e1201121e061e84",
+      "763000080130000802",
+      "763001070130010702",
+      "763002060130020602",
+      "7630020c3002",
+      "763006020c300602ff",
+      "763602120736",
+      "7636022a01120736ff",
+      "763c1201123c063c84",
+      "766001420748600142074860",
+      "766006120112068406",
+      "767802120778",
+      "76a2010ca202",
+      "76ba021207ba",
+      "76c602120724",
+      "76c7021207ff",
+      "76fe02120112068406"
+    ],
+    "origin": "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4",
+    "program": {
+      "bands": [
+        1,
+        3,
+        8,
+        24
+      ],
+      "groups": [
+        "a",
+        "0",
+        "-./_",
+        "u"
+      ],
+      "orders": [
+        1,
+        2
+      ],
+      "score": "max(((new_route + odd + min(broken,4) + min(foreign,3)) * min(repeats + variants + 1,8)) // max(spread + 1,2),((odd + min(broken,5) + min(uncommon,4) + min(wider,3)) * min(unusual + repeats + 1,8)) // max(spread,1))",
+      "window": 40
+    },
+    "version": 1
+  },
+  "version": 1
+}

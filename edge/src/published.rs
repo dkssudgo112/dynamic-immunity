@@ -131,6 +131,7 @@ impl Tokens {
 }
 
 pub struct Published {
+    pub web_profile: Option<crate::web_profile::Model>,
     /// `rules_version` as the policy carries it: what the store said when the rules were read.
     pub version: Json,
     pub config: Config,
@@ -312,8 +313,9 @@ fn rule(data: &Json) -> Result<Rule, String> {
 impl Published {
     pub fn parse(text: &str) -> Result<Published, String> {
         let policy = pyjson::loads(text)?;
-        if policy.get("format").and_then(Json::int) != Some(FORMAT) {
-            return Err(format!("'format' is not {FORMAT}"));
+        let format = if policy.get("engine").and_then(|v| v.get("web_profile")).is_some() { 2 } else { FORMAT };
+        if policy.get("format").and_then(Json::int) != Some(format) {
+            return Err(format!("'format' is not {format}"));
         }
         let engine = policy.get("engine").ok_or("there is no 'engine': the policy was written by an `immunity` that does not publish for an engine at the edge")?;
         let listed = engine.get("rules").and_then(Json::as_list).ok_or("'engine.rules' is not a list")?;
@@ -321,6 +323,8 @@ impl Published {
         let trees: Vec<serde_json::Value> = listed.iter().map(|data| data.get("match").map_or(serde_json::Value::Null, Json::to_serde)).collect();
         let index = Index::new(&trees.iter().collect::<Vec<&serde_json::Value>>());
         Ok(Published {
+            web_profile: engine.get("web_profile").map(|v| crate::web_profile::Model::parse(v.to_serde())
+                .ok_or("invalid web profile")).transpose()?,
             version: policy.get("rules_version").cloned().unwrap_or(Json::Int(0)),
             config: config(&policy)?,
             rules,

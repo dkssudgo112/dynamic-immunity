@@ -1,5 +1,7 @@
 # Model-authored detection features
 
+The [next study](WEB.md) evaluates model-designed HTTP representations, temporal features and per-site learning.
+
 [한국어](../../docs/signal-discovery.ko.md) · [Recorded programs and scores](../results/discovery/) · [Offline checker](check_discovery.py) · [Earlier selection study](TRANSFER.md)
 
 The [earlier model](TRANSFER.md) could write a selection algorithm over reviewed indicators. The new author writes the feature extraction functions. A candidate may choose its own vocabulary, relationships, distances and evidence linking an untrusted result to a subsequent action. The [compiler](../../src/dynamic_immunity/innate/extractors.py) translates a small Python-shaped language into portable rule trees. It never executes model text as Python. Inputs, allowed operations, resource limits, evaluation and activation remain under operator control.

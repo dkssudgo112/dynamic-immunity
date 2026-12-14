@@ -116,11 +116,16 @@ fn strings(policy: &Value, key: &str) -> Result<Vec<String>, String> {
 impl Policy {
     pub fn parse(text: &str) -> Result<Policy, String> {
         let policy: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
-        if policy.get("format").and_then(Value::as_u64) != Some(FORMAT) {
-            return Err(format!("'format' is not {FORMAT}"));
+        let profile = policy.pointer("/engine/web_profile").is_some();
+        let format = if profile { 2 } else { FORMAT };
+        if policy.get("format").and_then(Value::as_u64) != Some(format) {
+            return Err(format!("'format' is not {format}"));
         }
         let generated = policy.get("generated").and_then(Value::as_f64).ok_or("'generated' is not a number")?;
         let mut refer_all = strings(&policy, "refer_all")?;
+        if profile && refer_all.is_empty() {
+            refer_all.push("web profile requires the full engine".to_string());
+        }
         let mut blocked = HashMap::new();
         for (address, until) in policy.get("blocked").and_then(Value::as_object).ok_or("'blocked' is not an object")? {
             blocked.insert(address.clone(), until.as_f64().ok_or("'blocked' has a time that is not a number")?);

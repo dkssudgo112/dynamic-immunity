@@ -1,0 +1,67 @@
+{
+  "csic": {
+    "contract": {
+      "blocked": 4132,
+      "cost": 0,
+      "distinct_cost": 0,
+      "distinct_gain": 5602,
+      "gained": 11512,
+      "negative": 36000,
+      "new_cost": 0,
+      "positive": 25065
+    },
+    "patterns": {
+      "blocked": 4132,
+      "cost": 0,
+      "distinct_cost": 0,
+      "distinct_gain": 202,
+      "gained": 270,
+      "negative": 36000,
+      "new_cost": 0,
+      "positive": 25065
+    },
+    "schemas": 36
+  },
+  "ecml": {
+    "contract": null,
+    "patterns": {
+      "blocked": 4983,
+      "cost": 15,
+      "distinct_cost": 0,
+      "distinct_gain": 28,
+      "gained": 28,
+      "negative": 10502,
+      "new_cost": 0,
+      "positive": 15110
+    },
+    "schemas": 0
+  },
+  "sr-bh": {
+    "contract": null,
+    "patterns": {
+      "blocked": 48111,
+      "cost": 12053,
+      "distinct_cost": 253,
+      "distinct_gain": 75,
+      "gained": 147,
+      "negative": 441378,
+      "new_cost": 321,
+      "positive": 167413
+    },
+    "schemas": 0
+  },
+  "wcp": {
+    "contract": null,
+    "patterns": {
+      "blocked": 39711,
+      "cost": 340,
+      "distinct_cost": 0,
+      "distinct_gain": 6873,
+      "gained": 6873,
+      "negative": 64701,
+      "new_cost": 0,
+      "positive": 55491
+    },
+    "schemas": 0
+  }
+}

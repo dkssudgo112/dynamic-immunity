@@ -1,5 +1,7 @@
 # The edge
 
+An approved [web profile](../benchmarks/external/WEB.md) requires matching versions of Python and the Rust binary. Update both before enabling it. A profile changes the policy format from 1 to 2. The full native engine evaluates the model locally. The prefilter forwards every decision to the full engine while the profile is active. Validate on the same request fields that the deployed endpoint can inspect. Header-only authorization cannot evaluate a missing body.
+
 A program in Rust that stands where requests arrive. It is optional: the Python engine works without it, and stays what writes and checks rules. The edge can do one of three things.
 
 | | `immunity-edge check` | `immunity-edge proxy` | `immunity-edge serve` |

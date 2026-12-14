@@ -327,6 +327,62 @@ def kinds(dumped):
 
 @unittest.skipUnless(BINARY.is_file(), "the edge is not built: cd edge && cargo build --release")
 class TheTwoEnginesAgree(unittest.TestCase):
+    def profile_pair(self, model):
+        from dynamic_immunity.immune import web_install
+        from dynamic_immunity.innate import web_profile
+        patcher = mock.patch.object(web_install, "installed", side_effect=lambda _: web_profile.Runtime(model))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return Pair(self)
+
+    def test_web_profile_closed_schema(self):
+        from dynamic_immunity.innate import web_profile as w
+        salt = b"8" * 32
+        normal = w.sample(http_event("GET", "/invoice/172?sort=red", {}).view, salt)
+        pair = self.profile_pair({"version": 1, "kind": "contract", "salt": salt.hex(),
+                                  "schemas": w.schema_catalog([normal] * 1024)})
+        pair.request("/invoice/456?sort=blue")
+        self.assertNotIn("web.profile", pair.seen)
+        pair.request("/invoice/456?extra=blue")
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.finish()
+
+    def test_web_profile_patterns_use_only_values(self):
+        from dynamic_immunity.immune import web_install
+        from dynamic_immunity.innate import web_profile as w
+        spec = web_install.templates()["patterns"]["program"]
+        value = "blue.4444.red.22.finished"
+        fragment = b"v" + w.Program(spec).project(w.skeleton(value))[:max(spec["orders"])+3]
+        pair = self.profile_pair({"version": 1, "kind": "patterns", "salt": "45"*32,
+                                  "program": spec, "fragments": [fragment.hex()]})
+        pair.request("/" + value)
+        self.assertNotIn("web.profile", pair.seen)
+        pair.request("/invoice?memo=" + value)
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.finish()
+
+    def test_web_profile_temporal_score(self):
+        from dynamic_immunity.innate import web_profile as w
+        salt = b"7" * 32
+        spec = {"groups": ["-_", "()"], "bands": [1, 4, 10], "orders": [1, 3], "window": 12,
+                "score": "min(1, broken + foreign + uncommon) * min(2, recent + variants) // 2"}
+        sample = w.sample(http_event("GET", "/invoice?sort=blue", {}).view, salt)
+        model = w.fit(w.Program(spec), [sample]*50)
+        pair = self.profile_pair({"version": 1, "kind": "context", "salt": salt.hex(),
+                                  "program": spec, "threshold": 1, "profile": model})
+        pair.request("/invoice?sort=blue")
+        pair.advance(1)
+        pair.request("/invoice?sort=cyan")
+        pair.request("/invoice?sort=blue-2025", ip="203.0.113.9")
+        self.assertNotIn("web.profile", pair.seen)
+        pair.advance(2)
+        pair.request("/invoice?sort=blue-2025")
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.advance(13)
+        pair.request("/invoice?sort=blue-2025")
+        self.assertEqual(pair.seen["web.profile"], 1)
+        pair.finish()
+
     def test_authored_feature_keeps_word_boundaries_order_and_field_scope(self):
         from dynamic_immunity.immune import discovery
         from dynamic_immunity.innate import extractors

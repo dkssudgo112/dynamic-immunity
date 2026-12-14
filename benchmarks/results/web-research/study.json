@@ -1,0 +1,1444 @@
+{
+  "data": {
+    "card": {
+      "baseline": "c4344007df862d44a737a56632cefe81a24dfd9d403f07db5994becece5aa564",
+      "development": {
+        "sr-bh": {
+          "calibration": 10306,
+          "clean": 20061,
+          "missed": 120394,
+          "routes": 8704,
+          "stable": 158,
+          "trusted": 30908
+        },
+        "wcp": {
+          "calibration": 64940,
+          "clean": 64476,
+          "missed": 5261,
+          "routes": 28254,
+          "stable": 362,
+          "trusted": 65052
+        }
+      },
+      "version": 1
+    },
+    "findings": {
+      "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324": {
+        "csic": "refuted",
+        "ecml": "supported",
+        "sr-bh": "refuted",
+        "wcp": "refuted"
+      },
+      "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52": {
+        "csic": "refuted",
+        "ecml": "refuted",
+        "sr-bh": "refuted",
+        "wcp": "refuted"
+      }
+    },
+    "outcome": {
+      "digest": "ca2f43f2ba77f2236abd9c722984a2911d8362454b1c17d47f17f0924fcaf69d",
+      "scores": {
+        "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324": {
+          "csic": {
+            "blocked": 4132,
+            "cost": 0,
+            "distinct_cost": 4,
+            "distinct_gain": 5162,
+            "gained": 7917,
+            "negative": 36000,
+            "new_cost": 4,
+            "peak": 14,
+            "positive": 25065,
+            "threshold": 5,
+            "untimed_cost": 4,
+            "untimed_gain": 7917
+          },
+          "ecml": {
+            "blocked": 4983,
+            "cost": 15,
+            "distinct_cost": 0,
+            "distinct_gain": 6,
+            "gained": 59,
+            "negative": 10502,
+            "new_cost": 0,
+            "peak": 7,
+            "positive": 15110,
+            "threshold": 6,
+            "untimed_cost": 0,
+            "untimed_gain": 59
+          },
+          "sr-bh": {
+            "blocked": 48111,
+            "cost": 12053,
+            "distinct_cost": 190,
+            "distinct_gain": 310,
+            "gained": 310,
+            "negative": 441378,
+            "new_cost": 190,
+            "peak": 22,
+            "positive": 167413,
+            "threshold": 18,
+            "untimed_cost": 0,
+            "untimed_gain": 0
+          },
+          "wcp": {
+            "blocked": 39711,
+            "cost": 340,
+            "distinct_cost": 0,
+            "distinct_gain": 0,
+            "gained": 0,
+            "negative": 64701,
+            "new_cost": 0,
+            "peak": 4,
+            "positive": 55491,
+            "threshold": 13,
+            "untimed_cost": 0,
+            "untimed_gain": 0
+          }
+        },
+        "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52": {
+          "csic": {
+            "blocked": 4132,
+            "cost": 0,
+            "distinct_cost": 14,
+            "distinct_gain": 3925,
+            "gained": 6202,
+            "negative": 36000,
+            "new_cost": 14,
+            "peak": 48,
+            "positive": 25065,
+            "threshold": 8,
+            "untimed_cost": 14,
+            "untimed_gain": 6202
+          },
+          "ecml": {
+            "blocked": 4983,
+            "cost": 15,
+            "distinct_cost": 2,
+            "distinct_gain": 3878,
+            "gained": 3878,
+            "negative": 10502,
+            "new_cost": 2,
+            "peak": 18,
+            "positive": 15110,
+            "threshold": 9,
+            "untimed_cost": 2,
+            "untimed_gain": 3878
+          },
+          "sr-bh": {
+            "blocked": 48111,
+            "cost": 12053,
+            "distinct_cost": 233,
+            "distinct_gain": 950,
+            "gained": 950,
+            "negative": 441378,
+            "new_cost": 234,
+            "peak": 54,
+            "positive": 167413,
+            "threshold": 22,
+            "untimed_cost": 234,
+            "untimed_gain": 950
+          },
+          "wcp": {
+            "blocked": 39711,
+            "cost": 340,
+            "distinct_cost": 0,
+            "distinct_gain": 0,
+            "gained": 0,
+            "negative": 64701,
+            "new_cost": 0,
+            "peak": 13,
+            "positive": 55491,
+            "threshold": 37,
+            "untimed_cost": 0,
+            "untimed_gain": 0
+          }
+        }
+      }
+    },
+    "rounds": [
+      {
+        "drafts": {
+          "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324": {
+            "minimum": 19,
+            "program": {
+              "bands": [
+                1,
+                3,
+                8,
+                32
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-_",
+                " {}[]():,./?&=+*\"'!@#$%^~|\\;<>`"
+              ],
+              "orders": [
+                1,
+                2
+              ],
+              "score": "max(new_route + odd + min(foreign,4) + min(broken,5) + min(uncommon,5) + min((spread + unusual + recent)//3,8), new_path + odd + min(foreign,3) + min(broken,4) + min((variants + unusual)//2,6) + min(switches//8,4))",
+              "window": 30
+            },
+            "question": "Can a temporal burst model flag structurally novel requests when a source shifts across routes or shapes within a short memory window?"
+          },
+          "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52": {
+            "minimum": 41,
+            "program": {
+              "bands": [
+                1,
+                3,
+                8,
+                24
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-_",
+                " {}[]():,./?&=+*\"'!@#$%^~|\\;<>`"
+              ],
+              "orders": [
+                2,
+                3
+              ],
+              "score": "max(schema + new_field + odd + min(foreign,4) + min(broken,6) + min(wider,4) + min(uncommon,6) + min(rarity//20,4) + min(depth,3) + min(imbalance,3) + min(marks//3,3), new_route + odd + broken + foreign + uncommon)",
+              "window": 45
+            },
+            "question": "Can a compact structural detector on regular routes recover materially more true positives by requiring a learned deviation plus route stability signals?"
+          }
+        },
+        "rejected": 2,
+        "scores": {
+          "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 8,
+              "distinct_gain": 911,
+              "gained": 1205,
+              "negative": 42601,
+              "new_cost": 10,
+              "nonzero": {
+                "broken": [
+                  27738,
+                  281
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  2452,
+                  29
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  5767,
+                  227
+                ],
+                "rarity": [
+                  4071,
+                  53
+                ],
+                "recent": [
+                  120301,
+                  20056
+                ],
+                "repeats": [
+                  22460,
+                  13857
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  120301,
+                  20056
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  4071,
+                  53
+                ],
+                "unusual": [
+                  120001,
+                  19492
+                ],
+                "variants": [
+                  22460,
+                  13857
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 20,
+              "positive": 128684,
+              "threshold": 18,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  2209
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  80
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5259
+                ],
+                "rarity": [
+                  435,
+                  35
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  435,
+                  35
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 4,
+              "positive": 18433,
+              "threshold": 13,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          },
+          "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 0,
+              "distinct_gain": 1160,
+              "gained": 1348,
+              "negative": 42601,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  5748,
+                  220
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  2452,
+                  29
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  5767,
+                  228
+                ],
+                "rarity": [
+                  7741,
+                  197
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  7741,
+                  197
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 37,
+              "positive": 128684,
+              "threshold": 22,
+              "untimed_cost": 0,
+              "untimed_gain": 1348
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  3174
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  80
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5274
+                ],
+                "rarity": [
+                  2593,
+                  318
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  2593,
+                  383
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 11,
+              "positive": 18433,
+              "threshold": 37,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          }
+        }
+      },
+      {
+        "drafts": {
+          "0e351570725a553b0268eb2a5b87cc6051d4e1b4dbddcb4b3534e3c5baff5122": {
+            "minimum": 120,
+            "program": {
+              "bands": [
+                1,
+                4,
+                12
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-_",
+                "u"
+              ],
+              "orders": [
+                2,
+                3
+              ],
+              "score": "max((schema + new_field + odd + min(broken,8) + min(wider,4) + min(foreign,3)) - min(marks//4,3),(new_field + min(broken,10) + min(uncommon,8) + min(rarity//12,5)) - min(switches//10,3))",
+              "window": 45
+            },
+            "question": "Can a regular-route model gain extra positives by requiring field novelty together with local grammar breaks while damping broad punctuation outliers?"
+          },
+          "22237b28ae43e2f02019f9cf286f42d118501897472347668cf87b88a6328d9d": {
+            "minimum": 90,
+            "program": {
+              "bands": [
+                1,
+                4,
+                12,
+                32
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-_",
+                "u"
+              ],
+              "orders": [
+                2,
+                3
+              ],
+              "score": "max((odd + min(broken,6) + min(foreign,3) + min(uncommon,5)) * min(unusual + 1,6) // 2,(schema + new_field + min(broken,5) + min(wider,3)) * min(recent + unusual + 2,8) // 3)",
+              "window": 30
+            },
+            "question": "Can pooled-source coherence identify extra positives when a current structural deviation arrives inside a burst of earlier unusual activity on the same source?"
+          },
+          "401df5c32a0f4919866e4e957831acd52aa6b0bc4842d288402431d2e53ccdb8": {
+            "minimum": 35,
+            "program": {
+              "bands": [
+                1,
+                3,
+                9,
+                24
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-_.:/",
+                "u"
+              ],
+              "orders": [
+                1,
+                2,
+                3
+              ],
+              "score": "max((odd + min(broken,9) + min(uncommon,9) + min(rarity//10,6) + min(foreign,4)),(odd + min(wider,6) + min(foreign,5) + min(imbalance,3) + min(depth,3)) - min(marks//5,3))",
+              "window": 60
+            },
+            "question": "Can a route-agnostic structural model recover positives on highly diverse sites by focusing on rare local token grammar plus absent classes and width excess without temporal data?"
+          },
+          "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4": {
+            "minimum": 60,
+            "program": {
+              "bands": [
+                1,
+                3,
+                8,
+                24
+              ],
+              "groups": [
+                "a",
+                "0",
+                "-./_",
+                "u"
+              ],
+              "orders": [
+                1,
+                2
+              ],
+              "score": "max(((new_route + odd + min(broken,4) + min(foreign,3)) * min(repeats + variants + 1,8)) // max(spread + 1,2),((odd + min(broken,5) + min(uncommon,4) + min(wider,3)) * min(unusual + repeats + 1,8)) // max(spread,1))",
+              "window": 40
+            },
+            "question": "Can temporal route concentration improve precision by elevating deviations that recur within a focused source history while suppressing one-off broad exploration?"
+          }
+        },
+        "rejected": 0,
+        "scores": {
+          "0e351570725a553b0268eb2a5b87cc6051d4e1b4dbddcb4b3534e3c5baff5122": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 92,
+              "distinct_gain": 4162,
+              "gained": 4663,
+              "negative": 42601,
+              "new_cost": 99,
+              "nonzero": {
+                "broken": [
+                  6144,
+                  290
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  26070,
+                  6300
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  6163,
+                  290
+                ],
+                "rarity": [
+                  9768,
+                  322
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  9768,
+                  322
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 24,
+              "positive": 128684,
+              "threshold": 17,
+              "untimed_cost": 99,
+              "untimed_gain": 4663
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  2700
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  408
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5283
+                ],
+                "rarity": [
+                  0,
+                  0
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  0,
+                  0
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 0,
+              "positive": 18433,
+              "threshold": 18,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          },
+          "22237b28ae43e2f02019f9cf286f42d118501897472347668cf87b88a6328d9d": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 114,
+              "distinct_gain": 4049,
+              "gained": 4558,
+              "negative": 42601,
+              "new_cost": 122,
+              "nonzero": {
+                "broken": [
+                  6145,
+                  290
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  26070,
+                  6300
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  6164,
+                  290
+                ],
+                "rarity": [
+                  9771,
+                  324
+                ],
+                "recent": [
+                  120301,
+                  20056
+                ],
+                "repeats": [
+                  22460,
+                  13857
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  120301,
+                  20056
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  9771,
+                  324
+                ],
+                "unusual": [
+                  120001,
+                  19492
+                ],
+                "variants": [
+                  22460,
+                  13857
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 45,
+              "positive": 128684,
+              "threshold": 37,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  2718
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  408
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5286
+                ],
+                "rarity": [
+                  0,
+                  0
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  0,
+                  0
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 0,
+              "positive": 18433,
+              "threshold": 7,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          },
+          "401df5c32a0f4919866e4e957831acd52aa6b0bc4842d288402431d2e53ccdb8": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 112,
+              "distinct_gain": 4053,
+              "gained": 4559,
+              "negative": 42601,
+              "new_cost": 119,
+              "nonzero": {
+                "broken": [
+                  6136,
+                  286
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  26067,
+                  6287
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  6153,
+                  290
+                ],
+                "rarity": [
+                  9587,
+                  302
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  9587,
+                  302
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 29,
+              "positive": 128684,
+              "threshold": 20,
+              "untimed_cost": 119,
+              "untimed_gain": 4559
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  2858
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  372
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5272
+                ],
+                "rarity": [
+                  0,
+                  0
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  0,
+                  0
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 0,
+              "positive": 18433,
+              "threshold": 15,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          },
+          "d46be7b05c6e25d2813d81dcd6cdb9e3ed64bc1a298417148b0e8a6293fb9ae4": {
+            "sr-bh": {
+              "blocked": 8290,
+              "cost": 22540,
+              "distinct_cost": 117,
+              "distinct_gain": 2715,
+              "gained": 2855,
+              "negative": 42601,
+              "new_cost": 128,
+              "nonzero": {
+                "broken": [
+                  110499,
+                  6628
+                ],
+                "depth": [
+                  21728,
+                  318
+                ],
+                "foreign": [
+                  26067,
+                  6287
+                ],
+                "imbalance": [
+                  14952,
+                  146
+                ],
+                "marks": [
+                  120394,
+                  20061
+                ],
+                "new_field": [
+                  1081,
+                  3
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  104600,
+                  6947
+                ],
+                "odd": [
+                  6153,
+                  290
+                ],
+                "rarity": [
+                  8856,
+                  277
+                ],
+                "recent": [
+                  120301,
+                  20056
+                ],
+                "repeats": [
+                  22460,
+                  13857
+                ],
+                "schema": [
+                  1054,
+                  57
+                ],
+                "spread": [
+                  120301,
+                  20056
+                ],
+                "switches": [
+                  120394,
+                  20061
+                ],
+                "uncommon": [
+                  8856,
+                  277
+                ],
+                "unusual": [
+                  120002,
+                  19499
+                ],
+                "variants": [
+                  22460,
+                  13857
+                ],
+                "wider": [
+                  8463,
+                  101
+                ]
+              },
+              "peak": 104,
+              "positive": 128684,
+              "threshold": 7,
+              "untimed_cost": 255,
+              "untimed_gain": 9805
+            },
+            "wcp": {
+              "blocked": 13172,
+              "cost": 366,
+              "distinct_cost": 0,
+              "distinct_gain": 0,
+              "gained": 0,
+              "negative": 64842,
+              "new_cost": 0,
+              "nonzero": {
+                "broken": [
+                  0,
+                  2461
+                ],
+                "depth": [
+                  489,
+                  9437
+                ],
+                "foreign": [
+                  0,
+                  382
+                ],
+                "imbalance": [
+                  77,
+                  6453
+                ],
+                "marks": [
+                  5261,
+                  64476
+                ],
+                "new_field": [
+                  0,
+                  3999
+                ],
+                "new_path": [
+                  0,
+                  0
+                ],
+                "new_route": [
+                  0,
+                  23642
+                ],
+                "odd": [
+                  0,
+                  5296
+                ],
+                "rarity": [
+                  2125,
+                  301
+                ],
+                "recent": [
+                  0,
+                  0
+                ],
+                "repeats": [
+                  0,
+                  0
+                ],
+                "schema": [
+                  0,
+                  1056
+                ],
+                "spread": [
+                  0,
+                  0
+                ],
+                "switches": [
+                  5261,
+                  64476
+                ],
+                "uncommon": [
+                  2125,
+                  402
+                ],
+                "unusual": [
+                  0,
+                  0
+                ],
+                "variants": [
+                  0,
+                  0
+                ],
+                "wider": [
+                  0,
+                  280
+                ]
+              },
+              "peak": 4,
+              "positive": 18433,
+              "threshold": 12,
+              "untimed_cost": 0,
+              "untimed_gain": 0
+            }
+          }
+        }
+      }
+    ],
+    "selected": [
+      "17b0e032ec61e8be5ac4f0bd681f2736f46cda523be14654981f2b8f3abba324",
+      "ef5ab72df34f64b08390a7d9121d28a782586e522d6cd03b5de248e3d3f9ce52"
+    ]
+  },
+  "digest": "862e8a520fa9b11af86a785c7e81b80f8d56aa3fa90438f028c2c40a535808e2",
+  "id": "ee0565158977bc2e7613ba056147d187f04bd571ce25a41a68cfc443bf2d63da",
+  "phase": "assessed"
+}
