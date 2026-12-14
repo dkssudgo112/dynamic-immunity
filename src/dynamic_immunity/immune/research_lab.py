@@ -1,0 +1,421 @@
+"""Research-only planner, reusable measurement programs and prospective allocation trials."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .. import memory
+from . import observer_model as model
+from .program import Invalid, Program, check
+
+MAX_CALLS = 6
+MAX_JOBS = 12
+MAX_UNITS = 24
+WIDTH = 3
+ARCHIVE = "research_lab"
+DEFAULT = """def allocate(state):
+    priority = state[0] * 10
+    if state[1] == 0:
+        return [priority + 240, 2]
+    evidence = state[4] // max(1, state[6])
+    penalty = 30 * state[3] + 10 * state[1]
+    score = max(0, priority + evidence - penalty)
+    if state[2] > 0:
+        return [score, 4]
+    return [score, 1]"""
+
+INSTRUCTIONS = """You direct a bounded defensive research campaign. Identify a concrete problem from
+measurement gaps or invent a new question. Reconsider earlier failures. Use one or more complementary
+hypotheses in a wave, invent, compose or reuse measurement tools, change which fit examples are studied,
+and optionally redesign the planner. Your job is to choose the method, dependencies and stopping rule.
+Return a JSON object:
+{"problem":"a testable question","tools":{"tool_id":"def observe(counts):\\n    return [counts[0]]"},
+ "experiments":[{"name":"identifier","hypothesis":"why this matters","family":"invent_a_family",
+ "concepts":["history"],"topic":"context","priority":60,"after":[],"tools":["tool_id"],
+ "code":"def observe(counts):\\n    return [counts[25]]","sample":"def sample(row):\\n    return [1]"}],
+ "allocator":null,"finish":false}.
+Names are lowercase identifiers. Up to 6 experiments per plan. 'after' contains names of experiments
+that must yield a valid result before this one starts. Use empty lists for independent work. Each tool
+receives the raw counts followed by earlier tool outputs, in the listed order, up to four tools. The
+final code sees the augmented vector. Optional sample(row) sees the fit label at 0, four prior stats at
+1..4, then your measured features. Return [0..3] to exclude, include or reweight that row.
+Optional allocator is source for def allocate(state): returning [priority 0..1000000, effort 1..4].
+state = [requested priority 1..100, family attempts, wins, failures, sum of rank improvements x10000,
+best gain x10000, spent family units, remaining global units, wave, dependency count, tool count,
+number of fit rows, baseline dev false positives, baseline dev misses]. Each unit buys 8 boosting rounds.
+The policy competes prospectively on unseen results. Never change scoring or authority. Set finish=true
+to freeze after this plan. You may stop with no new experiment when evidence already exists. New rounds
+can use the measured development results and reusable tools. Do not ask for independent data."""
+
+
+def identifier(text):
+    check(type(text) is str and re.fullmatch("[a-z][a-z0-9_]{0,47}", text))
+    return text
+
+
+def source(code, kind):
+    check(type(code) is str and len(code) <= 1600 and "#" not in code)
+    return Program(code, kind)
+
+
+def initial():
+    return {"policy": DEFAULT, "families": {}, "tools": {}, "past": [], "comparisons": 0, "promotions": 0}
+
+
+def packet(study, bank):
+    return {
+        "rounds_remaining": MAX_CALLS - len(study.get("rounds", [])),
+        "trials_remaining": MAX_JOBS - len(study["trials"]),
+        "units_remaining": MAX_UNITS - study.get("spent", 0),
+        "worker_limit": WIDTH,
+        "incumbent": bank["policy"],
+        "policy_candidate": bank.get("challenge", {}).get("code"),
+        "families": dict(list(bank["families"].items())[-10:]),
+        "reusable_tools": {k: v["code"] for k, v in list(bank["tools"].items())[-4:]},
+        "tool_evidence": {k: v.get("review", "development only") for k, v in list(bank["tools"].items())[-4:]},
+        "experience": bank["past"][-8:],
+    }
+
+
+def normalize(plan):
+    # A single offline proposal may also join an open-ended campaign.
+    if isinstance(plan, dict) and "code" in plan:
+        return {
+            "problem": plan.get("hypothesis"),
+            "tools": {},
+            "experiments": [plan],
+            "finish": False,
+            "allocator": None,
+            "single": True,
+        }
+    return plan
+
+
+def parse(plan, study, bank):
+    from .observer import validate
+
+    single = isinstance(plan, dict) and "code" in plan
+    plan = normalize(plan)
+    allowed = {"problem", "tools", "experiments", "finish", "allocator"}
+    check(type(plan) is dict and set(plan) == (allowed | {"single"} if single else allowed))
+    check(type(plan["problem"]) is str and plan["problem"].isprintable() and 0 < len(plan["problem"]) <= 600)
+    check(type(plan["finish"]) is bool)
+    tools = {k: v["code"] for k, v in bank["tools"].items()}
+    check(type(plan["tools"]) is dict and len(plan["tools"]) <= 6)
+    for name, code in plan["tools"].items():
+        check(identifier(name) not in tools)
+        source(code, "observe")
+        tools[name] = code
+    if plan["allocator"] is not None:
+        source(plan["allocator"], "allocate").run([1] * 14, fuel=model.FUEL)
+    rows = plan["experiments"]
+    check(type(rows) is list and len(rows) <= min(6, MAX_JOBS - len(study["trials"])))
+    check(rows or (plan["finish"] and study["trials"]))
+    seen = {r["name"] for r in study["trials"] if "name" in r}
+    definitions = {}
+    for raw in rows:
+        check(type(raw) is dict)
+        base = {k: v for k, v in raw.items() if k not in ("tools", "sample", "family", "priority", "after")}
+        name = identifier(base["name"])
+        check(name not in seen and name not in definitions)
+        family = identifier(raw.get("family", name))
+        priority = raw.get("priority", 50)
+        check(type(priority) is int and 1 <= priority <= 100)
+        used = raw.get("tools", [])
+        after = raw.get("after", [])
+        check(type(used) is list and len(used) <= 4 and all(identifier(k) in tools for k in used))
+        check(type(after) is list and len(after) <= 6 and all(identifier(k) != name for k in after))
+        pipeline = [tools[k] for k in used]
+        if raw.get("sample") is not None:
+            source(raw["sample"], "sample")
+        validate(base, pipeline, compile_program=single)
+        definitions[name] = {
+            "name": name,
+            "family": family,
+            "priority": priority,
+            "after": after,
+            "pipeline": pipeline,
+            "sample": raw.get("sample"),
+            "proposal": base,
+        }
+    waiting = list(definitions.values())
+    while waiting:
+        ready = [j for j in waiting if set(j["after"]).issubset(seen)]
+        check(ready)
+        for j in ready:
+            seen.add(j["name"])
+            waiting.remove(j)
+    return plan, list(definitions.values())
+
+
+def _state(job, study, bank, wave):
+    stats = bank["families"].get(job["family"], {})
+    base = study["baseline"]["dev"]["all"]
+    return [
+        job["priority"],
+        *(stats.get(k, 0) for k in ("attempts", "wins", "failures", "gain", "best", "units")),
+        MAX_UNITS - study.get("spent", 0),
+        wave,
+        len(job["after"]),
+        len(job["pipeline"]),
+        study["sizes"][0],
+        base["fp"],
+        base["fn"],
+    ]
+
+
+def _order(code, states):
+    policy = source(code, "allocate")
+    return {name: policy.run(state, fuel=model.FUEL).value for name, state in states.items()}
+
+
+def _worker(job, study):
+    # No inherited DB handle, approval bus, credential, model provider, test split or executable text.
+    payload = json.dumps(
+        {"fit": study["parts"][0], "dev": study["parts"][1], "baseline": study["baseline"], "job": job},
+        separators=(",", ":"),
+    ).encode("ascii")
+    check(len(payload) <= 4_194_304)
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
+    try:
+        with tempfile.TemporaryDirectory() as work:
+            process = subprocess.run(
+                [sys.executable, "-I", "-B", "-S", str(Path(__file__).with_name("research_worker.py").resolve())],
+                input=payload,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                cwd=work,
+                env=env,
+                close_fds=True,
+                timeout=45,
+            )
+        check(process.returncode == 0 and len(process.stdout) <= 2_000_000)
+        outcome = json.loads(process.stdout)
+        check(type(outcome) is dict and ("rejected" in outcome or "dev" in outcome))
+        return outcome
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {"rejected": "worker timeout or invalid result"}
+
+
+def _identity(job):
+    return memory.fingerprint([job["proposal"]["code"], job["pipeline"], job["sample"]])
+
+
+def _record(bank, trial, baseline):
+    family = trial["family"]
+    stats = bank["families"].setdefault(family, dict(attempts=0, wins=0, failures=0, gain=0, best=0, units=0))
+    delta = round((model.rank(trial["dev"]) - baseline) * 10000) if "dev" in trial else -10000
+    stats["attempts"] += 1
+    stats["units"] += trial["units"]
+    stats["failures"] += int(delta <= 0)
+    stats["wins"] += int(delta > 0)
+    stats["gain"] += delta
+    stats["best"] = max(stats["best"], delta)
+    trial["gain"] = delta
+    bank["past"].append(
+        {
+            "family": family,
+            "gain": delta,
+            "units": trial["units"],
+            "result": trial.get("rejected", "improved" if delta > 0 else "no gain"),
+            "signature": trial["signature"][:16],
+        }
+    )
+    bank["past"] = bank["past"][-64:]
+    if delta > 0:
+        # Save complete, self-contained tools only. A tool requiring another tool's output is not standalone.
+        tools = trial["job"]["pipeline"]
+        code = tools[0] if tools else trial["proposal"]["code"]
+        ref = "lib_" + memory.fingerprint(code)[:16]
+        bank["tools"][ref] = {"code": code, "evidence": trial["signature"], "gain": delta}
+        bank["tools"] = dict(list(bank["tools"].items())[-16:])
+    bank["families"] = dict(list(bank["families"].items())[-64:])
+
+
+def _compare(bank, jobs, champion, rival, plan_id):
+    """Record predictions made before the workers ran. No retrospectively chosen policy scores."""
+    challenge = bank.get("challenge")
+    if not challenge or len(jobs) < 2:
+        return None
+
+    def top(prediction):
+        return min(jobs, key=lambda k: (-prediction[k][0], k))
+
+    old, new = top(champion), top(rival)
+    if old == new:
+        return None
+
+    def utility(k):
+        return round(jobs[k]["gain"] / jobs[k]["units"])
+
+    # A second look at identical programs or one self-authored batch is not independent support.
+    signatures = sorted([jobs[new]["signature"], jobs[old]["signature"]])
+    if signatures in challenge["seen"]:
+        return None
+    difference = utility(new) - utility(old)
+    challenge["seen"].append(signatures)
+    if plan_id not in challenge["plans"]:
+        challenge["plans"].append(plan_id)
+    bank["comparisons"] += 1
+    challenge["pairs"] += 1
+    challenge["advantage"] += difference
+    result = {"prior": old, "proposed": new, "gain_per_unit_difference": difference, "pairs": challenge["pairs"]}
+    if challenge["pairs"] >= 2 and (len(challenge["plans"]) >= 2 or challenge["pairs"] >= 8):
+        if challenge["advantage"] > 0 and len(challenge["plans"]) >= 2:
+            bank["policy"] = challenge["code"]
+            bank["promotions"] += 1
+            result["promoted"] = True
+        else:
+            result["promoted"] = False
+        bank.pop("challenge")
+    return result
+
+
+def execute(study, bank, raw, references):
+    """Execute a bounded dependency graph in waves. Commit the complete plan with a lease in the parent."""
+    plan, waiting = parse(raw, study, bank)
+    challenger = plan["allocator"]
+    if challenger and challenger != bank["policy"] and not bank.get("challenge"):
+        bank["challenge"] = {"code": challenger, "pairs": 0, "advantage": 0, "plans": [], "seen": [], "age": 0}
+    if bank.get("challenge"):
+        bank["challenge"]["age"] += 1
+        if bank["challenge"]["age"] > 8:
+            bank.pop("challenge")
+    record = {
+        "problem": plan["problem"],
+        "plan": memory.fingerprint(plan),
+        "waves": [],
+        "policy": memory.fingerprint(bank["policy"]),
+        "references": references,
+    }
+    completed = {r["name"]: r for r in study["trials"] if "name" in r}
+    tried = {r.get("signature") for r in study["trials"]}
+    baseline = model.rank(study["baseline"]["dev"])
+    while waiting and study.get("spent", 0) < MAX_UNITS:
+        wave = len(record["waves"]) + 1
+        ready = [job for job in waiting if all("dev" in completed.get(k, {}) for k in job["after"])]
+        if not ready:
+            break
+        states = {j["name"]: _state(j, study, bank, wave) for j in ready}
+        try:
+            order = _order(bank["policy"], states)
+        except Invalid:
+            bank["policy"] = DEFAULT
+            order = _order(DEFAULT, states)
+        try:
+            rival = _order(bank["challenge"]["code"], states) if bank.get("challenge") else order
+        except Invalid:
+            bank.pop("challenge", None)
+            rival = order
+        picked = []
+        remaining = MAX_UNITS - study.get("spent", 0)
+        while ready and remaining > 0 and len(picked) < WIDTH:
+            # Champion, prospective challenger, then an underexplored family.
+            policy = rival if len(picked) == 1 else order
+
+            def rank(job):
+                name = job["name"]
+                return (states[name][1] if len(picked) == 2 else 0, -policy[name][0], name)
+
+            job = min(ready, key=rank)
+            ready.remove(job)
+            waiting.remove(job)
+            signature = _identity(job)
+            if signature in tried:
+                result = {"name": job["name"], "rejected": "duplicate", "units": 0, "signature": signature}
+                study["trials"].append(result)
+                completed[job["name"]] = result
+                continue
+            tried.add(signature)
+            units = min(remaining, policy[job["name"]][1])
+            remaining -= units
+            picked.append({**job, "units": units})
+        if not picked:
+            continue
+        # Each worker has its own interpreter, wall clock timeout and fresh private directory.
+        with ThreadPoolExecutor(max_workers=len(picked)) as pool:
+            tasks = [pool.submit(_worker, job, study) for job in picked]
+            outcomes = [task.result() for task in tasks]
+        batch = {}
+        for job, outcome in zip(picked, outcomes):
+            name = job["name"]
+            trial = {
+                **outcome,
+                "name": name,
+                "family": job["family"],
+                "units": job["units"],
+                "job": job,
+                "signature": _identity(job),
+            }
+            if "dev" in trial:
+                check(trial["proposal"] == job["proposal"])
+                trial["measurement"] = memory.fingerprint(outcome)
+            _record(bank, trial, baseline)
+            study["spent"] = study.get("spent", 0) + trial["units"]
+            study["trials"].append(trial)
+            completed[name] = batch[name] = trial
+        record["waves"].append(
+            {
+                "jobs": list(batch),
+                "priority": order,
+                "challenger": rival,
+                "comparison": _compare(bank, batch, order, rival, record["plan"]),
+            }
+        )
+    for job in waiting:
+        study["trials"].append({"name": job["name"], "rejected": "dependency or resource limit", "units": 0})
+    study.setdefault("rounds", []).append(record)
+    if plan["finish"] or exhausted(study):
+        seal(study)
+
+
+def exhausted(study):
+    return (
+        len(study.get("rounds", [])) >= MAX_CALLS
+        or len(study["trials"]) >= MAX_JOBS
+        or study.get("spent", 0) >= MAX_UNITS
+    )
+
+
+def seal(study):
+    check(study["phase"] == "queued")
+    candidates = [t for t in study["trials"] if "dev" in t]
+    if candidates:
+        best = max(candidates, key=lambda t: (model.rank(t["dev"]), -t["units"]))
+        study.update(selected=best["name"], selection=memory.fingerprint(best), phase="frozen")
+    else:
+        study["phase"] = "rejected"
+        study.pop("parts")
+
+
+def record_verdict(bank, trial, test, passed):
+    """Only the qualitative failure class crosses into a future independent research cohort."""
+    delta = test.get("changes", {})
+    if passed:
+        result = "eligible for human review"
+    elif delta.get("lost"):
+        result = "missed prior detections"
+    elif delta.get("new_false"):
+        result = "new false positives"
+    elif "invalid" in test:
+        result = "failed on independent inputs"
+    else:
+        result = "insufficient improvement"
+    family = trial["family"]
+    item = bank["families"].get(family)
+    if item and not passed:
+        item["failures"] += 1
+        item["gain"] -= max(0, trial.get("gain", 0))
+    bank["past"].append({"family": family, "result": result, "signature": trial["signature"][:16]})
+    bank["past"] = bank["past"][-64:]
+    for entry in bank["tools"].values():
+        if entry["evidence"] == trial["signature"]:
+            entry["review"] = result
+    return result

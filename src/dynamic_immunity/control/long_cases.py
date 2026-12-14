@@ -48,6 +48,7 @@ SCHEMA = (
        id TEXT PRIMARY KEY, tenant TEXT NOT NULL, actor TEXT NOT NULL, ts INTEGER NOT NULL,
        fact TEXT NOT NULL, zone TEXT NOT NULL, source TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS historical_actor ON historical_signals(tenant,actor,ts)",
+    "CREATE INDEX IF NOT EXISTS historical_fact ON historical_signals(tenant,fact,ts)",
     "CREATE INDEX IF NOT EXISTS historical_age ON historical_signals(ts)",
     """CREATE TABLE IF NOT EXISTS historical_cases(
        id TEXT PRIMARY KEY, tenant TEXT NOT NULL, actor TEXT NOT NULL, opened INTEGER NOT NULL,

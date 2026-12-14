@@ -180,6 +180,13 @@ function renderOverview(o) {
       " · Still open after learning " + p.open_at_end.join("/") + " · Exam covered " + p.exam.join("/");
   }
   const measures = $("measurements"); clear(measures);
+  if (o.research) {
+    const r = o.research, c = r.latest;
+    measures.append(el("div", "", "Research lab · " + (r.enabled ? (r.automatic ? "automatic" : "manual") : "paused") +
+      " · " + r.tools + " reusable tools · " + r.paired + " policy comparisons · " + r.policies + " revisions"));
+    if (c) measures.append(el("div", "mono", c.id.slice(0, 16) + " · " + c.phase + " · " + c.rounds +
+      " rounds · " + c.trials + " trials · " + c.failed + " rejected · " + c.spent + " compute units"));
+  }
   if (o.defender.gateway) {
     const g = o.defender.gateway;
     const price = g.unpriced_calls ? " · " + g.unpriced_calls + " unpriced" : "";
@@ -290,7 +297,7 @@ function renderApprovals(a) {
   if (!a.pending.length) { box.append(el("div", "empty", "Nothing is waiting. The defender asks here when it wants to loosen something or run an update.")); return; }
   for (const p of a.pending) {
     const item = el("div", "verdict"); item.append(el("div", "", p.title), el("p", "muted mono", p.id + " · " + p.kind));
-    if (p.kind === "update") {
+    if (p.kind === "update" || p.kind === "observer-review") {
       const source = p.payload && p.payload.advisory;
       if (source) item.append(el("p", "mono", source.package + " " + source.version + " · " + source.ids.join(", ")));
       const plan = el("p", "mono", p.body);

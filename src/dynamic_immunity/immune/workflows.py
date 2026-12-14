@@ -143,6 +143,8 @@ def forget(engine, key):
         group = data.get("scope", "")
         if (engine.store.get("workflow_active_" + group) or {}).get("id") == key:
             return {"skipped": "active forecast"}
+        if (engine.store.get("workflow_graph_"+group) or {}).get("study")==key:
+            engine.store._run("DELETE FROM kv WHERE key=?",("workflow_graph_"+group,))
         groups = engine.store.get("workflow_watch", {})
         if groups.get(group, {}).get("id") == key:
             groups[group].pop("id")

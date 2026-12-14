@@ -1,0 +1,131 @@
+{
+  "proposals": "b1668e1360481a4886551c70d281c3f6764c482a07921cba85cabd002570ae1c",
+  "selected": "mixed_context",
+  "selection": {
+    "actor_context": {
+      "cut": 3451,
+      "model": "94ad2d847607ae1eeac0f2ce28550f67603152bcdf5480dbe868915b0a6f7f9c",
+      "panels": {
+        "all": {
+          "auc": 0.645634,
+          "balanced": 0.626952,
+          "fn": 18514,
+          "fp": 10577,
+          "tn": 104008,
+          "tp": 9804
+        },
+        "first": {
+          "auc": 0.571448,
+          "balanced": 0.559294,
+          "fn": 13629,
+          "fp": 9006,
+          "tn": 79608,
+          "tp": 3849
+        },
+        "unseen": {
+          "auc": 0.569216,
+          "balanced": 0.499494,
+          "fn": 2447,
+          "fp": 49,
+          "tn": 34433,
+          "tp": 1
+        }
+      },
+      "score": 0.578673
+    },
+    "mixed_context": {
+      "cut": 3154,
+      "model": "24d9eea094cd9518001a37e7d6dda27525c51c84f9cc66805fdbe047856d14b5",
+      "panels": {
+        "all": {
+          "auc": 0.674977,
+          "balanced": 0.667406,
+          "fn": 10923,
+          "fp": 32022,
+          "tn": 82563,
+          "tp": 17395
+        },
+        "first": {
+          "auc": 0.605653,
+          "balanced": 0.622329,
+          "fn": 7608,
+          "fp": 28361,
+          "tn": 60253,
+          "tp": 9870
+        },
+        "unseen": {
+          "auc": 0.602039,
+          "balanced": 0.641016,
+          "fn": 1597,
+          "fp": 2262,
+          "tn": 32220,
+          "tp": 851
+        }
+      },
+      "score": 0.63557
+    },
+    "priors": {
+      "cut": 1797,
+      "model": "1370ddc6b5fd3099257094a7bb6fefe1e6d69fcad350a181c3e0f3129f1e91f6",
+      "panels": {
+        "all": {
+          "auc": 0.599058,
+          "balanced": 0.599552,
+          "fn": 7673,
+          "fp": 60723,
+          "tn": 53862,
+          "tp": 20645
+        },
+        "first": {
+          "auc": 0.563298,
+          "balanced": 0.543459,
+          "fn": 5367,
+          "fp": 53701,
+          "tn": 34913,
+          "tp": 12111
+        },
+        "unseen": {
+          "auc": 0.557866,
+          "balanced": 0.608538,
+          "fn": 1466,
+          "fp": 6347,
+          "tn": 28135,
+          "tp": 982
+        }
+      },
+      "score": 0.5786285
+    },
+    "typed_evidence": {
+      "cut": 2955,
+      "model": "b6ec12f351b75bb062ab810b6d73122143fb99630d86e144e6cc8761fee96064",
+      "panels": {
+        "all": {
+          "auc": 0.652906,
+          "balanced": 0.649275,
+          "fn": 11702,
+          "fp": 33025,
+          "tn": 81560,
+          "tp": 16616
+        },
+        "first": {
+          "auc": 0.598498,
+          "balanced": 0.625558,
+          "fn": 7334,
+          "fp": 29178,
+          "tn": 59436,
+          "tp": 10144
+        },
+        "unseen": {
+          "auc": 0.604149,
+          "balanced": 0.639585,
+          "fn": 1605,
+          "fp": 2248,
+          "tn": 32234,
+          "tp": 843
+        }
+      },
+      "score": 0.6283285
+    }
+  },
+  "source": "23ea64ee8f950c77142935064b3e515f3be1e17120bc229233d932ed4a079ed3"
+}

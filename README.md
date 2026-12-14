@@ -103,6 +103,7 @@ The project calls a learned rule an **antibody**. It evaluates both the rules an
 | A product adapter `adapt` | Learn how a product encodes each operation. An optional model can write a new decoder when the format changes. | Verify the account, time, operation and decision on independent cases. Require approval and a healthy pilot before rollout. |
 | The learner `learn` | A model can write a new program that infers conditions from examples. | Compare it with the incumbent on identical tasks in a bounded interpreter. Check the winner on a separate evaluation set. |
 | The research procedure `revise` | Use past results to select a parent program and direct the next experiment. | Judge a procedure by the performance of the learner it produces in a later generation. |
+| [Parallel research and resource allocation](benchmarks/external/OBSERVATIONS.md) | A model frames a problem, writes measurement tools, designs sampling methods and proposes how to spend a bounded experiment budget. | Compare research strategies across plans. Independently replay the selected sensor and require human approval for advisory scores. |
 | [Research hypotheses](docs/hypotheses.md) | A model proposes a mechanism and a measurable improvement based on earlier failures. | Freeze the prediction with the programs and retest at seven checkpoints through day 365. Track operator withdrawals separately. |
 
 With Defender running, the default schedule tests defenses every six hours. [Arena](docs/arena.md) supplies isolated scenarios between incidents. To let a model write new code on that schedule, [assign the `research` role](docs/defender.md#model-authored-research). These calls can incur charges.
@@ -128,6 +129,7 @@ A rule that catches a recorded incident can still interfere with legitimate work
 | Site web models, approvals and research | `immunity web-profile` · `immunity web-profile --show ID` |
 | [Authenticated account history and workflow changes](benchmarks/external/ADAPTATION.md) | `immunity web-users` · `immunity web-users --show REF` |
 | [Workflow forecasts and historical incident review](benchmarks/external/REASONING.md) | `immunity workflow` · `immunity workflow --metrics TENANT` · `immunity control timelines` |
+| [Research sources, experiments and GUIDE results](benchmarks/external/OBSERVATIONS.md) | `immunity research-library` · `immunity observer` · `immunity observer --brief` |
 | New feature programs, measurements and local approvals | `immunity signals` · `immunity signals --show ID` · `immunity signals --review ID` |
 | Potential conflicts with [registered normal requests](docs/deployment.md#requests-that-must-keep-working) | `immunity check-normal` |
 | Thirty days of outcomes split by source | `immunity outcomes --days 30 --daily` |

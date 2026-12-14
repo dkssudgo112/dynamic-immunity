@@ -1,0 +1,795 @@
+{
+  "context": {
+    "digest": "83f7b8de970224927186f53a4c91e0bb47e395a3d39b6d5abb16b70fa47dc732",
+    "documents": [
+      {
+        "concepts": [
+          "correlation",
+          "device",
+          "diversity",
+          "novelty",
+          "resource",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "signal",
+            5
+          ],
+          [
+            "diversity",
+            "signal",
+            4
+          ],
+          [
+            "correlation",
+            "diversity",
+            3
+          ],
+          [
+            "correlation",
+            "novelty",
+            1
+          ],
+          [
+            "correlation",
+            "resource",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1907.02990v1"
+      },
+      {
+        "concepts": [
+          "correlation",
+          "duration",
+          "novelty",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "signal",
+            4
+          ],
+          [
+            "correlation",
+            "novelty",
+            1
+          ],
+          [
+            "duration",
+            "signal",
+            1
+          ],
+          [
+            "novelty",
+            "signal",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2110.06533v1"
+      },
+      {
+        "concepts": [
+          "correlation",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "signal",
+            2
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1904.03221v1"
+      },
+      {
+        "concepts": [
+          "correlation",
+          "duration",
+          "network",
+          "origin",
+          "resource",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "signal",
+            5
+          ],
+          [
+            "duration",
+            "resource",
+            1
+          ],
+          [
+            "network",
+            "origin",
+            1
+          ],
+          [
+            "network",
+            "signal",
+            1
+          ],
+          [
+            "origin",
+            "signal",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2012.05491v2"
+      },
+      {
+        "concepts": [
+          "correlation",
+          "evidence",
+          "network",
+          "novelty",
+          "sequence",
+          "signal",
+          "stage"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "signal",
+            3
+          ],
+          [
+            "correlation",
+            "evidence",
+            1
+          ],
+          [
+            "correlation",
+            "stage",
+            1
+          ],
+          [
+            "evidence",
+            "signal",
+            1
+          ],
+          [
+            "evidence",
+            "stage",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2312.12721v1"
+      }
+    ],
+    "url": "https://export.arxiv.org/api/query?search_query=all%3A%22event%20correlation%22&max_results=5"
+  },
+  "encoding": {
+    "digest": "3c962d7b7b6df2684239e8460cc4e9b608c44f615270904f5014dd21278b87ab",
+    "documents": [
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "device",
+          "diversity",
+          "history",
+          "incident",
+          "origin",
+          "outcome",
+          "process",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "classification",
+            "outcome",
+            3
+          ],
+          [
+            "classification",
+            "signal",
+            3
+          ],
+          [
+            "outcome",
+            "signal",
+            3
+          ],
+          [
+            "classification",
+            "process",
+            2
+          ],
+          [
+            "outcome",
+            "process",
+            2
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2008.10748"
+      }
+    ],
+    "url": "https://arxiv.org/abs/2008.10748"
+  },
+  "evidence": {
+    "digest": "9d5f5083442c2a8fda77a98dbfae4b0f7a27949794714b86ab9ac9e59bd01fbd",
+    "documents": [
+      {
+        "concepts": [
+          "actor",
+          "correlation",
+          "device",
+          "diversity",
+          "duration",
+          "event_time",
+          "evidence",
+          "file",
+          "mail",
+          "network",
+          "origin",
+          "process",
+          "resource",
+          "signal",
+          "stage"
+        ],
+        "pairs": [
+          [
+            "evidence",
+            "signal",
+            3
+          ],
+          [
+            "actor",
+            "device",
+            2
+          ],
+          [
+            "actor",
+            "file",
+            2
+          ],
+          [
+            "correlation",
+            "evidence",
+            2
+          ],
+          [
+            "correlation",
+            "signal",
+            2
+          ]
+        ],
+        "url": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertevidence-table"
+      }
+    ],
+    "url": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-alertevidence-table"
+  },
+  "guide": {
+    "digest": "fa4fc803f261d9d981dfbacdbcb26d8b00b3597b1d29ae901618041ece329c94",
+    "documents": [
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "device",
+          "evidence",
+          "history",
+          "incident",
+          "origin",
+          "precision",
+          "resource"
+        ],
+        "pairs": [
+          [
+            "classification",
+            "evidence",
+            1
+          ],
+          [
+            "classification",
+            "incident",
+            1
+          ],
+          [
+            "evidence",
+            "incident",
+            1
+          ],
+          [
+            "history",
+            "incident",
+            1
+          ],
+          [
+            "history",
+            "precision",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2407.09017"
+      }
+    ],
+    "url": "https://arxiv.org/abs/2407.09017"
+  },
+  "prefix": {
+    "digest": "de438224542147f44310c4bb810c1bce2ccec53e144ca57de02b7e76bd4ab61a",
+    "documents": [
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "correlation",
+          "device",
+          "duration",
+          "history",
+          "network",
+          "origin",
+          "outcome",
+          "process",
+          "resource",
+          "sequence",
+          "signal",
+          "stability"
+        ],
+        "pairs": [
+          [
+            "sequence",
+            "stability",
+            5
+          ],
+          [
+            "classification",
+            "stability",
+            2
+          ],
+          [
+            "process",
+            "sequence",
+            2
+          ],
+          [
+            "process",
+            "stability",
+            2
+          ],
+          [
+            "actor",
+            "classification",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1712.04165"
+      }
+    ],
+    "url": "https://arxiv.org/abs/1712.04165"
+  },
+  "sequence": {
+    "digest": "0c0fa826d3c1311fc97456ffec944a175d81094e579aa1b64180cd7866a528cb",
+    "documents": [
+      {
+        "concepts": [
+          "novelty"
+        ],
+        "pairs": [],
+        "url": "https://arxiv.org/abs/2412.01066v1"
+      },
+      {
+        "concepts": [
+          "correlation",
+          "novelty",
+          "sequence",
+          "stability"
+        ],
+        "pairs": [
+          [
+            "correlation",
+            "novelty",
+            1
+          ],
+          [
+            "correlation",
+            "sequence",
+            1
+          ],
+          [
+            "novelty",
+            "sequence",
+            1
+          ],
+          [
+            "novelty",
+            "stability",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2309.14482v2"
+      },
+      {
+        "concepts": [
+          "classification",
+          "correlation",
+          "frequency",
+          "network",
+          "novelty",
+          "sequence",
+          "signal",
+          "stage"
+        ],
+        "pairs": [
+          [
+            "network",
+            "novelty",
+            3
+          ],
+          [
+            "novelty",
+            "signal",
+            3
+          ],
+          [
+            "correlation",
+            "sequence",
+            2
+          ],
+          [
+            "classification",
+            "novelty",
+            1
+          ],
+          [
+            "correlation",
+            "frequency",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2307.00527v3"
+      },
+      {
+        "concepts": [
+          "diversity",
+          "novelty",
+          "resource",
+          "sequence",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "diversity",
+            "novelty",
+            1
+          ],
+          [
+            "novelty",
+            "sequence",
+            1
+          ],
+          [
+            "novelty",
+            "signal",
+            1
+          ],
+          [
+            "resource",
+            "signal",
+            1
+          ],
+          [
+            "sequence",
+            "signal",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2212.10992v1"
+      },
+      {
+        "concepts": [
+          "mail",
+          "novelty"
+        ],
+        "pairs": [
+          [
+            "mail",
+            "novelty",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2503.14849v1"
+      }
+    ],
+    "url": "https://export.arxiv.org/api/query?search_query=all%3A%22log%20anomaly%20detection%22&max_results=5"
+  },
+  "timing": {
+    "digest": "3077a4e09264454e31636fe29927f6602994a1a6443a3c0ad43a06a08ab63411",
+    "documents": [
+      {
+        "concepts": [
+          "correlation",
+          "device",
+          "diversity",
+          "drift",
+          "duration",
+          "event_time",
+          "evidence",
+          "file",
+          "frequency",
+          "history",
+          "mail",
+          "observed_time",
+          "origin",
+          "process",
+          "resource",
+          "sequence",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "origin",
+            "signal",
+            8
+          ],
+          [
+            "duration",
+            "signal",
+            7
+          ],
+          [
+            "origin",
+            "resource",
+            6
+          ],
+          [
+            "resource",
+            "signal",
+            6
+          ],
+          [
+            "frequency",
+            "signal",
+            5
+          ]
+        ],
+        "url": "https://opentelemetry.io/docs/specs/otel/logs/data-model/"
+      }
+    ],
+    "url": "https://opentelemetry.io/docs/specs/otel/logs/data-model/"
+  },
+  "triage": {
+    "digest": "ad13c8d88db0a5a8bffaa779accc1f08e17ff4d5f653d15bcda0a7c8d533a6f4",
+    "documents": [
+      {
+        "concepts": [
+          "classification",
+          "diversity",
+          "duration",
+          "evidence",
+          "frequency",
+          "history",
+          "incident",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "incident",
+            "signal",
+            4
+          ],
+          [
+            "classification",
+            "incident",
+            3
+          ],
+          [
+            "classification",
+            "signal",
+            2
+          ],
+          [
+            "classification",
+            "diversity",
+            1
+          ],
+          [
+            "classification",
+            "evidence",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2612.01660v1"
+      },
+      {
+        "concepts": [
+          "classification",
+          "evidence",
+          "novelty",
+          "resource",
+          "signal",
+          "stage"
+        ],
+        "pairs": [
+          [
+            "classification",
+            "signal",
+            2
+          ],
+          [
+            "classification",
+            "evidence",
+            1
+          ],
+          [
+            "classification",
+            "resource",
+            1
+          ],
+          [
+            "classification",
+            "stage",
+            1
+          ],
+          [
+            "evidence",
+            "stage",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2512.08169v1"
+      }
+    ],
+    "url": "https://export.arxiv.org/api/query?search_query=all%3A%22security%20alert%20triage%22&max_results=5"
+  },
+  "workflow": {
+    "digest": "43e211487917be4ad155ee023d0762da28da38d01a248241017f994d0c04d614",
+    "documents": [
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "duration",
+          "network",
+          "outcome",
+          "process",
+          "sequence",
+          "signal",
+          "stability"
+        ],
+        "pairs": [
+          [
+            "sequence",
+            "stability",
+            5
+          ],
+          [
+            "classification",
+            "stability",
+            2
+          ],
+          [
+            "process",
+            "sequence",
+            2
+          ],
+          [
+            "process",
+            "stability",
+            2
+          ],
+          [
+            "actor",
+            "classification",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1712.04165v3"
+      },
+      {
+        "concepts": [
+          "process"
+        ],
+        "pairs": [],
+        "url": "https://arxiv.org/abs/1804.02422v1"
+      },
+      {
+        "concepts": [
+          "classification",
+          "history",
+          "outcome",
+          "process",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "outcome",
+            "process",
+            3
+          ],
+          [
+            "process",
+            "signal",
+            2
+          ],
+          [
+            "classification",
+            "history",
+            1
+          ],
+          [
+            "classification",
+            "process",
+            1
+          ],
+          [
+            "history",
+            "process",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1707.06766v4"
+      },
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "process",
+          "signal"
+        ],
+        "pairs": [
+          [
+            "actor",
+            "classification",
+            1
+          ],
+          [
+            "process",
+            "signal",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/2210.09688v1"
+      },
+      {
+        "concepts": [
+          "actor",
+          "classification",
+          "duration",
+          "outcome",
+          "process",
+          "sequence",
+          "signal",
+          "stage",
+          "uncertainty"
+        ],
+        "pairs": [
+          [
+            "outcome",
+            "process",
+            2
+          ],
+          [
+            "process",
+            "signal",
+            2
+          ],
+          [
+            "actor",
+            "sequence",
+            1
+          ],
+          [
+            "actor",
+            "signal",
+            1
+          ],
+          [
+            "classification",
+            "stage",
+            1
+          ]
+        ],
+        "url": "https://arxiv.org/abs/1506.01428v1"
+      }
+    ],
+    "url": "https://export.arxiv.org/api/query?search_query=all%3A%22predictive%20process%20monitoring%22&max_results=5"
+  }
+}

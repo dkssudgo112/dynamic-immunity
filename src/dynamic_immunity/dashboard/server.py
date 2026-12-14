@@ -39,6 +39,7 @@ class Api:
 
     def overview(self) -> dict[str, Any]:
         from ..defender.loop import Defender
+        from ..immune import observer
         from .. import outcomes
         from ..feeds import exposure
         if time.monotonic() >= self._refresh_at:
@@ -56,6 +57,7 @@ class Api:
                 "measurements": self._metrics, "exposure": exposure.context(self.engine)[1],
                 "coverage": public_summary(self.engine),
                 "authorship": defender["authorship"],
+                "research":observer.dashboard(self.engine),
                 "practice": {k: v for k, v in (defender["practice"] or {}).items() if k != "open_examples"},
                 "approvals": len(self.outbox.pending()) if self.outbox is not None else 0}
 

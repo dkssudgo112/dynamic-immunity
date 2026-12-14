@@ -125,18 +125,25 @@ def process(store, tenant, now, consume=None, limit=256):
     """Drain once. Callback runs inside the same local transaction as the cursor advance."""
     changed, reviews = [], []
     with store.atomic():
-        central = consume is None and store.get("control_owner")==[tenant,"central"]
+        central = consume is None and store.get("control_owner") == [tenant, "central"]
         if central:
-            long_cases.expire(store,now)
-        pending = store._all("SELECT data FROM control_events WHERE tenant=? AND processed=0 AND ts<=? "
-                             "ORDER BY ts,id LIMIT ?", (tenant, now, limit))
+            long_cases.expire(store, now)
+            from . import observation
+
+            sensor = observation.prepare(store, tenant, now)
+        pending = store._all(
+            "SELECT data FROM control_events WHERE tenant=? AND processed=0 AND ts<=? ORDER BY ts,id LIMIT ?",
+            (tenant, now, limit),
+        )
         for row in pending:
             pivot = json.loads(row["data"])
             store._run("UPDATE control_events SET processed=1 WHERE id=?", (pivot["id"],))
             if central:
-                candidate = long_cases.observe(store,pivot,now)
+                candidate = long_cases.observe(store, pivot, now)
                 if candidate:
                     reviews.append(candidate)
+                if sensor:
+                    observation.capture(store,sensor,pivot,now)
             if pivot["time"] <= now - WINDOW:
                 continue
             try:

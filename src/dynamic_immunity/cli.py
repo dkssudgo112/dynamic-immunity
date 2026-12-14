@@ -509,6 +509,69 @@ def cmd_web_users(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_observer(args: argparse.Namespace) -> int:
+    from .control import observation
+    from .immune import library, observer
+
+    home = Path(args.home) if args.home else cfg.find_home()
+    if not (home / "config.json").is_file():
+        print("Initialize this home first.", file=sys.stderr)
+        return 2
+    engine = _engine(args)
+    try:
+        if args.library:
+            if args.enable or args.disable:
+                result = library.configure(engine, args.enable)
+            elif args.refresh:
+                result = library.sync(engine, args.refresh)
+            elif args.lookup:
+                result = library.lookup(engine, args.lookup)
+            else:
+                result = library.status(engine)
+        elif args.enable or args.disable or args.automatic:
+            result = observer.configure(engine, args.enable or args.automatic, args.automatic)
+        elif args.cases or args.pending:
+            result = observation.cases(engine.store, engine.clock(), open_only=args.pending)
+        elif args.label:
+            result = observation.label(engine.store, engine.clock(), *args.label)
+        elif args.start:
+            result = observer.start(engine)
+        elif args.freeze:
+            result = observer.freeze(engine)
+        elif args.request_review:
+            result = observer.request_review(engine,_outbox(engine))
+        elif args.research:
+            from .defender.loop import Defender
+
+            result = Defender(engine).invent(manual=True, sensor=True)
+        elif args.brief:
+            result = {"instructions": observer.SYSTEM, "data": observer.brief(engine)}
+        elif args.submit:
+            with Path(args.submit).open("rb") as f:
+                raw = f.read(16385)
+            if len(raw) > 16384:
+                raise ValueError
+            result = observer.write(engine, proposal=json.loads(raw))
+        elif args.assess:
+            result = observer.assess(engine)
+        elif args.approve or args.discard or args.withdraw:
+            result = observer.change(
+                engine,
+                args.approve or args.discard or args.withdraw,
+                discard=bool(args.discard),
+                withdraw=bool(args.withdraw),
+            )
+        else:
+            result = observer.status(engine)
+        _print(result)
+        return 0
+    except (ValueError, OSError, KeyError, TypeError, OverflowError, RecursionError):
+        print("Check the central binding, study state, input and approval proof.", file=sys.stderr)
+        return 2
+    finally:
+        engine.store.close()
+
+
 def cmd_workflow(args: argparse.Namespace) -> int:
     from .immune import meaning, workflows
 
@@ -1177,6 +1240,34 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--show", metavar="REF", help="view masked account history and a proposed change")
     group.add_argument("--accept", nargs=2, metavar=("REF", "PROOF"), help="accept reviewed behavioral changes")
     group.add_argument("--forget", metavar="REF", help="remove this account history")
+    from .immune.library import PLAN
+
+    p = add("research-library", cmd_observer, "inspect or enable bounded public research retrieval")
+    p.set_defaults(library=True)
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--enable", action="store_true", help="allow fixed public topic lookups")
+    group.add_argument("--disable", action="store_true", help="stop retrieval and use of this cache")
+    group.add_argument("--refresh", choices=tuple(PLAN), help="refresh due documents for a topic")
+    group.add_argument("--lookup", choices=tuple(PLAN), help="inspect cached evidence")
+    p = add("observer", cmd_observer, "study advisory sensors on operator-reviewed signals in a central home")
+    p.set_defaults(library=False)
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--enable", action="store_true", help="enable local capture for manual studies")
+    group.add_argument("--automatic", action="store_true", help="enable capture, studies and budgeted AI turns")
+    group.add_argument("--disable", action="store_true", help="pause recording, scoring and research")
+    group.add_argument("--cases", action="store_true", help="inspect recent signed signal summaries")
+    group.add_argument("--pending", action="store_true", help="show only signals awaiting individual review")
+    group.add_argument("--label", nargs=2, metavar=("ID", "VERDICT"), help="record normal or incident")
+    group.add_argument("--start", action="store_true", help="reserve fresh disjoint cohorts")
+    group.add_argument("--freeze",action="store_true",help="seal a manually directed campaign")
+    group.add_argument("--request-review",action="store_true",help="request human approval through the configured outbox")
+    group.add_argument("--research", action="store_true", help="run one authorized model turn")
+    group.add_argument("--brief", action="store_true", help="export an aggregate research brief")
+    group.add_argument("--submit", metavar="JSON", help="test an offline AI proposal")
+    group.add_argument("--assess", action="store_true", help="open the independent panel after selection")
+    group.add_argument("--approve", metavar="PROOF", help="enable only review scores")
+    group.add_argument("--discard", metavar="ID", help="archive the current study")
+    group.add_argument("--withdraw",metavar="PROOF",help="deactivate approved scores")
     p = add("workflow", cmd_workflow, "research business sequences and review advisory forecasts")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--study", nargs=3, metavar=("FIT", "DEV", "TEST"), help="queue a symbolic study")

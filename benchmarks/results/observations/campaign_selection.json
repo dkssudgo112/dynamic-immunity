@@ -1,0 +1,311 @@
+{
+  "plans": [
+    {
+      "plan": "00034c9a3c771caf51cfa676eb21a11d2c61de943cdbbc489f89498f311426be",
+      "policy": "7603a6d0e813ded3725e4bdb9dfc20ebb7af7d026a5e697cb293eeea8a6b0645",
+      "problem": "Can a reusable evidence measurement complement a service history in small cohorts?",
+      "references": [],
+      "waves": [
+        {
+          "challenger": {
+            "actor_context": [
+              850,
+              2
+            ],
+            "density": [
+              940,
+              3
+            ],
+            "typed_evidence": [
+              780,
+              2
+            ]
+          },
+          "comparison": {
+            "gain_per_unit_difference": 4,
+            "pairs": 1,
+            "prior": "actor_context",
+            "proposed": "density"
+          },
+          "jobs": [
+            "actor_context",
+            "density",
+            "typed_evidence"
+          ],
+          "priority": {
+            "actor_context": [
+              1090,
+              2
+            ],
+            "density": [
+              1000,
+              2
+            ],
+            "typed_evidence": [
+              1020,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "plan": "7faa6efe665a3f4bd5413dc348c59cf4a6d5d94c05b736e5b480932911866da2",
+      "policy": "7603a6d0e813ded3725e4bdb9dfc20ebb7af7d026a5e697cb293eeea8a6b0645",
+      "problem": "Can process evidence and recent concentration recover errors across two time horizons?",
+      "references": [],
+      "waves": [
+        {
+          "challenger": {
+            "mixed_context": [
+              950,
+              2
+            ],
+            "process_support": [
+              940,
+              3
+            ],
+            "reuse": [
+              1080,
+              4
+            ]
+          },
+          "comparison": {
+            "gain_per_unit_difference": -79,
+            "pairs": 2,
+            "prior": "mixed_context",
+            "promoted": false,
+            "proposed": "reuse"
+          },
+          "jobs": [
+            "mixed_context",
+            "reuse",
+            "process_support"
+          ],
+          "priority": {
+            "mixed_context": [
+              1190,
+              2
+            ],
+            "process_support": [
+              935,
+              4
+            ],
+            "reuse": [
+              960,
+              2
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "policy_promotions": 0,
+  "seal": "bda2a14d99be4690525a74c468a9d2ab893091885e9d1cc53111d0eff601e44f",
+  "selected": "process_support",
+  "sizes": [
+    1800,
+    700
+  ],
+  "trials": [
+    {
+      "dev": {
+        "all": {
+          "auc": 0.559392,
+          "balanced": 0.598538,
+          "fn": 55,
+          "fp": 207,
+          "tn": 369,
+          "tp": 69
+        },
+        "first": {
+          "auc": 0.559067,
+          "balanced": 0.572359,
+          "fn": 38,
+          "fp": 162,
+          "tn": 264,
+          "tp": 42
+        },
+        "unseen": {
+          "auc": 0.506335,
+          "balanced": 0.523077,
+          "fn": 12,
+          "fp": 34,
+          "tn": 187,
+          "tp": 3
+        }
+      },
+      "gain": 255,
+      "method": "standalone",
+      "name": "actor_context",
+      "signature": "9e28af9a56ea87dad7d63cee54e80130ef25850348f8d43f1f0884a339fd9e9f",
+      "units": 2
+    },
+    {
+      "dev": {
+        "all": {
+          "auc": 0.572847,
+          "balanced": 0.581905,
+          "fn": 63,
+          "fp": 189,
+          "tn": 387,
+          "tp": 61
+        },
+        "first": {
+          "auc": 0.590361,
+          "balanced": 0.598151,
+          "fn": 35,
+          "fp": 156,
+          "tn": 270,
+          "tp": 45
+        },
+        "unseen": {
+          "auc": 0.536501,
+          "balanced": 0.523077,
+          "fn": 12,
+          "fp": 34,
+          "tn": 187,
+          "tp": 3
+        }
+      },
+      "gain": 395,
+      "method": "standalone",
+      "name": "density",
+      "signature": "8f9c472f9a0800716f0e31ab00549ae758ce657f8143a0f482959763c7de7f80",
+      "units": 3
+    },
+    {
+      "dev": {
+        "all": {
+          "auc": 0.568079,
+          "balanced": 0.585685,
+          "fn": 64,
+          "fp": 180,
+          "tn": 396,
+          "tp": 60
+        },
+        "first": {
+          "auc": 0.596317,
+          "balanced": 0.601291,
+          "fn": 36,
+          "fp": 148,
+          "tn": 278,
+          "tp": 44
+        },
+        "unseen": {
+          "auc": 0.630015,
+          "balanced": 0.534389,
+          "fn": 12,
+          "fp": 29,
+          "tn": 192,
+          "tp": 3
+        }
+      },
+      "gain": 583,
+      "method": "standalone",
+      "name": "typed_evidence",
+      "signature": "7cf06b71f5976661618e54048edd03da8fca21bec9d9498d41b9c3225788d32b",
+      "units": 2
+    },
+    {
+      "dev": {
+        "all": {
+          "auc": 0.597649,
+          "balanced": 0.608283,
+          "fn": 50,
+          "fp": 219,
+          "tn": 357,
+          "tp": 74
+        },
+        "first": {
+          "auc": 0.604255,
+          "balanced": 0.594982,
+          "fn": 31,
+          "fp": 180,
+          "tn": 246,
+          "tp": 49
+        },
+        "unseen": {
+          "auc": 0.534842,
+          "balanced": 0.491403,
+          "fn": 12,
+          "fp": 48,
+          "tn": 173,
+          "tp": 3
+        }
+      },
+      "gain": 443,
+      "method": "standalone",
+      "name": "mixed_context",
+      "signature": "5dcefe3654b86a19dec023c28fb4b1b6a905c32be6208d57b5e33adac50b2fba",
+      "units": 2
+    },
+    {
+      "dev": {
+        "all": {
+          "auc": 0.574212,
+          "balanced": 0.587058,
+          "fn": 60,
+          "fp": 197,
+          "tn": 379,
+          "tp": 64
+        },
+        "first": {
+          "auc": 0.577523,
+          "balanced": 0.593457,
+          "fn": 35,
+          "fp": 160,
+          "tn": 266,
+          "tp": 45
+        },
+        "unseen": {
+          "auc": 0.589744,
+          "balanced": 0.587481,
+          "fn": 10,
+          "fp": 35,
+          "tn": 186,
+          "tp": 5
+        }
+      },
+      "gain": 573,
+      "method": "standalone",
+      "name": "reuse",
+      "signature": "3622a1db8c58d9a66f4b36db8138493c4f7330e6bd31a8ca33758170c3c1020d",
+      "units": 4
+    },
+    {
+      "dev": {
+        "all": {
+          "auc": 0.598818,
+          "balanced": 0.608871,
+          "fn": 35,
+          "fp": 288,
+          "tn": 288,
+          "tp": 89
+        },
+        "first": {
+          "auc": 0.601276,
+          "balanced": 0.592958,
+          "fn": 24,
+          "fp": 219,
+          "tn": 207,
+          "tp": 56
+        },
+        "unseen": {
+          "auc": 0.598793,
+          "balanced": 0.634238,
+          "fn": 5,
+          "fp": 88,
+          "tn": 133,
+          "tp": 10
+        }
+      },
+      "gain": 782,
+      "method": "standalone",
+      "name": "process_support",
+      "signature": "0c3e7e2d0282dcf813a1dae86cadefa8975cbe78c0bf26a84dc503dc3ca0c831",
+      "units": 4
+    }
+  ],
+  "units": 17
+}

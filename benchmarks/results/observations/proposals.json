@@ -1,0 +1,40 @@
+[
+  {
+    "name": "typed_evidence",
+    "topic": "triage",
+    "hypothesis": "A first alert without history can still reveal how many distinct kinds of evidence corroborate each other. Separate repeated items of one kind from co-occurrence across kinds.",
+    "concepts": [
+      "evidence",
+      "diversity",
+      "actor",
+      "resource"
+    ],
+    "code": "def observe(counts):\n    mask = 0\n    for i in range(3,10):\n        mask = mask * 2 + (counts[i] > 0)\n    density = min(255, 8 * counts[1] // max(1, counts[2]))\n    return [counts[0], counts[1], counts[2], mask, density, counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9]]"
+  },
+  {
+    "name": "actor_context",
+    "topic": "context",
+    "hypothesis": "Repeated use of one service and concurrent activity across independent sources carry different evidence. Normalize actor recurrence against the activity of the whole source and compare short and long horizons.",
+    "concepts": [
+      "history",
+      "frequency",
+      "origin",
+      "actor",
+      "duration"
+    ],
+    "code": "def observe(counts):\n    share = 128 * counts[24] // max(1, counts[19])\n    burst = 128 * counts[10] // max(1, counts[12])\n    repeat = 128 * counts[15] // max(1, counts[13])\n    spread = 128 * counts[22] // max(1, counts[21])\n    return [counts[0], counts[10], counts[11], counts[12], counts[14], counts[16], counts[17], counts[23], share, burst, repeat, spread]"
+  },
+  {
+    "name": "mixed_context",
+    "topic": "triage",
+    "hypothesis": "Typed evidence led on first and unseen alerts. Add recurrence, diversity of earlier sources and concentration of this detector on this actor. Preserve the instantaneous evidence shape when no history is available.",
+    "concepts": [
+      "evidence",
+      "diversity",
+      "history",
+      "origin",
+      "frequency"
+    ],
+    "code": "def observe(counts):\n    mask = 0\n    for i in range(3,10):\n        mask = mask * 2 + (counts[i] > 0)\n    spread = 128 * counts[22] // max(1, counts[21])\n    density = min(255, 8 * counts[1] // max(1, counts[2]))\n    return [counts[1], counts[2], mask, density, counts[3], counts[7], counts[9], counts[14], counts[16], counts[17], counts[12], spread]"
+  }
+]

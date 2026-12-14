@@ -168,6 +168,12 @@ CREATE INDEX IF NOT EXISTS journal_kind ON memory_journal(kind, seq);
 CREATE INDEX IF NOT EXISTS journal_time ON memory_journal(ts);
 CREATE INDEX IF NOT EXISTS journal_kind_time ON memory_journal(kind, ts);
 CREATE INDEX IF NOT EXISTS journal_evidence ON memory_journal(kind, result, ts);
+CREATE TABLE IF NOT EXISTS sensor_cases (
+    id TEXT PRIMARY KEY, tenant TEXT NOT NULL, actor TEXT NOT NULL, ts INTEGER NOT NULL,
+    fact TEXT NOT NULL, counts TEXT NOT NULL, decision TEXT, label TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sensor_cases_time ON sensor_cases(tenant,ts);
+CREATE INDEX IF NOT EXISTS sensor_cases_review ON sensor_cases(tenant,label,ts);
 CREATE TABLE IF NOT EXISTS workflow_studies (
     id TEXT PRIMARY KEY, created REAL NOT NULL, state TEXT NOT NULL, owner TEXT,
     lease REAL, samples TEXT NOT NULL, history TEXT NOT NULL, stamp TEXT NOT NULL

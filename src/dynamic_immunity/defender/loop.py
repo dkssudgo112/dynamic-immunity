@@ -337,9 +337,10 @@ class Defender:
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
-                from ..immune import web_users, workflows
+                from ..immune import observer, web_users, workflows
                 web_users.prune(self.engine)
                 workflows.prune(self.engine)
+                observer.prune(self.engine)
                 self.engine.store.put("outcome_prune_at", self.engine.clock() + outcomes.DAY)
             self.engine.store.trim_events(int(self.engine.config["audit"]["max_events"]))
             self.inbox.trim()
@@ -349,6 +350,9 @@ class Defender:
             if self.engine.store.get("workflow_watch"):
                 from ..immune import workflows
                 workflows.refresh(self.engine)
+            if self.engine.store.get("observer_settings"):
+                from ..immune import observer
+                observer.refresh(self.engine, self.outbox)
             return changed
         if kind == "patrol":
             return self.patrol()
@@ -410,8 +414,8 @@ class Defender:
         return [p for p in allowed if authors.ready(p)] or None
 
     def invent(self, manual=False, *, scheduled=False, benchmark=False, study_id=None, signals=False,
-               web=False, workflow=False):
-        from ..immune import benchmarks, discovery, hyper, web_research, meaning
+               web=False, workflow=False, sensor=False):
+        from ..immune import benchmarks, discovery, hyper, web_research, meaning, observer
 
         providers = self._research_provider(manual)
         if not providers:
@@ -434,8 +438,11 @@ class Defender:
         discover = signals or (scheduled and discovery.pending(self.engine))
         grammar = web or (scheduled and web_research.pending(self.engine))
         business = workflow or (scheduled and meaning.pending(self.engine))
-        if maximum - used < (2 if not (external or discover or grammar or business) and hyper.installed(self.engine).get("challenger") else 1):
+        observe = sensor or (scheduled and observer.pending(self.engine))
+        if maximum - used < (2 if not (external or discover or grammar or business or observe) and hyper.installed(self.engine).get("challenger") else 1):
             return {"skipped": "research budget exhausted"}
+        if observe:
+            return observer.write(self.engine, authors.Route(providers, reserve))
         if business:
             return meaning.write(self.engine, authors.Route(providers, reserve), only=study_id)
         if grammar:
@@ -786,6 +793,9 @@ class Defender:
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
         """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if isinstance(resolved.get("payload"),dict) and resolved["payload"].get("action")=="observer-review":
+            from ..immune import observer
+            return observer.resolve(self.engine,self.outbox,resolved)
         if resolved.get("decision") != "approved":
             return {"approval": resolved.get("id"), "decision": resolved.get("decision"), "done": False}
         if self.outbox is not None and not self.outbox.verify(resolved):

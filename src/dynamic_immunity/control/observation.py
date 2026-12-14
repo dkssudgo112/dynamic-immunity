@@ -1,0 +1,187 @@
+"""Bounded, strictly earlier context. Model programs receive counts only, never identities."""
+
+from __future__ import annotations
+
+import json
+
+from .. import memory
+from .long_cases import DAY, HORIZON, LIMIT
+from .model import PRESENCE, WINDOW, require
+
+KINDS = ("identity", "device", "mail", "file", "network", "process", "service")
+FIELDS = (
+    "identified",
+    "evidence",
+    "kinds",
+    *KINDS,
+    "actor_5m",
+    "actor_1h",
+    "actor_1d",
+    "actor_14d",
+    "actor_sources",
+    "actor_repeats",
+    "actor_gap",
+    "different_gap",
+    "source_5m",
+    "source_1h",
+    "source_1d",
+    "source_14d",
+    "source_actors",
+    "source_gap",
+    "shared_recent",
+)
+MAX = 255
+SETTINGS = "observer_settings"
+ACTIVE = "observer_active"
+STUDY = "observer_study"
+MAX_CASES = 30000
+
+
+def context(now, actor, signal, evidence, actors, sources):
+    """Inputs are (timestamp, different key) pairs, newest first. Ignore simultaneous evidence."""
+
+    def history(stream):
+        out = []
+        for ts, other in stream:
+            if ts < now - HORIZON:
+                break
+            if ts < now:
+                out.append((now - ts, other))
+                if len(out) == LIMIT:
+                    break
+        return out
+
+    def volumes(events):
+        return [sum(age <= limit for age, _ in events) for limit in (WINDOW, 3600, DAY, HORIZON)]
+
+    def gap(events):
+        # Zero denotes no prior history. Positive values encode floor(log2(seconds))+1.
+        return events[0][0].bit_length() if events else 0
+
+    user = history(actors) if actor is not None else []
+    group = history(sources)
+    different = [pair for pair in user if pair[1] != signal]
+    counts = [
+        int(actor is not None),
+        *evidence,
+        *volumes(user),
+        len({k for _, k in user}),
+        len(user) - len(different),
+        gap(user),
+        gap(different),
+        *volumes(group),
+        len({k for _, k in group if k is not None}),
+        gap(group),
+        sum(age <= 3600 and other == actor for age, other in group if actor is not None),
+    ]
+    if len(counts) != len(FIELDS) or not all(type(n) is int and n >= 0 for n in counts):
+        raise ValueError("invalid observation")
+    return tuple(min(n, MAX) for n in counts)
+
+
+def owner(store):
+    binding = store.get("control_owner")
+    require(binding and binding[1] == "central", "bind a central collection home first")
+    return binding[0]
+
+
+def prepare(store, tenant, now):
+    """Check capture permissions once per signed batch. A missing author never stops ingestion."""
+    store._run("DELETE FROM sensor_cases WHERE tenant=? AND ts<?", (tenant, now - 90 * DAY))
+    if not store.get(SETTINGS, {}).get("enabled"):
+        return None
+    capacity = MAX_CASES - store._all("SELECT count(*) n FROM sensor_cases WHERE tenant=?", (tenant,))[0]["n"]
+    if capacity <= 0:
+        store.put("observer_full", int(now))
+        return None
+    active = store.get(ACTIVE)
+    state = {"room": capacity}
+    if active:
+        from ..immune import observer_model as model
+
+        try:
+            require(memory.fingerprint(active["record"]) == active["proof"])
+            spec = active["record"]["model"]
+            state.update(active=active, sensor=model.Predictor(spec))
+        except (ValueError, KeyError, TypeError, IndexError):
+            store.put("observer_invalid", int(now))
+    return state
+
+
+def shape(event):
+    domain = event["fact"].split(".", 1)[0]
+    kinds = [
+        int(bool(event["actor"])),
+        int(bool(event["asset"])),
+        0,
+        0,
+        int(domain == "network"),
+        int(domain == "host"),
+        int(domain not in ("network", "host")),
+    ]
+    return [sum(kinds) + int(bool(event["session"])), sum(kinds), *kinds]
+
+
+def capture(store, state, event, now):
+    """Summarize a verified central signal without extending the control window."""
+    actor, tenant, ts, fact = event["actor"], event["tenant"], event["time"], event["fact"]
+    if not actor or fact in PRESENCE or not now - HORIZON <= ts <= now or not state["room"]:
+        return
+
+    def recent(column, other, value):
+        return [
+            (r["ts"], r[other])
+            for r in store._all(
+                f"SELECT ts,{other} FROM historical_signals WHERE tenant=? AND {column}=? AND ts<? AND ts>=? "
+                "ORDER BY ts DESC,id LIMIT ?",
+                (tenant, value, ts, ts - HORIZON, LIMIT),
+            )
+        ]
+
+    raw = context(ts, actor, fact, shape(event), recent("actor", "fact", actor), recent("fact", "actor", fact))
+    decision = None
+    if state.get("active"):
+        active = state["active"]
+        record = active["record"]
+        try:
+            value = state["sensor"](fact.partition(".")[0], fact, raw)
+            decision = json.dumps({"model": active["proof"], "score": value, "review": value >= record["cut"]})
+        except (KeyError, TypeError, ValueError, ArithmeticError, IndexError):
+            store.put("observer_invalid", int(now))
+    ok = store._run(
+        "INSERT OR IGNORE INTO sensor_cases(id,tenant,actor,ts,fact,counts,decision) VALUES(?,?,?,?,?,?,?)",
+        (event["id"], tenant, actor, ts, fact, json.dumps(raw), decision),
+    )
+    state["room"] -= ok.rowcount
+
+
+def cases(store, now, limit=50, *, open_only=False):
+    tenant = owner(store)
+    require(1 <= limit <= 500)
+    return [
+        {
+            "id": r["id"],
+            "ts": r["ts"],
+            "fact": r["fact"],
+            "label": r["label"],
+            "counts": dict(zip(FIELDS, json.loads(r["counts"]))),
+            "advisory": json.loads(r["decision"]) if r["decision"] else None,
+        }
+        for r in store._all(
+            "SELECT * FROM sensor_cases WHERE tenant=? AND ts>=? AND (?=0 OR label='') ORDER BY ts DESC,id LIMIT ?",
+            (tenant, now - 90 * DAY, int(open_only), limit),
+        )
+    ]
+
+
+def label(store, now, case, verdict):
+    require(verdict in ("incident", "normal"))
+    require(
+        store._run(
+            "UPDATE sensor_cases SET label=? WHERE id=? AND tenant=? AND label='' AND ts>=?",
+            (verdict, case, owner(store), now - 90 * DAY),
+        ).rowcount
+        == 1,
+        "unknown or reviewed signal",
+    )
+    return {"id": case, "label": verdict}
