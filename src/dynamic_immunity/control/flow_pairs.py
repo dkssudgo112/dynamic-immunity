@@ -6,6 +6,7 @@ window. A callable sees only clipped numbers. No addresses, clock or labels.
 
 from __future__ import annotations
 
+import ast
 from collections import Counter, defaultdict, deque
 from functools import lru_cache
 
@@ -194,6 +195,27 @@ def windows(groups):
         yield w, bursts
 
 
+def _dependencies(program, width):
+    """Only omit columns if every use of the input is a read at a literal index."""
+    nodes = [node for statement in program.body for node in ast.walk(statement)]
+    reads = {
+        node for node in nodes if isinstance(node, ast.Name) and node.id == "counts"
+    }
+    columns = set()
+    for node in nodes:
+        if isinstance(node, ast.Subscript) and node.value in reads:
+            if not (
+                isinstance(node.ctx, ast.Load)
+                and isinstance(node.slice, ast.Constant)
+                and type(node.slice.value) is int
+                and 0 <= node.slice.value < width
+            ):
+                return None
+            reads.remove(node.value)
+            columns.add(node.slice.value)
+    return None if reads else tuple(sorted(columns))
+
+
 def score_function(source, kind):
     require(
         kind in ("observe", "rank")
@@ -203,16 +225,28 @@ def score_function(source, kind):
     )
     program = Program(source, kind)
     width = len(PAIR if kind == "observe" else INPUT)
+    used = _dependencies(program, width)
 
     @lru_cache(maxsize=16384)
+    def run(key):
+        if used is None:
+            values = key
+        else:
+            values = [0] * width
+            for i, value in zip(used, key, strict=True):
+                values[i] = value
+        result = program.run(values, fuel=1400).value
+        require(len(result) == 1 and type(result[0]) is int)
+        return result[0]
+
     def calculate(values):
         require(
             len(values) == width
             and all(type(v) is int and 0 <= v <= 255 for v in values)
         )
-        result = program.run(values, fuel=1400).value
-        require(len(result) == 1 and type(result[0]) is int)
-        return result[0]
+        return run(
+            tuple(values[i] for i in used) if used is not None else tuple(values)
+        )
 
     for i in (0, 1, 100, 255):
         calculate((i,) * width)
