@@ -1,0 +1,18 @@
+{
+  "accepted": 6,
+  "accepted_tokens": {
+    "input": 25921,
+    "output": 22731
+  },
+  "attempts": 6,
+  "planned": 6,
+  "requests": [
+    {
+      "calls": 6,
+      "estimated_calls": 0,
+      "input": 25921,
+      "output": 22731,
+      "state": "ok"
+    }
+  ]
+}

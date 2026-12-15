@@ -1,0 +1,7 @@
+{
+  "anchor": "combined",
+  "code": "def observe(counts):\n    a = counts[0] > 0\n    b = counts[4] > 0\n    c = counts[6] > 0\n    d = counts[8] > 0\n    e = counts[11] > 0\n    f = a + b + c + d + e\n    g = (counts[1] > 0) + (counts[5] > 0) + (counts[7] > 0) + (counts[3] > 0)\n    h = min(counts[4],counts[6]) + min(counts[6],counts[8]) + min(counts[8],counts[11])\n    i = counts[12] + counts[13] * 2 + counts[15] * 3 + counts[14] * 2\n    j = counts[16] + counts[20] + counts[22] + counts[24] + counts[27] + counts[31]\n    k = counts[32] + counts[37] + counts[38] + counts[40] + counts[43] + counts[47]\n    l = f * f * 6000 + g * 7000 + h * 30 + i * 50 + j * 5 + k * 2 + counts[48] * 4000\n    return [min(1000000,max(0,l))]\ndef rank(counts):\n    a = max(0,counts[52] - counts[55])\n    b = max(0,counts[52] - counts[54])\n    c = max(0,counts[52] - counts[56])\n    d = max(0,counts[52] - counts[58])\n    e = counts[52] > 0\n    f = counts[57] < 1\n    g = counts[57] < 4\n    h = counts[49] < 6\n    i = counts[50] > 20\n    j = counts[51] < 1\n    k = counts[52] // 2 + counts[53] * 400 + a * 3 + b * 4 + c * 2 + d\n    l = k + f * e * 260000 + g * e * 90000 + h * e * 40000\n    m = l + i * e * 50000 + j * e * 60000 + counts[48] * 10000\n    n = m + counts[19] * 40 + counts[27] * 40 + counts[35] * 30 + counts[43] * 40 + counts[46] * 20\n    return [min(1000000,max(0,n))]",
+  "control": "combined",
+  "name": "g1_2",
+  "study": "1d36f1739ec9b4b2b37316285ad81ca160549bee6de52bac8c413ef8f80ef989"
+}
