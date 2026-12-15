@@ -18,8 +18,6 @@ with a scripted clock.
 
 import http.client
 import os
-import json
-import random
 import socket
 import subprocess
 import sys
@@ -28,14 +26,15 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_edge_conformance as conformance  # noqa: E402
+import test_edge_conformance as conformance
 
-from dynamic_immunity import config as cfg  # noqa: E402
-from dynamic_immunity import edge, notify  # noqa: E402
-from dynamic_immunity.adapters import authz  # noqa: E402
-from dynamic_immunity.engine import Engine  # noqa: E402
+from dynamic_immunity import config as cfg
+from dynamic_immunity import edge, notify
+from dynamic_immunity.adapters import authz
+from dynamic_immunity.engine import Engine
 
 BINARY = conformance.BINARY
 # A quarantined client is answered at once, and a record is waited for however slow the machine: the
@@ -116,7 +115,11 @@ def settle(ours, theirs, seconds=10.0):
 
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
 class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
-    settings = SETTINGS
+    # The HTTP runs are sequential and do not share a clock. A slower run
+    # can cross more blocked-client recheck intervals than a faster run.
+    # Compare all records here. test_edge_engine covers timed sampling
+    # with a shared, scripted clock.
+    settings: ClassVar[dict] = {"server": {**SETTINGS["server"], "blocked_recheck_seconds": 0}}
     events_at_least, shadow_lines_at_least = 1000, 40
 
     @classmethod
@@ -234,6 +237,8 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         try:
             settle(self.engine.store, there.store)
             now = time.time()
+            self.assertEqual(self.engine.counters["refused_from_memory"], 0)
+            self.assertEqual(self.engine.counters["not_judged"], 0)
             for store in (self.engine.store, there.store):
                 self.assertGreater(store.count_events(), self.events_at_least)
             self.assertEqual(self.engine.store.count_events(), there.store.count_events())
@@ -262,7 +267,7 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
 class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
     """Two proxies stand in front of the guard and each adds an address: the client's is the second from the end."""
 
-    settings = {"server": {"tarpit_ms": 0, "max_wait_ms": 5000, "forwarded_hops": 2}}
+    settings: ClassVar[dict] = {"server": {**TheEdgeAnswersAsTheEngineDoes.settings["server"], "forwarded_hops": 2}}
     events_at_least, shadow_lines_at_least = 3, 5
 
     @classmethod
