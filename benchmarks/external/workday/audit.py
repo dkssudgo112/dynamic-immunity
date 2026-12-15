@@ -10,6 +10,7 @@ from pathlib import Path
 
 from corpus import ROOT, save
 from flow_independent import check, fingerprint, load
+from forest import compare
 from study import TURNS, Experiment, generated
 
 
@@ -87,11 +88,50 @@ def gates(names, rows, controls):
     }
 
 
-def evaluate(work, phase):
+def sensitivity(exp, state):
+    programs = generated(state)
+    name = state["leaders"][-1].removeprefix("plus_")
+    if name not in programs:
+        name = state["authored"][-1]
+    views = {
+        "login": ([2, *range(4, 16)], None),
+        "no_order": (range(12, 16), None),
+        "no_web": ([11], None),
+        "no_mail": ([8, 9, 10, 15], None),
+        "no_media": ([4, 5, 6, 7, 12, 13, 14, 15], None),
+        "no_peer": ([], "peer"),
+        "no_history": ([3, 11], "history"),
+    }
+    # All rows and the review budget stay fixed. These figures never enter selection.
+    rows = {"all": exp.scores[name]["10"]}
+    for key, (hidden, omit) in views.items():
+        order = exp.panel.order(
+            exp.panel.author(programs[name], hidden=hidden, omit=omit)
+        )
+        rows[key] = exp.evidence(order, 10)[0]
+    return {"standalone": name, "masks": rows}
+
+
+def short_history(exp, key):
+    # The first author's rule gives extra weight to accounts with fewer than six prior dates.
+    # Compare their exposure in each queue without giving cohort flags to the learner.
+    scant = exp.panel.size < 6
+    picks = [i for day in exp.days for i in exp.arms[key][day] if scant[i]]
+    keys = {(int(exp.panel.day[i]), int(exp.panel.user[i])) for i in picks}
+    return {
+        "eligible": int(scant[exp.panel.day >= exp.start].sum()),
+        "marks": sum(bool(scant[i]) for i in exp.eligible.values()),
+        "selected": len(picks),
+        "hits": len(keys & exp.frames[key][0]),
+    }
+
+
+def evaluate(work, phase, verify):
     state = load(ROOT / "frozen.json")
     check(0 < len(state["turns"]) <= TURNS)
     exp = Experiment(work, phase)
     exp.initialize(state["anchor"])
+    compare(exp, work, verify)
     controls = list(exp.scores)
     for k, program in generated(state).items():
         exp.add(k, program)
@@ -101,6 +141,7 @@ def evaluate(work, phase):
         rows[k] = {
             **exp.scores[k],
             "periods": periods(exp, frame),
+            "short_history": short_history(exp, k),
             "paired": contrast(exp, exp.frames[lead], frame),
         }
         check(sum(x["hits"] for x in rows[k]["periods"]) == rows[k]["10"]["hits"])
@@ -116,6 +157,7 @@ def evaluate(work, phase):
         "coverage": exp.receipt(),
         "fixed": controls,
         "programs": rows,
+        "sensitivity": sensitivity(exp, state),
         "standalone": trace,
         "decision": gate,
     }
@@ -127,7 +169,7 @@ if __name__ == "__main__":
     parser.add_argument("phase", choices=("later", "transfer"))
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
-    doc = evaluate(args.work, args.phase)
+    doc = evaluate(args.work, args.phase, args.verify)
     filename = args.phase + ".json"
     if args.verify:
         check(load(ROOT / filename) == doc)

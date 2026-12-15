@@ -74,9 +74,26 @@ class Panel:
         check(len(base) == len(BASE) and all(x.dtype == np.int64 for x in base))
         self.base = base
 
-    def author(self, source):
+    def author(self, source, *, hidden=(), omit=None):
+        base = list(self.base)
+        zero = np.zeros(self.n, dtype=np.int64)
+        if hidden:
+            for j in hidden:
+                check(0 <= j < 16)
+                for k in (j, j + 16, j + 32):
+                    base[k] = zero
+            base[48] = np.sum([base[j] > 0 for j in (0, 4, 6, 8, 11)], axis=0)
+        if omit == "peer":
+            base[32:48] = [zero] * 16
+        if omit == "history":
+            base[16:32] = [zero] * 16
+            base[49:52] = [zero] * 3
         measure, rank = compile_pair(source)
-        observed = measure(self.base)
+        observed = measure(base)
+        if omit == "history":
+            return rank(
+                [*base, observed, percentile(observed, self.spans), *([zero] * 5)]
+            )
         prior = np.append(observed, 0)[self.prior]
         earlier = prior.max(axis=1)
         nonzero = (prior > 0).sum(axis=1)
@@ -86,9 +103,9 @@ class Panel:
         prior.sort(axis=1)
         median = np.where(self.size > 0, prior[self.idx, self.mid], 0)
         values = [
-            *self.base,
+            *base,
             observed,
-            percentile(observed, self.spans),
+            zero if omit == "peer" else percentile(observed, self.spans),
             earlier,
             median,
             week,
