@@ -194,6 +194,7 @@ def _worker(job, study):
                 cwd=work,
                 env=env,
                 close_fds=True,
+                check=False,
                 timeout=45,
             )
         check(process.returncode == 0 and len(process.stdout) <= 2_000_000)
@@ -210,8 +211,12 @@ def _identity(job):
 
 def _record(bank, trial, baseline):
     family = trial["family"]
-    stats = bank["families"].setdefault(family, dict(attempts=0, wins=0, failures=0, gain=0, best=0, units=0))
+    stats = bank["families"].setdefault(family, {"attempts": 0, "wins": 0, "failures": 0, "gain": 0, "best": 0, "units": 0})
     delta = round((model.rank(trial["dev"]) - baseline) * 10000) if "dev" in trial else -10000
+    # A better aggregate rank with displaced decisions is not evidence
+    # for reusing a tool or rewarding the allocator that selected it.
+    if trial.get("repeated_decisions") or ("dev_changes" in trial and not trial["dev_changes"]["passed"]):
+        delta = min(0, delta)
     stats["attempts"] += 1
     stats["units"] += trial["units"]
     stats["failures"] += int(delta <= 0)
@@ -250,6 +255,10 @@ def _compare(bank, jobs, champion, rival, plan_id):
 
     old, new = top(champion), top(rival)
     if old == new:
+        return None
+    if any(t.get("repeated_decisions") or "dev" not in t for t in (jobs[old], jobs[new])):
+        return None
+    if jobs[old].get("decision_digest") and jobs[old]["decision_digest"] == jobs[new].get("decision_digest"):
         return None
 
     def utility(k):
@@ -320,7 +329,7 @@ def execute(study, bank, raw, references):
             # Champion, prospective challenger, then an underexplored family.
             policy = rival if len(picked) == 1 else order
 
-            def rank(job):
+            def rank(job, states=states, picked=picked, policy=policy):
                 name = job["name"]
                 return (states[name][1] if len(picked) == 2 else 0, -policy[name][0], name)
 
@@ -357,6 +366,11 @@ def execute(study, bank, raw, references):
             if "dev" in trial:
                 check(trial["proposal"] == job["proposal"])
                 trial["measurement"] = memory.fingerprint(outcome)
+                if "decision_digest" in trial:
+                    # Only compare within this study, with the same ordered development rows.
+                    trial["repeated_decisions"] = any(
+                        previous.get("decision_digest") == trial["decision_digest"] for previous in study["trials"]
+                    )
             _record(bank, trial, baseline)
             study["spent"] = study.get("spent", 0) + trial["units"]
             study["trials"].append(trial)
@@ -387,6 +401,9 @@ def exhausted(study):
 def seal(study):
     check(study["phase"] == "queued")
     candidates = [t for t in study["trials"] if "dev" in t]
+    if study["baseline"].get("preserve_development"):
+        baseline = model.rank(study["baseline"]["dev"])
+        candidates = [t for t in candidates if t["dev_changes"]["passed"] and model.rank(t["dev"]) >= baseline]
     if candidates:
         best = max(candidates, key=lambda t: (model.rank(t["dev"]), -t["units"]))
         study.update(selected=best["name"], selection=memory.fingerprint(best), phase="frozen")
@@ -400,6 +417,8 @@ def record_verdict(bank, trial, test, passed):
     delta = test.get("changes", {})
     if passed:
         result = "eligible for human review"
+    elif delta.get("new_context", {}).get("blanket"):
+        result = "alerted on every unseen context"
     elif delta.get("lost"):
         result = "missed prior detections"
     elif delta.get("new_false"):

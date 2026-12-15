@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 
 from ..control.observation import FIELDS
@@ -44,6 +45,37 @@ class Sensor:
         values = self.measure(vector)
         check(len(values) == self.width)
         return values
+
+
+def contrasts(rows, incumbent):
+    """Aggregate fit-only contradictions without exposing keys, values or individual labels.
+
+    Match on the inputs available at prediction time, before scores collapse
+    dissimilar observations. Count groups, not the number of repeated rows.
+    """
+    sensors = [Sensor(m["code"], m.get("tools", ())) for m in (incumbent, incumbent.get("anchor")) if m]
+    cells = defaultdict(lambda: ([], []))
+    for group, cat, signal, label, _, vector in rows:
+        observed = tuple(sensor(vector) for sensor in sensors)
+        cells[cat, signal, observed][label].append((group, vector))
+    positive, normal = set(), set()
+    separated = [set() for _ in FIELDS]
+    for clean, restricted in cells.values():
+        if not clean or not restricted:
+            continue
+        normal.update(g for g, _ in clean)
+        positive.update(g for g, _ in restricted)
+        for i, groups in enumerate(separated):
+            values = {v[i] for _, v in clean}
+            groups.update(g for g, v in restricted if v[i] not in values)
+    if min(len(positive), len(normal)) < 5:
+        return None
+    # Suppress small cohorts; a split is a research lead, never evidence of safety.
+    return {
+        "normal_groups": len(normal),
+        "restricted_groups": len(positive),
+        "split_groups": {i: len(groups) for i, groups in enumerate(separated) if len(groups) >= 5},
+    }
 
 
 def key(cat, signal):
@@ -194,19 +226,36 @@ def classify(rows, model):
         yield value, y, first, key(cat, signal) not in model["priors"]
 
 
-def choose_cut(pairs):
+def choose_cut(pairs, *, preserve=None):
     """Maximize the mean of sensitivity and specificity. Use development only."""
+    low, high = 0, 10001
+    if preserve is not None:
+        previous, cut = preserve
+        check(len(pairs) == len(previous))
+        for (value, y, *_), (old, label, *_) in zip(pairs, previous, strict=True):
+            check(y == label)
+            if y and old >= cut:
+                high = min(high, value)
+            if not y and old < cut:
+                low = max(low, value + 1)
+        if low > high:
+            return None
     bins = [Counter(), Counter()]
     for value, y, _, _ in pairs:
         bins[y][value] += 1
-    n, p = map(lambda a: sum(a.values()), bins)
+    n, p = (sum(a.values()) for a in bins)
     check(n and p)
-    tp, fp, best = 0, 0, (-1, 10001)
+    tp, fp = 0, 0
+    # If the previous model caught nothing, abstention can restore false
+    # positives. Keep the legacy unconstrained tie-breaking unchanged.
+    best = (0, 10001) if preserve is not None and high == 10001 else None
     for point in sorted(set(bins[0]) | set(bins[1]), reverse=True):
         tp += bins[1][point]
         fp += bins[0][point]
-        best = max(best, (tp * n - fp * p, point))
-    return best[1]
+        if low <= point <= high:
+            candidate = (tp * n - fp * p, point)
+            best = max(best, candidate) if best is not None else candidate
+    return best[1] if best is not None else 10001
 
 
 def metrics(pairs, cut):
@@ -247,7 +296,7 @@ def rank(panels):
     return sum(r["balanced"] + r["auc"] for r in useful) / (2 * len(useful))
 
 
-def gate(before, after, old_cut, new_cut):
+def gate(before, after, old_cut, new_cut, *, new_context=None):
     """No formerly detected positive may be lost. Additional clean hits disqualify the proposal."""
     check(len(before) == len(after))
     delta = {"lost": 0, "gained": 0, "new_false": 0, "restored": 0}
@@ -258,4 +307,32 @@ def gate(before, after, old_cut, new_cut):
             k = ("lost" if a else "gained") if left[1] else ("restored" if a else "new_false")
             delta[k] += 1
     passing = not (delta["lost"] or delta["new_false"]) and bool(delta["gained"] or delta["restored"])
+    if new_context is not None:
+        check(len(new_context) == len(after))
+        unseen = [row for row, unknown in zip(after, new_context, strict=True) if unknown]
+        normal = sum(not row[1] for row in unseen)
+        alerted = sum(row[0] >= new_cut for row in unseen)
+        # A prior can learn to flag novelty itself. Matching the incumbent's
+        # errors is not sufficient evidence on an entirely new category.
+        blanket = normal > 0 and alerted == len(unseen)
+        delta["new_context"] = {"cases": len(unseen), "normal": normal, "alerts": alerted, "blanket": blanket}
+        passing = passing and not blanket
     return {**delta, "passed": passing}
+
+
+def compare(base, before, learner, after, *, new_context=None):
+    """Compare frozen observations locally. An infeasible proposal remains a diagnostic."""
+    options = [("standalone", learner, after)]
+    if "anchor" not in base["model"]:
+        mixed = [(combine(a[0], b[0], preserve=True), *b[1:]) for a, b in zip(before, after, strict=True)]
+        options.append(("additive", {**learner, "anchor": base["model"]}, mixed))
+    trials = []
+    for name, trained, pairs in options:
+        cut = choose_cut(pairs, preserve=(before, base["cut"]))
+        if cut is None:
+            cut = choose_cut(pairs)
+        change = gate(before, pairs, base["cut"], cut, new_context=new_context)
+        decisions = hashlib.sha256(bytes(score >= cut for score, *_ in pairs)).hexdigest()
+        trials.append({"dev": panels(pairs, cut), "cut": cut, "model": trained,
+                       "method": name, "dev_changes": change, "decision_digest": decisions})
+    return max(trials, key=lambda t: (t["dev_changes"]["passed"], rank(t["dev"])))

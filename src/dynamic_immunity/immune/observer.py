@@ -30,6 +30,11 @@ Inputs are counts capped at 255. History is strictly earlier with up to 64 event
 Gap fields are bit lengths of seconds, zero if absent. Use integer constants, indexing, local variables,
 if/else statements, for i in range(n), simple arithmetic with //, min, max, comparisons. No comments,
 imports, functions, strings, attributes or external calls. Program outputs supplement a local classifier.
+Fit contrasts count distinct groups whose observed inputs also occur with an opposite label. Each split_groups
+entry counts affected groups where an extra field could distinguish a restricted example from all
+normal examples at that input. These are hints only. Small cohorts are suppressed. Use remaining
+contradictions from the latest attempt and its lost hits and new false alerts to revise the approach.
+Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
 
@@ -134,7 +139,8 @@ def start(engine):
         "trials": [],
         "phase": "queued",
         "parent": current["proof"] if current else None,
-        "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut)},
+        "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
+                     "preserve_development": True},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
     }
@@ -182,14 +188,25 @@ def brief(engine, study=None):
     if library.enabled(engine):
         library.sync(engine, topic, concept=concept)
     documents = library.lookup(engine, topic, concept=concept)["documents"][:4]
-    attempts = [{k: r[k] for k in ("dev", "rejected") if k in r} for r in prior]
-    for report, trial in zip(attempts, prior):
+    attempts = [{k: r[k] for k in ("dev", "dev_changes", "repeated_decisions", "rejected") if k in r} for r in prior]
+    fit = _rows(study["parts"][0])
+    for report, trial in zip(attempts, prior, strict=True):
         if "proposal" in trial:
             report["code"] = trial["proposal"]["code"]
+        if "new_context" in trial.get("dev_changes", {}):
+            # Keep the size of a rare new category local.
+            changes = dict(trial["dev_changes"])
+            changes["blanket"] = changes.pop("new_context")["blanket"]
+            report["dev_changes"] = changes
+    for report, trial in zip(reversed(attempts[-5:]), reversed(prior[-5:]), strict=True):
+        if "model" in trial:
+            report["remaining_fit_contrasts"] = model.contrasts(fit, trial["model"])
+            break
     return {
         "fields": dict(enumerate(events.FIELDS)),
         "concepts": sorted(library.VOCAB),
         "fit_presence_normal_incident": _coverage(study["parts"][0]),
+        "fit_contrasts": model.contrasts(fit, study["baseline"]["model"]),
         "baseline_dev": study["baseline"]["dev"],
         "references": documents,
         "topic": topic,
@@ -223,10 +240,15 @@ def _trial(study, job):
     fit, dev, _ = study["parts"]
     learner = model.fit(_rows(fit), code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(_rows(dev), learner))
+    base = study["baseline"]
+    if base.get("preserve_development"):
+        earlier = list(model.classify(_rows(dev), base["model"]))
+        unknown = [r[1] not in learner["priors"] for r in dev]
+        return {"proposal": proposal, **model.compare(base, earlier, learner, pairs, new_context=unknown)}
+    # Reproduce the original measurement for studies frozen before this protocol.
     cut = model.choose_cut(pairs)
     metrics = model.panels(pairs, cut)
     candidate = {"proposal": proposal, "dev": metrics, "cut": cut, "model": learner, "method": "standalone"}
-    base = study["baseline"]
     # Bound cost and model size. Never build chains of ensembles.
     if "anchor" not in base["model"]:
         earlier = list(model.classify(_rows(dev), base["model"]))
@@ -330,13 +352,15 @@ def assess(engine):
     try:
         before = list(model.classify(rows, base["model"]))
         after = list(model.classify(rows, best["model"]))
-        delta = model.gate(before, after, base["cut"], best["cut"])
+        unknown = [r[1] not in best["model"]["priors"] for r in rows] if base.get("preserve_development") else None
+        delta = model.gate(before, after, base["cut"], best["cut"], new_context=unknown)
         test = {
             "baseline": model.panels(before, base["cut"]),
             "candidate": model.panels(after, best["cut"]),
             "changes": delta,
         }
-        passed = delta["passed"] and model.rank(best["dev"]) >= model.rank(base["dev"])
+        passed = (delta["passed"] and model.rank(best["dev"]) >= model.rank(base["dev"])
+                  and (not base.get("preserve_development") or replay["dev_changes"]["passed"]))
     except Invalid:
         test = {"invalid": "undefined on independent evidence"}
         passed = False

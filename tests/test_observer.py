@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from itertools import product
 from unittest.mock import patch
 
 import test_control as control
@@ -209,6 +210,86 @@ class Trial(control.Isolated):
         observer.prune(self.engine)
         self.assertFalse(self.store._all("SELECT * FROM sensor_cases"))
 
+    def test_contrast_packet_does_not_use_audit_or_expose_identifiers(self):
+        self.study()
+        study, _ = observer._read(self.engine)
+        before = observer.brief(self.engine, study)
+        self.assertTrue(before["fit_contrasts"]["split_groups"])
+        self.assertNotIn("private", json.dumps(before["fit_contrasts"]))
+        study["parts"][2] = [["private-held-case"]]
+        self.assertEqual(before, observer.brief(self.engine, study))
+
+    def test_no_development_gain_rejects_without_opening_the_exam(self):
+        self.study()
+        observer.write(self.engine, proposal=dict(proposal(), code=m.ZERO))
+        self.assertEqual(observer.freeze(self.engine)["phase"], "rejected")
+        study, _ = observer._read(self.engine)
+        self.assertNotIn("parts", study)
+        self.assertNotIn("test", study)
+        self.assertNotIn("candidate", study)
+        self.assertFalse(study["trials"][0]["dev_changes"]["passed"])
+        self.assertRaises(Invalid, observer.assess, self.engine)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
+    def test_different_source_same_verdicts_is_not_rewarded_twice(self):
+        self.study()
+        for index in (1, 2):
+            observer.write(self.engine, proposal=proposal(index))
+        study, _ = observer._read(self.engine)
+        first, second = study["trials"]
+        self.assertNotEqual(first["signature"], second["signature"])
+        self.assertEqual(first["decision_digest"], second["decision_digest"])
+        self.assertFalse(first["repeated_decisions"])
+        self.assertTrue(second["repeated_decisions"])
+        self.assertGreater(first["gain"], 0)
+        self.assertEqual(second["gain"], 0)
+        feedback = observer.brief(self.engine)
+        self.assertIn("remaining_fit_contrasts", feedback["attempts"][-1])
+        self.assertTrue(feedback["attempts"][-1]["repeated_decisions"])
+        self.assertNotIn("new_context", feedback["attempts"][-1]["dev_changes"])
+        self.assertIn("new_context", second["dev_changes"])
+        self.assertNotIn(first["decision_digest"], json.dumps(feedback))
+        self.assertNotIn("private", json.dumps(feedback))
+
+    def test_higher_rank_with_regression_cannot_replace_preserving_candidate(self):
+        self.study()
+        observer.write(self.engine, proposal=proposal())
+        study, _ = observer._read(self.engine)
+        safe, = study["trials"]
+        unsafe = dict(safe, name="regression", units=1, dev_changes={"passed": False, "lost": 1})
+        bank = lab.initial()
+        lab._record(bank, unsafe, 0)
+        self.assertEqual(unsafe["gain"], 0)
+        self.assertFalse(bank["tools"])
+        study["trials"].insert(0, unsafe)
+        lab.seal(study)
+        self.assertEqual(study["selected"], safe["name"])
+
+    def test_incomplete_or_equivalent_work_cannot_advance_the_research_policy(self):
+        bank = lab.initial()
+        bank["challenge"] = {"plans": [], "pairs": 0, "seen": [], "advantage": 0}
+        champion = {"a": [2], "b": [1]}
+        rival = {"a": [1], "b": [2]}
+        trial = {"signature": "a", "dev": {}, "gain": 1, "units": 1, "decision_digest": "same"}
+        for child in ({"rejected": "measurement"}, dict(trial, signature="b", gain=2),
+                      dict(trial, repeated_decisions=True, decision_digest="earlier")):
+            self.assertIsNone(lab._compare(bank, {"a": trial, "b": child}, champion, rival, "one"))
+        self.assertEqual(bank["comparisons"], 0)
+        different = dict(trial, signature="c", gain=2, decision_digest="novel")
+        result = lab._compare(bank, {"a": trial, "b": different}, champion, rival, "two")
+        self.assertEqual(result["pairs"], 1)
+
+    def test_legacy_worker_can_still_be_verified_using_the_original_selection(self):
+        self.study()
+        study, _ = observer._read(self.engine)
+        study["baseline"].pop("preserve_development")
+        observer._save(self.engine, study)
+        observer.write(self.engine, proposal=proposal())
+        observer.freeze(self.engine)
+        trial = observer._read(self.engine)[0]["trials"][0]
+        self.assertNotIn("dev_changes", trial)
+        self.assertTrue(observer.assess(self.engine)["changes"]["passed"])
+
     def test_automatic_study_uses_budget_and_no_raw_identity(self):
         self.study(True)
         self.assertTrue(observer.pending(self.engine))
@@ -410,6 +491,55 @@ class Trial(control.Isolated):
 
 
 class Model(site.Home):
+    def test_all_unfamiliar_cases_flagged_can_veto_a_gain_even_without_new_false_positives(self):
+        old = [(90, 0, 0, 1), (90, 1, 0, 1), (20, 1, 0, 0)]
+        new = [*old[:2], (80, 1, 0, 0)]
+        self.assertTrue(m.gate(old, new, 50, 50)["passed"])
+        change = m.gate(old, new, 50, 50, new_context=[True, True, False])
+        self.assertEqual(change["gained"], 1)
+        self.assertTrue(change["new_context"]["blanket"])
+        self.assertFalse(change["passed"])
+        self.assertTrue(m.gate(old, new, 50, 50, new_context=[False, True, False])["passed"])
+        self.assertTrue(m.gate(old, new, 50, 50, new_context=[False] * 3)["passed"])
+        repaired = [(20, 0, 0, 1), *new[1:]]
+        self.assertTrue(m.gate(old, repaired, 50, 50, new_context=[True, True, False])["passed"])
+        with self.assertRaises(Invalid):
+            m.gate(old, new, 50, 50, new_context=[True])
+
+    def test_contrasts_count_distinct_groups_only_within_incumbent_cells(self):
+        def row(i, label, x, y=0, fact="same"):
+            counts = (x, y, *(0 for _ in events.FIELDS[2:]))
+            return i, "device", fact, label, 0, counts
+        model = {"code": m.ZERO}
+        clean = [row(i, 0, 0) for i in range(5)]
+        positive = [row(i + 5, 1, 1, int(i < 4)) for i in range(5)]
+        self.assertIsNone(m.contrasts(clean + positive[:1] * 50, model))
+        rows = clean + positive + [row(i + 20, 1, 1, fact="elsewhere") for i in range(9)]
+        self.assertEqual(m.contrasts(rows, model), {
+            "restricted_groups": 5, "normal_groups": 5, "split_groups": {0: 5}})
+        measure = "def observe(counts):\n    return [counts[0]]"
+        self.assertIsNone(m.contrasts(rows, {"code": measure}))
+        self.assertIsNone(m.contrasts(rows, {"code": m.ZERO, "anchor": {"code": measure}}))
+        self.assertEqual(m.contrasts(rows + [row(100, 0, 1)], model)["split_groups"], {})
+
+    def test_cut_is_optimal_among_thresholds_preserving_each_decision_including_ties(self):
+        def rows(points):
+            return [(v, int(i < 2), 0, 0) for i, v in enumerate(points)]
+        for values in product(range(3), repeat=8):
+            earlier, later = rows(values[:4]), rows(values[4:])
+            possible = []
+            for point in range(4):
+                delta = m.gate(earlier, later, 1, point)
+                if not delta["lost"] and not delta["new_false"]:
+                    possible.append((delta["gained"] + delta["restored"], point))
+            chosen = m.choose_cut(later, preserve=(earlier, 1))
+            if not possible:
+                self.assertIsNone(chosen)
+                continue
+            delta = m.gate(earlier, later, 1, chosen)
+            self.assertFalse(delta["lost"] or delta["new_false"])
+            self.assertEqual(delta["gained"] + delta["restored"], max(possible)[0])
+
     def test_no_identity_or_synthetic_features_can_execute(self):
         for expr in ("[open(1)]", "[256]", "[-1]", "counts.__class__", "[]"):
             self.assertRaises(Invalid, m.Sensor, "def observe(counts):\n    return " + expr)
