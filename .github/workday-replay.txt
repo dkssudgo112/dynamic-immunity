@@ -1,0 +1,7 @@
+# Offline archive reading only. CPython 3.13 on Linux and macOS.
+-r relations-replay.txt
+indexed-bzip2==2.0.1 \
+    --hash=sha256:693eec2f4afe0c931eb68dac90b234c242e7ab419521a8a053f61341e62b9da7 \
+    --hash=sha256:ede8e6da63c26d84f761c802ed7b4431508cbe143b3f2587bbd6d91eb5daa082 \
+    --hash=sha256:16989075b3825c62d4ebbac492ac792a2ed91cd78fe61d9fbf6405f214abefea \
+    --hash=sha256:e0f78b794b429c31a577c80f702133e260751f61a7616486ade52c25c8ed7fcc
