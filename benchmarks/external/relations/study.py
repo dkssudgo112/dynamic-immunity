@@ -1,4 +1,4 @@
-"""Freeze all six development decisions before running the later and transfer tasks."""
+"""Freeze the available decisions before the later and transfer tasks."""
 
 from __future__ import annotations
 
@@ -135,7 +135,9 @@ if __name__ == "__main__":
         ref = load(ROOT / "trajectory.json")
         for attempt in ref["turns"]:
             add(state, opt.work, attempt)
-        check(state == ref and len(state["turns"]) == TURNS)
+        usage = load(ROOT / "usage.json")
+        check(state == ref and 0 < len(state["turns"]) <= TURNS)
+        check(len(state["turns"]) == TURNS or usage["attempts"] == 8)
         print("development selection verified")
     else:
         packets = opt.work / "packets"

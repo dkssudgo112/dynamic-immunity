@@ -131,8 +131,16 @@ class History:
     def __init__(self):
         self.past = deque()
         self.refs = [{} for _ in range(5)]
+        self.neighbors = [(Counter(), Counter()) for _ in range(3)]
         self.size = 0
         self.last = -1
+
+    def _degree(self, index, key, amount):
+        if 1 <= index <= 3:
+            for count, item in zip(self.neighbors[index - 1], key, strict=True):
+                count[item] += amount
+                if not count[item]:
+                    del count[item]
 
     def vectors(self, t, rows):
         require(type(t) is int and self.last < t <= 2**40 and 0 < len(rows) <= LIMIT)
@@ -143,7 +151,10 @@ class History:
                 and 0 <= row.failed <= row.total <= 2**31 - 1
                 and row.total
             )
-        current = [set(group) for group in zip(*map(_keys, rows), strict=True)]
+        current = [set() for _ in self.refs]
+        for row in rows:
+            for column, key in zip(current, _keys(row), strict=True):
+                column.add(key)
         require(len(current[-1]) == len(rows))
         # Refuse an over-limit batch before modifying the previous snapshot.
         expired = sum(len(batch[-1]) for at, batch in self.past if at < t - HORIZON)
@@ -151,12 +162,13 @@ class History:
         while self.past and self.past[0][0] < t - HORIZON:
             _, old = self.past.popleft()
             self.size -= len(old[-1])
-            for tables, keys in zip(self.refs, old, strict=True):
+            for i, (tables, keys) in enumerate(zip(self.refs, old, strict=True)):
                 for key in keys:
                     stamps = tables[key]
                     stamps.popleft()
                     if not stamps:
                         del tables[key]
+                        self._degree(i, key, -1)
         u, ab, ac, bc, triples = self.refs
         actor_origins, origin_users = _counts(current[1])
         actor_targets, target_users = _counts(current[2])
@@ -166,9 +178,7 @@ class History:
         new_bc, _ = _counts(current[3].difference(bc))
         new_abc = Counter(k[0] for k in current[4].difference(triples))
         degree = Counter(r.actor for r in rows)
-        prior_a, prior_b = _counts(ab)
-        prior_c, prior_users = _counts(ac)
-        prior_routes, _ = _counts(bc)
+        (prior_a, prior_b), (prior_c, prior_users), (prior_routes, _) = self.neighbors
         temporal = _timeline(rows)
         out = []
         for row, clock in zip(rows, temporal, strict=True):
@@ -215,9 +225,12 @@ class History:
         self.past.append((t, current))
         self.last = t
         self.size += len(rows)
-        for table, keys in zip(self.refs, current, strict=True):
+        for i, (table, keys) in enumerate(zip(self.refs, current, strict=True)):
             for k in keys:
-                table.setdefault(k, deque()).append(t)
+                if k not in table:
+                    self._degree(i, k, 1)
+                    table[k] = deque()
+                table[k].append(t)
         return out
 
 
