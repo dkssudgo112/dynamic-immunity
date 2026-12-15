@@ -46,7 +46,7 @@ immunity = "dynamic_immunity.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "control/flow_trial.json",
+dynamic_immunity = ["innate/*.json", "dashboard/*.html", "immune/initial_agent.json", "immune/initial_relations.json", "control/flow_trial.json",
                     "control/flow_context.json", "control/flow_queue.json", "control/incident_priority.json", "control/daily_review.json",
                     "control/access_allocation.json", "control/relation_trial.json", "control/workday_trial.json",
                     "onboarding/Admission.java",

@@ -192,15 +192,44 @@ class Replica(unittest.TestCase):
             self.assertEqual(trial["generation"], summary["strategy"]["generation"])
             self.assertEqual(trial["learner"], summary["strategy"]["learner"])
             self.assertEqual(set(trial["results"]), {"known", "unseen"})
+            self.assertEqual(trial["relation_proposals"], 1)
+            self.assertEqual(trial["results"]["unseen"]["counts"]["authored"]["tp"], 0)
+            self.assertEqual(trial["results"]["unseen"]["relation_effect"]["extra"], 5)
             for group, n in (("known", 15), ("unseen", 10)):
                 outcomes = trial["results"][group]
-                for arm in ("fixed", "strategy", "authored"):
+                self.assertEqual(outcomes["relation_effect"]["lost"], 0)
+                self.assertEqual(outcomes["relation_effect"]["new_normal_errors"], 0)
+                for arm in ("fixed", "strategy", "authored", "relations"):
                     self.assertEqual(sum(outcomes["counts"][arm].values()), n)
                     self.assertEqual(outcomes["counts"][arm]["unknown"], 0)
                 self.assertNotIn("since_previous", outcomes)
             # Only the seven service probes should reach the persistent observer.
             self.assertEqual(sum(x["allowed"] + x["blocked"] + x["misses"] + x["errors"]
                                  for x in summary["per_workflow"].values()), 7)
+
+    def test_relation_matches_are_unconfirmed_and_never_publish(self):
+        e, clock = make_engine(mode="enforce")
+        e.config["learning"]["contracts"] = [ledger()]
+        item = "/ledger?team=november&view=november"
+        event, decision = get(e, item)
+        self.assertEqual(decision.action, "allow")
+        # Ordinary allows need not be logged. Seed one unlabelled audit entry.
+        e.store.add_event(id=event.id, ts=clock.now, surface="server", kind=event.kind,
+                          principal="fixture", action="allow", danger=0, rules=[], stage="normal",
+                          payload=json.dumps({"view": event.view}), flagged=False, drill=False)
+        prior = (e.store.get("rules_version"), len(e.rules), e.store.antibodies())
+        report = league.practice(e, 3, 1, remember=False)
+        observed = report["target"]["shadow"]["relations"]
+        self.assertEqual(observed["status"], "comparison_only")
+        self.assertEqual(observed["proposals"], 1)
+        self.assertEqual(observed["unconfirmed"], 1)
+        self.assertNotIn("november", json.dumps(report))
+        self.assertEqual((e.store.get("rules_version"), len(e.rules), e.store.antibodies()), prior)
+        self.assertEqual(get(e, item)[1].action, "allow")
+        e.store.add_keep("server", "GET " + item, "operator")
+        other = league.practice(e, 3, 1, remember=False)
+        self.assertEqual(other["target"]["shadow"]["relations"]["proposals"], 0)
+        self.assertEqual(get(e, item)[1].action, "allow")
 
     def test_replay_is_local_and_not_evidence_of_enforcement(self):
         e, clock = make_engine(mode="observe")

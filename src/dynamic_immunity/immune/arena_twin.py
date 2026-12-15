@@ -146,6 +146,23 @@ def _shadow(twin, cases, labelled, learner, weights):
             "result": "regression" if harm or lost else "gain" if extra else "unchanged"}
 
 
+def _relation_report(cases, labelled, recent, complete):
+    """Compare with the prior policy, without treating unlabelled events as hits."""
+    from . import relational
+
+    if not complete:
+        return {"status": "incomplete_normal_evidence"}
+    try:
+        allowed = [e.view for e, restricted, _ in labelled if not restricted and e.surface == "server"]
+        candidates = relational.observations(cases, protected=allowed)
+        additional = sum(not refused and any(r.matches(view) for r in candidates)
+                         for view, refused in recent)
+        return {"status": "comparison_only", "program": relational.REVISION[:16],
+                "proposals": len(candidates), "recent": len(recent), "unconfirmed": additional}
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return {"status": "unavailable"}
+
+
 def inspect(engine, learner=None, weights=None):
     """Check decisions on the same dry-run inputs. A stale/hot-swapped source invalidates the comparison."""
     now = engine.clock()
@@ -153,7 +170,7 @@ def inspect(engine, learner=None, weights=None):
     version = engine._version
     system = _runtime(engine, now)
     results = {}
-    cases, labelled = [], []
+    cases, labelled, recent = [], [], []
     shadow = {"result": "no_contracts"}
     errors = 0
     with replica(engine, now) as twin:
@@ -180,6 +197,8 @@ def inspect(engine, learner=None, weights=None):
                 score["normal_errors"] += restricted is False and refused
                 if restricted is not None:
                     labelled.append((event, restricted, refused))
+                elif event.surface == "server":
+                    recent.append((event.view, refused))
             except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError):
                 errors += 1
 
@@ -222,6 +241,9 @@ def inspect(engine, learner=None, weights=None):
         if cases and learner and not errors and not any(v["different"] for v in results.values()):
             try:
                 shadow = _shadow(twin, cases, labelled, learner, weights)
+                total = store._all("SELECT count(*) AS n FROM keeps WHERE source='operator' AND surface='server'")[0]["n"]
+                shadow["relations"] = _relation_report(
+                    cases, labelled, recent, total == sum(k["surface"] == "server" for k in keeps))
             except (ValueError, TypeError, KeyError, RecursionError):
                 shadow = {"result": "inconclusive"}
     different = sum(v["different"] for v in results.values())

@@ -122,12 +122,19 @@ def _counts(expected, observed):
 
 
 def _paired_trial(engine, upstream, search, now):
-    """Isolate the contribution of the learner from that of the search strategy.
+    """Isolate the contributions of search, the learner and relational observations.
 
     Fresh stores prevent previously installed rules or feedback from supplying
-    the answer to any arm. All three run against the same read-only app copy.
+    the answer to any arm. All run against the same read-only app copy.
     """
-    from dynamic_immunity.immune import arena_league, arena_twin, hyper, research
+    from dynamic_immunity.immune import (
+        arena_league,
+        arena_twin,
+        hyper,
+        relational,
+        research,
+    )
+    from dynamic_immunity.rules import Rule
     from dynamic_immunity.store import Store
 
     cases = _trial_cases()
@@ -140,14 +147,35 @@ def _paired_trial(engine, upstream, search, now):
            "results": {}}
     if not learner or learner[0] != search["learner"]:
         return dict(row, skipped="learner unavailable or changed")
-    for arm, policy, program, author in (("fixed", research.PLANS[research.BASE], "off", None),
-                                         ("strategy", plan, search["program"], None),
-                                         ("authored", plan, search["program"], learner)):
+    arms = {"fixed": (research.PLANS[research.BASE], "off", None),
+            "strategy": (plan, search["program"], None),
+            "authored": (plan, search["program"], learner)}
+    try:
+        observers = relational.observations(training)
+        row["relation_program"] = relational.REVISION[:16]
+        row["relation_proposals"] = len(observers)
+        arms["relations"] = arms["authored"]
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        row["relation_unavailable"] = True
+
+    class ComparisonEngine(Engine):
+        # Only this disposable arm can produce the private field. Never trust
+        # a value from an incoming request or pass a proposal to the live guard.
+        def evaluate(self, event):
+            event.view["_trial_match"] = any(o.matches(event.view) for o in observers)
+            return super().evaluate(event)
+
+    for arm, (policy, program, author) in arms.items():
         with tempfile.TemporaryDirectory(prefix="immunity-pair-") as tmp, closing(Store(":memory:")) as store:
             cfg = config.init_home(Path(tmp), {"mode": "enforce", "server": {"trust_forwarded_for": True},
                                               "defender": {"enabled": False, "providers": []}})
-            trial = Engine(Path(tmp), config=cfg, store=store, clock=lambda: now)
+            cls = ComparisonEngine if arm == "relations" else Engine
+            trial = cls(Path(tmp), config=cfg, store=store, clock=lambda: now)
             arena_twin._stage(trial, training, author, arena_league.NATURAL, policy=policy, program=program)
+            if arm == "relations":
+                trial._rules.append(Rule("trial-relations", "Detached comparison",
+                                         {"field": "_trial_match", "value": True}, surface="server"))
+                trial._ruleset = (trial._rules, {})
             with _serving(make_server(trial, (LOCAL, 0), upstream)) as proxy:
                 # Give every case its own principal, including across panels.
                 offset = 1
@@ -160,10 +188,11 @@ def _paired_trial(engine, upstream, search, now):
     for group, items in cases.items():
         result = row["results"][group]
         result["expected"] = "".join("D" if restricted else "A" for _, restricted in items)
-        result["counts"] = {arm: _counts(result["expected"], result[arm])
-                            for arm in ("fixed", "strategy", "authored")}
+        result["counts"] = {arm: _counts(result["expected"], result[arm]) for arm in arms}
         result["search_effect"] = _difference(result["fixed"], result["strategy"], items)
         result["learner_effect"] = _difference(result["strategy"], result["authored"], items)
+        if "relations" in arms:
+            result["relation_effect"] = _difference(result["authored"], result["relations"], items)
     return row
 
 
@@ -179,6 +208,9 @@ def _record_trial(store, row):
             if prior and result and "?" not in result["fixed"] and prior["fixed"] == result["fixed"]:
                 result["since_previous"] = _difference(
                     prior["authored"], result["authored"], items)
+                if "relations" in prior and "relations" in result:
+                    result["relations_since_previous"] = _difference(
+                        prior["relations"], result["relations"], items)
     store.put(PAIRED, (history + [row])[-HISTORY:])
 
 

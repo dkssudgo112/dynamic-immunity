@@ -472,6 +472,10 @@ def report(result):
         if "extra" in shadow:
             lines.append(f"  Additional detections {shadow['extra']} | lost {shadow['lost']} | "
                          f"new normal interventions {shadow['new_normal_errors']}")
+        if "relations" in shadow:
+            study = shadow["relations"]
+            lines.append(f"  Field relations | {study['status']} | proposals {study.get('proposals', '-')} | "
+                         f"additional unconfirmed matches {study.get('unconfirmed', '-')}")
     for label in ("unassisted", "before", "after"):
         score = row[label]
         lines.append(f"Independent exam ({label}) | detected {score['hits']}/{score['positive']} | "
