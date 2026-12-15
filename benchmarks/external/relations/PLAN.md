@@ -37,3 +37,16 @@ For transfer, use UTC eight-hour boundaries relative to midnight of the first ob
 ### Exploratory display comparison after inspecting missed positives
 
 The primary replay is closed. An audit of the remote task found 82 marked links for accounts appearing in the top ten where a different contact was shown. This motivated a separate descriptive question. Keep the original ten accounts and their order and show up to three contacts per account in the original score order. Record marks shown in position one, two and three, extra rows shown, and distinct affected accounts. Compare with showing one contact for each of as many distinct accounts as the expanded view has rows in that exact shift. When fewer accounts are available, fill leftover rows with the highest-ranked remaining contacts. Compare identical rows of analyst workload per window, not identical analyst time. Use both rarity and the development-selected author on the remote and RBA tasks. Any change in visibility is exploratory. It is ineligible for the registered success test or deployment and needs a fresh validation population.
+
+### Exploratory history controls after transfer failure
+
+The original RBA trial has already been graded. With zero correct shown relationships for both selected policies, test an additional family informed by [Freeman et al.](https://www.ndss-symposium.org/wp-content/uploads/2017/09/who-are-you-statistical-approach-measuring-user-authenticity.pdf) and [Wiefling et al.](https://arxiv.org/abs/2206.15139). This cannot establish out-of-sample progress. These are our simplified comparisons using only the original closed groups. They are not replications of either paper's RBA classifier.
+
+Freeze a 7-day and a 90-day trailing window. Collect account successes U and personal successes on the current network and client N, C. Compare four scores, each with and without a primary sort on any current success in the group. Keep all candidates and all markers in either case. All counts are historical except the specified current-window aggregate.
+
+- Frequency ratio proxy uses (1 + U) times (1 + global successes on network) times (1 + global successes on client) divided by (1 + N)(1 + C).
+- Failure history replaces those two global counts with prior failure counts on each feature.
+- Local change uses (1 + U) squared divided by (1 + N)(1 + C).
+- Shared activity multiplies local change by (1 + prior network failures) divided by (1 + prior network successes), and by (1 + failures among other accounts on this network in the current completed window).
+
+Do not use actor identities, labels or the attack-IP field for scoring. Keep the same windows, deterministic tie ordering, ten users and one shown contact. Publish all sixteen outcomes with the four periods and user breadth. Report after-window scoring only. These comparisons do not create approved policies. No further model calls or new tuning on RBA.
