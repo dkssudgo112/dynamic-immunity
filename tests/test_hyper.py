@@ -1,14 +1,16 @@
 """Model authorship, bounded interpretation and independent next-generation comparisons."""
 import json
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
+from test_engine import get, make_engine, tearDownModule  # noqa: F401 - unittest module cleanup
+
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import ProviderError, Roster
-from dynamic_immunity.immune import evolution, hyper, induction, lifecycle
+from dynamic_immunity.immune import arena_league, evolution, hyper, induction, lifecycle
 from dynamic_immunity.immune.program import Invalid, Program
-from test_engine import make_engine, get, tearDownModule
 
 
 def ledger():
@@ -34,6 +36,32 @@ class Author:
 
 
 class Interpreter(unittest.TestCase):
+    def test_preflight_never_skips_a_supported_clause_on_the_small_domain(self):
+        # With exactly two denied rows, both must exclusively support the
+        # same clause. Check all 3-bit assignments, including repeated rows.
+        for p, q, x, y in product(range(1, 8), repeat=4):
+            supported = any(
+                term.bit_count() >= 2 and p & q & term == term
+                and not any(n & term == term for n in (x, y))
+                and all(any(row & ~n == bit for n in (x, y))
+                        for row in (p, q) for bit in (1, 2, 4) if bit & term)
+                for term in range(1, 8))
+            if supported:
+                self.assertIsNone(hyper._evidence_gap([p, q], [x, y]))
+        self.assertEqual(hyper._evidence_gap([3, 3, 1], [1, 2]), "conflict")
+        self.assertEqual(hyper._evidence_gap([3, 3], [1]), "missing_contrasts")
+        self.assertIsNone(hyper._evidence_gap([3, 3], [1, 2]))
+
+    def test_impossible_proof_skips_vm_and_does_not_consult_the_exam(self):
+        case, _ = hyper._task("easy", "gap")
+        case.allow.insert(0, case.deny[0])
+        with patch.object(Program, "run", side_effect=AssertionError):
+            self.assertEqual(hyper.propose(case, Program(hyper.SEED_LEARN, "learn")), (None, 0))
+        case.allow.pop(0)
+        case.allow[-1] = case.deny[0]
+        self.assertEqual(sum(hyper._contract_gaps([case]).values()), 0)
+        self.assertFalse(hyper._preserves_contract(Program(hyper.bootstrap()["champion"]["learn"], "learn"), case))
+
     def test_no_host_language_escape_even_on_an_unvisited_branch(self):
         for snippet in ("import os", "x = denied.__class__", "x = open(1)", "exec(0)",
                         "return learn(denied, normal)", "x = [1 for i in normal]", "raise Exception()",
@@ -80,6 +108,77 @@ class SelfImprovement(unittest.TestCase):
         self.e, self.clock = make_engine()
         self.addCleanup(self.e.store.close)
 
+    def test_audit_pairs_count_displaced_hits_and_separate_savings(self):
+        def score(hits, steps=100, harm=0, invalid=0):
+            return hyper.Grade(set(hits), [], harm, invalid, steps)
+        old = score([1, 2])
+        for later, kind in [(score([1, 2, 3]), "coverage"), (score([1, 2], 90), "efficiency"),
+                            (score([1, 2], 91), "unchanged"), (score([1, 2, 3], harm=1), "regression"),
+                            (score([1, 2, 3], invalid=1), "incomplete")]:
+            self.assertEqual(later.change_from(old)["kind"], kind)
+        swapped = score([2, 3, 4], 50).change_from(old)
+        self.assertEqual((swapped["kind"], swapped["gained"], swapped["lost"]), ("regression", 2, 1))
+        records = [{"role": k, "provider": "one", "parent": "start"} for k in ("current", "challenger")]
+        tested = {0: ({}, old), 1: ({}, score([1, 2, 3]))}
+        self.assertTrue(hyper._comparison(old, records, tested)["audit_gain_over_both"])
+        self.assertFalse(hyper._comparison(old, records, tested, baseline_ready=False)["audit_gain_over_both"])
+        for change, status in [({"parent": "other"}, "different_parent"), ({"attempts": 2}, "unmatched_attempts"),
+                               ({"provider": "two"}, "unmatched_provider"), ({"provider": ""}, "unmatched_provider")]:
+            pair = [records[0], dict(records[1], **change)]
+            report = hyper._comparison(old, pair, tested)
+            self.assertEqual(report["status"], status)
+            self.assertFalse(report["audit_gain_over_both"])
+            self.assertNotIn("versus_current", report)
+
+    def test_arena_tasks_have_independent_decision_ids_and_replay_the_same_panel(self):
+        state = hyper.bootstrap()
+        agent = state["champion"]
+        tasks = hyper._panel("audit", 1, True)
+        combined = hyper.grade(agent["learn"], tasks)
+        self.assertEqual(len(combined.hits), sum(len(hyper.grade(agent["learn"], [t]).hits) for t in tasks))
+        self.assertTrue(any(combined.misses))
+        checkpoint, _ = arena_league.play(1, 2, agent["learn"])
+        self.e.store.put(arena_league.KEY, checkpoint)
+        source = 'def revise(history):\n    return [len(history)-1, "Explore the last alternative."]'
+        for number in (1, 2):
+            old = dict(state, generation=number-1, researcher=hyper.SEED_REVISE, challenger=source,
+                       archive=[{"agent": hyper.SEED, "generation": 0}])
+            old["stamp"] = hyper._seal(old)
+            self.e.store.put("hyper", old)
+            author = Author(agent, agent)
+            result = hyper.train(self.e, author)
+            self.assertTrue(result["arena_panel"])
+            self.assertEqual(result["retention"]["comparison"]["status"], "matched")
+            current, challenger = author.calls
+            self.assertNotEqual(current["instruction"], challenger["instruction"])
+            self.assertEqual(current["parent"], hyper.SEED if number == 1 else agent)
+            self.assertEqual(challenger["parent"], current["parent"])
+            self.assertEqual(current["history"], challenger["history"])
+            self.assertNotIn("goal", current)
+            self.assertNotIn(result["audit_panel"], json.dumps(author.calls))
+            panels, _ = hyper._retention(hyper.installed(self.e), agent["learn"], [])
+            self.assertEqual(len(panels), 2)
+            self.assertEqual(panels[0][1].row(), result["before"])
+            self.assertEqual(len(panels[0][0]), len(tasks))
+
+    def test_new_arena_failure_cannot_erase_incumbent_or_grant_a_win(self):
+        agent = hyper.bootstrap()["champion"]
+        checkpoint, _ = arena_league.play(2, 1, agent["learn"])
+        self.e.store.put(arena_league.KEY, checkpoint)
+        original = hyper.grade
+
+        def incomplete(source, tasks):
+            grade = original(source, tasks)
+            if len(tasks) > 5 and source == agent["learn"]:
+                grade.invalid += 1
+            return grade
+
+        with patch.object(hyper, "grade", incomplete):
+            result = hyper.train(self.e, Author(hyper.SEED, hyper.SEED))
+        self.assertFalse(result["rollback"] or result["learner_promoted"] or result["researcher_promoted"])
+        self.assertEqual(result["retention"]["comparison"]["status"], "incomplete")
+        self.assertEqual(hyper.installed(self.e)["champion"], agent)
+
     def test_reproduce_the_two_actual_children_and_meta_promotion(self):
         result = json.loads((Path(__file__).parents[1] / "benchmarks/results/agent-lineage.json").read_text())
         earlier = {k: "".join(v) for k, v in result["earlier"].items()}
@@ -97,6 +196,11 @@ class SelfImprovement(unittest.TestCase):
         self.assertNotEqual(author.calls[0]["instruction"], author.calls[1]["instruction"])
         self.assertEqual(author.calls[0]["parent"], author.calls[1]["parent"])
         self.assertTrue(report["learner_promoted"] and report["researcher_promoted"])
+        comparison = report["retention"]["comparison"]
+        self.assertEqual(comparison["status"], "matched")
+        self.assertEqual(comparison["challenger"]["kind"], "efficiency")
+        self.assertEqual(comparison["versus_current"]["kind"], "coverage")
+        self.assertFalse(comparison["audit_gain_over_both"])
         for old, new in zip(result["rounds"][-1]["children"], report["children"]):
             self.assertEqual(old["audit"], new["audit"])
             self.assertEqual(old["selection"], new["selection"])
@@ -214,6 +318,7 @@ class SelfImprovement(unittest.TestCase):
         for author in (Author(), Author({"learn": "not a program"}), Author(prior["champion"])):
             state, report = hyper.generation(prior, author)
             self.assertFalse(report["researcher_promoted"])
+            self.assertEqual(report["retention"]["comparison"]["status"], "incomplete")
             self.assertEqual(state["champion"], prior["champion"])
 
     def test_a_scheduled_model_writes_code_without_site_data_or_incident_driven_spend(self):

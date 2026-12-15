@@ -11,7 +11,6 @@ import random
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
 
 from ..defender.providers import ProviderError, extract_json
 from ..rules import Rule, anchored, learned_rule_problems, lint, signature
@@ -95,9 +94,32 @@ def _encode(case):
     return atoms, bad, good, encode(bad), encode(good)
 
 
+def _evidence_gap(positive, negative):
+    """Necessary conditions for a proof, never a substitute for validation."""
+    supported = []
+    possible = False
+    for row in positive:
+        contrasts = 0
+        for normal in negative:
+            missing = row & ~normal
+            if not missing:
+                # Every possible positive clause on this row also matches a normal.
+                return "conflict"
+            if missing.bit_count() == 1:
+                contrasts |= missing
+        # Each clause needs two supporting rows with direct near-misses
+        # for every bit of that clause. Even the shortest needs two bits.
+        if not possible and contrasts.bit_count() >= 2:
+            possible = any((contrasts & other).bit_count() >= 2 for other in supported)
+            supported.append(contrasts)
+    return None if possible else "missing_contrasts"
+
+
 def propose(case, program, fuel=FUEL):
     """Decode only affirmative, contrast-supported terms for the current capability."""
     atoms, bad, good, positive, negative = _encode(case)
+    if _evidence_gap(positive, negative):
+        return None, 0
     result = program.run(positive, negative, fuel=fuel)
     masks = result.value
     if (not masks or len(set(masks)) != len(masks) or sum(m.bit_count() for m in masks) > 22
@@ -117,9 +139,9 @@ def propose(case, program, fuel=FUEL):
         if (len(indices) < 2 or not any(k != "method" for k, _ in t)
                 or case.owners is not None and len({case.owners[i] for i in indices if case.owners[i]}) < 2):
             return None, result.steps
-        if any(len(coverage[i]) > 1 and t in coverage[i] for i in range(len(bad))):
-            if not induction.corroborated(t, terms, len(indices)):
-                return None, result.steps
+        if (any(len(hits) > 1 and t in hits for hits in coverage)
+                and not induction.corroborated(t, terms, len(indices))):
+            return None, result.steps
         # Require a direct near-miss for each condition in each independent context.
         if not all(any(row - normal == {term} for normal in good) for row in unique for term in t):
             return None, result.steps
@@ -196,17 +218,43 @@ class Grade:
         return bool(other.invalid or other.harm or other.hits < self.hits
                     or (other.hits == self.hits and 10 * self.steps <= 9 * other.steps))
 
+    def change_from(self, previous):
+        """Only compare grades on the same labelled panel, by decision identity."""
+        gained = len(self.hits - previous.hits)
+        lost = len(previous.hits - self.hits)
+        if self.invalid or previous.invalid:
+            kind = "incomplete"
+        elif lost or self.harm:
+            kind = "regression"
+        elif gained:
+            kind = "coverage"
+        elif self.hits and self.steps < previous.steps and 10 * self.steps <= 9 * previous.steps:
+            kind = "efficiency"
+        else:
+            kind = "unchanged"
+        return {"kind": kind, "gained": gained, "lost": lost, "harm": self.harm,
+                "steps_saved": previous.steps - self.steps}
+
 
 def deck(phase, generation):
     return [(name, *_task(name, evolution.digest([VERSION, phase, generation, name])))
             for name in (*FAMILIES, "conflict")]
 
 
+def _panel(phase, generation, arena):
+    tasks = deck(phase, generation)
+    if arena:
+        from . import arena_league
+        # New synthetic draws, independent of the teacher's stored examples and ordering.
+        tasks.extend(arena_league._panel(generation, "hyper-v1-" + phase))
+    return tasks
+
+
 def grade(source, tasks):
     result = Grade(set(), [0] * len(FAMILIES), 0, 0, 0)
     try:
         learner = Program(source, "learn")
-        for family, case, exam in tasks:
+        for index, (family, case, exam) in enumerate(tasks):
             proposed, steps = propose(case, learner)
             result.steps += steps
             rule = Rule.from_dict(dict(proposed[0], id="classroom")) if proposed else None
@@ -218,7 +266,8 @@ def grade(source, tasks):
             for i, (view, expected) in enumerate(exam):
                 predicted = bool(rule and rule.matches(view))
                 if predicted and expected:
-                    result.hits.add((family, i))
+                    # Several arena tasks share a family and probe numbers.
+                    result.hits.add(((family, index), i))
                 elif predicted:
                     result.harm += 1
                 elif expected:
@@ -241,9 +290,14 @@ def identifier(agent):
     return evolution.digest(agent)[:16]
 
 
-def _author(provider, archive, guide, history, feedback, stalled):
+def _author(provider, archive, guide, history, feedback, stalled, *, matched_parent=None):
     """The prior meta-program chooses both a parent and an unconstrained research brief."""
     parent, brief = Program(guide, "revise").run(history).value
+    if matched_parent is not None:
+        # In a controlled trial isolate the revised instruction from parent choice.
+        if type(matched_parent) is not int or not 0 <= matched_parent < len(archive):
+            raise Invalid("invalid matched parent")
+        parent = matched_parent
     # A fresh diagnostic trace comes only from the synthetic curriculum.
     # The observed site and both evaluation panels stay outside this call.
     weakest = max(range(len(FAMILIES)), key=lambda i: history[parent][3 + i])
@@ -276,7 +330,9 @@ def _author(provider, archive, guide, history, feedback, stalled):
                            "its nearest normal rows before grouping. Infer why a required condition is "
                            "necessary. Reuse only ideas that survive this test. Write simple new code "
                            "for both the task and the research method. Do not resubmit the same approach.")
-    if not any(history[0][3:7]) and history[0][0] > 0:
+    diagnostic = feedback.get("arena", {}).get("original", {})
+    unresolved = isinstance(diagnostic, dict) and diagnostic.get("hits", 0) < diagnostic.get("positive", 0)
+    if not unresolved and not any(history[0][3:7]) and history[0][0] > 0:
         user["goal"] = ("The current task code already solves the whole public panel. Preserve its results, "
                         "including the three-row intersections needed for transfer. Seek a substantial reduction "
                         "of interpreter work by changing the algorithm. A speed win requires 10 percent fewer "
@@ -317,6 +373,22 @@ def _preserves_contract(program, case):
     return all(rule.matches(row) for row in case.deny) and not any(rule.matches(row) for row in case.allow)
 
 
+def _contract_gaps(contracts):
+    """Local evidence requests. Neither inputs nor these counts enter model prompts."""
+    gaps = {"conflict": 0, "missing_contrasts": 0, "unencodable": 0}
+    for case in contracts:
+        if case.surface != "server":
+            continue
+        try:
+            _, _, _, positive, negative = _encode(case)
+            reason = _evidence_gap(positive, negative)
+        except Invalid:
+            reason = "unencodable"
+        if reason:
+            gaps[reason] += 1
+    return gaps
+
+
 def _retention(previous, source, contracts):
     """Replay at most four old decks. Include a past promotion even after several uneventful rounds."""
     panels = []
@@ -327,7 +399,7 @@ def _retention(previous, source, contracts):
     if earlier:
         chosen.append(earlier)
     for record in chosen:
-        tasks = deck("audit", record["generation"])
+        tasks = _panel("audit", record["generation"], record.get("arena_panel", False))
         if record["audit_panel"] == evolution.digest([t[1].anchor for t in tasks]):
             panels.append(tasks)
     if len(panels) < 4 and any("qualification" in r for r in history):
@@ -372,6 +444,26 @@ def _enterprise_losses(before, after):
     return losses
 
 
+def _comparison(control, records, tested, *, baseline_ready=True):
+    """Describe audit differences after retention, independent of the published winner."""
+    summary = {records[i]["role"]: grade.change_from(control) for i, (_, grade) in tested.items()}
+    if not baseline_ready or len(records) != 2 or set(tested) != {0, 1} or control.invalid or control.harm:
+        status = "incomplete"
+    elif records[0]["parent"] != records[1]["parent"]:
+        status = "different_parent"
+    elif not records[0].get("provider") or records[0]["provider"] != records[1].get("provider"):
+        status = "unmatched_provider"
+    elif any(r.get("attempts", 1) != 1 for r in records):
+        status = "unmatched_attempts"
+    else:
+        status = "matched"
+        summary["versus_current"] = tested[1][1].change_from(tested[0][1])
+    # Beating a weaker sibling may just recover hits the incumbent already had.
+    gain = (status == "matched" and summary["challenger"]["kind"] == "coverage"
+            and summary["versus_current"]["kind"] == "coverage")
+    return {"status": status, "audit_gain_over_both": gain, **summary}
+
+
 def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), focus=None, registry=None,
                require_forecast=False):
     """A researcher earns publication by improving the next child on an independent panel."""
@@ -382,14 +474,30 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     champion = SEED if rollback else inherited
     guide = SEED_REVISE if rollback else last.get("researcher", SEED_REVISE)
     pending = None if rollback else last.get("challenger")
-    selection = deck("selection", n)
-    audit = deck("audit", n)
+    diagnostic = practice = None
+    if registry is not None:
+        from . import arena_league, hypotheses
+        checkpoint = registry.store.get(arena_league.KEY)
+        diagnostic = arena_league.feedback(checkpoint, champion["learn"])
+        if diagnostic:
+            practice = checkpoint
+    selection = _panel("selection", n, practice)
+    audit = _panel("audit", n, practice)
     before = grade(champion["learn"], selection)
     control = grade(champion["learn"], audit)
-    if before.invalid or before.harm or control.invalid or control.harm:
+    baseline_failed = bool(before.invalid or before.harm or control.invalid or control.harm)
+    if baseline_failed and practice:
+        # A failure on a new experiment alone must not displace a qualified
+        # incumbent. Keep the failure visible and deny promotion this round.
+        original = [grade(champion["learn"], deck(phase, n)) for phase in ("selection", "audit")]
+        baseline_failed = any(g.invalid or g.harm for g in original)
+    if baseline_failed:
         rollback = True
         champion, guide, pending = SEED, SEED_REVISE, None
         before, control = grade(SEED_LEARN, selection), grade(SEED_LEARN, audit)
+        if practice:
+            diagnostic = arena_league.feedback(practice, SEED_LEARN)
+    baseline_ready = not (before.invalid or before.harm or control.invalid or control.harm)
     history = [before.row()]
     archive = [champion]
     for entry in ([] if rollback else last.get("archive", [])):
@@ -412,15 +520,18 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     if focus in ("precision", "coverage", "transfer"):
         feedback["research_focus"] = focus
     references = []
-    practice = None
     if registry is not None:
-        from . import arena_league, hypotheses
         feedback["experience"] = hypotheses.experience(registry, references)
-        checkpoint = registry.store.get(arena_league.KEY)
-        diagnostic = arena_league.feedback(checkpoint, champion["learn"])
         if diagnostic:
-            practice = checkpoint
             feedback["arena"] = diagnostic
+    # In arena trials alternate who nominates the common parent. The two
+    # instructions still come from independently executed research programs.
+    matched_parent = None
+    if practice and len(researchers) == 2:
+        try:
+            matched_parent = Program(researchers[n % 2], "revise").run(history).value[0]
+        except Invalid:
+            pass  # The invalid researcher gets an explicit failed receipt below.
     records, proposals = [], []
     stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
                    len(last.get("history", [])))
@@ -428,7 +539,12 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
         receipt = {"role": "current" if i == 0 else "challenger", "researcher": evolution.digest(source)[:16]}
         records.append(receipt)
         try:
-            candidate, index, prediction = _author(provider, archive, source, history, feedback, stalled)
+            attempts = getattr(provider, "attempts", None)
+            start = len(attempts) if isinstance(attempts, list) else None
+            candidate, index, prediction = _author(provider, archive, source, history, feedback, stalled,
+                                                   matched_parent=matched_parent)
+            if start is not None:
+                receipt["attempts"] = len(attempts) - start
             if hasattr(provider, "name"):
                 receipt["provider"] = provider.name
             token = identifier(candidate)
@@ -480,10 +596,12 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
             records[i]["result"] = "regression"
             continue
         tested[i] = (entry, measured)
-        if score.beats(before) and measured.beats(control) and (best is None or measured.beats(tested[best][1])):
+        if (baseline_ready and score.beats(before) and measured.beats(control)
+                and (best is None or measured.beats(tested[best][1]))):
             best = i
+    comparison = _comparison(control, records, tested, baseline_ready=baseline_ready)
     promoted = best is not None
-    evolved = best == 1 and 0 in tested and tested[1][1].beats(tested[0][1])
+    evolved = best == 1 and comparison["status"] == "matched" and tested[1][1].beats(tested[0][1])
     if evolved:
         guide = researchers[1]
     if promoted:
@@ -501,11 +619,12 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
               "researcher": evolution.digest(guide)[:16], "rollback": rollback, "children": records,
               "selection_panel": evolution.digest([t[1].anchor for t in selection]),
               "audit_panel": evolution.digest([t[1].anchor for t in audit])}
-    if proposals:
-        record["retention"] = {"decks": len(panels), "hits": sum(len(g.hits) for _, g in panels),
-                               "enterprise_episodes": len(enterprise),
-                               "solved_contracts": len(solved),
-                               "rejected": sum(child["result"] == "regression" for child in records)}
+    if practice:
+        record["arena_panel"] = True
+    record["retention"] = {"decks": len(panels), "hits": sum(len(g.hits) for _, g in panels),
+                           "enterprise_episodes": len(enterprise), "comparison": comparison,
+                           "solved_contracts": len(solved), "contract_gaps": _contract_gaps(contracts),
+                           "rejected": sum(child["result"] == "regression" for child in records)}
     state = {"generation": n, "version": VERSION, "champion": champion, "researcher": guide,
              "challenger": challenger or (pending if not tested else None), "archive": list(saved.values())[:MAX_ARCHIVE],
              "history": ([record] + last.get("history", []))[:16]}
@@ -594,6 +713,7 @@ def train(engine, provider, *, require_forecast=False):
                           generation=record["generation"], active=record["active"], previous=record["old"],
                           memory_focus=focus, audit_panel=record["audit_panel"], selection_panel=record["selection_panel"],
                           promoted=record["learner_promoted"] and child.get("child") == record["active"],
+                          comparison=record["retention"]["comparison"], contract_gaps=record["retention"]["contract_gaps"],
                           researcher_promoted=record["researcher_promoted"], rollback=record["rollback"], **metrics)
     if any("hypothesis" in child for child in record["children"]):
         hypotheses.run(engine)
