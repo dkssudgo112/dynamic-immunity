@@ -21,9 +21,16 @@ def main():
     from dynamic_immunity.immune import observer
 
     packet = json.loads(sys.stdin.buffer.read(4_194_305))
-    if set(packet) != {"fit", "dev", "baseline", "job"}:
+    expected = {"fit", "dev", "baseline", "job"}
+    if "rank_code" in packet.get("job", {}).get("proposal", {}):
+        expected.add("timing")
+    if set(packet) != expected:
         raise SystemExit(3)
     study = {"parts": [packet["fit"], packet["dev"], None], "baseline": packet["baseline"]}
+    if "timing" in packet:
+        if type(packet["timing"]) is not list or len(packet["timing"]) != 2:
+            raise SystemExit(3)
+        study["timing"] = packet["timing"]
     try:
         result = observer._trial(study, packet["job"])
     except (ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):

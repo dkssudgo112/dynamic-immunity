@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .. import memory
 from . import observer_model as model
+from . import review_choice
 from .program import Invalid, Program, check
 
 MAX_CALLS = 6
@@ -70,6 +71,7 @@ def initial():
 
 
 def packet(study, bank):
+    last_choice = bank.get("last_choice", {})
     return {
         "rounds_remaining": MAX_CALLS - len(study.get("rounds", [])),
         "trials_remaining": MAX_JOBS - len(study["trials"]),
@@ -89,6 +91,8 @@ def packet(study, bank):
             if study.get("baseline", {}).get("reviews") and item["study"] != study.get("id")
         ],
         "experience": bank["past"][-8:],
+        "prior_choice_experiment": (last_choice.get("summary") if last_choice.get("study") != study.get("id")
+                                    and study.get("timing") else None),
     }
 
 
@@ -186,10 +190,11 @@ def _order(code, states):
 
 def _worker(job, study):
     # No inherited DB handle, approval bus, credential, model provider, test split or executable text.
-    payload = json.dumps(
-        {"fit": study["parts"][0], "dev": study["parts"][1], "baseline": study["baseline"], "job": job},
-        separators=(",", ":"),
-    ).encode("ascii")
+    request = {"fit": study["parts"][0], "dev": study["parts"][1], "baseline": study["baseline"], "job": job}
+    if "rank_code" in job["proposal"]:
+        check(study.get("timing"))
+        request["timing"] = study["timing"][:2]
+    payload = json.dumps(request, separators=(",", ":")).encode("ascii")
     check(len(payload) <= 4_194_304)
     env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
     try:
@@ -218,11 +223,23 @@ def _identity(job):
     parts = [proposal["code"], job["pipeline"], job["sample"]]
     if "review_code" in proposal:
         parts.append(proposal["review_code"])
+    if "rank_code" in proposal:
+        parts.append(proposal["rank_code"])
     return memory.fingerprint(parts)
 
 
 def _record(bank, trial, baseline, *, study_id=None):
     family = trial["family"]
+    if study_id and "allocation" in trial:
+        # Retain just the last development contrast across studies. The
+        # evaluator's held-out outcomes never enter the research prompt.
+        bank["last_choice"] = {
+            "study": study_id,
+            "summary": {
+                "rank_code": trial["proposal"]["rank_code"],
+                "allocation": review_choice.feedback(trial["allocation"]),
+            },
+        }
     stats = bank["families"].setdefault(family, {"attempts": 0, "wins": 0, "failures": 0, "gain": 0, "best": 0, "units": 0})
     delta = round((model.rank(trial["dev"]) - baseline) * 10000) if "dev" in trial else -10000
     # A better aggregate rank with displaced decisions is not evidence
@@ -445,6 +462,7 @@ def seal(study):
     else:
         study["phase"] = "rejected"
         study.pop("parts")
+        study.pop("timing", None)
 
 
 def record_verdict(bank, trial, test, passed):

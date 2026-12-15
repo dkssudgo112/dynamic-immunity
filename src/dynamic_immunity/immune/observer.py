@@ -11,7 +11,7 @@ from ..control import observation as events
 from ..control.long_cases import DAY
 from ..control.observation import ACTIVE, SETTINGS, STUDY
 from ..defender.providers import ProviderError, extract_json
-from . import library
+from . import library, review_choice
 from . import observer_model as model
 from . import research_lab as lab
 from .program import Invalid, check
@@ -52,6 +52,20 @@ whether a shared tuple also had an incident. usable_fit marks whether any shared
 Prior review measurements are historical suggestions for review_code only, never tool inputs.
 Unverified review measurements changed no development alert despite fit support. Consider
 retesting them only when fresh reviews are available. They have no demonstrated benefit.
+If choice_fields is available, you may add rank_code alongside review_code to test how to
+spend one research review per occupied minute. Define def rank(counts) returning [priority],
+one integer in 0..1000000. Only choice_fields are available to rank. Minute counts are known
+at close, prior-hour frequencies exclude this minute. Pending means already selected with no
+outcome yet. Higher wins, ties keep earliest. Votes appear strictly after both minute close
+plus one hour and actual completion. Compare first, repeat and proposed on the same records.
+proposal_delta counts changes relative to the named control. Check displaced incidents as
+well as new ones selected. Repeat counts normal votes and incidents across the category
+but counts pending reviews only for the exact fact. Do not trade detections for coverage.
+selected_by_stage covers all simulated review slots. one_pending means requesting a second
+judgement before the first has returned. one_completed means confirming an earlier normal vote.
+improved_over_controls requires strict gains over both controls without displacing previously
+sampled incidents. The prior choice experiment reports development only. This simulation
+cannot reorder live reviews or authorize a change.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -128,6 +142,7 @@ def start(engine):
         return {"waiting": "need 100 reviewed principals", "available": len(rows)}
     a, b = (rows[len(rows) * n // 5]["ts"] for n in (3, 4))
     parts = [[], [], []]
+    timing = [[], [], []]
     late = [0, 0]
     for i, row in enumerate(rows):
         phase = int(row["ts"] >= a) + int(row["ts"] >= b)
@@ -138,6 +153,7 @@ def start(engine):
             continue
         signal = row["fact"]
         counts = json.loads(row["counts"])
+        timing[phase].append([row["ts"], row["reviewed_at"]])
         parts[phase].append(
             [
                 i,
@@ -158,10 +174,11 @@ def start(engine):
     cut = baseline.get("cut")
     if cut is None:
         cut = model.choose_cut(base_dev)
-    key = memory.fingerprint([tenant, parts, rows[-1]["ts"]])
+    key = memory.fingerprint([tenant, parts, timing, rows[-1]["ts"]])
     study = {
         "id": key,
         "parts": parts,
+        "timing": timing,
         "late": late,
         "sizes": list(map(len, parts)),
         "trials": [],
@@ -209,6 +226,13 @@ def blind_spots(rows, pairs, cut):
     return sorted(gaps, key=lambda g: -g["errors"] / g["cases"])[:6]
 
 
+def _can_rank(study):
+    base = study["baseline"]
+    incumbent = base["model"]
+    return bool(study.get("timing") and base.get("reviews") and base.get("test_support")
+                and base.get("preserve_development") and incumbent.get("anchor", incumbent)["code"] == model.ZERO)
+
+
 def brief(engine, study=None):
     study = study or _read(engine)[0]
     check(study["phase"] == "queued")
@@ -227,6 +251,10 @@ def brief(engine, study=None):
             report["code"] = trial["proposal"]["code"]
             if "review_code" in trial["proposal"]:
                 report["review_code"] = trial["proposal"]["review_code"]
+            if "rank_code" in trial["proposal"]:
+                report["rank_code"] = trial["proposal"]["rank_code"]
+                if "allocation" in trial:
+                    report["allocation"] = review_choice.feedback(trial["allocation"])
         for field in ("dev_changes", "support_changes"):
             if "new_context" in trial.get(field, {}):
                 # Keep the size of a rare new category local.
@@ -245,6 +273,7 @@ def brief(engine, study=None):
         "fields": dict(enumerate(events.FIELDS)),
         "review_fields": (dict(enumerate(events.REVIEW_FIELDS, len(events.FIELDS)))
                           if study["baseline"].get("reviews") else {}),
+        "choice_fields": dict(enumerate(review_choice.CHOICE_FIELDS)) if _can_rank(study) else {},
         "concepts": sorted(library.VOCAB),
         "fit_presence_normal_incident": _coverage(study["parts"][0]),
         "fit_contrasts": model.contrasts(fit, study["baseline"]["model"]),
@@ -259,7 +288,12 @@ def brief(engine, study=None):
 
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
-    check(type(proposal) is dict and set(proposal) - {"review_code"} == required)
+    check(type(proposal) is dict and set(proposal) - {"review_code", "rank_code"} == required)
+    if "rank_code" in proposal:
+        check("review_code" in proposal and type(proposal["rank_code"]) is str
+              and 0 < len(proposal["rank_code"]) <= 1600)
+        if compile_program:
+            review_choice.ranker(proposal["rank_code"])
     if "review_code" in proposal:
         review_code = proposal["review_code"]
         check(type(review_code) is str and 0 < len(review_code) <= 2000)
@@ -296,6 +330,14 @@ def _trial(study, job):
         evidence = (fit, dev) if base.get("test_support") else None
         result = model.compare(base, earlier, learner, pairs, new_context=unknown, evidence=evidence,
                                review_code=proposal.get("review_code"))
+        if "rank_code" in proposal:
+            check(_can_rank(study))
+            template = base["model"]
+            if "anchor" not in template:
+                template = {**learner, "anchor": template}
+            result["allocation"] = review_choice.compare(
+                (fit, dev), study["timing"][:2], template, base["cut"], proposal["review_code"], proposal["rank_code"]
+            )
         return {"proposal": proposal, **result}
     # Reproduce the original measurement for studies frozen before this protocol.
     cut = model.choose_cut(pairs)
@@ -420,6 +462,14 @@ def assess(engine):
             support = model.support_gate(rows, best["model"], after, best["cut"])
             test["support_changes"] = support
             delta["passed"] = delta["passed"] and support["passed"]
+            if "allocation" in replay:
+                # Only the independent evaluator sees test outcomes. This
+                # diagnostic never supplies counts to the approved model.
+                proposal = best["proposal"]
+                test["allocation"] = review_choice.compare(
+                    list(map(_rows, study["parts"])), study["timing"], best["model"], base["cut"],
+                    proposal["review_code"], proposal["rank_code"],
+                )
         passed = (delta["passed"] and model.rank(best["dev"]) >= model.rank(base["dev"])
                   and (not base.get("preserve_development") or replay["dev_changes"]["passed"]))
     except Invalid:
@@ -428,6 +478,7 @@ def assess(engine):
     study["test"] = test
     study["phase"] = "review" if passed else "rejected"
     parts = study.pop("parts")
+    study.pop("timing", None)
     if passed:
         # Only development measurements for read-only robustness checks while approval is pending.
         # Drop the grouping key. Independent rows never return to any research worker.
@@ -520,7 +571,8 @@ def status(engine):
         result["last_invalid_model"] = store.get("observer_invalid")
     if store.get(STUDY):
         study, _ = _read(engine)
-        result["study"] = {k: v for k, v in study.items() if k not in ("parts", "review_inputs", "trials", "baseline", "candidate")}
+        private = {"parts", "timing", "review_inputs", "trials", "baseline", "candidate"}
+        result["study"] = {k: v for k, v in study.items() if k not in private}
         result["study"]["trials"] = [{k: v for k, v in r.items() if k != "model"} for r in study["trials"]]
         result["study"]["baseline"] = study["baseline"]["dev"]
         if study.get("candidate"):
@@ -581,6 +633,11 @@ def _summary(study):
         if study["candidate"]["record"]["model"]["support"].get("reviews"):
             context += ("Earlier reviews used · at least two other principals with normal decisions "
                         "and no incident for the same signal in the review window\n")
+    if "allocation" in evidence:
+        allocation = evidence["allocation"]
+        displaced = allocation["first"]["proposal_delta"]["displaced"]
+        context += (f"Research simulation only · {displaced} previously sampled incidents displaced "
+                    "versus first arrival. Approval does not reorder reviews.\n")
     body = (
         f"Study {study['id'][:16]} · {jobs} experiments · {study.get('spent', 0)} compute units\n"
         f"Independent cases {study['sizes'][2]} · true positives {before['tp']} to {after['tp']} · "

@@ -256,7 +256,7 @@ class Trial(control.Isolated):
         self.assertRaises(Invalid, observer.assess, self.engine)
         self.assertIsNone(self.store.get(events.ACTIVE))
 
-    def support_study(self, *, legacy=False, conflict=False, known=False, feedback=False):
+    def support_study(self, *, legacy=False, conflict=False, known=False, feedback=False, rank_code=None):
         self.study()
         study, _ = observer._read(self.engine)
         base = study["baseline"]
@@ -285,8 +285,60 @@ class Trial(control.Isolated):
         job = dict(proposal(), code="def observe(counts):\n    return [counts[1]]")
         if feedback:
             job["review_code"] = "def observe(counts):\n    return [counts[27]]"
+        if rank_code:
+            job["rank_code"] = rank_code
         observer.write(self.engine, proposal=job)
         return observer._read(self.engine)[0]
+
+    def test_model_authored_review_choice_is_blind_replayed_and_cannot_change_the_queue(self):
+        import subprocess
+
+        source = "def rank(counts):\n    return [counts[1]+counts[5]]"
+        run = subprocess.run
+        packets = []
+
+        def inspect(*args, **kwargs):
+            packets.append(json.loads(kwargs["input"]))
+            return run(*args, **kwargs)
+
+        with patch.object(lab.subprocess, "run", side_effect=inspect):
+            study = self.support_study(feedback=True, rank_code=source)
+        self.assertEqual(len(packets), 1)
+        self.assertEqual(packets[0]["timing"], study["timing"][:2])
+        self.assertNotIn("timing", observer.status(self.engine)["study"])
+        packet = observer.brief(self.engine)
+        self.assertNotIn("timing", packet)
+        self.assertEqual(packet["choice_fields"][5], "fact_pending")
+        trial, = study["trials"]
+        self.assertEqual(trial["method"], "supported")
+        self.assertEqual(set(trial["allocation"]), {"first", "repeat", "proposed"})
+        self.assertFalse(trial["allocation"]["proposed"]["passed"])
+        bank = self.store.get(lab.ARCHIVE)
+        self.assertIsNone(lab.packet(study, bank)["prior_choice_experiment"])
+        previous = lab.packet(dict(study, id="future"), bank)["prior_choice_experiment"]
+        self.assertEqual(previous["rank_code"], source)
+        self.assertEqual(previous["allocation"], packet["attempts"][0]["allocation"])
+        before = observer.brief(self.engine, study)
+        study["timing"][2] = [["unavailable"]]
+        self.assertEqual(observer.brief(self.engine, study), before)
+        self.assertEqual(observer._trial(study, trial["job"])["allocation"], trial["allocation"])
+        alt = dict(trial["proposal"], rank_code="def rank(counts):\n    return [0]")
+        self.assertNotEqual(lab._identity(dict(trial["job"], proposal=alt)), trial["signature"])
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertTrue(result["changes"]["passed"])
+        self.assertFalse(result["allocation"]["proposed"]["passed"])
+        self.assertEqual(self.store.get(lab.ARCHIVE)["last_choice"], bank["last_choice"])
+        sealed, _ = observer._read(self.engine)
+        self.assertNotIn("timing", sealed)
+        self.assertIn("does not reorder reviews", observer._summary(sealed)[1])
+        self.assertNotIn("rank_code", json.dumps(sealed["candidate"]))
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
+    def test_invalid_selector_or_missing_review_cannot_enter_a_study(self):
+        self.assertRaises(Invalid, observer.validate, dict(proposal(), rank_code="def rank(counts):\n    return [1]"))
+        self.assertRaises(Invalid, observer.validate,
+                          dict(proposal(), review_code=m.ZERO, rank_code="def rank(counts):\n    return [open(1)]"))
 
     def test_review_program_crosses_worker_is_remembered_and_still_needs_approval(self):
         from dynamic_immunity.outbox import review
