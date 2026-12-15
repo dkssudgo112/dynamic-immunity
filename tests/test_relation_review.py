@@ -191,6 +191,23 @@ class Review(unittest.TestCase):
         with patch.object(view, "MAX_BATCH", 1), self.assertRaises(ValueError):
             self.compare([row(1), row(1, 2)])
 
+    def test_limit_releases_input_before_exception_traceback_is_discarded(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "batch"
+            path.write_text((json.dumps(row(1)) + "\n") * 2, encoding="ascii")
+            # Keep the actual reader alive as an exception traceback can do.
+            reader = view.read(path, 2 * 28800)
+            try:
+                with (
+                    patch.object(view, "read", return_value=reader),
+                    patch.object(view, "MAX_BATCH", 1),
+                    self.assertRaises(ValueError),
+                ):
+                    view.compare(path, 2 * 28800)
+                self.assertIsNone(reader.gi_frame)
+            finally:
+                reader.close()
+
     def test_frequency_score_forgets_expired_bins(self):
         control = view.Frequencies()
         values = [(0,) * 36, (1,) * 36]

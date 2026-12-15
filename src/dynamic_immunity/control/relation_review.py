@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, deque
+from contextlib import closing
 from hashlib import sha256
 from itertools import groupby
 from math import log2
@@ -112,11 +113,17 @@ def read(path, now):
 
 
 def compare(path, now, *, references=False, depth=1):
+    # groupby can still hold the open reader when a batch fails validation.
+    with closing(read(path, now)) as stream:
+        return _compare(stream, references, depth)
+
+
+def _compare(stream, references, depth):
     name, method = profile()
     history, control = History(), Frequencies()
     result = []
     first = None
-    for t, batch in groupby(read(path, now), key=lambda x: x[0]):
+    for t, batch in groupby(stream, key=lambda x: x[0]):
         if first is None:
             first = t
         require(t - first < MAX_WINDOWS)
