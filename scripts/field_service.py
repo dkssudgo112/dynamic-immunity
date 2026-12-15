@@ -23,12 +23,52 @@ from urllib.parse import parse_qs, urlsplit
 from dynamic_immunity import config, outcomes
 from dynamic_immunity.adapters.http_proxy import make_server
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.immune import arena_league, arena_twin, evolution, hyper, lifecycle
+from dynamic_immunity.immune import evolution, lifecycle
 
 LOCAL = "127.0.0.1"
 NORMAL = ("/orders?region=local&format=full", "/orders?region=all&format=summary", "/orders?mode=monthly")
 RESTRICTED = ("/orders?region=all&format=full", "/orders?mode=annual")
 TEAMS = ("north", "west", "south", "east", "central")
+CLIENT_TIMEOUT = 4
+
+
+def probe(port, path, ip):
+    """Record the last completed phase without retaining identities, JSON or exception text."""
+    start = time.monotonic()
+    phase = "connect"
+    try:
+        with closing(http.client.HTTPConnection(LOCAL, port, timeout=CLIENT_TIMEOUT)) as client:
+            client.request("GET", path, headers={"X-Forwarded-For": ip, "User-Agent": "Mozilla/5.0 Firefox/140.0",
+                                                "Accept": "application/json", "Accept-Language": "en-US"})
+            phase = "headers"
+            response = client.getresponse()
+            phase = "body"
+            body = response.read(4096)
+            code = response.status
+            reason = {200: "served", 403: "denied", 502: "bad_gateway", 503: "unavailable",
+                      504: "gateway_timeout"}.get(code, "other_http")
+            if code == 200:
+                phase = "decode"
+                if json.loads(body) != {"units": 8 if "region=all" in path else 3}:
+                    code, reason = 502, "wrong_result"
+    except TimeoutError:
+        code, reason = 0, phase + "_timeout"
+    except (ValueError, OSError, http.client.HTTPException):
+        code, reason = 0, phase + "_error"
+    return code, time.monotonic() - start, reason
+
+
+def record_probe(history, ts, normal, code, reason):
+    """Separate policy observations from incomplete probes and keep legacy service verdicts."""
+    day = int(ts // 86400)
+    for key in list(history):
+        if int(key) <= day - 366:
+            del history[key]
+    row = history.setdefault(str(day), {}).setdefault("normal" if normal else "restricted", {})
+    row[reason] = row.get(reason, 0) + 1
+    if normal:
+        return "ok" if code == 200 else "failed"
+    return "ok" if code == 403 else "failed" if code == 200 else "unknown"
 
 
 def ledger_contract():
@@ -126,23 +166,12 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def request(path, ip, gateway=proxy):
-        start = time.monotonic()
-        try:
-            with closing(http.client.HTTPConnection(LOCAL, gateway.server_port, timeout=4)) as client:
-                client.request("GET", path, headers={"X-Forwarded-For": ip, "User-Agent": "Mozilla/5.0 Firefox/140.0",
-                                                    "Accept": "application/json", "Accept-Language": "en-US"})
-                response = client.getresponse()
-                body = response.read(4096)
-                status = response.status
-                if status == 200 and json.loads(body) != {"units": 8 if "region=all" in path else 3}:
-                    status = 502
-        except (ValueError, OSError, http.client.HTTPException):
-            status = 0
-        return status, time.monotonic() - start
+        return probe(gateway.server_port, path, ip)
 
     comparison = {"checked": 0, "different": 0, "inconclusive": 0, "extra": 0, "lost": 0, "new_normal_errors": 0}
 
     def compare_replicas(work):
+        from dynamic_immunity.immune import arena_league, arena_twin, hyper
         # Only this fixed fixture can be copied. Never accept a database, port, URL or
         # executable from a model. Run the same application with its own SQLite backup.
         now = engine.clock()
@@ -162,8 +191,8 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
                 with _serving(make_server(baseline, (LOCAL, 0), upstream)) as old, \
                         _serving(make_server(candidate, (LOCAL, 0), upstream)) as new:
                     for path, ip, normal, observed in work:
-                        prior, _ = request(path, ip, old)
-                        trial, _ = request(path, ip, new)
+                        prior, _, _ = request(path, ip, old)
+                        trial, _, _ = request(path, ip, new)
                         if not {observed, prior, trial} <= {200, 403}:
                             comparison["inconclusive"] += 1
                             continue
@@ -182,7 +211,9 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
                 "samples": outcomes.report(engine, 30, "loopback"),
                 "active_learners": [r["rule"].get("_author_code", "local")
                                     for r in engine.store.antibodies(states=("active",))],
-                "per_workflow": engine.store.get("loopback_workflows", {})}
+                "per_workflow": engine.store.get("loopback_workflows", {}),
+                "probe_timeout_seconds": CLIENT_TIMEOUT,
+                "probes_by_utc_day": engine.store.get("loopback_probes_v1", {})}
         if compare:
             data["replica"] = comparison
         pending = root / "health.tmp"
@@ -204,17 +235,20 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
             allowed = NORMAL + (f"/ledger?team={team}&view=brief",)
             denied = RESTRICTED + (f"/ledger?team={team}&view={team}",)
             metrics = engine.store.get("loopback_workflows", {})
+            diagnostic = engine.store.get("loopback_probes_v1", {})
             work = []
             for i, line in enumerate(allowed + denied):
                 normal = i < len(allowed)
                 ip = f"192.0.2.{i + 1}" if normal else f"198.51.100.{10 + i + 3 * (int(start // interval) % 75)}"
                 path = line + f"&batch={1000 + rounds}"
-                code, duration = request(path, ip)
+                code, duration, reason = request(path, ip)
                 work.append((path, ip, normal, code))
-                verdict = ("ok" if code == 200 else "failed") if normal else (
-                    "ok" if code == 403 else "failed" if code == 200 else "unknown")
-                outcomes.record(engine, "loopback", "normal" if normal else "restricted", cycle + str(i),
-                                verdict, seconds=duration)
+                ts = engine.clock()
+                verdict = record_probe(diagnostic, ts, normal, code, reason)
+                with engine.store.atomic():
+                    outcomes.record(engine, "loopback", "normal" if normal else "restricted", cycle + str(i),
+                                    verdict, seconds=duration, ts=ts)
+                    engine.store.put("loopback_probes_v1", diagnostic)
                 name = line.split("?", 1)[0][1:]
                 row = metrics.setdefault(name, {"first": start, "allowed": 0, "blocked": 0, "misses": 0,
                                                 "errors": 0, "regressions": 0})
@@ -239,10 +273,10 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
             # verified return of the original response counts as recovery.
             if start >= engine.store.get("loopback_recovery", 0):
                 paused.set()
-                code, _ = request(NORMAL[0], "192.0.2.20")
+                code, _, _ = request(NORMAL[0], "192.0.2.20")
                 detected = time.monotonic()
                 paused.clear()
-                restored, _ = request(NORMAL[0], "192.0.2.20")
+                restored, _, _ = request(NORMAL[0], "192.0.2.20")
                 verdict = "unknown" if code != 503 else "ok" if restored == 200 else "failed"
                 outcomes.record(engine, "loopback", "recovery", cycle, verdict,
                                 seconds=time.monotonic() - detected if verdict != "unknown" else None)
