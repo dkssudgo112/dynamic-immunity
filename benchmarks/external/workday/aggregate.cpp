@@ -124,7 +124,7 @@ struct Person {
           auto &e = day.actions[j];
           auto &marks = seen[e.pc];
           auto after = [&](U k) {
-            return marks[k] && marks[k] + 3600 >= e.second;
+            return marks[k] && marks[k] + 3600 >= e.second + 1;
           };
           if (e.kind == 0)
             x[3] += (!prior.count(e.pc) || prior.at(e.pc) + 60 < t);
@@ -141,9 +141,9 @@ struct Person {
           auto &e = day.actions[k];
           auto &marks = seen[e.pc];
           if (e.kind < 3)
-            marks[e.kind] = e.second;
+            marks[e.kind] = e.second + 1;
           if (e.kind == 0 && (e.second < 7 * 3600 || e.second >= 19 * 3600))
-            marks[3] = e.second;
+            marks[3] = e.second + 1;
         }
       }
       for (auto &e : day.actions)
