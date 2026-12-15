@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [workday review](benchmarks/external/workday/README.md) across five channels, weekly workload simulation and restartable scoped memory. Publish six model turns and two held-out evaluations. Distinguish policy, transport and service outcomes in the loopback fixture.
+
 - Add [timed contact review](benchmarks/external/relations/README.md) under `immunity access-review --compare-relations`. Publish frozen five-generation results, contact display costs, history comparisons and three offline rebuilds. Keep the original account review default.
 
 - Compare fixed, pressure-based and model-authored access review schedules under one daily ceiling. The [LANL workload and context study](benchmarks/external/capacity/README.md) records losses from both the selected schedule and added observations. The default queue stays intact.

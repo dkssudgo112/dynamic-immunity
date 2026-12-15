@@ -298,6 +298,8 @@ In a [four-corpus transfer study](benchmarks/external/CONTEXT.md), six further m
 
 The [network study](benchmarks/external/NETWORK.md) compares six generations on later CTU-13 captures. The forest with AI additions flagged 30 of 824 marked source windows, up from 1 for the original forest and 9 with a relaxed threshold. Gains stalled after generation two. There were 161 further flags with no reliable label. `immunity flow-review` compares these methods offline on pseudonymous local flow records and optional independent labels. It cannot block traffic.
 
+In a [five-stream daily review](benchmarks/external/workday/README.md), the model-written ranking reached 42 of 52 and 45 of 99 simulated incidents. The selected control reached 33 and 17. Gains stalled after one generation and the trial displaced prior hits. `immunity workday-review` compares them offline with optional private history and a weekly review budget.
+
 The [login relationship study](benchmarks/external/relations/README.md) found no sustained gain across five usable model generations. The existing account score recovered 20 of 129 marked account-windows, the new contact score 13 and the selected AI proposal none. Use `immunity access-review --compare-relations` to compare the exploratory scores on timed summaries offline.
 
 Compare how to spend 30 daily reviews with [adaptive eight-hour budgets](benchmarks/external/capacity/README.md). The development-selected allocation recovered 17 of 129 marked account-shifts against 20 for fixed quotas. `immunity access-review --compare-budget` keeps the original ordering visible and accepts separate exercise marks.

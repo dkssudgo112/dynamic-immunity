@@ -1,0 +1,71 @@
+name: Workday evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [later, transfer]
+    env:
+      PHASE: ${{ matrix.phase }}
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install clean wheel, verify published decisions and test the two readers
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          python -I -m venv "$RUNNER_TEMP/runtime"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/workday-replay.txt
+          "$py" -I -c 'from dynamic_immunity.control import workday_review as w; import sys,pathlib; assert pathlib.Path(w.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix)); w.trial()'
+          "$py" benchmarks/external/check_workday.py
+          "$py" -u benchmarks/external/workday/selftest.py
+      - name: Read only the pinned release without extracting archive filenames
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/workday"
+          r=benchmarks/external/workday
+          name=r4.2
+          if [[ "$PHASE" == transfer ]]; then name=r5.2; fi
+          "$py" -u "$r/corpus.py" "$work" "$name" --threads 3 --fetch
+          "$py" -u "$r/corpus.py" "$work" answers --fetch
+          "$py" -u "$r/crosscheck.py" "$work" "$name"
+      - name: Verify all development choices without model credentials
+        if: matrix.phase == 'later'
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/workday"
+          py="$RUNNER_TEMP/runtime/bin/python"
+          "$py" -u benchmarks/external/workday/grade.py "$work" development
+          "$py" -u benchmarks/external/workday/study.py "$work" --verify
+      - name: Recompute every held-out ranking and check the installed comparison
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/workday"
+          r=benchmarks/external/workday
+          "$py" -u "$r/grade.py" "$work" "$PHASE"
+          "$py" -u "$r/audit.py" "$work" "$PHASE" --verify
+          "$py" -u "$r/allowance.py" "$work" "$PHASE" --verify
+          "$py" -u "$r/parity.py" "$work" "$PHASE"

@@ -1,0 +1,3850 @@
+{
+  "coverage": {
+    "accounts_days": 163263,
+    "cases": 52,
+    "dates": 261,
+    "eligible": 643,
+    "previous": 7,
+    "slots": 2604,
+    "start": 240,
+    "stop": 501,
+    "targets": 643,
+    "truth": {
+      "by_channel": {
+        "device": 2134,
+        "email": 278,
+        "file": 5,
+        "http": 2354,
+        "logon": 124
+      },
+      "cases": 52,
+      "details": 4895,
+      "distinct_events": 4895,
+      "unmatched": 0
+    }
+  },
+  "data": {
+    "accounts": 1000,
+    "days": 501,
+    "events": {
+      "device": 405380,
+      "email": 2629979,
+      "file": 445581,
+      "http": 28434423,
+      "logon": 854859
+    },
+    "groups": "af6a2f12c35282040bc4bc1570c72c1ec380b2b703962ed99b288282beef146c",
+    "origin": 14611,
+    "rows": 330452,
+    "tags": "444aee31ff774becd2aaf4dfd7cff83b33151a1e2c61c5b365e11af67b711a71"
+  },
+  "decision": {
+    "passed": false,
+    "path": [
+      58,
+      65,
+      65,
+      65,
+      65,
+      65,
+      65
+    ],
+    "requirements": {
+      "beats_fixed": true,
+      "breadth": true,
+      "complete": true,
+      "incidents": true,
+      "no_decline": true,
+      "paired": false,
+      "preserves_cases": false,
+      "preserves_days": false,
+      "time": true,
+      "two_gains": false
+    }
+  },
+  "fixed": [
+    "blind",
+    "volume",
+    "auth",
+    "summary",
+    "personal",
+    "peer",
+    "combined",
+    "plus_blind",
+    "plus_volume",
+    "plus_auth",
+    "plus_summary",
+    "plus_personal",
+    "plus_peer",
+    "isolation"
+  ],
+  "frozen": "1d36f1739ec9b4b2b37316285ad81ca160549bee6de52bac8c413ef8f80ef989",
+  "phase": "later",
+  "programs": {
+    "auth": {
+      "1": {
+        "actors": 93,
+        "delay_median_low": 0,
+        "first_day": 4,
+        "hits": 6,
+        "incidents": 6,
+        "matched": "ebc8f89e13250e65bd0fd846fea2f08ef5ead8104d0c5bb752c277b9f1bd0a1b",
+        "new_incidents": 6,
+        "order": "7c8b13dab902b8c62331de2c343720f927faab00e82d5642aebca2f4fae39c8c",
+        "positive_actors": 6,
+        "reached": "16c063c51716f58de516f391bc68bb7221289466e351b564004003382273974b",
+        "slots": 261
+      },
+      "10": {
+        "actors": 237,
+        "delay_median_low": 0,
+        "first_day": 15,
+        "hits": 37,
+        "incidents": 23,
+        "matched": "a5d212ac2e1a011b2f4b7a5bf75a1161c8b54337b52bacb755c6d240aa3bbda7",
+        "new_incidents": 22,
+        "order": "6cbcf48ac2760d42f86b9d9f1b5f604aa3c3c8ef67d00a9eaf15a1da68b70534",
+        "positive_actors": 23,
+        "reached": "0d3226a24f0519a7aa0ace1fc73d78e153ca556948375eb2cb2b9cd53d44e893",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 180,
+        "delay_median_low": 0,
+        "first_day": 9,
+        "hits": 21,
+        "incidents": 17,
+        "matched": "74bfccbc480167566d67974c13551fb44b3ddc2c4ae0d9ab1b0df5a6af3be7fe",
+        "new_incidents": 16,
+        "order": "b60cb7b678f954ad16cd279884b0e3f9215eae2e06f55cf588bb0c6544656a3a",
+        "positive_actors": 17,
+        "reached": "13fec7a417e0757522ba31f83302d91bddb0acc7964732b15c86f89073a0923d",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -38,
+          -6
+        ],
+        "cases": {
+          "gained": 9,
+          "kept": 14,
+          "lost": 19
+        },
+        "days": {
+          "gained": 24,
+          "kept": 13,
+          "lost": 45
+        },
+        "earlier": 3,
+        "later": 3,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 20,
+          "initial_discoveries": 11,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 8,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 1,
+          "initial_discoveries": 1,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "blind": {
+      "1": {
+        "actors": 198,
+        "delay_median_low": null,
+        "first_day": 0,
+        "hits": 0,
+        "incidents": 0,
+        "matched": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "new_incidents": 0,
+        "order": "27ab4cf62ba139db2491158c2e19ea195820cad33d79deaa9d713e0ea1088d34",
+        "positive_actors": 0,
+        "reached": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "slots": 261
+      },
+      "10": {
+        "actors": 814,
+        "delay_median_low": 9,
+        "first_day": 2,
+        "hits": 15,
+        "incidents": 14,
+        "matched": "dffa757f27c131a558eb0787192516920f414be60c027ccc63fad546d8a32c5e",
+        "new_incidents": 14,
+        "order": "2071892c955eaefcecb02afa6dc5ed426130fa3a4135459023280f8dd3e2d4f0",
+        "positive_actors": 14,
+        "reached": "f77f417f10c07456a4fb761bd29175f0f10220e6122c6d8a84d2a516b89f1d39",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 605,
+        "delay_median_low": 15,
+        "first_day": 0,
+        "hits": 6,
+        "incidents": 6,
+        "matched": "c025a6e949bc2be3aea91fbfc622df77b58b556cbc29f37c24c0a5d657ba6bf9",
+        "new_incidents": 6,
+        "order": "95c33abaae890bcc0b20dbe12fc7c6cde25afe5a2022d2c1d20c8adee0ff9c6b",
+        "positive_actors": 6,
+        "reached": "d64d8f3e49516a386a4428139ad42d5904b9abd9fc399889b9288c54cee5a40d",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -62,
+          -27
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 12,
+          "lost": 21
+        },
+        "days": {
+          "gained": 11,
+          "kept": 4,
+          "lost": 54
+        },
+        "earlier": 2,
+        "later": 7,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 7,
+          "initial_discoveries": 7,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 4,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 3,
+          "initial_discoveries": 3,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 0,
+          "initial_discoveries": 0,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "combined": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 341,
+        "delay_median_low": 1,
+        "first_day": 16,
+        "hits": 58,
+        "incidents": 33,
+        "matched": "4313946ce00f3e87f1baa530f282c39054f50dac58e4e1be90c493cbe224719f",
+        "new_incidents": 29,
+        "order": "e6d88c96c0c868f2f1409d33be08f794c022612c4e9effe8d62ca93f7d94b598",
+        "positive_actors": 33,
+        "reached": "a5f5710170a6fdc01f004a1109fe366134cb39c49d56699fa001d7f9353f98d3",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          0,
+          0
+        ],
+        "cases": {
+          "gained": 0,
+          "kept": 33,
+          "lost": 0
+        },
+        "days": {
+          "gained": 0,
+          "kept": 58,
+          "lost": 0
+        },
+        "earlier": 0,
+        "later": 0,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 25,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 12,
+          "initial_discoveries": 4,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 15,
+          "initial_discoveries": 8,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g1_1": {
+      "1": {
+        "actors": 147,
+        "delay_median_low": 0,
+        "first_day": 7,
+        "hits": 13,
+        "incidents": 13,
+        "matched": "e23efc3ea9e9e4ad5fe24a0af064a0f72dfecd47ed739c9860a95d9bf1155bb4",
+        "new_incidents": 12,
+        "order": "eacc1e59b82cb5cacbca9d3db743803506dbc760bf6e1bc307555a6896dd8abe",
+        "positive_actors": 13,
+        "reached": "10c00d2b3053281b7c3dcfd5c25c0d799db54ce853c9427f1587edf4c91c22ce",
+        "slots": 261
+      },
+      "10": {
+        "actors": 593,
+        "delay_median_low": 2,
+        "first_day": 13,
+        "hits": 47,
+        "incidents": 29,
+        "matched": "ec4aaeb4a223dfebdcb07f02e7b0d30086f8f31b42c4d87b9afd85136463ad20",
+        "new_incidents": 27,
+        "order": "2b0cd3d82fa05e776c472091cc6523ea2e462c0c8dd340b649825c496680b3aa",
+        "positive_actors": 30,
+        "reached": "37a1d1b5cc4a400a54ca29f6ef6250464aedeee27c5077d4a691080a5d58f186",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 321,
+        "delay_median_low": 2,
+        "first_day": 11,
+        "hits": 32,
+        "incidents": 25,
+        "matched": "8d3284b797fe5b7a6345171c3a7a4feba122781bdb9c832faa279244774221d0",
+        "new_incidents": 24,
+        "order": "38e493c3314f23c8630526cffff2aa681203a194ca7b98ba98191ba0069c0d91",
+        "positive_actors": 25,
+        "reached": "725d910f6105e404cf62eea437f7096a1fbdbf34d3148e0a935f603545d5fa90",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -28,
+          6
+        ],
+        "cases": {
+          "gained": 5,
+          "kept": 24,
+          "lost": 9
+        },
+        "days": {
+          "gained": 25,
+          "kept": 22,
+          "lost": 36
+        },
+        "earlier": 5,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 19,
+          "initial_discoveries": 15,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 13,
+          "initial_discoveries": 4,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g1_2": {
+      "1": {
+        "actors": 140,
+        "delay_median_low": 1,
+        "first_day": 4,
+        "hits": 11,
+        "incidents": 10,
+        "matched": "24f87fa86b7fa52bb247ff31fd2f33dcaca1e8d4ae443cbde8b9d6372a037959",
+        "new_incidents": 10,
+        "order": "bb0797efe711efe644f62f21dc40623ed6ed8fea312fd0430e4b5dd3150bd8fb",
+        "positive_actors": 10,
+        "reached": "c7354752a8ac3da894147540c25ba1b4daeeac966f5765039151846a31871e26",
+        "slots": 261
+      },
+      "10": {
+        "actors": 357,
+        "delay_median_low": 0,
+        "first_day": 26,
+        "hits": 65,
+        "incidents": 42,
+        "matched": "eb128a6dbfd978e5f6f63ce35af1fc483f9266246dd02eeda78213b70ee47bb4",
+        "new_incidents": 39,
+        "order": "0e9781aad8221a628ecc76169be3fc4f9c32c10427cc25ae5d75f01579495c16",
+        "positive_actors": 43,
+        "reached": "a4cde6dafe9741669bf18b99129db4a07fd653c2aaaae64c5742fcbce586f6e2",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 255,
+        "delay_median_low": 0,
+        "first_day": 21,
+        "hits": 42,
+        "incidents": 32,
+        "matched": "1a2f2531b48f512771bd3b75dd2e49f9cc0e82c79665baaf5bc53b77e8fb2d15",
+        "new_incidents": 29,
+        "order": "000b71eda614cc541980cf63fff4d8ae99b5419c7ae0e91d4443a0f2f5827834",
+        "positive_actors": 32,
+        "reached": "00756adf547d82c6ed9e9f1e07a3a506b6b058ab9bfb17ad033489deb3997068",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -10,
+          24
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 30,
+          "lost": 3
+        },
+        "days": {
+          "gained": 43,
+          "kept": 22,
+          "lost": 36
+        },
+        "earlier": 9,
+        "later": 6,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 31,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 16,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 14,
+          "initial_discoveries": 8,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g2_1": {
+      "1": {
+        "actors": 144,
+        "delay_median_low": 14,
+        "first_day": 2,
+        "hits": 7,
+        "incidents": 7,
+        "matched": "a526d9cf2c309cc23fca0efe38a3173cd4972920e4706da918daa89ee8d96b7f",
+        "new_incidents": 7,
+        "order": "0956abe78678b85c1aaff5e5fbbecdeeb628d930e9e6e524b13256b076df1be7",
+        "positive_actors": 7,
+        "reached": "8de7c859393b201ec2ff17e0fc48a1483219f4c0381bd4ac6d6a85f1089fc75f",
+        "slots": 261
+      },
+      "10": {
+        "actors": 427,
+        "delay_median_low": 0,
+        "first_day": 27,
+        "hits": 66,
+        "incidents": 41,
+        "matched": "36a5fa7315e2d11ec0e8d2f381d4e2fb8b21223ac929585f1ee4fa2fe7741c7d",
+        "new_incidents": 38,
+        "order": "9a067867d494c0ce49ee793b8ab231642c97eb33bb4cfc336cd9e090c360a664",
+        "positive_actors": 42,
+        "reached": "106639c52a28554e3307a2cf1f71a433af08b90ba8303f0f110c2c00089c6210",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 277,
+        "delay_median_low": 0,
+        "first_day": 18,
+        "hits": 37,
+        "incidents": 29,
+        "matched": "975ed02acedbdcfc57f79fef32269b82a7882bb66e73420e6d3ad4005050c463",
+        "new_incidents": 26,
+        "order": "a294f00f159ceac7936ce1fa459762909b1fb49e3af5dcb5a69018dec6599b57",
+        "positive_actors": 30,
+        "reached": "b317581f595189d9916c31713fc5d71235dec5f57c2075ece2d27c03c413663f",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -11,
+          26
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 43,
+          "kept": 23,
+          "lost": 35
+        },
+        "earlier": 10,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 31,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 17,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 13,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g2_2": {
+      "1": {
+        "actors": 161,
+        "delay_median_low": 7,
+        "first_day": 0,
+        "hits": 4,
+        "incidents": 4,
+        "matched": "a2caa032f0f31bc1b9512623ccc3f0cf7accff51af4c4cbf714145ffedf81da7",
+        "new_incidents": 4,
+        "order": "581e09ed202fc9950d737ef93210b5e5b0939455d9753c9dacabd0f30bd76a54",
+        "positive_actors": 4,
+        "reached": "076fb6bc4d595e656e967aefc13b91c16b6f9e67d87f7acafb3f52269d157142",
+        "slots": 261
+      },
+      "10": {
+        "actors": 623,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 45,
+        "incidents": 31,
+        "matched": "553525b5ec1a5be733e2ea5844ff2fdddf77bdb848f5516176894602e4f73dc4",
+        "new_incidents": 29,
+        "order": "78efb6621003ed45e4e42dddc7ec7763a1d2074cffa8077baefeab9de697ef4a",
+        "positive_actors": 32,
+        "reached": "ddb47dd231a47516589eb9757277179ccecddaa435da15b710cfb219aa36bf2d",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 446,
+        "delay_median_low": 1,
+        "first_day": 7,
+        "hits": 21,
+        "incidents": 18,
+        "matched": "a960dacc476040ac44b1c451affe99542f0cdc1762f3a0f8dfa431e6ba4356ea",
+        "new_incidents": 18,
+        "order": "801264a3030f8e56636be743b10788a226ba678d2531e33c8247fe071f9e13c8",
+        "positive_actors": 18,
+        "reached": "e2aa084eff5cfae68b3a49f3059eb9ed56a661d67dae0f383919316fb59a913e",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -34,
+          7
+        ],
+        "cases": {
+          "gained": 7,
+          "kept": 24,
+          "lost": 9
+        },
+        "days": {
+          "gained": 32,
+          "kept": 13,
+          "lost": 45
+        },
+        "earlier": 7,
+        "later": 8,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 18,
+          "initial_discoveries": 14,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 8,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 2,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g3_1": {
+      "1": {
+        "actors": 139,
+        "delay_median_low": 2,
+        "first_day": 2,
+        "hits": 9,
+        "incidents": 8,
+        "matched": "889640e025f73b807ad2ecdbea1d7a00205cb891fbc9cebaeb0f57444f1f91c7",
+        "new_incidents": 8,
+        "order": "2cea5e2755a4223a12a5f0f6588ddfd0f38bfbf02a4a5370558904f04de5aa12",
+        "positive_actors": 8,
+        "reached": "24b13bf4bf544ff2e086f1660c90602a141524c47a36ff0cc69846e3dffde09d",
+        "slots": 261
+      },
+      "10": {
+        "actors": 389,
+        "delay_median_low": 0,
+        "first_day": 28,
+        "hits": 70,
+        "incidents": 41,
+        "matched": "7306dde7316017113224b8e96bc25d7aeb924e0b6306faa6bee952985e5b7454",
+        "new_incidents": 38,
+        "order": "9187098685076c7c16d0e2a846d3e54c13ea41fa0f61df801d94564ece50970f",
+        "positive_actors": 42,
+        "reached": "cc35d0b8fde9aa2e53c654549b758a276432d07c772d73b21fac6e3d543eafeb",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 270,
+        "delay_median_low": 0,
+        "first_day": 19,
+        "hits": 41,
+        "incidents": 30,
+        "matched": "750fd526dc376804272411b855ddc0d64f496e99ae5f75ae66a31afbc4018db5",
+        "new_incidents": 27,
+        "order": "315c5f0e4c2ed9c80e939c5fc33584c9e2427bfc3f7ee142400df0f903546250",
+        "positive_actors": 30,
+        "reached": "bb474d78edcb1ea62714ed79143f2c862e814547aaae786d7332ae02e29c565e",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -6,
+          30
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 46,
+          "kept": 24,
+          "lost": 34
+        },
+        "earlier": 10,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 33,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 18,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 14,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g3_2": {
+      "1": {
+        "actors": 176,
+        "delay_median_low": 0,
+        "first_day": 4,
+        "hits": 9,
+        "incidents": 8,
+        "matched": "894c5a563d86c6141a2936648bbb072f85bcd1957a797b2f11ac8685d8046f55",
+        "new_incidents": 8,
+        "order": "80d058324cccbe742c6acbc139523e2c6bdd77077d28615582092f4649576317",
+        "positive_actors": 8,
+        "reached": "46685dd81c622d9d9ac3edcc66bb106dd63fc358ea792c725747e5a81ecf1bf7",
+        "slots": 261
+      },
+      "10": {
+        "actors": 737,
+        "delay_median_low": 0,
+        "first_day": 27,
+        "hits": 54,
+        "incidents": 38,
+        "matched": "8d2a0a946f86c5b4b56b14464066988bfba0c9280bab28fdc0fa7232b99e3868",
+        "new_incidents": 36,
+        "order": "a6d5244a8f497c20e4c1e5091743c3878892bd193a10b4a7dc4fd2765ede265c",
+        "positive_actors": 39,
+        "reached": "fef6fd0339633a10380eb3b6d19774d45359a02b7171dcce57069de73be5a3d6",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 481,
+        "delay_median_low": 0,
+        "first_day": 19,
+        "hits": 33,
+        "incidents": 28,
+        "matched": "bc1c712ccf9936b553b49fac8f4463e04782ae65aa9b17f1f8dcb6588c51c328",
+        "new_incidents": 27,
+        "order": "9b363a0fbf20609f0992a7aa62e2e9202c841b983d737477c7e1e7b74c4de8bc",
+        "positive_actors": 29,
+        "reached": "cb6e02ea510d778e2a1e5da5b538673dceb9466cf8d14e6a0567adbece8cbf76",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -22,
+          15
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 26,
+          "lost": 7
+        },
+        "days": {
+          "gained": 31,
+          "kept": 23,
+          "lost": 35
+        },
+        "earlier": 5,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 29,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 15,
+          "initial_discoveries": 9,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 7,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 3,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g4_1": {
+      "1": {
+        "actors": 139,
+        "delay_median_low": 2,
+        "first_day": 2,
+        "hits": 9,
+        "incidents": 8,
+        "matched": "889640e025f73b807ad2ecdbea1d7a00205cb891fbc9cebaeb0f57444f1f91c7",
+        "new_incidents": 8,
+        "order": "ddd9c646f2b75077c5459ba5e42250e798cb47f633c82d3b1bf9d534e0c06818",
+        "positive_actors": 8,
+        "reached": "24b13bf4bf544ff2e086f1660c90602a141524c47a36ff0cc69846e3dffde09d",
+        "slots": 261
+      },
+      "10": {
+        "actors": 359,
+        "delay_median_low": 0,
+        "first_day": 28,
+        "hits": 70,
+        "incidents": 41,
+        "matched": "87df5aba0a00a6ff4a3c959bb3201bed88b08d2cdf703ae2e474828239940eba",
+        "new_incidents": 38,
+        "order": "e6ea46e828cbb7f3df9511e6f6b696809fda700ce7432c252af39bbb561f8201",
+        "positive_actors": 42,
+        "reached": "cc35d0b8fde9aa2e53c654549b758a276432d07c772d73b21fac6e3d543eafeb",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 257,
+        "delay_median_low": 0,
+        "first_day": 19,
+        "hits": 39,
+        "incidents": 29,
+        "matched": "5c8d1e674a817d17277a04850be67ca48e9fe762e304db079c7705b901909569",
+        "new_incidents": 26,
+        "order": "68aaec0dc551808784b0f64d9981402d412694441517adc5d363e132ed48436e",
+        "positive_actors": 29,
+        "reached": "b2ae4cff5292fd8da17258e7554588eb7d385aa20c22a774bb08eb6fd375a158",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -6,
+          30
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 46,
+          "kept": 24,
+          "lost": 34
+        },
+        "earlier": 10,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 33,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 17,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 15,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g4_2": {
+      "1": {
+        "actors": 192,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 6,
+        "incidents": 6,
+        "matched": "ee5312cc26d8ea856120da24758fc18a8bb21ec0fbb022da78678f8dd782d65c",
+        "new_incidents": 6,
+        "order": "905a2aa812a7ad8af58dad8263f620fbb2da334ff65a4a1589168afcdce9711f",
+        "positive_actors": 6,
+        "reached": "9fe43a4355b948790bc395ca94edef5213c905ddc6eee8e98c67a7b7bfe16bc1",
+        "slots": 261
+      },
+      "10": {
+        "actors": 750,
+        "delay_median_low": 0,
+        "first_day": 12,
+        "hits": 32,
+        "incidents": 24,
+        "matched": "661c5ebc9d6168f0c7323409ae034672534f73509800d931b0dbcddf16451b87",
+        "new_incidents": 23,
+        "order": "b8e4793de04cfc714a40b3e579c0679529e688f353fa4fcf9fd7c1e8d12bead6",
+        "positive_actors": 24,
+        "reached": "11adba43f20f1ed3ae5d5d4a476855b39aa306138982750e295a897eb06d3337",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 552,
+        "delay_median_low": 1,
+        "first_day": 9,
+        "hits": 20,
+        "incidents": 19,
+        "matched": "23099eb75ae59491b1746321b332e8d47fae06437f0de5c0d05f00825932f867",
+        "new_incidents": 19,
+        "order": "0cb2c4c76832cec051da82db4b9f958b289fa086eefe84ae9e6316a7a4e8e7ec",
+        "positive_actors": 19,
+        "reached": "05cb3f16eaf8990eba8e2af0f44dde5ca2f86d3dace3a5a41ac49f61fc030bda",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -47,
+          -7
+        ],
+        "cases": {
+          "gained": 5,
+          "kept": 19,
+          "lost": 14
+        },
+        "days": {
+          "gained": 20,
+          "kept": 12,
+          "lost": 46
+        },
+        "earlier": 6,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 14,
+          "initial_discoveries": 12,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 3,
+          "initial_discoveries": 1,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g5_1": {
+      "1": {
+        "actors": 140,
+        "delay_median_low": 1,
+        "first_day": 4,
+        "hits": 10,
+        "incidents": 9,
+        "matched": "65cfc7e4cb20c5f490642642eab83eeb7e8f99b2d7aba36a1d9eed4700644e56",
+        "new_incidents": 9,
+        "order": "376ddfb9cfc6d2e893b493988b24d1c6fa5430d01efd98f2789ed71adaa60b7b",
+        "positive_actors": 9,
+        "reached": "f6cd90bc725ab0865813d5e3469442ac6ba4581cb5e9078b0fdfe520a30790b4",
+        "slots": 261
+      },
+      "10": {
+        "actors": 339,
+        "delay_median_low": 0,
+        "first_day": 28,
+        "hits": 70,
+        "incidents": 41,
+        "matched": "07be93f20dd20e4ff65d3523d1721ef2d15a561e3f752db3fededc1bbfabee93",
+        "new_incidents": 38,
+        "order": "45589f8b1ebbbd4eeae9124fdbdd796ab5445a80cb8a15592f6a538d85fe5ef3",
+        "positive_actors": 41,
+        "reached": "cc35d0b8fde9aa2e53c654549b758a276432d07c772d73b21fac6e3d543eafeb",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 253,
+        "delay_median_low": 0,
+        "first_day": 20,
+        "hits": 41,
+        "incidents": 31,
+        "matched": "ac3ea6d956b227273a6e74e488049696a2fb3063ec5ec6f0c2e8502281419b06",
+        "new_incidents": 28,
+        "order": "66a01e83ff074cdda5552753f61c5793b88a99abdc61080d81173a64788a60fc",
+        "positive_actors": 31,
+        "reached": "5a10b7b70f43da2329cccc4181f96e701b04f99f0f3710749b229296e2346a31",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -5,
+          30
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 46,
+          "kept": 24,
+          "lost": 34
+        },
+        "earlier": 10,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 32,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 17,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 16,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g5_2": {
+      "1": {
+        "actors": 196,
+        "delay_median_low": 1,
+        "first_day": 1,
+        "hits": 4,
+        "incidents": 4,
+        "matched": "54009c9e657c331aac6475b9899d0da0ae3ae5c45113943a69721069899b6558",
+        "new_incidents": 4,
+        "order": "3fbaa1f7781425b12ce4783981666c5657591d3b7039968904778a34f8017a72",
+        "positive_actors": 4,
+        "reached": "17a9f1c8c930f5df2c77618f87a209c3e5320ea59c138f8cde9ea4f31b5857ad",
+        "slots": 261
+      },
+      "10": {
+        "actors": 721,
+        "delay_median_low": 0,
+        "first_day": 14,
+        "hits": 32,
+        "incidents": 25,
+        "matched": "d16db3d4f449fb28bc46fc3ebf09379f4f3c4d380647ea944c6be1ee4bdb9d91",
+        "new_incidents": 23,
+        "order": "9de73805e2f946b74a030163442d734476b8c71ffec76b73e3b2b70bc535e0b1",
+        "positive_actors": 25,
+        "reached": "62cd56a24c848f2cdac73ce83d098148071850b7c0a072e880b3526eee51343c",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 552,
+        "delay_median_low": 0,
+        "first_day": 10,
+        "hits": 21,
+        "incidents": 18,
+        "matched": "4bc80cea79cb09528733e51ad4b7e136e606be96f78c2da704fae8cda60d38fc",
+        "new_incidents": 18,
+        "order": "d09adf415615ec1029889b2058651f54ae6f84a0b26edeb7a09df13323378631",
+        "positive_actors": 18,
+        "reached": "c1b087856a7fc30a9b7947724be1219ff032ca77138e64a16f3bc6c32bba201b",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -45,
+          -8
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 22,
+          "lost": 11
+        },
+        "days": {
+          "gained": 18,
+          "kept": 14,
+          "lost": 44
+        },
+        "earlier": 8,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 15,
+          "initial_discoveries": 13,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 6,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g6_1": {
+      "1": {
+        "actors": 149,
+        "delay_median_low": 1,
+        "first_day": 3,
+        "hits": 8,
+        "incidents": 8,
+        "matched": "52be9ef431ac61d6e30ff9239e923289b819c9bf5b3568748f6ad61a33497abb",
+        "new_incidents": 8,
+        "order": "a538ac8ce5c427e65b9d2db73e5aeb112834b15e62733f578d2336778f11f96e",
+        "positive_actors": 8,
+        "reached": "2b208125d9e413c5ec035983b66e8bc314ca4d1326eb3dd666cb18095cfda09a",
+        "slots": 261
+      },
+      "10": {
+        "actors": 508,
+        "delay_median_low": 0,
+        "first_day": 27,
+        "hits": 69,
+        "incidents": 41,
+        "matched": "f4e5a482145817d9c2df429554828c0dcd9991941d7ea43b5b53610f19a14eb7",
+        "new_incidents": 38,
+        "order": "5faf7791786c856b1fc7a835594a21b34c7cb592e574bb7200e83c9f05d5e106",
+        "positive_actors": 42,
+        "reached": "7f07980415c604555f1c7fc57ed890ba5096033fb751dea0fddf116a3ab6c8a4",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 291,
+        "delay_median_low": 0,
+        "first_day": 19,
+        "hits": 40,
+        "incidents": 32,
+        "matched": "475157cbadfaa5bc9bc7eb3e4fbf03afb897ddb9b5600479e03555239e469e63",
+        "new_incidents": 29,
+        "order": "7822a9caaab6a5cf7c4f8865f254024da1203ba2ed45b6a14df3af89eff01c74",
+        "positive_actors": 33,
+        "reached": "4c5d7901601e33e413c944c3e7195ac77465b62c5ab7ab3880cbb8ee6724cfbf",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -8,
+          29
+        ],
+        "cases": {
+          "gained": 12,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 46,
+          "kept": 23,
+          "lost": 35
+        },
+        "earlier": 9,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 32,
+          "initial_discoveries": 21,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 18,
+          "initial_discoveries": 10,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 14,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "g6_2": {
+      "1": {
+        "actors": 190,
+        "delay_median_low": 1,
+        "first_day": 2,
+        "hits": 5,
+        "incidents": 5,
+        "matched": "7edd36ad98d8833b6dd4c66bf69e6ae8930cac8a6e87f0704067e420ff4ebb2d",
+        "new_incidents": 5,
+        "order": "57164de094f59058f9fb8930c495be5686e4eb9550a66519bc9333406d8a24b4",
+        "positive_actors": 5,
+        "reached": "57e780e256165639fdc85106da7a280e297a04b974072e58714a3febc9ae759f",
+        "slots": 261
+      },
+      "10": {
+        "actors": 713,
+        "delay_median_low": 0,
+        "first_day": 15,
+        "hits": 39,
+        "incidents": 28,
+        "matched": "6d7808a737a816a001e3aedddb33cd46a3572a83661a951141a0e9b4e0b5dadf",
+        "new_incidents": 26,
+        "order": "163e778acb99d89a7f56cc36f26f8645421668eaadeb5e36322f386a2822e691",
+        "positive_actors": 28,
+        "reached": "93789ba37372a172f1fd4d1387825b2665e2ba6ea26c6625bbc4b58691186882",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 540,
+        "delay_median_low": 0,
+        "first_day": 11,
+        "hits": 21,
+        "incidents": 19,
+        "matched": "34cb2fac17946d32be47b8c21b80cbff23a5de6b45c2d8f4fff8a491991ca3d1",
+        "new_incidents": 19,
+        "order": "6820b23667dfbe26c3508c1ac97d374796c7cd7f3bc48148186ef92c9e33f73e",
+        "positive_actors": 19,
+        "reached": "62cee93c171e68993d75cd071cc60a3df27580e63900cd1bb34faf3a5814bcfd",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -39,
+          0
+        ],
+        "cases": {
+          "gained": 5,
+          "kept": 23,
+          "lost": 10
+        },
+        "days": {
+          "gained": 24,
+          "kept": 15,
+          "lost": 43
+        },
+        "earlier": 8,
+        "later": 6,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 19,
+          "initial_discoveries": 16,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 6,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "isolation": {
+      "1": {
+        "actors": 18,
+        "delay_median_low": 0,
+        "first_day": 1,
+        "hits": 3,
+        "incidents": 2,
+        "matched": "186e404ee30a3d5664a2803f0e452d2f9f59584c98531e10a81df9e0918c03c7",
+        "new_incidents": 1,
+        "order": "d1d25d0f48d2d8652ff9f426173f6f5a2b775b2f76b017e70a638723e38bdd50",
+        "positive_actors": 2,
+        "reached": "102f1e133ba4f32aa2db8953f9c5e9cc791d9ef9e744c011af88c4f3eb48f778",
+        "slots": 261
+      },
+      "10": {
+        "actors": 146,
+        "delay_median_low": 0,
+        "first_day": 10,
+        "hits": 27,
+        "incidents": 16,
+        "matched": "1672d5267f285b0ec665759fd350535d78ba7bdd96d4f6d75e9ea5df77caba10",
+        "new_incidents": 15,
+        "order": "103c35b89ff2bd5cab7eaf0529d1202d5c8d09e0efea628ce42fd25fcf3325f6",
+        "positive_actors": 16,
+        "reached": "1362a663a89add6364c54a31a6d4c8619b604e559131751ac8afbbfa8eb8e925",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 77,
+        "delay_median_low": 0,
+        "first_day": 6,
+        "hits": 17,
+        "incidents": 8,
+        "matched": "6bd99551e93d63331c0bb5bc8bcf6c720254aca0cde77dad6fc15370d0050dfd",
+        "new_incidents": 7,
+        "order": "bdf7e5dda06f33a779956581bb22256e83dc7c0b4df0e18a568d6105f7387e19",
+        "positive_actors": 8,
+        "reached": "65a5b7dab888e83dd949a16034637e74215ef813a20307a7b9928e56e1ef8c24",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -46,
+          -17
+        ],
+        "cases": {
+          "gained": 4,
+          "kept": 12,
+          "lost": 21
+        },
+        "days": {
+          "gained": 13,
+          "kept": 14,
+          "lost": 44
+        },
+        "earlier": 1,
+        "later": 2,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 15,
+          "initial_discoveries": 8,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 2,
+          "initial_discoveries": 2,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 1,
+          "initial_discoveries": 1,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "peer": {
+      "1": {
+        "actors": 41,
+        "delay_median_low": 0,
+        "first_day": 2,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "5d3271baa4f98c92d1303fabe13bb0875b8c9a1b9166a9cd05915dfe9a492bdc",
+        "new_incidents": 2,
+        "order": "02a361278e6f45fd0b17fdfb2c0cd15dcea8ee03f55f0b7242a934dfd991e49b",
+        "positive_actors": 3,
+        "reached": "b249f8ffb1fc1f313069e56faaaa0f7a48f5373279348bf2b136056416d1f8bc",
+        "slots": 261
+      },
+      "10": {
+        "actors": 163,
+        "delay_median_low": 0,
+        "first_day": 13,
+        "hits": 28,
+        "incidents": 17,
+        "matched": "d8a9fa9516f008c681ef1037bc009c6ef0b9634543e3262e1eb2f5f6dcb3aef7",
+        "new_incidents": 16,
+        "order": "43340ba3a45861b571798106121c9d823b899c81f44c833e77b671084c987626",
+        "positive_actors": 17,
+        "reached": "6e5c072dabd595a279af55f479ad35d4ed63336920aec9c0e0abee75a0b82cde",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 113,
+        "delay_median_low": 0,
+        "first_day": 8,
+        "hits": 18,
+        "incidents": 12,
+        "matched": "3d99060bd132b071f665099b8d24423db67eabc768069465a5a1ad0298d9359d",
+        "new_incidents": 11,
+        "order": "bf94f89ddc3c8ed64b8f8079caf85e93f73caad568e2d91f9d5f6133c68630f5",
+        "positive_actors": 12,
+        "reached": "140cb3807d2eaed9b2b5f14921a9589b7f9b2b2a6c145c8141c37c2e054a39ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -44,
+          -16
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 14,
+          "lost": 19
+        },
+        "days": {
+          "gained": 11,
+          "kept": 17,
+          "lost": 41
+        },
+        "earlier": 1,
+        "later": 1,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 18,
+          "initial_discoveries": 10,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 1,
+          "initial_discoveries": 1,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 1,
+          "initial_discoveries": 1,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "personal": {
+      "1": {
+        "actors": 85,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "cf481ebcd365e55cdaf8fe5c2f9509598d82391e7cabe0db2f492c695accf723",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 356,
+        "delay_median_low": 4,
+        "first_day": 10,
+        "hits": 41,
+        "incidents": 30,
+        "matched": "08f743292d99b3b95bc510c759c2881c9593148eb7e00d174852cf5c16ff5fe6",
+        "new_incidents": 26,
+        "order": "069e26c976539c1c017caabbb3aca8744bb706d7304fcc67d141b7e10e08d172",
+        "positive_actors": 30,
+        "reached": "d25eb613888fa4f20cc3a48a2dc5a1adfdec74acf471c7c3e85a2d38af8ad3b7",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 223,
+        "delay_median_low": 2,
+        "first_day": 4,
+        "hits": 13,
+        "incidents": 11,
+        "matched": "a93f82383ac7e0ea0f21959c8f26d891e98a3acc7c048b885a7e2df930bb4fba",
+        "new_incidents": 7,
+        "order": "491a4989b5b0a9c399ef7f2b25aa16b3643dc1bdf85c05b51d5e93919b2fc252",
+        "positive_actors": 11,
+        "reached": "e5f33ff30e230bad6b036e8ce569e8ab1f356ff4d9443e53849a47df8cf20df1",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -29,
+          -7
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 28,
+          "lost": 5
+        },
+        "days": {
+          "gained": 5,
+          "kept": 36,
+          "lost": 22
+        },
+        "earlier": 1,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 20,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 7,
+          "initial_discoveries": 3,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 6,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_auth": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 339,
+        "delay_median_low": 1,
+        "first_day": 12,
+        "hits": 44,
+        "incidents": 30,
+        "matched": "6fa421497d84abbd977a6ddf149a3a3853cf1e97bf645de1aeac7cb00293ea9b",
+        "new_incidents": 26,
+        "order": "4bc8c90e3685bc42dd174176b56d4b794ef5146dedbf5b1d02f9281997c35543",
+        "positive_actors": 30,
+        "reached": "15c2bbcc777b1f6eaeeefaae06697b20be154bdbfb7ec4693a7cf723d578c9e8",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -22,
+          -6
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 28,
+          "lost": 5
+        },
+        "days": {
+          "gained": 5,
+          "kept": 39,
+          "lost": 19
+        },
+        "earlier": 1,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 6,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_blind": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 515,
+        "delay_median_low": 2,
+        "first_day": 10,
+        "hits": 41,
+        "incidents": 28,
+        "matched": "67977e46c927419fe86d22fafcf196ddff4ac42ea1b4c92ff1d04801cc9053b6",
+        "new_incidents": 24,
+        "order": "71df997b794a66ca5be70f48ced2a4445523b08ae4a6d41bd558ca5fdbf85f6c",
+        "positive_actors": 28,
+        "reached": "a3d1b1585fa5215b03d1b9973b98d5c410f813ef04dd17ff10296684d3dbc901",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -25,
+          -9
+        ],
+        "cases": {
+          "gained": 0,
+          "kept": 28,
+          "lost": 5
+        },
+        "days": {
+          "gained": 2,
+          "kept": 39,
+          "lost": 19
+        },
+        "earlier": 0,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 18,
+          "initial_discoveries": 16,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g1_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 350,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 53,
+        "incidents": 34,
+        "matched": "21d7ffa18964fe8547ed7f41f3afb1396b3b66519dc86ffc8c6636d4614ca23b",
+        "new_incidents": 30,
+        "order": "158ddf7773a82247f91a938bc82340f5a2f89c8a6615a6816b2c6d2cf8dd7abd",
+        "positive_actors": 34,
+        "reached": "1b17402e1160caecbd79051bf625a809ed29a2fd381cf442c351103569e0c1b3",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -15,
+          6
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 11,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 2,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 24,
+          "initial_discoveries": 20,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 13,
+          "initial_discoveries": 7,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 2,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g1_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 328,
+        "delay_median_low": 2,
+        "first_day": 11,
+        "hits": 54,
+        "incidents": 33,
+        "matched": "57ef4b61a16dc4b0b36ba8ba3b9d1f88a8df120de9a38510cc7d7885b0bca90f",
+        "new_incidents": 29,
+        "order": "d8dcdd649b294fb7816f44636698514420d358f533f5cb00b5d06cbc82826c40",
+        "positive_actors": 33,
+        "reached": "90529c0107a8784aae5aec2232172dcbc8d26dafeb7a43f4fc7eea6b1f4944a9",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -14,
+          7
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 13,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 4,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 26,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g2_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 338,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 51,
+        "incidents": 33,
+        "matched": "791d8a0070553ee4ec9cc5f1219cf422f1877f6344210ba011aadfd642a33d7b",
+        "new_incidents": 29,
+        "order": "960d71bf8e41b8f8d1349e7aae63a3d967c3145d9de817f3f6b6ef8d0a307b67",
+        "positive_actors": 33,
+        "reached": "8a1f8b27256e7436ef22d506a5b5d386531addc0af750100c53ea0819c91dd18",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -16,
+          3
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 9,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 3,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 13,
+          "initial_discoveries": 8,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g2_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 413,
+        "delay_median_low": 2,
+        "first_day": 12,
+        "hits": 48,
+        "incidents": 33,
+        "matched": "c4d428dc4bbb3823a46434bb3471b85e1c750c38a154ea4c29c34aded5f53f4c",
+        "new_incidents": 29,
+        "order": "5dcf27cfca4bc06f7107373661a78c4cdfdd189b2a6167bed6b05376aac5f511",
+        "positive_actors": 33,
+        "reached": "250c649e63478b0e06c25b7e8c48ac4537ee695f0b287725d45102d42f93d78e",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -18,
+          -2
+        ],
+        "cases": {
+          "gained": 1,
+          "kept": 32,
+          "lost": 1
+        },
+        "days": {
+          "gained": 6,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 1,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 21,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 6,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g3_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 332,
+        "delay_median_low": 2,
+        "first_day": 12,
+        "hits": 54,
+        "incidents": 33,
+        "matched": "8814fb931ac3a14471310a491473c32c88f701a6037db5ac704de127ec29c9b5",
+        "new_incidents": 29,
+        "order": "0ef518f5fe40a05d032ce1ca8e85e5a1dcfd1b404dc689814e4c6ce6dd6967c8",
+        "positive_actors": 33,
+        "reached": "f20b6d88af7810d5e7220b4153b97d1358c05b5cb06a598928b7726b1a0a20a5",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -13,
+          5
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 13,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 4,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 25,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 12,
+          "initial_discoveries": 8,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g3_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 436,
+        "delay_median_low": 1,
+        "first_day": 15,
+        "hits": 53,
+        "incidents": 34,
+        "matched": "c621c97660f9918e0d7d1212e026dd71aaa0050bb499d6164c5acf81bf03ff28",
+        "new_incidents": 30,
+        "order": "10eeb3c7a582e1b9d5b260eaf0086837f0efd968b6198f5af9145adc3519a600",
+        "positive_actors": 35,
+        "reached": "6bf39bf01eeac3d7f34938c0461528d78c56a8ccb50597f365c25e412f5b67e9",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -15,
+          6
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 11,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 2,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 24,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 13,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 6,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g4_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 330,
+        "delay_median_low": 1,
+        "first_day": 12,
+        "hits": 54,
+        "incidents": 33,
+        "matched": "71d08994d03d9c5e3ce36e7faf005cb17ee848b10149ae099a697a7d904c3793",
+        "new_incidents": 29,
+        "order": "7e0c00afcc64d0ca90c9c3b4516c86bfbe182555675ce6cf3b30325c30d2c820",
+        "positive_actors": 33,
+        "reached": "d1fee2a5ebbaf0a4802c00e72daf5e1b4de0f78a7ce6ccce99469af5e7fdaccb",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -14,
+          6
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 13,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 5,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 25,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 12,
+          "initial_discoveries": 8,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g4_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 478,
+        "delay_median_low": 1,
+        "first_day": 13,
+        "hits": 46,
+        "incidents": 32,
+        "matched": "403c165322ab55dad077bce6e6ac02e37eda3d79256a174572cd7feb432069e9",
+        "new_incidents": 28,
+        "order": "f35c36a629af438b7bb70e26f30949b1b03e678df8eb8471ef9466e13d39a451",
+        "positive_actors": 32,
+        "reached": "879a924bcc555ed6b35198e3691d823dce8700c12a69f099e33902c74c295c6f",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -21,
+          -3
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 30,
+          "lost": 3
+        },
+        "days": {
+          "gained": 5,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 1,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 20,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g5_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 328,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 57,
+        "incidents": 34,
+        "matched": "370043166a2e978bbed9963b5c3c2b5ef578655f5c4590baadc48b9e54f83a2f",
+        "new_incidents": 30,
+        "order": "3a60a8dc5012c0fc94f3f7e0e407daa9feb269c87d6568f9eae50ffbc82a2b67",
+        "positive_actors": 34,
+        "reached": "eac8a705f68d0e92df22d2e3b7f02cb52973df59b3fd34a20ea185219680a3c1",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -11,
+          9
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 15,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 5,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 28,
+          "initial_discoveries": 19,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 12,
+          "initial_discoveries": 8,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g5_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 482,
+        "delay_median_low": 1,
+        "first_day": 13,
+        "hits": 47,
+        "incidents": 32,
+        "matched": "27fbb4eb0420c059997bd439af1c7adc03e024fd544f6b31746d451dc9c823c6",
+        "new_incidents": 28,
+        "order": "7e19d2c0bdc45ac401f631d407317738911d883c8fb2fe89a02426ea4a587542",
+        "positive_actors": 32,
+        "reached": "879a924bcc555ed6b35198e3691d823dce8700c12a69f099e33902c74c295c6f",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -20,
+          -1
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 30,
+          "lost": 3
+        },
+        "days": {
+          "gained": 6,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 1,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 21,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 5,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g6_1": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 340,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 51,
+        "incidents": 34,
+        "matched": "6d3f8af356a5bb49a23b1eb96c08d4742c338044aeb76126bfcfa9d8018d7adc",
+        "new_incidents": 30,
+        "order": "d2078a8d2a61a6ad59ea64645d0f799c3091f059fd79ed282cb1f7128697822f",
+        "positive_actors": 34,
+        "reached": "1262aa8ce0a88581724971787102fdb4d2c3e5e5ee75cd4835a859031b9b618c",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -15,
+          1
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 31,
+          "lost": 2
+        },
+        "days": {
+          "gained": 9,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 3,
+        "later": 4,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 18,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 12,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 6,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_g6_2": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 476,
+        "delay_median_low": 1,
+        "first_day": 14,
+        "hits": 47,
+        "incidents": 32,
+        "matched": "2a64fd87bb2bdef1aecbbe70a6dcfa120ee52d5b558fa26ea509461499f9e471",
+        "new_incidents": 28,
+        "order": "48527ed19d2e0b7dd817acefbaa6efaefa487d4135c56e4d642ad7b004c042dc",
+        "positive_actors": 32,
+        "reached": "c0148fae2a8bd6874a882318bd2d833131e7261122c3211db2b3cd994e4ad22b",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -19,
+          -2
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 30,
+          "lost": 3
+        },
+        "days": {
+          "gained": 5,
+          "kept": 42,
+          "lost": 16
+        },
+        "earlier": 1,
+        "later": 3,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 11,
+          "initial_discoveries": 7,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 10,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_peer": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 310,
+        "delay_median_low": 1,
+        "first_day": 11,
+        "hits": 43,
+        "incidents": 29,
+        "matched": "c517594a87023ad7523381560cb45dc400079037cc0a2c3669a14c97dd855ac6",
+        "new_incidents": 25,
+        "order": "eba8e17be6571c3d14cef64970a03382bbeec274789ee621a843684d66c93657",
+        "positive_actors": 29,
+        "reached": "fc9b1bd13d0090ab6c288d6c3384219037f00a98d2e39183d79854d3e24a001b",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -23,
+          -7
+        ],
+        "cases": {
+          "gained": 1,
+          "kept": 28,
+          "lost": 5
+        },
+        "days": {
+          "gained": 4,
+          "kept": 39,
+          "lost": 19
+        },
+        "earlier": 1,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_personal": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 354,
+        "delay_median_low": 4,
+        "first_day": 10,
+        "hits": 43,
+        "incidents": 31,
+        "matched": "aaa0d84f2060b3b050cab46204cda7408144e3cb72b3b31ae2fb98752902ecec",
+        "new_incidents": 27,
+        "order": "0b9b4fe987891020e585c29b143b7ff4b46c2653cfa2fd0335b0524ba2d81744",
+        "positive_actors": 31,
+        "reached": "30b1937728c7558240de36b78396cbd2cf7ab320f5e19f9cb5b027ddd966007b",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -22,
+          -8
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 2,
+          "kept": 41,
+          "lost": 17
+        },
+        "earlier": 0,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 19,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_summary": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 377,
+        "delay_median_low": 4,
+        "first_day": 10,
+        "hits": 43,
+        "incidents": 31,
+        "matched": "d05bdf113da6076a53af68e03abb118e6fabb340eb8f5a243cb35db1a53dfe2a",
+        "new_incidents": 27,
+        "order": "bfbef85120dbea017b5ace2fd92d2a9264f3e6892c3fb900f66d35c29ff7989b",
+        "positive_actors": 31,
+        "reached": "30b1937728c7558240de36b78396cbd2cf7ab320f5e19f9cb5b027ddd966007b",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -22,
+          -8
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 29,
+          "lost": 4
+        },
+        "days": {
+          "gained": 3,
+          "kept": 40,
+          "lost": 18
+        },
+        "earlier": 0,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 19,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "plus_volume": {
+      "1": {
+        "actors": 74,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "e384d4dd8bcdcd494fd299ea670e674722052ec0ad2733438c930de5899ed3b7",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 299,
+        "delay_median_low": 1,
+        "first_day": 11,
+        "hits": 42,
+        "incidents": 29,
+        "matched": "98761ea2d59addb236e24bb1d446fcaec64ddabb08001010df9b1ae2f62be1cd",
+        "new_incidents": 25,
+        "order": "e40f06016ef84a6c74a37e366200f214b28de991f5180238a03e42e2b35ba53c",
+        "positive_actors": 29,
+        "reached": "fc9b1bd13d0090ab6c288d6c3384219037f00a98d2e39183d79854d3e24a001b",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 233,
+        "delay_median_low": 2,
+        "first_day": 7,
+        "hits": 27,
+        "incidents": 19,
+        "matched": "9b034ced0954dc9ea2cc998878e3184e5a80c9995e46cd4541ee8d3468056ce6",
+        "new_incidents": 15,
+        "order": "cd5c9aa0293994c722988aa6c577e6f848247fb22b19cca9f603d51c419cc06f",
+        "positive_actors": 19,
+        "reached": "4390f276a7c517d9e1eea1d0125b5cb0143320f44b40da3cc845b24c6152d7ce",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -24,
+          -8
+        ],
+        "cases": {
+          "gained": 1,
+          "kept": 28,
+          "lost": 5
+        },
+        "days": {
+          "gained": 3,
+          "kept": 39,
+          "lost": 19
+        },
+        "earlier": 1,
+        "later": 5,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 21,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 9,
+          "initial_discoveries": 4,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 4,
+          "initial_discoveries": 3,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "summary": {
+      "1": {
+        "actors": 103,
+        "delay_median_low": 0,
+        "first_day": 3,
+        "hits": 3,
+        "incidents": 3,
+        "matched": "98fc3395f0b29b6742141436af3996d9781bfecf42deff44aeaeb62b8ad20ec0",
+        "new_incidents": 3,
+        "order": "b7b6e27603ea39b97ca84a513f12b9fb2a1cd2b19c1068770ac756d97d38b359",
+        "positive_actors": 3,
+        "reached": "c8f410a3c7e2de0aa2a804598d54af752a5a776e2c07031e0df45f877fcda154",
+        "slots": 261
+      },
+      "10": {
+        "actors": 478,
+        "delay_median_low": 0,
+        "first_day": 15,
+        "hits": 41,
+        "incidents": 27,
+        "matched": "cacfe590e9e0b6ee30effacba1c30dfc0a79786fb6081637baaec38775b333da",
+        "new_incidents": 25,
+        "order": "f51bb37b1378cc4677e8d8dac3da5d7b01e72f57918e8aa6a0a160a839bffb29",
+        "positive_actors": 27,
+        "reached": "889fd7f7babe40a94c488103252e0b7b227facc1a6bce603948606474eb3bff1",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 289,
+        "delay_median_low": 1,
+        "first_day": 5,
+        "hits": 13,
+        "incidents": 12,
+        "matched": "ae4abc13e0cb43ed9d651ee7d852a9888efd5fa0bb3a6401a9e96b3d4d1de85f",
+        "new_incidents": 11,
+        "order": "120ef13418e34a731f0a033eb4866a35f4a72545e2fab5f0b5b824adb19f8a16",
+        "positive_actors": 12,
+        "reached": "cda0c7c8eef2cb299aa8f5c2569d70e7e2a858a7827998d6ffd270f19bf806d0",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -29,
+          -5
+        ],
+        "cases": {
+          "gained": 3,
+          "kept": 24,
+          "lost": 9
+        },
+        "days": {
+          "gained": 16,
+          "kept": 25,
+          "lost": 33
+        },
+        "earlier": 5,
+        "later": 2,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 22,
+          "initial_discoveries": 17,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 4,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 8,
+          "initial_discoveries": 5,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 3,
+          "initial_discoveries": 1,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    },
+    "volume": {
+      "1": {
+        "actors": 16,
+        "delay_median_low": 0,
+        "first_day": 1,
+        "hits": 3,
+        "incidents": 2,
+        "matched": "26ef2e4e7f53ebe7ce7c0d067bed05baa6b7e8b5f1e60bc64a566c49a38273d8",
+        "new_incidents": 1,
+        "order": "2d1682065bfc0bf6c878bbbe28218c54d0422f0d8b2504d448d1fbd398590a61",
+        "positive_actors": 2,
+        "reached": "102f1e133ba4f32aa2db8953f9c5e9cc791d9ef9e744c011af88c4f3eb48f778",
+        "slots": 261
+      },
+      "10": {
+        "actors": 119,
+        "delay_median_low": 0,
+        "first_day": 7,
+        "hits": 21,
+        "incidents": 9,
+        "matched": "a7fdac443e1f2413e083c5cf628ecd132d18bee7394f5adcc3dc98003466203a",
+        "new_incidents": 8,
+        "order": "9a0b54943c2fba004b79bfb93525324debd4bf72dd14bd14a005d82c28a07103",
+        "positive_actors": 9,
+        "reached": "9cb6892f7db8b8c8f5797f726373a9624f33cde0d76ff859774c8e5b07005b25",
+        "slots": 2604
+      },
+      "5": {
+        "actors": 70,
+        "delay_median_low": 0,
+        "first_day": 4,
+        "hits": 16,
+        "incidents": 7,
+        "matched": "8ba47e0148685c9fc162a3bde5fadcdfcdecdef5318ec9bd42e84a68e0a3f8bd",
+        "new_incidents": 6,
+        "order": "5709d22c239d195fb79893f2b136564fd312efaf81c206b19add8bfa9bf898b9",
+        "positive_actors": 7,
+        "reached": "84169942d1b52d76a0f4d5afacc791b6104cef783fae6c97761e04bdccbdbf87",
+        "slots": 1304
+      },
+      "paired": {
+        "bounds": [
+          -54,
+          -22
+        ],
+        "cases": {
+          "gained": 2,
+          "kept": 7,
+          "lost": 26
+        },
+        "days": {
+          "gained": 11,
+          "kept": 10,
+          "lost": 48
+        },
+        "earlier": 1,
+        "later": 0,
+        "weeks": 38
+      },
+      "periods": [
+        {
+          "days": 66,
+          "hits": 14,
+          "initial_discoveries": 7,
+          "marks": 249,
+          "slots": 660
+        },
+        {
+          "days": 65,
+          "hits": 6,
+          "initial_discoveries": 1,
+          "marks": 167,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 1,
+          "initial_discoveries": 1,
+          "marks": 188,
+          "slots": 650
+        },
+        {
+          "days": 65,
+          "hits": 0,
+          "initial_discoveries": 0,
+          "marks": 39,
+          "slots": 644
+        }
+      ],
+      "short_history": {
+        "eligible": 0,
+        "hits": 0,
+        "marks": 0,
+        "selected": 0
+      }
+    }
+  },
+  "sensitivity": {
+    "masks": {
+      "all": {
+        "actors": 357,
+        "delay_median_low": 0,
+        "first_day": 26,
+        "hits": 65,
+        "incidents": 42,
+        "matched": "eb128a6dbfd978e5f6f63ce35af1fc483f9266246dd02eeda78213b70ee47bb4",
+        "new_incidents": 39,
+        "order": "0e9781aad8221a628ecc76169be3fc4f9c32c10427cc25ae5d75f01579495c16",
+        "positive_actors": 43,
+        "reached": "a4cde6dafe9741669bf18b99129db4a07fd653c2aaaae64c5742fcbce586f6e2",
+        "slots": 2604
+      },
+      "login": {
+        "actors": 287,
+        "delay_median_low": 0,
+        "first_day": 11,
+        "hits": 26,
+        "incidents": 17,
+        "matched": "d15ee16be539898766911290e1284e93e58c3620ec2c3bf67c7f2149398e27fd",
+        "new_incidents": 16,
+        "order": "04015ffd8a2c99b442011d96bad03e0cf7efae0df58c6e97d5ddc12830e1bf7a",
+        "positive_actors": 18,
+        "reached": "10e6fdd809049a088f1d8c261df165ec7fe55645500741c6ec6fc08f69d8492b",
+        "slots": 2604
+      },
+      "no_history": {
+        "actors": 634,
+        "delay_median_low": 8,
+        "first_day": 2,
+        "hits": 18,
+        "incidents": 16,
+        "matched": "1c96a45341ff439cccca8146fa02279d0e3e2c8220566f8271f07fd50a1242c1",
+        "new_incidents": 15,
+        "order": "62efd512caa4b7936f3f6f8ff1c4c9d0462c392bc6b3980220b256e05c843232",
+        "positive_actors": 16,
+        "reached": "e411fdee0c13c565064d9bd34e69eb9051986168ac50bbc4aa848d8dfabab531",
+        "slots": 2604
+      },
+      "no_mail": {
+        "actors": 272,
+        "delay_median_low": 0,
+        "first_day": 28,
+        "hits": 68,
+        "incidents": 43,
+        "matched": "a0fe85c53be65a0d318072bda64815ad832bcc37422c35a73c3abe6acf4e8ee3",
+        "new_incidents": 40,
+        "order": "4f97626477225f8e848649b93d6fbc6948aecf2f06ce9915d742ea896a5e1a03",
+        "positive_actors": 44,
+        "reached": "04a8bc47b59a44dbeca9a6fac5f5e223952e09f0ae3da9e20803961c0a68e10b",
+        "slots": 2604
+      },
+      "no_media": {
+        "actors": 831,
+        "delay_median_low": 0,
+        "first_day": 16,
+        "hits": 28,
+        "incidents": 20,
+        "matched": "56a16c9a24770dbb9517dd36a8875002564d6f84de3eb749234878e5aba9718b",
+        "new_incidents": 19,
+        "order": "8b53b520eead89ac68f38e7afaabc2b3a2d5e277602fd790a86e23492c85d325",
+        "positive_actors": 22,
+        "reached": "7711193489f1124a1d3fa596bfc8dfc4abc0a8e4837a416865e1f089f4c2d88c",
+        "slots": 2604
+      },
+      "no_order": {
+        "actors": 374,
+        "delay_median_low": 0,
+        "first_day": 27,
+        "hits": 64,
+        "incidents": 41,
+        "matched": "b83d5a478d5ea9bf2be5d64adfbcbc4979b14ce8c222577630b046f6fb320f81",
+        "new_incidents": 38,
+        "order": "6e04f0543142d2374d84f7319b4c8acda385be8f2a9ccbdaa6bdc7640458ff79",
+        "positive_actors": 42,
+        "reached": "7f07980415c604555f1c7fc57ed890ba5096033fb751dea0fddf116a3ab6c8a4",
+        "slots": 2604
+      },
+      "no_peer": {
+        "actors": 357,
+        "delay_median_low": 0,
+        "first_day": 27,
+        "hits": 56,
+        "incidents": 40,
+        "matched": "6f8f7e0815b25f13d227cbeb925b5dd10a4e8b5839734ced590f660935764c52",
+        "new_incidents": 37,
+        "order": "6204d56de5aae8f83d2392e4dce124047ce59da05faa2648c4637d7629d820b1",
+        "positive_actors": 41,
+        "reached": "0ee0e90f7fe145f71b7d5b1b5cdab5fa78e5446706455784f2297215a9f60bb1",
+        "slots": 2604
+      },
+      "no_web": {
+        "actors": 162,
+        "delay_median_low": 1,
+        "first_day": 6,
+        "hits": 16,
+        "incidents": 13,
+        "matched": "0353c54b798f10e1706f9d67367acc1827749396fcabc6a645262f87b634fc85",
+        "new_incidents": 13,
+        "order": "3eaed7f8422ccac693234d74774c118110dab635c2c0a056002bc3b2e702e3d7",
+        "positive_actors": 13,
+        "reached": "7303d0be3603f3614ccffd97bc2064203045888ce715f22f94851191224bf6c6",
+        "slots": 2604
+      }
+    },
+    "standalone": "g1_2"
+  },
+  "standalone": [
+    65,
+    65,
+    65,
+    65,
+    65,
+    65
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "adaptive": {
+    "actors": 507,
+    "delay_median_low": 0,
+    "first_day": 28,
+    "hits": 61,
+    "incidents": 45,
+    "matched": "ddccc7cb920fa46fc9d91bc4e28dcdff695390632229f3d3391489f1b77132b1",
+    "new_incidents": 45,
+    "order": "c7d59ca07883809f5cfc423c79ce25fd7227c94db4bae58f10460145635dbbd1",
+    "positive_actors": 45,
+    "reached": "cf301ed6181cf935654d7d4cebc6f470b68334fb220c987a2afd6d96d697b0ba",
+    "slots": 4058
+  },
+  "budget": "db683ba31e022b7bd28c2ebf31540fa31540eaba0c1eecac71dce3b21286585f",
+  "by_size": {
+    "10": 125,
+    "11": 30,
+    "12": 22,
+    "13": 20,
+    "14": 9,
+    "15": 22,
+    "5": 116,
+    "6": 7,
+    "7": 17,
+    "8": 44,
+    "9": 45
+  },
+  "expanded_days": 103,
+  "fixed": {
+    "actors": 513,
+    "delay_median_low": 0,
+    "first_day": 27,
+    "hits": 60,
+    "incidents": 45,
+    "matched": "3984e0c43a783fa7877f30bd1d8619ac68206573c75273499570a5cab16986c7",
+    "new_incidents": 45,
+    "order": "3ecd462f32e695a8cac5fbc61bc353adb924e1c96561b492db412f15e34be92b",
+    "positive_actors": 45,
+    "reached": "50022fbba047f6dd79c7d2942a859b4875ee2fa723797c2cc7130081bac9e14e",
+    "slots": 4565
+  },
+  "frozen": "1d36f1739ec9b4b2b37316285ad81ca160549bee6de52bac8c413ef8f80ef989",
+  "paired": {
+    "bounds": [
+      -9,
+      11
+    ],
+    "cases": {
+      "gained": 4,
+      "kept": 41,
+      "lost": 4
+    },
+    "days": {
+      "gained": 11,
+      "kept": 50,
+      "lost": 10
+    },
+    "earlier": 2,
+    "later": 2,
+    "weeks": 66
+  },
+  "periods": [
+    {
+      "days": 115,
+      "hits": 1,
+      "initial_discoveries": 1,
+      "marks": 18,
+      "slots": 898
+    },
+    {
+      "days": 114,
+      "hits": 25,
+      "initial_discoveries": 16,
+      "marks": 524,
+      "slots": 1050
+    },
+    {
+      "days": 114,
+      "hits": 25,
+      "initial_discoveries": 18,
+      "marks": 458,
+      "slots": 1043
+    },
+    {
+      "days": 114,
+      "hits": 10,
+      "initial_discoveries": 10,
+      "marks": 307,
+      "slots": 1067
+    }
+  ],
+  "phase": "transfer",
+  "reduced_days": 228,
+  "standalone": "g1_2"
+}

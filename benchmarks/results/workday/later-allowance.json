@@ -1,0 +1,97 @@
+{
+  "adaptive": {
+    "actors": 319,
+    "delay_median_low": 0,
+    "first_day": 26,
+    "hits": 59,
+    "incidents": 42,
+    "matched": "bd813e056b82ff36d80541e38b19b7bea404da4c144ee78182e8a584f75e5b7b",
+    "new_incidents": 39,
+    "order": "f0e337cc53c081c6be699891f790c6d5756d0e119a146ffefecd565303614e23",
+    "positive_actors": 42,
+    "reached": "a4cde6dafe9741669bf18b99129db4a07fd653c2aaaae64c5742fcbce586f6e2",
+    "slots": 2433
+  },
+  "budget": "95024b7a675b7615260a4d98bc89d1ad994571b28487930f71ccce97237ef205",
+  "by_size": {
+    "10": 89,
+    "11": 25,
+    "12": 16,
+    "13": 9,
+    "14": 6,
+    "15": 4,
+    "4": 1,
+    "5": 20,
+    "6": 15,
+    "7": 22,
+    "8": 19,
+    "9": 35
+  },
+  "expanded_days": 60,
+  "fixed": {
+    "actors": 357,
+    "delay_median_low": 0,
+    "first_day": 26,
+    "hits": 65,
+    "incidents": 42,
+    "matched": "eb128a6dbfd978e5f6f63ce35af1fc483f9266246dd02eeda78213b70ee47bb4",
+    "new_incidents": 39,
+    "order": "0e9781aad8221a628ecc76169be3fc4f9c32c10427cc25ae5d75f01579495c16",
+    "positive_actors": 43,
+    "reached": "a4cde6dafe9741669bf18b99129db4a07fd653c2aaaae64c5742fcbce586f6e2",
+    "slots": 2604
+  },
+  "frozen": "1d36f1739ec9b4b2b37316285ad81ca160549bee6de52bac8c413ef8f80ef989",
+  "paired": {
+    "bounds": [
+      -11,
+      -2
+    ],
+    "cases": {
+      "gained": 0,
+      "kept": 42,
+      "lost": 0
+    },
+    "days": {
+      "gained": 0,
+      "kept": 59,
+      "lost": 6
+    },
+    "earlier": 0,
+    "later": 0,
+    "weeks": 38
+  },
+  "periods": [
+    {
+      "days": 66,
+      "hits": 29,
+      "initial_discoveries": 21,
+      "marks": 249,
+      "slots": 623
+    },
+    {
+      "days": 65,
+      "hits": 14,
+      "initial_discoveries": 10,
+      "marks": 167,
+      "slots": 583
+    },
+    {
+      "days": 65,
+      "hits": 12,
+      "initial_discoveries": 8,
+      "marks": 188,
+      "slots": 614
+    },
+    {
+      "days": 65,
+      "hits": 4,
+      "initial_discoveries": 3,
+      "marks": 39,
+      "slots": 613
+    }
+  ],
+  "phase": "later",
+  "reduced_days": 111,
+  "standalone": "g1_2"
+}
