@@ -93,6 +93,10 @@ def packet(study, bank):
         "experience": bank["past"][-8:],
         "prior_choice_experiment": (last_choice.get("summary") if last_choice.get("study") != study.get("id")
                                     and study.get("timing") else None),
+        "prior_traces": [
+            {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only")}
+            for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
+        ][-4:],
     }
 
 
@@ -145,6 +149,8 @@ def parse(plan, study, bank):
         check(type(used) is list and len(used) <= 4 and all(identifier(k) in tools for k in used))
         check(type(after) is list and len(after) <= 6 and all(identifier(k) != name for k in after))
         pipeline = [tools[k] for k in used]
+        if base.get("trace"):
+            check(study.get("baseline", {}).get("trace") and raw.get("sample") is None)
         if raw.get("sample") is not None:
             source(raw["sample"], "sample")
         validate(base, pipeline, compile_program=single)
@@ -225,6 +231,8 @@ def _identity(job):
         parts.append(proposal["review_code"])
     if "rank_code" in proposal:
         parts.append(proposal["rank_code"])
+    if proposal.get("trace"):
+        parts.append({"trace": True, "calibrate": proposal.get("calibrate", False)})
     return memory.fingerprint(parts)
 
 
@@ -277,10 +285,19 @@ def _record(bank, trial, baseline, *, study_id=None):
             "result": trial.get("rejected", result),
             "signature": trial["signature"][:16],
             **({"without_category": review_choice.feedback(limits)} if limits else {}),
+            **({"trace_changes": review_choice.feedback(trial["trace_changes"])} if "trace_changes" in trial else {}),
         }
     )
     bank["past"] = bank["past"][-64:]
-    if delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
+    if delta > 0 and trial.get("method") == "trace":
+        # A temporal input index would have a different meaning in a tool pipeline.
+        code = trial["proposal"]["code"]
+        calibrated = trial["proposal"].get("calibrate", False)
+        bank.setdefault("trace_tools", {})[memory.fingerprint([code, calibrated])] = {
+            "code": code, "calibrate": calibrated, "evidence": trial["signature"], "gain": delta,
+        }
+        bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
+    elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
         # The ordinary measurement may have been completely bypassed. Never
         # reward it or put a review-aware program into the 25-field tool bank.
         code = trial["proposal"]["review_code"]
@@ -489,7 +506,7 @@ def record_verdict(bank, trial, test, passed):
         item["gain"] -= max(0, trial.get("gain", 0))
     bank["past"].append({"family": family, "result": result, "signature": trial["signature"][:16]})
     bank["past"] = bank["past"][-64:]
-    for shelf in ("tools", "review_tools"):
+    for shelf in ("tools", "review_tools", "trace_tools"):
         for entry in bank.get(shelf, {}).values():
             if entry["evidence"] == trial["signature"]:
                 entry["review"] = result

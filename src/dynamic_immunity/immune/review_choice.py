@@ -159,7 +159,8 @@ def _simulate(parts, timing, source, *, with_followup=False):
             check(event[1] == row[0])
             # Never inherit counts derived from historical reviews the
             # policy would not have requested.
-            rows.append((*row[:5], (*row[-1][:len(FIELDS)], *votes)))
+            ages = row[-1][model.WITH_FOLLOWUP:] if with_followup and len(row[-1]) == model.WITH_TRACE else ()
+            rows.append((*row[:5], (*row[-1][:len(FIELDS)], *votes, *ages)))
             if picked:
                 selected.add(event[1])
         output.append(rows)

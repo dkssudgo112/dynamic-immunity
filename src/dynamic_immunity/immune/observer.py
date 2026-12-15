@@ -11,7 +11,7 @@ from ..control import observation as events
 from ..control.long_cases import DAY
 from ..control.observation import ACTIVE, SETTINGS, STUDY
 from ..defender.providers import ProviderError, extract_json
-from . import library, review_choice
+from . import library, observation_trace, review_choice
 from . import observer_model as model
 from . import research_lab as lab
 from .program import Invalid, check
@@ -76,6 +76,22 @@ judgement before the first has returned. one_completed means confirming an earli
 improved_over_controls requires strict gains over both controls without displacing previously
 sampled incidents. The prior choice experiment reports development only. This simulation
 cannot reorder live reviews or authorize a change.
+If trace_fields is present, an experiment may set trace to true. Its code then defines
+def observe(counts) over trace_fields ONLY. Return one integer in a list. Zero abstains.
+Use no tools, sample, review_code or rank_code in this mode. actor_age_1..12 and
+fact_age_1..12 give seconds since strictly earlier events, newest first, capped at 255,
+zero for missing slots. Invent a measurement of sequence, spacing or bursts to distinguish
+cases that look identical under the old counts. It can only add a review alert at the
+existing threshold. Each nonzero output needs incidents from five different subjects
+across two categories and zero normal examples in fit. Each supported output must then
+find five additional incidents, without new false alerts. trace_changes.separated counts
+formerly indistinguishable fit normals separated by the measurement. matched counts those
+for which the resulting rule covers all conflicting fit incidents. Neither is a validation
+gain. Historical trace measurements are separate from tools for the original field layout.
+If support is sparse you may additionally set calibrate to true in trace mode. Invent
+only the timing statistic (0..255) using the same age indices. The first 31 inputs are
+masked to zero. The evaluator fits the structural condition and time boundary locally,
+using fit quantiles and development decisions only. Zero is then a statistic, not a label.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -197,6 +213,8 @@ def start(engine):
         "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
                      "preserve_development": True, "test_support": True,
                      "require_followup": True,
+                     "trace": (1 <= cut <= 10000 and len(observation_trace.rules(baseline["model"])) < observation_trace.MAX_RULES
+                               and all(len(r[-1]) == model.WITH_TRACE for part in parts[:2] for r in part)),
                      "reviews": all(len(r[-1]) in model.REVIEW_SIZES for part in parts[:2] for r in part)},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
@@ -260,6 +278,11 @@ def brief(engine, study=None):
     for report, trial in zip(attempts, prior, strict=True):
         if "proposal" in trial:
             report["code"] = trial["proposal"]["code"]
+            if trial["proposal"].get("trace"):
+                report["trace"] = True
+                report["calibrate"] = trial["proposal"].get("calibrate", False)
+                if "trace_changes" in trial:
+                    report["trace_changes"] = review_choice.feedback(trial["trace_changes"])
             if "review_code" in trial["proposal"]:
                 report["review_code"] = trial["proposal"]["review_code"]
             if "rank_code" in trial["proposal"]:
@@ -282,8 +305,13 @@ def brief(engine, study=None):
         if "model" in trial:
             report["remaining_fit_contrasts"] = model.contrasts(fit, trial["model"])
             break
+    trace = study["baseline"].get("trace") and all(
+        len(row[-1]) == model.WITH_TRACE for part in study["parts"][:2] for row in part
+    )
     return {
         "fields": dict(enumerate(events.FIELDS)),
+        "trace_fields": dict(enumerate(observation_trace.VISIBLE)) if trace else {},
+        "trace_potential": review_choice.feedback(observation_trace.contrasts(fit)) if trace else None,
         "review_fields": (dict(enumerate(events.VOTE_FIELDS, len(events.FIELDS)))
                           if study["baseline"].get("reviews") else {}),
         "require_followup": study["baseline"].get("require_followup", False),
@@ -302,7 +330,11 @@ def brief(engine, study=None):
 
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
-    check(type(proposal) is dict and set(proposal) - {"review_code", "rank_code"} == required)
+    check(type(proposal) is dict and set(proposal) - {"review_code", "rank_code", "trace", "calibrate"} == required)
+    if "calibrate" in proposal:
+        check(proposal["calibrate"] is True and "trace" in proposal)
+    if "trace" in proposal:
+        check(proposal["trace"] is True and not tools and not {"review_code", "rank_code"}.intersection(proposal))
     if "rank_code" in proposal:
         check("review_code" in proposal and type(proposal["rank_code"]) is str
               and 0 < len(proposal["rank_code"]) <= 1600)
@@ -325,7 +357,10 @@ def validate(proposal, tools=(), *, compile_program=True):
     )
     check(type(proposal["code"]) is str and 0 < len(proposal["code"]) <= 2000)
     if compile_program:
-        model.Sensor(proposal["code"], tools)
+        if proposal.get("trace"):
+            observation_trace.Measurement(proposal["code"])
+        else:
+            model.Sensor(proposal["code"], tools)
 
 
 def _trial(study, job):
@@ -336,6 +371,10 @@ def _trial(study, job):
     if "review_code" in proposal:
         check(base.get("reviews") and base.get("preserve_development") and base.get("test_support"))
     fit, dev = map(_rows, study["parts"][:2])
+    if proposal.get("trace"):
+        check(job["sample"] is None)
+        measured = observation_trace.trial(base, fit, dev, code, calibrated=proposal.get("calibrate", False))
+        return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
     if base.get("preserve_development"):
@@ -473,6 +512,11 @@ def assess(engine):
             "candidate": model.panels(after, best["cut"]),
             "changes": delta,
         }
+        if best["method"] == "trace":
+            rule = best["model"]["traces"][-1]
+            covered = observation_trace.validate(rows, before, after, rule)
+            test["trace"] = {"covered": covered, "cells": len(rule["cells"])}
+            delta["passed"] = delta["passed"] and covered
         if best["method"] == "supported":
             support = model.support_gate(rows, best["model"], after, best["cut"])
             test["support_changes"] = support
@@ -643,6 +687,9 @@ def _summary(study):
     title = "Review an advisory observation model"
     support = evidence.get("support_changes")
     context = ""
+    if "trace" in evidence:
+        context += (f"Prior event ages · {evidence['trace']['cells']} supported outputs · "
+                    f"{delta['gained']} additional incidents flagged at the original review threshold\n")
     if support:
         context = (f"New categories at the same threshold · false alerts resolved {support['restored']} · "
                    f"detections lost {support['lost']}\n")

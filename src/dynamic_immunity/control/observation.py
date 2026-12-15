@@ -37,10 +37,26 @@ VOTE_FIELDS = (
 # The final bit belongs to the evaluator. It is never a model input.
 REVIEW_FIELDS = VOTE_FIELDS + ("fact_followup",)
 MAX = 255
+TRACE_DEPTH = 12
+TRACE_FIELDS = tuple(f"{name}_age_{n + 1}" for name in ("actor", "fact") for n in range(TRACE_DEPTH))
 SETTINGS = "observer_settings"
 ACTIVE = "observer_active"
 STUDY = "observer_study"
 MAX_CASES = 30000
+
+
+def trace_ages(now, actors, sources):
+    """Two newest-first streams. Zero marks an absent event, never a concurrent one."""
+    out = []
+    for stream in (actors, sources):
+        ages = []
+        for stamp, _ in stream:
+            if now - HORIZON <= stamp < now:
+                ages.append(min(MAX, now - stamp))
+                if len(ages) == TRACE_DEPTH:
+                    break
+        out.extend(ages + [0] * (TRACE_DEPTH - len(ages)))
+    return tuple(out)
 
 
 def context(now, actor, signal, evidence, actors, sources):
@@ -203,16 +219,19 @@ def capture(store, state, event, now):
             )
         ]
 
-    raw = context(ts, actor, fact, shape(event), recent("actor", "fact", actor), recent("fact", "actor", fact))
+    actors, sources = recent("actor", "fact", actor), recent("fact", "actor", fact)
+    raw = context(ts, actor, fact, shape(event), actors, sources)
     # Persist the exact evidence available for this decision. Later reviews
     # must not change training inputs, including after a restart.
     raw += prior_reviews(store, tenant, actor, ts, fact, now=now, with_followup=True)
+    raw += trace_ages(ts, actors, sources)
     decision = None
     if state.get("active"):
         active = state["active"]
         record = active["record"]
         try:
-            value = state["sensor"](fact.partition(".")[0], fact, raw)
+            value = state["sensor"](fact.partition(".")[0], fact, raw,
+                                    trace_error=lambda: store.put("observer_invalid", int(now)))
             decision = json.dumps({"model": active["proof"], "score": value, "cut": record["cut"],
                                    "review": value >= record["cut"]})
         except (KeyError, TypeError, ValueError, ArithmeticError, IndexError):
@@ -233,7 +252,7 @@ def cases(store, now, limit=50, *, open_only=False):
             "ts": r["ts"],
             "fact": r["fact"],
             "label": r["label"],
-            "counts": dict(zip(FIELDS + REVIEW_FIELDS, json.loads(r["counts"]))),
+            "counts": dict(zip(FIELDS + REVIEW_FIELDS + TRACE_FIELDS, json.loads(r["counts"]))),
             "advisory": json.loads(r["decision"]) if r["decision"] else None,
         }
         for r in store._all(

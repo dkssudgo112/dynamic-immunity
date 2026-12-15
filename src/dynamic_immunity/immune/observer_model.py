@@ -7,8 +7,8 @@ import math
 from collections import Counter, defaultdict
 from functools import lru_cache
 
-from ..control.observation import FIELDS, REVIEW_FIELDS, VOTE_FIELDS
-from .program import Program, check
+from ..control.observation import FIELDS, REVIEW_FIELDS, VOTE_FIELDS, TRACE_FIELDS
+from .program import Invalid, Program, check
 
 ZERO = "def observe(counts):\n    return [0]"
 FUEL = 1800
@@ -17,7 +17,8 @@ DEPTH = 3
 MIN_SUPPORT = 5
 WITH_REVIEWS = len(FIELDS) + len(VOTE_FIELDS)
 WITH_FOLLOWUP = len(FIELDS) + len(REVIEW_FIELDS)
-REVIEW_SIZES = (WITH_REVIEWS, WITH_FOLLOWUP)
+WITH_TRACE = WITH_FOLLOWUP + len(TRACE_FIELDS)
+REVIEW_SIZES = (WITH_REVIEWS, WITH_FOLLOWUP, WITH_TRACE)
 
 
 class Sensor:
@@ -65,7 +66,7 @@ def _corroborated(vector, *, followup=False):
     """One principal's history or a conflicting vote cannot relax an alert."""
     if len(vector) not in REVIEW_SIZES:
         return False
-    if followup and (len(vector) != WITH_FOLLOWUP or type(vector[-1]) is not int or vector[-1] != 1):
+    if followup and (len(vector) < WITH_FOLLOWUP or type(vector[WITH_REVIEWS]) is not int or vector[WITH_REVIEWS] != 1):
         return False
     normal, _, exact_normal, exact_incident, _, _ = vector[len(FIELDS):WITH_REVIEWS]
     return normal > 0 and exact_normal >= 2 and exact_incident == 0
@@ -307,11 +308,23 @@ def normal_support(rows, learner, *, feedback=None):
 class Predictor:
     def __init__(self, model):
         self.model = model
+        self.traces = []
+        if "traces" in model:
+            from .observation_trace import MAX_RULES, detector, rules
+
+            check(model["traces"] and len(rules(model)) <= MAX_RULES)
+            for rule in model["traces"]:
+                check(type(rule["cut"]) is int and 1 <= rule["cut"] <= 10000)
+                check(all(type(k) is int and 1 <= k <= 255 for k in rule["cells"]))
+                self.traces.append((detector(rule), frozenset(rule["cells"]), rule["cut"]))
         self.sensor = Sensor(model["code"], model.get("tools", ()))
         self.anchor = model.get("anchor")
+        self.traced_anchor = None
         if self.anchor:
             check("anchor" not in self.anchor)
             self.previous = Sensor(self.anchor["code"], self.anchor.get("tools", ()))
+            if self.anchor.get("traces"):
+                self.traced_anchor = Predictor(self.anchor)
         self.support = None
         if "support" in model:
             # Only the unconditioned historical score can be relaxed. Never
@@ -326,17 +339,34 @@ class Predictor:
             self.known = frozenset(rule["known"])
             self.cells = frozenset(rule["cells"])
 
-    def __call__(self, cat, signal, vector):
+    def __call__(self, cat, signal, vector, *, trace_error=None):
         value = score(self.model, self.sensor, cat, signal, vector)
         if self.anchor:
             prior = score(self.anchor, self.previous, cat, signal, vector)
+            original = prior
+            if self.traced_anchor:
+                prior = self.traced_anchor.apply_traces(prior, vector, trace_error)
             corroborated = (
-                self.support is not None and value < prior and cat not in self.known
+                self.support is not None and prior == original and value < prior and cat not in self.known
                 and cat not in self.model["priors"] and cat not in self.anchor["priors"]
                 and (not self.support.reviews or _corroborated(vector, followup=self.followup))
                 and bytes(self.support(vector)).hex() in self.cells
             )
             value = combine(prior, value, preserve=not corroborated)
+        return self.apply_traces(value, vector, trace_error)
+
+    def apply_traces(self, value, vector, trace_error):
+        if self.traces and len(vector) == WITH_TRACE:
+            for measure, cells, cut in self.traces:
+                try:
+                    if value < cut and cells and measure(vector) in cells:
+                        value = cut
+                except Invalid:
+                    # A partial program disqualifies a candidate in research.
+                    # The live caller can retain all earlier scores and report it.
+                    if trace_error is None:
+                        raise
+                    trace_error()
         return value
 
 

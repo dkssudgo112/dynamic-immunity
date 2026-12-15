@@ -256,6 +256,72 @@ class Trial(control.Isolated):
         self.assertRaises(Invalid, observer.assess, self.engine)
         self.assertIsNone(self.store.get(events.ACTIVE))
 
+    def trace_study(self, *, conflict=False):
+        self.study()
+        study, _ = observer._read(self.engine)
+        base = study["baseline"]
+        base.update(model={"code": m.ZERO, "priors": {}, "trees": [-1.0]}, cut=6000, trace=True)
+        for phase, rows in enumerate(study["parts"]):
+            for j, row in enumerate(rows):
+                row[1] = str(j % 3) if phase == 0 else f"unseen-{phase}"
+                hit = row[3] or (phase == 2 and conflict and j == 0)
+                age = (1 if j < 42 or phase else 5) if hit else 7
+                row[5] = [int(bool(hit))] + [0] * (m.WITH_FOLLOWUP - 1) + [age] + [0] * 23
+        dev = observer._rows(study["parts"][1])
+        base["dev"] = m.panels(list(m.classify(dev, base["model"])), base["cut"])
+        observer._save(self.engine, study)
+        return study
+
+    def test_age_calibration_survives_isolated_replay_and_needs_approval(self):
+        from dynamic_immunity.outbox import review
+
+        study = self.trace_study()
+        packet = observer.brief(self.engine)
+        self.assertEqual(packet["trace_fields"][31], "actor_age_1")
+        self.assertNotIn("fact_followup", json.dumps(packet))
+        study["parts"][2] = [["never sent"]]
+        self.assertEqual(packet, observer.brief(self.engine, study))
+        code = "def observe(counts):\n    return [counts[31]]"
+        observer.write(self.engine, proposal=dict(proposal(), code=code, trace=True, calibrate=True))
+        study, _ = observer._read(self.engine)
+        trial, = study["trials"]
+        self.assertTrue(trial["dev_changes"]["passed"])
+        self.assertEqual(trial["method"], "trace")
+        self.assertTrue(trial["model"]["traces"][0]["condition"])
+        packet = observer.brief(self.engine)
+        self.assertTrue(packet["attempts"][0]["trace_changes"]["covered"])
+        self.assertFalse(packet["campaign"]["reusable_tools"])
+        self.assertEqual(packet["campaign"]["prior_traces"][0]["code"], code)
+        observer.freeze(self.engine)
+        exam = observer.assess(self.engine)
+        self.assertEqual(exam["changes"]["gained"], 11)
+        self.assertTrue(exam["trace"]["covered"])
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review_study, _ = observer._read(self.engine)
+        self.assertIn("11 additional incidents", observer._summary(review_study)[1])
+        self.assertIn("최근 사건 시간 간격", review._extra(review_study, "time"))
+        observer.change(self.engine, review_study["candidate"]["proof"])
+        self.assertTrue(observer._active(self.store)["record"]["model"]["traces"])
+
+    def test_one_new_false_alert_rejects_the_whole_trace_without_recalibration(self):
+        self.trace_study(conflict=True)
+        code = "def observe(counts):\n    return [counts[31]==1]"
+        observer.write(self.engine, proposal=dict(proposal(), code=code, trace=True))
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertEqual(result["changes"]["new_false"], 1)
+        self.assertFalse(result["changes"]["passed"])
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
+    def test_legacy_padding_is_not_evidence_for_an_age_study(self):
+        self.study()
+        study, _ = observer._read(self.engine)
+        study["parts"][0][0][5] = study["parts"][0][0][5][:m.WITH_FOLLOWUP]
+        packet = observer.brief(self.engine, study)
+        self.assertEqual(packet["trace_fields"], {})
+        self.assertIsNone(packet["trace_potential"])
+
     def support_study(self, *, legacy=False, conflict=False, known=False, feedback=False, rank_code=None):
         self.study()
         study, _ = observer._read(self.engine)

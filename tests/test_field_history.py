@@ -125,6 +125,26 @@ class History(unittest.TestCase):
         self.assertEqual(data["b"]["fact_followup"], 1)
         self.assertNotIn("fact_followup", data["1"])
 
+    def test_trace_ages_are_past_only_scoped_and_fixed_when_recorded(self):
+        from dynamic_immunity.control import long_cases
+
+        for sql in long_cases.SCHEMA:
+            self.store._run(sql)
+        for i, (tenant, actor, ts, fact) in enumerate([
+            ("company", "other", 6, "iam.risk"), ("company", "self", 8, "iam.login"),
+            ("company", "self", 10, "iam.risk"), ("company", "self", 11, "iam.risk"),
+            ("elsewhere", "self", 9, "iam.risk"),
+        ]):
+            self.store._run("INSERT INTO historical_signals VALUES(?,?,?,?,?,?,?)",
+                            (str(i), tenant, actor, ts, fact, "zone", "source"))
+        event = dict(id="trace", actor="self", tenant="company", time=10, fact="iam.risk", asset="", session="")
+        observation.capture(self.store, {"room": 1}, event, 20)
+        self.store._run("INSERT INTO historical_signals VALUES(?,?,?,?,?,?,?)",
+                        ("late", "company", "self", 9, "iam.risk", "zone", "source"))
+        counts = observation.cases(self.store, 20)[0]["counts"]
+        self.assertEqual([counts[k] for k in ("actor_age_1", "actor_age_2", "fact_age_1", "fact_age_2")],
+                         [2, 0, 4, 0])
+
     def test_history_is_bounded_before_deduplicating_other_principals(self):
         self.add(0, 1, reviewed=2, label="incident")
         for i in range(1, 100):
