@@ -60,6 +60,60 @@ class History(unittest.TestCase):
         recorded = self.store._all("SELECT reviewed_at FROM sensor_cases WHERE id='2'")[0]
         self.assertEqual(recorded["reviewed_at"], 30)
 
+    def test_new_signal_uses_only_completed_votes_within_its_scope(self):
+        t = observation.HORIZON + 200
+        self.add(0, t - 40, reviewed=t - 20, actor="same", label="incident")
+        self.add(1, t - 39, reviewed=t - 10, actor="same")
+        self.add(2, t - 38, reviewed=t - 1)
+        self.add(3, t - 37, reviewed=t - 2)
+        self.store._run("UPDATE sensor_cases SET fact='iam.privilege' WHERE id='3'")
+        self.add(4, t - 36, reviewed=t - 4, tenant="other")
+        self.add(5, t - 35, reviewed=t - 3, actor="self")
+        self.add(6, t - 34, reviewed=t)
+        self.add(7, t - 33, reviewed=t + 1)
+        self.add(8, t - 32, reviewed=t - 5)
+        self.store._run("UPDATE sensor_cases SET fact='pam.risk' WHERE id='8'")
+        self.add(9, t - 31)
+        self.add(10, t - 30, reviewed=t - 31)
+        self.add(11, t - observation.HORIZON - 1, reviewed=t - 2)
+        counts = observation.prior_reviews(self.store, "company", "self", t, "iam.risk")
+        self.assertEqual(counts, (2, 1, 1, 1, 1, 5))
+        self.assertEqual(observation.prior_reviews(self.store, "company", "self", t, "web.sensitive"), (0,) * 6)
+        self.assertEqual(observation.prior_reviews(self.store, "company", "self", t, "iam.risk", now=t-20),
+                         (0,) * 6)
+
+    def test_review_cannot_be_recorded_before_the_signal(self):
+        self.add(1, 21, label="")
+        self.assertRaises(ValueError, observation.label, self.store, 20, "1", "incident")
+        self.assertEqual(observation.label(self.store, 21, "1", "normal")["label"], "normal")
+
+    def test_history_is_bounded_before_deduplicating_other_principals(self):
+        self.add(0, 1, reviewed=2, label="incident")
+        for i in range(1, 100):
+            self.add(i, 1, reviewed=i + 2)
+        counts = observation.prior_reviews(self.store, "company", "unknown", 102, "iam.risk")
+        self.assertEqual(counts, (64, 0, 64, 0, 1, 6))
+
+    def test_capture_never_backfills_a_review_completed_after_the_event(self):
+        from dynamic_immunity.control import long_cases
+
+        for sql in long_cases.SCHEMA:
+            self.store._run(sql)
+        self.add(0, 1, reviewed=5)
+        self.add(1, 2, reviewed=15)
+        self.add(2, 3, label="")
+        event = dict(id="late", actor="person", tenant="company", time=10, fact="iam.risk", asset="", session="")
+        state = {"room": 3}
+        observation.capture(self.store, state, event, 20)
+        observation.label(self.store, 25, "2", "incident")
+        observation.capture(self.store, state, dict(event, id="next", time=26), 27)
+        raw = {r["id"]: r["counts"] for r in observation.cases(self.store, 27)}
+        self.assertEqual(raw["late"]["fact_normal"], 1)
+        self.assertEqual(raw["late"]["fact_incident"], 0)
+        self.assertEqual(raw["next"]["fact_normal"], 2)
+        self.assertEqual(raw["next"]["fact_incident"], 1)
+        self.assertNotIn("fact_normal", raw["0"])
+
     def test_migration_never_invents_a_review_timestamp(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "old.sqlite"

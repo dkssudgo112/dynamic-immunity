@@ -39,6 +39,19 @@ a lower measurement can offset a historical alert only for a tuple seen in at le
 across two or more categories, all normal. Each such tuple must independently restore at least five
 groups' normal decisions without losing a detection. If covered is false, the evidence is insufficient.
 Avoid broad matches that lose hits and overly specific ones that never generalize.
+If review_fields is populated, an experiment may also specify review_code, a separate
+def observe(counts) with the same limits. It receives the original fields followed by
+review_fields, no tools. It can only refine the historical floor, never the trees.
+Review counts are votes from other principals in the same category before the event.
+They summarize the latest 64 completed reviews in 14 days. A principal counts once
+per scope, incidents prevail. Gaps and span are bit lengths in seconds. Relaxation requires
+some normal category support and at least two other principals with normal reviews for
+the exact fact and no incident there. No individual review or future label is available.
+shared_fit marks whether any tuple has enough independent normal examples. fit_conflict marks
+whether a shared tuple also had an incident. usable_fit marks whether any shared tuple survives.
+Prior review measurements are historical suggestions for review_code only, never tool inputs.
+Unverified review measurements changed no development alert despite fit support. Consider
+retesting them only when fresh reviews are available. They have no demonstrated benefit.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -98,10 +111,12 @@ def start(engine):
     cfg = store.get(SETTINGS, {})
     previous = store.get(STUDY)
     check(cfg.get("enabled") and not previous and engine.config["learning"]["enabled"])
+    now = engine.clock()
     rows = store._all(
-        "SELECT ts,actor,fact,counts,label FROM sensor_cases WHERE tenant=? AND label!='' AND ts>? "
+        "SELECT ts,actor,fact,counts,label,reviewed_at FROM sensor_cases "
+        "WHERE tenant=? AND label IN ('normal','incident') AND ts>? AND reviewed_at BETWEEN ts AND ? "
         "ORDER BY ts,id LIMIT 10000",
-        (tenant, max(cfg.get("through", 0), engine.clock() - 90 * DAY)),
+        (tenant, max(cfg.get("through", 0), now - 90 * DAY), now),
     )
     unique = {}
     for row in rows:
@@ -113,10 +128,17 @@ def start(engine):
         return {"waiting": "need 100 reviewed principals", "available": len(rows)}
     a, b = (rows[len(rows) * n // 5]["ts"] for n in (3, 4))
     parts = [[], [], []]
+    late = [0, 0]
     for i, row in enumerate(rows):
+        phase = int(row["ts"] >= a) + int(row["ts"] >= b)
+        # No label arriving at or after the next interval may inform its
+        # predictions. Keep the original boundaries even after censoring.
+        if phase < 2 and row["reviewed_at"] >= (a, b)[phase]:
+            late[phase] += 1
+            continue
         signal = row["fact"]
         counts = json.loads(row["counts"])
-        parts[int(row["ts"] >= a) + int(row["ts"] >= b)].append(
+        parts[phase].append(
             [
                 i,
                 signal.partition(".")[0],
@@ -129,7 +151,7 @@ def start(engine):
     for part in parts:
         n = sum(r[3] for r in part)
         if min(n, len(part) - n) < 5:
-            return {"waiting": "need both outcomes on three separate time intervals"}
+            return {"waiting": "need both outcomes on three separate time intervals", "late": late}
     current = _active(store)
     baseline = current["record"] if current else {"model": model.fit(_rows(parts[0]), model.ZERO)}
     base_dev = list(model.classify(_rows(parts[1]), baseline["model"]))
@@ -140,12 +162,14 @@ def start(engine):
     study = {
         "id": key,
         "parts": parts,
+        "late": late,
         "sizes": list(map(len, parts)),
         "trials": [],
         "phase": "queued",
         "parent": current["proof"] if current else None,
         "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
-                     "preserve_development": True, "test_support": True},
+                     "preserve_development": True, "test_support": True,
+                     "reviews": all(len(r[-1]) == model.WITH_REVIEWS for part in parts[:2] for r in part)},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
     }
@@ -159,7 +183,10 @@ def start(engine):
 
 def _coverage(rows):
     result = {}
-    for i, name in enumerate(events.FIELDS):
+    fields = events.FIELDS
+    if all(len(r[-1]) == model.WITH_REVIEWS for r in rows):
+        fields += events.REVIEW_FIELDS
+    for i, name in enumerate(fields):
         totals = [sum(r[3] == y and r[-1][i] > 0 for r in rows) for y in (0, 1)]
         if max(totals) >= 5:
             result[name] = [v if v >= 5 else None for v in totals]
@@ -198,6 +225,8 @@ def brief(engine, study=None):
     for report, trial in zip(attempts, prior, strict=True):
         if "proposal" in trial:
             report["code"] = trial["proposal"]["code"]
+            if "review_code" in trial["proposal"]:
+                report["review_code"] = trial["proposal"]["review_code"]
         for field in ("dev_changes", "support_changes"):
             if "new_context" in trial.get(field, {}):
                 # Keep the size of a rare new category local.
@@ -214,6 +243,8 @@ def brief(engine, study=None):
             break
     return {
         "fields": dict(enumerate(events.FIELDS)),
+        "review_fields": (dict(enumerate(events.REVIEW_FIELDS, len(events.FIELDS)))
+                          if study["baseline"].get("reviews") else {}),
         "concepts": sorted(library.VOCAB),
         "fit_presence_normal_incident": _coverage(study["parts"][0]),
         "fit_contrasts": model.contrasts(fit, study["baseline"]["model"]),
@@ -227,7 +258,13 @@ def brief(engine, study=None):
 
 
 def validate(proposal, tools=(), *, compile_program=True):
-    check(type(proposal) is dict and set(proposal) == {"name", "hypothesis", "topic", "concepts", "code"})
+    required = {"name", "hypothesis", "topic", "concepts", "code"}
+    check(type(proposal) is dict and set(proposal) - {"review_code"} == required)
+    if "review_code" in proposal:
+        review_code = proposal["review_code"]
+        check(type(review_code) is str and 0 < len(review_code) <= 2000)
+        if compile_program:
+            model.Sensor(review_code, reviews=True)
     check(type(proposal["name"]) is str and re.fullmatch("[a-z][a-z0-9_]{0,47}", proposal["name"]))
     text = proposal["hypothesis"]
     check(type(text) is str and 1 <= len(text) <= 600 and text.isprintable())
@@ -247,15 +284,18 @@ def _trial(study, job):
     proposal = job["proposal"]
     validate(proposal, job["pipeline"])
     code = proposal["code"]
+    base = study["baseline"]
+    if "review_code" in proposal:
+        check(base.get("reviews") and base.get("preserve_development") and base.get("test_support"))
     fit, dev = map(_rows, study["parts"][:2])
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
-    base = study["baseline"]
     if base.get("preserve_development"):
         earlier = list(model.classify(dev, base["model"]))
         unknown = [r[1] not in learner["priors"] for r in dev]
         evidence = (fit, dev) if base.get("test_support") else None
-        result = model.compare(base, earlier, learner, pairs, new_context=unknown, evidence=evidence)
+        result = model.compare(base, earlier, learner, pairs, new_context=unknown, evidence=evidence,
+                               review_code=proposal.get("review_code"))
         return {"proposal": proposal, **result}
     # Reproduce the original measurement for studies frozen before this protocol.
     cut = model.choose_cut(pairs)
@@ -538,6 +578,9 @@ def _summary(study):
     if support:
         context = (f"New categories at the same threshold · false alerts resolved {support['restored']} · "
                    f"detections lost {support['lost']}\n")
+        if study["candidate"]["record"]["model"]["support"].get("reviews"):
+            context += ("Earlier reviews used · at least two other principals with normal decisions "
+                        "and no incident for the same signal in the review window\n")
     body = (
         f"Study {study['id'][:16]} · {jobs} experiments · {study.get('spent', 0)} compute units\n"
         f"Independent cases {study['sizes'][2]} · true positives {before['tp']} to {after['tp']} · "

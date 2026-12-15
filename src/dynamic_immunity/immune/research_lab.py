@@ -80,6 +80,14 @@ def packet(study, bank):
         "families": dict(list(bank["families"].items())[-10:]),
         "reusable_tools": {k: v["code"] for k, v in list(bank["tools"].items())[-4:]},
         "tool_evidence": {k: v.get("review", "development only") for k, v in list(bank["tools"].items())[-4:]},
+        "prior_review_measurements": [
+            {"review_code": item["code"], "result": item.get("review", "development only")}
+            for item in list(bank.get("review_tools", {}).values())[-4:]
+        ],
+        "unverified_review_measurements": [
+            item["code"] for item in bank.get("unverified_reviews", {}).values()
+            if study.get("baseline", {}).get("reviews") and item["study"] != study.get("id")
+        ],
         "experience": bank["past"][-8:],
     }
 
@@ -206,10 +214,14 @@ def _worker(job, study):
 
 
 def _identity(job):
-    return memory.fingerprint([job["proposal"]["code"], job["pipeline"], job["sample"]])
+    proposal = job["proposal"]
+    parts = [proposal["code"], job["pipeline"], job["sample"]]
+    if "review_code" in proposal:
+        parts.append(proposal["review_code"])
+    return memory.fingerprint(parts)
 
 
-def _record(bank, trial, baseline):
+def _record(bank, trial, baseline, *, study_id=None):
     family = trial["family"]
     stats = bank["families"].setdefault(family, {"attempts": 0, "wins": 0, "failures": 0, "gain": 0, "best": 0, "units": 0})
     delta = round((model.rank(trial["dev"]) - baseline) * 10000) if "dev" in trial else -10000
@@ -224,17 +236,40 @@ def _record(bank, trial, baseline):
     stats["gain"] += delta
     stats["best"] = max(stats["best"], delta)
     trial["gain"] = delta
+    effect = trial.get("support_changes")
+    review = trial.get("proposal", {}).get("review_code")
+    unverified = False
+    if study_id and review and effect is not None:
+        # Fit found a plausible group, but development never exercised it.
+        # Carry the hypothesis only. No score, library credit, rows or test
+        # labels, and no automatic selection in this or a future study.
+        key = memory.fingerprint(review)
+        pending = bank.setdefault("unverified_reviews", {})
+        pending.pop(key, None)
+        unverified = effect["usable_fit"] and not (effect["lost"] or effect["restored"])
+        if unverified and key not in bank.get("review_tools", {}):
+            pending[key] = {"study": study_id, "code": review}
+            bank["unverified_reviews"] = dict(list(pending.items())[-2:])
+    result = "improved" if delta > 0 else ("unverified review effect" if unverified else "no gain")
     bank["past"].append(
         {
             "family": family,
             "gain": delta,
             "units": trial["units"],
-            "result": trial.get("rejected", "improved" if delta > 0 else "no gain"),
+            "result": trial.get("rejected", result),
             "signature": trial["signature"][:16],
         }
     )
     bank["past"] = bank["past"][-64:]
-    if delta > 0:
+    if delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
+        # The ordinary measurement may have been completely bypassed. Never
+        # reward it or put a review-aware program into the 25-field tool bank.
+        code = trial["proposal"]["review_code"]
+        bank.setdefault("review_tools", {})[memory.fingerprint(code)] = {
+            "code": code, "evidence": trial["signature"], "gain": delta,
+        }
+        bank["review_tools"] = dict(list(bank["review_tools"].items())[-16:])
+    elif delta > 0:
         # Save complete, self-contained tools only. A tool requiring another tool's output is not standalone.
         tools = trial["job"]["pipeline"]
         code = tools[0] if tools else trial["proposal"]["code"]
@@ -371,7 +406,7 @@ def execute(study, bank, raw, references):
                     trial["repeated_decisions"] = any(
                         previous.get("decision_digest") == trial["decision_digest"] for previous in study["trials"]
                     )
-            _record(bank, trial, baseline)
+            _record(bank, trial, baseline, study_id=study.get("id"))
             study["spent"] = study.get("spent", 0) + trial["units"]
             study["trials"].append(trial)
             completed[name] = batch[name] = trial
@@ -434,7 +469,8 @@ def record_verdict(bank, trial, test, passed):
         item["gain"] -= max(0, trial.get("gain", 0))
     bank["past"].append({"family": family, "result": result, "signature": trial["signature"][:16]})
     bank["past"] = bank["past"][-64:]
-    for entry in bank["tools"].values():
-        if entry["evidence"] == trial["signature"]:
-            entry["review"] = result
+    for shelf in ("tools", "review_tools"):
+        for entry in bank.get(shelf, {}).values():
+            if entry["evidence"] == trial["signature"]:
+                entry["review"] = result
     return result

@@ -219,6 +219,31 @@ class Trial(control.Isolated):
         study["parts"][2] = [["private-held-case"]]
         self.assertEqual(before, observer.brief(self.engine, study))
 
+    def test_late_and_undated_reviews_cannot_move_into_earlier_training_periods(self):
+        observer.configure(self.engine, True)
+        start = self.clock()
+        keys = [self.push(i, i % 2) for i in range(113)]
+        for i, stamp in ((0, start + 660), (70, start + 881), (110, None), (111, start), (112, self.clock() + 1)):
+            self.store._run("UPDATE sensor_cases SET reviewed_at=? WHERE id=?", (stamp, keys[i]))
+        self.assertEqual(observer.start(self.engine)["sizes"], [65, 21, 22])
+        study, _ = observer._read(self.engine)
+        self.assertEqual(study["late"], [1, 1])
+        self.assertEqual([p[0][0] for p in study["parts"]], [1, 66, 88])
+        self.assertFalse({0, 70}.intersection(r[0] for part in study["parts"] for r in part))
+
+    def test_review_program_never_overlays_missing_legacy_measurements(self):
+        observer.configure(self.engine, True)
+        first = self.push(0, 0)
+        self.store._run("UPDATE sensor_cases SET counts=? WHERE id=?", (json.dumps([0] * len(events.FIELDS)), first))
+        for i in range(1, 110):
+            self.push(i, i % 2)
+        observer.start(self.engine)
+        self.assertEqual(observer.brief(self.engine)["review_fields"], {})
+        study, _ = observer._read(self.engine)
+        with self.assertRaises(Invalid):
+            observer._trial(study, {"proposal": dict(proposal(), review_code=m.ZERO),
+                                    "pipeline": [], "sample": None, "units": 1})
+
     def test_no_development_gain_rejects_without_opening_the_exam(self):
         self.study()
         observer.write(self.engine, proposal=dict(proposal(), code=m.ZERO))
@@ -231,7 +256,7 @@ class Trial(control.Isolated):
         self.assertRaises(Invalid, observer.assess, self.engine)
         self.assertIsNone(self.store.get(events.ACTIVE))
 
-    def support_study(self, *, legacy=False, conflict=False, known=False):
+    def support_study(self, *, legacy=False, conflict=False, known=False, feedback=False):
         self.study()
         study, _ = observer._read(self.engine)
         base = study["baseline"]
@@ -252,11 +277,72 @@ class Trial(control.Isolated):
                     row[1] = "dev" if part == 1 else "exam"
                 if conflict and part == 2 and i == 1:
                     row[5][1] = 2
+                if feedback:
+                    row[5][-6:] = [2, 0, 2 * int(not row[3]), 0, 4, 1]
         dev = observer._rows(study["parts"][1])
         base["dev"] = m.panels(list(m.classify(dev, base["model"])), base["cut"])
         observer._save(self.engine, study)
-        observer.write(self.engine, proposal=dict(proposal(), code="def observe(counts):\n    return [counts[1]]"))
+        job = dict(proposal(), code="def observe(counts):\n    return [counts[1]]")
+        if feedback:
+            job["review_code"] = "def observe(counts):\n    return [counts[27]]"
+        observer.write(self.engine, proposal=job)
         return observer._read(self.engine)[0]
+
+    def test_review_program_crosses_worker_is_remembered_and_still_needs_approval(self):
+        from dynamic_immunity.outbox import review
+
+        study = self.support_study(feedback=True)
+        trial, = study["trials"]
+        self.assertEqual(trial["method"], "supported")
+        self.assertTrue(trial["model"]["support"]["reviews"])
+        packet = observer.brief(self.engine)
+        self.assertEqual(packet["review_fields"][27], "fact_normal")
+        self.assertTrue(packet["attempts"][0]["support_changes"]["usable_fit"])
+        self.assertFalse(packet["campaign"]["reusable_tools"])
+        prior, = packet["campaign"]["prior_review_measurements"]
+        self.assertEqual(prior["review_code"], trial["proposal"]["review_code"])
+        self.assertNotIn("private", json.dumps(packet))
+        changed = {**trial["job"], "proposal": dict(trial["proposal"], review_code=m.ZERO)}
+        self.assertNotEqual(lab._identity(changed), trial["signature"])
+        observer.freeze(self.engine)
+        self.assertTrue(observer.assess(self.engine)["changes"]["passed"])
+        study, _ = observer._read(self.engine)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        self.assertIn("Earlier reviews used", observer._summary(study)[1])
+        self.assertIn("과거 검토 판정 제외  오탐 11건", review._extra(study, "history"))
+        saved, = self.store.get(lab.ARCHIVE)["review_tools"].values()
+        self.assertEqual(saved["review"], "eligible for human review")
+        observer.change(self.engine, study["candidate"]["proof"])
+        self.push(999, 0, False)
+        row, = events.cases(self.store, self.clock(), open_only=True)
+        self.assertIsNotNone(row["advisory"])
+        self.assertFalse(stream.examples(self.store, "example"))
+
+    def test_untested_review_hypotheses_are_bounded_and_require_a_fresh_study(self):
+        bank = lab.initial()
+        study = {"id": "current", "baseline": {"reviews": True}, "trials": []}
+
+        def record(i, *, lost=0):
+            code = f"def observe(counts):\n    return [counts[27], {i}]"
+            trial = {"family": "candidate", "signature": str(i), "units": 1,
+                     "proposal": {"code": m.ZERO, "review_code": code},
+                     "support_changes": {"usable_fit": True, "lost": lost, "restored": 0}}
+            lab._record(bank, trial, 0, study_id=study["id"])
+            self.assertLessEqual(trial["gain"], 0)
+            return code
+
+        codes = [record(i) for i in range(4)]
+        self.assertEqual(bank["past"][-1]["result"], "unverified review effect")
+        self.assertFalse(lab.packet(study, bank)["unverified_review_measurements"])
+        self.assertFalse(bank["tools"])
+        self.assertFalse(bank.get("review_tools"))
+        self.assertEqual(bank["families"]["candidate"]["wins"], 0)
+        self.store.put(lab.ARCHIVE, bank)
+        study["id"] = "next"
+        saved = lab.packet(study, self.store.get(lab.ARCHIVE))
+        self.assertCountEqual(saved["unverified_review_measurements"], codes[-2:])
+        record(3, lost=1)
+        self.assertEqual(lab.packet(study, bank)["unverified_review_measurements"], [codes[2]])
 
     def test_older_preservation_studies_do_not_gain_a_new_method_on_replay(self):
         study = self.support_study(legacy=True)
@@ -573,6 +659,48 @@ class Trial(control.Isolated):
 
 
 class Model(site.Home):
+    def test_review_fields_never_shift_existing_tools_and_programs(self):
+        old = tuple(range(len(events.FIELDS)))
+        recorded = old + (7, 1, 3, 1, 8, 4)
+        tool = "def observe(counts):\n    return [len(counts),counts[len(counts)-1]]"
+        measure = m.Sensor("def observe(counts):\n    return [counts[25], counts[26], len(counts)]", [tool])
+        self.assertEqual(measure(old), measure(recorded))
+        self.assertEqual(measure(recorded), (25, 24, 27))
+        reviewed = m.Sensor(tool, reviews=True)
+        self.assertRaises(Invalid, reviewed, old)
+        self.assertEqual(reviewed(recorded), (31, 4))
+
+    def test_review_support_vetoes_singletons_and_conflicts_on_new_live_inputs(self):
+        raw = (0,) * len(events.FIELDS)
+        # Even a review program that ignores the available evidence is subject
+        # to the independent evidence check at fit and at prediction.
+        def rule(votes, *, conflict=False):
+            rows = [(i, str(i // 3), "signal", 0, 0, raw + votes) for i in range(6)]
+            if conflict:
+                rows.append((10, "other", "signal", 1, 0, raw + (0,) * 6))
+            return m.normal_support(rows, {"code": m.ZERO, "reviews": True})
+
+        enough = (3, 0, 2, 0, 5, 4)
+        missing = [(12, 0, 1, 0, 5, 4), (8, 1, 8, 1, 3, 1), (0, 0, 0, 0, 0, 0)]
+        for history in missing:
+            self.assertFalse(rule(history)["cells"])
+        self.assertFalse(rule(enough, conflict=True)["cells"])
+        anchor = {"code": m.ZERO, "priors": {}, "trees": [0.8]}
+        spec = {"code": m.ZERO, "priors": {}, "trees": [-1.0], "anchor": anchor}
+        predict = m.Predictor(dict(spec, support=rule(enough)))
+        previous = m.Predictor(spec)("new", "signal", raw)
+        for history in [(), *missing]:
+            self.assertEqual(predict("new", "signal", raw + history), previous)
+        self.assertLess(predict("new", "signal", raw + enough), previous)
+
+    def test_small_fit_conflicts_are_reported_without_revealing_counts(self):
+        raw = (0,) * len(events.FIELDS) + (2, 0, 2, 0, 5, 1)
+        rows = [(i, str(i % 2), "fact", 0, 0, raw) for i in range(8)]
+        stats = {}
+        m.normal_support(rows + [(10, "other", "fact", 1, 0, raw)],
+                         {"code": m.ZERO, "reviews": True}, feedback=stats)
+        self.assertEqual(stats, {"shared_fit": True, "fit_conflict": True, "usable_fit": False})
+
     def test_corroboration_needs_original_distinct_groups_categories_and_no_conflict(self):
         def row(group, category, y=0):
             return (group, category, "event", y, 0, (7,) + (0,) * (len(events.FIELDS) - 1))

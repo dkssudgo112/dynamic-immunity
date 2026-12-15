@@ -30,6 +30,10 @@ FIELDS = (
     "source_gap",
     "shared_recent",
 )
+REVIEW_FIELDS = (
+    "category_normal", "category_incident", "fact_normal", "fact_incident",
+    "last_review_gap", "review_span",
+)
 MAX = 255
 SETTINGS = "observer_settings"
 ACTIVE = "observer_active"
@@ -83,6 +87,45 @@ def owner(store):
     binding = store.get("control_owner")
     require(binding and binding[1] == "central", "bind a central collection home first")
     return binding[0]
+
+
+def review_counts(ts, fact, prior):
+    """Summarize other principals' completed reviews, newest first.
+
+    Each principal contributes at most one vote per scope. A normal
+    judgement cannot cancel an incident in the same window.
+    """
+    category, exact = {}, {}
+    newest = oldest = None
+    for actor, signal, incident, reviewed in prior:
+        category[actor] = category.get(actor, False) or incident
+        if signal == fact:
+            exact[actor] = exact.get(actor, False) or incident
+        if newest is None:
+            newest = reviewed
+        oldest = reviewed
+    if newest is None:
+        return (0,) * len(REVIEW_FIELDS)
+    cat_hits, exact_hits = sum(category.values()), sum(exact.values())
+    return (
+        len(category) - cat_hits, cat_hits, len(exact) - exact_hits, exact_hits,
+        max(1, int(ts - newest)).bit_length(), int(newest - oldest).bit_length(),
+    )
+
+
+def prior_reviews(store, tenant, actor, ts, fact, *, now=None):
+    """Use the event clock even for late or replayed source batches."""
+    rows = store._all(
+        "SELECT actor,fact,label,reviewed_at FROM sensor_cases "
+        "WHERE tenant=? AND substr(fact,1,instr(fact,'.')-1)=? "
+        "AND reviewed_at>=? AND reviewed_at<? AND ts>=? AND ts<=reviewed_at "
+        "AND actor!=? AND label IN ('incident','normal') ORDER BY reviewed_at DESC,id DESC LIMIT ?",
+        (tenant, fact.partition(".")[0], ts - HORIZON, min(ts, now) if now is not None else ts,
+         ts - HORIZON, actor, LIMIT),
+    )
+    return review_counts(ts, fact, (
+        (r["actor"], r["fact"], r["label"] == "incident", r["reviewed_at"]) for r in rows
+    ))
 
 
 def prepare(store, tenant, now):
@@ -139,6 +182,9 @@ def capture(store, state, event, now):
         ]
 
     raw = context(ts, actor, fact, shape(event), recent("actor", "fact", actor), recent("fact", "actor", fact))
+    # Persist the exact evidence available for this decision. Later reviews
+    # must not change training inputs, including after a restart.
+    raw += prior_reviews(store, tenant, actor, ts, fact, now=now)
     decision = None
     if state.get("active"):
         active = state["active"]
@@ -165,7 +211,7 @@ def cases(store, now, limit=50, *, open_only=False):
             "ts": r["ts"],
             "fact": r["fact"],
             "label": r["label"],
-            "counts": dict(zip(FIELDS, json.loads(r["counts"]))),
+            "counts": dict(zip(FIELDS + REVIEW_FIELDS, json.loads(r["counts"]))),
             "advisory": json.loads(r["decision"]) if r["decision"] else None,
         }
         for r in store._all(
@@ -179,8 +225,9 @@ def label(store, now, case, verdict):
     require(verdict in ("incident", "normal"))
     require(
         store._run(
-            "UPDATE sensor_cases SET label=?, reviewed_at=? WHERE id=? AND tenant=? AND label='' AND ts>=?",
-            (verdict, now, case, owner(store), now - 90 * DAY),
+            "UPDATE sensor_cases SET label=?, reviewed_at=? WHERE id=? AND tenant=? AND label='' "
+            "AND ts BETWEEN ? AND ?",
+            (verdict, now, case, owner(store), now - 90 * DAY, now),
         ).rowcount
         == 1,
         "unknown or reviewed signal",

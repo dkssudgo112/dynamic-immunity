@@ -282,7 +282,7 @@ def _focus(text):
 
 def _extra(study, focus):
     """Run a read-only counterfactual on the development panel. No hidden labels, new fit or new approval."""
-    from ..control.observation import FIELDS
+    from ..control.observation import FIELDS, REVIEW_FIELDS
     from ..immune import observer_model as m
 
     rows = study.get("review_inputs", [])
@@ -295,12 +295,14 @@ def _extra(study, focus):
     def assess(mask=(), boundary=cut):
         scores = []
         for cat, signal, y, first, values in rows:
-            altered = tuple(0 if key in mask else v for key, v in zip(FIELDS, values))
+            altered = tuple(0 if key in mask else v for key, v in zip(FIELDS + REVIEW_FIELDS, values))
             scores.append((predictor(cat, signal, altered), y, first, False))
         score = m.metrics(scores, boundary)
         return f"오탐 {score['fp']}건 · 미탐 {score['fn']}건"
 
     lines = [f"개발 자료 {len(rows)}건 재실험 · 독립 시험과 별개", f"원래 조건  {assess()}"]
+    if (record["model"].get("support") or {}).get("reviews"):
+        lines.append(f"과거 검토 판정 제외  {assess(REVIEW_FIELDS)}")
     variants = {
         "time": ("시간 간격 정보 누락", [k for k in FIELDS if k.endswith("_gap")]),
         "asset": ("장비 표시 누락", ["device"]),

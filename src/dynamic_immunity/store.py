@@ -337,6 +337,10 @@ class Store:
         if "reviewed_at" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(sensor_cases)")}:
             # Existing verdicts have no defensible availability time. Never backdate them.
             self.conn.execute("ALTER TABLE sensor_cases ADD COLUMN reviewed_at REAL")
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS sensor_cases_prior_reviews ON sensor_cases "
+            "(tenant,substr(fact,1,instr(fact,'.')-1),reviewed_at DESC,id DESC) WHERE reviewed_at IS NOT NULL"
+        )
         columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(corpus)")}
         for name in ("principal", "event"):
             if name not in columns:

@@ -7,7 +7,7 @@ import math
 from collections import Counter, defaultdict
 from functools import lru_cache
 
-from ..control.observation import FIELDS
+from ..control.observation import FIELDS, REVIEW_FIELDS
 from .program import Program, check
 
 ZERO = "def observe(counts):\n    return [0]"
@@ -15,12 +15,15 @@ FUEL = 1800
 ROUNDS = 32
 DEPTH = 3
 MIN_SUPPORT = 5
+WITH_REVIEWS = len(FIELDS) + len(REVIEW_FIELDS)
 
 
 class Sensor:
     """One fixed-width, total measurement function. No changing future rows or label access."""
 
-    def __init__(self, code, tools=()):
+    def __init__(self, code, tools=(), *, reviews=False):
+        size = WITH_REVIEWS if reviews else len(FIELDS)
+        self.reviews = reviews
         check(type(code) is str and len(code) <= 2000 and "#" not in code)
         check(len(tools) <= 4 and all(type(t) is str and len(t) <= 1600 and "#" not in t for t in tools))
         pipeline = [Program(text, "observe") for text in tools]
@@ -28,10 +31,10 @@ class Sensor:
         self.code = code
         widths = []
         for tool in pipeline:
-            widths.append(len(tool.run([0] * (len(FIELDS) + sum(widths)), fuel=FUEL).value))
+            widths.append(len(tool.run([0] * (size + sum(widths)), fuel=FUEL).value))
 
         def measure(x):
-            check(len(x) == len(FIELDS) and all(type(n) is int and 0 <= n <= 255 for n in x))
+            check(len(x) == size and all(type(n) is int and 0 <= n <= 255 for n in x))
             for tool, width in zip(pipeline, widths):
                 extra = tool.run(x, fuel=FUEL).value
                 check(len(extra) == width)
@@ -39,13 +42,29 @@ class Sensor:
             return tuple(program.run(x, fuel=FUEL).value)
 
         self.measure = lru_cache(maxsize=8192)(measure)
-        self.width = len(self.measure((0,) * len(FIELDS)))
-        self((255,) * len(FIELDS))
+        self.width = len(self.measure((0,) * size))
+        self((255,) * size)
 
     def __call__(self, vector):
+        # Preserve offsets, negative indices and len(counts) for existing
+        # programs and tool chains. Never backfill a missing review snapshot.
+        if not self.reviews and len(vector) == WITH_REVIEWS:
+            vector = vector[:len(FIELDS)]
         values = self.measure(vector)
         check(len(values) == self.width)
         return values
+
+
+def _sensor(spec):
+    return Sensor(spec["code"], spec.get("tools", ()), reviews=spec.get("reviews", False))
+
+
+def _corroborated(vector):
+    """One principal's history or a conflicting vote cannot relax an alert."""
+    if len(vector) != WITH_REVIEWS:
+        return False
+    normal, _, exact_normal, exact_incident, _, _ = vector[len(FIELDS):]
+    return normal > 0 and exact_normal >= 2 and exact_incident == 0
 
 
 def contrasts(rows, incumbent):
@@ -55,9 +74,12 @@ def contrasts(rows, incumbent):
     dissimilar observations. Count groups, not the number of repeated rows.
     """
     parts = (incumbent, incumbent.get("anchor"), incumbent.get("support"))
-    sensors = [Sensor(m["code"], m.get("tools", ())) for m in parts if m]
+    sensors = [_sensor(m) for m in parts if m]
+    needs_reviews = any(sensor.reviews for sensor in sensors)
     cells = defaultdict(lambda: ([], []))
     for group, cat, signal, label, _, vector in rows:
+        if needs_reviews and len(vector) != WITH_REVIEWS:
+            return None
         observed = tuple(sensor(vector) for sensor in sensors)
         cells[cat, signal, observed][label].append((group, vector))
     positive, normal = set(), set()
@@ -204,13 +226,13 @@ def combine(prior, candidate, *, preserve):
     return max(prior, average) if preserve else average
 
 
-def normal_support(rows, learner):
+def normal_support(rows, learner, *, feedback=None):
     """Find observations corroborated across fit groups and categories.
 
     Use the original reviewed rows. Neither a curriculum nor repeated votes
     can manufacture corroboration or remove a contradictory example.
     """
-    sensor = Sensor(learner["code"], learner.get("tools", ()))
+    sensor = _sensor(learner)
     groups, categories = defaultdict(set), defaultdict(set)
     conflicts, known = set(), set()
     for group, cat, _, label, _, vector in rows:
@@ -218,16 +240,19 @@ def normal_support(rows, learner):
         cell = sensor(vector)
         if label:
             conflicts.add(cell)
-        else:
+        elif not sensor.reviews or _corroborated(vector):
             groups[cell].add(group)
             categories[cell].add(cat)
-    cells = sorted(
-        bytes(cell).hex() for cell, ids in groups.items()
-        if cell not in conflicts and len(ids) >= MIN_SUPPORT and len(categories[cell]) >= 2
-    )
+    shared = {cell for cell, ids in groups.items() if len(ids) >= MIN_SUPPORT and len(categories[cell]) >= 2}
+    cells = sorted(bytes(cell).hex() for cell in shared - conflicts)
+    if feedback is not None:
+        # A small conflict count must not become a claim of zero conflicts.
+        # No example, individual value or rare count leaves this function.
+        feedback.update(shared_fit=bool(shared), fit_conflict=bool(shared & conflicts), usable_fit=bool(cells))
     return {
         "code": learner["code"], "tools": list(learner.get("tools", ())),
         "known": sorted(known), "cells": cells,
+        **({"reviews": True} if sensor.reviews else {}),
     }
 
 
@@ -245,8 +270,9 @@ class Predictor:
             # override a previous observation or stack successive corrections.
             check(self.anchor and self.anchor["code"] == ZERO and "support" not in self.anchor)
             rule = model["support"]
-            same = rule["code"] == model["code"] and rule["tools"] == model.get("tools", [])
-            self.support = self.sensor if same else Sensor(rule["code"], rule["tools"])
+            same = (not rule.get("reviews") and rule["code"] == model["code"]
+                    and rule["tools"] == model.get("tools", []))
+            self.support = self.sensor if same else _sensor(rule)
             self.known = frozenset(rule["known"])
             self.cells = frozenset(rule["cells"])
 
@@ -257,6 +283,7 @@ class Predictor:
             corroborated = (
                 self.support is not None and value < prior and cat not in self.known
                 and cat not in self.model["priors"] and cat not in self.anchor["priors"]
+                and (not self.support.reviews or _corroborated(vector))
                 and bytes(self.support(vector)).hex() in self.cells
             )
             value = combine(prior, value, preserve=not corroborated)
@@ -375,7 +402,7 @@ def support_gate(rows, trained, after, cut):
     delta = gate(before, after, cut, cut, new_context=[r[1] not in known for r in rows])
     # A win on one pattern must not enable untested exceptions on others.
     # Never prune bad cells using the audit or count a replay twice.
-    sensor = Sensor(rule["code"], rule["tools"])
+    sensor = _sensor(rule)
     confirmations = defaultdict(set)
     for row, old, new in zip(rows, before, after, strict=True):
         if not row[3] and old[0] >= cut > new[0]:
@@ -387,7 +414,7 @@ def support_gate(rows, trained, after, cut):
     return {**delta, "covered": covered, "passed": covered and delta["passed"]}
 
 
-def compare(base, before, learner, after, *, new_context=None, evidence=None):
+def compare(base, before, learner, after, *, new_context=None, evidence=None, review_code=None):
     """Compare frozen observations locally. An infeasible proposal remains a diagnostic."""
     options = [("standalone", learner, after)]
     if "anchor" not in base["model"]:
@@ -414,10 +441,14 @@ def compare(base, before, learner, after, *, new_context=None, evidence=None):
     if (evidence is not None and new_context is not None and any(new_context)
             and anchored["anchor"]["code"] == ZERO):
         fit_rows, dev_rows = evidence
-        supported = {**anchored, "support": normal_support(fit_rows, learner)}
+        observation = {"code": review_code, "reviews": True} if review_code else learner
+        feedback = {} if review_code else None
+        supported = {**anchored, "support": normal_support(fit_rows, observation, feedback=feedback)}
         pairs = list(classify(dev_rows, supported))
         cut = reference["cut"]
         support_changes = support_gate(dev_rows, supported, pairs, cut)
+        if feedback is not None:
+            support_changes.update(feedback)
         if support_changes["passed"]:
             trials.append(trial("supported", supported, pairs, cut))
     best = max(trials, key=lambda t: (t["dev_changes"]["passed"], rank(t["dev"])))
