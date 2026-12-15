@@ -87,6 +87,44 @@ class History(unittest.TestCase):
         self.assertRaises(ValueError, observation.label, self.store, 20, "1", "incident")
         self.assertEqual(observation.label(self.store, 21, "1", "normal")["label"], "normal")
 
+    def test_followup_requires_a_separate_subject_seen_after_completion(self):
+        def snapshot(t, actor="self"):
+            return observation.prior_reviews(self.store, "company", actor, t, "iam.risk", with_followup=True)
+
+        self.add(1, 11, reviewed=50, actor="one")
+        self.add(2, 12, reviewed=51, actor="two")
+        self.add(3, 50, reviewed=52, actor="three")
+        self.add(4, 51, reviewed=53, actor="one")
+        self.add(5, 60, reviewed=62, actor="self")
+        self.add(6, 60, reviewed=62, tenant="other")
+        self.add(7, 60, reviewed=62)
+        self.store._run("UPDATE sensor_cases SET fact='iam.login' WHERE id='7'")
+        self.assertEqual(snapshot(63)[2:4], (3, 0))
+        self.assertEqual(snapshot(63)[-1], 0)
+        self.add(8, 54, reviewed=64, actor="four")
+        self.assertEqual(snapshot(64)[-1], 0)
+        self.assertEqual(snapshot(65)[-1], 1)
+        self.add(9, 61, reviewed=66, label="incident")
+        self.assertEqual(snapshot(67)[-1], 0)
+        self.assertEqual(snapshot(67)[:-1], observation.prior_reviews(self.store, "company", "self", 67, "iam.risk"))
+
+    def test_followup_is_frozen_at_capture_even_after_late_adjudication(self):
+        from dynamic_immunity.control import long_cases
+
+        for sql in long_cases.SCHEMA:
+            self.store._run(sql)
+        self.add(1, 1, reviewed=5)
+        self.add(2, 6, label="")
+        state = {"room": 3}
+        event = dict(id="a", actor="self", tenant="company", time=8, fact="iam.risk", asset="", session="")
+        observation.capture(self.store, state, event, 8)
+        observation.label(self.store, 9, "2", "normal")
+        observation.capture(self.store, state, dict(event, id="b", time=10), 10)
+        data = {r["id"]: r["counts"] for r in observation.cases(self.store, 10)}
+        self.assertEqual(data["a"]["fact_followup"], 0)
+        self.assertEqual(data["b"]["fact_followup"], 1)
+        self.assertNotIn("fact_followup", data["1"])
+
     def test_history_is_bounded_before_deduplicating_other_principals(self):
         self.add(0, 1, reviewed=2, label="incident")
         for i in range(1, 100):

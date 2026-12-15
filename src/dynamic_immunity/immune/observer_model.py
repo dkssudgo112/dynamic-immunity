@@ -7,7 +7,7 @@ import math
 from collections import Counter, defaultdict
 from functools import lru_cache
 
-from ..control.observation import FIELDS, REVIEW_FIELDS
+from ..control.observation import FIELDS, REVIEW_FIELDS, VOTE_FIELDS
 from .program import Program, check
 
 ZERO = "def observe(counts):\n    return [0]"
@@ -15,7 +15,9 @@ FUEL = 1800
 ROUNDS = 32
 DEPTH = 3
 MIN_SUPPORT = 5
-WITH_REVIEWS = len(FIELDS) + len(REVIEW_FIELDS)
+WITH_REVIEWS = len(FIELDS) + len(VOTE_FIELDS)
+WITH_FOLLOWUP = len(FIELDS) + len(REVIEW_FIELDS)
+REVIEW_SIZES = (WITH_REVIEWS, WITH_FOLLOWUP)
 
 
 class Sensor:
@@ -48,8 +50,8 @@ class Sensor:
     def __call__(self, vector):
         # Preserve offsets, negative indices and len(counts) for existing
         # programs and tool chains. Never backfill a missing review snapshot.
-        if not self.reviews and len(vector) == WITH_REVIEWS:
-            vector = vector[:len(FIELDS)]
+        if len(vector) in REVIEW_SIZES:
+            vector = vector[:WITH_REVIEWS if self.reviews else len(FIELDS)]
         values = self.measure(vector)
         check(len(values) == self.width)
         return values
@@ -59,11 +61,13 @@ def _sensor(spec):
     return Sensor(spec["code"], spec.get("tools", ()), reviews=spec.get("reviews", False))
 
 
-def _corroborated(vector):
+def _corroborated(vector, *, followup=False):
     """One principal's history or a conflicting vote cannot relax an alert."""
-    if len(vector) != WITH_REVIEWS:
+    if len(vector) not in REVIEW_SIZES:
         return False
-    normal, _, exact_normal, exact_incident, _, _ = vector[len(FIELDS):]
+    if followup and (len(vector) != WITH_FOLLOWUP or type(vector[-1]) is not int or vector[-1] != 1):
+        return False
+    normal, _, exact_normal, exact_incident, _, _ = vector[len(FIELDS):WITH_REVIEWS]
     return normal > 0 and exact_normal >= 2 and exact_incident == 0
 
 
@@ -78,7 +82,7 @@ def contrasts(rows, incumbent):
     needs_reviews = any(sensor.reviews for sensor in sensors)
     cells = defaultdict(lambda: ([], []))
     for group, cat, signal, label, _, vector in rows:
-        if needs_reviews and len(vector) != WITH_REVIEWS:
+        if needs_reviews and len(vector) not in REVIEW_SIZES:
             return None
         observed = tuple(sensor(vector) for sensor in sensors)
         cells[cat, signal, observed][label].append((group, vector))
@@ -226,6 +230,46 @@ def combine(prior, candidate, *, preserve):
     return max(prior, average) if preserve else average
 
 
+def category_check(rows, sensor):
+    """Refit cell support without each target category. Training feedback only.
+
+    Observer studies retain one row per subject. If that invariant does not
+    hold, subtraction by category could count the same subject across folds.
+    Never turn this diagnostic into a substitute for held-out decisions.
+    """
+    seen, targets, incident_inputs = set(), [], set()
+    groups = defaultdict(lambda: (Counter(), Counter()))
+    for group, cat, _, label, _, vector in rows:
+        if group in seen:
+            return None
+        seen.add(group)
+        cell = sensor(vector)
+        visible = tuple(vector[:WITH_REVIEWS])
+        if label:
+            incident_inputs.add(visible)
+        if label or _corroborated(vector):
+            groups[cell][label][cat] += 1
+        if _corroborated(vector, followup=True):
+            targets.append((cell, cat, label, visible))
+    totals = {cell: (sum(normal.values()), sum(incidents.values()))
+              for cell, (normal, incidents) in groups.items()}
+    categories, covered = set(), [0, 0]
+    unresolved = shared_input = 0
+    for cell, cat, label, visible in targets:
+        normal, incidents = groups[cell]
+        n, p = totals[cell]
+        if n - normal[cat] < MIN_SUPPORT or len(normal) - int(cat in normal) < 2 or p != incidents[cat]:
+            if not label:
+                unresolved += 1
+                shared_input += int(visible in incident_inputs)
+            continue
+        covered[label] += 1
+        if not label:
+            categories.add(cat)
+    return {"categories": len(categories), "normal": covered[0], "incident": covered[1],
+            "unresolved": unresolved, "same_input_incident": shared_input}
+
+
 def normal_support(rows, learner, *, feedback=None):
     """Find observations corroborated across fit groups and categories.
 
@@ -233,6 +277,9 @@ def normal_support(rows, learner, *, feedback=None):
     can manufacture corroboration or remove a contradictory example.
     """
     sensor = _sensor(learner)
+    # Discovery keeps the historical thresholds. A new review policy must
+    # additionally pass a separate, non-programmable check on each use.
+    check(not learner.get("followup") or sensor.reviews)
     groups, categories = defaultdict(set), defaultdict(set)
     conflicts, known = set(), set()
     for group, cat, _, label, _, vector in rows:
@@ -253,6 +300,7 @@ def normal_support(rows, learner, *, feedback=None):
         "code": learner["code"], "tools": list(learner.get("tools", ())),
         "known": sorted(known), "cells": cells,
         **({"reviews": True} if sensor.reviews else {}),
+        **({"followup": True} if learner.get("followup") else {}),
     }
 
 
@@ -270,6 +318,8 @@ class Predictor:
             # override a previous observation or stack successive corrections.
             check(self.anchor and self.anchor["code"] == ZERO and "support" not in self.anchor)
             rule = model["support"]
+            self.followup = rule.get("followup", False)
+            check(not self.followup or rule.get("reviews"))
             same = (not rule.get("reviews") and rule["code"] == model["code"]
                     and rule["tools"] == model.get("tools", []))
             self.support = self.sensor if same else _sensor(rule)
@@ -283,7 +333,7 @@ class Predictor:
             corroborated = (
                 self.support is not None and value < prior and cat not in self.known
                 and cat not in self.model["priors"] and cat not in self.anchor["priors"]
-                and (not self.support.reviews or _corroborated(vector))
+                and (not self.support.reviews or _corroborated(vector, followup=self.followup))
                 and bytes(self.support(vector)).hex() in self.cells
             )
             value = combine(prior, value, preserve=not corroborated)
@@ -442,11 +492,22 @@ def compare(base, before, learner, after, *, new_context=None, evidence=None, re
             and anchored["anchor"]["code"] == ZERO):
         fit_rows, dev_rows = evidence
         observation = {"code": review_code, "reviews": True} if review_code else learner
+        if review_code and base.get("require_followup"):
+            observation["followup"] = True
         feedback = {} if review_code else None
         supported = {**anchored, "support": normal_support(fit_rows, observation, feedback=feedback)}
         pairs = list(classify(dev_rows, supported))
         cut = reference["cut"]
         support_changes = support_gate(dev_rows, supported, pairs, cut)
+        if observation.get("followup"):
+            support_changes["without_category"] = category_check(fit_rows, _sensor(observation))
+            # Only aggregate development feedback. Measure the decisions
+            # withheld by the verifier without rewarding an unverified rule.
+            unchecked = {**supported, "support": {**supported["support"], "followup": False}}
+            withheld = gate(pairs, list(classify(dev_rows, unchecked)), cut, cut)
+            support_changes.update(followup_veto=bool(withheld["lost"] or withheld["restored"]),
+                                   prevented_loss=bool(withheld["lost"]),
+                                   withheld_correction=bool(withheld["restored"]))
         if feedback is not None:
             support_changes.update(feedback)
         if support_changes["passed"]:

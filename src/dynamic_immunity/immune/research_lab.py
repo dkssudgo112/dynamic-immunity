@@ -268,6 +268,7 @@ def _record(bank, trial, baseline, *, study_id=None):
             pending[key] = {"study": study_id, "code": review}
             bank["unverified_reviews"] = dict(list(pending.items())[-2:])
     result = "improved" if delta > 0 else ("unverified review effect" if unverified else "no gain")
+    limits = (effect or {}).get("without_category")
     bank["past"].append(
         {
             "family": family,
@@ -275,6 +276,7 @@ def _record(bank, trial, baseline, *, study_id=None):
             "units": trial["units"],
             "result": trial.get("rejected", result),
             "signature": trial["signature"][:16],
+            **({"without_category": review_choice.feedback(limits)} if limits else {}),
         }
     )
     bank["past"] = bank["past"][-64:]

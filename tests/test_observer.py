@@ -278,7 +278,7 @@ class Trial(control.Isolated):
                 if conflict and part == 2 and i == 1:
                     row[5][1] = 2
                 if feedback:
-                    row[5][-6:] = [2, 0, 2 * int(not row[3]), 0, 4, 1]
+                    row[5][len(events.FIELDS):] = [2, 0, 2 * int(not row[3]), 0, 4, 1, int(not row[3])]
         dev = observer._rows(study["parts"][1])
         base["dev"] = m.panels(list(m.classify(dev, base["model"])), base["cut"])
         observer._save(self.engine, study)
@@ -347,7 +347,13 @@ class Trial(control.Isolated):
         trial, = study["trials"]
         self.assertEqual(trial["method"], "supported")
         self.assertTrue(trial["model"]["support"]["reviews"])
+        self.assertTrue(trial["model"]["support"]["followup"])
         packet = observer.brief(self.engine)
+        self.assertTrue(packet["require_followup"])
+        self.assertNotIn("fact_followup", json.dumps(packet))
+        self.assertEqual(len(packet["review_fields"]), 6)
+        self.assertEqual(packet["campaign"]["experience"][-1]["without_category"],
+                         packet["attempts"][0]["support_changes"]["without_category"])
         self.assertEqual(packet["review_fields"][27], "fact_normal")
         self.assertTrue(packet["attempts"][0]["support_changes"]["usable_fit"])
         self.assertFalse(packet["campaign"]["reusable_tools"])
@@ -361,6 +367,7 @@ class Trial(control.Isolated):
         study, _ = observer._read(self.engine)
         self.assertIsNone(self.store.get(events.ACTIVE))
         self.assertIn("Earlier reviews used", observer._summary(study)[1])
+        self.assertIn("after the first verdict", observer._summary(study)[1])
         self.assertIn("과거 검토 판정 제외  오탐 11건", review._extra(study, "history"))
         saved, = self.store.get(lab.ARCHIVE)["review_tools"].values()
         self.assertEqual(saved["review"], "eligible for human review")
@@ -369,6 +376,39 @@ class Trial(control.Isolated):
         row, = events.cases(self.store, self.clock(), open_only=True)
         self.assertIsNotNone(row["advisory"])
         self.assertFalse(stream.examples(self.store, "example"))
+
+    def test_followup_controls_real_assessment_and_cannot_be_backfilled_from_test(self):
+        study = self.support_study(feedback=True)
+        trial, = study["trials"]
+        self.assertFalse(trial["support_changes"]["followup_veto"])
+        for row in study["parts"][2]:
+            row[5] = row[5][:-1]
+        observer._save(self.engine, study)
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        exam = observer.assess(self.engine)
+        self.assertFalse(exam["changes"]["passed"])
+        self.assertEqual(exam["support_changes"]["restored"], 0)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+
+    def test_missing_followup_feedback_is_development_only_and_never_earns_support(self):
+        study = self.support_study(feedback=True)
+        job = study["trials"][0]["job"]
+        for row in study["parts"][1]:
+            row[5][-1] = 0
+        trial = observer._trial(study, job)
+        effect = trial["support_changes"]
+        self.assertTrue(effect["followup_veto"] and effect["withheld_correction"])
+        self.assertFalse(effect["prevented_loss"] or effect["passed"])
+        self.assertNotEqual(trial["method"], "supported")
+        self.assertEqual(effect["restored"], 0)
+        # Missing metadata in a study frozen before this change must not
+        # invalidate its measurement hash or rewrite its original evidence.
+        study["baseline"].pop("require_followup")
+        old = observer._trial(study, job)
+        self.assertEqual(old["method"], "supported")
+        self.assertNotIn("followup", old["model"]["support"])
+        self.assertNotIn("followup_veto", old["support_changes"])
 
     def test_untested_review_hypotheses_are_bounded_and_require_a_fresh_study(self):
         bank = lab.initial()
@@ -721,6 +761,43 @@ class Model(site.Home):
         reviewed = m.Sensor(tool, reviews=True)
         self.assertRaises(Invalid, reviewed, old)
         self.assertEqual(reviewed(recorded), (31, 4))
+        for bit in (0, 1):
+            self.assertEqual(reviewed(recorded + (bit,)), reviewed(recorded))
+            self.assertEqual(measure(recorded + (bit,)), measure(old))
+        with self.assertRaises(Invalid):
+            m.Sensor("def observe(counts):\n    return [counts[31]]", reviews=True)
+
+    def test_category_check_excludes_the_entire_target_and_rejects_duplicate_groups(self):
+        sensor = m.Sensor(m.ZERO, reviews=True)
+        x = (0,) * len(events.FIELDS) + (2, 0, 2, 0, 5, 3, 1)
+        rows = [(i, i // 3, "signal", 0, 0, x) for i in range(9)]
+        self.assertEqual(m.category_check(rows[:6], sensor),
+                         {"categories": 0, "normal": 0, "incident": 0, "unresolved": 6, "same_input_incident": 0})
+        self.assertEqual(m.category_check(rows, sensor),
+                         {"categories": 3, "normal": 9, "incident": 0, "unresolved": 0, "same_input_incident": 0})
+        self.assertIsNone(m.category_check(rows + rows[:1], sensor))
+        self.assertEqual(m.category_check(rows + [(9, 3, "signal", 1, 0, x)], sensor),
+                         {"categories": 0, "normal": 0, "incident": 1, "unresolved": 9, "same_input_incident": 9})
+        # The private verification bit cannot be used to distinguish the records.
+        mixed = rows + [(9, 3, "signal", 1, 0, x[:-1] + (0,))]
+        self.assertEqual(m.category_check(mixed, sensor)["same_input_incident"], 9)
+        different = rows + [(9, 3, "signal", 1, 0, (1,) + x[1:])]
+        self.assertEqual(m.category_check(different, sensor)["same_input_incident"], 0)
+
+    def test_followup_is_a_separate_check_at_prediction_including_after_reload(self):
+        x = (0,) * len(events.FIELDS) + (2, 0, 2, 0, 3, 1)
+        fit = [(i, str(i % 3), "signal", 0, 0, x) for i in range(6)]
+        rule = m.normal_support(fit, {"code": m.ZERO, "reviews": True, "followup": True})
+        self.assertTrue(rule["cells"])
+        anchor = {"code": m.ZERO, "priors": {}, "trees": [0.8]}
+        base = {"code": m.ZERO, "priors": {}, "trees": [-1.0], "anchor": anchor}
+        op = m.Predictor(json.loads(json.dumps(dict(base, support=rule))))
+        previous = m.Predictor(base)("new", "signal", x)
+        for tail in ((), (0,), (2,), (True,)):
+            self.assertEqual(op("new", "signal", x + tail), previous)
+        self.assertLess(op("new", "signal", x + (1,)), previous)
+        self.assertEqual(op("new", "signal", x[:28] + (1, 3, 1, 1)), previous)
+        self.assertEqual(op("new", "signal", x[:27] + (1, 0, 3, 1, 1)), previous)
 
     def test_review_support_vetoes_singletons_and_conflicts_on_new_live_inputs(self):
         raw = (0,) * len(events.FIELDS)

@@ -30,10 +30,12 @@ FIELDS = (
     "source_gap",
     "shared_recent",
 )
-REVIEW_FIELDS = (
+VOTE_FIELDS = (
     "category_normal", "category_incident", "fact_normal", "fact_incident",
     "last_review_gap", "review_span",
 )
+# The final bit belongs to the evaluator. It is never a model input.
+REVIEW_FIELDS = VOTE_FIELDS + ("fact_followup",)
 MAX = 255
 SETTINGS = "observer_settings"
 ACTIVE = "observer_active"
@@ -105,7 +107,7 @@ def review_counts(ts, fact, prior):
             newest = reviewed
         oldest = reviewed
     if newest is None:
-        return (0,) * len(REVIEW_FIELDS)
+        return (0,) * len(VOTE_FIELDS)
     cat_hits, exact_hits = sum(category.values()), sum(exact.values())
     return (
         len(category) - cat_hits, cat_hits, len(exact) - exact_hits, exact_hits,
@@ -113,19 +115,39 @@ def review_counts(ts, fact, prior):
     )
 
 
-def prior_reviews(store, tenant, actor, ts, fact, *, now=None):
+def followup(fact, prior):
+    """A different subject must be observed strictly after a first verdict.
+
+    Completion order may differ from event order. The two earliest distinct
+    subjects suffice to find the first verdict outside any one subject.
+    """
+    earliest, latest = {}, {}
+    for actor, signal, incident, reviewed, observed in prior:
+        if signal != fact:
+            continue
+        if incident:
+            return 0
+        earliest[actor] = min(reviewed, earliest.get(actor, reviewed))
+        latest[actor] = max(observed, latest.get(actor, observed))
+    if len(earliest) < 2:
+        return 0
+    first, other = sorted(earliest, key=earliest.get)[:2]
+    return int(any(start > earliest[other if actor == first else first] for actor, start in latest.items()))
+
+
+def prior_reviews(store, tenant, actor, ts, fact, *, now=None, with_followup=False):
     """Use the event clock even for late or replayed source batches."""
     rows = store._all(
-        "SELECT actor,fact,label,reviewed_at FROM sensor_cases "
+        "SELECT actor,fact,label,reviewed_at,ts FROM sensor_cases "
         "WHERE tenant=? AND substr(fact,1,instr(fact,'.')-1)=? "
         "AND reviewed_at>=? AND reviewed_at<? AND ts>=? AND ts<=reviewed_at "
         "AND actor!=? AND label IN ('incident','normal') ORDER BY reviewed_at DESC,id DESC LIMIT ?",
         (tenant, fact.partition(".")[0], ts - HORIZON, min(ts, now) if now is not None else ts,
          ts - HORIZON, actor, LIMIT),
     )
-    return review_counts(ts, fact, (
-        (r["actor"], r["fact"], r["label"] == "incident", r["reviewed_at"]) for r in rows
-    ))
+    prior = [(r["actor"], r["fact"], r["label"] == "incident", r["reviewed_at"], r["ts"]) for r in rows]
+    votes = review_counts(ts, fact, (r[:4] for r in prior))
+    return votes + (followup(fact, prior),) if with_followup else votes
 
 
 def prepare(store, tenant, now):
@@ -184,7 +206,7 @@ def capture(store, state, event, now):
     raw = context(ts, actor, fact, shape(event), recent("actor", "fact", actor), recent("fact", "actor", fact))
     # Persist the exact evidence available for this decision. Later reviews
     # must not change training inputs, including after a restart.
-    raw += prior_reviews(store, tenant, actor, ts, fact, now=now)
+    raw += prior_reviews(store, tenant, actor, ts, fact, now=now, with_followup=True)
     decision = None
     if state.get("active"):
         active = state["active"]

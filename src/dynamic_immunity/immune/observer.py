@@ -47,6 +47,16 @@ They summarize the latest 64 completed reviews in 14 days. A principal counts on
 per scope, incidents prevail. Gaps and span are bit lengths in seconds. Relaxation requires
 some normal category support and at least two other principals with normal reviews for
 the exact fact and no incident there. No individual review or future label is available.
+If require_followup is true, a later subject must also have been observed after the first
+verdict was received. This proof is unavailable to your functions. A followup_veto means
+the proposed relaxation lacked that proof on at least one development record. Use the
+development evidence to reconsider correlated measurements. Do not infer hidden outcomes.
+without_category counts confirmed fit examples supported when excluding their own category
+from the support calculation. Incident coverage here warns against unsafe generalizations.
+Among unresolved normals, same_input_incident counts those sharing ALL available inputs
+with an incident in the full fit set. No predicate on these fields can separate them.
+Keep such cases under review. Seek other evidence instead of rewriting equivalent tests.
+These are training diagnostics only. Small positive counts are suppressed.
 shared_fit marks whether any tuple has enough independent normal examples. fit_conflict marks
 whether a shared tuple also had an incident. usable_fit marks whether any shared tuple survives.
 Prior review measurements are historical suggestions for review_code only, never tool inputs.
@@ -186,7 +196,8 @@ def start(engine):
         "parent": current["proof"] if current else None,
         "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
                      "preserve_development": True, "test_support": True,
-                     "reviews": all(len(r[-1]) == model.WITH_REVIEWS for part in parts[:2] for r in part)},
+                     "require_followup": True,
+                     "reviews": all(len(r[-1]) in model.REVIEW_SIZES for part in parts[:2] for r in part)},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
     }
@@ -201,8 +212,8 @@ def start(engine):
 def _coverage(rows):
     result = {}
     fields = events.FIELDS
-    if all(len(r[-1]) == model.WITH_REVIEWS for r in rows):
-        fields += events.REVIEW_FIELDS
+    if all(len(r[-1]) in model.REVIEW_SIZES for r in rows):
+        fields += events.VOTE_FIELDS
     for i, name in enumerate(fields):
         totals = [sum(r[3] == y and r[-1][i] > 0 for r in rows) for y in (0, 1)]
         if max(totals) >= 5:
@@ -261,6 +272,8 @@ def brief(engine, study=None):
                 changes = dict(trial[field])
                 changes["blanket"] = changes.pop("new_context")["blanket"]
                 if field == "support_changes":
+                    if "without_category" in changes:
+                        changes["without_category"] = review_choice.feedback(changes["without_category"])
                     for count in ("lost", "restored"):
                         if 0 < changes[count] < model.MIN_SUPPORT:
                             changes[count] = "below reporting minimum"
@@ -271,8 +284,9 @@ def brief(engine, study=None):
             break
     return {
         "fields": dict(enumerate(events.FIELDS)),
-        "review_fields": (dict(enumerate(events.REVIEW_FIELDS, len(events.FIELDS)))
+        "review_fields": (dict(enumerate(events.VOTE_FIELDS, len(events.FIELDS)))
                           if study["baseline"].get("reviews") else {}),
+        "require_followup": study["baseline"].get("require_followup", False),
         "choice_fields": dict(enumerate(review_choice.CHOICE_FIELDS)) if _can_rank(study) else {},
         "concepts": sorted(library.VOCAB),
         "fit_presence_normal_incident": _coverage(study["parts"][0]),
@@ -336,7 +350,8 @@ def _trial(study, job):
             if "anchor" not in template:
                 template = {**learner, "anchor": template}
             result["allocation"] = review_choice.compare(
-                (fit, dev), study["timing"][:2], template, base["cut"], proposal["review_code"], proposal["rank_code"]
+                (fit, dev), study["timing"][:2], template, base["cut"], proposal["review_code"], proposal["rank_code"],
+                require_followup=base.get("require_followup", False),
             )
         return {"proposal": proposal, **result}
     # Reproduce the original measurement for studies frozen before this protocol.
@@ -469,6 +484,7 @@ def assess(engine):
                 test["allocation"] = review_choice.compare(
                     list(map(_rows, study["parts"])), study["timing"], best["model"], base["cut"],
                     proposal["review_code"], proposal["rank_code"],
+                    require_followup=base.get("require_followup", False),
                 )
         passed = (delta["passed"] and model.rank(best["dev"]) >= model.rank(base["dev"])
                   and (not base.get("preserve_development") or replay["dev_changes"]["passed"]))
@@ -633,6 +649,8 @@ def _summary(study):
         if study["candidate"]["record"]["model"]["support"].get("reviews"):
             context += ("Earlier reviews used · at least two other principals with normal decisions "
                         "and no incident for the same signal in the review window\n")
+            if study["candidate"]["record"]["model"]["support"].get("followup"):
+                context += "A different principal was observed after the first verdict arrived.\n"
     if "allocation" in evidence:
         allocation = evidence["allocation"]
         displaced = allocation["first"]["proposal_delta"]["displaced"]

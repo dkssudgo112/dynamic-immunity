@@ -12,7 +12,7 @@ from functools import lru_cache
 from heapq import heappop, heappush
 from itertools import groupby
 
-from ..control.observation import FIELDS, HORIZON, LIMIT, REVIEW_FIELDS, review_counts
+from ..control.observation import FIELDS, HORIZON, LIMIT, VOTE_FIELDS, followup, review_counts
 from . import observer_model as model
 from .program import Program, check
 
@@ -26,7 +26,7 @@ REPEAT = """def rank(counts):
     return [1 + counts[1] + counts[3] + 512 * ready]"""
 CHOICE_FIELDS = (
     "category_this_minute", "fact_this_minute", "category_previous_hour", "fact_previous_hour",
-    "category_pending", "fact_pending", *REVIEW_FIELDS,
+    "category_pending", "fact_pending", *VOTE_FIELDS,
 )
 
 
@@ -56,7 +56,7 @@ def _stage(votes, pending):
     return "one_pending" if pending else "first"
 
 
-def replay(events, source, *, delay=3600, stages=None):
+def replay(events, source, *, delay=3600, stages=None, with_followup=False):
     """Yield (event, prior votes, selected) in input order; ties keep the earliest.
 
     Each event is (time, principal, category, fact, verdict, reviewed_at).
@@ -105,11 +105,13 @@ def replay(events, source, *, delay=3600, stages=None):
             prior = []
             for other, signal, verdict, received, start in history.get(cat, ()):
                 if start >= ts - HORIZON and actor != other:
-                    prior.append((other, signal, verdict, received))
+                    prior.append((other, signal, verdict, received, start))
                     if len(prior) == LIMIT:
                         break
-            votes = review_counts(ts, fact, prior)
-            snapshots.append(votes)
+            votes = review_counts(ts, fact, (row[:4] for row in prior))
+            # Keep the proof out of all author-controlled rankings. In
+            # particular it cannot be used to select its own witnesses.
+            snapshots.append(votes + (followup(fact, prior),) if with_followup else votes)
             key = (cat, fact)
             features = (volume[cat], volume[key], frequencies[cat], frequencies[key],
                         outstanding[cat], outstanding[key], *votes)
@@ -138,7 +140,7 @@ def replay(events, source, *, delay=3600, stages=None):
             yield row, snapshots[i], i == winner
 
 
-def _simulate(parts, timing, source):
+def _simulate(parts, timing, source, *, with_followup=False):
     """Replay archived adjudications with independent queues for each method."""
     check(len(parts) in (2, 3) and len(timing) == len(parts))
     dated = []
@@ -148,7 +150,7 @@ def _simulate(parts, timing, source):
             check(reviewed >= ts)
             dated.append((ts, actor, cat, fact, label, reviewed))
     stages = Counter()
-    stream = replay(dated, source, stages=stages)
+    stream = replay(dated, source, stages=stages, with_followup=with_followup)
     output, selected = [], set()
     for part in parts:
         rows = []
@@ -164,14 +166,14 @@ def _simulate(parts, timing, source):
     return output[0], output[-1], selected, dict(stages)
 
 
-def compare(parts, timing, template, cut, review_code, rank_code):
+def compare(parts, timing, template, cut, review_code, rank_code, *, require_followup=False):
     """Hold both trees and the cut fixed. Archive selection is diagnostic only."""
     check(template.get("anchor", {}).get("code") == model.ZERO)
     selected, decisions, reports = {}, {}, {}
     positives = {row[0] for row in parts[-1] if row[3]}
     for name, code in (("first", FIRST), ("repeat", REPEAT), ("proposed", rank_code)):
-        fit, target, picks, stages = _simulate(parts, timing, code)
-        rule = model.normal_support(fit, {"code": review_code, "reviews": True})
+        fit, target, picks, stages = _simulate(parts, timing, code, with_followup=require_followup)
+        rule = model.normal_support(fit, {"code": review_code, "reviews": True, "followup": require_followup})
         trained = {**template, "support": rule}
         after = list(model.classify(target, trained))
         change = model.support_gate(target, trained, after, cut)
@@ -181,7 +183,7 @@ def compare(parts, timing, template, cut, review_code, rank_code):
             "slots": sum(stages.values()),
             "selected_by_stage": stages,
             "incidents_selected": len(selected[name]),
-            "corroborated": sum(model._corroborated(r[-1]) for r in target),
+            "corroborated": sum(model._corroborated(r[-1], followup=require_followup) for r in target),
             **{k: change[k] for k in ("restored", "lost", "covered", "passed")},
         }
     check(len({r["slots"] for r in reports.values()}) == 1)

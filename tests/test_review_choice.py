@@ -85,6 +85,16 @@ class Allocation(unittest.TestCase):
             with self.assertRaises(Invalid):
                 choice.ranker("def rank(counts):\n    " + code)
 
+    def test_simulated_confirmation_needs_a_new_observation_not_another_delayed_vote(self):
+        rows = [event(0, 0), event(120, 1), event(3660, 2), event(3790, 3),
+                event(7399, 4), event(7440, 5), event(7441, 6)]
+        original = list(choice.replay(rows, choice.REPEAT))
+        checked = list(choice.replay(rows, choice.REPEAT, with_followup=True))
+        self.assertEqual(original, [(e, v[:-1], picked) for e, v, picked in checked])
+        self.assertEqual([v[-1] for _, v, _ in checked], [0, 0, 0, 0, 0, 0, 1])
+        self.assertEqual(checked[3][1][2], 2)
+        self.assertEqual(len(choice.CHOICE_FIELDS), 12)
+
     def test_feedback_masks_nonzero_small_counts_not_booleans(self):
         report = {"selected_by_stage": {"first": 3, "one_pending": 5}, "passed": True, "lost": 0}
         clean = choice.feedback(report)
