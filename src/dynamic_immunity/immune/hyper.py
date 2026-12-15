@@ -361,7 +361,7 @@ def _author(provider, archive, guide, history, feedback, stalled, *, matched_par
 NAMES = ("learn", "revise")
 
 
-def _preserves_contract(program, case):
+def _preserves_contract(program, case, protected=()):
     """Use the same restricted learner and matcher as the live path. Never return examples to a writer."""
     try:
         proposed, _ = propose(case, program)
@@ -370,15 +370,17 @@ def _preserves_contract(program, case):
     if not proposed:
         return False
     rule = Rule.from_dict(dict(proposed[0], id="retention"))
-    return all(rule.matches(row) for row in case.deny) and not any(rule.matches(row) for row in case.allow)
+    return (all(rule.matches(row) for row in case.deny) and not any(rule.matches(row) for row in case.allow)
+            and not any(rule.matches(row) for row in protected))
 
 
-def _contract_gaps(contracts):
-    """Local evidence requests. Neither inputs nor these counts enter model prompts."""
+def _contract_gaps(contracts, contrasts=None):
+    """Report unmet evidence needs after retrieval. Keep these local to the site."""
     gaps = {"conflict": 0, "missing_contrasts": 0, "unencodable": 0}
     for case in contracts:
         if case.surface != "server":
             continue
+        case = evolution.with_contrasts(case, (contrasts or {}).get(case.anchor, []))
         try:
             _, _, _, positive, negative = _encode(case)
             reason = _evidence_gap(positive, negative)
@@ -389,7 +391,7 @@ def _contract_gaps(contracts):
     return gaps
 
 
-def _retention(previous, source, contracts):
+def _retention(previous, source, contracts, *, contrasts=None):
     """Replay at most four old decks. Include a past promotion even after several uneventful rounds."""
     panels = []
     history = previous.get("history", [])
@@ -405,7 +407,17 @@ def _retention(previous, source, contracts):
     if len(panels) < 4 and any("qualification" in r for r in history):
         panels.append(deck("bootstrap", 0))
     program = Program(source, "learn")
-    solved = [case for case in contracts if case.surface == "server" and _preserves_contract(program, case)]
+    solved = []
+    for case in contracts:
+        if case.surface != "server":
+            continue
+        protected = (contrasts or {}).get(case.anchor, [])
+        with_history = evolution.with_contrasts(case, protected)
+        variants = [case] if with_history is case else [case, with_history]
+        # Count a contract only once, even if both versions need protection.
+        passed = [v for v in variants if _preserves_contract(program, v, protected)]
+        if passed:
+            solved.append((passed, protected))
     return [(tasks, grade(source, tasks)) for tasks in panels], solved
 
 
@@ -419,7 +431,8 @@ def _retest(source, panels, solved):
         harm += candidate.harm
         invalid += candidate.invalid
     return {"lost": lost, "harm": harm, "invalid": invalid,
-            "lost_contracts": sum(not _preserves_contract(program, case) for case in solved)}
+            "lost_contracts": sum(any(not _preserves_contract(program, case, protected) for case in variants)
+                                  for variants, protected in solved)}
 
 
 def _enterprise(source, seed):
@@ -577,7 +590,8 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     # cannot confer a win on its rival's improvement procedure.
     tested = {}
     best = None
-    panels, solved = _retention(last, champion["learn"], contracts) if proposals else ([], [])
+    contrasts = evolution._contrasts(registry, contracts) if registry is not None and contracts else {}
+    panels, solved = _retention(last, champion["learn"], contracts, contrasts=contrasts) if proposals else ([], [])
     enterprise = _enterprise(champion["learn"], n) if proposals else []
     for i, entry, score in proposals:
         measured = grade(entry["agent"]["learn"], audit)
@@ -623,7 +637,7 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
         record["arena_panel"] = True
     record["retention"] = {"decks": len(panels), "hits": sum(len(g.hits) for _, g in panels),
                            "enterprise_episodes": len(enterprise), "comparison": comparison,
-                           "solved_contracts": len(solved), "contract_gaps": _contract_gaps(contracts),
+                           "solved_contracts": len(solved), "contract_gaps": _contract_gaps(contracts, contrasts),
                            "rejected": sum(child["result"] == "regression" for child in records)}
     state = {"generation": n, "version": VERSION, "champion": champion, "researcher": guide,
              "challenger": challenger or (pending if not tested else None), "archive": list(saved.values())[:MAX_ARCHIVE],

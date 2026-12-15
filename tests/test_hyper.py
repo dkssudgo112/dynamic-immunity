@@ -381,6 +381,68 @@ class SelfImprovement(unittest.TestCase):
         self.assertIsNone(hyper.current(self.e))
         self.assertEqual(get(self.e, "/ledger?team=west&view=west")[1].action, "allow")
 
+    def test_restore_approved_contrasts_beyond_recent_samples_without_retrying_an_exam(self):
+        examples = ledger()
+        history = examples["allow"][:-1]
+        examples["allow"] = ["GET /ledger?format=csv", "GET /ledger?format=json", examples["allow"][-1]]
+        self.e.config["learning"]["contracts"] = [examples]
+        for path in history:
+            self.assertTrue(lifecycle.keep(self.e, "server", path, source="operator")["added"])
+        for i in range(40):
+            self.assertTrue(lifecycle.keep(self.e, "server", f"GET /ledger?section=summary&page={i}",
+                                           source="operator")["added"])
+        case, = evolution.contracts(self.e)
+        pool = evolution._contrasts(self.e, [case])[case.anchor]
+        case.allow[-1:-1] = pool[:37]
+        self.assertIsNone(hyper.propose(case, hyper.current(self.e)[1])[0])
+        rid, = evolution.run(self.e)["proposed"]
+        entry = self.e.store.get("evolution_run_1")["cases"][0]
+        self.assertEqual(entry["train"][1], 39)
+        self.assertEqual(entry["selected"]["family"], "authored")
+        self.assertEqual(self.e.store.antibody(rid)["state"], "observing")
+        self.assertNotIn("team=", json.dumps(entry))
+
+        # The original contract alone still has insufficient evidence. A candidate
+        # that loses the recovered rule must fail retention even if its exam is perfect.
+        original, = evolution.contracts(self.e)
+        self.assertFalse(hyper._preserves_contract(hyper.current(self.e)[1], original))
+        self.assertEqual(hyper._contract_gaps([original])["missing_contrasts"], 1)
+        champion = hyper.bootstrap()["champion"]
+        weak = dict(champion, learn=champion["learn"].replace(
+            "    clauses=[]", "    if len(denied)>12:\n        return []\n    clauses=[]"))
+        author = Author(weak, weak)
+        report = hyper.train(self.e, author)
+        self.assertEqual(report["retention"]["contract_gaps"]["missing_contrasts"], 0)
+        self.assertEqual(report["retention"]["solved_contracts"], 1)
+        self.assertEqual(report["retention"]["rejected"], 2)
+        self.assertTrue(all(c["retention"]["lost_contracts"] == 1 for c in report["children"]))
+        self.assertFalse(report["learner_promoted"])
+        self.assertNotIn("/ledger", json.dumps([author.calls, hyper.installed(self.e)]))
+
+        # On a different contract a failed independent exam must stay sealed,
+        # even after the chosen training examples change.
+        other = ledger()
+        other["allow"][-1] = "GET /ledger?team=north&view=north&page=again"
+        self.e.config["learning"]["contracts"] = [other]
+        self.assertEqual(evolution.run(self.e)["outcomes"], ["failed_holdout"])
+        lifecycle.keep(self.e, "server", "GET /ledger?section=summary&page=added", source="operator")
+        self.assertEqual(evolution.run(self.e)["outcomes"], ["unchanged_failure"])
+
+    def test_contract_solved_with_and_without_archive_must_keep_both(self):
+        self.e.config["learning"]["contracts"] = [ledger()]
+        case, = evolution.contracts(self.e)
+        lifecycle.keep(self.e, "server", "GET /ledger?section=summary", source="operator")
+        pool = evolution._contrasts(self.e, [case])
+        extra = evolution.with_contrasts(case, pool[case.anchor])
+        self.assertEqual(len(extra.allow), len(case.allow) + 1)
+        self.assertEqual(extra.allow[-1], case.allow[-1])
+        old = hyper.bootstrap()["champion"]["learn"]
+        panels, solved = hyper._retention({}, old, [case], contrasts=pool)
+        self.assertEqual(len(solved), 1)
+        for n in (len(case.allow) - 1, len(extra.allow) - 1):
+            weak = old.replace("    clauses=[]", f"    if len(normal)=={n}:\n        return []\n    clauses=[]")
+            self.assertEqual(hyper._retest(weak, panels, solved)["lost_contracts"], 1)
+
     def test_never_retries_a_failed_holdout_with_model_code(self):
         c = ledger()
         c["allow"][-1] = "GET /ledger?team=west&view=west&page=555"

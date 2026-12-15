@@ -3,14 +3,15 @@ import json
 import unittest
 from copy import deepcopy
 
+from test_defender import call, setup
+from test_engine import BROWSER, get, make_engine, tearDownModule  # noqa: F401 - unittest cleanup
+from test_model_attacker import GOOD_REPLY, FakeProvider
+
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import Roster
 from dynamic_immunity.defender.tools import Toolbox
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import arena, evolution, lifecycle
-from test_defender import call, setup
-from test_engine import BROWSER, get, make_engine, tearDownModule
-from test_model_attacker import FakeProvider, GOOD_REPLY
 
 
 def contract(route="/reports"):
@@ -23,6 +24,46 @@ class Evolution(unittest.TestCase):
     def setUp(self):
         self.e, self.clock = make_engine(learning={"contracts": [contract()]})
         self.addCleanup(self.e.store.close)
+
+    def test_archived_contrasts_fill_only_missing_training_slots(self):
+        case, = evolution.contracts(self.e)
+        first, second, held = case.allow
+        filler = [{"method": "GET", "route": case.anchor, "args": [f"page={i}"]} for i in range(80)]
+        case.allow = [first, *filler[:37], held]
+        # The one remaining slot must teach the missing condition. Repeated
+        # identities (including a reordered exam) cannot provide any support.
+        redundant = dict(first, args=[*first["args"], "page=extra"])
+        repeated = dict(held, args=list(reversed(held["args"])))
+        pool = [redundant, repeated, *filler, case.deny[-1], second, second]
+        original = deepcopy(case)
+        self.assertEqual(evolution._select_contrasts(case, pool), [second])
+        self.assertEqual(case, original)
+        case.allow.insert(-1, second)
+        self.assertEqual(evolution._select_contrasts(case, pool), [])
+
+    def test_only_approved_same_route_normals_are_retrieved(self):
+        case, = evolution.contracts(self.e)
+        good = "GET /reports?scope=global&format=compact"
+        for path, source in [(good, "operator"), ("/other?view=summary", "operator"),
+                             ("/reports?view=auto", "model")]:
+            self.assertTrue(lifecycle.keep(self.e, "server", path, source=source)["added"])
+        pool = evolution._contrasts(self.e, [case])
+        self.assertEqual(list(pool), [case.anchor])
+        self.assertEqual(len(pool[case.anchor]), 1)
+        self.assertIn("format=compact", pool[case.anchor][0]["args"])
+
+    def test_unselected_operator_example_still_blocks_preview_and_observation(self):
+        # With 40 existing examples there is no room to train on an additional
+        # normal, but it still vetoes any matching proposal.
+        case = self.e.config["learning"]["contracts"][0]
+        case["allow"][-1:-1] = [f"GET /reports?format=csv&scope=global&batch={i}" for i in range(37)]
+        self.assertEqual(evolution.run(self.e, preview=True)["outcomes"], ["preview_only"])
+        self.assertTrue(lifecycle.keep(self.e, "server", "GET /reports?format=raw&scope=global&batch=81",
+                                       source="operator")["added"])
+        for preview in (True, False):
+            result = evolution.run(self.e, preview=preview)
+            self.assertEqual(result["outcomes"], ["protected_normal"])
+        self.assertFalse(self.e.store.antibodies())
 
     def test_quiet_installation_learns_a_combination_then_observes(self):
         self.assertEqual(self.e.store.events(), [])

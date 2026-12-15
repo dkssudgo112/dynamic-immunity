@@ -12,14 +12,14 @@ import itertools
 import json
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from .. import memory as journal
 from .. import dreaming, notify, outcomes
-from ..feeds import exposure
+from .. import memory as journal
 from ..engine import Engine
 from ..events import SECRET_PARAMS, upgrade_view
+from ..feeds import exposure
 from ..rules import LEARNED_ORIGINS, Rule, signature
 from . import frontier, induction, lifecycle, normal_check
 from .verify import capability, example_view
@@ -33,6 +33,7 @@ CATALOG = sorted(CATALOG, key=lambda x: (x["encoding"], x["language"], x["client
 MAX_CASES = 12
 MAX_TRIALS = 24
 MAX_PROPOSALS = 3
+MAX_CONTRAST_POOL = 500
 
 
 def digest(value: Any) -> str:
@@ -157,7 +158,8 @@ def _features(view: View, surface: str) -> set[Atom]:
 
 def _contrasts(engine: Engine, cases: list[Case]) -> dict[str, list[View]]:
     """Only operator-confirmed examples can extend training on a known route."""
-    wanted = {case.anchor for case in cases if case.surface == "server" and len(case.allow) < 40}
+    # A full training set still needs the independent normal-use veto.
+    wanted = {case.anchor for case in cases if case.surface == "server"}
     extra: dict[str, list[View]] = defaultdict(list)
     if wanted:
         for item in reversed(engine.store.keeps("server")):
@@ -166,9 +168,60 @@ def _contrasts(engine: Engine, cases: list[Case]) -> dict[str, list[View]]:
             built = example_view("server", item["example"])
             if built and not built[1].get("unreadable"):
                 route = capability(built[1])
-                if route in wanted and len(extra[route]) < 40:
+                if route in wanted and len(extra[route]) < MAX_CONTRAST_POOL:
                     extra[route].append(built[1])
     return extra
+
+
+def _select_contrasts(case: Case, pool: list[View]) -> list[View]:
+    """Spend remaining training slots on missing normal witnesses. Newest wins ties."""
+    slots = 40 - len(case.allow)
+    if case.surface != "server" or slots <= 0:
+        return []
+    # The two reserved rows participate only in duplicate exclusion.
+    seen = {_identity(v) for v in case.deny + case.allow}
+    options = []
+    for view in pool[:MAX_CONTRAST_POOL]:
+        key = _identity(view)
+        if key not in seen:
+            seen.add(key)
+            options.append(view)
+    if len(options) <= slots:
+        return options
+
+    def facts(view):
+        return frozenset(_features(view, "server") | {("method", view["method"])})
+
+    denied = set(map(facts, case.deny[:-1]))
+
+    def witnesses(view):
+        normal = facts(view)
+        return {(row, missing) for row in denied if len(missing := row - normal) == 1}
+
+    covered = set().union(*(witnesses(v) for v in case.allow[:-1]))
+    offers = [witnesses(v) - covered for v in options]
+    chosen = set()
+    while len(chosen) < slots:
+        best = max(range(len(offers)), key=lambda i: len(offers[i]))
+        if not offers[best]:
+            break
+        chosen.add(best)
+        added = offers[best].copy()
+        for offer in offers:
+            offer.difference_update(added)
+    for i in range(len(options)):
+        if len(chosen) == slots:
+            break
+        chosen.add(i)
+    return [options[i] for i in sorted(chosen)]
+
+
+def with_contrasts(case: Case, pool: list[View]) -> Case:
+    """Use the same evidence in selection and retention. Never mutate the original contract."""
+    if not pool:
+        return case
+    added = _select_contrasts(case, pool)
+    return replace(case, allow=[*case.allow[:-1], *added, case.allow[-1]]) if added else case
 
 
 def _recipe(atoms: tuple[Atom, ...]) -> str:
@@ -588,12 +641,9 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
         original = digest([case.surface, case.anchor,
                            sorted((_identity(v), who) for v, who in zip(case.deny, principals)),
                            sorted(_identity(v) for v in case.allow)])
-        additions = []
-        if case.surface == "server" and case.anchor in extra:
-            seen = {_identity(v) for v in case.deny + case.allow}
-            additions = [v for v in _distinct(extra[case.anchor]) if _identity(v) not in seen][:40 - len(case.allow)]
-            # Leave the final example of each class untouched.
-            case.allow[-1:-1] = additions
+        first_added = len(case.allow) - 1
+        case = with_contrasts(case, extra.get(case.anchor, []))
+        additions = case.allow[first_added:-1]
         fingerprint = digest([original, sorted(map(_identity, additions))]) if additions else original
         attempt = digest([fingerprint, search["active"], search["program"], search["learner"]])
         previous = ("failed_holdout" if failed.get(original) == "failed_holdout" else
@@ -608,6 +658,14 @@ def run(engine: Engine, *, outbox: Any = None, preview: bool = False, reactive: 
         record["priority"] = weights.get(case.anchor, 0) if case.surface == "server" else 0
         record["dataset"] = fingerprint
         record["extra_normals"] = len(additions)
+        # Selection only limits the learner. Even a preview must not recommend
+        # a rule that would block an approved normal outside its training set.
+        if data and case.surface == "server" and case.anchor in extra:
+            trial = Rule.from_dict(dict(data, id="trial"))
+            if any(trial.matches(view) for view in extra[case.anchor]):
+                record.update(result="protected_normal", cause="operator_conflict")
+                records.append(record)
+                continue
         if record.get("selected", {}).get("family") == "reuse":
             record["parent"] = next(r["rule"] for r in recipes if r["recipe"] == record["selected"]["recipe"])
         records.append(record)
