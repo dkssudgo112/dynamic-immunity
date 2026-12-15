@@ -6,14 +6,20 @@ import argparse
 from pathlib import Path
 
 from feedback_data import ROOT, TASKS
-from feedback_replay import batches, f1, formula, inputs, profile
+from feedback_replay import batches, f1, formula, inputs, profile, replay
 from flow_independent import check, load
 from flow_prepare import digest, write
 
-from dynamic_immunity.control.review_cycle import CONTROLS, programs
+from dynamic_immunity.control.review_cycle import (
+    CONTROLS,
+    improves_review,
+    programs,
+    review_change,
+)
 
 ROUNDS = 6
 ROLES = ("review", "detect")
+DIAGNOSTICS = ("kept", "lost", "gain", "extra_false", "extra_unknown", "lost_breadth")
 
 
 def programs_in(state):
@@ -42,7 +48,7 @@ def request(state):
     names = programs_in(state)
     packet = {"step": len(state["turns"]) + 1, "sets": {}}
     retained = set()
-    for task in TASKS:
+    for task in state["results"]:
         x = state["results"][task]
         summary = state["leaders"][task]
         latest = {r: summary[r][-1] for r in ROLES}
@@ -65,18 +71,52 @@ def request(state):
             },
             "diagnosis": x[latest["review"]]["means"],
         }
+        if state.get("protect_review"):
+            packet["sets"][task]["changes"] = {
+                n: [delta[k] for delta in x[n]["review_changes"] for k in DIAGNOSTICS]
+                for n in list(names)[-4:]
+            }
     if names:
         retained.add(list(names)[-1])
     packet["retained"] = {k: names[k] for k in sorted(names.keys() & retained)}
     return packet
 
 
+def compare(prior, proposed):
+    # Compare whole histories, including the effects of different earlier votes.
+    check(prior["traces"].keys() == proposed["traces"].keys())
+    check(all(len(v) == len(proposed["traces"][k]) for k, v in prior["traces"].items()))
+    return review_change(
+        prior["scores"][0],
+        proposed["scores"][0],
+        prior["high"][0],
+        proposed["high"][0],
+    )
+
+
+def eligible(record):
+    return improves_review(*record["review_changes"])
+
+
 def select(state, rows, options, alternate=False):
-    for t in TASKS:
+    codes = programs_in(state)
+    for t in rows:
         pool = state["results"][t]
+        history = state["leaders"][t]["review"]
+        guarded = state.get("protect_review") and bool(history)
+        if guarded:
+            current = formula(history[-1], codes, alternate)
+            baseline = replay(rows[t], t, current)
+            slow = replay(rows[t], t, current, lag=7)
         for name in options:
-            p = formula(name, programs_in(state), alternate)
-            pool[name] = profile(rows[t], t, p)
+            p = formula(name, codes, alternate)
+            result = replay(rows[t], t, p, diagnose=True)
+            pool[name] = profile(result)
+            if guarded:
+                pool[name]["review_changes"] = [
+                    compare(baseline, result),
+                    compare(slow, replay(rows[t], t, p, lag=7)),
+                ]
             print(t, name, compact(pool[name]), flush=True)
         for role in ROLES:
             path = state["leaders"][t][role]
@@ -89,16 +129,21 @@ def select(state, rows, options, alternate=False):
                 )
 
             prior = path[-1:] if path else []
-            path.append(max([*prior, *options], key=merit))
+            choices = options
+            if role == "review" and guarded:
+                choices = [n for n in options if eligible(pool[n])]
+            path.append(max([*prior, *choices], key=merit))
 
 
-def start(rows, alternate):
+def start(rows, alternate, *, historical=False):
     state = {
-        "inputs": {t: inputs(rows[t]) for t in TASKS},
-        "results": {t: {} for t in TASKS},
+        "inputs": {t: inputs(rows[t]) for t in rows},
+        "results": {t: {} for t in rows},
         "turns": [],
-        "leaders": {t: {r: [] for r in ROLES} for t in TASKS},
+        "leaders": {t: {r: [] for r in ROLES} for t in rows},
     }
+    if not historical:
+        state["protect_review"] = True
     select(state, rows, CONTROLS, alternate)
     return state
 
@@ -117,9 +162,19 @@ def advance(state, rows, answer, alternate):
     print(
         "selected",
         n,
-        {t: [state["leaders"][t][role][-1] for role in ROLES] for t in TASKS},
+        {t: [state["leaders"][t][role][-1] for role in ROLES] for t in rows},
         flush=True,
     )
+
+
+def verify_retention(guide):
+    frozen = load(ROOT / "retention.json")
+    rows = {"guide": guide}
+    state = start(rows, True)
+    for answer in frozen["turns"]:
+        advance(state, rows, answer, True)
+    check(len(state["turns"]) == 3 and digest(state) == frozen["development"])
+    print("verified paired development decisions at both delays", flush=True)
 
 
 def run(work, n, verify):
@@ -127,11 +182,12 @@ def run(work, n, verify):
     folder = work / "packets"
     if verify:
         frozen = load(ROOT / "trajectory.json")
-        state = start(rows, True)
+        state = start(rows, True, historical=True)
         for answer in frozen["turns"]:
             advance(state, rows, answer, True)
         check(len(state["turns"]) == ROUNDS and state == frozen)
         print("verified all development choices and thresholds", flush=True)
+        verify_retention(rows["guide"])
         return
     folder.mkdir(mode=0o700, exist_ok=True)
     if not n:
@@ -139,7 +195,8 @@ def run(work, n, verify):
     else:
         state = load(work / f"stage-{n - 1}.json")
         check(
-            state["inputs"] == {t: inputs(rows[t]) for t in TASKS}
+            state.get("protect_review") is True
+            and state["inputs"] == {t: inputs(rows[t]) for t in TASKS}
             and len(state["turns"]) == n - 1
         )
         advance(state, rows, load(folder / f"answer-{n}.json"), False)

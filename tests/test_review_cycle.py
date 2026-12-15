@@ -15,7 +15,15 @@ from unittest.mock import patch
 
 from dynamic_immunity import cli
 from dynamic_immunity.control import daily_review as daily
-from dynamic_immunity.control.review_cycle import Bin, Memory, choose, control, programs
+from dynamic_immunity.control.review_cycle import (
+    Bin,
+    Memory,
+    choose,
+    control,
+    improves_review,
+    programs,
+    review_change,
+)
 
 
 def token(i):
@@ -232,6 +240,79 @@ class Review(unittest.TestCase):
         for window, total in zip(("7", "30", "90"), (0, 1, 1), strict=True):
             for c in y["matched_by_review_day"][window].values():
                 self.assertEqual(sum(c.values()), total)
+
+    def test_review_replacement_protects_individuals_at_both_delays(self):
+        old = {
+            "reviews": 10,
+            "positive": 2,
+            "false_positive": 1,
+            "unknown": 1,
+            "breadth": 2,
+        }
+        new = dict(old, positive=3)
+        hits = {"a", "b"}
+        better = review_change(old, new, hits, hits | {"c"})
+        swap = review_change(old, new, hits, {"b", "c", "d"})
+        self.assertTrue(improves_review(better, better))
+        self.assertEqual([swap[k] for k in ("kept", "lost", "gain")], [1, 1, 2])
+        for bad in (
+            swap,
+            review_change(old, old, hits, hits),
+            *(
+                review_change(old, {**new, key: value}, hits, hits | {"c"})
+                for key, value in (
+                    ("false_positive", 2),
+                    ("unknown", 2),
+                    ("breadth", 1),
+                )
+            ),
+        ):
+            self.assertFalse(improves_review(bad, better))
+            self.assertFalse(improves_review(better, bad))
+        for bad in (dict(new, reviews=11), dict(new, positive=4)):
+            with self.assertRaises(ValueError):
+                review_change(old, bad, hits, hits | {"c"})
+
+    def test_paired_choice_is_frozen_before_feedback_and_can_only_veto(self):
+        # The last exploration seat picks the outlier. The authored rank
+        # takes the third largest tie key. Both threshold flags are off.
+        rows = [row(1, i) for i in (1, 2, 4, 6)]
+        first = self.run_days(rows)
+        self.assertEqual(first["choices"][-1]["case"], rows[0]["case"])
+        feedback = [verdict(rows[0], 2), verdict(rows[3], 2)]
+        pending = self.run_days(feedback=feedback)
+        self.assertEqual(pending["paired_selection_by_review_day"]["7"]["lost"], 0)
+        with self.assertRaises(ValueError):
+            self.run_days(feedback=[verdict(rows[1], 2)])
+        later = self.run_days([row(3, 1)])
+        window = later["paired_selection_by_review_day"]["7"]
+        self.assertEqual(
+            window, {"kept": 1, "lost": 1, "unmeasured": 0, "decision": "reject"}
+        )
+        self.assertEqual(later["votes_used"], 2)
+        self.assertFalse(later["policy_changed"])
+        self.assertEqual(later["matched_by_review_day"]["7"]["paired_profile"]["fn"], 2)
+        expired = self.run_days([row(8, 1)])["paired_selection_by_review_day"]
+        self.assertEqual(expired["7"]["decision"], "insufficient_evidence")
+        self.assertEqual(expired["30"], window)
+
+    def test_old_journal_does_not_infer_paired_membership_from_flags(self):
+        first = row(1, 2)
+        self.run_days([first])
+        with closing(sqlite3.connect(self.store / "review-cycle.sqlite3")) as db:
+            db.execute("ALTER TABLE tickets DROP COLUMN paired_selected")
+            db.commit()
+        report = self.run_days([row(3, 2)], [verdict(first, 2)])
+        self.assertEqual(report["votes_used"], 1)
+        self.assertEqual(
+            report["paired_selection_by_review_day"]["90"],
+            {
+                "kept": 0,
+                "lost": 0,
+                "unmeasured": 1,
+                "decision": "insufficient_evidence",
+            },
+        )
 
     def test_late_feedback_is_bound_to_original_selection(self):
         a = row(1, 1)

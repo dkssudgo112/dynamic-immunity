@@ -102,7 +102,8 @@ def _start(db, name):
             ticket TEXT PRIMARY KEY, ordinal INTEGER NOT NULL, day INTEGER NOT NULL, rule TEXT NOT NULL,
             context TEXT NOT NULL, size INTEGER NOT NULL, outlier INTEGER NOT NULL,
             score INTEGER NOT NULL, role TEXT NOT NULL, flagged INTEGER NOT NULL, paired_flag INTEGER NOT NULL, prior_votes INTEGER NOT NULL, prior_days INTEGER NOT NULL,
-            received INTEGER,positive INTEGER, learned INTEGER NOT NULL DEFAULT 0)""")
+            received INTEGER,positive INTEGER, learned INTEGER NOT NULL DEFAULT 0,
+            paired_selected INTEGER)""")
         db.execute("CREATE INDEX by_day ON tickets(day,ordinal)")
         db.execute("CREATE INDEX by_receipt ON tickets(learned,received)")
         return None, Memory()
@@ -116,6 +117,12 @@ def _start(db, name):
         and revision == REVISION
         and _digest((scope + name + revision).encode() + blob) == proof
     )
+    if "paired_selected" not in {
+        r[1] for r in db.execute("PRAGMA table_info(tickets)")
+    }:
+        # Earlier journals recorded flags, not membership in the other queue.
+        # Historical votes cannot reconstruct that choice. Leave it unknown.
+        db.execute("ALTER TABLE tickets ADD COLUMN paired_selected INTEGER")
     return scope, _restore(blob)
 
 
@@ -215,11 +222,19 @@ def _record(db, bank, d, bins, profile, policy, paired):
     scores = {v: policy[0](v) for _, v in vectors}
     selected = choose(vectors, profile["budget"], (scores.__getitem__, policy[1]))
     flagged = {b.key for b, v in vectors if scores[v] >= profile["threshold"]}
-    paired_profile, (paired_rank, _) = paired
+    paired_profile, (paired_rank, paired_explore) = paired
+    require(profile["budget"] == paired_profile["budget"])
+    # A threshold flag is not a review seat. Compare on the same pre-vote
+    # history, without storing unselected cases or accepting votes for them.
+    other_scores = {v: paired_rank(v) for _, v in vectors}
+    other = choose(
+        vectors, profile["budget"], (other_scores.__getitem__, paired_explore)
+    )
+    paired_keys = {r[1] for r in other}
     for order, (score, _, b, vector, role) in enumerate(selected):
         db.execute(
-            """INSERT INTO tickets(ticket,ordinal,day,rule,context,size,outlier,score,role,flagged,paired_flag,prior_votes,prior_days)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            """INSERT INTO tickets(ticket,ordinal,day,rule,context,size,outlier,score,role,flagged,paired_flag,prior_votes,prior_days,paired_selected)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 b.key,
                 order,
@@ -231,9 +246,10 @@ def _record(db, bank, d, bins, profile, policy, paired):
                 score,
                 role,
                 int(b.key in flagged),
-                int(paired_rank(vector) >= paired_profile["threshold"]),
+                int(other_scores[vector] >= paired_profile["threshold"]),
                 vector[0],
                 vector[14],
+                int(b.key in paired_keys),
             ),
         )
     db.execute(
@@ -255,23 +271,31 @@ def _record(db, bank, d, bins, profile, policy, paired):
 
 def _matched(db, day):
     # Both verdicts were predicted before the analyst result became available.
-    result = {}
+    result, retention = {}, {}
     for horizon in (7, 30, 90):
         groups = db.execute(
-            """SELECT flagged,paired_flag,positive,count(*) FROM tickets
-           WHERE learned=1 AND day>? AND day<=? GROUP BY flagged,paired_flag,positive""",
+            """SELECT flagged,paired_flag,positive,paired_selected,count(*) FROM tickets
+           WHERE learned=1 AND day>? AND day<=? GROUP BY flagged,paired_flag,positive,paired_selected""",
             (day - horizon, day),
         )
         stats = {
             k: {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
             for k in ("chosen_profile", "paired_profile")
         }
-        for flag, alt, positive, n in groups:
+        hits = {"kept": 0, "lost": 0, "unmeasured": 0}
+        for flag, alt, positive, also_chosen, n in groups:
+            if positive:
+                hits[{1: "kept", 0: "lost", None: "unmeasured"}[also_chosen]] += n
             for name, pred in (("chosen_profile", flag), ("paired_profile", alt)):
                 tag = ("t" if pred == positive else "f") + ("p" if pred else "n")
                 stats[name][tag] += n
         result[str(horizon)] = stats
-    return result
+        # Unreviewed alternatives have no verdict. Absence of observed losses
+        # can never establish a gain or qualify a replacement.
+        retention[str(horizon)] = dict(
+            hits, decision="reject" if hits["lost"] else "insufficient_evidence"
+        )
+    return result, retention
 
 
 def review(path, now, *, name, folder=None, feedback=None, references=False):
@@ -320,6 +344,7 @@ def review(path, now, *, name, folder=None, feedback=None, references=False):
             ).fetchone()
             used = bank.count.get(("a",), (0, 0))[0]
             last_vote = max((k[0] for k in bank.latest.values()), default=None)
+            matched, retention = _matched(db, bank.last_day)
             report = {
                 "comparison_only": True,
                 "policy_changed": False,
@@ -339,7 +364,8 @@ def review(path, now, *, name, folder=None, feedback=None, references=False):
                 "zero_flags_is_not_clearance": True,
                 "paired_profile": alternate,
                 "selected_sample_only": True,
-                "matched_by_review_day": _matched(db, bank.last_day),
+                "matched_by_review_day": matched,
+                "paired_selection_by_review_day": retention,
                 "retained_choices": count,
                 "awaiting_verdict": pending,
             }

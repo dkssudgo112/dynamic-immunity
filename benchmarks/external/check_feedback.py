@@ -3,18 +3,48 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 
 from feedback_audit import metrics, track, winners
 from feedback_author import validate
 from feedback_data import CAP, ROOT, TASKS
-from feedback_study import ROLES, ROUNDS, programs_in, request
+from feedback_study import ROLES, ROUNDS, programs_in, request, select, start
 from flow_independent import check, fingerprint, load
 
 from dynamic_immunity.control.daily_review import study
-from dynamic_immunity.control.review_cycle import CONTROLS, programs
+from dynamic_immunity.control.review_cycle import CONTROLS, Bin, programs
+
+
+def check_replacement():
+    # Three seats. The incumbent finds case 6. The raw winner finds 1,2,3
+    # but loses 6. The smaller improvement finds 6 and 3 at both delays.
+    bins = [Bin(i, 0, i, 0, 1, str(i)) for i in range(1, 7)]
+    grades = {
+        b.key: (int(b.rule not in (4, 5)), 1, int(b.rule not in (4, 5)), 1)
+        for b in bins
+    }
+    rows = {"guide": [(1, 1, 0, bins, grades)]}
+    state = start(rows, False)
+    state["turns"].append(
+        {
+            "proposals": [
+                "def rank(counts):\n    return [max(0,12-counts[19])]",
+                "def rank(counts):\n    return [min(1000000,counts[19]+10*max(0,1-abs(counts[19]-3)))]",
+            ]
+        }
+    )
+    select(state, rows, ["g1_1", "g1_2"])
+    check(winners(state, "guide", "review", only=True) == ["g1_1"])
+    check(winners(state, "guide", "review") == ["blind", "g1_2"])
+    packet = request(state)
+    validate(packet, 2)
+    check(packet["sets"]["guide"]["changes"]["g1_1"] == [0, 1, 3, 0, 0, 0] * 2)
 
 
 def verify():
+    with redirect_stdout(StringIO()):
+        check_replacement()
     state = load(ROOT / "trajectory.json")
     usage = load(ROOT / "usage.json")
     check(len(state["turns"]) == ROUNDS == usage["accepted"]["calls"])
@@ -35,7 +65,7 @@ def verify():
             },
         }
         packet = request(earlier)
-        validate(packet, n)
+        validate(packet, n, historical=True)
         check(turn["request"] == fingerprint(packet))
     for task in TASKS:
         raw = load(ROOT / (task + ".json"))

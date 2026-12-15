@@ -62,6 +62,32 @@ class Bin(NamedTuple):
     key: str
 
 
+def review_change(before, after, old_hits, new_hits):
+    """Compare confirmed individual selections on the same closed review days."""
+    require(before["reviews"] == after["reviews"] > 0)
+    require(len(old_hits) == before["positive"] and len(new_hits) == after["positive"])
+    kept = sum(key in new_hits for key in old_hits)
+    return {
+        "kept": kept,
+        "lost": len(old_hits) - kept,
+        "gain": len(new_hits) - kept,
+        "extra_false": max(0, after["false_positive"] - before["false_positive"]),
+        "extra_unknown": max(0, after["unknown"] - before["unknown"]),
+        "lost_breadth": max(0, before["breadth"] - after["breadth"]),
+    }
+
+
+def improves_review(normal, delayed):
+    """Eligibility for further evaluation only, never permission to deploy."""
+    return all(
+        change["gain"] > 0
+        and not any(
+            change[k] for k in ("lost", "extra_false", "extra_unknown", "lost_breadth")
+        )
+        for change in (normal, delayed)
+    )
+
+
 def rate(n, positive):
     return 1000 * (positive + 1) // (n + 2)
 

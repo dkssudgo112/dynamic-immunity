@@ -1,0 +1,55 @@
+{
+  "audit": {
+    "g1_1": [[11, 10, -1, 0, 1], [9, 10, 1, 0, 0]],
+    "g1_2": [[7, 7, 5, -6, 0], [1, 4, 5, 0, 1]],
+    "g2_1": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
+    "g2_2": [[3, 0, -6, 0, 2], [0, 0, 0, 0, 0]],
+    "g3_1": [[7, 3, 1, -5, 1], [0, 3, 3, 0, 0]],
+    "g3_2": [[1, 0, -1, 0, 1], [3, 3, 0, 0, 0]]
+  },
+  "development": "793d06283f9099d4043e3587fb4320932a51db2c8b15d3c7f4c5cf458ea42e7b",
+  "turns": [
+    {
+      "author": "gpt-5.5",
+      "proposals": [
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[0]==1 and counts[1]==1 and counts[6]==1 and counts[7]==1:\n        if counts[4]>=4 and counts[5]>=2 and counts[10]>=8 and counts[11]>=4:\n            if counts[18]<=4:\n                score=score+8\n            else:\n                score=score\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]",
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[0]>=1 and counts[1]==0 and counts[6]>=1 and counts[7]==0:\n        if counts[4]>=3 and counts[5]==0 and counts[10]>=8 and counts[11]<=1:\n            score=max(score-24,0)\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]"
+      ],
+      "request": "3f546684a8657f9f338ea02fbf6dd76992855495aee3bad1a0a9264994c8501a",
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 1724,
+        "output": 2450
+      }
+    },
+    {
+      "author": "gpt-5.5",
+      "proposals": [
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[0]==1 and counts[1]==1 and counts[6]==1 and counts[7]==1:\n        if counts[4]>=5 and counts[5]>=3 and counts[10]>=10 and counts[11]>=5:\n            if counts[16]>=40 and counts[17]>=5 and counts[18]<=6 and counts[19]>=2:\n                score=score+7\n            else:\n                score=score\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]",
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[0]>=1 and counts[1]==0 and counts[6]>=1 and counts[7]==0:\n        if counts[4]>=4 and counts[5]==0 and counts[10]>=12 and counts[11]<=1:\n            if counts[23]<=350 and counts[25]<=300 and counts[16]>=25:\n                score=max(score-8,0)\n            else:\n                score=score\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]"
+      ],
+      "request": "946ee2787605a34612b72e7a9c50f1b00c2ac6cb9c8b33eb49c990e7bc71d51d",
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2068,
+        "output": 2772
+      }
+    },
+    {
+      "author": "gpt-5.5",
+      "proposals": [
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[0]>=1 and counts[1]==0 and counts[6]>=1 and counts[7]==0:\n        if counts[4]>=3 and counts[5]==0 and counts[10]>=8 and counts[11]<=1:\n            if counts[23]<=300 and counts[25]<=300 and counts[16]>=15:\n                score=max(score-12,0)\n            else:\n                score=score\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]",
+        "def rank(counts):\n    prior=(counts[23]+counts[24]+2*counts[25])//4\n    base=(1000*counts[1]+3*prior)//(counts[0]+3)\n    score=(1000*counts[7]+4*base)//(counts[6]+4)\n    if counts[6]>=1 and counts[7]==counts[6]:\n        if counts[0]>=1 and counts[1]==counts[0]:\n            if counts[5]>=2 and counts[11]>=3 and counts[22]>=600:\n                if counts[23]>=500 and counts[25]>=450:\n                    score=score+9\n                else:\n                    score=score\n            else:\n                score=score\n        else:\n            score=score\n    else:\n        score=score\n    score=min(score,1000000)\n    score=max(score,0)\n    return [score]"
+      ],
+      "request": "2d563e43fa629b34885a58017ad4840faba78b3c9ac98e461c2686d729b4bac2",
+      "usage": {
+        "calls": 1,
+        "estimated_calls": 0,
+        "input": 2260,
+        "output": 4052
+      }
+    }
+  ]
+}

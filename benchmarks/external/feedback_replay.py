@@ -193,8 +193,7 @@ def replay(
     }
 
 
-def profile(rows, task, policy):
-    result = replay(rows, task, policy, diagnose=True)
+def profile(result):
     check(set(result["scores"]) == {0})
     report = calibrate(result["detection"][0])
     return dict(

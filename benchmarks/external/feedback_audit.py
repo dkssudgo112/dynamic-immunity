@@ -10,17 +10,21 @@ from pathlib import Path
 
 from feedback_data import ROOT, TASKS
 from feedback_replay import batches, classify, f1, formula, inputs, ratio, replay
-from feedback_study import ROLES, ROUNDS, programs_in
+from feedback_study import ROLES, ROUNDS, eligible, programs_in
 from flow_independent import check, load
 from flow_prepare import digest, write
 
-from dynamic_immunity.control.review_cycle import CONTROLS
+from dynamic_immunity.control.review_cycle import (
+    CONTROLS,
+    improves_review,
+    review_change,
+)
 
 
 def winners(state, task, role, only=False):
     names = []
     incumbent = None
-    for i in range(ROUNDS + 1):
+    for i in range(len(state["turns"]) + 1):
         if i == 0 and only:
             continue
         options = (
@@ -32,6 +36,14 @@ def winners(state, task, role, only=False):
         )
         for name in options:
             record = state["results"][task][name]
+            if (
+                i
+                and role == "review"
+                and not only
+                and state.get("protect_review")
+                and not eligible(record)
+            ):
+                continue
             merit = record["positive"] if role == "review" else f1(record["detection"])
             if incumbent is None or merit > incumbent[0]:
                 incumbent = (merit, name)
@@ -135,7 +147,7 @@ def value(row, role):
     return row["positive"] if role == "review" else f1(row)
 
 
-def track(role, leaders, challengers, observed, slow, diff):
+def track(role, leaders, challengers, observed, slow, diff, *, transitions=None):
     def values(names):
         return [value(observed[k]["total"][role], role) for k in names]
 
@@ -166,6 +178,11 @@ def track(role, leaders, challengers, observed, slow, diff):
             breadth=b["breadth"] >= a["breadth"],
             no_more_explicit_false=b["false_positive"] <= a["false_positive"],
         )
+        if transitions is not None:
+            checks["retains_prior"] = diff["lost"] == 0
+            checks["each_replacement"] = bool(transitions) and all(
+                improves_review(*step) for step in transitions
+            )
     else:
         checks.update(
             no_more_false=b["fp"] <= a["fp"], no_more_misses=b["fn"] <= a["fn"]
@@ -181,14 +198,46 @@ def track(role, leaders, challengers, observed, slow, diff):
     }
 
 
+def verify_retention(rows):
+    """Replay all six proposals for diagnosis, never for choosing a winner."""
+    frozen = load(ROOT / "retention.json")
+    codes = programs_in(frozen)
+    changes = {name: [] for name in codes}
+    for lag in (2, 7):
+
+        def selected(name, lag=lag):
+            result = replay(
+                rows, "guide", formula(name, codes, True), phase="audit", lag=lag
+            )
+            total, hits, _ = summarize(result, 0)
+            return total["total"]["review"], hits["review"]
+
+        before, old = selected("context")
+        for name in codes:
+            after, new = selected(name)
+            change = review_change(before, after, old, new)
+            changes[name].append(
+                [
+                    change["gain"],
+                    change["lost"],
+                    *[
+                        after[k] - before[k]
+                        for k in ("false_positive", "unknown", "breadth")
+                    ],
+                ]
+            )
+    check(changes == frozen["audit"])
+    print("verified all paired GUIDE outcomes", flush=True)
+
+
 def audit(work, task, state):
     rows = batches(work, task, True)
     if task == "nad":
         check(inputs([r for r in rows if r[2] <= 0]) == state["inputs"][task])
     else:
-        check(
-            {r[0] for r in rows}.isdisjoint({r[0] for r in batches(work, task, False)})
-        )
+        development = batches(work, task, False)
+        check(inputs(development) == state["inputs"][task])
+        check({r[0] for r in rows}.isdisjoint({r[0] for r in development}))
     codes = programs_in(state)
     leaders = {r: winners(state, task, r) for r in ROLES}
     challengers = {r: winners(state, task, r, True) for r in ROLES}
@@ -208,6 +257,9 @@ def audit(work, task, state):
     ends = {
         n for r in ROLES for n in (leaders[r][0], leaders[r][-1], challengers[r][-1])
     }
+    guarded = state.get("protect_review")
+    if guarded:
+        ends.update(leaders["review"])
 
     def run(name, **kwargs):
         cut = state["results"][task][name]["detection"]["threshold"]
@@ -227,14 +279,32 @@ def audit(work, task, state):
         m = record[0]["total"]
         print(task, name, m["review"]["positive"], m["detect"]["f1_ppm"], flush=True)
     check(len({x["total"]["review"]["reviews"] for x in observed.values()}) == 1)
+    delayed = {}
     for name in sorted(ends):
-        slow[name] = run(name, lag=7)[0][0]
+        delayed[name] = run(name, lag=7)[0]
+        slow[name] = delayed[name][0]
     comparisons = {}
     for role in ROLES:
         origin = leaders[role][0]
         initial = saved[origin]
         final = leaders[role][-1]
         candidate = challengers[role][-1]
+        transitions = None
+        if guarded and role == "review":
+            # Audit the frozen handoffs. Never select a replacement on audit labels.
+            transitions = [
+                [
+                    review_change(
+                        results[a][0]["total"]["review"],
+                        results[b][0]["total"]["review"],
+                        results[a][1]["review"],
+                        results[b][1]["review"],
+                    )
+                    for results in (saved, delayed)
+                ]
+                for a, b in itertools.pairwise(leaders[role])
+                if a != b
+            ]
         out = track(
             role,
             leaders[role],
@@ -242,7 +312,10 @@ def audit(work, task, state):
             observed,
             slow,
             delta(initial, saved[final], role),
+            transitions=transitions,
         )
+        if transitions is not None:
+            out["transitions"] = transitions
         out["challenger_change"] = delta(initial, saved[candidate], role)
         for k in ("without_feedback", "shared_history"):
             out[k] = {}
@@ -272,10 +345,17 @@ if __name__ == "__main__":
     p.add_argument("task", choices=TASKS)
     p.add_argument("--verify", action="store_true")
     args = p.parse_args()
-    report = audit(args.work, args.task, load(ROOT / "trajectory.json"))
+    if args.verify:
+        state = load(ROOT / "trajectory.json")
+    else:
+        state = load(args.work / f"stage-{ROUNDS}.json")
+        check(state.get("protect_review") is True and len(state["turns"]) == ROUNDS)
+    report = audit(args.work, args.task, state)
     filename = args.task + ".json"
     if args.verify:
         check(report == load(ROOT / filename))
+        if args.task == "guide":
+            verify_retention(batches(args.work, "guide", True))
         print(args.task, "forward replay verified", flush=True)
     else:
         write(args.work / filename, report)
