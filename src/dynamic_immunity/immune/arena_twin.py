@@ -118,7 +118,7 @@ def _decision(d):
     return (d.action, d.enforced, sorted((r.rule, r.action) for r in d.reasons), sorted(d.observed), d.danger)
 
 
-def _stage(twin, cases, learner, weights):
+def _stage(twin, cases, learner, weights, *, policy=induction.OPERATORS, program="off"):
     """Materialize new rules only on a detached replica."""
     from .arena_league import _ordered
 
@@ -126,7 +126,7 @@ def _stage(twin, cases, learner, weights):
     for case in cases:
         if case.surface == "server":
             _, case, _ = _ordered(("overlap", case, []), weights)
-        rule, _ = evolution.evaluate(case, [], policy=induction.OPERATORS, learner=learner)
+        rule, _ = evolution.evaluate(case, [], policy=policy, program=program, learner=learner)
         if rule:
             proposals.append(Rule.from_dict(dict(rule, id="shadow-" + str(len(proposals)))))
     twin._rules.extend(proposals)

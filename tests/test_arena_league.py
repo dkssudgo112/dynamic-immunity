@@ -188,6 +188,19 @@ class Replica(unittest.TestCase):
             self.assertFalse(summary["running"])
             self.assertEqual(summary["replica"], {"checked": 7, "different": 0, "inconclusive": 0,
                                                     "extra": 3, "lost": 0, "new_normal_errors": 0})
+            trial, = summary["paired_trials"]
+            self.assertEqual(trial["generation"], summary["strategy"]["generation"])
+            self.assertEqual(trial["learner"], summary["strategy"]["learner"])
+            self.assertEqual(set(trial["results"]), {"known", "unseen"})
+            for group, n in (("known", 15), ("unseen", 10)):
+                outcomes = trial["results"][group]
+                for arm in ("fixed", "strategy", "authored"):
+                    self.assertEqual(sum(outcomes["counts"][arm].values()), n)
+                    self.assertEqual(outcomes["counts"][arm]["unknown"], 0)
+                self.assertNotIn("since_previous", outcomes)
+            # Only the seven service probes should reach the persistent observer.
+            self.assertEqual(sum(x["allowed"] + x["blocked"] + x["misses"] + x["errors"]
+                                 for x in summary["per_workflow"].values()), 7)
 
     def test_replay_is_local_and_not_evidence_of_enforcement(self):
         e, clock = make_engine(mode="observe")

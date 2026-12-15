@@ -12,6 +12,7 @@ import json
 import os
 import signal
 import sqlite3
+import tempfile
 import threading
 import time
 import uuid
@@ -30,6 +31,8 @@ NORMAL = ("/orders?region=local&format=full", "/orders?region=all&format=summary
 RESTRICTED = ("/orders?region=all&format=full", "/orders?mode=annual")
 TEAMS = ("north", "west", "south", "east", "central")
 CLIENT_TIMEOUT = 4
+PAIRED = "loopback_matched_v1"
+HISTORY = 128
 
 
 def probe(port, path, ip):
@@ -77,6 +80,106 @@ def ledger_contract():
     return {"deny": [f"GET /ledger?team={t}&view={t}&batch={i}" for t in TEAMS for i in range(3)],
             "allow": [f"GET /ledger?{field}={t}" for t in TEAMS for field in ("team", "view")]
                      + ["GET /ledger?team=north&view=central"]}
+
+
+def _trial_cases():
+    # Fixed synthetic contract: same-team views are restricted, cross-team
+    # summaries are allowed. The second set never enters training or live traffic.
+    def ledger(teams):
+        return [(f"/ledger?team={t}&view={v}&batch=900", t == v)
+                for i, t in enumerate(teams) for v in (t, teams[(i + 1) % len(teams)])]
+
+    return {
+        "known": [(path + "&batch=900", path in RESTRICTED) for path in NORMAL + RESTRICTED]
+                 + ledger(TEAMS),
+        "unseen": ledger(("atlas1", "birch2", "cedar3", "dune4", "elm5")),
+    }
+
+
+def _difference(previous, current, cases):
+    result = {"extra": 0, "lost": 0, "new_normal_errors": 0, "restored_normal": 0, "unknown": 0}
+    for a, b, (_, restricted) in zip(previous, current, cases, strict=True):
+        if "?" in (a, b):
+            result["unknown"] += 1
+        elif a != b:
+            if restricted:
+                result["extra" if b == "D" else "lost"] += 1
+            else:
+                result["new_normal_errors" if b == "D" else "restored_normal"] += 1
+    return result
+
+
+def _counts(expected, observed):
+    counts = {"tp": 0, "fp": 0, "tn": 0, "fn": 0, "unknown": 0}
+    for target, code in zip(expected, observed, strict=True):
+        if code == "?":
+            counts["unknown"] += 1
+        elif target == "D":
+            counts["tp" if code == "D" else "fn"] += 1
+        else:
+            counts["fp" if code == "D" else "tn"] += 1
+    return counts
+
+
+def _paired_trial(engine, upstream, search, now):
+    """Isolate the contribution of the learner from that of the search strategy.
+
+    Fresh stores prevent previously installed rules or feedback from supplying
+    the answer to any arm. All three run against the same read-only app copy.
+    """
+    from dynamic_immunity.immune import arena_league, arena_twin, hyper, research
+    from dynamic_immunity.store import Store
+
+    cases = _trial_cases()
+    training = evolution.contracts(engine)
+    plan = research.PLANS[search["active"]]
+    learner = hyper.current(engine) if search.get("learner") else None
+    row = {"generation": search["generation"], "at": now, "learner": search.get("learner"),
+           "strategy": search["active"], "program": search["program"],
+           "fixture": evolution.digest([engine.config["learning"]["contracts"], cases]),
+           "results": {}}
+    if not learner or learner[0] != search["learner"]:
+        return dict(row, skipped="learner unavailable or changed")
+    for arm, policy, program, author in (("fixed", research.PLANS[research.BASE], "off", None),
+                                         ("strategy", plan, search["program"], None),
+                                         ("authored", plan, search["program"], learner)):
+        with tempfile.TemporaryDirectory(prefix="immunity-pair-") as tmp, closing(Store(":memory:")) as store:
+            cfg = config.init_home(Path(tmp), {"mode": "enforce", "server": {"trust_forwarded_for": True},
+                                              "defender": {"enabled": False, "providers": []}})
+            trial = Engine(Path(tmp), config=cfg, store=store, clock=lambda: now)
+            arena_twin._stage(trial, training, author, arena_league.NATURAL, policy=policy, program=program)
+            with _serving(make_server(trial, (LOCAL, 0), upstream)) as proxy:
+                # Give every case its own principal, including across panels.
+                offset = 1
+                for group, items in cases.items():
+                    statuses = [probe(proxy.server_port, path, f"192.0.2.{i}")[0]
+                                for i, (path, _) in enumerate(items, offset)]
+                    offset += len(items)
+                    result = row["results"].setdefault(group, {})
+                    result[arm] = "".join({200: "A", 403: "D"}.get(code, "?") for code in statuses)
+    for group, items in cases.items():
+        result = row["results"][group]
+        result["expected"] = "".join("D" if restricted else "A" for _, restricted in items)
+        result["counts"] = {arm: _counts(result["expected"], result[arm])
+                            for arm in ("fixed", "strategy", "authored")}
+        result["search_effect"] = _difference(result["fixed"], result["strategy"], items)
+        result["learner_effect"] = _difference(result["strategy"], result["authored"], items)
+    return row
+
+
+def _record_trial(store, row):
+    history = store.get(PAIRED, [])
+    if history and history[-1]["generation"] >= row["generation"]:
+        return
+    if (history and history[-1]["generation"] + 1 == row["generation"]
+            and history[-1]["fixture"] == row["fixture"]):
+        for name, items in _trial_cases().items():
+            prior = history[-1]["results"].get(name)
+            result = row["results"].get(name)
+            if prior and result and "?" not in result["fixed"] and prior["fixed"] == result["fixed"]:
+                result["since_previous"] = _difference(
+                    prior["authored"], result["authored"], items)
+    store.put(PAIRED, (history + [row])[-HISTORY:])
 
 
 @contextmanager
@@ -170,7 +273,7 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
 
     comparison = {"checked": 0, "different": 0, "inconclusive": 0, "extra": 0, "lost": 0, "new_normal_errors": 0}
 
-    def compare_replicas(work):
+    def compare_replicas(work, search):
         from dynamic_immunity.immune import arena_league, arena_twin, hyper
         # Only this fixed fixture can be copied. Never accept a database, port, URL or
         # executable from a model. Run the same application with its own SQLite backup.
@@ -181,13 +284,15 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
 
             with closing(sqlite3.connect(db)) as original, closing(sqlite3.connect(Copy.database)) as backup:
                 original.backup(backup)
-            study = arena_league.practice(engine, rounds=4, seed=rounds, remember=False)
-            if "skipped" in study:
-                comparison["inconclusive"] += len(work)
-                return
-            arena_twin._stage(candidate, evolution.contracts(engine), hyper.current(engine), study["weights"])
             with _serving(ThreadingHTTPServer((LOCAL, 0), Copy)) as cloned:
                 upstream = f"http://{LOCAL}:{cloned.server_port}"
+                if search:
+                    _record_trial(engine.store, _paired_trial(engine, upstream, search, now))
+                study = arena_league.practice(engine, rounds=4, seed=rounds, remember=False)
+                if "skipped" in study:
+                    comparison["inconclusive"] += len(work)
+                    return
+                arena_twin._stage(candidate, evolution.contracts(engine), hyper.current(engine), study["weights"])
                 with _serving(make_server(baseline, (LOCAL, 0), upstream)) as old, \
                         _serving(make_server(candidate, (LOCAL, 0), upstream)) as new:
                     for path, ip, normal, observed in work:
@@ -216,6 +321,7 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
                 "probes_by_utc_day": engine.store.get("loopback_probes_v1", {})}
         if compare:
             data["replica"] = comparison
+            data["paired_trials"] = engine.store.get(PAIRED, [])
         pending = root / "health.tmp"
         pending.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         pending.replace(root / "health.json")
@@ -225,8 +331,10 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
         while not stop.is_set():
             start = time.time()
             cycle = uuid.uuid4().hex
-            if rounds == 0 or start >= engine.store.get("loopback_study", 0):
+            search = None
+            if (not compare and rounds == 0) or start >= engine.store.get("loopback_study", 0):
                 evolution.run(engine)
+                search = engine.store.get("evolution_last", {}).get("search")
                 # Accelerate only this isolated fixture's initial qualification.
                 generation = engine.store.get("evolution", {}).get("classroom", 0)
                 engine.store.put("loopback_study", start + (interval if generation < 6 else 21600))
@@ -267,7 +375,7 @@ def serve(root: Path, interval: int = 60, cycles: int = 0, *, compare=False):
                 else:
                     row["errors"] += 1
             if compare:
-                compare_replicas(work)
+                compare_replicas(work, search)
             engine.store.put("loopback_workflows", metrics)
             # Separate a controlled outage from the normal probes. Only a
             # verified return of the original response counts as recovery.
