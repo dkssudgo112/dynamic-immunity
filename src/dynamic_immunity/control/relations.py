@@ -150,6 +150,7 @@ class History:
                 0 <= row.first <= row.last < WINDOW
                 and 0 <= row.failed <= row.total <= 2**31 - 1
                 and row.total
+                and (row.total > 1 or row.first == row.last)
             )
         current = [set() for _ in self.refs]
         for row in rows:
@@ -165,7 +166,8 @@ class History:
             for i, (tables, keys) in enumerate(zip(self.refs, old, strict=True)):
                 for key in keys:
                     stamps = tables[key]
-                    stamps.popleft()
+                    # At most 22 timestamps. Avoid a deque's allocation per unique key.
+                    stamps.pop(0)
                     if not stamps:
                         del tables[key]
                         self._degree(i, key, -1)
@@ -229,7 +231,7 @@ class History:
             for k in keys:
                 if k not in table:
                     self._degree(i, k, 1)
-                    table[k] = deque()
+                    table[k] = []
                 table[k].append(t)
         return out
 

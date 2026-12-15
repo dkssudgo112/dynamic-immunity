@@ -1,0 +1,72 @@
+name: Login relationship evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [lanl, rba, iam]
+    env:
+      PANEL: ${{ matrix.panel }}
+      PYTHONPATH: benchmarks/external
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install a clean wheel and check the decisions without any model credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          python -I -m venv "$RUNNER_TEMP/runtime"
+          python -I -m pip wheel --no-deps -w "$RUNNER_TEMP/wheels" .
+          "$py" -I -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -I -m pip install --require-hashes --only-binary=:all: -r .github/relations-replay.txt
+          "$py" -I -c 'import dynamic_immunity as di, sys, pathlib; assert pathlib.Path(di.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$py" benchmarks/external/check_relations.py
+      - name: Rebuild development and audit from the pinned LANL archives
+        if: matrix.panel == 'lanl'
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/study"
+          r=benchmarks/external/relations
+          "$py" -u benchmarks/external/capacity/download.py "$work" redteam auth
+          "$py" -u "$r/data.py" "$work" dev
+          "$py" -u "$r/study.py" "$work" --verify
+          "$py" -u "$r/data.py" "$work" audit
+          for task in legacy remote; do
+            "$py" -u "$r/parity.py" "$work" "$task"
+            "$py" -u "$r/audit.py" "$work" "$task" --verify
+            "$py" -u "$r/diagnose.py" "$work" "$task" --verify
+          done
+          "$py" -u "$r/expand.py" "$work" remote --verify
+      - name: Rebuild the independent transfer stream and compare the two implementations
+        if: matrix.panel != 'lanl'
+        run: |
+          set -euo pipefail
+          umask 077
+          py="$RUNNER_TEMP/runtime/bin/python"
+          work="$RUNNER_TEMP/study"
+          r=benchmarks/external/relations
+          "$py" -u "$r/transfer.py" "$work" "$PANEL"
+          "$py" -u "$r/parity.py" "$work" "$PANEL"
+          "$py" -u "$r/audit.py" "$work" "$PANEL" --verify
+          if [[ "$PANEL" == rba ]]; then
+            "$py" -u "$r/diagnose.py" "$work" rba --verify
+            "$py" -u "$r/expand.py" "$work" rba --verify
+            "$py" -u "$r/habits.py" "$work" --verify
+          fi

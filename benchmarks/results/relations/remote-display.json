@@ -1,0 +1,39 @@
+{
+  "comparison": {
+    "g3_2": {
+      "accounts": {
+        "expanded": 0,
+        "original": 0,
+        "wide": 0
+      },
+      "order": "caa416f0ad43c1e0848a856a59b3752620fdede370e13f1f451da3b3c635b033",
+      "original": 600,
+      "original_hits": 0,
+      "retained": 0,
+      "rows": 1672,
+      "second": 0,
+      "third": 0,
+      "wide_hits": 0,
+      "windows": 60
+    },
+    "rarity": {
+      "accounts": {
+        "expanded": 5,
+        "original": 3,
+        "wide": 4
+      },
+      "order": "e6ab84cd9c9f41092d630b85cfc79af265fd9c1d23cb630d867e1761b26e1b76",
+      "original": 600,
+      "original_hits": 4,
+      "retained": 4,
+      "rows": 1698,
+      "second": 5,
+      "third": 2,
+      "wide_hits": 6,
+      "windows": 60
+    }
+  },
+  "exploratory": true,
+  "study": "6e74911a9315e2656f7f798ecffeb4f816aa6c9f27e55416b42ddeb50ed0feba",
+  "task": "remote"
+}

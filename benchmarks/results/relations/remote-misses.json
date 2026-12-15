@@ -1,0 +1,22 @@
+{
+  "causes": {
+    "g3_2": {
+      "absent": 0,
+      "other_link": 0,
+      "rank_101_1000": 143,
+      "rank_11_100": 8,
+      "rank_over_1000": 132,
+      "selected": 0
+    },
+    "rarity": {
+      "absent": 0,
+      "other_link": 82,
+      "rank_101_1000": 84,
+      "rank_11_100": 51,
+      "rank_over_1000": 62,
+      "selected": 4
+    }
+  },
+  "frozen": "6e74911a9315e2656f7f798ecffeb4f816aa6c9f27e55416b42ddeb50ed0feba",
+  "task": "remote"
+}

@@ -1,0 +1,22 @@
+{
+  "causes": {
+    "g3_2": {
+      "absent": 0,
+      "other_link": 0,
+      "rank_101_1000": 20,
+      "rank_11_100": 5,
+      "rank_over_1000": 103,
+      "selected": 0
+    },
+    "rarity": {
+      "absent": 0,
+      "other_link": 1,
+      "rank_101_1000": 6,
+      "rank_11_100": 1,
+      "rank_over_1000": 120,
+      "selected": 0
+    }
+  },
+  "frozen": "6e74911a9315e2656f7f798ecffeb4f816aa6c9f27e55416b42ddeb50ed0feba",
+  "task": "rba"
+}

@@ -1,0 +1,39 @@
+{
+  "comparison": {
+    "g3_2": {
+      "accounts": {
+        "expanded": 0,
+        "original": 0,
+        "wide": 1
+      },
+      "order": "19fa83480f6dde515f926630f40882857284a4691e1704604c5a249e70b0b622",
+      "original": 11520,
+      "original_hits": 0,
+      "retained": 0,
+      "rows": 22904,
+      "second": 0,
+      "third": 0,
+      "wide_hits": 1,
+      "windows": 1152
+    },
+    "rarity": {
+      "accounts": {
+        "expanded": 0,
+        "original": 0,
+        "wide": 0
+      },
+      "order": "896bf865daa29d0850040ad03424127da035914f3f2060b4794acdeaf97e740d",
+      "original": 11520,
+      "original_hits": 0,
+      "retained": 0,
+      "rows": 19070,
+      "second": 0,
+      "third": 0,
+      "wide_hits": 0,
+      "windows": 1152
+    }
+  },
+  "exploratory": true,
+  "study": "6e74911a9315e2656f7f798ecffeb4f816aa6c9f27e55416b42ddeb50ed0feba",
+  "task": "rba"
+}

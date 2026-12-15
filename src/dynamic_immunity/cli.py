@@ -318,7 +318,17 @@ def cmd_access_review(args: argparse.Namespace) -> int:
     import time
     from .control.access_review import review_file
     try:
-        if args.compare_budget:
+        if args.contacts_per_account is not None and not args.compare_relations:
+            print("--contacts-per-account requires --compare-relations", file=sys.stderr)
+            return 2
+        if args.compare_relations:
+            if args.markers is not None:
+                print("--markers requires --compare-budget", file=sys.stderr)
+                return 2
+            from .control.relation_review import compare
+            _print(compare(args.input, time.time(), references=args.show_references,
+                           depth=args.contacts_per_account or 1))
+        elif args.compare_budget:
             from .control.access_allocation import compare
             _print(compare(args.input, time.time(), args.show_references, markers=args.markers))
         elif args.markers is not None:
@@ -1397,7 +1407,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--feedback", type=Path, help="dated verdicts for earlier selections only")
     p.add_argument("--show-references", action="store_true", help="show the retained local ticket aliases and scores")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
-    p.add_argument("--compare-budget", action="store_true", help="also simulate shifting 30 daily reviews between three closed intervals")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--compare-budget", action="store_true", help="also simulate shifting 30 daily reviews between three closed intervals")
+    mode.add_argument("--compare-relations", action="store_true",
+                      help="compare a research observer on timed summaries with first and last offsets, without enforcement")
+    p.add_argument("--contacts-per-account", type=int, choices=(1, 3),
+                   help="show up to three ranked contacts within each chosen account in --compare-relations")
     p.add_argument("--markers", type=Path, help="separate exercise marks for comparison only, requires --compare-budget")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")

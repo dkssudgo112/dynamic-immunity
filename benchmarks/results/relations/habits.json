@@ -1,0 +1,261 @@
+{
+  "exploratory": true,
+  "horizons": {
+    "7": {
+      "available": {
+        "marked": {
+          "prior": 27,
+          "rows": 128,
+          "success": 128
+        },
+        "population": {
+          "prior": 3352485,
+          "rows": 19960942,
+          "success": 10341619
+        }
+      },
+      "counts": "7569c12bf091e07221477e9bbcb8a7a35e81ff16430571db7b35bb78bfd66ad9",
+      "marks": [
+        41,
+        45,
+        42,
+        0
+      ],
+      "profiles": {
+        "failure": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "6e0b9efc5c04a1bd76b5b4b82e37c7792d36eca8f3591f16affad2ce2d3629b4",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "failure_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "bc444e55cb9ad1c465385826e604a66dd2449fec1e2d4e42e43413feb201c59a",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "frequency": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "17dd9c640945fcb1ef8660506b07515c143b7b91446aab00f1707427d07ab8cc",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "frequency_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "ee9f2275dfac7e5e7208a03dff41812d40c0f95bedfda0583583332605f8e8c2",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "personal": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "e394816ccca75829a41ceb0b5ec1df6e51eca1def6ba7169d387202fb2fc53a7",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "personal_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "98755b2d8407babe034f263548dd6f093cb4e5f2a4a6774e55151985eff1d0ee",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "shared": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "5c2379bca4683133f5f36cf3e8ddce36ee125066189ca6997d40ed40bb540240",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "shared_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "d125719a100fb50794e8b9de6a7c0bcf8a12964fd22f075ef7b69ab897435d53",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        }
+      }
+    },
+    "90": {
+      "available": {
+        "marked": {
+          "prior": 65,
+          "rows": 128,
+          "success": 128
+        },
+        "population": {
+          "prior": 11020797,
+          "rows": 19960942,
+          "success": 10341619
+        }
+      },
+      "counts": "55e50eac2a88565fbfb445074b64d204ed6cfe58461bffe3fd1594a12a132b92",
+      "marks": [
+        41,
+        45,
+        42,
+        0
+      ],
+      "profiles": {
+        "failure": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "4081f16343e50d5bfde05d47ed51fcf626b0deb3be6a89ff5cf9df09dbabfc95",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "failure_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "a3d248dc658ecee38e5dcd726339a03217e4d7476ae239dc2cc4e374795ba900",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "frequency": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "f1528f3fd313d3bd22a60671f9549f244c7c22dee6edfed5d78c8eb6b9fa709e",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "frequency_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "ca5a812074df207911f073e149a516276c03703256bc8eeb17822516f4f64980",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "personal": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "b34c2d18d4d213182a6ca08ff785cf1bd589652eb615bfa7abb9af1a2141544e",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "personal_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "f1c0663f354a64d0d60a8fa2ebed30ef0c792e5fac990e8bffa52fcec37cdb87",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "shared": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "9a7c7e08030789e2e4b1e582393799fb26d4ed97dce8cebcbf111bf76ca99d5f",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        },
+        "shared_success": {
+          "correct": 0,
+          "distinct": 0,
+          "hits": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "order": "abea911608786626f4749d7c76d531338e7fab27cdb1fe40cb800b91e6ac3afd",
+          "periods": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "slots": 11520
+        }
+      }
+    }
+  },
+  "source": "fd86928e3fa18b300a6f553c60436f1e7f2aa69439dd192e6dc4db45083a5371",
+  "task": "rba"
+}
