@@ -34,6 +34,11 @@ Fit contrasts count distinct groups whose observed inputs also occur with an opp
 entry counts affected groups where an extra field could distinguish a restricted example from all
 normal examples at that input. These are hints only. Small cohorts are suppressed. Use remaining
 contradictions from the latest attempt and its lost hits and new false alerts to revise the approach.
+When support_changes is present, the alert threshold and trees are held fixed. In a new category
+a lower measurement can offset a historical alert only for a tuple seen in at least five fit groups
+across two or more categories, all normal. Each such tuple must independently restore at least five
+groups' normal decisions without losing a detection. If covered is false, the evidence is insufficient.
+Avoid broad matches that lose hits and overly specific ones that never generalize.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -140,7 +145,7 @@ def start(engine):
         "phase": "queued",
         "parent": current["proof"] if current else None,
         "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
-                     "preserve_development": True},
+                     "preserve_development": True, "test_support": True},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
     }
@@ -193,11 +198,16 @@ def brief(engine, study=None):
     for report, trial in zip(attempts, prior, strict=True):
         if "proposal" in trial:
             report["code"] = trial["proposal"]["code"]
-        if "new_context" in trial.get("dev_changes", {}):
-            # Keep the size of a rare new category local.
-            changes = dict(trial["dev_changes"])
-            changes["blanket"] = changes.pop("new_context")["blanket"]
-            report["dev_changes"] = changes
+        for field in ("dev_changes", "support_changes"):
+            if "new_context" in trial.get(field, {}):
+                # Keep the size of a rare new category local.
+                changes = dict(trial[field])
+                changes["blanket"] = changes.pop("new_context")["blanket"]
+                if field == "support_changes":
+                    for count in ("lost", "restored"):
+                        if 0 < changes[count] < model.MIN_SUPPORT:
+                            changes[count] = "below reporting minimum"
+                report[field] = changes
     for report, trial in zip(reversed(attempts[-5:]), reversed(prior[-5:]), strict=True):
         if "model" in trial:
             report["remaining_fit_contrasts"] = model.contrasts(fit, trial["model"])
@@ -237,21 +247,23 @@ def _trial(study, job):
     proposal = job["proposal"]
     validate(proposal, job["pipeline"])
     code = proposal["code"]
-    fit, dev, _ = study["parts"]
-    learner = model.fit(_rows(fit), code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
-    pairs = list(model.classify(_rows(dev), learner))
+    fit, dev = map(_rows, study["parts"][:2])
+    learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
+    pairs = list(model.classify(dev, learner))
     base = study["baseline"]
     if base.get("preserve_development"):
-        earlier = list(model.classify(_rows(dev), base["model"]))
+        earlier = list(model.classify(dev, base["model"]))
         unknown = [r[1] not in learner["priors"] for r in dev]
-        return {"proposal": proposal, **model.compare(base, earlier, learner, pairs, new_context=unknown)}
+        evidence = (fit, dev) if base.get("test_support") else None
+        result = model.compare(base, earlier, learner, pairs, new_context=unknown, evidence=evidence)
+        return {"proposal": proposal, **result}
     # Reproduce the original measurement for studies frozen before this protocol.
     cut = model.choose_cut(pairs)
     metrics = model.panels(pairs, cut)
     candidate = {"proposal": proposal, "dev": metrics, "cut": cut, "model": learner, "method": "standalone"}
     # Bound cost and model size. Never build chains of ensembles.
     if "anchor" not in base["model"]:
-        earlier = list(model.classify(_rows(dev), base["model"]))
+        earlier = list(model.classify(dev, base["model"]))
         combined = [(model.combine(a[0], b[0], preserve=True), *b[1:]) for a, b in zip(earlier, pairs)]
         alternative = model.panels(combined, base["cut"])
         if model.rank(alternative) > model.rank(metrics):
@@ -352,13 +364,22 @@ def assess(engine):
     try:
         before = list(model.classify(rows, base["model"]))
         after = list(model.classify(rows, best["model"]))
-        unknown = [r[1] not in best["model"]["priors"] for r in rows] if base.get("preserve_development") else None
+        unknown = None
+        if base.get("preserve_development"):
+            # Replacing the support rule may retain trees from an older period.
+            # Define novelty against the same fit categories as in development.
+            known = {r[1] for r in study["parts"][0]} if base.get("test_support") else best["model"]["priors"]
+            unknown = [r[1] not in known for r in rows]
         delta = model.gate(before, after, base["cut"], best["cut"], new_context=unknown)
         test = {
             "baseline": model.panels(before, base["cut"]),
             "candidate": model.panels(after, best["cut"]),
             "changes": delta,
         }
+        if best["method"] == "supported":
+            support = model.support_gate(rows, best["model"], after, best["cut"])
+            test["support_changes"] = support
+            delta["passed"] = delta["passed"] and support["passed"]
         passed = (delta["passed"] and model.rank(best["dev"]) >= model.rank(base["dev"])
                   and (not base.get("preserve_development") or replay["dev_changes"]["passed"]))
     except Invalid:
@@ -512,11 +533,17 @@ def _summary(study):
     parent = study["parent"]
     jobs = len(study["trials"])
     title = "Review an advisory observation model"
+    support = evidence.get("support_changes")
+    context = ""
+    if support:
+        context = (f"New categories at the same threshold · false alerts resolved {support['restored']} · "
+                   f"detections lost {support['lost']}\n")
     body = (
         f"Study {study['id'][:16]} · {jobs} experiments · {study.get('spent', 0)} compute units\n"
         f"Independent cases {study['sizes'][2]} · true positives {before['tp']} to {after['tp']} · "
         f"false positives {before['fp']} to {after['fp']}\n"
         f"Prior detections lost {delta['lost']} · new false positives {delta['new_false']}\n"
+        f"{context}"
         f"Approval enables local review scores only. Existing enforcement stays unchanged.\n"
         f"Previous model {parent or 'none'}\nCandidate {proof}\n"
         "Inspect locally with immunity observer. Withdraw with immunity observer --withdraw PROOF."

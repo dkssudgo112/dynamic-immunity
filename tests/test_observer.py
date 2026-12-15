@@ -231,6 +231,80 @@ class Trial(control.Isolated):
         self.assertRaises(Invalid, observer.assess, self.engine)
         self.assertIsNone(self.store.get(events.ACTIVE))
 
+    def support_study(self, *, legacy=False, conflict=False, known=False):
+        self.study()
+        study, _ = observer._read(self.engine)
+        base = study["baseline"]
+        if legacy:
+            base.pop("test_support")
+        # A split between fit counts 1 and 2 cannot distinguish 2 from 3 in
+        # a new category. Only count 2 has corroborated normal observations.
+        base["model"] = {
+            "code": m.ZERO, "priors": {}, "trees": [-1.0],
+            "anchor": {"code": m.ZERO, "priors": {}, "trees": [0.8]},
+        }
+        base["cut"] = 6000
+        for part, rows in enumerate(study["parts"]):
+            for i, row in enumerate(rows):
+                row[1] = "x" if row[3] else ("a" if i % 4 else "b")
+                row[5][1] = (3 if part else 1) if row[3] else 2
+                if part and not (known and part == 2):
+                    row[1] = "dev" if part == 1 else "exam"
+                if conflict and part == 2 and i == 1:
+                    row[5][1] = 2
+        dev = observer._rows(study["parts"][1])
+        base["dev"] = m.panels(list(m.classify(dev, base["model"])), base["cut"])
+        observer._save(self.engine, study)
+        observer.write(self.engine, proposal=dict(proposal(), code="def observe(counts):\n    return [counts[1]]"))
+        return observer._read(self.engine)[0]
+
+    def test_older_preservation_studies_do_not_gain_a_new_method_on_replay(self):
+        study = self.support_study(legacy=True)
+        trial, = study["trials"]
+        self.assertNotIn("support_changes", trial)
+        self.assertNotIn("support", trial["model"])
+        self.assertEqual(observer.freeze(self.engine)["phase"], "rejected")
+
+    def test_research_worker_can_replace_only_support_and_replay_before_approval(self):
+        study = self.support_study()
+        trial, = study["trials"]
+        self.assertEqual(trial["method"], "supported")
+        self.assertEqual(trial["cut"], study["baseline"]["cut"])
+        self.assertEqual({k: v for k, v in trial["model"].items() if k != "support"}, study["baseline"]["model"])
+        self.assertEqual(trial["support_changes"]["restored"], 11)
+        feedback, = observer.brief(self.engine)["attempts"]
+        self.assertNotIn("new_context", feedback["support_changes"])
+        self.assertNotIn("cells", json.dumps(feedback))
+        trial["support_changes"]["lost"] = 1
+        small, = observer.brief(self.engine, study)["attempts"]
+        self.assertEqual(small["support_changes"]["lost"], "below reporting minimum")
+        self.assertEqual(trial["support_changes"]["lost"], 1)
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertEqual(result["changes"]["restored"], 11)
+        self.assertTrue(result["changes"]["passed"])
+        self.assertTrue(result["support_changes"]["covered"])
+        _, body, _ = observer._summary(observer._read(self.engine)[0])
+        self.assertIn("false alerts resolved 11", body)
+        self.assertFalse(self.store.get(events.ACTIVE))
+        self.assertEqual(observer.status(self.engine)["study"]["phase"], "review")
+
+    def test_no_support_approval_without_coverage_in_the_independent_period(self):
+        self.support_study(known=True)
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertFalse(result["support_changes"]["covered"])
+        self.assertFalse(result["changes"]["passed"])
+        self.assertNotIn("candidate", observer._read(self.engine)[0])
+
+    def test_unfamiliar_holdout_can_veto_one_lost_detection(self):
+        self.support_study(conflict=True)
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertEqual(result["changes"]["lost"], 1)
+        self.assertFalse(result["changes"]["passed"])
+        self.assertNotIn("candidate", observer._read(self.engine)[0])
+
     def test_different_source_same_verdicts_is_not_rewarded_twice(self):
         self.study()
         for index in (1, 2):
@@ -499,6 +573,91 @@ class Trial(control.Isolated):
 
 
 class Model(site.Home):
+    def test_corroboration_needs_original_distinct_groups_categories_and_no_conflict(self):
+        def row(group, category, y=0):
+            return (group, category, "event", y, 0, (7,) + (0,) * (len(events.FIELDS) - 1))
+
+        def support(rows):
+            return m.normal_support(rows, {"code": "def observe(counts):\n    return [counts[0]]"})
+
+        clean = [row(i, "a") for i in range(5)]
+        self.assertFalse(support(clean)["cells"])
+        self.assertFalse(support(clean[:4] + [row(1, "b")] * 100)["cells"])
+        mixed = clean + [row(5, "b")]
+        self.assertTrue(support(mixed)["cells"])
+        self.assertEqual(support(mixed), support(reversed(mixed)))
+        self.assertFalse(support(mixed + [row(6, "c", 1)])["cells"])
+
+    def test_support_only_relaxes_an_unseen_statistical_floor_and_survives_reload(self):
+        clean = (7,) + (0,) * (len(events.FIELDS) - 1)
+        other = (8, *clean[1:])
+        rows = [(i, str(i % 2), "event", 0, 0, clean) for i in range(5)]
+        rule = m.normal_support(rows, {"code": "def observe(counts):\n    return [counts[0]]"})
+        anchor = {"code": m.ZERO, "priors": {"prior": [4, 4]}, "trees": [0.7]}
+        old = {"code": m.ZERO, "priors": {"trained": [1, 1]}, "trees": [-1.1], "anchor": anchor}
+        updated = {**old, "support": rule}
+        original = m.Predictor(old)
+        predict = m.Predictor(json.loads(json.dumps(updated)))
+        for cat in ("prior", "trained", "0", "1"):
+            self.assertEqual(predict(cat, "x", clean), original(cat, "x", clean))
+        self.assertEqual(predict("new", "x", other), original("new", "x", other))
+        previous = original("new", "x", clean)
+        standalone = m.Predictor({k: v for k, v in old.items() if k != "anchor"})
+        self.assertEqual(predict("new", "x", clean), (previous + standalone("new", "x", clean)) // 2)
+        self.assertLess(predict("new", "x", clean), previous)
+        for value in (0.7, 1.0, 5.0):
+            self.assertEqual(m.Predictor(dict(updated, trees=[value]))("new", "x", clean),
+                             m.Predictor(dict(old, trees=[value]))("new", "x", clean))
+        with self.assertRaises(Invalid):
+            m.Predictor(dict(updated, anchor=dict(anchor, code=rule["code"])))
+        with self.assertRaises(Invalid):
+            m.Predictor(dict(updated, anchor=None))
+
+    def test_fresh_additive_trial_keeps_its_cut_and_does_not_change_the_baseline(self):
+        def examples(offset, new):
+            return [(offset + i, "new" if new else str(i // 4), "event", i % 2, 0,
+                     (i % 2,) + (0,) * (len(events.FIELDS) - 1)) for i in range(20)]
+
+        fit, dev = examples(0, False), examples(20, True)
+        prior = {"code": m.ZERO, "priors": {}, "trees": [0.8]}
+        learner = {"code": "def observe(counts):\n    return [counts[0]]", "priors": {}, "trees": [-1.0]}
+        before, after = (list(m.classify(dev, item)) for item in (prior, learner))
+        args = ({"cut": before[0][0], "model": prior}, before, learner, after)
+        control = m.compare(*args, new_context=[True] * len(dev))
+        self.assertFalse(control["dev_changes"]["passed"])
+        result = m.compare(*args, new_context=[True] * len(dev), evidence=(fit, dev))
+        self.assertEqual(result["method"], "supported")
+        self.assertEqual(result["cut"], before[0][0])
+        self.assertEqual(result["support_changes"]["restored"], 10)
+        self.assertEqual(result["dev_changes"]["lost"], 0)
+        self.assertNotIn("support", learner)
+        self.assertNotIn("anchor", prior)
+
+    def test_one_supported_observation_cannot_authorize_an_untested_or_repeated_one(self):
+        def row(i, label, v):
+            return (i, "novel", "event", label, 0, (v,) + (0,) * (len(events.FIELDS) - 1))
+
+        # Both observations have independent evidence from the training period.
+        fit = [(i, str(i // 2), "event", 0, 0, row(i, 0, i % 2)[5]) for i in range(10)]
+        rule = m.normal_support(fit, {"code": "def observe(counts):\n    return [counts[0]]"})
+        self.assertEqual(len(rule["cells"]), 2)
+        trained = {"code": m.ZERO, "priors": {}, "trees": [-1.0], "support": rule,
+                   "anchor": {"code": m.ZERO, "priors": {}, "trees": [0.8]}}
+        first = [row(i, 0, 0) for i in range(10)] + [row(i, 1, 2) for i in range(10, 20)]
+
+        def check(extra):
+            rows = first + extra
+            return m.support_gate(rows, trained, list(m.classify(rows, trained)), 6000)
+
+        for extra in ([], [row(21, 0, 1)] * 50):
+            change = check(extra)
+            self.assertGreaterEqual(change["restored"], 10)
+            self.assertFalse(change["covered"])
+            self.assertFalse(change["passed"])
+        second = [row(i, 0, 1) for i in range(21, 26)]
+        self.assertTrue(check(second)["passed"])
+        self.assertFalse(check(second + [row(26, 1, 1)])["passed"])
+
     def test_all_unfamiliar_cases_flagged_can_veto_a_gain_even_without_new_false_positives(self):
         old = [(90, 0, 0, 1), (90, 1, 0, 1), (20, 1, 0, 0)]
         new = [*old[:2], (80, 1, 0, 0)]

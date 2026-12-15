@@ -14,6 +14,7 @@ ZERO = "def observe(counts):\n    return [0]"
 FUEL = 1800
 ROUNDS = 32
 DEPTH = 3
+MIN_SUPPORT = 5
 
 
 class Sensor:
@@ -53,7 +54,8 @@ def contrasts(rows, incumbent):
     Match on the inputs available at prediction time, before scores collapse
     dissimilar observations. Count groups, not the number of repeated rows.
     """
-    sensors = [Sensor(m["code"], m.get("tools", ())) for m in (incumbent, incumbent.get("anchor")) if m]
+    parts = (incumbent, incumbent.get("anchor"), incumbent.get("support"))
+    sensors = [Sensor(m["code"], m.get("tools", ())) for m in parts if m]
     cells = defaultdict(lambda: ([], []))
     for group, cat, signal, label, _, vector in rows:
         observed = tuple(sensor(vector) for sensor in sensors)
@@ -202,6 +204,33 @@ def combine(prior, candidate, *, preserve):
     return max(prior, average) if preserve else average
 
 
+def normal_support(rows, learner):
+    """Find observations corroborated across fit groups and categories.
+
+    Use the original reviewed rows. Neither a curriculum nor repeated votes
+    can manufacture corroboration or remove a contradictory example.
+    """
+    sensor = Sensor(learner["code"], learner.get("tools", ()))
+    groups, categories = defaultdict(set), defaultdict(set)
+    conflicts, known = set(), set()
+    for group, cat, _, label, _, vector in rows:
+        known.add(cat)
+        cell = sensor(vector)
+        if label:
+            conflicts.add(cell)
+        else:
+            groups[cell].add(group)
+            categories[cell].add(cat)
+    cells = sorted(
+        bytes(cell).hex() for cell, ids in groups.items()
+        if cell not in conflicts and len(ids) >= MIN_SUPPORT and len(categories[cell]) >= 2
+    )
+    return {
+        "code": learner["code"], "tools": list(learner.get("tools", ())),
+        "known": sorted(known), "cells": cells,
+    }
+
+
 class Predictor:
     def __init__(self, model):
         self.model = model
@@ -210,12 +239,27 @@ class Predictor:
         if self.anchor:
             check("anchor" not in self.anchor)
             self.previous = Sensor(self.anchor["code"], self.anchor.get("tools", ()))
+        self.support = None
+        if "support" in model:
+            # Only the unconditioned historical score can be relaxed. Never
+            # override a previous observation or stack successive corrections.
+            check(self.anchor and self.anchor["code"] == ZERO and "support" not in self.anchor)
+            rule = model["support"]
+            same = rule["code"] == model["code"] and rule["tools"] == model.get("tools", [])
+            self.support = self.sensor if same else Sensor(rule["code"], rule["tools"])
+            self.known = frozenset(rule["known"])
+            self.cells = frozenset(rule["cells"])
 
     def __call__(self, cat, signal, vector):
         value = score(self.model, self.sensor, cat, signal, vector)
         if self.anchor:
             prior = score(self.anchor, self.previous, cat, signal, vector)
-            value = combine(prior, value, preserve=True)
+            corroborated = (
+                self.support is not None and value < prior and cat not in self.known
+                and cat not in self.model["priors"] and cat not in self.anchor["priors"]
+                and bytes(self.support(vector)).hex() in self.cells
+            )
+            value = combine(prior, value, preserve=not corroborated)
         return value
 
 
@@ -320,19 +364,63 @@ def gate(before, after, old_cut, new_cut, *, new_context=None):
     return {**delta, "passed": passing}
 
 
-def compare(base, before, learner, after, *, new_context=None):
+def support_gate(rows, trained, after, cut):
+    """Isolate the floor change. Every proposed exception needs its own evidence."""
+    original = {k: v for k, v in trained.items() if k != "support"}
+    before = list(classify(rows, original))
+    rule = trained["support"]
+    known = set(rule["known"])
+    known.update(trained["priors"])
+    known.update(trained["anchor"]["priors"])
+    delta = gate(before, after, cut, cut, new_context=[r[1] not in known for r in rows])
+    # A win on one pattern must not enable untested exceptions on others.
+    # Never prune bad cells using the audit or count a replay twice.
+    sensor = Sensor(rule["code"], rule["tools"])
+    confirmations = defaultdict(set)
+    for row, old, new in zip(rows, before, after, strict=True):
+        if not row[3] and old[0] >= cut > new[0]:
+            confirmations[bytes(sensor(row[-1])).hex()].add(row[0])
+    confirmed = {cell for cell, groups in confirmations.items() if len(groups) >= MIN_SUPPORT}
+    context = delta["new_context"]
+    covered = (min(context["normal"], context["cases"] - context["normal"]) >= MIN_SUPPORT
+               and bool(confirmed) and confirmed == set(rule["cells"]))
+    return {**delta, "covered": covered, "passed": covered and delta["passed"]}
+
+
+def compare(base, before, learner, after, *, new_context=None, evidence=None):
     """Compare frozen observations locally. An infeasible proposal remains a diagnostic."""
     options = [("standalone", learner, after)]
     if "anchor" not in base["model"]:
         mixed = [(combine(a[0], b[0], preserve=True), *b[1:]) for a, b in zip(before, after, strict=True)]
         options.append(("additive", {**learner, "anchor": base["model"]}, mixed))
+
+    def trial(name, trained, pairs, cut):
+        change = gate(before, pairs, base["cut"], cut, new_context=new_context)
+        decisions = hashlib.sha256(bytes(score >= cut for score, *_ in pairs)).hexdigest()
+        return {"dev": panels(pairs, cut), "cut": cut, "model": trained,
+                "method": name, "dev_changes": change, "decision_digest": decisions}
+
     trials = []
     for name, trained, pairs in options:
         cut = choose_cut(pairs, preserve=(before, base["cut"]))
         if cut is None:
             cut = choose_cut(pairs)
-        change = gate(before, pairs, base["cut"], cut, new_context=new_context)
-        decisions = hashlib.sha256(bytes(score >= cut for score, *_ in pairs)).hexdigest()
-        trials.append({"dev": panels(pairs, cut), "cut": cut, "model": trained,
-                       "method": name, "dev_changes": change, "decision_digest": decisions})
-    return max(trials, key=lambda t: (t["dev_changes"]["passed"], rank(t["dev"])))
+        trials.append(trial(name, trained, pairs, cut))
+    # Test a new observation independently from changes to the trees.
+    # On an existing ensemble replace only its evidence rule, at the same cut.
+    reference = base if "anchor" in base["model"] else trials[-1]
+    anchored = reference["model"]
+    support_changes = None
+    if (evidence is not None and new_context is not None and any(new_context)
+            and anchored["anchor"]["code"] == ZERO):
+        fit_rows, dev_rows = evidence
+        supported = {**anchored, "support": normal_support(fit_rows, learner)}
+        pairs = list(classify(dev_rows, supported))
+        cut = reference["cut"]
+        support_changes = support_gate(dev_rows, supported, pairs, cut)
+        if support_changes["passed"]:
+            trials.append(trial("supported", supported, pairs, cut))
+    best = max(trials, key=lambda t: (t["dev_changes"]["passed"], rank(t["dev"])))
+    if support_changes is not None:
+        best["support_changes"] = support_changes
+    return best
