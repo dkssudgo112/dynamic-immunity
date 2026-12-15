@@ -34,7 +34,15 @@ def check():
     sys.path.insert(0, str(HERE.parent))
     from research_campaign import run
 
-    require(run() == read("campaign"))
+    original = read("campaign")
+    require(run(legacy=True) == original)
+    current = run()
+    require(current == read("campaign_preservation"))
+    for field in ("sizes", "units", "dispatched", "tools", "manual_approval_replayed", "withdrawn"):
+        require(current[field] == original[field])
+    for field in ("baseline", "candidate"):
+        require(current["test"][field] == original["test"][field])
+    require(current["promotions"] == 0 and current["test"]["changes"]["passed"])
     campaign = read("campaign_selection")
     trial = read("campaign_panel")
     require(memory.fingerprint(campaign) == trial["frozen"])

@@ -1,0 +1,103 @@
+{
+  "dispatched": [
+    [
+      "constant",
+      "device_presence",
+      "invalid"
+    ],
+    [
+      "frequency",
+      "weighted"
+    ]
+  ],
+  "manual_approval_replayed": true,
+  "policy_comparisons": [
+    {
+      "gain_per_unit_difference": 1667,
+      "pairs": 1,
+      "prior": "constant",
+      "proposed": "device_presence"
+    },
+    null
+  ],
+  "promotions": 0,
+  "repeated_decisions": {
+    "frequency": "constant",
+    "weighted": "device_presence"
+  },
+  "sizes": [
+    90,
+    30,
+    30
+  ],
+  "test": {
+    "baseline": {
+      "all": {
+        "auc": 0.5,
+        "balanced": 0.5,
+        "fn": 0,
+        "fp": 15,
+        "tn": 0,
+        "tp": 15
+      },
+      "first": {
+        "auc": 0.5,
+        "balanced": 0.5,
+        "fn": 0,
+        "fp": 15,
+        "tn": 0,
+        "tp": 15
+      },
+      "unseen": {
+        "auc": null,
+        "balanced": null,
+        "fn": 0,
+        "fp": 0,
+        "tn": 0,
+        "tp": 0
+      }
+    },
+    "candidate": {
+      "all": {
+        "auc": 1.0,
+        "balanced": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "tn": 15,
+        "tp": 15
+      },
+      "first": {
+        "auc": 1.0,
+        "balanced": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "tn": 15,
+        "tp": 15
+      },
+      "unseen": {
+        "auc": null,
+        "balanced": null,
+        "fn": 0,
+        "fp": 0,
+        "tn": 0,
+        "tp": 0
+      }
+    },
+    "changes": {
+      "gained": 0,
+      "lost": 0,
+      "new_context": {
+        "alerts": 0,
+        "blanket": false,
+        "cases": 0,
+        "normal": 0
+      },
+      "new_false": 0,
+      "passed": true,
+      "restored": 15
+    }
+  },
+  "tools": 1,
+  "units": 12,
+  "withdrawn": true
+}

@@ -72,7 +72,7 @@ def plan():
     }
 
 
-def run():
+def run(*, legacy=False):
     env = {"DI_LAB_SOURCE": secrets.token_hex(32), "DI_LAB_NAMES": secrets.token_hex(32)}
     with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, env):
         home = Path(directory)
@@ -110,6 +110,12 @@ def run():
                 observation.label(engine.store, instant, event["id"], "incident" if i % 2 else "normal")
                 instant += 60
             sizes = observer.start(engine)["sizes"]
+            if legacy:
+                # Reconstruct the persisted pre-upgrade study schema in this
+                # disposable lab. Its original signed-event fixture stays pinned.
+                study, _ = observer._read(engine)
+                check(study["baseline"].pop("preserve_development") is True)
+                observer._save(engine, study)
             initial = plan()
             result = observer.write(
                 engine, proposal={**initial, "experiments": initial["experiments"][:3], "finish": False}
@@ -138,7 +144,21 @@ def run():
             engine = Engine(home, clock=clock)
             test = observer.assess(engine)
             bank = engine.store.get(research_lab.ARCHIVE)
-            check(bank["promotions"] == 1 and test["changes"]["passed"])
+            check(test["changes"]["passed"])
+            evidence = {}
+            if legacy:
+                check(bank["promotions"] == 1)
+            else:
+                trials = {t["name"]: t for t in observer._read(engine)[0]["trials"]}
+                repeated = {}
+                for original, later in (("constant", "frequency"), ("device_presence", "weighted")):
+                    a, b = trials[original], trials[later]
+                    check(a["signature"] != b["signature"] and a["decision_digest"] == b["decision_digest"])
+                    check(not a["repeated_decisions"] and b["repeated_decisions"] and b["gain"] == 0)
+                    repeated[later] = original
+                check(bank["comparisons"] == 1 and bank["promotions"] == 0)
+                check(waves[0]["comparison"]["pairs"] == 1 and waves[1]["comparison"] is None)
+                evidence = {"repeated_decisions": repeated}
             box = Outbox(engine.home, engine.config, engine.store, clock=clock)
             request = observer.request_review(engine, box)
             check(not engine.store.get(observation.ACTIVE))
@@ -151,6 +171,7 @@ def run():
             check(active)
             observer.change(engine, active["proof"], withdraw=True)
             return {
+                **evidence,
                 "sizes": sizes,
                 "units": result["units"],
                 "dispatched": [w["jobs"] for w in waves],

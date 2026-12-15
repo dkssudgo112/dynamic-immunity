@@ -267,7 +267,8 @@ class Trial(control.Isolated):
 
     def test_incomplete_or_equivalent_work_cannot_advance_the_research_policy(self):
         bank = lab.initial()
-        bank["challenge"] = {"plans": [], "pairs": 0, "seen": [], "advantage": 0}
+        method = "def allocate(state):\n    return [state[0], 1]"
+        bank["challenge"] = {"plans": [], "pairs": 0, "seen": [], "advantage": 0, "code": method}
         champion = {"a": [2], "b": [1]}
         rival = {"a": [1], "b": [2]}
         trial = {"signature": "a", "dev": {}, "gain": 1, "units": 1, "decision_digest": "same"}
@@ -278,6 +279,13 @@ class Trial(control.Isolated):
         different = dict(trial, signature="c", gain=2, decision_digest="novel")
         result = lab._compare(bank, {"a": trial, "b": different}, champion, rival, "two")
         self.assertEqual(result["pairs"], 1)
+        self.assertEqual(bank["promotions"], 0)
+        newer = {"a": dict(trial, signature="d", decision_digest="third"),
+                 "b": dict(different, signature="e", decision_digest="fourth")}
+        self.assertTrue(lab._compare(bank, newer, champion, rival, "three")["promoted"])
+        self.assertEqual(bank["comparisons"], 2)
+        self.assertEqual(bank["promotions"], 1)
+        self.assertEqual(bank["policy"], method)
 
     def test_legacy_worker_can_still_be_verified_using_the_original_selection(self):
         self.study()
