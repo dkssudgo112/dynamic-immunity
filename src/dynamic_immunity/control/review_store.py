@@ -12,7 +12,7 @@ from .model import require
 def private_journal(folder, name):
     require(
         name
-        in ("flow-reviews.sqlite3", "incident-reviews.sqlite3", "review-cycle.sqlite3")
+        in ("flow-reviews.sqlite3", "incident-reviews.sqlite3", "review-cycle.sqlite3", "workday.sqlite3")
     )
     if folder is None:
         return sqlite3.connect(":memory:", isolation_level=None)

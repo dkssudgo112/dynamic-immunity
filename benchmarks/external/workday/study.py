@@ -61,13 +61,18 @@ class Experiment:
         self.frames = {}
         self.base = None
 
-    def evidence(self, order, k):
+    def evidence(self, order, k, *, depths=None):
         chosen = [(t, int(self.panel.user[i])) for t in self.days for i in order[t][:k]]
-        check(
-            len(set(chosen))
-            == len(chosen)
-            == sum(min(self.counts[t], k) for t in self.days)
+        required = (
+            {t: min(self.counts[t], k) for t in self.days} if depths is None else depths
         )
+        check(
+            all(
+                len(order[t][:k]) == required[t] <= min(self.counts[t], k)
+                for t in self.days
+            )
+        )
+        check(len(set(chosen)) == len(chosen) == sum(required.values()))
         positives = {z for z in chosen if self.labels.cases.get(z)}
         found = {}
         for z in sorted(positives):

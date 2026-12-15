@@ -38,7 +38,7 @@ def contrast(exp, before, after):
     }
 
 
-def periods(exp, frame):
+def periods(exp, frame, *, depths=None):
     hits, found = frame
 
     def group(t):
@@ -50,7 +50,10 @@ def periods(exp, frame):
         out.append(
             {
                 "days": len(covered),
-                "slots": sum(min(10, exp.counts[t]) for t in covered),
+                "slots": sum(
+                    min(10, exp.counts[t]) if depths is None else depths[t]
+                    for t in covered
+                ),
                 "marks": sum(group(t) == k for t, _ in exp.labels.targets),
                 "hits": sum(group(t) == k for t, _ in hits),
                 "initial_discoveries": sum(group(t) == k for t in found.values()),

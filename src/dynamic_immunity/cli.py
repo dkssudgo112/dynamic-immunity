@@ -314,6 +314,20 @@ def cmd_review_cycle(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_workday_review(args: argparse.Namespace) -> int:
+    import sqlite3
+    import time
+    from .control.workday_review import review
+    try:
+        _print(review(args.input, time.time(), folder=args.journal, references=args.show_references,
+                      compare_load=args.compare_load))
+        return 0
+    except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError, sqlite3.Error, RecursionError):
+        print("Workday review unavailable. Check closed UTC dates, aliases, scope, duplicates and private journal.",
+              file=sys.stderr)
+        return 2
+
+
 def cmd_access_review(args: argparse.Namespace) -> int:
     import time
     from .control.access_review import review_file
@@ -1406,6 +1420,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--journal", type=Path, help="private single-scope directory, one profile per journal")
     p.add_argument("--feedback", type=Path, help="dated verdicts for earlier selections only")
     p.add_argument("--show-references", action="store_true", help="show the retained local ticket aliases and scores")
+    p = add("workday-review", cmd_workday_review, "compare offline daily reviews across five event types")
+    p.add_argument("--compare-load", action="store_true", help="also simulate carrying unused reviews until Sunday")
+    p.add_argument("input", type=Path, help="pseudonymous event summaries ordered by closed UTC day")
+    p.add_argument("--journal", type=Path, help="private single-scope directory to continue from earlier dates")
+    p.add_argument("--show-references", action="store_true", help="include local account aliases and observed changes")
     p = add("access-review", cmd_access_review, "prioritize pseudonymous access summaries offline")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--compare-budget", action="store_true", help="also simulate shifting 30 daily reviews between three closed intervals")

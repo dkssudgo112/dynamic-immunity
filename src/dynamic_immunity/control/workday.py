@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import deque
+from statistics import median_low
 
 from .incident_priority import compile_score
 from .model import require
@@ -119,8 +120,44 @@ def control(name, x):
     )
 
 
-def order(t, scores):
-    return sorted(range(len(scores)), key=lambda i: (-scores[i], mix(i, t)))[:10]
+def order(t, scores, limit=10):
+    return sorted(range(len(scores)), key=lambda i: (-scores[i], mix(i, t)))[:limit]
+
+
+class Allowance:
+    """A shadow queue can save reviews for later this week. It cannot borrow future slots."""
+
+    def __init__(self):
+        self.last = -1
+        self.credit = 0
+        self.history = []
+
+    def step(self, day, scores, *, warming=False):
+        require(type(day) is int and self.last < day and scores)
+        require(all(type(v) is int and 0 <= v <= 1000000 for v in scores))
+        self.history = [(t, x) for t, x in self.history if t >= day - 28]
+        if (day + 3) // 7 != (self.last + 3) // 7:
+            self.credit = 0
+        fixed = min(10, len(scores))
+        same = [x for t, x in self.history if (day - t) % 7 == 0]
+        tails = same if len(same) >= 2 else [x for t, x in self.history]
+        if tails:
+            bar = median_low(tails)
+            requested = min(15, max(5, sum(v > bar for v in scores)))
+        else:
+            requested = 10
+        available = fixed + self.credit
+        take = min(available, requested, len(scores))
+        self.credit = 0 if warming else min(25, available - take)
+        if fixed == 10:
+            self.history.append((day, sorted(scores, reverse=True)[9]))
+        self.last = day
+        return {
+            "rows": take,
+            "fixed": fixed,
+            "credit": self.credit,
+            "requested": requested,
+        }
 
 
 def supplement(left, right):
@@ -142,6 +179,7 @@ class History:
     def __init__(self):
         self.memory = {}
         self.last = -1
+        self.allowance = Allowance()
 
     def prepare(self, t, rows):
         require(type(t) is int and self.last < t < 2**31 and rows)
