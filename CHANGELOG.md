@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [timed contact review](benchmarks/external/relations/README.md) under `immunity access-review --compare-relations`. Publish frozen five-generation results, contact display costs, history comparisons and three offline rebuilds. Keep the original account review default.
+
 - Compare fixed, pressure-based and model-authored access review schedules under one daily ceiling. The [LANL workload and context study](benchmarks/external/capacity/README.md) records losses from both the selected schedule and added observations. The default queue stays intact.
 
 - Record delayed verdicts and compare local daily review profiles with `immunity review-cycle`. [Six real model generations](benchmarks/external/FEEDBACK.md) failed to sustain gains on either external task. No change to alert handling or enforcement.
