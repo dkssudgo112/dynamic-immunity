@@ -18,13 +18,17 @@
 
 # Dynamic Immunity
 
-**Self-hosted runtime defense for web services, AI agents and enterprise systems.** Dynamic Immunity checks requests and tool calls locally, before execution. The HTTP request path runs in Python or Rust and never waits for a language model.
-
-Defender learns from incidents in the background. It tests new rules against recorded traffic and the workflows operators need to keep running. Between incidents, it replays past failures, tests a local policy replica and compares new learning methods on separate data.
+**Dynamic Immunity is a self-hosted security engine for web services, AI agents and enterprise systems.** It checks requests and tool calls locally before execution while Defender tests new rules against past attacks and legitimate traffic in the background.
 
 <p align="center">
-  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 dashboard with client and agent session states, the incident queue and Defender's actions"></a>
-  <br><sub><b>Operator dashboard</b> · Local demo data · <a href="docs/assets/dashboard-full.png">Full dashboard and event timeline</a></sub>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.en.jpg">
+      <img src="docs/assets/demo.en.webp" width="100%" alt="12-second preview of Dynamic Immunity showing the dashboard, attack replay, rule learning and independent evaluation">
+    </picture>
+  </a>
+  <br>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4"><b>▶ Download 60-second demo</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
 
 ## Quick start
@@ -73,6 +77,11 @@ Choose the integration that owns the operation. A log feed provides evidence aft
 ## Operations
 
 The CLI and dashboard read the same local store. Inspect client state, trace an incident to the rules that matched it, and compare the active policy with its replica.
+
+<p align="center">
+  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 dashboard with client and agent session states, the incident queue and Defender's actions"></a>
+  <br><sub><b>Operator dashboard</b> · Local demo data · <a href="docs/assets/dashboard-full.png">Full dashboard and event timeline</a></sub>
+</p>
 
 [![Terminal output from immunity status, antibody list and the Arena League policy comparison](docs/assets/screen-cli.png)](docs/assets/screen-cli.png)
 
@@ -144,6 +153,8 @@ Reply to the original request with `info`, `analyze` or `research` to inspect th
 The Defender and Claude Code captures are from earlier model sessions. The 0.0.3 dashboard and CLI show local demo data and simulated hook events. Select an image for the full resolution.
 
 ## Architecture
+
+The HTTP request path runs in Python or Rust and never waits for a language model.
 
 [![Local decisions, Defender, CLI and API model connections, human review through chat or dashboard, and isolated experiments](docs/assets/architecture.svg)](docs/assets/architecture.svg)
 

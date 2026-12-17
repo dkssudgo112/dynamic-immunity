@@ -18,13 +18,17 @@
 
 # Dynamic Immunity
 
-**웹 서비스와 AI 에이전트, 기업 시스템에 직접 설치해 사용하는 실시간 보안 엔진입니다.** HTTP 요청과 도구 호출은 실행 전에 로컬에서 검사합니다. HTTP 요청은 Python 또는 Rust로 판정합니다. 언어 모델의 응답을 기다리지 않습니다.
-
-백그라운드에서 동작하는 Defender는 사건 기록을 바탕으로 새 규칙을 만들고, 과거 트래픽과 운영자가 지정한 정상 업무에 대입해 검증합니다. 새 사건이 없는 동안에도 과거에 놓친 요청을 재현하고, 운영 정책의 복제본을 시험하며, 별도 자료로 학습 방법을 비교합니다.
+**웹 서비스와 AI 에이전트, 기업 시스템에 직접 설치해 사용하는 실시간 보안 엔진입니다.** 요청과 도구 호출은 실행 전에 로컬에서 검사하고, Defender는 과거의 공격과 정상 트래픽을 재현해 새 방어 규칙을 검증합니다.
 
 <p align="center">
-  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 대시보드에 표시된 접속자와 에이전트 세션 상태, 사건 목록, Defender의 조치 내역"></a>
-  <br><sub><b>운영 대시보드</b> · 로컬 데모 데이터 · <a href="docs/assets/dashboard-full.png">사건 타임라인을 포함한 전체 화면</a></sub>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.ko.jpg">
+      <img src="docs/assets/demo.ko.webp" width="100%" alt="Dynamic Immunity 12초 미리보기 · 운영 대시보드, 지난 공격 재현, 방어 규칙 학습과 독립 평가">
+    </picture>
+  </a>
+  <br>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4"><b>▶ 60초 데모 다운로드</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
 
 ## 빠른 시작
@@ -73,6 +77,11 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --dashbo
 ## 운영
 
 CLI와 대시보드는 같은 로컬 저장소를 읽습니다. 접속자 상태와 사건별 판정 근거를 확인하고, 운영 엔진과 복제본이 같은 입력에 같은 결정을 내리는지 비교할 수 있습니다.
+
+<p align="center">
+  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 대시보드에 표시된 접속자와 에이전트 세션 상태, 사건 목록, Defender의 조치 내역"></a>
+  <br><sub><b>운영 대시보드</b> · 로컬 데모 데이터 · <a href="docs/assets/dashboard-full.png">사건 타임라인을 포함한 전체 화면</a></sub>
+</p>
 
 [![immunity status, antibody list, Arena League 복제본 검사 실행 결과](docs/assets/screen-cli.png)](docs/assets/screen-cli.png)
 
@@ -144,6 +153,8 @@ Defender는 검토할 작업과 근거를 발송 대기열에 넣습니다. 담�
 Defender와 Claude Code 화면은 실제 모델을 연결했던 세션의 기록입니다. 대시보드와 CLI는 0.0.3에서 로컬 데모와 모의 훅 이벤트를 사용해 캡처했습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.
 
 ## 아키텍처
+
+HTTP 요청은 Python 또는 Rust로 판정합니다. 언어 모델의 응답을 기다리지 않습니다.
 
 [![현장 판정, Defender, CLI·API 모델 연동, 메신저와 대시보드의 담당자 검토, 격리된 실험 환경](docs/assets/architecture.ko.svg)](docs/assets/architecture.ko.svg)
 
