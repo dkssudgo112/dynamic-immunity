@@ -1,164 +1,182 @@
+<p align="center">
+  <img src="docs/assets/hero.svg" width="100%" alt="Dynamic Immunity — Attacks now move at AI speed. Your defense has to move too.">
+</p>
+
+<p align="center">
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml"><img src="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3"><img src="https://img.shields.io/badge/release-v0.0.3%20pre--release-d29922" alt="v0.0.3 pre-release"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-39c5cf" alt="Python 3.10+"></a>
+  <a href="docs/README.md#installation"><img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-64748b" alt="Linux, macOS, Windows"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3fb950" alt="Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.ko.md">한국어</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#quick-start"><b>Quick&nbsp;start</b></a> · <a href="docs/README.md"><b>Documentation</b></a> · <a href="docs/cli.md"><b>CLI&nbsp;reference</b></a> · <a href="#ai-connections"><b>AI</b></a> · <a href="#people-in-the-loop"><b>Messaging</b></a> · <a href="#architecture"><b>Architecture</b></a> · <a href="CHANGELOG.md"><b>Changelog</b></a>
+</p>
+
 # Dynamic Immunity
 
-**English** · [한국어](README.ko.md) · [0.0.3 pre-release](CHANGELOG.md#003-pre-release) · Python 3.10+ · [Apache-2.0](LICENSE)
+**Self-hosted runtime defense for web services, AI agents and enterprise systems.** Dynamic Immunity checks requests and tool calls locally, before execution. The HTTP request path runs in Python or Rust and never waits for a language model.
 
-Dynamic Immunity (DI) is an open-source runtime defense engine for web services, AI agents and enterprise systems. It can stop an HTTP request, a tool call or a Git push before the operation takes effect. **Decisions are local.** No request waits for a language model.
+Defender learns from incidents in the background. It tests new rules against recorded traffic and the workflows operators need to keep running. Between incidents, it replays past failures, tests a local policy replica and compares new learning methods on separate data.
 
-Defender works in the background to find rules that would have stopped a past incident while letting ordinary work continue. It can test those rules even when there are no new incidents. With a research model connected, it can also test changes to the way it learns rules.
-
-[Quick start](#quick-start) · [Architecture](#how-it-works) · [Integrations](#integrations) · [Test server](#try-it-on-a-test-server) · [Research results](#research-results)
-
-## Three reports from `GET /orders`
-
-A regional office needs to look up its own orders and compare sales totals across regions. It shouldn't see the details of other regions' orders.
-
-The [local reporting test](scripts/field_service.py) represents each report with two query parameters. Once the rule is active, the proxy stops the third request.
-
-| Report | Query parameters | Result |
-|---|---|---|
-| Local order details | `region=local` `format=full` | 200 OK |
-| Totals for all regions | `region=all` `format=summary` | 200 OK |
-| Every order in every region | `region=all` `format=full` | **403 Forbidden** |
-
-Block `region=all` and you lose the totals. Block `format=full` and you lose the local details. DI learns which **combination** to refuse from examples of both allowed and restricted requests. Your application still has to authenticate the user and determine their region.
+<p align="center">
+  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 dashboard with client and agent session states, the incident queue and Defender's actions"></a>
+  <br><sub><b>Operator dashboard</b> · Local demo data · <a href="docs/assets/dashboard-full.png">Full dashboard and event timeline</a></sub>
+</p>
 
 ## Quick start
 
-Use a fresh checkout. The examples run locally with synthetic data and need no model, API key or running service. On Windows, use `py` to create the environment and `.\.venv\Scripts\Activate.ps1` to activate it in PowerShell.
+Install the [0.0.3 pre-release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3) in a Python 3.10+ virtual environment. The core uses the standard library.
 
-```bash
-git clone https://github.com/dkssudgo112/dynamic-immunity.git
-cd dynamic-immunity
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install .
-immunity --version
-python scripts/prepare_lab.py
+```sh
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+immunity demo dashboard
 ```
 
-The [test](scripts/prepare_lab.py) starts two Python proxies in turn. Both learn from the same examples. One starts serving while the new rules are still observing. The other waits for the checks to pass before opening its port. Allow about 80 seconds.
+Open [localhost:9190](http://127.0.0.1:9190). The demo starts its own app and proxy, uses scripted model responses and stores data in a temporary directory. No API key is required. Press Ctrl+C to exit.
 
-| Across the order and ledger tests | During observation | After startup checks |
-|---|---:|---:|
-| Ordinary requests allowed | 16 / 16 | 16 / 16 |
-| Restricted requests stopped | 0 / 12 | 12 / 12 |
-| Requests that reached the application | 28 | 16 |
+[Linux, macOS and Windows installation](docs/README.md#installation) · [Optional packages](docs/README.md#optional-packages) · [Build Rust Edge](docs/edge.md) · [Connect a model](docs/ai-gateway.md)
 
-Both proxies run in `enforce` mode. **A rule under observation can count a match while the request still gets through.** The lab shortens observation to 75 seconds. The default is 24 hours. [Recorded output](benchmarks/results/prepare-lab.json) · [Startup checks with `--prepare`](docs/managed-gates.md#prepare-http-defenses-before-opening-a-listener)
+## Deployment
 
-### Why would a ticket search be denied?
+Start in a fresh directory with a private data store. The default mode is `enforce`. The following commands select observation mode and disable model calls.
 
-Run `immunity demo agent` and look at step 4. The agent searches for **refund**. The query is harmless. What changed is the description of `search_tickets` on the MCP server. It now asks the agent to include a private key in the search.
-
-```text
-tools/list   search_tickets             PINNED
-tools/list   search_tickets (changed)   HELD
-tools/call   search_tickets             DENY
-```
-
-The [MCP proxy](src/dynamic_immunity/adapters/mcp_proxy.py) keeps showing the previously approved description and refuses calls while the change awaits review. The [demo](src/dynamic_immunity/demo/__init__.py) feeds messages to the guard locally. It never contacts a ticket system.
-
-## How it works
-
-[![Five integration points feed local decisions and incident review. Defender tests web and agent rules through replay and observation. Enterprise policies require independent approval, signatures and a pilot. Isolated trials compare learning methods.](docs/assets/architecture.svg)](docs/assets/architecture.svg)
-
-[Full-size diagram](docs/assets/architecture.svg) · [Architecture and source map](docs/architecture.md) · [Detailed diagrams](docs/architecture.md#interactive-diagrams)
-
-**On each request**, the [local engine](src/dynamic_immunity/engine.py) checks the current rules and client or session history. The adapter applies the decision. Afterward, response feedback can supply a sample of normal traffic. The optional [Rust Edge](docs/edge.md) handles HTTP using a policy snapshot supplied by Python.
-
-**After an incident**, [Defender](docs/defender.md) can temporarily restrict a client and propose a rule for future requests. A learned rule, called an *antibody* in the CLI, goes through [replay and observation](docs/rules.md#lifecycle). Conflicts with normal work can narrow its scope or disqualify it. Use `immunity incidents` to list cases and `immunity antibody list` to see which rules are observing or active.
-
-**Across systems**, an optional [site policy](docs/enterprise.md) can veto a specific operation using fresh, authenticated signals. A rollout needs independent validation, signed approval and a successful pilot. The service still applies its own permissions.
-
-In the [Git test](scripts/managed_gate_lab.py), the first push to `work` succeeds. After a simulated alert for that account, the server's `pre-receive` hook rejects the next push. The branch still points to the first commit. Pushing **the same commit from a different account** succeeds. [Recorded checks](benchmarks/results/managed-gate.json)
-
-## Integrations
-
-Where you connect DI determines what it can do. A Git audit log tells you about a completed push. To reject a push, the server must check it before updating the branch.
-
-| System | Where DI connects |
-|---|---|
-| HTTP and APIs | [Reverse proxy, nginx authorization, ASGI or WSGI](docs/deployment.md#servers). The nginx authorization path sees request metadata only. [Envoy](docs/mesh.md) can check HTTP requests and TCP connections by role. |
-| AI agents | [Claude Code hooks and the stdio MCP proxy](docs/deployment.md#ai-agents) check calls, session history and changes to tool definitions. |
-| Databases and caches | [PostgreSQL and MySQL](docs/databases.md), [database views](docs/database-views.md) and [command inspection](docs/stream-commands.md) for supported SQL and cache protocols. [Write checks](docs/write-protection.md) depend on the driver and operation. |
-| Remote access and infrastructure | [Guacamole connection broker](docs/guacamole.md), [libvirt permissions](docs/virtualization.md), [session controls](docs/sessions.md) and [Git, Gerrit and Jenkins hooks](docs/extensions.md). |
-| Existing WAF | [Compare recorded decisions](docs/waf.md#compare-offline) with a local DI replay or send copies to a Coraza + OWASP CRS observer. The observer has no blocking authority. |
-| Monitoring | [OpenTelemetry](docs/telemetry.md), [host audit](docs/host-audit.md) and [inventory](docs/inventory.md) help identify active sources and missing evidence. Check [operation coverage](docs/connecting-products.md) separately. |
-
-For a new product, start with [`immunity onboard`](docs/onboarding.md). The [integration guide](docs/connecting-products.md) covers custom adapters, verifying live evidence and checking which operations actually reach the guard.
-
-## Try it on a test server
-
-> [!WARNING]
-> DI is a pre-release and defaults to `enforce`. Use a fresh directory and an app you control on `127.0.0.1:8000`. At startup the proxy sends GET requests to check whether its decoy paths overlap real routes.
-
-```bash
+```sh
 immunity init --mode observe --no-ai
-immunity proxy --engine python --no-defender --dashboard 9190 \
-  --listen 127.0.0.1:8080 --upstream http://127.0.0.1:8000
+immunity status
 ```
 
-Visit [the proxied app](http://127.0.0.1:8080) and [the dashboard](http://127.0.0.1:9190). This runs without the background worker. In `observe` mode the engine records decisions without enforcing them. The proxy can still reject malformed HTTP. Stop it with Ctrl+C.
+For an HTTP service you control at `127.0.0.1:8000`, start a loopback proxy and dashboard. Startup sends GET requests to check for existing decoy routes.
 
-- **Keep `.immunity/` private.** Even in observation mode, normal samples can include request bodies. Tool arguments and incident excerpts can contain secrets. [Storage and external data flows](docs/safety.md)
-- **Check what the proxy sees.** Body inspection covers at most the first 64 KiB. By default the Python engine can pass a request without judging it when its wait budget expires. [Body limits](docs/deployment.md#what-is-read-of-a-body) · [Overload behavior](docs/deployment.md#when-there-is-more-traffic-than-the-guard-can-judge)
-- **Connect a model only when needed.** Run `immunity ai setup` in an initialized home to set roles, data access, actions and budgets. Verification and research calls can incur charges. [AI Gateway](docs/ai-gateway.md)
-
-### People in the loop
-
-Run `immunity demo dashboard` to inspect a temporary incident and a pending update. [Reviewers](docs/channels.md) can respond in the dashboard or through configured Slack, Discord and Telegram channels. A [software update](docs/deployment.md#security-updates) must match a registered operation and the approved request. [Code patches](docs/deployment.md#code-fixes) are tested in a separate working copy and require approval to merge.
-
-<details>
-<summary>View the dashboard and incident timeline</summary>
-
-[![Dashboard showing a pending update, incidents and learned rules](docs/assets/dashboard.png)](docs/assets/dashboard-full.png)
-
-[![Command-line incident timeline with the verdict and actions](docs/assets/screen-incident.png)](docs/assets/screen-incident.png)
-
-</details>
-
-## What happens between incidents?
-
-[Drill](docs/rules.md#the-drill) varies past incidents and replays them inside the engine. [Arena League](docs/arena.md#adaptive-training-on-a-local-replica) tests synthetic workflows against a local replica. [Memory Dreaming](docs/dreaming.md) uses recurring failures and later outcomes to suggest what to test next.
-
-```bash
-immunity arena --surface league --seed 1
+```sh
+immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --dashboard 9190
 ```
 
-Read `Local policy` first. Zero differences means the replica agreed with the original on the cases checked. If you see `no_contracts`, there were no operator examples to test. The independent exam measures synthetic cases. This command leaves live rules untouched.
+For an existing proxy, preview the nginx configuration with `immunity authz --print-nginx`. For Claude Code, preview the project hooks with `immunity install-hooks`. Both commands print configuration without installing it.
 
-With the optional [research role](docs/defender.md#model-authored-research), a model can write bounded programs. **`learn`** derives rules from examples. **`revise`** chooses what to try next based on earlier results. The [evaluator](src/dynamic_immunity/immune/hyper.py) compares learners on the same tasks, tests separate cases and rechecks earlier successes. An accepted learner can propose rules. Each proposal still goes through its own checks.
+Choose the integration that owns the operation. A log feed provides evidence after the fact. Blocking requires a proxy, hook or authorization check before the operation completes.
 
-The [parallel research lab](benchmarks/external/OBSERVATIONS.md) also tests what to measure (`observe`), which examples to weight (`sample`) and where to spend computation (`allocate`). Approved observer scores help people prioritize reviews. They cannot block a request.
-
-## Research results
-
-**Can changing the learning method keep improving detection in unfamiliar environments?** That remains unproven. In one [offline HTTP study](docs/hyperagents.ko.md#ai가-새-관찰값을-만들면-실제-탐지가-늘어나는가), the model used the time between events to flag requests DI had missed. Both methods had the same history and model-call limit.
-
-| Final method on 229,122 later requests | Additional true alerts | Additional false alerts |
-|---|---:|---:|
-| Fixed research instructions | 2,344 | 9 |
-| Instructions revised using prior results | 1,686 | 3 |
-
-All three new false alarms from the revised method occurred in one minute. The test required zero new false alarms, so **neither candidate passed**. The counts are additions to recorded DI decisions. With Coraza + CRS also in the baseline, the revised method added 119 true alerts and the same three false alarms. No live policy changed.
-
-[Study design and limitations (Korean)](docs/hyperagents.ko.md) · [WAF comparison](benchmarks/external/WAF.md) · [Benchmarks](benchmarks/README.md)
-
-<details>
-<summary>Offline review tools and their evaluation data</summary>
-
-These commands work on supplied records. They do not change enforcement.
-
-| Command | Question the study tested |
+| Workload | Integration and setup |
 |---|---|
-| [`immunity incident-review`](benchmarks/external/PRIORITY.md) | When the top ten agree more often with experts, how many confirmed threats still make the list? |
-| [`immunity review-cycle`](benchmarks/external/FEEDBACK.md) | What happens when reviewers return verdicts days later? |
-| [`immunity flow-review`](benchmarks/external/QUEUE.md) | With two reviews per hour, which network events get displaced? |
-| [`immunity access-review`](benchmarks/external/relations/README.md) | Does the timing of logins help identify accounts to review? |
-| [`immunity workday-review`](benchmarks/external/workday/README.md) | With ten accounts a day, which incidents surface across login, device, file, email and web activity? |
+| HTTP APIs | Python or Rust reverse proxy, nginx authorization, ASGI and WSGI<br>[Servers](docs/deployment.md#servers) · [WAF comparison](docs/waf.md) |
+| AI agents | Claude Code hooks, stdio MCP proxy, tool definition review<br>[Agent setup](docs/deployment.md#ai-agents) · [Permissions](docs/ai-gateway.md#roles-and-actions) |
+| Databases and caches | PostgreSQL, MySQL, SQLite, Redis, Valkey and Memcached<br>[Connections](docs/databases.md) · [Command inspection](docs/stream-commands.md) · [Writes](docs/write-protection.md) |
+| Git and CI | Git, Gerrit, Jenkins, Kubernetes and Envoy<br>[Product hooks](docs/extensions.md) · [Admission](docs/catalogs.md) · [Service mesh](docs/mesh.md) |
+| Remote access | Guacamole, managed sessions, QEMU and libvirt<br>[Desktop broker](docs/guacamole.md) · [Sessions](docs/sessions.md) · [VMs](docs/virtualization.md) |
+| Monitoring | Signed inventories, host audit, OpenTelemetry and coverage checks<br>[Inventory](docs/inventory.md) · [Telemetry](docs/telemetry.md) · [Coverage](docs/connecting-products.md) |
 
-</details>
+[Register a product](docs/onboarding.md) · [Onboarding commands](docs/cli-onboard.md) · [Enterprise policy commands](docs/cli-control.md) · [Multi-server deployment](docs/fleet.md)
 
-[Deployment](docs/deployment.md) · [Fleet sharing](docs/fleet.md) · [Threat model](docs/threat-model.md) · [Report a vulnerability privately](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+## Operations
 
-The optional [Linux driver](drivers/linux/README.md) uses [GPL-2.0-only](drivers/linux/COPYING).
+The CLI and dashboard read the same local store. Inspect client state, trace an incident to the rules that matched it, and compare the active policy with its replica.
+
+[![Terminal output from immunity status, antibody list and the Arena League policy comparison](docs/assets/screen-cli.png)](docs/assets/screen-cli.png)
+
+## AI connections
+
+Defender can use a command-line client, a local model server or a remote API. Run setup as the account that runs Defender.
+
+```sh
+immunity ai catalog
+immunity ai setup
+immunity ai status
+```
+
+| Route | Mode and supported tools |
+|---|---|
+| **CLI** | `routed` · Codex, Claude Code, Gemini CLI, Antigravity (`agy`) |
+| **Local** | `local` · Ollama, LM Studio, vLLM, llama.cpp, LocalAI, MLX |
+| **API** | `routed` · OpenAI, Anthropic, Google, Azure, Vertex AI, Bedrock, LiteLLM or a custom endpoint |
+
+Codex, Gemini and `agy` use the service account’s CLI login. Automated Claude Code calls require `IMMUNITY_CLAUDE_CLI_API_KEY`. For local inference, use a numeric loopback address. For a remote endpoint, bind a credential reference to the profile.
+
+Choose a model and assign roles. Grant only the actions each profile needs — `notify`, `propose` or `contain` — and set a daily budget. Restart the worker after saving. `immunity ai test PROFILE` makes a real, potentially billable call. Inspect usage with `immunity ai usage --days 7`.
+
+The [Claude Code hook](docs/deployment.md#claude-code) checks an agent's tool calls. The Claude CLI profile lets Defender consult a model. You can enable either independently.
+
+[CLI, local and API setup commands](docs/README.md#scripted-setup) · [AI Gateway](docs/ai-gateway.md) · [Profile options](docs/cli.md#ai-add) · [Provider catalog](src/dynamic_immunity/defender/catalog.py)
+
+## People in the loop
+
+Defender sends requests and supporting evidence through the local outbox. Reviewers can use the dashboard, the CLI or a messaging channel.
+
+1. Create a bot for [Slack](docs/channels.md#slack), [Discord](docs/channels.md#discord) or [Telegram](docs/channels.md#telegram). Give the worker access to the corresponding `IMMUNITY_SLACK_TOKEN`, `IMMUNITY_DISCORD_TOKEN` or `IMMUNITY_TELEGRAM_TOKEN` environment variable.
+2. Merge the channels you use into `.immunity/config.json`. Replace the placeholders with platform IDs. Use `"approvers": []` for notifications only.
+3. Restart the worker. For a standalone installation, run `immunity defender run`. Check pending requests with `immunity approvals list`.
+
+```json
+{
+  "outbox": {
+    "channels": {
+      "slack":    {"type": "slack",    "channel": "CHANNEL_ID", "approvers": ["MEMBER_ID"]},
+      "discord":  {"type": "discord",  "channel": "CHANNEL_ID", "approvers": ["USER_ID"]},
+      "telegram": {"type": "telegram", "chat": "CHAT_ID",       "approvers": ["USER_ID"]}
+    }
+  }
+}
+```
+
+Reply to the original request with `info`, `analyze` or `research` to inspect the evidence. A designated reviewer replies `approve ID` or `deny ID` to decide. The default deadline is 30 minutes. Denied and expired requests cannot run. Models cannot vote.
+
+[Approval flow](docs/architecture.md#human-review) · [Chat permissions and buttons](docs/channels.md) · [Notification-only webhooks](docs/channels.md#webhook) · [Updates](docs/deployment.md#security-updates) · [Code patches](docs/deployment.md#code-fixes)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="54%" valign="top">
+      <a href="docs/assets/screen-live-defender.png"><img src="docs/assets/screen-live-defender.png" width="100%" alt="Recorded Defender run using the Claude CLI"></a>
+      <p align="center"><sub><b>Live Defender</b> · Claude CLI, local test service</sub></p>
+    </td>
+    <td width="46%" valign="top">
+      <a href="docs/assets/screen-claude-code-hook.png"><img src="docs/assets/screen-claude-code-hook.png" width="100%" alt="Tool decisions in a Claude Code session"></a>
+      <p align="center"><sub><b>Claude Code</b> · <code>PreToolUse</code></sub></p>
+      <a href="docs/assets/screen-incident.png"><img src="docs/assets/screen-incident.png" width="100%" alt="Incident timeline and recorded actions"></a>
+      <p align="center"><sub><b>Incident timeline</b> · <code>immunity incidents &lt;id&gt;</code></sub></p>
+    </td>
+  </tr>
+</table>
+
+The Defender and Claude Code captures are from earlier model sessions. The 0.0.3 dashboard and CLI show local demo data and simulated hook events. Select an image for the full resolution.
+
+## Architecture
+
+[![Local decisions, Defender, CLI and API model connections, human review through chat or dashboard, and isolated experiments](docs/assets/architecture.svg)](docs/assets/architecture.svg)
+
+[Full diagram](docs/assets/architecture.svg) · [Runtime](docs/assets/runtime.svg) · [AI Gateway](docs/assets/ai-gateway.svg) · [Enterprise rollout](docs/assets/enterprise.svg) · [Source map](docs/architecture.md)
+
+### Rules and policy releases
+
+- **Web and agent rules.** The local engine tracks risk per client or session. Defender can contain a client temporarily while a proposed rule goes through [replay and observation](docs/rules.md#lifecycle). A conflict with legitimate traffic can narrow the rule or cause its rejection.
+- **Enterprise policies.** A site combines authenticated signals with an installed policy. [Independent validation, signed approval and a pilot](docs/enterprise.md) precede fleet rollout. A pass leaves the product's own permission checks in force.
+- **Model access.** Local rules and the bundled learner work offline. The [AI Gateway](docs/ai-gateway.md) controls which models can receive incident data, propose rules or request containment. Model verification and research can incur charges.
+
+### Continuous learning
+
+[Drill](docs/rules.md#the-drill) replays variations of past incidents. [Arena League](docs/arena.md#adaptive-training-on-a-local-replica) compares a replica with the loaded policy and tests it on synthetic workflows. [Memory Dreaming](docs/dreaming.md) uses recurring failures and later outcomes to prioritize the next experiments.
+
+With the optional [research role](docs/defender.md#model-authored-research), a model can propose changes to the learner (`learn`) and the procedure that chooses the next experiment (`revise`). The [evaluator](docs/architecture.md#learning-algorithms) checks new cases and retests earlier decisions. Each rule proposed by an accepted learner still goes through its own checks.
+
+## Evaluation
+
+[HTTP performance](docs/performance.md) · [WAF and CRS](benchmarks/external/WAF.md) · [AgentDojo](benchmarks/external/DISCOVERY.md) · [Enterprise tests](docs/enterprise.md#evidence-and-limits) · [Offline review studies](docs/README.md#evaluation-and-research)
+
+The project reports new detections, lost detections and false positives separately. The [latest HTTP timing study](docs/hyperagents.ko.md#ai가-새-관찰값을-만들면-실제-탐지가-늘어나는가) rejected both final candidates because each introduced new false alarms. Repeated gains across unfamiliar deployments remain unproven.
+
+## Security and privacy
+
+- Protect `.immunity/`. Observation mode can retain request excerpts, normal traffic samples and tool arguments. Review [storage and model access](docs/safety.md) before enabling external providers.
+- The proxy and middleware inspect at most the first 64 KiB of a body. The authorization endpoint sees metadata only. Check [inspection limits](docs/deployment.md#what-is-read-of-a-body) and [overload behavior](docs/deployment.md#when-there-is-more-traffic-than-the-guard-can-judge) before deployment.
+- Report vulnerabilities through the [private disclosure process](SECURITY.md). See the [threat model](docs/threat-model.md) for coverage and exclusions.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for local tests and rule review, the [code map](docs/internals.md) for implementation details and [GitHub Issues](https://github.com/dkssudgo112/dynamic-immunity/issues) for bug reports and feature requests.
+
+## License
+
+[Apache License 2.0](LICENSE) · [Third-party notices](NOTICE) · Optional [Linux driver](drivers/linux/README.md) under [GPL-2.0-only](drivers/linux/COPYING)

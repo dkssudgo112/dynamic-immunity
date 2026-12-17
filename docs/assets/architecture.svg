@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1114" width="1040" height="1114" role="img" aria-labelledby="title desc" lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1434" width="1040" height="1434" role="img" aria-labelledby="title desc" lang="en">
   <title id="title">Dynamic Immunity · Local decisions and background learning</title>
-  <desc id="desc">Adapters check operations locally. Selected evidence reaches Defender. Blue arrows return verified rules and signed policies to the engines. Separate exercises can influence later proposals. A review score cannot block a request.</desc>
+  <desc id="desc">Defender can use command-line clients, local inference or APIs. Reviewers can question, approve or deny pending actions. Adapters check operations locally. Selected evidence reaches Defender. Blue arrows return verified rules and signed policies to the engines. Separate exercises can influence later proposals. A review score cannot block a request.</desc>
   <defs>
     <marker id="next" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M1 1 8 5 1 9" stroke="#455d76" stroke-width="2" fill="none"/>
@@ -8,7 +8,13 @@
     <marker id="back" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M1 1 10 6 1 11" stroke="#195ac4" stroke-width="2.5" fill="none"/>
     </marker>
+    <marker id="two" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M1 1 9 5 1 9" stroke="#14786d" stroke-width="2" fill="none"/>
+    </marker>
     <style>
+      .exchange { fill: none; stroke: #14786d; stroke-width: 2.5; marker-start: url(#two); marker-end: url(#two) }
+      .human { fill: #08695f; font-weight: 700 }
+      .left { text-anchor: start }
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif; font-size: 19px; font-weight: 500; fill: #334b65; text-anchor: middle }
       .heading { font-size: 26px; font-weight: 730; fill: #10253e; text-anchor: start }
       .tag { font-size: 18px; font-weight: 600; fill: #435c78; text-anchor: end }
@@ -25,7 +31,7 @@
       .active { fill: #eef5ff; stroke: #195ac4; stroke-width: 2 }
     </style>
   </defs>
-  <rect x="1" y="1" width="1038" height="1112" rx="22" fill="#f8fafd" stroke="#d2dfed" stroke-width="2"/>
+  <rect x="1" y="1" width="1038" height="1432" rx="22" fill="#f8fafd" stroke="#d2dfed" stroke-width="2"/>
   <g stroke-linecap="round" stroke-linejoin="round">
     <!-- Adapters. Each integration is configured separately. -->
     <g id="adapters">
@@ -109,8 +115,8 @@
       <text x="520" y="548" class="label white" style="font-size:30px">AI Defender</text>
       <text x="520" y="579" class="white">Python background worker</text>
       <path d="M379 596H661" stroke="#436486" stroke-width="1.5"/>
-      <text x="520" y="623" class="pale">AI Gateway</text>
-      <text x="520" y="647" class="pale">Roles, permissions and budgets</text>
+      <text x="520" y="623" class="pale">Incident review and proposals</text>
+      <text x="520" y="647" class="pale">Model access is optional</text>
       <rect class="box" x="718" y="527" width="290" height="118" rx="13"/>
       <text x="863" y="561" class="label blue">Enterprise policies</text>
       <text x="863" y="593">Independent validation</text>
@@ -118,15 +124,43 @@
       <path class="return" d="M683 586h31"/>
       <path class="return" d="M357 586h-31"/>
     </g>
-    <path d="M520 665v35" class="feed" stroke-dasharray="5 6"/>
+    <!-- Optional model connections and human decisions stay off the request path. -->
+    <path class="exchange" d="M464 668V693Q464 704 453 704H274Q263 704 263 715V726"/>
+    <path class="exchange" d="M576 668V693Q576 704 587 704H766Q777 704 777 715V726"/>
+    <g id="model-access">
+      <rect x="34" y="730" width="460" height="257" rx="14" class="box"/>
+      <text x="264" y="765" class="label human">AI Gateway</text>
+      <text x="264" y="794">Roles, data permissions and budgets</text>
+      <path d="M55 812H473 M55 939H473" class="divider"/>
+      <text class="pair left" x="56" y="845">CLI</text>
+      <text x="137" y="845" class="left">Codex · Claude Code · Gemini · agy</text>
+      <text class="pair left" x="56" y="883">Local</text>
+      <text x="137" y="883" class="left">Ollama · LM Studio · vLLM</text>
+      <text class="pair left" x="56" y="921">API</text>
+      <text x="137" y="921" class="left">OpenAI · Anthropic · LiteLLM</text>
+      <text x="264" y="970" class="human">Models cannot approve requests</text>
+    </g>
+    <g id="human-review">
+      <rect x="546" y="730" width="460" height="257" rx="14" fill="#f0faf8" stroke="#14786d" stroke-width="2"/>
+      <text x="776" y="765" class="label human">Human in the loop</text>
+      <text x="776" y="794">Review request + evidence</text>
+      <path d="M566 812H986 M566 939H986" stroke="#b2d9d3" fill="none" stroke-width="1.5"/>
+      <text x="776" y="841" class="human">Slack · Discord · Telegram</text>
+      <text x="776" y="867">Dashboard · CLI</text>
+      <text x="776" y="895">Ask questions ↔ Review the evidence</text>
+      <text x="776" y="924" class="human">Approve → Recheck   ·   Deny or expire → Stop</text>
+      <text x="776" y="970">Webhooks deliver notifications only</text>
+    </g>
+    <path d="M520 665v355" class="feed" stroke-dasharray="5 6"/>
+    <g transform="translate(0 320)">
     <g id="memory">
       <rect x="266" y="705" width="508" height="85" rx="13" class="box"/>
       <text x="520" y="738" class="label">Memory Dreaming</text>
       <text x="520" y="768">Use past results to prioritize experiments</text>
     </g>
     <path class="feed" d="M520 791v33" stroke-dasharray="5 6"/>
-    <path class="return" d="M135 850V697Q135 682 150 682H410Q418 682 418 674V667"/>
-    <path class="return" d="M905 850V697Q905 682 890 682H630Q622 682 622 674V667"/>
+    <path class="return" d="M135 850V704Q135 690 121 690H30Q16 690 16 676V377Q16 362 31 362H390Q398 362 398 354V347"/>
+    <path class="return" d="M905 850V704Q905 690 919 690H1010Q1024 690 1024 676V377Q1024 362 1009 362H650Q642 362 642 354V347"/>
     <rect x="34" y="718" width="213" height="58" fill="#f8fafd"/>
     <text x="135" y="742" class="pair">Misses and</text>
     <text x="135" y="765" class="pair">false alarms</text>
@@ -154,6 +188,7 @@
       <text x="852" y="992" class="code">allocate</text>
       <text x="852" y="1016">Divide the compute budget</text>
       <text x="520" y="1071" class="pair">Independent tests · Regression checks · Advisory scores cannot block traffic</text>
+    </g>
     </g>
   </g>
 </svg>

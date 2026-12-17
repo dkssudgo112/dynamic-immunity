@@ -2,26 +2,26 @@
 
 Dynamic Immunity checks an action locally and improves its rules in a background worker. A web request or agent call never waits for an LLM. A separate, optional control plane extends that decision to operations in other systems.
 
-[Runtime](#reflex-layer) · [Defender](#ai-defender) · [Rule lifecycle](#immune-cycle) · [Learning algorithms](#learning-algorithms) · [Enterprise](#enterprise-control-plane) · [Storage](#what-is-stored) · [Interactive diagrams](#interactive-diagrams)
+[Runtime](#reflex-layer) · [Defender](#ai-defender) · [Human review](#human-review) · [Rule lifecycle](#immune-cycle) · [Learning algorithms](#learning-algorithms) · [Enterprise](#enterprise-control-plane) · [Storage](#what-is-stored) · [Interactive diagrams](#interactive-diagrams)
 
 ## The pieces
 
 <p align="center">
-  <a href="assets/architecture.svg"><img src="assets/architecture.svg" alt="Local guards protect connected operations. Background experiments and incident reviews suggest changes. Rules return after observation and enterprise policies after a signed pilot. Updates require approval." width="100%"></a>
+  <a href="assets/architecture.svg"><img src="assets/architecture.svg" alt="Local decisions, optional CLI, local and API model routes, human review via chat and dashboard, rule checks, signed policies and isolated experiments." width="100%"></a>
 </p>
 <p align="center"><sub><a href="assets/architecture.svg">Full size</a> · <a href="assets/architecture.ko.svg">한국어</a></sub></p>
 
 The overview combines several independently configured systems. Read from the top down to see where operations are checked and how evidence reaches the worker. Follow the two upward paths to see which changes can affect future operations. A log feed alone cannot stop an action. A site needs its own authenticated evidence and an installed policy to restrict an enterprise operation.
 
-| Component | Responsibility | Implementation |
-|---|---|---|
-| Local enforcement | Evaluate the request or tool call with the current policy. Keep the application's own permission checks in force. | [Python](../src/dynamic_immunity/engine.py) · [Rust edge](edge.md) |
-| Evidence | Record selected events and outcomes. The Python companion imports records from the Rust path and publishes policy snapshots. | [Store](../src/dynamic_immunity/store.py) · [Edge companion](../src/dynamic_immunity/edge.py) |
-| Background work | Correlate incidents, investigate them and test defenses. Queue decisions that need a person. | [Defender](defender.md) · [Channels](channels.md) |
-| Learning | Compare proposed rules and learners against prior decisions and normal workflows. Keep live, replay, and simulation results separate. | [Experiments](../src/dynamic_immunity/immune/evolution.py) · [Learner evaluation](../src/dynamic_immunity/immune/hyper.py) · [Outcomes](../src/dynamic_immunity/outcomes.py) |
-| Software updates | Match advisories against inventory, notify the operator, and run a registered operation after approval. | [Monitor](../src/dynamic_immunity/feeds/monitor.py) · [Update executor](../src/dynamic_immunity/ops/update.py) |
-| Enterprise integration | Authenticate evidence independently at each site. Apply signed policies at registered operations. | [Control plane](enterprise.md) |
-| Product registration | Select or write an adapter, learn normal operations and validate the decoder and policy together. | [Onboarding](onboarding.md) · [Code](../src/dynamic_immunity/onboarding/) |
+| Component | What it does and where to find it |
+|---|---|
+| Local enforcement | Evaluate the request or tool call with the current policy. Keep the application's own permission checks in force.<br>[Python](../src/dynamic_immunity/engine.py) · [Rust edge](edge.md) |
+| Evidence | Record selected events and outcomes. The Python companion imports records from the Rust path and publishes policy snapshots.<br>[Store](../src/dynamic_immunity/store.py) · [Edge companion](../src/dynamic_immunity/edge.py) |
+| Background work | Correlate incidents, investigate them and test defenses. Queue decisions that need a person.<br>[Defender](defender.md) · [Channels](channels.md) |
+| Learning | Compare proposed rules and learners against prior decisions and normal workflows. Keep live, replay, and simulation results separate.<br>[Experiments](../src/dynamic_immunity/immune/evolution.py) · [Learner evaluation](../src/dynamic_immunity/immune/hyper.py) · [Outcomes](../src/dynamic_immunity/outcomes.py) |
+| Software updates | Match advisories against inventory, notify the operator, and run a registered operation after approval.<br>[Monitor](../src/dynamic_immunity/feeds/monitor.py) · [Update executor](../src/dynamic_immunity/ops/update.py) |
+| Enterprise integration | Authenticate evidence independently at each site. Apply signed policies at registered operations.<br>[Control plane](enterprise.md) |
+| Product registration | Select or write an adapter, learn normal operations and validate the decoder and policy together.<br>[Onboarding](onboarding.md) · [Code](../src/dynamic_immunity/onboarding/) |
 
 A single Python process can run the engine and the background worker. The optional [Rust edge](edge.md) can judge HTTP requests from a policy snapshot. A Python companion exchanges policy and event data with it. A [Fleet hub](fleet.md) shares rules across servers. Enterprise nodes have separate trust boundaries and data directories.
 
@@ -43,12 +43,12 @@ After the action, `engine.feedback(event_id, status=...)` helps the engine sampl
 
 ### Stages
 
-| Stage | Reached by | Effect on a server client | Effect on an agent session |
-|---|---|---|---|
-| normal | default | none | none |
-| watch | danger ≥ 25 | recorded in full | outbound calls need confirmation |
-| quarantine | danger ≥ 60, or the defender | slowed down; sensitive paths refused; any further suspicious request refused | read-only |
-| blocked | danger ≥ 100, or the defender | everything refused until the block expires | everything refused until an operator releases it |
+| Stage | Default threshold and behavior |
+|---|---|
+| `normal` | Initial state. Ordinary checks apply. |
+| `watch` | At 25, the server records the client’s activity. Outbound agent calls require confirmation. |
+| `quarantine` | At 60 or on escalation, the server slows requests and refuses sensitive paths and further suspicious requests. Agent sessions become read-only. |
+| `blocked` | At 100 or on escalation, server requests are refused until expiry. An operator must release a halted agent session. |
 
 Danger halves every 30 minutes. A stage, once reached, holds for at least 15 minutes, so a client that lands exactly on a threshold does not slip back below it a second later. Blocks double in length with each repeat offence, up to a day.
 
@@ -65,6 +65,50 @@ For each agent session the engine remembers three things: has untrusted content 
 A model-backed investigation uses a fixed set of tools. The default limits are ten steps, ten minutes and eight tightening actions per run, with a daily budget of 400 model-backed runs. Without a usable model the worker can still synthesize candidates from locally recorded evidence.
 
 With [managed AI profiles](ai-gateway.md), each model attempt also counts toward a shared gateway limit of 100 calls per UTC day by default. One investigation may make multiple calls. Role and data permissions govern which profiles receive a task. The worker checks action permissions separately before notifying, proposing a rule, or restricting a client.
+
+### Model connections
+
+The [gateway](../src/dynamic_immunity/defender/gateway.py) runs inside the worker. A role selects an ordered set of profiles. Each profile specifies the destination, credential reference, permitted data, actions and limits. The [catalog](../src/dynamic_immunity/defender/catalog.py) supports three ways to reach a model.
+
+| Route | Execution boundary | Setup |
+|---|---|---|
+| CLI | The worker starts Codex, Claude Code, Gemini CLI or Antigravity (`agy`) as a child process. The CLI may contact a remote service. | Use `routed`. Claude automation requires a dedicated credential. The other tools use their own login. |
+| Local server | The worker sends inference requests to a numeric loopback address. The server controls any further forwarding. | Use `local` for Ollama, LM Studio, vLLM or another supported loopback server. |
+| API or gateway | The worker uses a selected provider endpoint, cloud deployment or compatible API. | Use `routed` for remote endpoints. Bind credentials to each profile. |
+
+Running an agent behind a tool hook and using its CLI as a model provider are independent configurations. See [model setup](README.md#model-connections) and [agent protection](deployment.md#ai-agents).
+
+## Human review
+
+This path applies to operations that require approval, including registered updates, patch merges and enterprise release requests. Normal traffic continues under the current policy. The [outbox](../src/dynamic_immunity/outbox/core.py) saves the request, the payload digest and the permitted chat user IDs before delivery.
+
+```mermaid
+flowchart TD
+    D["Defender opens a review"] --> Q["Outbox stores the request ID, evidence and deadline"]
+    Q --> C["Slack · Discord · Telegram"]
+    Q --> L["Dashboard · CLI"]
+    Q -.-> W["Webhook · notify only"]
+    C --> R["Authorized reviewer"]
+    L --> R
+    R -->|Question| F["Inspect evidence or repeat analysis"]
+    F -->|Same request and deadline| R
+    R -->|Approve| V{"Approved operation still matches?"}
+    V -->|Yes| P["Apply action-specific checks and signatures"]
+    R -->|Deny| S["Stop"]
+    V -->|No| S
+    Q -->|Expired| S
+    P -->|Passed| E["Perform the approved step and record its result"]
+    P -->|Failed| S
+    classDef decision fill:#e5f7f3,stroke:#137568,color:#103b32
+    classDef stop fill:#fff0ed,stroke:#bd3f36,color:#732522
+    class R,V,E decision
+    class S stop
+    linkStyle default stroke:#6084ad,stroke-width:1.6px
+```
+
+Questions leave the original request and its deadline intact. Optional model commentary uses a managed API profile on the `review` route and cannot cast a vote. The worker checks the exact request again before the approved action. A chat decision alone cannot sign an enterprise policy.
+
+[Channel configuration](channels.md#configuration) · [Approval rules](channels.md#how-approvals-work) · [Signed button callbacks](channels.md#optional-native-slack-and-discord-buttons) · [한국어 승인 절차](README.ko.md#담당자-검토와-승인)
 
 ## Immune cycle
 
@@ -157,22 +201,22 @@ Open the HTML in a browser. Keep the SVG and its input in sync when the architec
 
 Each home has its own `config.json`, SQLite database (`immunity.db`), alerts and operator-managed files. The default directory name is `.immunity/`. Keep the central and site homes separate. Secure and rotate any external evidence spools independently.
 
-| Table | Contents | Bound |
-|---|---|---|
-| principals | per client or session: danger, stage holds, block expiry, labels | grows with distinct clients |
-| events | flagged or suspect events with the normalized request view; agent tool calls | 50,000 rows |
-| incidents | events grouped per principal, with the defender's verdict and actions | |
-| antibodies | learned rules, their state and match counts | |
-| corpus | sample of normal requests ("self") | 5,000 rows |
-| pins | approved MCP tool definitions | |
-| inbox, timers | the defender's queue | trimmed |
-| approvals, outbox messages | requests to people and their outcomes | 14 days |
-| control_events | authenticated, pseudonymous signals | 10 minutes |
-| control_cases, control_audit | correlated cases and site action records | 90 days |
-| control_leases | local restrictions | until their deadlines |
-| defense_outcomes | labelled measurements separated by source | 366 days with periodic pruning |
-| memory_sources | [Per-home log positions and advisory scan progress](memory.md) | One checkpoint per source |
-| memory_journal | Rule transitions, incident reviews, experiment fingerprints and evaluation results | 366 days and 10,000 rows per kind at pruning |
+| Table | Contents and retention |
+|---|---|
+| principals | Per-client or session risk, stage holds, block expiry and labels · grows with distinct clients |
+| events | Normalized views of flagged events and agent tool calls · 50,000 rows |
+| incidents | Events grouped per principal, with the defender's verdict and actions |
+| antibodies | Learned rules, their state and match counts |
+| corpus | Sample of normal requests ("self") · 5,000 rows |
+| pins | Approved MCP tool definitions |
+| inbox, timers | The defender's queue · trimmed |
+| approvals, outbox messages | Requests to people and their outcomes · 14 days |
+| control_events | Authenticated, pseudonymous signals · 10 minutes |
+| control_cases, control_audit | Correlated cases and site action records · 90 days |
+| control_leases | Local restrictions · until their deadlines |
+| defense_outcomes | Labelled measurements separated by source · 366 days with periodic pruning |
+| memory_sources | [Per-home log positions and advisory scan progress](memory.md) · One checkpoint per source |
+| memory_journal | Rule transitions, incident reviews, experiment fingerprints and evaluation results · 366 days and 10,000 rows per kind at pruning |
 
 The [AI usage ledger](ai-gateway.md#costs-and-deployment), `immunity.db.ai`, records call status and usage by role and profile over a 90-day window. It excludes prompts, replies, and credential values.
 
