@@ -1,162 +1,159 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1420" width="1120" height="1420" role="img" aria-labelledby="title description" lang="en">
-  <title id="title">Dynamic Immunity · Runtime defense and continuous learning</title>
-  <desc id="description">Local checks protect web requests, tool calls, database operations, remote sessions, and code changes. The background worker uses evidence to propose rules and policies. Changes return through observation or signed pilots. Scheduled experiments evaluate new learners. Software updates require separate approval.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1114" width="1040" height="1114" role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">Dynamic Immunity · Local decisions and background learning</title>
+  <desc id="desc">Adapters check operations locally. Selected evidence reaches Defender. Blue arrows return verified rules and signed policies to the engines. Separate exercises can influence later proposals. A review score cannot block a request.</desc>
   <defs>
-    <linearGradient id="bg" x2="0" y2="1">
-      <stop stop-color="#0b121b"/><stop offset="1" stop-color="#0e1722"/>
-    </linearGradient>
-    <linearGradient id="core" x2="1" y2="1">
-      <stop stop-color="#143741"/><stop offset="1" stop-color="#0e232f"/>
-    </linearGradient>
-    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="12" cy="12" r="1.1" fill="#293b4f"/>
-    </pattern>
+    <marker id="next" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 8 5 1 9" stroke="#455d76" stroke-width="2" fill="none"/>
+    </marker>
+    <marker id="back" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 10 6 1 11" stroke="#195ac4" stroke-width="2.5" fill="none"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif; font-size: 19px; font-weight: 500; fill: #334b65; text-anchor: middle }
+      .heading { font-size: 26px; font-weight: 730; fill: #10253e; text-anchor: start }
+      .tag { font-size: 18px; font-weight: 600; fill: #435c78; text-anchor: end }
+      .label { font-size: 22px; font-weight: 700; fill: #10253e }
+      .blue { fill: #154fad }
+      .white { fill: white }
+      .pale { fill: #d4e3fc }
+      .code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 21px; font-weight: bold; fill: #154fad }
+      .pair { font-weight: 650; fill: #154fad }
+      .divider { fill: none; stroke: #c9d6e7; stroke-width: 1.5 }
+      .feed { fill: none; stroke: #455d76; stroke-width: 2.5; marker-end: url(#next) }
+      .return { fill: none; stroke: #195ac4; stroke-width: 2.75; marker-end: url(#back) }
+      .box { fill: #fff; stroke: #b6c7dd; stroke-width: 1.6 }
+      .active { fill: #eef5ff; stroke: #195ac4; stroke-width: 2 }
+    </style>
   </defs>
-  <rect x="1" y="1" width="1118" height="1418" rx="24" fill="url(#bg)" stroke="#293746" stroke-width="2"/>
-  <rect x="16" y="374" width="1088" height="445" fill="url(#grid)" opacity=".68"/>
-  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif" text-anchor="middle" stroke-linejoin="round" stroke-linecap="round">
-  <g id="connected-systems">
-    <text x="38" y="55" fill="#eef5fb" font-size="30" font-weight="730" text-anchor="start">Runtime defense</text>
-    <text x="1082" y="54" fill="#52d8df" font-size="21" font-weight="600" text-anchor="end">Local checks before execution</text>
-    <path d="M38 77H1082" fill="none" stroke="#344a60" stroke-width="1.5"/>
-    <rect x="30" y="285" width="1060" height="93" rx="15" fill="#132231" stroke="#2d495f" stroke-width="1.6"/>
-    <text x="136" y="118" fill="#eef5fb" font-size="23" font-weight="650">Browser</text>
-    <text x="136" y="151" fill="#aabdd0" font-size="19" font-weight="500">HTTP request</text>
-    <g transform="translate(136 204)" stroke="#52d8df" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="-28" y="-23" width="56" height="19" rx="4"/><rect x="-28" y="4" width="56" height="19" rx="4"/><path d="M-18 -13h2m-2 27h2M5 -13h13M5 14h13"/></g>
-    <text x="136" y="262" fill="#eef5fb" font-size="24" font-weight="710">Web · API</text>
-    <path d="M136 271V285" fill="none" stroke="#52d8df" stroke-width="2"/>
-    <text x="136" y="322" fill="#52d8df" font-size="20" font-weight="640">Python · Rust</text>
-    <text x="136" y="351" fill="#aabdd0" font-size="19" font-weight="500">Proxy · Authz</text>
-    <path d="M242 304V359" fill="none" stroke="#344a60" stroke-width="1.4"/>
-    <text x="348" y="118" fill="#eef5fb" font-size="23" font-weight="650">AI agent</text>
-    <text x="348" y="151" fill="#aabdd0" font-size="19" font-weight="500">Tool call</text>
-    <g transform="translate(348 204)" stroke="#52d8df" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="-12" y="-25" width="24" height="18" rx="4"/><path d="M0 -7V8M-25 8V0H25V8"/><rect x="-33" y="8" width="16" height="16" rx="3"/><rect x="-8" y="8" width="16" height="16" rx="3"/><rect x="17" y="8" width="16" height="16" rx="3"/></g>
-    <text x="348" y="262" fill="#eef5fb" font-size="24" font-weight="710">MCP server</text>
-    <path d="M348 271V285" fill="none" stroke="#52d8df" stroke-width="2"/>
-    <text x="348" y="322" fill="#52d8df" font-size="20" font-weight="640">MCP proxy</text>
-    <text x="348" y="351" fill="#aabdd0" font-size="19" font-weight="500">Tool hooks</text>
-    <path d="M454 304V359" fill="none" stroke="#344a60" stroke-width="1.4"/>
-    <text x="560" y="118" fill="#eef5fb" font-size="23" font-weight="650">Application</text>
-    <text x="560" y="151" fill="#aabdd0" font-size="19" font-weight="500">SQL query</text>
-    <g transform="translate(560 204)" stroke="#86baff" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse cy="-17" rx="25" ry="9"/><path d="M-25 -17V17a25 9 0 0 0 50 0V-17M-25 0a25 9 0 0 0 50 0"/></g>
-    <text x="560" y="262" fill="#eef5fb" font-size="24" font-weight="710">Database</text>
-    <path d="M560 271V285" fill="none" stroke="#86baff" stroke-width="2"/>
-    <text x="560" y="322" fill="#86baff" font-size="20" font-weight="640">SQLAlchemy</text>
-    <text x="560" y="351" fill="#aabdd0" font-size="19" font-weight="500">Account views</text>
-    <path d="M666 304V359" fill="none" stroke="#344a60" stroke-width="1.4"/>
-    <text x="772" y="118" fill="#eef5fb" font-size="23" font-weight="650">User</text>
-    <text x="772" y="151" fill="#aabdd0" font-size="19" font-weight="500">Remote login</text>
-    <g transform="translate(772 204)" stroke="#86baff" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="-30" y="-23" width="60" height="40" rx="5"/><path d="M0 17V26m-15 0h30M-29 7H29"/></g>
-    <text x="772" y="262" fill="#eef5fb" font-size="24" font-weight="710">VDI</text>
-    <path d="M772 271V285" fill="none" stroke="#86baff" stroke-width="2"/>
-    <text x="772" y="322" fill="#86baff" font-size="20" font-weight="640">Session broker</text>
-    <text x="772" y="351" fill="#aabdd0" font-size="19" font-weight="500">Guacamole</text>
-    <path d="M878 304V359" fill="none" stroke="#344a60" stroke-width="1.4"/>
-    <text x="984" y="118" fill="#eef5fb" font-size="23" font-weight="650">Developer</text>
-    <text x="984" y="151" fill="#aabdd0" font-size="19" font-weight="500">Push · Deploy</text>
-    <g transform="translate(984 204)" stroke="#86baff" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="-17" cy="-20" r="7"/><circle cx="-17" cy="20" r="7"/><circle cx="19" cy="-20" r="7"/><path d="M-17 -13V13M19 -13Q19 1 2 1T-17 13"/></g>
-    <text x="984" y="262" fill="#eef5fb" font-size="24" font-weight="710">Git · CI</text>
-    <path d="M984 271V285" fill="none" stroke="#86baff" stroke-width="2"/>
-    <text x="984" y="322" fill="#86baff" font-size="20" font-weight="640">Git · Gerrit hooks</text>
-    <text x="984" y="351" fill="#aabdd0" font-size="19" font-weight="500">Jenkins hooks</text>
-  </g>
-  <g id="evidence-and-rollout">
-    <path d="M560 378V436" fill="none" stroke="#aabdd0" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#aabdd0" transform="translate(560 437) rotate(0)"/>
-    <text x="578" y="414" fill="#aabdd0" font-size="19" font-weight="570" text-anchor="start">Evidence</text>
-    <rect x="376" y="438" width="368" height="116" rx="16" fill="#121f2b" stroke="#44586c" stroke-width="1.6"/>
-    <text x="560" y="474" fill="#eef5fb" font-size="25" font-weight="690">Incident evidence</text>
-    <text x="560" y="507" fill="#aabdd0" font-size="20" font-weight="500">Events · Normal activity</text>
-    <text x="560" y="534" fill="#aabdd0" font-size="20" font-weight="500">Identity · Host · Network</text>
-    <path d="M560 554V594" fill="none" stroke="#aabdd0" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#aabdd0" transform="translate(560 595) rotate(0)"/>
-    <rect x="360" y="596" width="400" height="144" rx="18" fill="url(#core)" stroke="#52d8df" stroke-width="1.6"/>
-    <text x="560" y="633" fill="#52d8df" font-size="18" font-weight="700" letter-spacing="1.3">DYNAMIC IMMUNITY</text>
-    <text x="560" y="680" fill="#eef5fb" font-size="37" font-weight="740">AI Defender</text>
-    <text x="560" y="717" fill="#bbdee4" font-size="21" font-weight="530">Background analysis · Research</text>
-    <rect x="30" y="438" width="296" height="116" rx="16" fill="#0e222c" stroke="#24626e" stroke-width="1.6"/>
-    <rect x="30" y="608" width="296" height="120" rx="16" fill="#0e222c" stroke="#24626e" stroke-width="1.6"/>
-    <text x="178" y="483" fill="#52d8df" font-size="24" font-weight="700">Live observation</text>
-    <text x="178" y="521" fill="#eef5fb" font-size="20" font-weight="500">Adjust scope or reject</text>
-    <text x="178" y="660" fill="#52d8df" font-size="24" font-weight="700">Web · Agent rules</text>
-    <text x="178" y="697" fill="#eef5fb" font-size="20" font-weight="500">Replay · Test normal use</text>
-    <path d="M178 608V556" fill="none" stroke="#52d8df" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#52d8df" transform="translate(178 555) rotate(180)"/>
-    <path d="M178 438V380" fill="none" stroke="#68df9b" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#68df9b" transform="translate(178 379) rotate(180)"/>
-    <text x="193" y="414" fill="#68df9b" font-size="18" font-weight="600" text-anchor="start">Activate verified rules</text>
-    <rect x="794" y="438" width="296" height="116" rx="16" fill="#121f32" stroke="#385f90" stroke-width="1.6"/>
-    <rect x="794" y="608" width="296" height="120" rx="16" fill="#121f32" stroke="#385f90" stroke-width="1.6"/>
-    <text x="942" y="483" fill="#86baff" font-size="24" font-weight="700">Pilot rollout</text>
-    <text x="942" y="521" fill="#eef5fb" font-size="20" font-weight="500">Check health · Roll back</text>
-    <text x="942" y="660" fill="#86baff" font-size="24" font-weight="700">Enterprise policy</text>
-    <text x="942" y="697" fill="#eef5fb" font-size="20" font-weight="500">Validate · Sign approval</text>
-    <path d="M942 608V556" fill="none" stroke="#86baff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#86baff" transform="translate(942 555) rotate(180)"/>
-    <path d="M942 438V380" fill="none" stroke="#68df9b" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#68df9b" transform="translate(942 379) rotate(180)"/>
-    <text x="927" y="414" fill="#68df9b" font-size="18" font-weight="600" text-anchor="end">Deploy signed policy</text>
-    <path d="M360 668H328" fill="none" stroke="#52d8df" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#52d8df" transform="translate(327 668) rotate(90)"/>
-    <path d="M760 668H792" fill="none" stroke="#86baff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#86baff" transform="translate(793 668) rotate(-90)"/>
-  </g>
-  <g id="research">
-    <rect x="30" y="834" width="1060" height="367" rx="20" fill="#101c2b" stroke="#586992" stroke-width="1.6" stroke-dasharray="8 8"/>
-    <path d="M552 883V1172" fill="none" stroke="#31425c" stroke-width="1.6"/>
-    <path d="M218 834V798Q218 782 234 782H431Q447 782 447 766V742" fill="none" stroke="#c4a5ff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#c4a5ff" transform="translate(447 741) rotate(180)"/>
-    <path d="M902 834V798Q902 782 886 782H689Q673 782 673 766V742" fill="none" stroke="#c4a5ff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#c4a5ff" transform="translate(673 741) rotate(180)"/>
-    <text x="321" y="768" fill="#c4a5ff" font-size="19" font-weight="630">Coverage gaps</text>
-    <text x="799" y="768" fill="#c4a5ff" font-size="19" font-weight="630">Qualified learner</text>
-    <path d="M560 740V830" fill="none" stroke="#aabdd0" stroke-width="2.6" stroke-dasharray="5 7"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#aabdd0" transform="translate(560 833) rotate(0)"/>
-    <rect x="462" y="765" width="196" height="37" rx="12" fill="#0d1620" stroke="none" stroke-width="1.6"/>
-    <text x="560" y="790" fill="#aabdd0" font-size="19" font-weight="560">Scheduled runs</text>
-    <text x="560" y="874" fill="#c4a5ff" font-size="26" font-weight="710">Isolated experiments</text>
-    <text x="291" y="932" fill="#eef5fb" font-size="25" font-weight="700">Defense drills</text>
-    <text x="291" y="980" fill="#c4a5ff" font-size="24" font-weight="710">Drill</text>
-    <text x="291" y="1015" fill="#aabdd0" font-size="21" font-weight="500">Replay variations of past incidents</text>
-    <path d="M89 1043H494" fill="none" stroke="#334563" stroke-width="1.4"/>
-    <text x="291" y="1088" fill="#c4a5ff" font-size="24" font-weight="710">Arena</text>
-    <text x="291" y="1124" fill="#aabdd0" font-size="21" font-weight="500">Compare defenses on simulated cases</text>
-    <text x="291" y="1160" fill="#aabdd0" font-size="19" font-weight="500">Report gaps in the current rules</text>
-    <text x="817" y="932" fill="#eef5fb" font-size="25" font-weight="700">AI-assisted evolution</text>
-    <rect x="591" y="957" width="428" height="107" rx="12" fill="#1e2339" stroke="#63568a" stroke-width="1.6"/>
-    <text x="617" y="997" fill="#c4a5ff" font-size="22" font-weight="760" text-anchor="start">learn</text>
-    <text x="617" y="1037" fill="#c4a5ff" font-size="22" font-weight="760" text-anchor="start">revise</text>
-    <text x="714" y="997" fill="#eef5fb" font-size="20" font-weight="550" text-anchor="start">Infer rules from examples</text>
-    <text x="714" y="1037" fill="#eef5fb" font-size="20" font-weight="550" text-anchor="start">Plan the next experiment</text>
-    <path d="M805 1064V1090" fill="none" stroke="#c4a5ff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#c4a5ff" transform="translate(805 1092) rotate(0)"/>
-    <rect x="591" y="1093" width="428" height="86" rx="12" fill="#182437" stroke="#4d6082" stroke-width="1.6"/>
-    <text x="805" y="1127" fill="#eef5fb" font-size="22" font-weight="690">Fixed evaluator</text>
-    <text x="805" y="1159" fill="#aabdd0" font-size="20" font-weight="500">Misses · False positives · Steps</text>
-    <path d="M1019 1136H1034Q1049 1136 1049 1121V1026Q1049 1011 1034 1011H1021" fill="none" stroke="#c4a5ff" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#c4a5ff" transform="translate(1020 1011) rotate(90)"/>
-  </g>
-  <g id="supply-chain">
-    <text x="38" y="1259" fill="#eef5fb" font-size="28" font-weight="700" text-anchor="start">Security advisories</text>
-    <text x="1082" y="1257" fill="#f7c35d" font-size="20" font-weight="600" text-anchor="end">Only registered actions can run</text>
-    <rect x="30" y="1286" width="236" height="100" rx="14" fill="#201f21" stroke="#55432b" stroke-width="1.6"/>
-    <text x="148" y="1326" fill="#f7c35d" font-size="22" font-weight="680">Advisories</text>
-    <text x="148" y="1360" fill="#eef5fb" font-size="19" font-weight="500">OSV · Optional feeds</text>
-    <path d="M266 1336h37" fill="none" stroke="#f7c35d" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#f7c35d" transform="translate(304 1336) rotate(-90)"/>
-    <rect x="305" y="1286" width="236" height="100" rx="14" fill="#201f21" stroke="#55432b" stroke-width="1.6"/>
-    <text x="423" y="1326" fill="#f7c35d" font-size="22" font-weight="680">Check impact</text>
-    <text x="423" y="1360" fill="#eef5fb" font-size="19" font-weight="500">Versions · SBOM</text>
-    <path d="M541 1336h37" fill="none" stroke="#f7c35d" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#f7c35d" transform="translate(579 1336) rotate(-90)"/>
-    <rect x="580" y="1286" width="236" height="100" rx="14" fill="#201f21" stroke="#55432b" stroke-width="1.6"/>
-    <text x="698" y="1326" fill="#f7c35d" font-size="22" font-weight="680">Notify operator</text>
-    <text x="698" y="1360" fill="#eef5fb" font-size="19" font-weight="500">Review · Approve</text>
-    <path d="M816 1336h37" fill="none" stroke="#f7c35d" stroke-width="2.6"/>
-    <path d="M-6 -10 0 0 6 -10Z" fill="#f7c35d" transform="translate(854 1336) rotate(-90)"/>
-    <rect x="855" y="1286" width="236" height="100" rx="14" fill="#201f21" stroke="#55432b" stroke-width="1.6"/>
-    <text x="973" y="1326" fill="#f7c35d" font-size="22" font-weight="680">Update</text>
-    <text x="973" y="1360" fill="#eef5fb" font-size="19" font-weight="500">Verify · Recover</text>
-  </g>
+  <rect x="1" y="1" width="1038" height="1112" rx="22" fill="#f8fafd" stroke="#d2dfed" stroke-width="2"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Adapters. Each integration is configured separately. -->
+    <g id="adapters">
+      <text x="32" y="45" class="heading">Where checks run</text>
+      <text x="1008" y="43" class="tag">Local decisions · No model calls</text>
+      <rect x="32" y="66" width="976" height="262" rx="14" class="box"/>
+      <path class="divider" d="M227 86v117 M422 86v117 M618 86v117 M813 86v117 M32 220h976 M520 236v76"/>
+      <g stroke="#195ac4" stroke-width="2.7" fill="none">
+        <g transform="translate(130 107)">
+          <rect x="-23" y="-19" width="46" height="15" rx="4"/>
+          <rect x="-23" y="4" width="46" height="15" rx="4"/>
+          <path d="M-15 -11.5h1m-1 23h1 M1 -11.5h13m-13 23h13"/>
+        </g>
+        <g transform="translate(325 107)">
+          <rect x="-11" y="-21" width="22" height="14" rx="3"/>
+          <path d="M0 -7V8 M-19 8V0H19V8"/>
+          <rect x="-25" y="8" width="12" height="12" rx="2"/>
+          <rect x="-6" y="8" width="12" height="12" rx="2"/>
+          <rect x="13" y="8" width="12" height="12" rx="2"/>
+        </g>
+        <g transform="translate(520 107)">
+          <ellipse cy="-14" rx="20" ry="7"/>
+          <path d="M-20 -14V14a20 7 0 0 0 40 0V-14 M-20 0a20 7 0 0 0 40 0"/>
+        </g>
+        <g transform="translate(715 107)">
+          <rect x="-24" y="-19" width="48" height="32" rx="4"/>
+          <path d="M0 13v8m-11 0h22M-24 5h48"/>
+        </g>
+        <g transform="translate(910 107)">
+          <circle cx="-13" cy="-15" r="6"/><circle cx="14" cy="-15" r="6"/><circle cx="-13" cy="16" r="6"/>
+          <path d="M-13 -9v19M14 -9Q14 0 1 0T-13 10"/>
+        </g>
+      </g>
+      <text class="label" x="130" y="157">Web &amp; API</text>
+      <text x="130" y="185">HTTP proxy</text>
+      <text x="130" y="207">Optional Rust Edge</text>
+      <text class="label" x="325" y="157">AI agents</text>
+      <text x="325" y="185">MCP proxy</text>
+      <text x="325" y="207">Tool hooks</text>
+      <text class="label" x="520" y="157">DB &amp; cache</text>
+      <text x="520" y="185">SQL commits</text>
+      <text x="520" y="207">Cache commands</text>
+      <text class="label" x="715" y="157">VDI &amp; VM</text>
+      <text x="715" y="185">Access broker</text>
+      <text x="715" y="207">VM permissions</text>
+      <text class="label" x="910" y="157">Git &amp; CI</text>
+      <text x="910" y="185">Receive hooks</text>
+      <text x="910" y="207">Job checks</text>
+      <text x="276" y="252" class="label">Optional WAF comparison</text>
+      <text x="276" y="281">Coraza + CRS on request copies</text>
+      <text x="276" y="306">Offline replay of recorded WAF decisions</text>
+      <text x="764" y="252" class="label">Service integrations</text>
+      <text x="764" y="281">Envoy checks HTTP and TCP</text>
+      <text x="764" y="306">OpenTelemetry · Logs, metrics and traces</text>
+    </g>
+    <!-- Evidence flows down. Changes return on the two blue paths. -->
+    <path class="feed" d="M520 329v37"/>
+    <path class="return" d="M177 369v-10q0-10-10-10H26q-10 0-10-10V166q0-10 10-10h3"/>
+    <path class="return" d="M863 369v-10q0-10 10-10h141q10 0 10-10V166q0-10-10-10h-3"/>
+    <g id="decisions">
+      <rect x="32" y="370" width="290" height="94" rx="13" class="active"/>
+      <text x="177" y="409" class="label blue">Local rule engine</text>
+      <text x="177" y="439">Rules and session history</text>
+      <rect x="352" y="370" width="336" height="94" rx="13" class="box"/>
+      <text x="520" y="399" class="label">Selected evidence</text>
+      <text x="520" y="426">Incidents and normal samples</text>
+      <text x="520" y="449">Identity, host and network signals</text>
+      <rect x="718" y="370" width="290" height="94" rx="13" class="active"/>
+      <text x="863" y="409" class="label blue">Site policy engine</text>
+      <text x="863" y="439">Signed policy and live signals</text>
+    </g>
+    <path class="return" d="M177 526v-58"/>
+    <path class="return" d="M863 526v-58"/>
+    <path class="feed" d="M520 465v39"/>
+    <g id="defender">
+      <rect class="box" x="32" y="527" width="290" height="118" rx="13"/>
+      <text x="177" y="561" class="label blue">Web and agent rules</text>
+      <text x="177" y="593">Test on past traffic</text>
+      <text x="177" y="618">Observe live matches</text>
+      <rect x="357" y="507" width="326" height="157" rx="16" fill="#102947"/>
+      <text x="520" y="548" class="label white" style="font-size:30px">AI Defender</text>
+      <text x="520" y="579" class="white">Python background worker</text>
+      <path d="M379 596H661" stroke="#436486" stroke-width="1.5"/>
+      <text x="520" y="623" class="pale">AI Gateway</text>
+      <text x="520" y="647" class="pale">Roles, permissions and budgets</text>
+      <rect class="box" x="718" y="527" width="290" height="118" rx="13"/>
+      <text x="863" y="561" class="label blue">Enterprise policies</text>
+      <text x="863" y="593">Independent validation</text>
+      <text x="863" y="618">Signed approval and pilot</text>
+      <path class="return" d="M683 586h31"/>
+      <path class="return" d="M357 586h-31"/>
+    </g>
+    <path d="M520 665v35" class="feed" stroke-dasharray="5 6"/>
+    <g id="memory">
+      <rect x="266" y="705" width="508" height="85" rx="13" class="box"/>
+      <text x="520" y="738" class="label">Memory Dreaming</text>
+      <text x="520" y="768">Use past results to prioritize experiments</text>
+    </g>
+    <path class="feed" d="M520 791v33" stroke-dasharray="5 6"/>
+    <path class="return" d="M135 850V697Q135 682 150 682H410Q418 682 418 674V667"/>
+    <path class="return" d="M905 850V697Q905 682 890 682H630Q622 682 622 674V667"/>
+    <rect x="34" y="718" width="213" height="58" fill="#f8fafd"/>
+    <text x="135" y="742" class="pair">Misses and</text>
+    <text x="135" y="765" class="pair">false alarms</text>
+    <rect x="793" y="718" width="213" height="58" fill="#f8fafd"/>
+    <text x="905" y="742" class="pair">Accepted</text>
+    <text x="905" y="765" class="pair">learner</text>
+    <g id="isolated-trials">
+      <rect x="32" y="850" width="976" height="237" rx="15" fill="#fff" stroke="#6b8cbd" stroke-dasharray="6 7" stroke-width="2"/>
+      <rect x="366" y="827" width="308" height="42" rx="19" fill="#e2edff"/>
+      <text x="520" y="856" class="label blue">Isolated experiments</text>
+      <path d="M343 885v133 M696 885v133 M57 1038h926" class="divider"/>
+      <text x="188" y="905" class="label">Practice</text>
+      <text x="188" y="937" class="code">Drill</text>
+      <text x="188" y="961">Replay incident variants</text>
+      <text x="188" y="992" class="code">Arena League</text>
+      <text x="188" y="1016">Test a local policy replica</text>
+      <text x="520" y="905" class="label">Bounded self-improvement</text>
+      <text x="520" y="937" class="code">learn</text>
+      <text x="520" y="961">Infer rules from examples</text>
+      <text x="520" y="992" class="code">revise</text>
+      <text x="520" y="1016">Plan the next experiment</text>
+      <text x="852" y="905" class="label">Parallel research</text>
+      <text x="852" y="937" class="code">observe · sample</text>
+      <text x="852" y="961">Measure and weight cases</text>
+      <text x="852" y="992" class="code">allocate</text>
+      <text x="852" y="1016">Divide the compute budget</text>
+      <text x="520" y="1071" class="pair">Independent tests · Regression checks · Advisory scores cannot block traffic</text>
+    </g>
   </g>
 </svg>

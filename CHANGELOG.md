@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.0.3 (pre-release)
+
+This release includes the enterprise integrations, local training tools and offline review studies that followed 0.0.2. The [English](README.md) and [Korean](README.ko.md) guides now walk through the same order reports, MCP tool change and Git push.
+
+- Compare [review alerts based on event timing](docs/hyperagents.ko.md#ai가-새-관찰값을-만들면-실제-탐지가-늘어나는가) with a fixed research procedure on the same HTTP records. Both final candidates raised new false alarms and failed review. The experiment changed no blocking decisions.
+- Check [relationships between fields](docs/arena-league.ko.md) on a local policy replica. Recheck past decisions when comparing learners and count distinct decisions when evaluating [research schedules](benchmarks/external/OBSERVATIONS.md).
 
 - Add [workday review](benchmarks/external/workday/README.md) across five channels, weekly workload simulation and restartable scoped memory. Publish six model turns and two held-out evaluations. Distinguish policy, transport and service outcomes in the loopback fixture.
 

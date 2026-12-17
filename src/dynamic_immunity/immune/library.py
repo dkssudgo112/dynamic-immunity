@@ -104,7 +104,7 @@ def fetch(name):
         conn.request(
             "GET",
             path.path + ("?" + path.query if path.query else ""),
-            headers={"User-Agent": "Dynamic-Immunity/0.0.2 research-library", "Accept-Encoding": "identity"},
+            headers={"User-Agent": "Dynamic-Immunity/0.0.3 research-library", "Accept-Encoding": "identity"},
         )
         response = conn.getresponse()
         expected = ("application/atom+xml", "application/xml", "text/xml") if name in SEARCHES else ("text/html",)
