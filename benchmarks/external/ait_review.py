@@ -34,11 +34,11 @@ SITES = ("cup", "insect", "onion", "spiral")
 
 @lru_cache(maxsize=4096)
 def timestamp(field):
-    # AIT-LDS v1.0 uses two months in UTC. Avoid process locale dependencies.
+    # The pinned AIT-LDS access logs use January through March in UTC.
     day, month, stamp = field.split(b"/")
     year, h, m, s = stamp.removesuffix(b" +0000").split(b":")
     require(field.endswith(b" +0000"))
-    dt = datetime(int(year), {b"Feb": 2, b"Mar": 3}[month], int(day), int(h), int(m), int(s), tzinfo=timezone.utc)
+    dt = datetime(int(year), {b"Jan": 1, b"Feb": 2, b"Mar": 3}[month], int(day), int(h), int(m), int(s), tzinfo=timezone.utc)
     return int(dt.timestamp())
 
 
@@ -97,7 +97,7 @@ def describe(added):
     return result
 
 
-def collect(archive, site, expected, hashes, tools):
+def collect(archive, site, expected, hashes, tools, *, reader=entries):
     records = []
     missing = Counter()
     with ExitStack() as stack:
@@ -109,7 +109,7 @@ def collect(archive, site, expected, hashes, tools):
                 [program, conf, crs], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 env={**{k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP") if k in os.environ}, "GOMAXPROCS": "1"},
             ))
-        for t, index, label, parsed in entries(archive, site, hashes):
+        for t, index, label, parsed in reader(archive, site, hashes):
             if not parsed:
                 missing[label] += 1
                 continue

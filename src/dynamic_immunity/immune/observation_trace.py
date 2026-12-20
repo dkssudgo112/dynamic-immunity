@@ -9,7 +9,7 @@ from functools import lru_cache
 from itertools import groupby
 
 from ..control.observation import FIELDS, TRACE_FIELDS, VOTE_FIELDS
-from . import context_window
+from . import context_window, review_gate
 from . import observer_model as model
 from .program import Program, check
 
@@ -29,7 +29,8 @@ def rules(spec):
 
 def units(proposal):
     """Charge separately for every timing and context program considered."""
-    return 1 + len(proposal.get("alternatives", ())) + len(proposal.get("contexts", ()))
+    return (1 + len(proposal.get("alternatives", ())) + len(proposal.get("contexts", ()))
+            + len(proposal.get("confirmations", ())))
 
 
 class Measurement:
@@ -61,6 +62,7 @@ class Measurement:
 def detector(rule):
     """Reconstruct a frozen decision. Timing and context have disjoint inputs."""
     check("context" not in rule or "window" in rule)
+    check("confirm" not in rule or "context" in rule)
     if "window" in rule:
         check("condition" not in rule and rule["cells"] == [1])
         if "context" in rule:
@@ -326,11 +328,13 @@ def calibrate_window(fit, dev, before, measure, cut, source, feedback, *, cross_
     return rule
 
 
-def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contexts=(), abstain=False, bands=False):
+def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contexts=(), abstain=False, bands=False,
+                       confirmations=(), confirmation_rank=None):
     """Rank up to four predeclared measurements on the same development decisions."""
     check(1 <= len(codes) <= MAX_RULES and (not contexts or len(contexts) == len(codes)))
     check(type(abstain) is bool and (not abstain or contexts))
     check(type(bands) is bool and (not bands or contexts))
+    check(bool(confirmations) == (confirmation_rank is not None) and (not confirmations or bands))
     check(len(set(zip(codes, contexts, strict=True) if contexts else codes)) == len(codes))
     rank = window_ranker(source, cross_category=True)
     candidates = []
@@ -354,6 +358,17 @@ def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contex
         candidates.append((order, measure, rule, evidence))
     _, winner, rule, evidence = max(candidates, key=lambda option: option[0])
     feedback.update(evidence, comparisons=reports)
+    if confirmations and rule["cells"]:
+        # Learn a veto on the winner only. Never search for a more convenient
+        # measurement after a confirmation failed its independent constraints.
+        study = review_gate.Study([rule], fit, dev, before)
+        details = {}
+        confirm = study.select(confirmations, confirmation_rank, details)
+        feedback["confirmation"] = details
+        if confirm is None:
+            rule = {"code": winner.code, "cut": cut, "cells": []}
+        else:
+            rule = dict(rule, confirm=confirm)
     return winner, rule
 
 
@@ -390,7 +405,8 @@ def recovery_check(fit, dev, before, proposal, rule):
     codes = (proposal["code"], *proposal.get("alternatives", ()))
     _, selected = select_measurement(training, rows, prior, codes, rule["cut"], proposal["window_rank"], {},
                                     contexts=proposal["contexts"], abstain=proposal.get("abstain", False),
-                                    bands=True)
+                                    bands=True, confirmations=proposal.get("confirmations", ()),
+                                    confirmation_rank=proposal.get("confirmation_rank"))
     op = detector(selected) if selected["cells"] else None
     lost = {r[0] for r in cases[category] if op is None or not op(r[-1])}
     errors = {r[0] for r in fit if r[1] == category and not r[3] and op and op(r[-1])}
@@ -492,7 +508,7 @@ def validate(rows, before, after, rule):
 
 
 def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_category=False,
-          alternatives=(), contexts=(), abstain=False, bands=False):
+          alternatives=(), contexts=(), abstain=False, bands=False, confirmations=(), confirmation_rank=None):
     """Lock the incumbent and threshold. Only the isolated fit set supplies labels to learn."""
     old, cut = base["model"], base["cut"]
     existing = rules(old)
@@ -510,9 +526,11 @@ def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_cat
     check(not cross_category or (calibrated and window_rank is not None))
     check(not (alternatives or contexts) or cross_category)
     check(not (abstain or bands) or contexts)
+    check(not (confirmations or confirmation_rank is not None) or bands)
     if alternatives or contexts:
         measure, rule = select_measurement(fit, dev, before, codes, cut, window_rank, feedback,
-                                          contexts=contexts, abstain=abstain, bands=bands)
+                                          contexts=contexts, abstain=abstain, bands=bands,
+                                          confirmations=confirmations, confirmation_rank=confirmation_rank)
     else:
         measure = Measurement(code, ages_only=calibrated)
         if window_rank is not None:

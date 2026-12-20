@@ -96,7 +96,8 @@ def packet(study, bank):
                                     and study.get("timing") else None),
         "prior_traces": [
             {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
-             **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain", "bands") if k in item}}
+             **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain", "bands",
+                                      "confirmations", "confirmation_rank") if k in item}}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -246,6 +247,8 @@ def _identity(job):
                     for option in ("abstain", "bands"):
                         if proposal.get(option):
                             parts.append({option: True})
+                    if "confirmations" in proposal:
+                        parts.extend((proposal["confirmations"], proposal["confirmation_rank"]))
     return memory.fingerprint(parts)
 
 
@@ -323,6 +326,10 @@ def _record(bank, trial, baseline, *, study_id=None):
                         if trial["proposal"].get(option):
                             item[option] = True
                             key.append({option: True})
+                    if "confirmations" in trial["proposal"]:
+                        item["confirmations"] = [trial["model"]["traces"][-1]["confirm"]]
+                        item["confirmation_rank"] = trial["proposal"]["confirmation_rank"]
+                        key.extend((item["confirmations"], item["confirmation_rank"]))
         bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
@@ -541,6 +548,8 @@ def record_verdict(bank, trial, test, passed):
         result = "conflict with a confirmed normal outside the fit sample"
     elif not test.get("trace", {}).get("recovery", {}).get("passed", True):
         result = "selection failed without its largest recovered category"
+    elif not test.get("trace", {}).get("confirmation", {}).get("passed", True):
+        result = "confirmation withheld incidents covered by the original proposal"
     elif "invalid" in test:
         result = "failed on independent inputs"
     else:

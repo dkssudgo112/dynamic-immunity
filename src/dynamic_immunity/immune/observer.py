@@ -11,7 +11,7 @@ from ..control import observation as events
 from ..control.long_cases import DAY
 from ..control.observation import ACTIVE, SETTINGS, STUDY
 from ..defender.providers import ProviderError, extract_json
-from . import context_window, library, observation_trace, review_choice
+from . import context_window, library, observation_trace, review_choice, review_gate
 from . import observer_model as model
 from . import research_lab as lab
 from .program import Invalid, check
@@ -139,6 +139,18 @@ and exposure refer to both boundaries. Vetoes and support still apply.
 After freezing, the evaluator also removes the largest recovered mixed
 category from fit and development. Reselecting without it must still recover
 those conflicts without new alerts on withheld fit normals in that category.
+With bands, confirmations may contain 1 to 4 def observe(counts) programs.
+They return [0] to withhold ONLY the proposed new alert or [1] to keep it.
+Inputs 0..5 are the six completed review counts and gaps, 6..17 are actor ages
+and 18..29 are same-shape ages. No other fields are visible. Both removing
+reviews and removing ages must affect decisions on observed examples. All
+recovered fit conflicts and independent support must survive. Each program
+costs one unit. Supply confirmation_rank as def rank(counts), zero abstains.
+It ranks eligible filters by fit subjects, mixed subjects, dev gain, dev
+categories, unseen gain, gain outside the largest category, prior normal
+alerts, unresolved repeats, unresolved first events, decisions changed
+without reviews, decisions changed without ages, and repeated dev gains.
+Prior history metrics 6..8 are zero unless an offline evaluator supplies it.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -358,6 +370,10 @@ def brief(engine, study=None):
                             for option in ("abstain", "bands"):
                                 if trial["proposal"].get(option):
                                     report[option] = True
+                            if "confirmations" in trial["proposal"]:
+                                report["confirmations"] = trial["proposal"]["confirmations"]
+                                report["confirmation_rank"] = trial["proposal"]["confirmation_rank"]
+                                report["confirmed_by"] = trial["model"]["traces"][-1].get("confirm")
                         if "alternatives" in trial["proposal"]:
                             report["alternatives"] = trial["proposal"]["alternatives"]
                             rule = trial["model"]["traces"][-1]
@@ -414,7 +430,7 @@ def brief(engine, study=None):
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
     optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category",
-                "alternatives", "contexts", "abstain", "bands"}
+                "alternatives", "contexts", "abstain", "bands", "confirmations", "confirmation_rank"}
     check(type(proposal) is dict and set(proposal) - optional == required)
     if "cross_category" in proposal:
         check(proposal["cross_category"] is True and "window_rank" in proposal)
@@ -430,6 +446,16 @@ def validate(proposal, tools=(), *, compile_program=True):
     for option in ("abstain", "bands"):
         if option in proposal:
             check(proposal[option] is True and "contexts" in proposal)
+    if "confirmations" in proposal or "confirmation_rank" in proposal:
+        gates = proposal.get("confirmations")
+        rank = proposal.get("confirmation_rank")
+        check(proposal.get("bands") and type(gates) is list and 1 <= len(gates) <= 4)
+        check(all(type(code) is str and 0 < len(code) <= 1600 for code in gates))
+        check(len(set(gates)) == len(gates) and type(rank) is str and 0 < len(rank) <= 1600)
+        if compile_program:
+            for code in gates:
+                review_gate.Confirmation(code)
+            review_gate.ranker(rank)
     if "contexts" in proposal:
         contexts = proposal["contexts"]
         check("cross_category" in proposal and type(contexts) is list
@@ -496,7 +522,9 @@ def _trial(study, job):
                                            alternatives=proposal.get("alternatives", ()),
                                            contexts=proposal.get("contexts", ()),
                                            abstain=proposal.get("abstain", False),
-                                           bands=proposal.get("bands", False))
+                                           bands=proposal.get("bands", False),
+                                           confirmations=proposal.get("confirmations", ()),
+                                           confirmation_rank=proposal.get("confirmation_rank"))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
@@ -654,6 +682,10 @@ def assess(engine):
                     )
                     test["trace"]["recovery"] = stability
                     delta["passed"] = delta["passed"] and stability["passed"]
+                if "confirm" in rule:
+                    audit = review_gate.audit(rule, rows, before, after)
+                    test["trace"]["confirmation"] = audit
+                    delta["passed"] = delta["passed"] and audit["passed"]
                 if delta["new_false"] and best["proposal"].get("cross_category"):
                     test["trace"]["conflicts"] = observation_trace.conflicting_alerts(rows, before, after, rule)
         if best["method"] == "supported":
@@ -830,6 +862,11 @@ def _summary(study):
     if "trace" in evidence:
         context += (f"Prior event ages · {evidence['trace']['cells']} supported outputs · "
                     f"{delta['gained']} additional incidents flagged at the original review threshold\n")
+        if "confirmation" in evidence["trace"]:
+            audit = evidence["trace"]["confirmation"]
+            context += (f"Proposed alerts withheld · {audit['withheld']['incident']} incidents · "
+                        f"{audit['withheld']['normal']} normal cases · "
+                        f"{audit['only_with_reviews']['incident']} detections depend on earlier reviews\n")
     if support:
         context = (f"New categories at the same threshold · false alerts resolved {support['restored']} · "
                    f"detections lost {support['lost']}\n")

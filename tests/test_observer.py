@@ -418,18 +418,23 @@ class Trial(control.Isolated):
         self.assertEqual(state["spent"], lab.MAX_UNITS - 1)
         self.assertEqual(state["trials"][0]["rejected"], "resource limit")
 
-    def context_study(self, *, veto=False, bands=False, groups=3):
+    def context_study(self, *, veto=False, bands=False, groups=3, confirmation=None, withheld=False):
         study = self.window_study()
         for phase, rows in enumerate(study["parts"]):
             for j, row in enumerate(rows):
                 row[1] = f"c-{phase}-{j % groups}"
                 row[5][0] = 7 if row[3] else 2
                 row[5][m.WITH_FOLLOWUP] = 4
+                if confirmation:
+                    row[5][25] = row[5][27] = 2
             if phase == 0:
                 # A normal with the same original inputs as an incident, at another pace.
                 self.assertEqual(rows[0][3], 0)
                 rows[0][5][0] = 7
                 rows[0][5][m.WITH_FOLLOWUP] = 6
+            if phase == 2 and withheld:
+                example = next(r[5] for r in rows if r[3])
+                example[25] = example[27] = 1
         if veto:
             study["trace_controls"] = [list(next(r[5] for r in study["parts"][2] if r[3]))]
         observer._save(self.engine, study)
@@ -440,8 +445,47 @@ class Trial(control.Isolated):
                     window_rank=rank, contexts=[m.ZERO, context], abstain=True)
         if bands:
             plan["bands"] = True
+        if confirmation:
+            plan.update(confirmations=[m.ZERO, confirmation], confirmation_rank="def rank(counts):\n    return [counts[2]]")
         observer.write(self.engine, proposal=plan)
         return context
+
+    def test_confirmations_pay_for_both_options_and_only_the_winner_reaches_review(self):
+        code = "def observe(counts):\n    return [counts[2]>=2 and counts[6]>0]"
+        self.context_study(bands=True, groups=5, confirmation=code)
+        study, _ = observer._read(self.engine)
+        self.assertEqual(study["spent"], 6)
+        report = observer.brief(self.engine)
+        self.assertEqual(report["attempts"][0]["confirmed_by"], code)
+        self.assertEqual(report["campaign"]["prior_traces"][0]["confirmations"], [code])
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        test = observer.assess(self.engine)
+        self.assertTrue(test["changes"]["passed"])
+        self.assertEqual(test["trace"]["confirmation"]["only_with_reviews"]["incident"], 11)
+        self.assertTrue(test["trace"]["recovery"]["passed"])
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review, _ = observer._read(self.engine)
+        self.assertIn("11 detections depend on earlier reviews", observer._summary(review)[1])
+        observer.change(self.engine, review["candidate"]["proof"])
+        active, = observer._active(self.store)["record"]["model"]["traces"]
+        self.assertEqual(active["confirm"], code)
+        self.assertNotIn("confirmation_rank", active)
+
+    def test_confirmed_loss_rejects_addition_even_when_all_incumbent_hits_survive(self):
+        code = "def observe(counts):\n    return [counts[2]>=2 and counts[6]>0]"
+        self.context_study(bands=True, groups=5, confirmation=code, withheld=True)
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        report = observer.assess(self.engine)
+        self.assertEqual(report["changes"]["lost"], 0)
+        self.assertEqual(report["changes"]["gained"], 10)
+        self.assertTrue(report["trace"]["recovery"]["passed"])
+        self.assertEqual(report["trace"]["confirmation"]["withheld"]["incident"], 1)
+        self.assertFalse(report["changes"]["passed"])
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        bank = self.store.get(lab.ARCHIVE)
+        self.assertIn("confirmation withheld incidents", bank["past"][-1]["result"])
+        self.assertNotIn("only_with_reviews", json.dumps(bank))
 
     def test_category_refit_can_veto_a_perfect_independent_period_without_reselection(self):
         self.context_study(bands=True)

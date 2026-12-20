@@ -8,6 +8,7 @@ from itertools import groupby
 
 from . import observer_model as model
 from .program import check
+from .review_gate import Confirmation
 
 FIELDS = ("fit_subjects", "fit_categories", "conflicting_subjects", "dev_gain",
           "dev_categories", "dev_unseen", "dev_outside_largest", "fit_outside_largest",
@@ -31,11 +32,15 @@ def detector(rule, measure):
     check(type(time) is int and 0 <= time <= 255)
     check(type(minimum) is int and type(maximum) is int and floor <= minimum <= maximum <= 255)
     context = sensor(rule["context"])
+    confirm = None
+    if "confirm" in rule:
+        check("maximum" in window)
+        confirm = Confirmation(rule["confirm"])
 
     def match(vector):
         check(len(vector) == model.WITH_TRACE)
         return int(any(vector[model.WITH_FOLLOWUP:]) and measure(vector) == time
-                   and minimum <= context(vector)[0] <= maximum)
+                   and minimum <= context(vector)[0] <= maximum and (confirm is None or confirm(vector)))
 
     return match
 
