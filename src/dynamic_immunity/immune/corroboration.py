@@ -116,6 +116,8 @@ def project(values, features):
 
 class Policy:
     """Only finite projections on named bits. No code, conditions or paths from a model."""
+    fields = FIELDS
+
     def __init__(self, stages):
         require(type(stages) is list and len(stages) <= 12)
         self.rules = []
@@ -123,7 +125,7 @@ class Policy:
             exact(stage, ("features", "cells"))
             features, cells = stage["features"], stage["cells"]
             require(type(features) is list and 1 <= len(features) <= 8)
-            require(all(type(x) is int and 0 <= x < len(FIELDS) for x in features))
+            require(all(type(x) is int and 0 <= x < len(self.fields) for x in features))
             require(features == sorted(set(features)))
             require(type(cells) is list and 1 <= len(cells) <= 2 ** len(features))
             require(all(type(x) is int and 0 <= x < 2 ** len(features) for x in cells))
@@ -147,6 +149,7 @@ class Example:
     values: tuple
     verdict: int
     late: bool
+    before_split: bool = True
 
 
 METRICS = ("actors", "masked_actors", "future", "hits", "masked_hits", "records", "outside_largest",
@@ -177,19 +180,19 @@ def eligible(support, values, masked):
     return bool(values[6])
 
 
-def fit(rows, features, method, previous, *, early=False):
+def fit(rows, features, method, previous, *, early=False, accepts=eligible):
     """Count a subject once, even across views. Negative vetoes include both views."""
     support = defaultdict(set)
     periods = defaultdict(set)
     veto = set()
     for i, case in enumerate(rows):
-        if early and case.late:
+        if early and (case.late or not case.before_split):
             continue
         for m, v in enumerate((case.values, mask(case.values))):
             cell = project(v, features)
             if case.verdict != 1:
                 veto.add(cell)
-            elif (i, m) not in previous and eligible(method, v, m):
+            elif (i, m) not in previous and accepts(method, v, m):
                 support[cell].add((case.source, case.actor))
                 periods[cell].add(case.late)
     keep = {k for k, actors in support.items()
@@ -197,13 +200,16 @@ def fit(rows, features, method, previous, *, early=False):
     return sorted(keep), min((len(support[k]) for k in keep), default=0), len(support.keys() & veto)
 
 
-def captures(rows, policy):
-    model = Policy(policy)
+def captures(rows, policy, policy_type=Policy):
+    model = policy_type(policy)
     return {(i, m) for i, case in enumerate(rows) for m, v in enumerate((case.values, mask(case.values)))
             if model.match(v)}
 
 
 class Study:
+    policy_type = Policy
+    accepts = staticmethod(eligible)
+
     def __init__(self, rows):
         self.rows = list(rows)
         require(len(self.rows) == len({(r.source, r.line) for r in self.rows}) > 0)
@@ -214,11 +220,11 @@ class Study:
     def candidate(self, old, key, features, method):
         parent, restricted = self.paths[old]
         already, seen = self.decisions[old]
-        cells, weakest, clashes = fit(self.rows, features, method, already)
-        initial, _, _ = fit(self.rows, features, method, seen, early=True)
+        cells, weakest, clashes = fit(self.rows, features, method, already, accepts=self.accepts)
+        initial, _, _ = fit(self.rows, features, method, seen, early=True, accepts=self.accepts)
         full = parent + ([dict(features=features, cells=cells)] if cells else [])
         early = restricted + ([dict(features=features, cells=initial)] if initial else [])
-        chosen, history = captures(self.rows, full), captures(self.rows, early)
+        chosen, history = captures(self.rows, full, self.policy_type), captures(self.rows, early, self.policy_type)
         require(already <= chosen and seen <= history)
         gain = chosen - already
         main = {i for i, v in gain if not v}

@@ -7,7 +7,7 @@ from heapq import heappop, heappush
 from pathlib import Path
 
 from . import flow_review as flow
-from .corroboration import Audit
+from .corroboration import Audit, Replacement
 from .flow_evidence import read_feedback
 from .model import canonical, digest, exact, parse, require
 from .review_schedule import activities
@@ -80,7 +80,8 @@ class Evidence:
 
 
 def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, references, after,
-         corroborate=None, candidate_feedback=None, training=None):
+         corroborate=None, candidate_feedback=None, training=None,
+         baseline_corroborate=None, baseline_candidate_feedback=None):
     require(type(after) is int and after >= 0 and (not after or references))
     rules, compiled = policy_for(policy)
     version = digest(["review-hour-v1", flows, FIELDS, CONTEXT, rules])
@@ -92,6 +93,12 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
     follow = FollowUp()
     require(corroborate is not None or candidate_feedback is None)
     extra = Audit(corroborate, candidate_feedback, now, version) if corroborate is not None else None
+    replacement = None
+    if baseline_corroborate is not None:
+        require(extra is not None and training is None)
+        replacement = Replacement(baseline_corroborate, baseline_candidate_feedback, now, version, extra)
+    else:
+        require(baseline_candidate_feedback is None)
     if training is not None:
         training.attach(extra)
     first_t = last_t = None
@@ -152,6 +159,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                 require(stamp >= issued)
                 if extra is not None:
                     extra.record(line, row, ticket, issued, stamp, verdict)
+                if replacement is not None:
+                    replacement.baseline.record(line, row, ticket, issued, stamp, verdict)
                 if verdict == "incident":
                     actors.add(row[1])
                     follow.submit((row[1], row[3]), ticket, issued, stamp)
@@ -171,6 +180,10 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                     require(stamp >= t)
                     if extra is not None:
                         extra.record(i, row, ticket, t, stamp, result, warning=True)
+                    if replacement is not None:
+                        replacement.baseline.record(i, row, ticket, t, stamp, result, warning=True)
+                        if result == "incident":
+                            replacement.primary(actor, t)
                     require(card.get("verdict", "unreviewed") in ("unreviewed", result))
                     if result == "incident":
                         warned.add(actor)
@@ -180,6 +193,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                 card.update(warning_ticket=ticket, warning_verdict=result, based_on=source[1], ready=source[0])
             if extra is not None:
                 additional = extra.inspect(i, row, prefix, source is not None, card)
+                if replacement is not None:
+                    replacement.inspect(i, row, prefix, source is not None, card)
                 if additional is not None:
                     audit.add(i, actor, additional)
                     counts["warnings"] += 1
@@ -207,6 +222,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
     report["rules"] = exposure
     if extra is not None:
         report["corroboration"] = extra.report()
+        if replacement is not None:
+            report["replacement"] = replacement.report(report["corroboration"], counts)
     if references:
         report.update(references=cards, more=more)
     return report
@@ -214,13 +231,15 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
 
 def review(path, now, *, flows=False, policy=None, feedback=None, warning_feedback=None, references=False,
            after=0, compare=None, baseline_feedback=None, baseline_warning_feedback=None,
-           corroborate=None, candidate_feedback=None):
+           corroborate=None, candidate_feedback=None, baseline_corroborate=None, baseline_candidate_feedback=None):
     require(compare in (None, "multiscale"))
     require(compare or (baseline_feedback is None and baseline_warning_feedback is None))
+    require(compare is None or baseline_corroborate is None)
     audit = Evidence()
     outcome = _run(path, now, audit, flows=flows, policy=policy, feedback=feedback,
                    warning_feedback=warning_feedback, references=references, after=after,
-                   corroborate=corroborate, candidate_feedback=candidate_feedback)
+                   corroborate=corroborate, candidate_feedback=candidate_feedback,
+                   baseline_corroborate=baseline_corroborate, baseline_candidate_feedback=baseline_candidate_feedback)
     if not compare:
         return outcome
     previous = Evidence()

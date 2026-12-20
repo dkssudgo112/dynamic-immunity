@@ -46,7 +46,7 @@ def changes(current, previous):
                 later=sum(first[k] > times[k] for k in shared))
 
 
-def score(trial, traces):
+def score(trial, traces, *, compile_policy=None):
     samples = list(chain.from_iterable(x.cases for x in traces))
     require(len(set(t.key for t in traces)) == len(traces))
     protected = [{(t.key, i) for t in traces for i, y in t.warnings.items() if y == j} for j in (1, 0, 2)]
@@ -55,7 +55,7 @@ def score(trial, traces):
     paths = {k + str(step["generation"]): code for step in trial["steps"] for k, code in step["chosen"].items()}
     paths["first"] = paths["fixed1"]
     for name, stages in {**trial["policies"], "all": []}.items():
-        policy = Policy(stages)
+        policy = Policy(stages) if compile_policy is None else compile_policy(name, stages)
         outcomes = [s.copy() for s in protected]
         patterns, buckets = Contrasts(), Contrasts()
         first = times.copy()

@@ -37,7 +37,7 @@ class Trace:
     pending: int
 
 
-def collect(key, rows, train=False):
+def collect(key, rows, train=False, *, witness=Witness):
     peers = array("I", [0])
     actions = array("I", [0])
     peer_ids, verbs = {}, {None: 0}
@@ -49,12 +49,12 @@ def collect(key, rows, train=False):
             yield t, a, b, c, y
 
     r = Recording(key, stream(), train=train)
-    return trace(key, r, peers, actions, train)
+    return trace(key, r, peers, actions, train, witness=witness)
 
 
-def trace(key, r, peers, actions, train=False):
+def trace(key, r, peers, actions, train=False, *, witness=Witness):
     base = evaluate([r], [])
-    watched = Witness(missing=0)
+    watched = witness(missing=0)
     first = {}
     grades = {}
     for (_, line), issued in base.picks.items():
@@ -66,29 +66,30 @@ def trace(key, r, peers, actions, train=False):
     for i in range(1, len(r.labels)):
         t, a, b, c, y = r.stamp[i], r.actor[i], peers[i], actions[i], r.labels[i]
         protected = (key, i) in base.alerts
-        case = watched.observe(t, a, b, c, existing=protected)
         if protected:
             grades[i] = y
             if y != 2:
                 watched.submit(a, b, c, i, str(i), t + HOUR, y == 1, warning=True)
             if y == 1:
                 first.setdefault(a, t)
+        case = watched.observe(t, a, b, c, existing=protected)
         if case is not None:
             if train and t + HOUR >= end:
                 pending += 1
             else:
-                cases.append(Example(key, i, a, t, case.ready, case.values, y,
-                                     t >= (r.stamp[1] + end) // 2))
+                split = (r.stamp[1] + end) // 2
+                cases.append(Example(key, i, a, t, case.ready, case.values, y, t >= split,
+                                     witness is Witness or t + HOUR < split))
     require(len({x.line for x in cases}) == len(cases) and not {x.line for x in cases} & grades.keys())
     return Trace(key, len(r.labels) - 1, [r.labels.count(i) - int(i == 2) for i in range(3)],
                  {line: at for (_, line), at in base.picks.items()}, grades, first, cases, pending)
 
 
-def development(directory, transactions, scratch):
+def development(directory, transactions, scratch, *, witness=Witness):
     traces = []
     for key, events in past(directory):
-        traces.append(collect(key, ((r[0], r[1], r[2], r[3], r[-1]) for r in ordered(events, scratch)), True))
-    traces.append(collect("payments", sorted(payments(transactions, True), key=itemgetter(0)), True))
+        traces.append(collect(key, ((r[0], r[1], r[2], r[3], r[-1]) for r in ordered(events, scratch)), True, witness=witness))
+    traces.append(collect("payments", sorted(payments(transactions, True), key=itemgetter(0)), True, witness=witness))
     require(len(traces) == 18 and sum(len(r.picks) for r in traces) == 26_858)
     return traces
 
@@ -147,7 +148,7 @@ def holdout(directory):
                 require(len({row[-1] for row in rows}) == 1, "ambiguous label on duplicate flow")
             yield "dns", ((t, a, b, c, y) for t, _, a, b, c, y in events)
 
-def network_regression(directory, scratch):
+def network_regression(directory, scratch, *, witness=Witness):
     """Rejoin the original protected schedule. Only the extra evidence knows which code was absent."""
     from tempfile import TemporaryDirectory
     from webids_sources import ROW, entries, prepare
@@ -163,7 +164,7 @@ def network_regression(directory, scratch):
         for _, _, peer, service, _ in entries(path, ROW):
             peers.append(peer)
             actions.append(0 if service == missing else service + 1)
-        result = trace("webids", series, peers, actions)
+        result = trace("webids", series, peers, actions, witness=witness)
         original = json.loads((INPUTS.parents[1] / "results" / "hourly-webids.json").read_text(encoding="utf-8"))
         expected = original["report"]["results"]["multi"]
         require(digest(sorted(("webids", line, at) for line, at in result.picks.items())) == expected["picks"])

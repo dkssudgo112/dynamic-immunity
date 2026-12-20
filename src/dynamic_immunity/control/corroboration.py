@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..immune.corroboration import Contrasts, Example, FIELDS, METRICS, SUPPORT, Policy, Study, Witness, project
 from ..immune.hourly import HOUR
+from ..immune import normal_history as normal
 from .flow_evidence import read_feedback
 from .model import HEX, digest, exact, parse, require
 
@@ -15,11 +16,14 @@ class Audit:
         with Path(path).open("rb") as stream:
             data = parse(stream.read(32769), 32768)
         exact(data, ("format", "fields", "missing_action", "stages"))
-        require(data["format"] == "di.corroboration.v1" and data["fields"] == list(FIELDS))
+        require(data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
+        self.timed = data["format"] == "di.corroboration.v2"
+        policy = normal.NormalPolicy if self.timed else Policy
+        require(data["fields"] == list(policy.fields))
         missing = data["missing_action"]
         require(missing is None or type(missing) is str and HEX.fullmatch(missing))
-        self.witness = Witness(missing)
-        self.policy = Policy(data["stages"])
+        self.witness = (normal.NormalWitness if self.timed else Witness)(missing)
+        self.policy = policy(data["stages"])
         self.version = digest(["independent-opportunity-v1", schedule, data])
         self.graded = read_feedback(feedback, now)
         self.outcomes = Counter()
@@ -27,6 +31,12 @@ class Audit:
         self.evidence = Contrasts()
         self.all_cases = Contrasts()
         self.sink = None
+        if self.timed:
+            self.strata = Counter()
+            self.original = Contrasts()
+            self.selected_original = Contrasts()
+            self.context = Counter(dict.fromkeys(("timed_actor", "timed_peer", "no_interval",
+                                                  "added_timed", "added_without_interval"), 0))
         self.stats = Counter(dict.fromkeys(("opportunities", "missing_action", "earlier_confirmation",
                                             "added", "added_missing", "added_incident", "added_normal",
                                             "added_unreviewed", "withheld_incident", "withheld_normal",
@@ -44,7 +54,12 @@ class Audit:
         if proof is None:
             return None
         stage = self.policy.match(proof.values)
-        token = digest([self.version, i, prefix, proof.ticket, proof.ready, proof.values, proof.confirmed])
+        identity = [self.version, i, prefix, proof.ticket, proof.ready, proof.values, proof.confirmed]
+        if self.timed:
+            # Prefix fixes event contents. Bind the particular subset confirmed normal too.
+            observations = self.witness.samples.get(actor, {})
+            identity.append(sorted(n for s, (n, _, _) in observations.items() if s >= t - normal.WINDOW))
+        token = digest(identity)
         grade = "unreviewed"
         stamp = None
         if token in self.graded:
@@ -52,9 +67,21 @@ class Audit:
             require(stamp >= t and card.get("verdict", "unreviewed") in ("unreviewed", grade))
         if self.sink is not None:
             self.sink(i, actor, t, proof, grade, stamp)
-        evidence = project(proof.values, range(len(FIELDS)))
+        evidence = project(proof.values, range(len(self.policy.fields)))
         verdict = ("normal", "incident", "unreviewed").index(grade)
         self.all_cases.add(evidence, verdict)
+        if self.timed:
+            original = proof.values[:len(FIELDS)]
+            self.original.add(original, verdict)
+            timed = bool(proof.values[22])
+            self.strata[timed, bool(proof.values[4]), bool(stage), grade] += 1
+            self.context["timed_actor"] += int(timed)
+            self.context["timed_peer"] += proof.values[29]
+            self.context["no_interval"] += int(not timed)
+            if stage:
+                self.selected_original.add(original, verdict)
+                self.context["added_timed" if timed else "added_without_interval"] += 1
+            card.update(normal_interval=timed, normal_peer_interval=bool(proof.values[29]))
         if stage:
             features = self.policy.rules[stage - 1][0]
             region = stage, project(proof.values, features)
@@ -73,6 +100,16 @@ class Audit:
                     risk_ticket=proof.ticket, risk_ready=proof.ready, prior_warning_ready=proof.confirmed,
                     missing_action=bool(proof.values[4]))
         return grade if stage else None
+
+    def _controls(self):
+        groups = []
+        for timed, missing in sorted({k[:2] for k in self.strata}):
+            counts = [sum(self.strata[timed, missing, active, grade]
+                          for grade in ("normal", "incident", "unreviewed")) for active in (False, True)]
+            normals = self.strata[timed, missing, False, "normal"]
+            groups.append(dict(timed_actor=timed, missing_action=missing, added=counts[1], withheld=counts[0],
+                               withheld_normal=normals, without_control=bool(counts[1] and not normals)))
+        return groups
 
     def report(self):
         require(not self.graded)
@@ -97,14 +134,23 @@ class Audit:
             mixed = sum(bool(values[0] and values[1])
                         for (k, _), values in self.projection.groups.items() if k == stage)
             checks.append(dict(grades, mixed_cells=mixed))
-        return dict(state=state, policy=self.version, counts=dict(counts), fired=self.stages, stages=checks,
-                    contrasts=dict(rules=self.projection.report(), full=self.evidence.report(),
-                                   all_cases=self.all_cases.report()))
+        contrasts = dict(rules=self.projection.report(), full=self.evidence.report(),
+                         all_cases=self.all_cases.report())
+        result = dict(state=state, policy=self.version, counts=dict(counts), fired=self.stages,
+                      stages=checks, contrasts=contrasts)
+        if self.timed:
+            contrasts.update(original=self.selected_original.report(), original_all=self.original.report())
+            groups = self._controls()
+            if state == "independent_validation_required" and any(g["without_control"] for g in groups):
+                result["state"] = "missing_normal_controls"
+            result["normal_history"] = dict(self.context, controls=groups)
+        return result
 
 
 class History:
     """Keep only anonymous training bits and adjudicated outcomes. Nothing is persisted."""
-    def __init__(self):
+    def __init__(self, timed=False):
+        self.timed = timed
         self.rows = []
         self.pending = 0
         self.inputs = set()
@@ -115,7 +161,7 @@ class History:
 
     def attach(self, audit):
         require(audit is not None and not audit.policy.rules, "capture opportunities with empty stages")
-        require(self.template in (None, audit.version))
+        require(self.timed == audit.timed and self.template in (None, audit.version))
         self.template = audit.version
         self.missing = audit.witness.missing
         audit.sink = self.observe
@@ -136,7 +182,10 @@ class History:
                 continue
             # Never approve a cell using a late or absent outcome. Unknown is a veto.
             y = int(grade == "incident") if reviewed is not None and reviewed < last else 2
-            self.rows.append(Example(key, line, actor, t, proof.ready, proof.values, y, t >= (first + last) // 2))
+            split = (first + last) // 2
+            available = reviewed is not None and max(t + HOUR, reviewed) < split
+            self.rows.append(Example(key, line, actor, t, proof.ready, proof.values, y, t >= split,
+                                     not self.timed or available))
         self.batch.clear()
 
 
@@ -144,12 +193,14 @@ def proposals(path):
     with Path(path).open("rb") as f:
         obj = parse(f.read(16385), 16384)
     exact(obj, ("format", "rounds"))
-    require(obj["format"] == "di.corroboration-study.v1")
+    require(obj["format"] in ("di.corroboration-study.v1", "di.corroboration-study.v2"))
+    timed = obj["format"] == "di.corroboration-study.v2"
+    fields = normal.FIELDS if timed else FIELDS
     steps = obj["rounds"]
     require(type(steps) is list and 1 <= len(steps) <= 4)
     for step in steps:
         exact(step, ("features", "order", "support"))
-        require(step["support"] in SUPPORT)
+        require(step["support"] in (normal.SUPPORT if timed else SUPPORT))
         order = step["order"]
         if order is not None:
             require(type(order) is list and len(order) == len(METRICS))
@@ -158,35 +209,97 @@ def proposals(path):
         require(type(pool) is list and 1 <= len(pool) <= 4)
         for features in pool:
             require(type(features) is list and 2 <= len(features) <= 8)
-            require(all(type(i) is int and 0 <= i < len(FIELDS) for i in features))
+            require(all(type(i) is int and 0 <= i < len(fields) for i in features))
             require(features == sorted(set(features)))
-    return steps
+            require(not timed or normal.valid_projection(features))
+    return timed, steps
 
 
 def learn(inputs, capture, plan, now, *, flows=False):
     from .hourly_review import Evidence, _run
 
     require(2 <= len(inputs) <= 32)
-    steps = proposals(plan)
-    history = History()
+    timed, steps = proposals(plan)
+    history = History(timed)
     for path, feedback, warnings, candidates in inputs:
         _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
              warning_feedback=warnings, references=False, after=0, corroborate=capture,
              candidate_feedback=candidates, training=history)
     require(history.rows and len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
-    lab = Study(history.rows)
+    lab = (normal.NormalStudy if timed else Study)(history.rows)
     parent, reports = "base", []
     for i, step in enumerate(steps, 1):
         pool = {f"g{i}p{j}": x for j, x in enumerate(step["features"], 1)}
         parent, details = lab.select(parent, pool, step)
         reports.append(dict(selected=parent, proposals=details))
     stages = lab.paths[parent][0]
-    profile = dict(format="di.corroboration.v1", fields=list(FIELDS),
+    profile = dict(format="di.corroboration.v2" if timed else "di.corroboration.v1",
+                   fields=list(lab.policy_type.fields),
                    missing_action=history.missing, stages=stages)
-    normal = sum(r.verdict == 0 for r in history.rows)
-    status = ("no_supported_gain" if not stages else "no_normal_examples" if not normal
+    normal_count = sum(r.verdict == 0 for r in history.rows)
+    status = ("no_supported_gain" if not stages else "no_normal_examples" if not normal_count
               else "independent_validation_required")
-    return dict(mode="offline_corroboration_study", records=len(inputs), rows=len(history.rows), normal=normal,
+    return dict(mode="offline_corroboration_study", records=len(inputs), rows=len(history.rows), normal=normal_count,
                 unknown=sum(r.verdict == 2 for r in history.rows), pending=history.pending,
                 rounds=reports, metrics=list(METRICS), policy=profile,
                 state=status)
+
+
+class Replacement:
+    """Compare two supplemental policies on the very same primary clock, in one pass."""
+    def __init__(self, path, feedback, now, version, current):
+        self.baseline = Audit(path, feedback, now, version)
+        require(self.baseline.witness.missing == current.witness.missing)
+        self.changes = Counter(dict.fromkeys(("retained", "lost", "gained", "retained_normal",
+                                              "removed_normal", "new_normal", "unpaired"), 0))
+        self.before = {}
+        self.after = {}
+
+    def primary(self, actor, t):
+        self.before.setdefault(actor, t)
+        self.after.setdefault(actor, t)
+
+    def inspect(self, i, row, prefix, existing, current):
+        previous = {"verdict": current.get("verdict", "unreviewed")}
+        self.baseline.inspect(i, row, prefix, existing, previous)
+        require(("stage" in previous) == ("stage" in current))
+        if "stage" not in current:
+            return
+        require(all(previous[key] == current[key] for key in ("risk_ticket", "risk_ready", "prior_warning_ready")))
+        for key in ("candidate_ticket", "candidate_verdict", "stage"):
+            current["baseline_" + key] = previous[key]
+        a, b = previous["candidate_verdict"], current["candidate_verdict"]
+        if "unreviewed" in (a, b):
+            self.changes["unpaired"] += 1
+            return
+        require(a == b, "inconsistent outcome for the same opportunity")
+        old, new = bool(previous["stage"]), bool(current["stage"])
+        if not (old or new):
+            return
+        if a == "incident":
+            t, actor = row[:2]
+            if old:
+                self.before.setdefault(actor, t)
+            if new:
+                self.after.setdefault(actor, t)
+            key = "retained" if old and new else "lost" if old else "gained"
+        else:
+            key = "retained_normal" if old and new else "removed_normal" if old else "new_normal"
+        self.changes[key] += 1
+
+    def report(self, current, counts):
+        baseline = self.baseline.report()
+        before, after = self.before, self.after
+        shared = before.keys() & after.keys()
+        first = dict(lost=len(before.keys() - after.keys()), gained=len(after.keys() - before.keys()),
+                     earlier=sum(after[k] < before[k] for k in shared),
+                     later=sum(after[k] > before[k] for k in shared))
+        if self.changes["unpaired"] or counts["unreviewed"] or counts["warning_unreviewed"]:
+            state = "incomplete"
+        elif self.changes["lost"] or self.changes["new_normal"] or first["lost"] or first["later"]:
+            state = "confirmed_regression"
+        elif not self.changes["gained"]:
+            state = "no_additional_gain"
+        else:
+            state = current["state"]
+        return dict(state=state, changes=dict(self.changes), first_warning=first, baseline=baseline)

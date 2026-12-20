@@ -58,24 +58,24 @@ across time and behavior, reduce overfit. One conservative and one complementary
 a previous feature set. Output only JSON."""
 
 
-def schema():
+def schema(*, fields=FIELDS, support=SUPPORT, minimum=2):
     def array(low, high, lower, upper):
         return dict(type="array", minItems=low, maxItems=high,
                     items=dict(type="integer", minimum=lower, maximum=upper))
-    props = dict(left=array(2, 8, 0, 19), right=array(2, 8, 0, 19),
-                 support=dict(type="string", enum=list(SUPPORT)), focus=dict(type="string", enum=list(FOCUS)),
+    props = dict(left=array(minimum, 8, 0, len(fields) - 1), right=array(minimum, 8, 0, len(fields) - 1),
+                 support=dict(type="string", enum=list(support)), focus=dict(type="string", enum=list(FOCUS)),
                  order=array(15, 15, -32, 32))
     body = dict(type="object", properties=props, required=list(props), additionalProperties=False)
     return {"format": dict(type="json_schema", name="confirmations", strict=True, schema=body)}
 
 
-def validate(answer):
+def validate(answer, *, fields=FIELDS, support=SUPPORT):
     exact(answer, ("left", "right", "support", "focus", "order"))
-    require(answer["support"] in SUPPORT and answer["focus"] in FOCUS)
+    require(answer["support"] in support and answer["focus"] in FOCUS)
     for k in ("left", "right"):
         values = answer[k]
         require(type(values) is list and 2 <= len(values) <= 8)
-        require(all(type(x) is int and 0 <= x < 20 for x in values) and len(set(values)) == len(values))
+        require(all(type(x) is int and 0 <= x < len(fields) for x in values) and len(set(values)) == len(values))
     require(set(answer["left"]) != set(answer["right"]))
     order = answer["order"]
     require(type(order) is list and len(order) == len(METRICS))
@@ -87,9 +87,9 @@ def panel(r):
     return [r["values"], r["future_errors"], int(r["eligible"])]
 
 
-def run(rows, author):
-    lab = Study(rows)
-    controls = nonai()
+def run(rows, author, *, study=Study, manual_pool=nonai, check=validate, system=SYSTEM):
+    lab = study(rows)
+    controls = manual_pool()
     _, initial = lab.select("base", {"ref" + str(i): x for i, x in enumerate(controls[:4])}, FIXED)
     history = [[r["features"], panel(r), panel(r)] for r in initial]
     paths = ("fixed", "revised", "nonai", "fixed_own", "revised_own")
@@ -108,12 +108,12 @@ def run(rows, author):
             active = methods[path]
             message = dict(shared, path=path, method=active, priority=profiles[path][active["focus"]])
             prompt = json.dumps(message, sort_keys=True, separators=(",", ":"))
-            require(len(SYSTEM.encode()) + len(prompt.encode()) <= 19_500)
+            require(len(system.encode()) + len(prompt.encode()) <= 19_500)
             receipt = author(str(g) + side[0], calls, prompt)
             require(receipt["request"] == digest(prompt) and receipt["usage"]["calls"] == 1)
             calls += 1
             try:
-                answers[side] = validate(receipt["output"])
+                answers[side] = check(receipt["output"])
             except (KeyError, ValueError, TypeError):
                 pass
         accepted = len(answers) == len(sides)
@@ -151,4 +151,4 @@ def run(rows, author):
     policies = {k: lab.paths[k][0] for k in sorted(selected)}
     coverage = {k: [sum(m == view for _, m in lab.decisions[k][0]) for view in (0, 1)] for k in sorted(selected)}
     return dict(calls=calls, steps=stages, policies=policies, coverage=coverage,
-                fields=list(FIELDS), metrics=list(METRICS), system=digest(SYSTEM))
+                fields=list(lab.policy_type.fields), metrics=list(METRICS), system=digest(system))

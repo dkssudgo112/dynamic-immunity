@@ -166,3 +166,57 @@ immunity review-schedule later.jsonl --hourly --compare multiscale \
 - 전체 결과의 `warning_incident`와 `warning_normal`은 기존과 추가 경보를 합친 수다. `corroboration.counts`의 `added_*`는 추가 경보에 한정하고, `withheld_*`는 보류한 기회를 나타낸다. `fired`와 `stages`에서 어느 세대 규칙이 얼마나 적용됐는지 확인한다.
 - `contrasts.rules`는 경보한 조건별, `contrasts.full`은 같은 경보들의 전체 20개 관찰값별, `contrasts.all_cases`는 보류까지 포함한 전체 관찰값별 집계다. `mixed`는 위험·정상이 함께 들어 있는 그룹 수, `incidents`와 `normals`는 그 그룹에 속하는 위험과 정상 행 수다. `unknown`은 해당 범위의 미확인 전체다. 전체 관찰값이 같아도 결과가 다르면 현재 입력만으로는 구분할 수 없다.
 - `normal_warning`은 새 정상 경보, `unverified_warning`은 새 경보의 미판정, `incomplete_contrasts`는 빠진 대조 판정이다. `no_examples`, `no_additions`, `no_normal_examples`는 각각 후보·추가 경보·정상 대조 부족이다. `comparison`의 기존 두 지표 동시 개선 기준은 그대로다. 어떤 상태도 배포나 차단을 허가하지 않는다.
+
+## 정상 활동과 비교하고 규칙 교체 전에 손실 확인하기
+
+현재 적용하거나 검토 중인 **추가 규칙까지 포함한 상태**에서 무엇을 놓칠지 확인한다. 새 경보의 합계가 늘어도 이전 정탐 한 건이 빠지면 회귀로 표시한다. 아래 명령은 로컬에서 검토표와 결과를 비교한다. 설치나 차단 권한은 없다.
+
+### 정상 이력을 사용하는 두 번째 형식
+
+처음부터 평가할 때는 다음과 같이 빈 수집 설정을 만든다. 앞 절과 같은 활동 자료와 기본 경보 판정표를 사용한다. 행위가 없는 경우에는 실제 행위와 구별되는 가명을 별도로 지정한다. 아래 예에서는 숫자 0을 64번 반복한 값이다.
+
+```sh
+python3 - <<'PY' > capture-v2.json
+import json
+from dynamic_immunity.immune.normal_history import FIELDS
+print(json.dumps(dict(format="di.corroboration.v2", fields=FIELDS, missing_action="0"*64, stages=[])))
+PY
+immunity review-schedule past.jsonl --hourly --feedback reviews.jsonl \
+  --warning-feedback warnings.jsonl --corroborate capture-v2.json --show-references
+```
+
+매시간 정기 검토와 원래 후속 경보에서 정상으로 판정된 과거 사건만 정상 근거로 쓴다. 발행 한 시간 뒤와 실제 판정 시각을 모두 지난 시점부터 유효하다. 추가 경보 후보의 판정은 이력에 쓰지 않는다. 같은 주체의 활동이 발생한 직전 초와 정상 사건 사이의 시간 차이를 모은다. 같은 초의 다른 행으로 간격을 만들지 않는다. 최초 활동에 앞선 행이 없으면 간격을 모르는 상태로 남긴다.
+
+- 같은 주체의 과거 90일에서 가장 최근 12개의 서로 다른 정상 발생 초를 본다. 동일 초의 정상 중 입력 순서가 가장 늦은 사건을 남긴다. 정기 검토와 기본 경보가 같은 행을 정상으로 확인했다면 먼저 도착한 판정부터 한 번만 센다.
+- 원래 [20개 항목](../src/dynamic_immunity/immune/corroboration.py)에 [12개 항목](../src/dynamic_immunity/immune/normal_history.py)을 추가한다. 같은 상대와 전체 상대에 대해 간격을 구분한다. 중앙값은 짝수 개이면 가운데 두 값 중 작은 값이다. 중앙값의 1/4 이하, 절반 이상 두 배 이하, 두 배 초과, 관찰된 최솟값 미만 등을 비교한다. 시각대는 하루를 주기로 이전 정상 사건과 한 시간 이내인지 확인한다.
+- 학습 계획의 형식은 `di.corroboration-study.v2`다. 3~8개 항목에 이전 정탐 이력 16, 정상 간격 유무 22, 그리고 0~15 중 행위 결측 4를 제외한 항목을 하나 이상 포함한다. 16과 22가 모두 거짓인 조건은 추가하지 않는다. 앞 절의 `learn-corroboration` 명령에서 이 계획과 같은 버전의 빈 설정, 그 설정에서 생성한 검토표를 사용한다. 전반만 학습할 때는 한 시간 지연과 실제 판정 시각이 모두 중간 시점 이전인 사례만 사용한다.
+- `support`는 전체(`all`), 가리기 전(`observed`), 정상 간격 있음(`timed`), 평소 범위 이탈(`departure`), 간격 단축(`accelerated`), 이전 정탐 있음(`confirmed`), 정상 이력에 없는 상대(`new_peer`), 이전 정탐 없음(`cold`), 간격 3개 이상(`well_sampled`), 행위를 가린 근거에 추가 조건을 요구하는 `masked_shift` 중 하나다. 모두 정상·미확인 판정과의 충돌 검사는 유지한다. 처음 형식의 정책과 계획은 기존 방식 그대로 사용한다.
+
+### 같은 업무에서 이전 규칙과 새 규칙 비교
+
+두 규칙의 검토 시간표, 기본 경보 판정표, 행위 미기록 가명은 같아야 한다. 검토 시간표까지 비교하는 `--compare`와 동시에 사용할 수 없다. 한 번 읽은 사건을 양쪽에 보내므로 실험용 결과를 실제 운영에 반영하지 않아도 된다.
+
+```sh
+immunity review-schedule later.jsonl --hourly --feedback later-reviews.jsonl \
+  --warning-feedback later-warnings.jsonl --corroborate proposed.json \
+  --baseline-corroborate previous.json --show-references
+```
+
+`candidate_ticket`은 새 버전, `baseline_candidate_ticket`은 이전 버전이다. 두 규칙이 보류한 사건도 확인한다. 판정은 해당 사건에 대한 한 번의 실제 검토 결과를 사용하되 검토표마다 그 표에 맞는 식별자로 기록한다. 경보를 냈는지, 과거에 점수가 높았는지를 판정값으로 쓰지 않는다. 확정할 수 없으면 비워 둔다. 각 규칙의 `stage`와 `baseline_stage`는 0이면 보류다. 두 번째 형식의 검토표는 당시 정상으로 확인된 사건 목록에도 연결된다.
+
+```sh
+immunity review-schedule later.jsonl --hourly --feedback later-reviews.jsonl \
+  --warning-feedback later-warnings.jsonl --corroborate proposed.json \
+  --baseline-corroborate previous.json --candidate-feedback proposed-grades.jsonl \
+  --baseline-candidate-feedback previous-grades.jsonl
+```
+
+| 결과 | 확인할 내용 |
+|---|---|
+| `replacement.changes` | 유지한 정탐, 잃은 정탐, 새 정탐과 각각의 정상 경보 변동이다. 한쪽이라도 판정이 없으면 `unpaired`로 분리한다. |
+| `replacement.first_warning` | 기본 경보와 양쪽 모두 판정이 있는 추가 후보를 합쳐 주체별 첫 위험 경보를 비교한다. 미확인이 있으면 확정할 수 없다. |
+| `replacement.baseline` | 이전 규칙의 단계별 성적이다. 입력과 판정이 맞지 않으면 비교를 거부한다. |
+| `corroboration.normal_history.controls` | 정상 간격 유무와 행위 결측 여부가 같은 집단별로 경보한 수와 보류한 정상 수를 본다. 해당 집단에서만 정상 사례가 없으면 `missing_normal_controls`로 표시한다. |
+| `corroboration.contrasts` | 경보한 같은 사건을 선택 조건(`rules`), 원래 20개(`original`), 전체 32개(`full`)로 비교한다. 보류를 포함한 전체는 `original_all`, `all_cases`다. |
+
+`replacement.state`가 `incomplete`이면 판정이 빠져 있다. 이전 위험 경보 손실이나 지연, 새 정상 경보가 있으면 `confirmed_regression`이다. 새 정탐이 없으면 `no_additional_gain`이다. 어떤 결과도 운영 승인을 대신하지 않는다. [같은 입력을 사용한 검증과 실패 사례](hyperagents.ko.md#판정이-끝난-정상-활동과-속도를-비교하면-혼합된-사례가-갈리는가)를 참고한다.
