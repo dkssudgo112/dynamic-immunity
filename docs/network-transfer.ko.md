@@ -182,3 +182,48 @@ immunity flow-review later.jsonl --event-review --event-policy proposal.json \
 일반 검토 대상에 든 추가 경보는 원래 판정을 유지한다. `audit`은 새 식의 추가분, `history_audit`은 과거 위험을 재사용한 추가분이다. `selected`와 `outside`는 일반 검토 대상에 포함된 건수와 밖에 있던 건수다. `normal_alert`는 정상 경보가 확인된 상태다. `unreviewed`면 미확인이 남아 있다. `no_new_alerts`면 해당 종류의 추가 경보가 없다. `independent_validation_required`도 승인 상태가 아니다.
 
 추가 검토표는 제안 지문·근거 종류·연결에 묶인다. 다른 제안이나 일반 검토표에 섞으면 거부한다. 추가 검토 결과는 `additions`의 기존 수치, 후속 이력, 학습에 전달하지 않는다. 기존 시간 조건이 애초에 놓친 사건은 이 검토로 드러나지 않는다. 실험 결과에는 별도 검토량을 보고하고, 현장 변경 전에는 독립 평가와 담당자 승인을 거친다.
+
+## 새 경보를 미탐 사례만으로 학습하고 이후 기록에서 확인하기
+
+[근거를 바꾼 비교](hyperagents.ko.md#기존-방어가-놓친-사례만으로-새-경보를-학습할-수-있는가) · [학습 코드](../src/dynamic_immunity/immune/incremental_support.py) · [후속 기록 검사](../src/dynamic_immunity/control/flow_learning.py)
+
+앞 절의 `flow-learn`에 `--independent-gains`를 지정하면 **새 식이 적용될 값마다 기존 방어가 놓친 위험으로만 근거를 센다.** 과거 판정과 이전에 채택한 식이 이미 잡은 위험은 계속 경보한다. 기존 경보와 겹친 정상 사례는 계속 거부 근거로 쓴다. 옵션을 생략하면 기존의 학습 방식을 재현한다. 두 방식 모두 운영 정책을 바꾸지 않는다.
+
+이 절의 비교에 쓰인 고정 방식의 프로그램을 준비하려면 해당 커밋에서 다음과 같이 실행한다. 3세대는 입력 검증에 실패해 세 방식이 모두 보류했으므로 선택할 식이 있는 단계만 읽는다. 같은 자료와 제안으로 개정 방식을 실행할 때는 `side`를 `"revised"`로 지정한다.
+
+```sh
+python3 - <<'PY' > programs.json
+import json
+from pathlib import Path
+trial = json.loads(Path("benchmarks/results/incremental-study.json").read_text(encoding="utf-8"))["trial"]
+side = "fixed"
+rounds = []
+for step in trial["steps"]:
+    if step["accepted"]:
+        keys = step["decisions"][side]["pool"]
+        rounds.append(dict(signals=[step["offers"][k] for k in keys], rank=step["ranks"][side]))
+print(json.dumps(rounds))
+PY
+immunity flow-learn --programs programs.json --independent-gains \
+  --history first.jsonl first-decisions.jsonl \
+  --history second.jsonl second-decisions.jsonl \
+  --check-later later.jsonl later-decisions.jsonl later-windows.jsonl
+```
+
+일반 검토표는 `flow-review --event-review --show-references`로 지정한 연결을 검토한 기록이다. 후속 파일의 세 인자는 시간순 연결, 일반 검토표, [발신지 구간 판정](network-review.ko.md#현장에서-직접-비교하기) 순이다. 구간 판정에는 알려진 결과만 넣는다. 일반 검토 기록이 없으면 빈 일반 검토표를 사용한다. 구간 판정은 최소 한 건 필요하다.
+
+- `--check-later`는 선택 사항이며 64개까지 반복할 수 있다. 모든 후속 기록은 가장 늦은 학습 관측이 들어 있던 5분 구간이 끝난 다음부터 시작해야 한다. 후속 기록마다 이력을 새로 시작한다. 같은 파일과 중복된 검토 대상을 거부한다. 독립적으로 수집했고 중복이나 가명 변경이 없는지 담당자가 확인한다.
+- 후속 자료는 학습과 순위 선택이 끝난 다음에만 읽는다. 후속 파일 안에서 먼저 도착한 일반 검토 결과만 해당 기록의 나중 연결에 전달한다. `--audit-feedback` 결과를 일반 검토로 섞지 않는다. 구간이 위험이어도 발동 연결이 미검토라면 정탐으로 세지 않는다.
+- `rounds[].reports[].values`의 `prior_dependent_gain`과 `prior_dependent_cells`는 과거 근거에 의존해 빠진 추가 정탐과 관찰값의 수다. `one_source_short`는 정상 사례와 충돌하지 않고 독립된 기록·발신지 쌍이 둘뿐인 값에 해당하는 미탐 수다. `minimum_sources`는 채택할 수 있는 값 중 가장 적은 발신지 쌍 수이며 값이 없으면 0이다. 근거 하나가 부족한 사례와 이전 방식에 의존한 사례는 겹칠 수 있다.
+- `later.totals.counts`에서 `missed_incident_windows`는 기존 결합 방어가 놓친 위험 구간 수다. `missed_outside_trigger`는 시간 조건을 만족하는 연결이 없어 학습기가 볼 수 없던 수이며, `missed_with_trigger`는 발동 기회가 있던 수다. 원래 일반 검토에서 실제 위험으로 판정한 연결은 `reviewed_incidents`로 구분한다. `later.recordings`는 입력 순서를 따른다.
+- `later.totals.history`는 과거 위험 재사용, `later.totals.proposal`은 새 식에서 온 경보다. 각각 확인한 위험·정상·미검토 수를 보여 준다. 과거 위험으로 이미 잡은 정탐을 새 식의 이득으로 다시 세지 않는다.
+
+| 후속 상태 | 해석 |
+|---|---|
+| `normal_alert` | 추가 경보에서 정상 판정이 확인됐다. |
+| `unreviewed` | 실제 연결을 확인하지 못한 추가 경보가 있다. |
+| `no_incident_opportunity` | 놓친 위험 구간에서 발동할 기회가 확인되지 않았다. 미확인 구간 수도 확인한다. |
+| `no_confirmed_gain` | 새 식이 더 잡은 위험 연결을 확인하지 못했다. |
+| `independent_validation_required` | 추가 정탐이 있어도 별도 독립 평가와 승인이 필요하다. |
+
+위에서 아래로 먼저 해당하는 상태를 표시한다. 상태가 좋아도 미검토 연결과 다른 기록에서의 정탐 손실이 없는지 점검해야 한다. 운영 변경과 승인은 이 명령에서 수행하지 않는다.

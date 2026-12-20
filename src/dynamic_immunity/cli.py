@@ -304,7 +304,8 @@ def cmd_flow_learn(args: argparse.Namespace) -> int:
     from .control.flow_learning import learn
 
     try:
-        _print(learn(args.history, args.programs, time.time()))
+        _print(learn(args.history, args.programs, time.time(), independent_gains=args.independent_gains,
+                     check_later=args.check_later))
         return 0
     except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
         print("Flow learning unavailable. Check independent closed histories, tickets and programs.",
@@ -1426,6 +1427,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),
                    help="repeat for each independent, closed recording and its selected connection judgements")
     p.add_argument("--programs", type=Path, required=True, help="bounded observation and ranking programs in JSON")
+    p.add_argument("--independent-gains", action="store_true",
+                   help="require each added signal value to stand on previously missed incidents alone")
+    p.add_argument("--check-later", nargs=3, action="append", type=Path, metavar=("FLOWS", "FEEDBACK", "LABELS"),
+                   help="measure the frozen proposal and missed windows on a later closed recording")
     p = add("flow-review", cmd_flow_review, "compare frozen research scores on completed local network flows")
     p.add_argument("input", type=Path, nargs="?", help="new complete windows, omit only to revisit a journal")
     p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")

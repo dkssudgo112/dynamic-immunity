@@ -80,6 +80,66 @@ class FlowLearning(unittest.TestCase):
         self.assertEqual(_increment(rows, [addition], addition),
                          dict(gain=0, supported_without_prior=0, cells_needing_prior=1))
 
+    def test_independent_gains_reject_borrowed_incidents_in_cli(self):
+        pairs = self.histories()
+        # In recording 3, the reviewed event in the previous window gives
+        # this event a matching history. Duration is not part of the shape.
+        file, decisions = pairs[2]
+        early = burst(102, "3")
+        early[-1]["duration_ms"] = 0
+        lines(file, *early, *burst(402, "3"), record(611))
+        expression = "def observe(counts):\n    return [counts[33] * (counts[32] > 0)]"
+        lines(self.programs, [dict(signals=[expression], rank=DEFAULT_RANK)])
+        refs = ev.review(file, 900, references=True)["references"]
+        lines(decisions, *(response(r, "incident") for r in refs))
+        legacy = learn(pairs, self.programs, 900)
+        self.assertEqual(legacy["counts"]["confirmed"], 1)
+        self.assertEqual(legacy["rounds"][0]["chosen"], 0)
+        chosen = self.command("flow-learn", "--programs", self.programs, "--independent-gains",
+                              *(item for p, q in pairs for item in ("--history", p, q)))
+        self.assertTrue(chosen["independent_gains"])
+        self.assertIsNone(chosen["rounds"][0]["chosen"])
+        self.assertEqual(chosen["rounds"][0]["reports"][0]["values"]["prior_dependent_gain"], 2)
+        self.assertEqual(chosen["proposal"], [])
+
+    def test_later_file_cannot_teach_and_an_incident_window_is_not_an_event_label(self):
+        pairs = self.histories()
+        path = lines(self.file, *burst(901, "5"), record(1245, source="6" * 64))
+        ref, = ev.review(path, 1500, references=True)["references"]
+        feedback = lines(self.answer, response(ref))
+        labels = lines(self.root / "labels", dict(window=3, source="5" * 64, verdict="incident"),
+                       dict(window=4, source="6" * 64, verdict="incident"))
+        args = ["flow-learn", "--programs", self.programs, "--independent-gains",
+                *(x for p, q in pairs for x in ("--history", p, q))]
+        first = self.command(*args)
+        result = self.command(*args, "--check-later", path, feedback, labels)
+        audit = result.pop("later")
+        self.assertEqual(first, result)
+        self.assertEqual(audit["state"], "normal_alert")
+        self.assertEqual(audit["totals"]["proposal"]["normal"], 1)
+        counts = audit["totals"]["counts"]
+        self.assertEqual((counts["missed_incident_windows"], counts["missed_with_trigger"],
+                          counts["missed_outside_trigger"]), (2, 1, 1))
+        lines(feedback)
+        other = self.command(*args, "--check-later", path, feedback, labels)
+        self.assertEqual(other["later"]["state"], "unreviewed")
+        lines(feedback, response(ref, "incident"))
+        good = self.command(*args, "--check-later", path, feedback, labels)
+        self.assertEqual(good["later"]["state"], "independent_validation_required")
+        self.assertFalse(good["policy_changed"])
+        self.assertEqual(good["proposal_digest"], first["proposal_digest"])
+
+    def test_later_check_rejects_overlap_and_does_not_credit_no_opportunity(self):
+        pairs = self.histories()
+        labels = lines(self.root / "labels", dict(window=3, source="1" * 64, verdict="incident"))
+        path = lines(self.file, record(910))
+        later = [(path, lines(self.answer), labels)]
+        report = learn(pairs, self.programs, 1500, check_later=later)
+        self.assertEqual(report["later"]["state"], "no_incident_opportunity")
+        self.assertRaises(ValueError, learn, pairs, self.programs, 1500, check_later=later + later)
+        lines(path, record(899), record(910))
+        self.assertRaises(ValueError, learn, pairs, self.programs, 1500, check_later=later)
+
     def test_repeated_evidence_and_incomplete_reviews_do_not_create_support(self):
         pairs = self.histories()
         self.assertRaises(ValueError, learn, pairs + [pairs[0]], self.programs, 900)

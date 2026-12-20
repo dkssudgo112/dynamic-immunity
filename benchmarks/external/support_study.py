@@ -75,8 +75,8 @@ def _quartiles(rows):
     return bins
 
 
-def _history(name, term, report):
-    stats = (report["values"][k] for k in SupportStudy.metrics)
+def _history(name, term, report, metrics=SupportStudy.metrics):
+    stats = (report["values"][k] for k in metrics)
     return [name, term, [n if n >= 5 else 0 for n in stats], int(report["eligible"])]
 
 
@@ -89,7 +89,7 @@ def _requests(cases, history, current, authors, methods, stage, order):
                   normal=_quartiles([x for _, _, label, x in cases if not label]))
     for side, item in zip(SIDES, authors):
         hidden = side == "blind"
-        visible = [[n, s, row[:12] + [0] * 4, flag] for n, s, row, flag in history] if hidden else history
+        visible = [[n, s, row[:-4] + [0] * 4, flag] for n, s, row, flag in history] if hidden else history
         view = dict(common, history=visible, detailed=not hidden)
         require(digest(common) == item["common"] and digest(view) == item["visible"])
         if side in methods:

@@ -109,6 +109,9 @@ class Study:
     def _eligible(self, stats):
         return stats["distinct_sources"] >= 2 and stats["captures"] >= 2
 
+    def _fit(self, values, before):
+        return values, _accepted(values, self.cases), ()
+
     def select(self, codes, prior, rank_code=DEFAULT_RANK):
         check(1 <= len(codes) <= self.max_offers and all(type(code) is str for code in codes))
         check(len(set(codes)) == len(codes) and len(prior) < MAX_STAGES)
@@ -123,18 +126,18 @@ class Study:
         for index, code in enumerate(codes):
             signal = compile_signal(code)
             values = [signal(row[-1]) for row in self.cases]
-            cells = _accepted(values, self.cases)
+            evidence, cells, feedback = self._fit(values, before)
             hits = {i for i, v in enumerate(values) if v in cells}
             gain = hits - before
             check(all(self.cases[i][2] for i in gain))
             counts = Counter(self.cases[i][0] for i in gain)
             owners = {self.owners[i] for i in gain}
-            stable, false, *details = self._holdout(values, gain, before)
+            stable, false, *details = self._holdout(evidence, gain, before)
             fresh = sum(not any(self.cases[i][-1][2:4]) for i in gain)
             cold = sum(not any(self.cases[i][-1][:4]) for i in gain)
             stats = (len(gain), len(owners - covered), len(gain & self.first), len(counts),
                      len(gain) - max(counts.values(), default=0), fresh, cold, len(owners), len(cells),
-                     stable, false, len(hits & before), *details)
+                     stable, false, len(hits & before), *details, *feedback)
             measured = dict(zip(self.metrics, stats, strict=True))
             eligible = self._eligible(measured)
             score = rank.run(tuple(min(n, 255) for n in stats), fuel=1800).value[0] if eligible else 0
