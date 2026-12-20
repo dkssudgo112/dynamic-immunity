@@ -1,0 +1,102 @@
+{
+  "host": [
+    {
+      "name": "part-00000-5d219c5f-91cf-4335-9686-afc4da91892d-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Benign/part-00000-5d219c5f-91cf-4335-9686-afc4da91892d-c000.csv",
+      "bytes": 18727037,
+      "sha256": "a3c94bce553816b330d2cf0b723b98d89ea26b9d09b0f4c9168dafb6835918d0"
+    },
+    {
+      "name": "part-00000-aa508f8f-197b-4b6e-aa31-c9118d7ad28c-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Collection/part-00000-aa508f8f-197b-4b6e-aa31-c9118d7ad28c-c000.csv",
+      "bytes": 4015602,
+      "sha256": "bdcbe87e0af749d85ff2ea8f5c698cf0ba24e2c32116588bc7646b07acf5ba4c"
+    },
+    {
+      "name": "part-00000-05e1f257-5b8f-4106-815e-717cf6da2fc0-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Credential_Access/part-00000-05e1f257-5b8f-4106-815e-717cf6da2fc0-c000.csv",
+      "bytes": 4075110,
+      "sha256": "bcb011f9ffca48db291b092a4e89814bad0f58d671e442a5835079d6e6d6f908"
+    },
+    {
+      "name": "part-00000-78c39c00-9a45-4aa0-813e-c51399ae9743-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Defense_Evasion/part-00000-78c39c00-9a45-4aa0-813e-c51399ae9743-c000.csv",
+      "bytes": 9509645,
+      "sha256": "244690c4f683d3c841ea7adfc08d80064419c57a5c20cf18f8fa9fc7c31f65e9"
+    },
+    {
+      "name": "part-00000-b46cc3b1-ad7c-4a24-bef8-e78d63af490b-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Execution/part-00000-b46cc3b1-ad7c-4a24-bef8-e78d63af490b-c000.csv",
+      "bytes": 1755177,
+      "sha256": "26faf7cc1ae9f107a0abbef71899d2ef8568c611d984b5b292a0f0e6fe1af975"
+    },
+    {
+      "name": "part-00000-5b24d562-ef99-4403-bca2-273d435cd82f-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Persistence/part-00000-5b24d562-ef99-4403-bca2-273d435cd82f-c000.csv",
+      "bytes": 20883708,
+      "sha256": "0c4c34204657c00a9ec102bf8f66004e53f8566db2e78b3e918060ed5381bae4"
+    },
+    {
+      "name": "part-00000-36cfa3f2-82a4-4333-b16c-69a6be022e2b-c000.csv",
+      "url": "https://datasets.uwf.edu/data/UWF-HostData25/csv/Privilege_Escalation/part-00000-36cfa3f2-82a4-4333-b16c-69a6be022e2b-c000.csv",
+      "bytes": 14808597,
+      "sha256": "c95b48120a99e6dea0b5fdf5a070d5423d64e2e8fcc29fbacf1c6fb654179591"
+    }
+  ],
+  "network": [
+    {
+      "name": "part-00000-71f94c04-0853-433f-ad56-45d80000fa4d-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-09-15%20-%202024-09-22/part-00000-71f94c04-0853-433f-ad56-45d80000fa4d-c000.snappy.parquet",
+      "bytes": 19314,
+      "sha256": "8fb0bc24527decbb293277d57ddcef790870f42dcc864ff8a68ec2ad9c913bfb"
+    },
+    {
+      "name": "part-00000-47ad3994-9e36-4638-90fa-9651c6c60ad3-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-09-22%20-%202024-09-29/part-00000-47ad3994-9e36-4638-90fa-9651c6c60ad3-c000.snappy.parquet",
+      "bytes": 93267889,
+      "sha256": "1f06d3c24ef8faffa20e8328c1f256b71cdcdc87604a392ce446f57bdabb00dc"
+    },
+    {
+      "name": "part-00000-e0469268-a9e0-458d-beec-4e95db2677fc-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-10-27%20-%202024-11-03/part-00000-e0469268-a9e0-458d-beec-4e95db2677fc-c000.snappy.parquet",
+      "bytes": 3592190,
+      "sha256": "32317f64d899ba9f4f792b45231e100d4e191615bc6ca1f541f9663ce477bea0"
+    },
+    {
+      "name": "part-00000-a67cd4d5-0aa5-4378-87f4-a61f467d855d-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-11-03%20-%202024-11-10/part-00000-a67cd4d5-0aa5-4378-87f4-a61f467d855d-c000.snappy.parquet",
+      "bytes": 365126,
+      "sha256": "89c9ad044643e7fb8470f2bc23a13f8db5af959b59b32a89f1c21202caf93a49"
+    },
+    {
+      "name": "part-00000-7f01bb0b-25b4-4353-a7c2-7418346e3cbb-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-11-10%20-%202024-11-17/part-00000-7f01bb0b-25b4-4353-a7c2-7418346e3cbb-c000.snappy.parquet",
+      "bytes": 718184,
+      "sha256": "a5d91707f5eda89ed93ec208d937809a9b22118eea7a1d13de710f15f5f98b99"
+    },
+    {
+      "name": "part-00000-5bcfc093-4a1f-4fc2-af09-14f133aa5b13-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-11-17%20-%202024-11-24/part-00000-5bcfc093-4a1f-4fc2-af09-14f133aa5b13-c000.snappy.parquet",
+      "bytes": 2239267,
+      "sha256": "bc302217389fc4ee7cef68e6ba5f496ce27f4b9f0759610b7330e3b613177259"
+    },
+    {
+      "name": "part-00000-24521abf-f2eb-4cb7-b243-257846310bb6-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-11-24%20-%202024-12-01/part-00000-24521abf-f2eb-4cb7-b243-257846310bb6-c000.snappy.parquet",
+      "bytes": 38596742,
+      "sha256": "e5a52d33e7b31473a7b30b68bad059e8b70b2622201d6501fd03c0dbf47955aa"
+    },
+    {
+      "name": "part-00000-3c25b9c9-b28c-4a19-b79a-3fadb292d329-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-12-01%20-%202024-12-08/part-00000-3c25b9c9-b28c-4a19-b79a-3fadb292d329-c000.snappy.parquet",
+      "bytes": 54062181,
+      "sha256": "8887b16219baea980897f3125f7ffd21ed3c0df1d922f703e89e28864779957d"
+    },
+    {
+      "name": "part-00000-fdff949b-33b2-4ebc-b926-a59d462d7ea4-c000.snappy.parquet",
+      "url": "https://datasets.uwf.edu/data/UWF-ZeekDataFall24-2/parquet/2024-12-08%20-%202024-12-15/part-00000-fdff949b-33b2-4ebc-b926-a59d462d7ea4-c000.snappy.parquet",
+      "bytes": 16112559,
+      "sha256": "c271a23eb8d499996b197a473bd4d15639096797de931d24c28d2981f8d378ee"
+    }
+  ]
+}

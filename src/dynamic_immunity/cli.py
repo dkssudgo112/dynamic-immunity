@@ -340,7 +340,12 @@ def cmd_learn_corroboration(args: argparse.Namespace) -> int:
 
     try:
         path = args.parent if args.parent is not None else args.capture
-        _print(learn(args.history, path, args.plan, time.time(), flows=args.flows))
+        options = {}
+        if args.check_coverage is not None:
+            if args.parent is None:
+                raise ValueError("coverage needs a parent policy")
+            options["check_coverage"] = args.check_coverage
+        _print(learn(args.history, path, args.plan, time.time(), flows=args.flows, **options))
         return 0
     except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
         print("Cannot fit evidence. Check independent histories, tickets and projections.", file=sys.stderr)
@@ -1497,6 +1502,8 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--capture", type=Path, help="empty-stage policy used for candidate tickets")
     source.add_argument("--parent", type=Path, help="correct a v2 supplemental proposal using its own tickets")
     p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
+    p.add_argument("--check-coverage", nargs=3, type=Path, action="append", metavar=("EVENTS", "REVIEWS", "WARNINGS"),
+                   help="count reachable choices on separate recordings without candidate labels (selection preview only)")
     p.add_argument("--flows", action="store_true", help="read the flow-review format for all recordings")
     p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")
     p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),

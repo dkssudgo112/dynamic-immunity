@@ -1,0 +1,906 @@
+{
+  "development": {
+    "contrasts": [{"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 28, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 15}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 28, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 15}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 15}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 17, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 15}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 10, "new_unknown": 0, "removed_normal": 11}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 10, "new_unknown": 0, "removed_normal": 11}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 16}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 28, "lost_actors": 0, "new_normal": 12, "new_unknown": 0, "removed_normal": 22}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 39, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 16}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 39, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 22, "new_unknown": 0, "removed_normal": 11}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 22, "new_unknown": 0, "removed_normal": 11}, "first": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 16}, "fixed": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 8, "later": 0, "lost": 13, "lost_actors": 0, "new_normal": 12, "new_unknown": 0, "removed_normal": 7}, "only_add": {"actors": 0, "earlier": 0, "gain": 3, "later": 0, "lost": 19, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31}, "previous": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 3, "later": 0, "lost": 20, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31}, "same_parent": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 19, "new_unknown": 0, "removed_normal": 7}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 8, "later": 0, "lost": 13, "lost_actors": 0, "new_normal": 10, "new_unknown": 0, "removed_normal": 11}, "first": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 28}, "fixed": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 1}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 1}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 8, "later": 0, "lost": 13, "lost_actors": 0, "new_normal": 12, "new_unknown": 0, "removed_normal": 7}, "only_add": {"actors": 0, "earlier": 0, "gain": 2, "later": 0, "lost": 21, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 43}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 12}, "robust": {"actors": 0, "earlier": 0, "gain": 2, "later": 0, "lost": 24, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 43}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 1}}],
+    "dispatch": "64603f121a9fe773598c6661729fc44afafac2ed491d2f64f159051dbbe35749",
+    "events": 6798223,
+    "evidence": "486ae4d1c5cc6c0944b0807b4e70e46daac725ad6857ac04c2945be966755fec",
+    "grades": [541, 246, 0],
+    "opportunities": 787,
+    "paths": {
+      "blind1": "seed.4",
+      "blind2": "seed.4.29",
+      "blind3": "seed.4.29.58",
+      "blind4": "seed.4.29.58.48",
+      "blind_fixed1": "seed.4",
+      "blind_fixed2": "seed.4.29",
+      "blind_fixed3": "seed.4.29.58",
+      "blind_fixed4": "seed.4.29.58.21",
+      "fixed1": "seed.4",
+      "fixed2": "seed.4.70",
+      "fixed3": "seed.4.70",
+      "fixed4": "seed.4.70.52",
+      "fixed_order1": "seed.4",
+      "fixed_order2": "seed.4.70",
+      "fixed_order3": "seed.4.70",
+      "fixed_order4": "seed.4.70.65.52",
+      "fixed_support1": "seed.4",
+      "fixed_support2": "seed.4.70",
+      "fixed_support3": "seed.4.70.65",
+      "fixed_support4": "seed.4.70.65.58",
+      "nonai1": "seed.21",
+      "nonai2": "seed.21.48",
+      "nonai3": "seed.21.48.4",
+      "nonai4": "seed.21.48.4.58",
+      "only_add1": "seed.21",
+      "only_add2": "seed.21.56",
+      "only_add3": "seed.21.56",
+      "only_add4": "seed.21.56.45",
+      "revised1": "seed.4",
+      "revised2": "seed.4.70",
+      "revised3": "seed.4.70.65",
+      "revised4": "seed.4.70.65.58",
+      "robust1": "seed.56",
+      "robust2": "seed.56.21",
+      "robust3": "seed.56.21.11",
+      "robust4": "seed.56.21.11.32",
+      "same_parent1": "seed.4",
+      "same_parent2": "seed.4.70",
+      "same_parent3": "seed.4.70",
+      "same_parent4": "seed.4.70.65.52"
+    },
+    "pending": 3,
+    "primary": "4fbfcea414d28f572d9a560eb57cb844185d0f0411cae3a08ce93dff69a66899",
+    "records": 24,
+    "results": {
+      "primary": {
+        "added": [0, 0, 0],
+        "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 5, "lost": 389, "lost_actors": 18, "new_normal": 0, "new_unknown": 0, "removed_normal": 139},
+        "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "split": [[0, 0, 0], [0, 0, 0]],
+        "subjects": 319,
+        "warnings": [862, 158, 0]
+      },
+      "seed": {
+        "added": [389, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "ceilings": {"incident": 389, "inseparable": 8, "missed": 152, "no_reference": 2, "normal": 139, "recoverable": 125, "removable": 131, "unknown": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "006b17164085f1d52f16f1d2dc678c762198929e4c68ef5a0174b2e14b1444c4",
+        "split": [[206, 83, 0], [183, 56, 0]],
+        "subjects": 337,
+        "warnings": [1251, 297, 0]
+      },
+      "seed.21": {
+        "added": [417, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 417, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 28, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "9e2c695bb171629846ef11252114b55515e694d4239a86f73f73d7ee65e93395",
+        "split": [[227, 83, 0], [190, 56, 0]],
+        "subjects": 337,
+        "warnings": [1279, 297, 0]
+      },
+      "seed.21.48": {
+        "added": [417, 118, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 417, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 118, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 28, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 21},
+        "signature": "e866e251272383df4ce67a7d2e030a2b71540f397db1fa788f913a69d3e0e118",
+        "split": [[227, 72, 0], [190, 46, 0]],
+        "subjects": 337,
+        "warnings": [1279, 276, 0]
+      },
+      "seed.21.48.4": {
+        "added": [417, 103, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 417, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 103, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 28, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 36},
+        "signature": "bc7f091ddbbc0dc18b055ea528880bd5a5a40b934e7ee70d4d1befa10100589f",
+        "split": [[227, 64, 0], [190, 39, 0]],
+        "subjects": 337,
+        "warnings": [1279, 261, 0]
+      },
+      "seed.21.48.4.58": {
+        "added": [417, 91, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 417, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 91, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 28, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 48},
+        "signature": "639afbb5155e1e828b6d6fa79016ec993600b23be8d85943d3e93fdf24c1d768",
+        "split": [[227, 56, 0], [190, 35, 0]],
+        "subjects": 337,
+        "warnings": [1279, 249, 0]
+      },
+      "seed.21.56": {
+        "added": [428, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 428, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 39, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "98f116afd995cd9e9a727a081adad31892fe8cc90e04098058112c56dbf72ecf",
+        "split": [[236, 83, 0], [192, 56, 0]],
+        "subjects": 337,
+        "warnings": [1290, 297, 0]
+      },
+      "seed.21.56.45": {
+        "added": [431, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 431, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 42, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "c6de11d0b987e9a51c3565a99bb98a726b734c269c025753418ad9a1b5d88505",
+        "split": [[237, 83, 0], [194, 56, 0]],
+        "subjects": 337,
+        "warnings": [1293, 297, 0]
+      },
+      "seed.4": {
+        "added": [389, 124, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 124, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 15},
+        "signature": "352bf920f1bd7f568be08f785726d767b5c09813bff2a91c6c277c73ec6f2786",
+        "split": [[206, 75, 0], [183, 49, 0]],
+        "subjects": 337,
+        "warnings": [1251, 282, 0]
+      },
+      "seed.4.29": {
+        "added": [389, 109, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 109, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 30},
+        "signature": "964ba3b8931e0378f55c73099513c907bdd67c089744d47043277a0b4f8947e3",
+        "split": [[206, 67, 0], [183, 42, 0]],
+        "subjects": 337,
+        "warnings": [1251, 267, 0]
+      },
+      "seed.4.29.58": {
+        "added": [389, 97, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 97, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 42},
+        "signature": "6b67c5cf2718318b78ecc80731212565f988baa080ec79fa250b9efe54782c98",
+        "split": [[206, 59, 0], [183, 38, 0]],
+        "subjects": 337,
+        "warnings": [1251, 255, 0]
+      },
+      "seed.4.29.58.21": {
+        "added": [417, 97, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 417, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 97, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 28, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 42},
+        "signature": "50fccaf90f3769c3335e83fc2e495432a0f3631dd655324e7abf9f3b76b416b1",
+        "split": [[227, 59, 0], [190, 38, 0]],
+        "subjects": 337,
+        "warnings": [1279, 255, 0]
+      },
+      "seed.4.29.58.48": {
+        "added": [389, 84, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 84, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 55},
+        "signature": "5ba450b8544640bbb6ca92c56ccb0bc670b1aa6c71d6776ece48a6b88f434758",
+        "split": [[206, 52, 0], [183, 32, 0]],
+        "subjects": 337,
+        "warnings": [1251, 242, 0]
+      },
+      "seed.4.70": {
+        "added": [389, 108, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 108, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31},
+        "signature": "053ce7c86dd9082a0a61a7d7b83a0fd09b40e5a6ed7670478cfd1851720bd276",
+        "split": [[206, 67, 0], [183, 41, 0]],
+        "subjects": 337,
+        "warnings": [1251, 266, 0]
+      },
+      "seed.4.70.52": {
+        "added": [389, 97, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 389, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 97, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 42},
+        "signature": "7c5d2f11d4d9ea2854cd3ba87efdc5f16f1a9f96e49c4f40c45c0dc28dcb2754",
+        "split": [[206, 59, 0], [183, 38, 0]],
+        "subjects": 337,
+        "warnings": [1251, 255, 0]
+      },
+      "seed.4.70.65": {
+        "added": [412, 108, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 412, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 108, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 31},
+        "signature": "528d996b21bfd7e5c5c085d9f3a6828f3695f4116e3c6c6f7630bf9582045650",
+        "split": [[226, 67, 0], [186, 41, 0]],
+        "subjects": 337,
+        "warnings": [1274, 266, 0]
+      },
+      "seed.4.70.65.52": {
+        "added": [412, 97, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 412, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 97, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 42},
+        "signature": "bf84995095f9085dc9332510938c72f4a3a057afcb19c6a1e04949e04eb9534f",
+        "split": [[226, 59, 0], [186, 38, 0]],
+        "subjects": 337,
+        "warnings": [1274, 255, 0]
+      },
+      "seed.4.70.65.58": {
+        "added": [412, 96, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 412, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 96, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 23, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 43},
+        "signature": "0096eb20d626aed3f5620553523936dec986fd930dee03dbadb1687c5ccaa9d3",
+        "split": [[226, 59, 0], [186, 37, 0]],
+        "subjects": 337,
+        "warnings": [1274, 254, 0]
+      },
+      "seed.56": {
+        "added": [406, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 406, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 17, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "87d7a44800a2dde50647fed3d45409bba1c1fdccd90b9f529bb9674041b2bf00",
+        "split": [[219, 83, 0], [187, 56, 0]],
+        "subjects": 337,
+        "warnings": [1268, 297, 0]
+      },
+      "seed.56.21": {
+        "added": [428, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 428, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 39, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "98f116afd995cd9e9a727a081adad31892fe8cc90e04098058112c56dbf72ecf",
+        "split": [[236, 83, 0], [192, 56, 0]],
+        "subjects": 337,
+        "warnings": [1290, 297, 0]
+      },
+      "seed.56.21.11": {
+        "added": [429, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 429, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 40, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "8b64ebe5fe10b46f2356137a978811466d43c3dc934b484d9f8611ae44e3c336",
+        "split": [[237, 83, 0], [192, 56, 0]],
+        "subjects": 337,
+        "warnings": [1291, 297, 0]
+      },
+      "seed.56.21.11.32": {
+        "added": [434, 139, 0],
+        "basic": {"actors": 18, "earlier": 5, "gain": 434, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 139, "new_unknown": 0, "removed_normal": 0},
+        "change": {"actors": 0, "earlier": 0, "gain": 45, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+        "signature": "cbcd4c73562c2d3d85b468e92aad2c0bccf507b6793cca1b6620411a837b215c",
+        "split": [[240, 83, 0], [194, 56, 0]],
+        "subjects": 337,
+        "warnings": [1296, 297, 0]
+      }
+    },
+    "reviews": 443500
+  },
+  "inputs": {"host": {"conflicts": 0, "duplicates": 20420, "grades": [8258, 30347, 0], "missing_host": [42181, 0, 0], "rows": 101206}, "network": {"conflicts": 0, "duplicates": 8309, "grades": [1455270, 1446262, 0], "missing_host": [0, 0, 0], "rows": 2909841}},
+  "posthoc": {
+    "bgl": {
+      "active_conditions": 23,
+      "final": {
+        "blind": [0, 0, 0, 0, 0, 0],
+        "blind_fixed": [0, 0, 0, 0, 0, 0],
+        "fixed": [0, 0, 0, 18, 32, 0],
+        "fixed_order": [0, 0, 0, 18, 32, 0],
+        "fixed_support": [0, 0, 0, 18, 32, 0],
+        "nonai": [0, 0, 0, 0, 0, 0],
+        "only_add": [1, 4, 0, 0, 0, 0],
+        "revised": [0, 0, 0, 18, 32, 0],
+        "robust": [1, 4, 0, 0, 0, 0],
+        "same_parent": [0, 0, 0, 18, 32, 0]
+      },
+      "harmful": 19,
+      "host_overlap": [44, 11, 0, 0, 0, 0],
+      "jointly_safe_active": 1,
+      "options": 22,
+      "reachable": 216,
+      "rows": 1049,
+      "with_reference": 826
+    },
+    "host": {
+      "active_conditions": 1,
+      "final": {
+        "blind": [0, 0, 0, 0, 0, 0],
+        "blind_fixed": [0, 0, 0, 0, 0, 0],
+        "fixed": [0, 0, 0, 0, 0, 0],
+        "fixed_order": [0, 0, 0, 0, 0, 0],
+        "fixed_support": [0, 0, 0, 0, 0, 0],
+        "nonai": [0, 0, 0, 0, 0, 0],
+        "only_add": [0, 0, 0, 0, 0, 0],
+        "revised": [0, 0, 0, 0, 0, 0],
+        "robust": [0, 0, 0, 0, 0, 0],
+        "same_parent": [0, 0, 0, 0, 0, 0]
+      },
+      "harmful": 0,
+      "host_overlap": [5462, 0, 0, 0, 0, 0],
+      "jointly_safe_active": 0,
+      "options": 1,
+      "reachable": 5462,
+      "replications": 4,
+      "rows": 6233,
+      "with_reference": 6213
+    },
+    "ieee": {
+      "active_conditions": 42,
+      "final": {
+        "blind": [0, 0, 0, 3, 75, 0],
+        "blind_fixed": [3, 3, 0, 2, 47, 0],
+        "fixed": [0, 0, 0, 28, 171, 0],
+        "fixed_order": [4, 1, 0, 28, 171, 0],
+        "fixed_support": [4, 1, 0, 28, 171, 0],
+        "nonai": [3, 3, 0, 3, 66, 0],
+        "only_add": [5, 4, 0, 0, 0, 0],
+        "revised": [4, 1, 0, 28, 171, 0],
+        "robust": [7, 4, 0, 0, 0, 0],
+        "same_parent": [4, 1, 0, 28, 171, 0]
+      },
+      "harmful": 33,
+      "host_overlap": [10, 7, 0, 0, 0, 0],
+      "jointly_safe_active": 6,
+      "options": 40,
+      "reachable": 471,
+      "rows": 979,
+      "with_reference": 949
+    },
+    "later": {
+      "active_conditions": 51,
+      "final": {
+        "blind": [0, 0, 0, 1, 17, 0],
+        "blind_fixed": [4, 1, 0, 0, 15, 0],
+        "fixed": [0, 0, 0, 3, 15, 0],
+        "fixed_order": [9, 1, 0, 3, 15, 0],
+        "fixed_support": [9, 1, 0, 3, 15, 0],
+        "nonai": [4, 1, 0, 1, 16, 0],
+        "only_add": [12, 2, 0, 0, 0, 0],
+        "revised": [9, 1, 0, 3, 15, 0],
+        "robust": [12, 2, 0, 0, 0, 0],
+        "same_parent": [9, 1, 0, 3, 15, 0]
+      },
+      "harmful": 20,
+      "host_overlap": [2, 0, 0, 0, 0, 0],
+      "jointly_safe_active": 13,
+      "options": 40,
+      "reachable": 56,
+      "rows": 189,
+      "with_reference": 188
+    },
+    "network": {
+      "active_conditions": 0,
+      "final": {
+        "blind": [0, 0, 0, 0, 0, 0],
+        "blind_fixed": [0, 0, 0, 0, 0, 0],
+        "fixed": [0, 0, 0, 0, 0, 0],
+        "fixed_order": [0, 0, 0, 0, 0, 0],
+        "fixed_support": [0, 0, 0, 0, 0, 0],
+        "nonai": [0, 0, 0, 0, 0, 0],
+        "only_add": [0, 0, 0, 0, 0, 0],
+        "revised": [0, 0, 0, 0, 0, 0],
+        "robust": [0, 0, 0, 0, 0, 0],
+        "same_parent": [0, 0, 0, 0, 0, 0]
+      },
+      "harmful": 0,
+      "host_overlap": [0, 0, 0, 0, 0, 0],
+      "jointly_safe_active": 0,
+      "options": 0,
+      "reachable": 0,
+      "rows": 5,
+      "with_reference": 0
+    },
+    "unseen": {
+      "active_conditions": 43,
+      "final": {
+        "blind": [0, 0, 0, 0, 8, 0],
+        "blind_fixed": [2, 1, 0, 0, 8, 0],
+        "fixed": [0, 0, 0, 0, 6, 0],
+        "fixed_order": [2, 1, 0, 0, 6, 0],
+        "fixed_support": [2, 1, 0, 0, 6, 0],
+        "nonai": [2, 1, 0, 0, 7, 0],
+        "only_add": [4, 1, 0, 0, 0, 0],
+        "revised": [2, 1, 0, 0, 6, 0],
+        "robust": [5, 1, 0, 0, 0, 0],
+        "same_parent": [2, 1, 0, 0, 6, 0]
+      },
+      "harmful": 7,
+      "host_overlap": [1, 0, 0, 0, 0, 0],
+      "jointly_safe_active": 8,
+      "options": 28,
+      "reachable": 25,
+      "rows": 75,
+      "with_reference": 74
+    }
+  },
+  "seal": "9783ff93421fe8e02b26ea9aefe323d5cac127937e81bd815a2ca88fdf62ecde",
+  "transfer": {
+    "host": {
+      "contrasts": [{"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}],
+      "dispatch": "4c29123d50403bc9931fa935137c9176629990fd68c5a05610454437c30cce32",
+      "events": 38605,
+      "evidence": "699805b06b6a55ea54df211bd739814d31ed3b53408593fe6243d85d4782172a",
+      "grades": [6233, 0, 0],
+      "opportunities": 6233,
+      "paths": {
+        "blind1": "seed.4",
+        "blind2": "seed.4.29",
+        "blind3": "seed.4.29.58",
+        "blind4": "seed.4.29.58.48",
+        "blind_fixed1": "seed.4",
+        "blind_fixed2": "seed.4.29",
+        "blind_fixed3": "seed.4.29.58",
+        "blind_fixed4": "seed.4.29.58.21",
+        "fixed1": "seed.4",
+        "fixed2": "seed.4.70",
+        "fixed3": "seed.4.70",
+        "fixed4": "seed.4.70.52",
+        "fixed_order1": "seed.4",
+        "fixed_order2": "seed.4.70",
+        "fixed_order3": "seed.4.70",
+        "fixed_order4": "seed.4.70.65.52",
+        "fixed_support1": "seed.4",
+        "fixed_support2": "seed.4.70",
+        "fixed_support3": "seed.4.70.65",
+        "fixed_support4": "seed.4.70.65.58",
+        "nonai1": "seed.21",
+        "nonai2": "seed.21.48",
+        "nonai3": "seed.21.48.4",
+        "nonai4": "seed.21.48.4.58",
+        "only_add1": "seed.21",
+        "only_add2": "seed.21.56",
+        "only_add3": "seed.21.56",
+        "only_add4": "seed.21.56.45",
+        "revised1": "seed.4",
+        "revised2": "seed.4.70",
+        "revised3": "seed.4.70.65",
+        "revised4": "seed.4.70.65.58",
+        "robust1": "seed.56",
+        "robust2": "seed.56.21",
+        "robust3": "seed.56.21.11",
+        "robust4": "seed.56.21.11.32",
+        "same_parent1": "seed.4",
+        "same_parent2": "seed.4.70",
+        "same_parent3": "seed.4.70",
+        "same_parent4": "seed.4.70.65.52"
+      },
+      "pending": 0,
+      "primary": "ec8d2476d5756cd8a42c94a5a7615882763110c0e2438696edcaf4f3eb9e87d2",
+      "records": 8,
+      "results": {
+        "primary": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "ceilings": {"incident": 0, "inseparable": 0, "missed": 6233, "no_reference": 20, "normal": 0, "recoverable": 6213, "removable": 0, "unknown": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21.48": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21.48.4": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21.48.4.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21.56": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.21.56.45": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.29": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.29.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.29.58.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.29.58.48": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.70": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.70.52": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.70.65": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.70.65.52": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.4.70.65.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.56": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.56.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.56.21.11": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        },
+        "seed.56.21.11.32": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 30,
+          "warnings": [8209, 0, 0]
+        }
+      },
+      "reviews": 15983
+    },
+    "network": {
+      "contrasts": [{"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}, {"blind": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "blind_fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "first": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_order": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "fixed_support": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "nonai": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "only_add": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "previous": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "robust": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}, "same_parent": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0}}],
+      "dispatch": "e3c53c41a2dfbfad2446fddab23a3ecbfe2919dea5930586fc103654f1acc252",
+      "events": 2901532,
+      "evidence": "3256d7af95b328d1a632fa26bf442a8aa6d8afc0c224bb7944c87ce9e9d6587e",
+      "grades": [5, 0, 0],
+      "opportunities": 5,
+      "paths": {
+        "blind1": "seed.4",
+        "blind2": "seed.4.29",
+        "blind3": "seed.4.29.58",
+        "blind4": "seed.4.29.58.48",
+        "blind_fixed1": "seed.4",
+        "blind_fixed2": "seed.4.29",
+        "blind_fixed3": "seed.4.29.58",
+        "blind_fixed4": "seed.4.29.58.21",
+        "fixed1": "seed.4",
+        "fixed2": "seed.4.70",
+        "fixed3": "seed.4.70",
+        "fixed4": "seed.4.70.52",
+        "fixed_order1": "seed.4",
+        "fixed_order2": "seed.4.70",
+        "fixed_order3": "seed.4.70",
+        "fixed_order4": "seed.4.70.65.52",
+        "fixed_support1": "seed.4",
+        "fixed_support2": "seed.4.70",
+        "fixed_support3": "seed.4.70.65",
+        "fixed_support4": "seed.4.70.65.58",
+        "nonai1": "seed.21",
+        "nonai2": "seed.21.48",
+        "nonai3": "seed.21.48.4",
+        "nonai4": "seed.21.48.4.58",
+        "only_add1": "seed.21",
+        "only_add2": "seed.21.56",
+        "only_add3": "seed.21.56",
+        "only_add4": "seed.21.56.45",
+        "revised1": "seed.4",
+        "revised2": "seed.4.70",
+        "revised3": "seed.4.70.65",
+        "revised4": "seed.4.70.65.58",
+        "robust1": "seed.56",
+        "robust2": "seed.56.21",
+        "robust3": "seed.56.21.11",
+        "robust4": "seed.56.21.11.32",
+        "same_parent1": "seed.4",
+        "same_parent2": "seed.4.70",
+        "same_parent3": "seed.4.70",
+        "same_parent4": "seed.4.70.65.52"
+      },
+      "pending": 0,
+      "primary": "455ddb1eab33c42a1cc05e741d5784a0722597e749ccd75ae892285912aad942",
+      "records": 8,
+      "results": {
+        "primary": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "ceilings": {"incident": 0, "inseparable": 0, "missed": 5, "no_reference": 5, "normal": 0, "recoverable": 0, "removable": 0, "unknown": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21.48": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21.48.4": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21.48.4.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21.56": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.21.56.45": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.29": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.29.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.29.58.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.29.58.48": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.70": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.70.52": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.70.65": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.70.65.52": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.4.70.65.58": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.56": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.56.21": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.56.21.11": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        },
+        "seed.56.21.11.32": {
+          "added": [0, 0, 0],
+          "basic": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "change": {"actors": 0, "earlier": 0, "gain": 0, "later": 0, "lost": 0, "lost_actors": 0, "new_normal": 0, "new_unknown": 0, "removed_normal": 0},
+          "signature": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "split": [[0, 0, 0], [0, 0, 0]],
+          "subjects": 1,
+          "warnings": [3, 0, 0]
+        }
+      },
+      "reviews": 5416
+    }
+  }
+}

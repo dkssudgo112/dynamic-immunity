@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..immune.correction import FIELDS, METRICS, ORDERS, SUPPORT, Policy, Study, limits, projection
+from . import selection
 from .corroboration import History
 from .model import exact, parse, require
 
@@ -26,6 +27,8 @@ class CorrectionHistory(History):
 def plan(path):
     with Path(path).open("rb") as stream:
         data = parse(stream.read(16385), 16384)
+    if type(data) is dict and data.get("format") == selection.FORMAT:
+        return selection.validate(data)
     exact(data, ("format", "rounds"))
     require(data["format"] == "di.correction-study.v1")
     rounds = data["rounds"]
@@ -39,17 +42,27 @@ def plan(path):
     return rounds
 
 
-def learn(inputs, parent, procedure, now, *, flows=False):
+def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
     from .hourly_review import Evidence, _run
 
     require(2 <= len(inputs) <= 32)
     rounds = plan(procedure)
+    if check_coverage is not None:
+        require(type(rounds) is dict and not rounds["rounds"] and 1 <= len(check_coverage) <= 32)
     history = CorrectionHistory()
     for path, feedback, warnings, candidates in inputs:
         _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
              warning_feedback=warnings, references=False, after=0, corroborate=parent,
              candidate_feedback=candidates, training=history)
     require(len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
+    if type(rounds) is dict:
+        check = None
+        if check_coverage is not None:
+            check = selection.Coverage(history)
+            for path, feedback, warnings in check_coverage:
+                _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
+                     warning_feedback=warnings, references=False, after=0, corroborate=parent, training=check)
+        return selection.select(history, rounds, check)
     lab = Study(history.rows, history.stages)
     path, outcomes = "seed", []
     for i, step in enumerate(rounds):

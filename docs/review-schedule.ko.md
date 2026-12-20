@@ -253,3 +253,40 @@ python3 -c 'import json; print(json.dumps(json.load(open("fit.json"))["policy"])
 - 출력 `policy`는 세 번째 형식이다. 원래 규칙과 순서가 있는 교정 조건을 함께 보관한다. 경보 후보의 `original_stage`와 `stage`로 교정 전후를 비교한다. `correction`은 적용한 교정 순서이며 0이면 적용하지 않은 경우다. 교정 규칙을 다시 학습하려면 같은 출발 규칙과 그 규칙으로 수집한 새 판정 이력을 사용한다.
 
 다음 기간과 별도 환경에서는 앞 절처럼 `--corroborate corrected.json --baseline-corroborate parent.json`과 각 버전에 맞는 별도 판정표를 사용한다. 새 오탐과 사라진 정탐을 합쳐 판단하지 않는다. `fit.json`이 생겨도 배포가 허용되지 않는다. [개별 손실과 개선 가능성 검증](hyperagents.ko.md#첫-세대가-만든-오탐을-다음-세대가-고칠-수-있는가)을 참고한다.
+
+## 교정 후보가 실제로 다른 결정을 내릴 수 있는지 점검하기
+
+새 형식 `di.selection-study.v1`은 여러 기록에서 반복되는 교정 조건을 같은 목록에 모은다. 먼저 빈 `rounds`와 `null`인 `catalog`로 아래 예시를 `preview.json`에 저장한다. 항목 번호는 위의 32개 관찰값 순서를 따른다.
+
+```json
+{
+  "format": "di.selection-study.v1",
+  "bank": [[0, 1, 2, 3, 23, 25], [5, 6, 13, 15, 24, 27]],
+  "rounds": [],
+  "catalog": null
+}
+```
+
+```sh
+immunity learn-corroboration --parent parent.json --plan preview.json \
+  --history a.jsonl a-reviews.jsonl a-warnings.jsonl a-candidates.jsonl \
+  --history b.jsonl b-reviews.jsonl b-warnings.jsonl b-candidates.jsonl \
+  --check-coverage c.jsonl c-reviews.jsonl c-warnings.jsonl > choices.json
+```
+
+- 과거 기록은 2~32개, 판정할 후보는 합계 5,000건까지다. 조합은 최대 32개, 세부 조건은 최대 256개다. 기록 하나를 빼고 다시 학습한 뒤 빠진 기록에서 같은 오판을 실제로 바로잡는지 본다. 두 기록 이상에서 재현한 조건만 `menu`에 남긴다.
+- `preflight.options`는 과거 기록에서 서로 다른 결정을 내리는 선택지 수다. 같은 행을 바꾸는 두 조건은 한 번만 센다. `recoverable`과 `removable`은 모든 조건을 합친 개발 기록 내 교정 가능량이다. 네 번의 선택으로 다 교정할 수 있다는 뜻은 아니다.
+- 선택 사항인 `--check-coverage`에는 별도 사전 관찰 기간의 기록과 정기 검토·기본 경보 판정만 준다. 최대 32개 기록과 추가 후보 50,000건을 합쳐 한 환경을 점검한다. 서로 다른 환경은 따로 실행한다. 후보 정답은 받지 않는다. 최종 시험 자료는 따로 남겨 둔다.
+- `coverage.rows`는 후보 수, `with_reference`는 앞선 정탐 또는 정상 간격이 있는 수, `reachable`은 하나 이상의 조건이 바꾸는 후보 수다. `active_conditions`는 작동하는 조건 수, `options`는 서로 다른 변경 수다. 이 값들로 정탐·오탐은 알 수 없다. 점검 결과는 학습이나 추천에 들어가지 않는다.
+- 어느 쪽이든 선택지가 두 개 미만이면 `insufficient_choices`다. 이때 모델 호출을 보류하고 누락된 관찰 근거와 검토 범위를 확인한다. 점검은 `policy`를 만들지 않는다.
+
+선택이 가능하면 `choices.json`의 `catalog` 값을 계획에 복사한다. `rounds`에 1~4단계를 넣고 같은 과거 기록으로 `--check-coverage`를 빼고 다시 실행한다. 과거 기록·판정·출발 규칙·후보 목록이 달라지면 다시 점검한다. 각 단계는 한 조건을 선택하거나 보류한다.
+
+```json
+{"method":"replication","votes":[],"reveal":3}
+```
+
+- `volume`은 교정 수를, `replication`은 다른 기록에서의 재현 횟수를 우선한다. 두 방법 모두 `votes`를 빈 배열로 둔다.
+- 숫자 방식의 `method`에는 `weights`(출력 `metrics` 순서의 정수 16개, 각각 −32~32), `minimum`(최소 재현 기록 수 2~8), `distance`(반대 사례와 다른 관찰 항목의 최소 개수 0~4)를 준다. `votes`에는 목록의 추천 번호를 최대 세 개 넣는다. 추천은 한 항목의 가중치에만 작용한다. 근거 기준을 통과하고 점수가 양수인 조건 중 최고점을 선택한다.
+- `reveal`은 마지막 다섯 통계의 공개 범위다. 0은 모두 숨김, 1은 후반 오류, 2는 기록을 뺀 시험의 정탐 손실·새 오탐·미확인까지, 3은 성공 수도 포함한다. 비공개 항목은 계산할 때 0으로 둔다.
+- 출력이 `normal_warning`이면 개발 기록에서 정상 경보가 남았다. `independent_validation_required`도 배포 승인 상태가 아니다. 후보가 있을 때만 `policy`를 분리해 새 기록과 다음 시점에서 위의 교체 검증을 한다. [판정 예시와 한계](hyperagents.ko.md#실패를-반영한-선택이-다른-환경에서도-작동했는가)를 참고한다.
