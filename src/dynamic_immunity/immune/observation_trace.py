@@ -9,6 +9,7 @@ from functools import lru_cache
 from itertools import groupby
 
 from ..control.observation import FIELDS, TRACE_FIELDS, VOTE_FIELDS
+from . import context_window
 from . import observer_model as model
 from .program import Program, check
 
@@ -24,6 +25,11 @@ CROSS_FIELDS = WINDOW_FIELDS + ("fit_outside_largest", "conflict_categories", "r
 def rules(spec):
     """Count both parts of an ensemble against the same observation budget."""
     return [*spec.get("anchor", {}).get("traces", []), *spec.get("traces", [])]
+
+
+def units(proposal):
+    """Charge separately for every timing and context program considered."""
+    return 1 + len(proposal.get("alternatives", ())) + len(proposal.get("contexts", ()))
 
 
 class Measurement:
@@ -53,9 +59,12 @@ class Measurement:
 
 
 def detector(rule):
-    """Reconstruct a frozen decision. A calibrated program sees only the ages."""
+    """Reconstruct a frozen decision. Timing and context have disjoint inputs."""
+    check("context" not in rule or "window" in rule)
     if "window" in rule:
         check("condition" not in rule and rule["cells"] == [1])
+        if "context" in rule:
+            return context_window.detector(rule, Measurement(rule["code"], ages_only=True))
         window = rule["window"]
         check(type(window) is list and len(window) == 4 and all(type(n) is int and 0 <= n <= 255 for n in window))
         j, value, low, high = window
@@ -317,19 +326,26 @@ def calibrate_window(fit, dev, before, measure, cut, source, feedback, *, cross_
     return rule
 
 
-def select_measurement(fit, dev, before, codes, cut, source, feedback):
+def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contexts=(), abstain=False):
     """Rank up to four predeclared measurements on the same development decisions."""
-    check(1 <= len(codes) <= MAX_RULES and len(set(codes)) == len(codes))
+    check(1 <= len(codes) <= MAX_RULES and (not contexts or len(contexts) == len(codes)))
+    check(type(abstain) is bool and (not abstain or contexts))
+    check(len(set(zip(codes, contexts, strict=True) if contexts else codes)) == len(codes))
     rank = window_ranker(source, cross_category=True)
     candidates = []
     reports = {}
     for i, code in enumerate(codes):
         evidence = {}
         measure = Measurement(code, ages_only=True)
-        rule = calibrate_window(fit, dev, before, measure, cut, source, evidence, cross_category=True)
+        if contexts:
+            rule = context_window.calibrate(fit, dev, before, measure, contexts[i], cut, rank, evidence,
+                                            abstain=abstain)
+            evidence["contrasts"] = context_window.contrast_losses(fit, measure, contexts[i])
+        else:
+            rule = calibrate_window(fit, dev, before, measure, cut, source, evidence, cross_category=True)
         selected = evidence.get("selected")
         if selected:
-            metrics = tuple(selected[k] for k in CROSS_FIELDS)
+            metrics = tuple(selected[k] for k in (context_window.FIELDS if contexts else CROSS_FIELDS))
             order = (rank(metrics), selected["dev_gain"], selected["conflicting_subjects"])
         else:
             order = (-1, 0, 0)
@@ -350,12 +366,13 @@ def conflicting_alerts(rows, before, after, rule):
     """Local attribution only. Examine the extra alerts from this one frozen window."""
     check("window" in rule)
     measure = Measurement(rule["code"], ages_only=True)
+    context = context_window.sensor(rule["context"]) if "context" in rule else None
     normal_scores, normal_inputs, incidents = set(), set(), []
     for row, old, new in zip(rows, before, after, strict=True):
         if old[0] < rule["cut"] <= new[0]:
             x = row[-1]
             visible = (*x[:model.WITH_REVIEWS], *x[model.WITH_FOLLOWUP:])
-            score = measure(x)
+            score = (measure(x), context(x)[0]) if context else measure(x)
             if row[3]:
                 incidents.append((score, visible))
             else:
@@ -373,8 +390,10 @@ def outside_support(fit, rule):
     This is a necessary support check, not retraining or a new evaluation split.
     A single additional category must not corroborate its own evidence.
     """
-    j, value, low, high = rule["window"]
     measure = Measurement(rule["code"], ages_only=True)
+    if "context" in rule:
+        return context_window.outside_support(fit, rule, measure)
+    j, value, low, high = rule["window"]
     normal = {r[-1][:model.WITH_REVIEWS] for r in fit if not r[3]}
     evidence, mixed = [], defaultdict(list)
     for subject, category, _, label, _, x in fit:
@@ -436,19 +455,28 @@ def validate(rows, before, after, rule):
     return bool(rule["cells"]) and all(len(found[k]) >= model.MIN_SUPPORT for k in rule["cells"])
 
 
-def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_category=False, alternatives=()):
+def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_category=False,
+          alternatives=(), contexts=(), abstain=False):
     """Lock the incumbent and threshold. Only the isolated fit set supplies labels to learn."""
     old, cut = base["model"], base["cut"]
     existing = rules(old)
     check(base.get("trace") and base.get("preserve_development") and len(existing) < MAX_RULES)
-    check(all(entry["code"] not in (code, *alternatives) for entry in existing))
+    codes = (code, *alternatives)
+    if contexts:
+        check(len(codes) == len(contexts))
+        seen = {(entry["code"], entry.get("context")) for entry in existing}
+        check(not seen.intersection(zip(codes, contexts, strict=True)))
+    else:
+        check(all(entry["code"] not in codes for entry in existing))
     check(all(len(r[-1]) == model.WITH_TRACE for part in (fit, dev) for r in part))
     before = list(model.classify(dev, old))
     feedback = {}
     check(not cross_category or (calibrated and window_rank is not None))
-    check(not alternatives or cross_category)
-    if alternatives:
-        measure, rule = select_measurement(fit, dev, before, (code, *alternatives), cut, window_rank, feedback)
+    check(not (alternatives or contexts) or cross_category)
+    check(not abstain or contexts)
+    if alternatives or contexts:
+        measure, rule = select_measurement(fit, dev, before, codes, cut, window_rank, feedback,
+                                          contexts=contexts, abstain=abstain)
     else:
         measure = Measurement(code, ages_only=calibrated)
         if window_rank is not None:

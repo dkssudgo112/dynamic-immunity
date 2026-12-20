@@ -199,6 +199,17 @@ def compile_rule(rule):
         score, = program.run((0,) * 31 + tuple(ages), fuel=1800).value
         return score
 
+    if "context" in rule:
+        context = Program(rule["context"], "observe")
+        time, minimum = rule["window"]["time"], rule["window"]["minimum"]
+
+        @lru_cache(maxsize=8192)
+        def severity(x):
+            require(len(x) == 31)
+            value, = context.run(tuple(x), fuel=1800).value
+            return value
+
+        return lambda x, ages: any(ages) and measure(ages) == time and severity(x) >= minimum
     if "window" in rule:
         j, key, lower, upper = rule["window"]
         return lambda x, ages: x[j] == key and any(ages) and lower <= measure(ages) <= upper

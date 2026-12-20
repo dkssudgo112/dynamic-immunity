@@ -418,6 +418,56 @@ class Trial(control.Isolated):
         self.assertEqual(state["spent"], lab.MAX_UNITS - 1)
         self.assertEqual(state["trials"][0]["rejected"], "resource limit")
 
+    def context_study(self, *, veto=False):
+        study = self.window_study()
+        for phase, rows in enumerate(study["parts"]):
+            for row in rows:
+                row[5][0] = 7 if row[3] else 2
+                row[5][m.WITH_FOLLOWUP] = 4
+            if phase == 0:
+                # A normal with the same original inputs as an incident, at another pace.
+                self.assertEqual(rows[0][3], 0)
+                rows[0][5][0] = 7
+                rows[0][5][m.WITH_FOLLOWUP] = 6
+        if veto:
+            study["trace_controls"] = [list(next(r[5] for r in study["parts"][2] if r[3]))]
+        observer._save(self.engine, study)
+        age = "def observe(counts):\n    return [counts[31]]"
+        context = "def observe(counts):\n    return [counts[0]]"
+        rank = "def rank(counts):\n    return [counts[3]+counts[7]]"
+        observer.write(self.engine, proposal=dict(proposal(), trace=True, calibrate=True, cross_category=True,
+                       code=age, alternatives=[age], window_rank=rank, contexts=[m.ZERO, context], abstain=True))
+        return context
+
+    def test_context_program_survives_worker_and_replay_but_still_requires_approval(self):
+        context = self.context_study()
+        study, _ = observer._read(self.engine)
+        self.assertEqual(study["spent"], 4)
+        report = observer.brief(self.engine)
+        self.assertEqual(report["attempts"][0]["winning_context"], context)
+        self.assertEqual(report["campaign"]["prior_traces"][0]["contexts"], [context])
+        self.assertTrue(report["campaign"]["prior_traces"][0]["abstain"])
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        self.assertTrue(observer.assess(self.engine)["changes"]["passed"])
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review, _ = observer._read(self.engine)
+        observer.change(self.engine, review["candidate"]["proof"])
+        active, = observer._active(self.store)["record"]["model"]["traces"]
+        self.assertEqual(active["context"], context)
+        self.assertEqual(active["window"], {"time": 4, "minimum": 7})
+        self.assertNotIn("window_rank", active)
+
+    def test_context_proposal_cannot_use_omitted_normal_to_reselect(self):
+        self.context_study(veto=True)
+        self.assertNotIn("trace_controls", json.dumps(observer.brief(self.engine)))
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        test = observer.assess(self.engine)
+        self.assertTrue(test["trace"]["covered"])
+        self.assertTrue(test["trace"]["normal_conflict"])
+        self.assertFalse(test["changes"]["passed"])
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
     def test_rejected_window_carries_only_the_failure_class_into_future_research(self):
         study = self.window_study()
         held = study["parts"][2][0]

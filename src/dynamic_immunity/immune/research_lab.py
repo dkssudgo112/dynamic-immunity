@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .. import memory
+from . import observation_trace
 from . import observer_model as model
 from . import review_choice
 from .program import Invalid, Program, check
@@ -95,7 +96,7 @@ def packet(study, bank):
                                     and study.get("timing") else None),
         "prior_traces": [
             {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
-             **{k: item[k] for k in ("window_rank", "cross_category") if k in item}}
+             **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain") if k in item}}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -240,6 +241,10 @@ def _identity(job):
                 parts.append({"cross_category": True})
                 if "alternatives" in proposal:
                     parts.append(proposal["alternatives"])
+                if "contexts" in proposal:
+                    parts.append({"contexts": proposal["contexts"]})
+                    if proposal.get("abstain"):
+                        parts.append({"abstain": True})
     return memory.fingerprint(parts)
 
 
@@ -310,6 +315,12 @@ def _record(bank, trial, baseline, *, study_id=None):
             if trial["proposal"].get("cross_category"):
                 item["cross_category"] = True
                 key.append({"cross_category": True})
+                if "contexts" in trial["proposal"]:
+                    item["contexts"] = [trial["model"]["traces"][-1]["context"]]
+                    key.append({"contexts": item["contexts"]})
+                    if trial["proposal"].get("abstain"):
+                        item["abstain"] = True
+                        key.append({"abstain": True})
         bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
@@ -429,7 +440,7 @@ def execute(study, bank, raw, references):
                 completed[job["name"]] = result
                 continue
             tried.add(signature)
-            minimum = 1 + len(job["proposal"].get("alternatives", ()))
+            minimum = observation_trace.units(job["proposal"])
             if remaining < minimum:
                 result = {"name": job["name"], "rejected": "resource limit", "units": 0, "signature": signature}
                 study["trials"].append(result)
@@ -522,6 +533,8 @@ def record_verdict(bank, trial, test, passed):
             result = "new false positives with identical observable inputs"
         elif conflicts.get("shared_score"):
             result = "new false positives with a shared timing score"
+            if trial.get("proposal", {}).get("contexts"):
+                result = "new false positives with shared timing and context scores"
     elif test.get("trace", {}).get("normal_conflict"):
         result = "conflict with a confirmed normal outside the fit sample"
     elif "invalid" in test:

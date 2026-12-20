@@ -11,7 +11,7 @@ from ..control import observation as events
 from ..control.long_cases import DAY
 from ..control.observation import ACTIVE, SETTINGS, STUDY
 from ..defender.providers import ProviderError, extract_json
-from . import library, observation_trace, review_choice
+from . import context_window, library, observation_trace, review_choice
 from . import observer_model as model
 from . import research_lab as lab
 from .program import Invalid, check
@@ -115,6 +115,22 @@ Each program consumes at least one unit. Only one may win. comparisons lists the
 aggregate evidence for code (0), followed by the alternatives (1 through 3).
 A prior shared timing score means a normal and an incident were indistinguishable
 after projection. Reconsider the measurement itself before fitting another boundary.
+With cross_category, contexts may supply one additional def observe(counts) per
+timing program in order. It returns [0..255] from the original 31 fields only.
+This mode learns a minimum context score within a timing tie containing both
+labels. The threshold must exclude every fit and unalerted development normal
+at that time score. At least five such normals in two categories are needed in
+each split. Every winning pair must retain five fit subjects in two categories
+after any category is dropped. In this mode counts[8:10] instead give the fit
+and unalerted development normals exposed if timing changes. Clearances
+refer to the context boundary. Each additional program costs another unit.
+With contexts, set abstain to true to withhold the entire proposal when every
+eligible option scores zero. Otherwise ties favor higher development gains.
+In comparisons, contrasts counts fit incidents sharing all original fields
+with a normal. Within a timing tie these can still have the same original
+inputs, equal context scores, lower scores than a normal, too few normal
+references, or be above all those normals. This last count precedes support
+checks and is not an actual detection.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -329,10 +345,16 @@ def brief(engine, study=None):
                     report["window_rank"] = trial["proposal"]["window_rank"]
                     if trial["proposal"].get("cross_category"):
                         report["cross_category"] = True
+                        if "contexts" in trial["proposal"]:
+                            report["contexts"] = trial["proposal"]["contexts"]
+                            if trial["proposal"].get("abstain"):
+                                report["abstain"] = True
                         if "alternatives" in trial["proposal"]:
                             report["alternatives"] = trial["proposal"]["alternatives"]
                             rule = trial["model"]["traces"][-1]
                             report["winner"] = rule["code"] if rule["cells"] else None
+                            if "contexts" in trial["proposal"]:
+                                report["winning_context"] = rule.get("context")
                 if "trace_changes" in trial:
                     report["trace_changes"] = review_choice.feedback(trial["trace_changes"])
             if "review_code" in trial["proposal"]:
@@ -382,7 +404,8 @@ def brief(engine, study=None):
 
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
-    optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category", "alternatives"}
+    optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category",
+                "alternatives", "contexts", "abstain"}
     check(type(proposal) is dict and set(proposal) - optional == required)
     if "cross_category" in proposal:
         check(proposal["cross_category"] is True and "window_rank" in proposal)
@@ -390,10 +413,24 @@ def validate(proposal, tools=(), *, compile_program=True):
         codes = proposal["alternatives"]
         check("cross_category" in proposal and type(codes) is list and 1 <= len(codes) < observation_trace.MAX_RULES)
         check(all(type(code) is str and 0 < len(code) <= 2000 for code in codes))
-        check(len(set(codes)) == len(codes) and proposal["code"] not in codes)
+        if "contexts" not in proposal:
+            check(len(set(codes)) == len(codes) and proposal["code"] not in codes)
         if compile_program:
             for code in codes:
                 observation_trace.Measurement(code, ages_only=True)
+    if "abstain" in proposal:
+        check(proposal["abstain"] is True and "contexts" in proposal)
+    if "contexts" in proposal:
+        contexts = proposal["contexts"]
+        check("cross_category" in proposal and type(contexts) is list
+              and len(contexts) == 1 + len(proposal.get("alternatives", ())))
+        for context in contexts:
+            check(type(context) is str and 0 < len(context) <= 2000)
+            if compile_program:
+                context_window.sensor(context)
+        check(type(proposal["code"]) is str)
+        codes = (proposal["code"], *proposal.get("alternatives", ()))
+        check(len(set(zip(codes, contexts, strict=True))) == len(codes))
     if "window_rank" in proposal:
         rank = proposal["window_rank"]
         check("calibrate" in proposal and type(rank) is str and 0 < len(rank) <= 1600)
@@ -441,12 +478,14 @@ def _trial(study, job):
     fit, dev = map(_rows, study["parts"][:2])
     if proposal.get("trace"):
         check(job["sample"] is None)
-        if "alternatives" in proposal:
-            check(job["units"] >= 1 + len(proposal["alternatives"]))
+        if "alternatives" in proposal or "contexts" in proposal:
+            check(job["units"] >= observation_trace.units(proposal))
         measured = observation_trace.trial(base, fit, dev, code, calibrated=proposal.get("calibrate", False),
                                            window_rank=proposal.get("window_rank"),
                                            cross_category=proposal.get("cross_category", False),
-                                           alternatives=proposal.get("alternatives", ()))
+                                           alternatives=proposal.get("alternatives", ()),
+                                           contexts=proposal.get("contexts", ()),
+                                           abstain=proposal.get("abstain", False))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
