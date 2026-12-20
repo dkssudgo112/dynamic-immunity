@@ -151,6 +151,20 @@ categories, unseen gain, gain outside the largest category, prior normal
 alerts, unresolved repeats, unresolved first events, decisions changed
 without reviews, decisions changed without ages, and repeated dev gains.
 Prior history metrics 6..8 are zero unless an offline evaluator supplies it.
+For confirmations prefer directional=true. A matching incident review with
+no matching normal retains the original addition. This safeguard earns no
+credit in the signed change counts. When the same shape has no
+completed review, other reviews cannot veto a decision that fires without
+them. Additional ranking inputs 12..19 count development incidents withheld,
+incidents saved by reviews, false alerts avoided by reviews, incidents lost
+to reviews, false alerts added by reviews, changes with no judgement, rows
+protected by the same-shape safeguard and fit incidents withheld. These
+are paired counts versus the same filter with reviews hidden. Withheld
+counts compare against the original addition. Do not reward unknowns.
+Any development loss or detrimental review change on known evidence vetoes
+the option. A beneficial review change on known evidence is required.
+same_decisions_as names an earlier option with identical decisions on all
+available examples. Seek a different decision on a previously missed case.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -374,6 +388,8 @@ def brief(engine, study=None):
                                 report["confirmations"] = trial["proposal"]["confirmations"]
                                 report["confirmation_rank"] = trial["proposal"]["confirmation_rank"]
                                 report["confirmed_by"] = trial["model"]["traces"][-1].get("confirm")
+                                if trial["proposal"].get("directional"):
+                                    report["directional"] = True
                         if "alternatives" in trial["proposal"]:
                             report["alternatives"] = trial["proposal"]["alternatives"]
                             rule = trial["model"]["traces"][-1]
@@ -430,7 +446,7 @@ def brief(engine, study=None):
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
     optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category",
-                "alternatives", "contexts", "abstain", "bands", "confirmations", "confirmation_rank"}
+                "alternatives", "contexts", "abstain", "bands", "confirmations", "confirmation_rank", "directional"}
     check(type(proposal) is dict and set(proposal) - optional == required)
     if "cross_category" in proposal:
         check(proposal["cross_category"] is True and "window_rank" in proposal)
@@ -446,6 +462,8 @@ def validate(proposal, tools=(), *, compile_program=True):
     for option in ("abstain", "bands"):
         if option in proposal:
             check(proposal[option] is True and "contexts" in proposal)
+    if "directional" in proposal:
+        check(proposal["directional"] is True and "confirmations" in proposal)
     if "confirmations" in proposal or "confirmation_rank" in proposal:
         gates = proposal.get("confirmations")
         rank = proposal.get("confirmation_rank")
@@ -454,8 +472,8 @@ def validate(proposal, tools=(), *, compile_program=True):
         check(len(set(gates)) == len(gates) and type(rank) is str and 0 < len(rank) <= 1600)
         if compile_program:
             for code in gates:
-                review_gate.Confirmation(code)
-            review_gate.ranker(rank)
+                review_gate.Confirmation(code, directional=proposal.get("directional", False))
+            review_gate.ranker(rank, directional=proposal.get("directional", False))
     if "contexts" in proposal:
         contexts = proposal["contexts"]
         check("cross_category" in proposal and type(contexts) is list
@@ -524,7 +542,8 @@ def _trial(study, job):
                                            abstain=proposal.get("abstain", False),
                                            bands=proposal.get("bands", False),
                                            confirmations=proposal.get("confirmations", ()),
-                                           confirmation_rank=proposal.get("confirmation_rank"))
+                                           confirmation_rank=proposal.get("confirmation_rank"),
+                                           directional=proposal.get("directional", False))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
@@ -867,6 +886,14 @@ def _summary(study):
             context += (f"Proposed alerts withheld · {audit['withheld']['incident']} incidents · "
                         f"{audit['withheld']['normal']} normal cases · "
                         f"{audit['only_with_reviews']['incident']} detections depend on earlier reviews\n")
+            if "scope_restored" in audit:
+                saved = audit["scope_restored"]
+                context += (f"Without matching reviews, kept {saved['incident']} incident alerts "
+                            f"and {saved['normal']} normal alerts that broader reviews would withhold\n")
+            if "incident_restored" in audit:
+                saved = audit["incident_restored"]
+                context += (f"Kept due to matching incident history · incidents {saved['incident']} · "
+                            f"normal alerts {saved['normal']}\n")
     if support:
         context = (f"New categories at the same threshold · false alerts resolved {support['restored']} · "
                    f"detections lost {support['lost']}\n")

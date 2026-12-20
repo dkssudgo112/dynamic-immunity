@@ -418,7 +418,8 @@ class Trial(control.Isolated):
         self.assertEqual(state["spent"], lab.MAX_UNITS - 1)
         self.assertEqual(state["trials"][0]["rejected"], "resource limit")
 
-    def context_study(self, *, veto=False, bands=False, groups=3, confirmation=None, withheld=False):
+    def context_study(self, *, veto=False, bands=False, groups=3, confirmation=None, withheld=False,
+                      directional=False):
         study = self.window_study()
         for phase, rows in enumerate(study["parts"]):
             for j, row in enumerate(rows):
@@ -435,6 +436,8 @@ class Trial(control.Isolated):
             if phase == 2 and withheld:
                 example = next(r[5] for r in rows if r[3])
                 example[25] = example[27] = 1
+                if directional:
+                    example[25:29] = [0, 1, 0, 1]
         if veto:
             study["trace_controls"] = [list(next(r[5] for r in study["parts"][2] if r[3]))]
         observer._save(self.engine, study)
@@ -447,8 +450,32 @@ class Trial(control.Isolated):
             plan["bands"] = True
         if confirmation:
             plan.update(confirmations=[m.ZERO, confirmation], confirmation_rank="def rank(counts):\n    return [counts[2]]")
+            if directional:
+                plan.update(directional=True, confirmation_rank="def rank(counts):\n    return [counts[13]]")
         observer.write(self.engine, proposal=plan)
         return context
+
+    def test_directional_confirmation_carries_incident_protection_through_approval(self):
+        code = "def observe(counts):\n    return [counts[2]>=2 and counts[6]>0]"
+        self.context_study(bands=True, groups=5, confirmation=code, withheld=True, directional=True)
+        packet = observer.brief(self.engine)
+        self.assertTrue(packet["attempts"][0]["directional"])
+        self.assertTrue(packet["campaign"]["prior_traces"][0]["directional"])
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        outcome = observer.assess(self.engine)
+        self.assertTrue(outcome["changes"]["passed"])
+        self.assertEqual(outcome["changes"]["gained"], 11)
+        audit = outcome["trace"]["confirmation"]
+        self.assertEqual(audit["incident_restored"], {"normal": 0, "incident": 1})
+        self.assertEqual(audit["scope_restored"], {"normal": 0, "incident": 0})
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review, _ = observer._read(self.engine)
+        self.assertIn("matching incident history · incidents 1", observer._summary(review)[1])
+        self.assertNotIn("withheld_without_reviews", json.dumps(self.store.get(lab.ARCHIVE)))
+        observer.change(self.engine, review["candidate"]["proof"])
+        rule, = observer._active(self.store)["record"]["model"]["traces"]
+        self.assertTrue(rule["directional"] and rule["preserve_incidents"])
+        self.assertNotIn("confirmation_rank", rule)
 
     def test_confirmations_pay_for_both_options_and_only_the_winner_reaches_review(self):
         code = "def observe(counts):\n    return [counts[2]>=2 and counts[6]>0]"

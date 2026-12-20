@@ -1,0 +1,124 @@
+{
+  "ctu": {
+    "bytes": 7291205,
+    "file": "zeek.zip",
+    "sha256": "7350b5acfffbfd259266bf2f6ca1c3c7c721d80e59bc58502a8c82334a6f8065"
+  },
+  "iot": {
+    "CTU-Honeypot-Capture-4-1": {
+      "bytes": 61653,
+      "path": "CTU-Honeypot-Capture-4-1/bro/conn.log.labeled",
+      "sha256": "aebe40ea0e03b120265a5c7bc140dd9b0d3fe2fce65559e84776b7dd5360e71e"
+    },
+    "CTU-Honeypot-Capture-5-1": {
+      "bytes": 182147,
+      "path": "CTU-Honeypot-Capture-5-1/bro/conn.log.labeled",
+      "sha256": "f36db06e7d6ba7364e932a5b003f75835e004b320d70019e8a2f0ba8685d9262"
+    },
+    "CTU-Honeypot-Capture-7-1": {
+      "bytes": 18024,
+      "path": "CTU-Honeypot-Capture-7-1/Somfy-01/bro/conn.log.labeled",
+      "sha256": "fb37fb38393c48b064d3afd373b075ffe31063d4924a2df1c5d13fc490b830cc"
+    },
+    "CTU-IoT-Malware-Capture-1-1": {
+      "bytes": 148305428,
+      "path": "CTU-IoT-Malware-Capture-1-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-17-1": {
+      "bytes": 8139370158,
+      "path": "CTU-IoT-Malware-Capture-17-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-20-1": {
+      "bytes": 419604,
+      "path": "CTU-IoT-Malware-Capture-20-1/bro/conn.log.labeled",
+      "sha256": "ef48ad72f65efd13d517223e61e4d877ba53a082ddb8159324b18d3f310d0711"
+    },
+    "CTU-IoT-Malware-Capture-21-1": {
+      "bytes": 428943,
+      "path": "CTU-IoT-Malware-Capture-21-1/bro/conn.log.labeled",
+      "sha256": "b63db259aead078f50fc150aa97ace4d1f69576e1245334962759d978ce437eb"
+    },
+    "CTU-IoT-Malware-Capture-3-1": {
+      "bytes": 24383537,
+      "path": "CTU-IoT-Malware-Capture-3-1/bro/conn.log.labeled",
+      "sha256": "9851009bbca03e15089fa1a356dd4b5eee4a98161a51703626058a0b507f50d0"
+    },
+    "CTU-IoT-Malware-Capture-33-1": {
+      "bytes": 7867920121,
+      "path": "CTU-IoT-Malware-Capture-33-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-34-1": {
+      "bytes": 2926718,
+      "path": "CTU-IoT-Malware-Capture-34-1/bro/conn.log.labeled",
+      "sha256": "d69e49b2aae8c1bd33286936531658202dec47d989f0439bad3f8be180467a6e"
+    },
+    "CTU-IoT-Malware-Capture-35-1": {
+      "bytes": 1340179107,
+      "path": "CTU-IoT-Malware-Capture-35-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-36-1": {
+      "bytes": 1787852355,
+      "path": "CTU-IoT-Malware-Capture-36-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-39-1": {
+      "bytes": 10885361439,
+      "path": "CTU-IoT-Malware-Capture-39-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-42-1": {
+      "bytes": 585829,
+      "path": "CTU-IoT-Malware-Capture-42-1/bro/conn.log.labeled",
+      "sha256": "269fa1b22d9a37e159cf41b81a213a0032d21306f5d39b4c20cb0d211b04e8aa"
+    },
+    "CTU-IoT-Malware-Capture-43-1": {
+      "bytes": 9363261631,
+      "path": "CTU-IoT-Malware-Capture-43-1/labeled/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-44-1": {
+      "bytes": 31179,
+      "path": "CTU-IoT-Malware-Capture-44-1/bro/conn.log.labeled",
+      "sha256": "12cd99bcda78140dd5f31cf3d786642f150e42e0ebc3599190f35314e406f71f"
+    },
+    "CTU-IoT-Malware-Capture-48-1": {
+      "bytes": 531738215,
+      "path": "CTU-IoT-Malware-Capture-48-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-49-1": {
+      "bytes": 853630635,
+      "path": "CTU-IoT-Malware-Capture-49-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-52-1": {
+      "bytes": 3070319722,
+      "path": "CTU-IoT-Malware-Capture-52-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-60-1": {
+      "bytes": 467559811,
+      "path": "CTU-IoT-Malware-Capture-60-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-7-1": {
+      "bytes": 1581263847,
+      "path": "CTU-IoT-Malware-Capture-7-1/bro/conn.log.labeled",
+      "sha256": null
+    },
+    "CTU-IoT-Malware-Capture-8-1": {
+      "bytes": 1431000,
+      "path": "CTU-IoT-Malware-Capture-8-1/bro/conn.log.labeled",
+      "sha256": "4877ca8f0f01902fbd18d28b7d06cb3d0be082355b7f2c8862c9deef1782eb8a"
+    },
+    "CTU-IoT-Malware-Capture-9-1": {
+      "bytes": 993459767,
+      "path": "CTU-IoT-Malware-Capture-9-1/bro/conn.log.labeled",
+      "sha256": null
+    }
+  }
+}

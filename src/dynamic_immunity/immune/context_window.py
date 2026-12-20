@@ -35,7 +35,8 @@ def detector(rule, measure):
     confirm = None
     if "confirm" in rule:
         check("maximum" in window)
-        confirm = Confirmation(rule["confirm"])
+        confirm = Confirmation(rule["confirm"], directional=rule.get("directional", False),
+                               preserve_incidents=rule.get("preserve_incidents", False))
 
     def match(vector):
         check(len(vector) == model.WITH_TRACE)

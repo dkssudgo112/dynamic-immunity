@@ -37,7 +37,7 @@ def build_filter(source):
     return apply
 
 
-def check_rows(rows, data, expected, *, records=None, with_waf=False, capture=None):
+def check_rows(rows, data, expected, *, records=None, with_waf=False, capture=None, directional=False):
     """Independently rebuild the input projection, first match, masks and cumulative alerts."""
     raw = [compile_rule(r) for r in inputs(data)]
     gates = {k: build_filter(v) for k, v in data["chosen"].items()}
@@ -50,6 +50,8 @@ def check_rows(rows, data, expected, *, records=None, with_waf=False, capture=No
     for k in gates:
         marks[k] = bytearray()
         marks[k + "-masked"] = bytearray()
+        if directional:
+            marks[k + "-unprotected"] = bytearray()
     clock, observations = hashlib.sha256(), hashlib.sha256()
     # Post-freeze diagnosis only. Keep every other vote and age unchanged.
     without_category_normal = bytearray()
@@ -72,13 +74,20 @@ def check_rows(rows, data, expected, *, records=None, with_waf=False, capture=No
                     hit = index
                     break
         marks["open"].append(hit)
-        without_category_normal.append(hit and revised_filter(b"\0" + x[26:], ages))
+        if not directional:
+            without_category_normal.append(hit and revised_filter(b"\0" + x[26:], ages))
         if capture is not None and hit:
             completed = picked and (t // 60 + 1) * 60 + 3600 < records[-1][0]
             capture.append((label if completed else None, tuple(x + b"\0" + ages)))
         for key, op in gates.items():
-            marks[key].append(hit and hit * op(x[25:], ages))
-            marks[key + "-masked"].append(hit and hit * op(bytes(6), ages))
+            full = hit and hit * op(x[25:], ages)
+            masked = hit and hit * op(bytes(6), ages)
+            if directional:
+                marks[key + "-unprotected"].append(full)
+                if masked and not (x[27] or x[28]):
+                    full = masked
+            marks[key].append(full)
+            marks[key + "-masked"].append(masked)
     if records is not None:
         require(len(columns["truth"]) == len(records) and clock.hexdigest() == expected["clock"])
         require(observations.hexdigest() == expected["observations"])
@@ -109,6 +118,13 @@ def check_rows(rows, data, expected, *, records=None, with_waf=False, capture=No
         if with_waf:
             require(count(a and not b for a, b in zip(hits, columns["waf"], strict=True)) == result["off_waf"])
     fixed, revised = (marks[data["arms"][k]] for k in ("fixed", "revised"))
+    if directional:
+        raw = marks[data["arms"]["previous_revised"] + "-unprotected"]
+        scoped = marks[data["arms"]["previous_revised"]]
+        require(all(not a or a == b for a, b in zip(raw, scoped, strict=True)))
+        return {"previous_restored": count(b and not a for a, b in zip(raw, scoped, strict=True)),
+                "fixed_only": count(a and not b for a, b in zip(fixed, revised, strict=True)),
+                "revised_only": count(b and not a for a, b in zip(fixed, revised, strict=True))}
     return {"fixed_only": count(a and not b for a, b in zip(fixed, revised, strict=True)),
             "revised_only": count(b and not a for a, b in zip(fixed, revised, strict=True)),
             "fixed_only_restored_without_category_normal": count(

@@ -97,7 +97,7 @@ def packet(study, bank):
         "prior_traces": [
             {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
              **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain", "bands",
-                                      "confirmations", "confirmation_rank") if k in item}}
+                                      "confirmations", "confirmation_rank", "directional") if k in item}}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -249,6 +249,8 @@ def _identity(job):
                             parts.append({option: True})
                     if "confirmations" in proposal:
                         parts.extend((proposal["confirmations"], proposal["confirmation_rank"]))
+                        if proposal.get("directional"):
+                            parts.append({"directional": True})
     return memory.fingerprint(parts)
 
 
@@ -330,6 +332,9 @@ def _record(bank, trial, baseline, *, study_id=None):
                         item["confirmations"] = [trial["model"]["traces"][-1]["confirm"]]
                         item["confirmation_rank"] = trial["proposal"]["confirmation_rank"]
                         key.extend((item["confirmations"], item["confirmation_rank"]))
+                        if trial["proposal"].get("directional"):
+                            item["directional"] = True
+                            key.append({"directional": True})
         bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
@@ -550,6 +555,8 @@ def record_verdict(bank, trial, test, passed):
         result = "selection failed without its largest recovered category"
     elif not test.get("trace", {}).get("confirmation", {}).get("passed", True):
         result = "confirmation withheld incidents covered by the original proposal"
+        if test["trace"]["confirmation"].get("withheld_without_reviews", {}).get("incident"):
+            result = "timing alone withheld incidents even with no review history"
     elif "invalid" in test:
         result = "failed on independent inputs"
     else:
