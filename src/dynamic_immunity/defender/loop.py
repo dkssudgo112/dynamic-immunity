@@ -104,6 +104,9 @@ class Defender:
                and plan["response"].get("automatic") in ("scan", "prepare")
                for plan in (engine.config.get("updates") or {}).values()):
             timers["response"] = 300
+        if any(isinstance(plan, dict) and plan.get("automatic") is True
+               for plan in (engine.config.get("defense_reviews") or {}).values()):
+            timers["defense-review"] = 300
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
@@ -119,6 +122,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'control'")
         if "response" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'response'")
+        if "defense-review" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'defense-review'")
         for name, every in self.settings["timers"].items():
             if every and every > 0:
                 # The arena takes a second or two; it waits for its first full interval instead of
@@ -407,6 +412,9 @@ class Defender:
         if kind == "response":
             from ..ops import response
             return response.run(self.engine, self.outbox, automated=True)
+        if kind == "defense-review":
+            from ..immune import adapt
+            return adapt.run(self)
         if kind == "sensors":
             from ..sensors.configured import run_configured
             return run_configured(self.engine)
@@ -446,11 +454,11 @@ class Defender:
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         return maximum - used, reserve
 
-    def gap_author(self):
+    def gap_author(self, *, scheduled=False):
         """One explicitly routed, metered research completion. Never start a worker."""
         if not self.settings.get("enabled", True) or not self.roster.gateway.managed:
             raise ProviderError("configure a research route first")
-        providers = self._research_provider(manual=True)
+        providers = self._research_provider(manual=not scheduled)
         available, reserve = self._research_budget()
         if not providers or available < 1:
             raise ProviderError("research unavailable")
@@ -857,6 +865,9 @@ class Defender:
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
         """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if isinstance(resolved.get("payload"), dict) and resolved["payload"].get("action") == "defense-review":
+            from ..immune import adapt
+            return adapt.resolve(self.engine, self.outbox, resolved)
         if isinstance(resolved.get("payload"),dict) and resolved["payload"].get("action")=="observer-review":
             from ..immune import observer
             return observer.resolve(self.engine,self.outbox,resolved)

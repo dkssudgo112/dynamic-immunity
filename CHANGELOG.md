@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Approve supplemental alerts](docs/adapt.md) with `immunity adapt`. Bind a Claude review or local survey to mapped files, or use a runtime-only plan. Learn from feedback, test on later records and require human approval for each activation.
+
 - [Qualify urgent updates](docs/response.md) with `immunity respond`. Link a confirmed advisory to deployed software, source review and detector evidence. Test a pinned release in isolation, request human approval, verify the rollout and check rollback on failure.
 
 - [Analyze missed incidents across tools](docs/gaps.md) with `immunity gaps`. Combine explicit detector decisions with independent reviews, propose an ordered rule using a local baseline or an authorized research model, and verify it on later activity. Export a review report and a separate advisory queue without changing enforcement.

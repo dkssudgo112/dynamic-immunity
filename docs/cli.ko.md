@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-현재 소스 트리에는 최상위 명령이 59개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 46개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 60개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 46개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -20,7 +20,7 @@ immunity proxy --help
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
+| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
@@ -542,6 +542,19 @@ Slack·Discord 버튼의 서명된 콜백을 루프백에서 수신합니다. �
 | 옵션 | 동작과 값 |
 |---|---|
 | `--no-rules` | 임시 규칙을 만들지 않고 결과만 보고 |
+
+### `adapt`
+
+소스 검토를 연결하거나 운영 근거만 사용해 승인형 보완 경보를 관리한다. [자료 구성과 두 세대 예제](adapt.ko.md)를 참고한다. `pin` 출력에는 비공개 경로가 포함된다.
+
+```text
+immunity adapt demo DIRECTORY --mode {source,runtime}
+immunity adapt pin --root PROJECT --map FACT=FILE [--map FACT=FILE ...] (--claude RESULTS | --survey)
+immunity adapt learn SERVICE
+immunity adapt scan SERVICE
+immunity adapt status SERVICE
+immunity adapt withdraw SERVICE
+```
 
 ### `respond`
 

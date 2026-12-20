@@ -54,11 +54,12 @@ class Rule:
         return True
 
 
-def _evidence(batch):
+def _evidence(batch, targets=None):
     """Bound the search before forming pairs. All selected rules get a complete replay."""
     contexts = defaultdict(Counter)
     for e, past in histories(batch.events):
-        if e.status == "clear" and e.verdict == "incident" and e.fact not in PRESENCE:
+        if (e.status == "clear" and e.verdict == "incident" and e.fact not in PRESENCE
+                and (targets is None or e.fact in targets)):
             contexts[e.fact].update(f for f, r in past.items() if e.at - r.at <= max(WINDOWS))
     # At most eight preceding fact types per target, ordered independently of input file order.
     fields = {k: sorted(sorted(c, key=lambda f: (-c[f], f))[:8]) for k, c in contexts.items()}
@@ -98,7 +99,7 @@ def _evidence(batch):
     ))
 
 
-def _matches(rule, batch):
+def matches(rule, batch):
     for e, past in histories(batch.events):
         if rule.matches(e, past):
             yield e, [past[f].id for f in rule.after]
@@ -110,7 +111,7 @@ def measure(rule, batch, *, known=None, references=False):
                 e.status == "clear" and e.verdict == "normal"}
     hits, subjects, findings = set(), set(), []
     fp = unknown = overlap = incomplete = 0
-    for e, prior in _matches(rule, batch):
+    for e, prior in matches(rule, batch):
         if e.status == "detected":
             overlap += 1
             continue
@@ -158,9 +159,9 @@ def _candidate(batch, rule, author, control):
     return dict(data, fingerprint=digest(data))
 
 
-def propose(batch, author=None):
+def propose(batch, author=None, *, targets=None, context=None):
     """Only fixed vocabulary and anonymous counts are shared with the research provider."""
-    evidence = _evidence(batch)
+    evidence = _evidence(batch, targets)
     if not evidence:
         return dict(state="insufficient_clean_evidence", enforcement=False, candidate=None)
     best = evidence[0]
@@ -169,8 +170,15 @@ def propose(batch, author=None):
         rule, name = local, "local"
     else:
         shortlist = evidence[:32]
-        prompt = canonical(dict(evidence=shortlist)).decode("ascii")
-        raw = author.complete(SYSTEM, prompt, role="research", timeout=90)
+        request = dict(evidence=shortlist)
+        system = SYSTEM
+        if context is not None:
+            request["context"] = context
+            system += ("\nReview counts describe mapped files, never proof of incidents. Use previous"
+                       " rule feedback to cover additional misses or correct false positives while"
+                       " keeping every previously correct alert. Avoid repeating a failed rule.")
+        prompt = canonical(request).decode("ascii")
+        raw = author.complete(system, prompt, role="research", timeout=90)
         rule = Rule.read(parse(raw.encode("utf-8"), 4096))
         name = author.name
         require(name != "local" and attribution(name), "invalid research author")
@@ -181,12 +189,12 @@ def propose(batch, author=None):
                 enforcement=False, candidate=candidate)
 
 
-def check_candidate(batch, data):
+def check_candidate(batch, data, *, targets=None):
     exact(data, ("format", "author", "training", "closed", "rule", "local_rule", "fit", "fingerprint"))
     require(data["format"] == VERSION and attribution(data["author"]))
     require(data["training"] == batch.fingerprint, "training evidence changed")
     rule = Rule.read(data["rule"])
-    evidence = _evidence(batch)
+    evidence = _evidence(batch, targets)
     require(evidence, "insufficient training evidence")
     local = Rule.read({k: evidence[0][k] for k in ("when", "after", "within")})
     advertised = {f for row in evidence[:32] if row["when"] == rule.when for f in row["after"]}
@@ -198,9 +206,9 @@ def check_candidate(batch, data):
     return rule, local
 
 
-def verify(training, later, candidate, *, references=False):
+def verify(training, later, candidate, *, references=False, targets=None):
     separate(training, later)
-    rule, local = check_candidate(training, candidate)
+    rule, local = check_candidate(training, candidate, targets=targets)
     known = {e.actor for e in training.events}
     result, hits = measure(rule, later, known=known, references=references)
     control, other = measure(local, later, known=known)
@@ -225,7 +233,7 @@ def shadow(training, later, candidate, incoming):
     rule = Rule.read(candidate["rule"])
     findings = []
     incomplete = duplicates = 0
-    for e, prior in _matches(rule, incoming):
+    for e, prior in matches(rule, incoming):
         if e.status == "detected":
             duplicates += 1
         elif e.status == "unresolved":

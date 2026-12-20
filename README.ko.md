@@ -43,6 +43,18 @@ immunity gaps propose example/train --local --out local.json
 immunity gaps verify example/train example/check --candidate local.json --html review.html
 ```
 
+## 보완 경보를 승인하고 개선하기
+
+[보완 경보](docs/adapt.ko.md)는 소스가 있으면 Claude 보안 리뷰나 기존 자체 검토에서 확인한 파일을 운영 신호와 연결합니다. 소스가 없으면 운영 기록과 사후 판정만 사용합니다. 다음 규칙이 기존 정탐을 보존하면서 미탐이나 오탐을 줄이는지 별도 자료에서 확인한 뒤, 관리자 승인을 받아 경보에 적용합니다.
+
+아래는 외부 호출 없이 승인 대기까지 진행하는 예제입니다. 소스 검토 예제는 새 디렉터리에서 `--mode source`로 실행합니다.
+
+```sh
+immunity adapt demo example-runtime --mode runtime
+immunity --home example-runtime adapt learn reports
+immunity --home example-runtime adapt status reports
+```
+
 ## 보안 속보에서 업데이트까지
 
 속보나 정기 점검에서 발견한 권고를 운영 버전, 소스 검토, 기존 보안 도구의 판정과 연결합니다. [긴급 업데이트](docs/response.ko.md)는 격리 환경에서 등록한 배포물을 시험하고 관리자 승인을 받습니다. 배포 직후 검사에 실패하면 이전 버전으로 복구를 시도하고 상태를 다시 확인합니다. 아래 명령은 소스 트리 설치 후 별도의 합성 서비스에서 승인 요청까지만 진행합니다.

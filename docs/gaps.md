@@ -1,6 +1,6 @@
 # Find missed incidents across security tools
 
-[한국어](gaps.ko.md) · [CLI](cli.md#gaps) · [AI gateway](ai-gateway.md) · [Evidence reader](../src/dynamic_immunity/control/gaps.py) · [Rule checks](../src/dynamic_immunity/immune/gap_rules.py)
+[한국어](gaps.ko.md) · [CLI](cli.md#gaps) · [AI gateway](ai-gateway.md) · [Evidence reader](../src/dynamic_immunity/control/gaps.py) · [Rule checks](../src/dynamic_immunity/immune/gap_rules.py) · [Approved alerts](adapt.md)
 
 Run `immunity gaps` alongside an existing stack. It reconciles a complete activity ledger with tool decisions and independent incident reviews, proposes a temporal rule for the residual misses, and tests it on a later batch. Every output is advisory. Nothing changes vendor settings or installs a blocking rule.
 

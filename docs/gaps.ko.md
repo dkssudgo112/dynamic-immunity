@@ -1,6 +1,6 @@
 # 기존 보안 도구의 미탐을 찾고 보완 규칙을 검토하기
 
-[English](gaps.md) · [CLI](cli.ko.md#gaps) · [AI 연결](ai-gateway.ko.md) · [판정 대조](../src/dynamic_immunity/control/gaps.py) · [규칙 검증](../src/dynamic_immunity/immune/gap_rules.py)
+[English](gaps.md) · [CLI](cli.ko.md#gaps) · [AI 연결](ai-gateway.ko.md) · [판정 대조](../src/dynamic_immunity/control/gaps.py) · [규칙 검증](../src/dynamic_immunity/immune/gap_rules.py) · [승인형 보완 경보](adapt.ko.md)
 
 `immunity gaps`는 **여러 도구 중 어느 것도 경보하지 않은 확인된 위험**을 찾는다. 제품별 경보와 별개로 수집한 활동 기록과 사후 판정이 필요하다. 경보 목록만으로는 경보 없이 지나간 사건의 수를 알 수 없다. 이 명령은 기록을 오프라인으로 분석하고 담당자가 볼 후보만 만든다. 기존 제품의 정책이나 DI의 차단 경로를 변경하지 않는다.
 

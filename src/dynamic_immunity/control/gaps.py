@@ -119,6 +119,10 @@ def load(folder, now):
     for event in events:
         for tool in meta["tools"]:
             event.decisions.setdefault(tool, "unknown")
+    return _batch(meta, events)
+
+
+def _batch(meta, events):
     # Commit to the effective evidence, independent of file order or whitespace.
     import hashlib
     h = hashlib.sha256(canonical(meta))
@@ -126,6 +130,13 @@ def load(folder, now):
         h.update(b"\n" + canonical(vars(event)))
     end = max(events[-1].at, max(e.reviewed_at for e in events))
     return Batch(meta, events, h.hexdigest(), end)
+
+
+def append(earlier, later):
+    """Once a round closes, its holdout may enter the next round's training history."""
+    separate(earlier, later)
+    require(len(earlier.events) + len(later.events) <= MAX_EVENTS, "history full")
+    return _batch(earlier.manifest, earlier.events + later.events)
 
 
 def separate(earlier, later):

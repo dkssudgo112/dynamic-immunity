@@ -43,6 +43,18 @@ immunity gaps propose example/train --local --out local.json
 immunity gaps verify example/train example/check --candidate local.json --html review.html
 ```
 
+## Approve and improve supplemental alerts
+
+[Supplemental alerts](docs/adapt.md) can use a Claude security review or an existing local survey to connect reviewed files to runtime signals. Without source, use runtime evidence and independent verdicts alone. Each replacement needs to preserve previous hits, reduce misses or false alerts on separate data, and receive human approval.
+
+This offline example stops at an approval request. Use a fresh directory with `--mode source` for the code review example.
+
+```sh
+immunity adapt demo example-runtime --mode runtime
+immunity --home example-runtime adapt learn reports
+immunity --home example-runtime adapt status reports
+```
+
 ## From a bulletin to a verified update
 
 Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.
