@@ -95,7 +95,7 @@ def packet(study, bank):
                                     and study.get("timing") else None),
         "prior_traces": [
             {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
-             **({"window_rank": item["window_rank"]} if "window_rank" in item else {})}
+             **{k: item[k] for k in ("window_rank", "cross_category") if k in item}}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -236,6 +236,10 @@ def _identity(job):
         parts.append({"trace": True, "calibrate": proposal.get("calibrate", False)})
         if "window_rank" in proposal:
             parts.append(proposal["window_rank"])
+            if proposal.get("cross_category"):
+                parts.append({"cross_category": True})
+                if "alternatives" in proposal:
+                    parts.append(proposal["alternatives"])
     return memory.fingerprint(parts)
 
 
@@ -295,12 +299,17 @@ def _record(bank, trial, baseline, *, study_id=None):
     if delta > 0 and trial.get("method") == "trace":
         # A temporal input index would have a different meaning in a tool pipeline.
         code = trial["proposal"]["code"]
+        if "alternatives" in trial["proposal"]:
+            code = trial["model"]["traces"][-1]["code"]
         calibrated = trial["proposal"].get("calibrate", False)
         key = [code, calibrated]
         item = {"code": code, "calibrate": calibrated, "evidence": trial["signature"], "gain": delta}
         if "window_rank" in trial["proposal"]:
             item["window_rank"] = trial["proposal"]["window_rank"]
             key.append(item["window_rank"])
+            if trial["proposal"].get("cross_category"):
+                item["cross_category"] = True
+                key.append({"cross_category": True})
         bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
@@ -420,7 +429,13 @@ def execute(study, bank, raw, references):
                 completed[job["name"]] = result
                 continue
             tried.add(signature)
-            units = min(remaining, policy[job["name"]][1])
+            minimum = 1 + len(job["proposal"].get("alternatives", ()))
+            if remaining < minimum:
+                result = {"name": job["name"], "rejected": "resource limit", "units": 0, "signature": signature}
+                study["trials"].append(result)
+                completed[job["name"]] = result
+                continue
+            units = min(remaining, max(minimum, policy[job["name"]][1]))
             remaining -= units
             picked.append({**job, "units": units})
         if not picked:
@@ -502,6 +517,11 @@ def record_verdict(bank, trial, test, passed):
         result = "missed prior detections"
     elif delta.get("new_false"):
         result = "new false positives"
+        conflicts = test.get("trace", {}).get("conflicts", {})
+        if conflicts.get("shared_input"):
+            result = "new false positives with identical observable inputs"
+        elif conflicts.get("shared_score"):
+            result = "new false positives with a shared timing score"
     elif test.get("trace", {}).get("normal_conflict"):
         result = "conflict with a confirmed normal outside the fit sample"
     elif "invalid" in test:

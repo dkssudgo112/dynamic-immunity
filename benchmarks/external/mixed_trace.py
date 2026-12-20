@@ -134,7 +134,7 @@ def fit_sample(first_day):
     return set(sorted(pool, key=lambda i: hashlib.sha256(f"fit:{i}".encode()).digest())[:8192])
 
 
-def verify_training(records, stream, fixture):
+def training_rows(records, stream):
     sample_ids = fit_sample([row for row in records if row[0] < 18 * DAY])
     fit, dev, base, controls, reviewed = [], [], [], [], []
     for i, (t, cat, x, ages, blocked, y, pick, _, proof) in enumerate(stream):
@@ -156,6 +156,11 @@ def verify_training(records, stream, fixture):
     shared = {r[-1][:31] for r in normals}
     incidents = [r for r in fit if r[3] and r[-1][:31] in shared]
     require((len(normals), len(incidents)) == (33, 45))
+    return fit, dev, base, controls, reviewed, normals, incidents
+
+
+def verify_training(records, stream, fixture):
+    fit, dev, base, controls, reviewed, normals, incidents = training_rows(records, stream)
     cut = 5687
     for name, keys in fixture["paths"].items():
         flags = base.copy()
@@ -202,7 +207,7 @@ def compile_rule(rule):
     return lambda x, ages: match(x[j], bound) and (measure(ages) > split) == higher
 
 
-def replay(records, fixture):
+def replay(records, fixture, verify=verify_training):
     rules = {k: compile_rule(v) for k, v in fixture["rules"].items()}
     paths = fixture["paths"]
     remaining = set(fixture["panels"])
@@ -215,7 +220,7 @@ def replay(records, fixture):
     groups = groupby(timeline(records), key=period)
     first, evidence = next(groups)
     require(first == "training")
-    verify_training(records, evidence, fixture)
+    verify(records, evidence, fixture)
     for part, stream in groups:
         remaining.remove(part)
         columns = {k: bytearray() for k in ("di", "truth", "review", "cold", *rules)}
@@ -231,8 +236,10 @@ def replay(records, fixture):
             require(hashlib.sha256(data).hexdigest() == expected["digests"][name])
         for name, steps in paths.items():
             current = columns["di"].copy()
-            for rule in steps:
+            for step, rule in enumerate(steps):
                 current = bytearray(a | b for a, b in zip(current, columns[rule], strict=True))
+                if "steps" in expected:
+                    require(hashlib.sha256(current).hexdigest() == expected["steps"][name][step])
             gains = [0, 0]
             for old, new, label in zip(columns["di"], current, columns["truth"], strict=True):
                 require(new >= old)

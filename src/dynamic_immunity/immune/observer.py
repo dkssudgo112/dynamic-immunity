@@ -103,6 +103,18 @@ Use fit_windows, unsafe_windows, eligible_windows and selected to revise the ran
 The winning interval must also support every recovered collision without its own
 category. At least five other subjects in two other categories must span its
 measured value. See outside_category. Omitted confirmed normals can veto approval.
+For a window_rank experiment, set cross_category to true to check support BEFORE ranking.
+The ranking then also gets counts[7:12]: fit subjects outside the largest category,
+number of categories with recovered conflicts, number of recoveries where a different
+conflicting pair survives exclusion of that category, and distance to the nearest
+normal score at the same field value in fit and unalerted development respectively.
+Zero clearance means no reference. Use dependent_windows and single_conflict_category
+to identify fragile measurements. Repeated conflicts do not imply successful transfer.
+With cross_category, alternatives may list up to three additional timing programs.
+Each program consumes at least one unit. Only one may win. comparisons lists the
+aggregate evidence for code (0), followed by the alternatives (1 through 3).
+A prior shared timing score means a normal and an incident were indistinguishable
+after projection. Reconsider the measurement itself before fitting another boundary.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -315,6 +327,12 @@ def brief(engine, study=None):
                 report["calibrate"] = trial["proposal"].get("calibrate", False)
                 if "window_rank" in trial["proposal"]:
                     report["window_rank"] = trial["proposal"]["window_rank"]
+                    if trial["proposal"].get("cross_category"):
+                        report["cross_category"] = True
+                        if "alternatives" in trial["proposal"]:
+                            report["alternatives"] = trial["proposal"]["alternatives"]
+                            rule = trial["model"]["traces"][-1]
+                            report["winner"] = rule["code"] if rule["cells"] else None
                 if "trace_changes" in trial:
                     report["trace_changes"] = review_choice.feedback(trial["trace_changes"])
             if "review_code" in trial["proposal"]:
@@ -364,13 +382,23 @@ def brief(engine, study=None):
 
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
-    optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank"}
+    optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category", "alternatives"}
     check(type(proposal) is dict and set(proposal) - optional == required)
+    if "cross_category" in proposal:
+        check(proposal["cross_category"] is True and "window_rank" in proposal)
+    if "alternatives" in proposal:
+        codes = proposal["alternatives"]
+        check("cross_category" in proposal and type(codes) is list and 1 <= len(codes) < observation_trace.MAX_RULES)
+        check(all(type(code) is str and 0 < len(code) <= 2000 for code in codes))
+        check(len(set(codes)) == len(codes) and proposal["code"] not in codes)
+        if compile_program:
+            for code in codes:
+                observation_trace.Measurement(code, ages_only=True)
     if "window_rank" in proposal:
         rank = proposal["window_rank"]
         check("calibrate" in proposal and type(rank) is str and 0 < len(rank) <= 1600)
         if compile_program:
-            observation_trace.window_ranker(rank)
+            observation_trace.window_ranker(rank, cross_category=proposal.get("cross_category", False))
     if "calibrate" in proposal:
         check(proposal["calibrate"] is True and "trace" in proposal)
     if "trace" in proposal:
@@ -413,8 +441,12 @@ def _trial(study, job):
     fit, dev = map(_rows, study["parts"][:2])
     if proposal.get("trace"):
         check(job["sample"] is None)
+        if "alternatives" in proposal:
+            check(job["units"] >= 1 + len(proposal["alternatives"]))
         measured = observation_trace.trial(base, fit, dev, code, calibrated=proposal.get("calibrate", False),
-                                           window_rank=proposal.get("window_rank"))
+                                           window_rank=proposal.get("window_rank"),
+                                           cross_category=proposal.get("cross_category", False),
+                                           alternatives=proposal.get("alternatives", ()))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
@@ -565,6 +597,8 @@ def assess(engine):
                 conflict = observation_trace.normal_conflict(rule, study["trace_controls"])
                 test["trace"].update(normal_conflict=conflict, normal_controls=len(study["trace_controls"]))
                 delta["passed"] = delta["passed"] and not conflict
+                if delta["new_false"] and best["proposal"].get("cross_category"):
+                    test["trace"]["conflicts"] = observation_trace.conflicting_alerts(rows, before, after, rule)
         if best["method"] == "supported":
             support = model.support_gate(rows, best["model"], after, best["cut"])
             test["support_changes"] = support

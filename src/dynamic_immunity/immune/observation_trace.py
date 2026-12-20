@@ -17,6 +17,8 @@ MAX_RULES = 4
 COMPARE = {"<": operator.lt, ">": operator.gt, "==": operator.eq}
 WINDOW_FIELDS = ("fit_subjects", "fit_categories", "conflicting_subjects", "dev_gain",
                  "dev_categories", "dev_unseen", "dev_outside_largest")
+CROSS_FIELDS = WINDOW_FIELDS + ("fit_outside_largest", "conflict_categories", "repeated_conflicts",
+                                "normal_clearance", "dev_normal_clearance")
 
 
 def rules(spec):
@@ -146,7 +148,7 @@ def calibrate(fit, dev, before, measure, cut):
     return {"code": measure.code, "cut": cut, "cells": [1], "condition": condition}
 
 
-def window_ranker(source):
+def window_ranker(source, *, cross_category=False):
     """The learned ranking can choose between admissible windows, never relax a veto."""
     check(type(source) is str and 0 < len(source) <= 1600 and "#" not in source)
     program = Program(source, "rank")
@@ -155,7 +157,7 @@ def window_ranker(source):
         return program.run(tuple(min(n, 255) for n in counts), fuel=model.FUEL).value[0]
 
     for n in (0, 255):
-        rank((n,) * len(WINDOW_FIELDS))
+        rank((n,) * len(CROSS_FIELDS if cross_category else WINDOW_FIELDS))
     return rank
 
 
@@ -185,10 +187,11 @@ def _windows(fit, values):
                     yield (j, value, points[0], points[-1]), (len(subjects), len(categories), len(mixed))
 
 
-def window_options(fit, dev, before, measure, cut, feedback):
+def window_options(fit, dev, before, measure, cut, feedback, *, cross_category=False):
     """Fit boundaries without development labels, then veto unsafe or unsupported additions."""
     check(measure.ages_only and type(cut) is int and 1 <= cut <= 10000)
-    support = dict(_windows(fit, [measure(r[-1]) for r in fit]))
+    values = [measure(r[-1]) for r in fit]
+    support = dict(_windows(fit, values))
     # For a given field and value, the fitted intervals are disjoint.
     index = defaultdict(dict)
     for window in support:
@@ -197,12 +200,15 @@ def window_options(fit, dev, before, measure, cut, feedback):
             index[j][value, t] = window
     matches = defaultdict(list)
     veto = set()
+    dev_normals = defaultdict(set)
     for i, (row, old) in enumerate(zip(dev, before, strict=True)):
         x = row[-1]
         if old[0] >= cut or not any(x[model.WITH_FOLLOWUP:]):
             continue
         score = measure(x)
         for j, lookup in index.items():
+            if cross_category and not row[3]:
+                dev_normals[j, x[j]].add(score)
             key = lookup.get((x[j], score))
             if key is not None:
                 if row[3]:
@@ -211,6 +217,21 @@ def window_options(fit, dev, before, measure, cut, feedback):
                     veto.add(key)
     known = {r[1] for r in fit}
     feedback.update(fit_windows=len(support), unsafe_windows=len(veto), eligible_windows=0)
+    if cross_category:
+        feedback.update(dependent_windows=0, single_conflict_category=0)
+        evidence = defaultdict(list)
+        normals = defaultdict(set)
+        opposite = defaultdict(set)
+        for (who, category, _, label, _, x), score in zip(fit, values, strict=True):
+            if not label:
+                opposite[x[:model.WITH_REVIEWS]].add(category)
+            if not any(x[model.WITH_FOLLOWUP:]):
+                continue
+            for j, lookup in index.items():
+                if not label:
+                    normals[j, x[j]].add(score)
+                elif (key := lookup.get((x[j], score))) is not None:
+                    evidence[key].append((who, category, score, x[:model.WITH_REVIEWS]))
     for key, stats in support.items():
         if key in veto:
             continue
@@ -224,27 +245,126 @@ def window_options(fit, dev, before, measure, cut, feedback):
             if category not in known:
                 fresh.add(who)
         if len(subjects) >= model.MIN_SUPPORT and len(categories) >= 2:
+            if cross_category:
+                detail = _cross_support(evidence[key], opposite)
+                if not detail["passed"]:
+                    feedback["dependent_windows"] += 1
+                    continue
+                feedback["single_conflict_category"] += int(detail["categories"] == 1)
+                j, value, lo, hi = key
+                stats = (*stats, detail["outside"], detail["categories"], detail["repeated"],
+                         _clearance(normals[j, value], lo, hi), _clearance(dev_normals[j, value], lo, hi))
             feedback["eligible_windows"] += 1
             rest = len(subjects) - max(map(len, categories.values()))
-            yield key, (*stats, len(subjects), len(categories), len(fresh), rest)
+            yield key, (*stats[:3], len(subjects), len(categories), len(fresh), rest, *stats[3:])
 
 
-def calibrate_window(fit, dev, before, measure, cut, source, feedback):
-    rank = window_ranker(source)
-    options = window_options(fit, dev, before, measure, cut, feedback)
+def _clearance(normals, lo, hi):
+    # Zero means no negative reference. An unobserved region is not a wide margin.
+    return min((max(lo - t, t - hi, 0) for t in normals), default=0)
+
+
+def _cross_support(evidence, opposite):
+    """Withhold the recovering category from *both* sides of a contrast.
+
+    A second category supplies a surviving contrast only when its matching
+    normal is still present. This is a local certificate in one interval,
+    not a claim about what a full refit would select.
+    """
+    categories = defaultdict(list)
+    owners = defaultdict(set)
+    mixed = defaultdict(list)
+    indispensable = None
+    for who, cat, value, key in evidence:
+        categories[cat].append(value)
+        owners[who].add(cat)
+        if key in opposite:
+            mixed[cat].append(value)
+            # Removing the incident category or the only normal category
+            # destroys this pair. Intersect to find removals that destroy all.
+            required = {cat}
+            if len(opposite[key]) == 1:
+                required.update(opposite[key])
+            indispensable = required if indispensable is None else indispensable & required
+    if not mixed or len(categories) < 3:
+        return {"passed": False}
+    unique = Counter(next(iter(cats)) for cats in owners.values() if len(cats) == 1)
+    # Only the two most extreme categories per side are needed after any one deletion.
+    low = sorted(((min(ts), c) for c, ts in categories.items()), key=operator.itemgetter(0))[:2]
+    high = sorted(((max(ts), c) for c, ts in categories.items()), key=operator.itemgetter(0), reverse=True)[:2]
+    for category, scores in mixed.items():
+        if len(owners) - unique[category] < model.MIN_SUPPORT:
+            return {"passed": False}
+        lo = next(t for t, c in low if c != category)
+        hi = next(t for t, c in high if c != category)
+        if min(scores) < lo or max(scores) > hi:
+            return {"passed": False}
+    repeated = sum(len(scores) for cat, scores in mixed.items() if cat not in indispensable)
+    outside = len(owners) - max(unique.values(), default=0)
+    return {"passed": True, "outside": outside, "categories": len(mixed), "repeated": repeated}
+
+
+def calibrate_window(fit, dev, before, measure, cut, source, feedback, *, cross_category=False):
+    rank = window_ranker(source, cross_category=cross_category)
+    options = window_options(fit, dev, before, measure, cut, feedback, cross_category=cross_category)
     best = max(options, key=lambda item: (rank(item[1]), item[1][3], item[1][2]), default=None)
     rule = {"code": measure.code, "cut": cut, "cells": []}
     if best is not None:
         window, stats = best
-        feedback["selected"] = dict(zip(WINDOW_FIELDS, stats, strict=True))
+        fields = CROSS_FIELDS if cross_category else WINDOW_FIELDS
+        feedback["selected"] = dict(zip(fields, stats, strict=True))
         rule.update(window=list(window), cells=[1])
     return rule
+
+
+def select_measurement(fit, dev, before, codes, cut, source, feedback):
+    """Rank up to four predeclared measurements on the same development decisions."""
+    check(1 <= len(codes) <= MAX_RULES and len(set(codes)) == len(codes))
+    rank = window_ranker(source, cross_category=True)
+    candidates = []
+    reports = {}
+    for i, code in enumerate(codes):
+        evidence = {}
+        measure = Measurement(code, ages_only=True)
+        rule = calibrate_window(fit, dev, before, measure, cut, source, evidence, cross_category=True)
+        selected = evidence.get("selected")
+        if selected:
+            metrics = tuple(selected[k] for k in CROSS_FIELDS)
+            order = (rank(metrics), selected["dev_gain"], selected["conflicting_subjects"])
+        else:
+            order = (-1, 0, 0)
+        reports[str(i)] = evidence
+        candidates.append((order, measure, rule, evidence))
+    _, winner, rule, evidence = max(candidates, key=lambda option: option[0])
+    feedback.update(evidence, comparisons=reports)
+    return winner, rule
 
 
 def normal_conflict(rule, controls):
     """Repeat observations can disprove a frozen window, never increase its support."""
     match = detector(rule)
     return any(match(tuple(x)) in rule["cells"] for x in controls)
+
+
+def conflicting_alerts(rows, before, after, rule):
+    """Local attribution only. Examine the extra alerts from this one frozen window."""
+    check("window" in rule)
+    measure = Measurement(rule["code"], ages_only=True)
+    normal_scores, normal_inputs, incidents = set(), set(), []
+    for row, old, new in zip(rows, before, after, strict=True):
+        if old[0] < rule["cut"] <= new[0]:
+            x = row[-1]
+            visible = (*x[:model.WITH_REVIEWS], *x[model.WITH_FOLLOWUP:])
+            score = measure(x)
+            if row[3]:
+                incidents.append((score, visible))
+            else:
+                normal_scores.add(score)
+                normal_inputs.add(visible)
+    return {
+        "shared_score": sum(score in normal_scores for score, _ in incidents),
+        "shared_input": sum(visible in normal_inputs for _, visible in incidents),
+    }
 
 
 def outside_support(fit, rule):
@@ -316,20 +436,25 @@ def validate(rows, before, after, rule):
     return bool(rule["cells"]) and all(len(found[k]) >= model.MIN_SUPPORT for k in rule["cells"])
 
 
-def trial(base, fit, dev, code, *, calibrated=False, window_rank=None):
+def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_category=False, alternatives=()):
     """Lock the incumbent and threshold. Only the isolated fit set supplies labels to learn."""
     old, cut = base["model"], base["cut"]
     existing = rules(old)
     check(base.get("trace") and base.get("preserve_development") and len(existing) < MAX_RULES)
-    check(all(entry["code"] != code for entry in existing))
+    check(all(entry["code"] not in (code, *alternatives) for entry in existing))
     check(all(len(r[-1]) == model.WITH_TRACE for part in (fit, dev) for r in part))
-    measure = Measurement(code, ages_only=calibrated)
     before = list(model.classify(dev, old))
     feedback = {}
-    if window_rank is not None:
-        rule = calibrate_window(fit, dev, before, measure, cut, window_rank, feedback)
+    check(not cross_category or (calibrated and window_rank is not None))
+    check(not alternatives or cross_category)
+    if alternatives:
+        measure, rule = select_measurement(fit, dev, before, (code, *alternatives), cut, window_rank, feedback)
     else:
-        rule = calibrate(fit, dev, before, measure, cut) if calibrated else learn(fit, measure, cut)
+        measure = Measurement(code, ages_only=calibrated)
+        if window_rank is not None:
+            rule = calibrate_window(fit, dev, before, measure, cut, window_rank, feedback, cross_category=cross_category)
+        else:
+            rule = calibrate(fit, dev, before, measure, cut) if calibrated else learn(fit, measure, cut)
     no_ages = (0,) * len(TRACE_FIELDS)
     changed = sum(measure(r[-1]) != measure((*r[-1][:model.WITH_FOLLOWUP], *no_ages)) for r in fit)
     candidate = {**old, "traces": [*old.get("traces", []), rule]}

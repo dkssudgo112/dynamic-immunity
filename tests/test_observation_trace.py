@@ -182,6 +182,80 @@ class Traces(unittest.TestCase):
             self.assertRaises(Invalid, trace.detector, dict(rule, window=window))
         self.assertRaises(Invalid, trace.detector, dict(rule, condition=[0, ">", 1, True, 0]))
 
+    def test_remove_unsupported_winner_before_ranking_without_using_the_test_set(self):
+        fit = [row(i * 2, 1, 3) for i in range(42)] + [row(85, 1, 3), row(86, 0, 5)]
+        fit += [(100 + i, str(i % 3), "s", 1, 0, vector(7)) for i in range(9)]
+        dev = [row(i, 1, 3) for i in range(10)] + [row(i, 1, 7) for i in range(10, 16)] + [row(18, 0, 8)]
+        old = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=GAIN)
+        self.assertEqual(old["dev_changes"]["gained"], 10)
+        self.assertFalse(old["dev_changes"]["passed"])
+        result = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=GAIN, cross_category=True)
+        self.assertEqual(result["dev_changes"]["gained"], 6)
+        self.assertTrue(result["dev_changes"]["passed"])
+        self.assertGreater(result["trace_changes"]["dependent_windows"], 0)
+        self.assertEqual(result["model"]["traces"][0]["window"], [0, 1, 7, 7])
+        stats = result["trace_changes"]["selected"]
+        self.assertEqual((stats["fit_outside_largest"], stats["conflict_categories"]), (6, 3))
+        self.assertEqual((stats["normal_clearance"], stats["dev_normal_clearance"]), (2, 1))
+
+    def test_one_normal_category_must_not_witness_its_own_removal(self):
+        evidence = [(i, i % 3, 7, (0,)) for i in range(9)]
+        check = trace._cross_support
+        self.assertEqual(check(evidence, {(0,): {0}})["repeated"], 6)
+        self.assertEqual(check(evidence, {(0,): {0, 1}})["repeated"], 9)
+        self.assertEqual(check(evidence, {(0,): {3}})["repeated"], 9)
+        self.assertFalse(check(evidence, {})["passed"])
+        self.assertFalse(check([(0, *r[1:]) for r in evidence], {(0,): {0, 1}})["passed"])
+        self.assertFalse(check(evidence + [(10, 2, 6, (0,))], {(0,): {0, 1}})["passed"])
+
+    def test_category_holdout_agrees_with_removing_every_category_on_tied_scores(self):
+        import random
+
+        rng = random.Random(81)
+        for _ in range(150):
+            evidence = [(rng.randrange(18), rng.randrange(4), rng.randrange(3), (rng.randrange(4),))
+                        for _ in range(rng.randrange(4, 36))]
+            normals = [(rng.randrange(4), (rng.randrange(3),)) for _ in range(4)]
+            opposite = {x: {c for c, y in normals if x == y} for _, x in normals}
+            expected = trace._cross_support(evidence, opposite)
+            mixed = [(c, t) for _, c, t, x in evidence if x in opposite]
+            fits, repeated = bool(mixed), 0
+            for cat, score in mixed:
+                others = [r for r in evidence if r[1] != cat]
+                remaining = {x for c, x in normals if c != cat}
+                repeated += any(r[3] in remaining for r in others)
+                fits = fits and len({r[1] for r in others}) >= 2 and len({r[0] for r in others}) >= 5
+                fits = fits and min(r[2] for r in others) <= score <= max(r[2] for r in others)
+            self.assertEqual(expected["passed"], fits)
+            if fits:
+                self.assertEqual(expected["repeated"], repeated)
+                self.assertEqual(expected["outside"], min(len({r[0] for r in evidence if r[1] != cat})
+                                                         for cat in {r[1] for r in evidence}))
+
+    def test_transfer_ranking_program_cannot_override_a_normal_veto(self):
+        fit = [(i, str(i % 3), "s", 1, 0, vector(3 if i < 9 else 8)) for i in range(18)]
+        fit.append(row(25, 0, 5))
+        dev = [row(i, 1, 3) for i in range(10)] + [row(i, 1, 8) for i in range(10, 17)] + [row(20, 0, 4)]
+        program = "def rank(counts):\n    return [counts[11]]"
+        old = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=GAIN, cross_category=True)
+        new = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=program, cross_category=True)
+        self.assertEqual([v["dev_changes"]["gained"] for v in (old, new)], [10, 7])
+        veto = trace.trial(base(), fit, dev + [row(40, 0, 8)], AGE,
+                           calibrated=True, window_rank=program, cross_category=True)
+        self.assertEqual(veto["dev_changes"]["gained"], 10)
+        self.assertEqual(veto["dev_changes"]["new_false"], 0)
+        self.assertRaises(Invalid, trace.window_ranker, program)
+        self.assertRaises(Invalid, trace.trial, base(), fit, dev, AGE, calibrated=True, cross_category=True)
+
+    def test_shared_score_audit_ignores_prior_hits_and_never_uses_the_proof_bit(self):
+        rule = {"code": AGE, "window": [0, 1, 2, 5], "cells": [1], "cut": 6000}
+        rows = [row(0, 0, 2), row(1, 1, 2), row(2, 1, 2), row(3, 1, 3), row(4, 0, 3)]
+        rows[1] = (*rows[1][:-1], vector(2, proof=1))
+        rows[2] = (*rows[2][:-1], (*vector(2)[:-1], 8))
+        prior = [(0,), (0,), (0,), (0,), (6000,)]
+        out = trace.conflicting_alerts(rows, prior, [(6000,)] * len(rows), rule)
+        self.assertEqual(out, {"shared_score": 2, "shared_input": 1})
+
     def test_learned_ranking_changes_selection_only_between_supported_intervals(self):
         fit = [(i, str(i % 3), "s", 1, 0, vector(3 if i < 10 else 7)) for i in range(19)]
         fit.append(row(20, 0, 5))

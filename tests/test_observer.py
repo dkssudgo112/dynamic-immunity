@@ -359,6 +359,88 @@ class Trial(control.Isolated):
         self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
         self.assertIsNone(self.store.get(events.ACTIVE))
 
+    def test_shared_measurement_pool_is_rebuilt_and_only_the_winner_is_deployed(self):
+        self.window_study()
+        age = "def observe(counts):\n    return [counts[31]]"
+        first = "def observe(counts):\n    return [counts[32]]"
+        rank = "def rank(counts):\n    return [counts[11]+counts[9]]"
+        plan = dict(proposal(), trace=True, calibrate=True, cross_category=True, window_rank=rank, code=first,
+                    alternatives=[age, m.ZERO, "def observe(counts):\n    return [counts[33]]"])
+        observer.write(self.engine, proposal=plan)
+        study, _ = observer._read(self.engine)
+        trial, = study["trials"]
+        self.assertEqual(study["spent"], 4)
+        self.assertTrue(trial["dev_changes"]["passed"])
+        self.assertEqual(trial["model"]["traces"][0]["code"], age)
+        public = observer.brief(self.engine)
+        attempt, = public["attempts"]
+        self.assertEqual(attempt["code"], first)
+        self.assertEqual(attempt["winner"], age)
+        self.assertEqual(attempt["alternatives"], plan["alternatives"])
+        self.assertEqual(len(attempt["trace_changes"]["comparisons"]), 4)
+        self.assertEqual(attempt["trace_changes"]["selected"]["conflict_categories"], "below reporting minimum")
+        self.assertNotIn("trace_controls", json.dumps(public))
+        previous, = public["campaign"]["prior_traces"]
+        self.assertTrue(previous["cross_category"])
+        self.assertEqual(previous["code"], age)
+        self.assertEqual(previous["window_rank"], rank)
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        self.assertTrue(observer.assess(self.engine)["changes"]["passed"])
+        review, _ = observer._read(self.engine)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        observer.change(self.engine, review["candidate"]["proof"])
+        active = observer._active(self.store)["record"]["model"]["traces"]
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0]["code"], age)
+        self.assertNotIn("alternatives", active[0])
+        self.assertNotIn("window_rank", active[0])
+
+    def test_cross_category_pool_cannot_overrun_budget_or_alias_a_legacy_job(self):
+        study = self.window_study()
+        first = "def observe(counts):\n    return [counts[31]]"
+        rank = "def rank(counts):\n    return [counts[2]]"
+        plan = dict(proposal(), trace=True, calibrate=True, code=first, window_rank=rank)
+        cross = dict(plan, cross_category=True)
+        pooled = dict(cross, alternatives=[m.ZERO])
+        ids = {lab._identity({"proposal": item, "pipeline": [], "sample": None})
+               for item in (plan, cross, pooled)}
+        self.assertEqual(len(ids), 3)
+        for bad in (dict(plan, alternatives=[m.ZERO]), dict(cross, cross_category=1),
+                    dict(cross, alternatives=[m.ZERO] * 2), dict(cross, alternatives=[first]),
+                    dict(cross, alternatives=[]), dict(cross, alternatives=[None]),
+                    dict(cross, alternatives=["def observe(counts):\n    return [counts[55]]"])):
+            self.assertRaises(Invalid, observer.validate, bad)
+        study["spent"] = lab.MAX_UNITS - 1
+        observer._save(self.engine, study)
+        with patch.object(lab, "_worker", side_effect=AssertionError("unexpected dispatch")):
+            observer.write(self.engine, proposal=pooled)
+        state, _ = observer._read(self.engine)
+        self.assertEqual(state["spent"], lab.MAX_UNITS - 1)
+        self.assertEqual(state["trials"][0]["rejected"], "resource limit")
+
+    def test_rejected_window_carries_only_the_failure_class_into_future_research(self):
+        study = self.window_study()
+        held = study["parts"][2][0]
+        self.assertEqual(held[3], 0)
+        held[5][m.WITH_FOLLOWUP] = 2
+        held[5][-1] = 99  # unlike the incidents, but invisible to the chosen statistic
+        observer._save(self.engine, study)
+        observer.write(self.engine, proposal=dict(proposal(), trace=True, calibrate=True, cross_category=True,
+                       code="def observe(counts):\n    return [counts[31]]",
+                       window_rank="def rank(counts):\n    return [counts[7]]"))
+        observer.freeze(self.engine)
+        result = observer.assess(self.engine)
+        self.assertEqual(result["trace"]["conflicts"], {"shared_score": 11, "shared_input": 0})
+        self.assertEqual(result["changes"]["new_false"], 1)
+        self.assertFalse(result["changes"]["passed"])
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        bank = self.store.get(lab.ARCHIVE)
+        last = bank["past"][-1]
+        self.assertEqual(set(last), {"family", "result", "signature"})
+        self.assertEqual(last["result"], "new false positives with a shared timing score")
+        self.assertNotIn("shared_score", json.dumps(bank))
+
     def test_only_already_reviewed_repeats_become_private_negative_controls(self):
         observer.configure(self.engine, True)
         start = self.clock()

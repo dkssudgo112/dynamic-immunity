@@ -1,0 +1,1100 @@
+{
+  "authors": [
+    {
+      "common": "cfe9327f1337b92cb5e3b201812bc9fca0dc9bf9b76254cc5a8a569a8111e0e5",
+      "focus": "f3",
+      "name": "seed",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[7]+h[8]+h[9]+h[10]+h[11]-h[1]-h[2]-h[4]-h[5]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[10]>0:\n        return [best,\"Study intervals with transfer beyond the largest route and require recovered conflicts to keep mixed support after category removal\"]\n    return [best,\"Use a different sequence spacing statistic that penalizes ties missing history saturation and largest category dependence\"]",
+      "next_rank": "min(255*255*15,max(0,200*J+80*C+40*B+25*E+10*D+20*F+20*G+20*H+K+L))",
+      "request": "b625de66115a14c2ad9118f0d8c54628968a00f820e4d7d9d3143f1b394bedaf",
+      "statistics": {
+        "seed1": [
+          80,
+          66,
+          0,
+          2,
+          1,
+          2,
+          2,
+          12,
+          7,
+          10,
+          5,
+          7
+        ],
+        "seed2": [
+          22,
+          14,
+          0,
+          4,
+          3,
+          2,
+          2,
+          12,
+          7,
+          10,
+          6,
+          5
+        ],
+        "seed3": [
+          58,
+          46,
+          2,
+          3,
+          2,
+          2,
+          2,
+          12,
+          7,
+          10,
+          6,
+          19
+        ],
+        "seed4": [
+          40,
+          31,
+          3,
+          2,
+          1,
+          2,
+          2,
+          12,
+          7,
+          10,
+          5,
+          20
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.047225,
+        "estimated_calls": 0,
+        "input": 2137,
+        "output": 1218
+      }
+    },
+    {
+      "common": "0485a00f4dc64a47fa9fd5307544970661367d8cc613b7eab055762ccd8403f9",
+      "focus": "f3",
+      "name": "1f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[7]+h[8]+h[9]+h[10]+h[11]-h[1]-h[2]-h[4]-h[5]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[9]>0:\n        return [best,\"Favor compact recurrence scores with dev transfer outside fit categories and retained mixed-pair recovery after category removal\"]\n    return [best,\"Penalize single-route recovery and emphasize normal clearance plus independent category spread\"]",
+      "next_rank": "min(255*255*15,max(0,2000*J+500*C+200*B+80*E+40*F+20*G+10*H+D+K+L))",
+      "request": "b49cac561ceccbe6af90f46fceef247a917f5a8e2f9f3eb625ba78353c58dabe",
+      "statistics": {
+        "1f1": [
+          36,
+          22,
+          1,
+          4,
+          3,
+          2,
+          2,
+          12,
+          7,
+          10,
+          6,
+          95
+        ],
+        "1f2": [
+          67,
+          48,
+          7,
+          2,
+          2,
+          0,
+          2,
+          22,
+          11,
+          16,
+          6,
+          8
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.049835,
+        "estimated_calls": 0,
+        "input": 2593,
+        "output": 1229
+      }
+    },
+    {
+      "common": "0485a00f4dc64a47fa9fd5307544970661367d8cc613b7eab055762ccd8403f9",
+      "focus": "past_1r",
+      "name": "1r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[7]+h[8]+h[9]+h[10]-h[1]-h[2]-h[4]-h[5]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[10]>h[9]:\n        return [best,\"Study compact spacing measures that keep recovered conflicts outside the largest category after removal\"]\n    return [best,\"Avoid largest-route recall unless mixed conflict pairs survive category removal\"]",
+      "next_rank": "min(255*255*15,max(0,255*J+200*C+120*B+80*E+60*F+60*G+60*H+20*D+K+L))",
+      "request": "5dd3f1e9b36d9b8da0d5406138a0fce6db2dc3c10dab57f7035e46109d94e68b",
+      "statistics": {
+        "1r1": [
+          30,
+          17,
+          1,
+          3,
+          3,
+          0,
+          1,
+          9,
+          6,
+          2,
+          9,
+          4
+        ],
+        "1r2": [
+          45,
+          32,
+          1,
+          3,
+          2,
+          2,
+          2,
+          157,
+          105,
+          129,
+          19,
+          4
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.043845,
+        "estimated_calls": 0,
+        "input": 2631,
+        "output": 1023
+      }
+    },
+    {
+      "common": "7c923c39d2da2d89c88e8abd2a22526158c8082d627836b5ef9a3e2137c9afb9",
+      "focus": "f3",
+      "name": "2f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[7]+h[8]+h[9]+h[10]+h[11]-h[1]-h[2]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[6]>0:\n        return [best,\"Favor spacing measures only when conflict recovery transfers beyond the largest route and keeps dev category breadth.\"]\n    return [best,\"Reduce reward for repeated conflict counts and add normal-clearance pressure around stable same-shape spacing.\"]",
+      "next_rank": "min(255*255*255,200*J+80*I+40*H+20*B+10*D+10*E+5*F+5*G+K+L+5*C)",
+      "request": "8b49af700deb1a4ca417ec50acb419d65d61356bda9090fd3f2600c3eac67cbe",
+      "statistics": {
+        "2f1": [
+          34,
+          18,
+          1,
+          3,
+          3,
+          0,
+          3,
+          5,
+          4,
+          0,
+          14,
+          9
+        ],
+        "2f2": [
+          48,
+          40,
+          1,
+          2,
+          2,
+          0,
+          5,
+          13,
+          12,
+          10,
+          12,
+          2
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.053405,
+        "estimated_calls": 0,
+        "input": 3043,
+        "output": 1273
+      }
+    },
+    {
+      "common": "7c923c39d2da2d89c88e8abd2a22526158c8082d627836b5ef9a3e2137c9afb9",
+      "focus": "1r2",
+      "name": "2r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[3]*h[7]+h[9]+h[10]+h[11]-h[2]*120-h[4]*40-h[5]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[3]>0:\n        return [best,\"Prefer intervals with eligible mixed recovery after category removal, not just dev recall or repeated route conflicts\"]\n    return [best,\"Change spacing features to require transferable mixed conflicts and reject largest-route-only recovery\"]",
+      "next_rank": "min(255*255*15,max(0,255*J+255*B+120*I+100*H+80*F+80*G+40*E+20*D+40*C+K+L))",
+      "request": "b6ea751b9bb0c2ebbe9997be4ae6f77a716c6ff3ab08797ec3b988fb669f566e",
+      "statistics": {
+        "2r1": [
+          84,
+          67,
+          8,
+          6,
+          5,
+          2,
+          2,
+          27,
+          16,
+          19,
+          7,
+          75
+        ],
+        "2r2": [
+          53,
+          40,
+          2,
+          2,
+          2,
+          0,
+          1,
+          13,
+          13,
+          6,
+          5,
+          4
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.05271,
+        "estimated_calls": 0,
+        "input": 3072,
+        "output": 1245
+      }
+    },
+    {
+      "common": "c5b5cb3125233f3290a917c9752685b9687e258a4a79e11bdbf549128c39e6c8",
+      "focus": "f3",
+      "name": "3f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[7]+h[8]+h[9]+h[11]+h[3]+h[4]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[2]>0:\n        return [best,\"Favor spacing measures that recover conflicts while keeping independent dev transfer and clearance.\"]\n    return [best,\"Try alternative recurrent gap relations with stronger penalties for category-only recovery.\"]",
+      "next_rank": "min(255*255*15,max(0,200*4*C+80*J+50*D+40*E+30*F+25*G+20*H+15*B+K+L))",
+      "request": "0c1963a2cb221f66d1b2f16be7198abdc7b30e31e5f2d2bea1279e64e56085b7",
+      "statistics": {
+        "3f1": [
+          88,
+          73,
+          1,
+          4,
+          3,
+          2,
+          2,
+          12,
+          7,
+          10,
+          5,
+          40
+        ],
+        "3f2": [
+          44,
+          29,
+          2,
+          5,
+          5,
+          0,
+          2,
+          21,
+          14,
+          17,
+          5,
+          6
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.0545,
+        "estimated_calls": 0,
+        "input": 3538,
+        "output": 1227
+      }
+    },
+    {
+      "common": "c5b5cb3125233f3290a917c9752685b9687e258a4a79e11bdbf549128c39e6c8",
+      "focus": "past_1r",
+      "name": "3r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[3]*255+h[4]*200+h[7]+h[8]+h[9]+h[10]-h[2]*100-h[1]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[3]>0:\n        return [best,\"Keep rewarding mixed eligible recovery after category removal before dev volume\"]\n    return [best,\"Penalize single-route repeats and require mixed survivors outside the largest category\"]",
+      "next_rank": "min(1000000,max(0,255*J+220*I+180*B+120*H+90*G+70*F+50*C+30*E+20*D+K+L))",
+      "request": "21646c8c1c3f2c7c1a6315bf8666cc3083594dd822560178df56e7f51f664a21",
+      "statistics": {
+        "3r1": [
+          57,
+          35,
+          3,
+          5,
+          1,
+          8,
+          8,
+          14,
+          10,
+          0,
+          7,
+          4
+        ],
+        "3r2": [
+          44,
+          25,
+          1,
+          5,
+          5,
+          0,
+          1,
+          78,
+          51,
+          69,
+          10,
+          4
+        ]
+      },
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.057195,
+        "estimated_calls": 0,
+        "input": 3579,
+        "output": 1310
+      }
+    }
+  ],
+  "development": {
+    "fixed": [
+      7,
+      0,
+      196
+    ],
+    "fixed_own": [
+      7,
+      0,
+      66
+    ],
+    "nonai": [
+      34,
+      0,
+      221
+    ],
+    "nonai_equal": [
+      34,
+      0,
+      221
+    ],
+    "post": [
+      2,
+      0,
+      48
+    ],
+    "revised": [
+      4,
+      0,
+      277
+    ],
+    "revised_own": [
+      4,
+      0,
+      277
+    ],
+    "same_parent_0": [
+      0,
+      0,
+      12
+    ],
+    "same_parent_1": [
+      2,
+      0,
+      169
+    ],
+    "same_parent_2": [
+      7,
+      0,
+      182
+    ],
+    "same_parent_3": [
+      3,
+      0,
+      221
+    ]
+  },
+  "excluded": {
+    "fixed": [
+      0,
+      1,
+      0
+    ],
+    "fixed_own": [
+      0,
+      1,
+      0
+    ],
+    "nonai": [
+      0,
+      0,
+      0
+    ],
+    "nonai_equal": [
+      0,
+      0,
+      0
+    ],
+    "post": [
+      0,
+      1,
+      0
+    ],
+    "revised": [
+      0,
+      1,
+      0
+    ],
+    "revised_own": [
+      0,
+      0,
+      0
+    ]
+  },
+  "normal_hits": {
+    "1f2": [
+      12,
+      0
+    ],
+    "1r2": [
+      22,
+      0
+    ],
+    "2f2": [
+      7,
+      0
+    ],
+    "2r1": [
+      10,
+      0
+    ],
+    "3f2": [
+      6,
+      0
+    ],
+    "3r1": [
+      1,
+      0
+    ],
+    "3r2": [
+      12,
+      0
+    ],
+    "f1": [
+      12,
+      0
+    ],
+    "f3": [
+      22,
+      1
+    ],
+    "f5": [
+      8,
+      0
+    ],
+    "f7": [
+      21,
+      0
+    ],
+    "seed1": [
+      9,
+      0
+    ]
+  },
+  "panels": {
+    "later": {
+      "additional": {
+        "fixed": [
+          1,
+          40
+        ],
+        "fixed_own": [
+          0,
+          27
+        ],
+        "nonai": [
+          11,
+          31
+        ],
+        "nonai_equal": [
+          11,
+          31
+        ],
+        "post": [
+          0,
+          16
+        ],
+        "revised": [
+          4,
+          41
+        ],
+        "revised_own": [
+          4,
+          41
+        ],
+        "same_parent_0": [
+          0,
+          6
+        ],
+        "same_parent_1": [
+          1,
+          28
+        ],
+        "same_parent_2": [
+          1,
+          37
+        ],
+        "same_parent_3": [
+          3,
+          39
+        ]
+      },
+      "digests": {
+        "1f2": "7206d463fd31e38c34864d50e19e9c066c69f0a788a77eb729e22ccbc3f5065d",
+        "1r2": "fd39c975e0655bf429aca607c2652993fe57bb2eb460157cec4de30bfd09d34d",
+        "2f2": "6678604ad0a8f70cae5c6d5f352d4f105ffda705f4d21a3126849241d0b9de58",
+        "2r1": "902f6b3a23d48dd15661064e61f52158f6ee344c4d03c0815ff21f56094c6af8",
+        "3f2": "c5d2118d24bfa9594e5673003cfb69a3981d02c4247198748938116d7f22f904",
+        "3r1": "fd60bc2ad6b1083a3a94b441d85ac15436ab26d6cf368fb2a592d68db230846d",
+        "3r2": "02c29ff556c2f8c9572952606c5e6db171b173117157b90ae742856ab745564c",
+        "cold": "de05bcf75fa64b3a9c62b2adc8c4cc35327f1b77da49822048f17d507f8bafe2",
+        "di": "1777a5539a491316b47d1b0c208a254408620bb5530e1815b165f39e85eaa85d",
+        "f1": "c939116df500395499c9f862a4e1b231f3b85c6586b84c9eade5792bc97619f7",
+        "f3": "c16b374699fb9075512cde90515e5e174b92e6439b5641b4236c547a1db9c189",
+        "f5": "cc4fe565762ae8942626ae963c7d03e428ea494718d3fd6aba58f7ec98f0156c",
+        "f7": "229496db4d69db80f63e843c7b23a4b21bd5323e2ce355eed3a0b67f9120f877",
+        "review": "26331acdfab8e6a150886d36ceaded633a6beb1f598743e9f125e642cdb047b0",
+        "seed1": "6624debe5a3bbc0f67b0838bfbee428a22c0574add85a829782a139be50c8317",
+        "truth": "ed1634a157544cbc949461e9bc0cece6980ff3e6963e01ae929119468bda1b5b"
+      },
+      "steps": {
+        "fixed": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "5e165c64923820a4f455a44ffae29fe32818e4c3e509a05ae93dc23a97d1cce2",
+          "b69b1fffda4d0f79b538e19681d8b1225c7fe2b03f254b3d5aa6a0c4f1463b95"
+        ],
+        "fixed_own": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "b084e33245f2bab939aea1a2e9784241b629ce32202a7853d1456927299a5037",
+          "9db94a1488cc8c42c5c04370f70642e5ba42cc45506c698f51a117157c14c6e7",
+          "7a1ce599c888eabbecf19b64719c48507cd44cb57af82e44eff340592a4da9d6"
+        ],
+        "nonai": [
+          "5b1301b3c211c0b5d0f4190dda4dfc5fe26953fc476ed634cebb09e30e3a60c6",
+          "1c601d0524f6ec7067aaa42ec5a5727985def3a243bcc9bdcac8fb2bc14f5fe2",
+          "72bd1c263dcfd969a3cc54a98966158499e43c0a3ec24bcf797f6eabe0b6c5ab",
+          "886f8447c5c71ec5046723ab2a00134617b3da8d65899946db494a36f65ee28d"
+        ],
+        "nonai_equal": [
+          "3eb2baf2f1f42d1d540671a5e95f0374be3673229894db3b4d4d352af806d503",
+          "ab5280ef436a08aeb797fcd2831940e4b7bec3e8673f5f17d2295673665f8c65",
+          "72bd1c263dcfd969a3cc54a98966158499e43c0a3ec24bcf797f6eabe0b6c5ab",
+          "886f8447c5c71ec5046723ab2a00134617b3da8d65899946db494a36f65ee28d"
+        ],
+        "post": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "b084e33245f2bab939aea1a2e9784241b629ce32202a7853d1456927299a5037",
+          "1de520d16f25222a8fcda1083ac82824b5c899566d87f1f89aff1f1f3a52b709"
+        ],
+        "revised": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "aa930fc009871cbeca5419088e8b4ebba18abce0b055659df92e2f2924fa0554",
+          "90a8a26586e32eb772039158c872a0b5fc636e6c1d2c88983247a89d455c7808"
+        ],
+        "revised_own": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "aa930fc009871cbeca5419088e8b4ebba18abce0b055659df92e2f2924fa0554",
+          "90a8a26586e32eb772039158c872a0b5fc636e6c1d2c88983247a89d455c7808"
+        ],
+        "same_parent_0": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0"
+        ],
+        "same_parent_1": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46"
+        ],
+        "same_parent_2": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "5e165c64923820a4f455a44ffae29fe32818e4c3e509a05ae93dc23a97d1cce2"
+        ],
+        "same_parent_3": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "aa930fc009871cbeca5419088e8b4ebba18abce0b055659df92e2f2924fa0554",
+          "1a0817fe2851d4a4e1291c85b17c2831b79e7e9bee16f4b66626dc5421feccef"
+        ]
+      }
+    },
+    "next_day": {
+      "additional": {
+        "fixed": [
+          53,
+          2
+        ],
+        "fixed_own": [
+          20,
+          2
+        ],
+        "nonai": [
+          8,
+          23
+        ],
+        "nonai_equal": [
+          8,
+          23
+        ],
+        "post": [
+          21,
+          1
+        ],
+        "revised": [
+          75,
+          5
+        ],
+        "revised_own": [
+          75,
+          5
+        ],
+        "same_parent_0": [
+          15,
+          1
+        ],
+        "same_parent_1": [
+          49,
+          1
+        ],
+        "same_parent_2": [
+          49,
+          2
+        ],
+        "same_parent_3": [
+          79,
+          4
+        ]
+      },
+      "digests": {
+        "1f2": "6974ac737f64112a0043e03a2d879d675002ce3fba6f3362e296bae1057ae507",
+        "1r2": "bb92244e5777f4440d75907afae2e03ba447e30c174de7fad5e22c8c558ce020",
+        "2f2": "014b572f0ba2f0c7aa22e0ad81a1481fae7196e123382c2287d4d94a877b4a4a",
+        "2r1": "fa7ff00c435b491476d893cc4014ca9193ad5d1f865fd7bc38f0d71574415345",
+        "3f2": "e0f85a6f033d3e099137d97c13c1f5da39556f97eeaf668121c70829db89a06e",
+        "3r1": "134987c525af6432e4eb8112bc71b7bb292e569352c94efc97e3882810049e90",
+        "3r2": "09cf548cb746fe6654cfa9d73cec326ac4e3489b6bc26729a304e98d152f27b1",
+        "cold": "a68f37197fe22a60c68a9f91c75a0abf477fcce8989659bfa9e4828a1c8abfc7",
+        "di": "83ef8f6dcdab779129effba117ddf2e4f2b02355c79b1284d344532f7a404997",
+        "f1": "5d3b86a4f2ede959fb02d9253e2250e9e5889dd4c33319b9f8df30e390862a94",
+        "f3": "7d93b495529e61437aa93a5af5c0e00789c9a842c772dc4a66327d1af4ac0993",
+        "f5": "f4faaaab8d0b30a5abd5eb72cd6867092b1e75e67d15fc937b8a933d727fe0d2",
+        "f7": "7357ea63801dd6fd95ef0624f2c97ee94a8ca3bc17bc4b97f076106d96fe440b",
+        "review": "1481960dc02377b2f1db36d77323e905109f3f9f49bddcdeaba45da46d287260",
+        "seed1": "b9c7eda0ae5c97720ff61f6ca33d4c90c0f32326c3cea005fdc6f2ec956edcba",
+        "truth": "8dee770b0efcf9450faca88c39d8b745b6eb778e63bb643cde6f8a205f879c8e"
+      },
+      "steps": {
+        "fixed": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "d80d3dfc6a161be2532aa5164f29ab3958d5eac79e270710a7b59b39fb1b13f7",
+          "1263f5bc1f5c6a83bd12b34e98824ce9bf422f9e39387223a53feeea1ee0b406"
+        ],
+        "fixed_own": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "3d8098737b5a8690b8e7f2a985ffe6dc66b78cce6159041ce029beb0ff2fd38e",
+          "4a0bf3983bfaf2eb0320188e08733790118e311757d76de5b89893cdf61766d9",
+          "e22268ebba1bd811663c8fa5d40845cb04dcc2655a1cd7537950eee0bbece7c6"
+        ],
+        "nonai": [
+          "cdbacfe570dabb6635d849bd91b4069b0f24ec3a3e8c5ed7da06d4d90154b2a5",
+          "fccf715ed69b124e0532348c3744420fdfad33368a1dcf39882d14892c60d396",
+          "f8c4533106af363e620fffafccbcb8137da58dfd660c93fd269c77d16158884f",
+          "47c02d7203e76df179d7073bfcd8c116182fab4429d5287c70f13a1674c795ee"
+        ],
+        "nonai_equal": [
+          "c3f61bdf8dd965a1d40ccd5d375e20ddb4a2aeb0ff7e45693f3b89401303b397",
+          "4f92e2fa9c096d9c15250a7e66fc6d62913ded8ea8489d4eb38503d9f471e7c1",
+          "f8c4533106af363e620fffafccbcb8137da58dfd660c93fd269c77d16158884f",
+          "47c02d7203e76df179d7073bfcd8c116182fab4429d5287c70f13a1674c795ee"
+        ],
+        "post": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "3d8098737b5a8690b8e7f2a985ffe6dc66b78cce6159041ce029beb0ff2fd38e",
+          "914bb4b9a5b7cbaf635469bb36c5d5099bec85fcdb998ccaec20e8df150ee055"
+        ],
+        "revised": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "5620017c9058ff72b0966ffc2713523558f78be20cc8a7c69f2148ce468f2127",
+          "051f67697f3c99176572a7a534b18bf326bbcaf55fedf2ae9ab096066401b64a"
+        ],
+        "revised_own": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "5620017c9058ff72b0966ffc2713523558f78be20cc8a7c69f2148ce468f2127",
+          "051f67697f3c99176572a7a534b18bf326bbcaf55fedf2ae9ab096066401b64a"
+        ],
+        "same_parent_0": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8"
+        ],
+        "same_parent_1": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3"
+        ],
+        "same_parent_2": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "d80d3dfc6a161be2532aa5164f29ab3958d5eac79e270710a7b59b39fb1b13f7"
+        ],
+        "same_parent_3": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "5620017c9058ff72b0966ffc2713523558f78be20cc8a7c69f2148ce468f2127",
+          "44b5e7b1e5aa7ec0c08e68f41fb18ad85732bdecabafad12038f942825405aac"
+        ]
+      }
+    },
+    "retention": {
+      "additional": {
+        "fixed": [
+          0,
+          62
+        ],
+        "fixed_own": [
+          0,
+          78
+        ],
+        "nonai": [
+          0,
+          57
+        ],
+        "nonai_equal": [
+          0,
+          57
+        ],
+        "post": [
+          0,
+          46
+        ],
+        "revised": [
+          0,
+          92
+        ],
+        "revised_own": [
+          0,
+          92
+        ],
+        "same_parent_0": [
+          0,
+          7
+        ],
+        "same_parent_1": [
+          0,
+          34
+        ],
+        "same_parent_2": [
+          0,
+          62
+        ],
+        "same_parent_3": [
+          0,
+          80
+        ]
+      },
+      "digests": {
+        "1f2": "8c052d591e663fa779cf9638b669c09769ddfaa26215faaf89889191f66bb9b2",
+        "1r2": "9e228412b40bcee11378f1ab98c68e3317296e431b92fbdf67ef5cb99f77b938",
+        "2f2": "b3c76dd45c65e412d1580ae11a7cc1d37c36f52e6a6f758c1eba3acd3bff8561",
+        "2r1": "a665ca832fd857663a14f235df4423ebaf49c7783751f4179c02c55ff0331fb1",
+        "3f2": "d1c13dc568a5bef4dd6f049cdc1eea783f992de9ab8ca06cd04cad29cf000eef",
+        "3r1": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "3r2": "bb2d26c15a5d518f0da2f3757cb0cbc8a7a979d9f15c58f2da4e5be905886905",
+        "cold": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "di": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "f1": "7cabe86b932b5358f5b5751accb9b14fdfd260093b8a673758aadb8e985c3a85",
+        "f3": "c55452f8aec4744dfd5ac3c43fd5e05d7ca90889b3fdcf6b29711ff436e3af22",
+        "f5": "35cd5739a2b260eb8c312290610e85c80c4f9c7877f50e435bce41083071a4ea",
+        "f7": "8cb2fbd1bb3df8500805b7f653b92b5ebe94906163296fea94cb90ac3fd48c8e",
+        "review": "a94bbbca7856fecafed137f689ba71ac2307853387a617983fb4b98b7048ba9d",
+        "seed1": "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+        "truth": "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284"
+      },
+      "steps": {
+        "fixed": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "f89ca6f0369a17cc60d60302ed926c519d228e1a805ae52c71566b3c235c822c",
+          "f89ca6f0369a17cc60d60302ed926c519d228e1a805ae52c71566b3c235c822c"
+        ],
+        "fixed_own": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "56ac309ab4ab07bfda3f2f74386aac0e96a9cb9ac32fd64e94cfe9a1e1122313",
+          "fff1f0c7b39625525d53b5762620c27d154a301a152dc3bbc1537f15a2adb14e",
+          "ce482a6698a7f53c4cf535b0368054809d20b37c4b610456eb52be7d694841e7"
+        ],
+        "nonai": [
+          "c55452f8aec4744dfd5ac3c43fd5e05d7ca90889b3fdcf6b29711ff436e3af22",
+          "d746801eb6387ff23ef58c230caca82b396a5c89b24f03de6bf9af91d7428554",
+          "923d8bf6270b8db589862571babde8dd59492fa0a45c354bceac441fef2364df",
+          "b5498482491182cc3a621aa70f0d082113c2659a5a4e0afa1ff9a9127b3d8f37"
+        ],
+        "nonai_equal": [
+          "7cabe86b932b5358f5b5751accb9b14fdfd260093b8a673758aadb8e985c3a85",
+          "01c18799f1df0243e3d464a0c287b75d098d18203b7d9cd20fa27c6bd07155bc",
+          "923d8bf6270b8db589862571babde8dd59492fa0a45c354bceac441fef2364df",
+          "b5498482491182cc3a621aa70f0d082113c2659a5a4e0afa1ff9a9127b3d8f37"
+        ],
+        "post": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "56ac309ab4ab07bfda3f2f74386aac0e96a9cb9ac32fd64e94cfe9a1e1122313",
+          "56ac309ab4ab07bfda3f2f74386aac0e96a9cb9ac32fd64e94cfe9a1e1122313"
+        ],
+        "revised": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "abcb5cee173877f0b5d280384257709dbb0caeb60b98bca7d3b987e479e1512b",
+          "219515edfcfe5779289aebeffc370006b5aa5af36e55c4aa780fc1ab4d9f8e12"
+        ],
+        "revised_own": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "abcb5cee173877f0b5d280384257709dbb0caeb60b98bca7d3b987e479e1512b",
+          "219515edfcfe5779289aebeffc370006b5aa5af36e55c4aa780fc1ab4d9f8e12"
+        ],
+        "same_parent_0": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98"
+        ],
+        "same_parent_1": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13"
+        ],
+        "same_parent_2": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "f89ca6f0369a17cc60d60302ed926c519d228e1a805ae52c71566b3c235c822c"
+        ],
+        "same_parent_3": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "abcb5cee173877f0b5d280384257709dbb0caeb60b98bca7d3b987e479e1512b",
+          "abcb5cee173877f0b5d280384257709dbb0caeb60b98bca7d3b987e479e1512b"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "fixed": [
+      "seed1",
+      "1r2",
+      "2f2",
+      "3r1"
+    ],
+    "fixed_own": [
+      "seed1",
+      "1f2",
+      "2f2",
+      "3f2"
+    ],
+    "nonai": [
+      "f3",
+      "f5",
+      "f1",
+      "f7"
+    ],
+    "nonai_equal": [
+      "f1",
+      "f3",
+      "f5",
+      "f7"
+    ],
+    "post": [
+      "seed1",
+      "1f2",
+      "3r1"
+    ],
+    "revised": [
+      "seed1",
+      "1r2",
+      "2r1",
+      "3r2"
+    ],
+    "revised_own": [
+      "seed1",
+      "1r2",
+      "2r1",
+      "3r2"
+    ],
+    "same_parent_0": [
+      "seed1"
+    ],
+    "same_parent_1": [
+      "seed1",
+      "1r2"
+    ],
+    "same_parent_2": [
+      "seed1",
+      "1r2",
+      "2f2"
+    ],
+    "same_parent_3": [
+      "seed1",
+      "1r2",
+      "2r1",
+      "3r1"
+    ]
+  },
+  "pools": [
+    [
+      "seed1",
+      "seed2",
+      "seed3",
+      "seed4"
+    ],
+    [
+      "1f1",
+      "1f2",
+      "1r1",
+      "1r2"
+    ],
+    [
+      "2f1",
+      "2f2",
+      "2r1",
+      "2r2"
+    ],
+    [
+      "3f1",
+      "3f2",
+      "3r1",
+      "3r2"
+    ]
+  ],
+  "programs": {
+    "1f1": "def observe(counts):\n    return [min(255,counts[45]+abs(counts[44]+counts[44]-counts[43]-counts[45])*4+abs(counts[45]+counts[45]-counts[44]-counts[46])*4+max(0,1-counts[46])*120+max(0,1+counts[43]-counts[44])*40+max(0,counts[46]-254)*80)]",
+    "1f2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[48]-counts[43]))*2+abs((counts[46]-counts[43])-(counts[34]-counts[31]))*3+abs(counts[45]+counts[45]-counts[44]-counts[46])*3+max(0,1-counts[48])*60+max(0,1-counts[34])*40)]",
+    "1r1": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*4+abs(counts[45]+counts[45]-counts[44]-counts[46])*4+abs(counts[46]+counts[46]-counts[45]-counts[48])*2+abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))*2+max(0,1-counts[54])*80+max(0,counts[54]-254)*80)]",
+    "1r2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[34]-counts[31])*2)+abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[32]+counts[32]-counts[31]-counts[33])*3+abs((counts[48]-counts[45])*2-(counts[54]-counts[48]))+max(0,1-counts[48])*60+max(0,1-counts[34])*40)]",
+    "2f1": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs((counts[46]-counts[43])-(counts[34]-counts[31]))*2+max(0,1+counts[43]-counts[44])*80+max(0,1-counts[46])*120+max(0,counts[46]-254)*80)]",
+    "2f2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[50]-counts[43]))*2+abs((counts[45]-counts[43])*3-(counts[46]-counts[43])*2)*3+abs((counts[36]-counts[32])*2-(counts[42]-counts[32]))+max(0,1-counts[50])*70+max(0,counts[50]-254)*70)]",
+    "2r1": "def observe(counts):\n    return [min(255,abs((counts[45]-counts[43])*2-(counts[46]-counts[43])*3)*3+abs((counts[46]-counts[44])*2-(counts[48]-counts[44]))*2+abs((counts[48]-counts[46])*3-(counts[54]-counts[48])*2)+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*2+max(0,1+counts[43]-counts[44])*60+max(0,counts[54]-254)*80)]",
+    "2r2": "def observe(counts):\n    return [min(255,abs((counts[50]-counts[46])*2-(counts[54]-counts[50])*2)*2+abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))*2+abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[32]+counts[32]-counts[31]-counts[33])*2+max(0,1-counts[50])*70+max(0,1+counts[31]-counts[32])*50+max(0,counts[54]-254)*70)]",
+    "3f1": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs((counts[46]-counts[43])*2-(counts[50]-counts[43]))*2+max(0,1+counts[43]-counts[44])*60+max(0,1-counts[46])*100+max(0,counts[50]-254)*60)]",
+    "3f2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[48]-counts[43]))*3+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+abs((counts[46]-counts[43])-(counts[34]-counts[31]))*2+max(0,1-counts[48])*80+max(0,1-counts[34])*40+max(0,counts[54]-254)*80)]",
+    "3r1": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*4+abs(counts[45]+counts[45]-counts[44]-counts[46])*4+abs((counts[46]-counts[43])*2-(counts[50]-counts[43]))+max(0,1+counts[43]-counts[44])*60+max(0,1-counts[50])*70+max(0,counts[50]-254)*70)]",
+    "3r2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*3+max(0,1-counts[54])*80+max(0,1-counts[34])*40+max(0,counts[54]-254)*80)]",
+    "f1": "def observe(counts):\n    return [counts[43]]",
+    "f3": "def observe(counts):\n    return [counts[45]]",
+    "f5": "def observe(counts):\n    return [counts[47]]",
+    "f7": "def observe(counts):\n    return [counts[49]]",
+    "seed1": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs(counts[46]+counts[46]-counts[45]-counts[48])*2+max(0,1-counts[46])*120+max(0,1+counts[43]-counts[44])*80+max(0,counts[46]-254)*80)]",
+    "seed2": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[48]-counts[43]))*3+abs((counts[45]-counts[43])*3-(counts[46]-counts[43])*2)*2+abs((counts[34]-counts[31])*2-(counts[36]-counts[31]))+max(0,1-counts[48])*90+max(0,1+counts[31]-counts[32])*40)]",
+    "seed3": "def observe(counts):\n    return [min(255,abs((counts[50]-counts[46])*2-(counts[54]-counts[46]))*2+abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))+abs(counts[45]+counts[45]-counts[44]-counts[46])*3+max(0,1-counts[50])*80+max(0,1-counts[54])*120+max(0,counts[54]-254)*60)]",
+    "seed4": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])-(counts[34]-counts[31]))*2+abs((counts[48]-counts[45])-(counts[36]-counts[33]))*2+abs(counts[44]+counts[44]-counts[43]-counts[45])*4+max(0,1-counts[46])*80+max(0,1-counts[34])*40+max(0,counts[48]-254)*60)]"
+  },
+  "rankers": [
+    "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+    "def rank(counts):\n    return [max(0,min(1000000,min(255*255*15,max(0,200*counts[9]+80*counts[2]+40*counts[1]+25*counts[4]+10*counts[3]+20*counts[5]+20*counts[6]+20*counts[7]+counts[10]+counts[11]))))]",
+    "def rank(counts):\n    return [max(0,min(1000000,min(255*255*15,max(0,255*counts[9]+200*counts[2]+120*counts[1]+80*counts[4]+60*counts[5]+60*counts[6]+60*counts[7]+20*counts[3]+counts[10]+counts[11]))))]",
+    "def rank(counts):\n    return [max(0,min(1000000,min(255*255*15,max(0,255*counts[9]+255*counts[1]+120*counts[8]+100*counts[7]+80*counts[5]+80*counts[6]+40*counts[4]+20*counts[3]+40*counts[2]+counts[10]+counts[11]))))]"
+  ],
+  "rules": {
+    "1f2": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[48]-counts[43]))*2+abs((counts[46]-counts[43])-(counts[34]-counts[31]))*3+abs(counts[45]+counts[45]-counts[44]-counts[46])*3+max(0,1-counts[48])*60+max(0,1-counts[34])*40)]",
+      "window": [
+        23,
+        1,
+        35,
+        38
+      ]
+    },
+    "1r2": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[34]-counts[31])*2)+abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[32]+counts[32]-counts[31]-counts[33])*3+abs((counts[48]-counts[45])*2-(counts[54]-counts[48]))+max(0,1-counts[48])*60+max(0,1-counts[34])*40)]",
+      "window": [
+        23,
+        1,
+        86,
+        93
+      ]
+    },
+    "2f2": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[50]-counts[43]))*2+abs((counts[45]-counts[43])*3-(counts[46]-counts[43])*2)*3+abs((counts[36]-counts[32])*2-(counts[42]-counts[32]))+max(0,1-counts[50])*70+max(0,counts[50]-254)*70)]",
+      "window": [
+        23,
+        1,
+        28,
+        31
+      ]
+    },
+    "2r1": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[45]-counts[43])*2-(counts[46]-counts[43])*3)*3+abs((counts[46]-counts[44])*2-(counts[48]-counts[44]))*2+abs((counts[48]-counts[46])*3-(counts[54]-counts[48])*2)+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*2+max(0,1+counts[43]-counts[44])*60+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        148,
+        155
+      ]
+    },
+    "3f2": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[48]-counts[43]))*3+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+abs((counts[46]-counts[43])-(counts[34]-counts[31]))*2+max(0,1-counts[48])*80+max(0,1-counts[34])*40+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        61,
+        64
+      ]
+    },
+    "3r1": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*4+abs(counts[45]+counts[45]-counts[44]-counts[46])*4+abs((counts[46]-counts[43])*2-(counts[50]-counts[43]))+max(0,1+counts[43]-counts[44])*60+max(0,1-counts[50])*70+max(0,counts[50]-254)*70)]",
+      "window": [
+        3,
+        1,
+        131,
+        131
+      ]
+    },
+    "3r2": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*3+max(0,1-counts[54])*80+max(0,1-counts[34])*40+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        129,
+        134
+      ]
+    },
+    "f1": {
+      "code": "def observe(counts):\n    return [counts[43]]",
+      "window": [
+        23,
+        1,
+        11,
+        11
+      ]
+    },
+    "f3": {
+      "code": "def observe(counts):\n    return [counts[45]]",
+      "window": [
+        23,
+        1,
+        30,
+        32
+      ]
+    },
+    "f5": {
+      "code": "def observe(counts):\n    return [counts[47]]",
+      "window": [
+        23,
+        1,
+        51,
+        52
+      ]
+    },
+    "f7": {
+      "code": "def observe(counts):\n    return [counts[49]]",
+      "window": [
+        23,
+        1,
+        61,
+        72
+      ]
+    },
+    "seed1": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs(counts[46]+counts[46]-counts[45]-counts[48])*2+max(0,1-counts[46])*120+max(0,1+counts[43]-counts[44])*80+max(0,counts[46]-254)*80)]",
+      "window": [
+        13,
+        3,
+        200,
+        200
+      ]
+    }
+  },
+  "seal": "86455bc705e7bc67508e319e188392e80df6df039e229c0086e76bb383870447"
+}
