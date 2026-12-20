@@ -262,6 +262,17 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
     import time
     from .control.flow_review import review_file
     try:
+        if args.event_review:
+            from .control.flow_evidence import review as review_events
+
+            if (args.input is None or args.queue or args.queue_from is not None or args.timeline
+                    or args.journal is not None or args.review_sample):
+                raise ValueError("event review needs a separate closed file")
+            _print(review_events(args.input, time.time(), labels=args.labels, feedback=args.event_feedback,
+                                 policy=args.event_policy, references=args.show_references, after=args.event_after))
+            return 0
+        if args.event_feedback is not None or args.event_policy is not None or args.event_after:
+            raise ValueError("event options need --event-review")
         if args.queue_from is not None and not args.queue:
             raise ValueError("the hourly boundary applies only to queues")
         if args.queue:
@@ -1399,6 +1410,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("flow-review", cmd_flow_review, "compare frozen research scores on completed local network flows")
     p.add_argument("input", type=Path, nargs="?", help="new complete windows, omit only to revisit a journal")
     p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")
+    p.add_argument("--event-review", action="store_true", help="replay one selected connection per closed window")
+    p.add_argument("--event-feedback", type=Path, help="dated judgements for exact selected tickets only")
+    p.add_argument("--event-policy", type=Path, help="bounded offline event comparison programs in JSON")
+    p.add_argument("--event-after", type=int, default=0, metavar="LINE",
+                   help="with --show-references, list event tickets after this input line")
     p.add_argument("--timeline", action="store_true", help="include first-hit and temporal research comparisons")
     p.add_argument("--queue", action="store_true", help="compare two reviews per completed hour, requires origin_service")
     p.add_argument("--queue-from", type=int, metavar="HOUR", help="use earlier rows only as history, HOUR is Unix seconds divided by 3600")

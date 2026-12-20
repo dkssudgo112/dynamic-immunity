@@ -102,6 +102,9 @@ def observations(windows):
 def describe(t, rows, lasts, degree):
     n = len(rows)
     times, destinations, services, transports, packets, sizes, outbound, duration = zip(*rows)
+    # Numeric transport codes must be normalized by the reader. Counting
+    # string names on numeric inputs silently zeroes both percentages.
+    require(all(type(p) is str for p in transports), "expected transport names")
     peers = Counter(destinations)
     pairs = Counter(zip(destinations, services))
     earlier = {peer for _, (_, used) in lasts for peer in used}

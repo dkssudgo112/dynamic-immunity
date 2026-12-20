@@ -91,7 +91,7 @@ def snapshot(prior, at, shape):
     return bytes(votes)
 
 
-def observations(events):
+def observations(events, *, original=False):
     """Independently rebuild the base features, trigger clocks and review slots."""
     previous = defaultdict(lambda: deque(maxlen=HISTORY))
     earlier = defaultdict(lambda: deque(maxlen=12))
@@ -102,7 +102,10 @@ def observations(events):
         for sec, block in groupby(stream, key=itemgetter(0)):
             batch = []
             for _, actor, flow, reply, y in block:
-                connections[actor].append(flow)
+                # Release 85 fed integers into a counter of string names.
+                # Explicitly simulate those zeroed fields only for its archive.
+                proto = "other" if original else {6: "tcp", 17: "udp", 0: "other"}[flow[3]]
+                connections[actor].append((*flow[:3], proto, *flow[4:]))
                 outcomes[actor].add(y)
                 category = (actor, flow[3])
                 shape = (flow[2], flow[4].bit_length(), reply)
@@ -131,7 +134,7 @@ def observations(events):
             yield w, features, target, actor == picked, trigger[3:] if trigger else None
 
 
-def verify_file(name, data, expected, rules):
+def verify_file(name, data, expected, rules, *, original=False):
     require(sha256(data).hexdigest() == expected["input"])
     events = [parse(line) for line in data.splitlines() if line and not line.startswith(b"#")]
     events.sort(key=itemgetter(0))  # Keep original line order for simultaneous completions.
@@ -145,7 +148,7 @@ def verify_file(name, data, expected, rules):
     signals = sha256()
     baseline = study()
     held = Counter()
-    for w, values, y, reviewed, trigger in observations(events):
+    for w, values, y, reviewed, trigger in observations(events, original=original):
         require(len(values) == len(FIELDS))
         columns["rows"].append(y)
         columns["review"].append(reviewed)
@@ -195,18 +198,22 @@ def verify_file(name, data, expected, rules):
     print(name, len(events), "connections", len(columns["rows"]), "windows", dict(held), flush=True)
 
 
-def verify(directory):
+def verify(directory, *, original=False):
     rules, evidence = load(RESULT), load(TRANSFER)
     require(rules["seal"] == evidence["seal"])
     check_choices(rules)
-    remaining = set(evidence["servers"])
+    servers = evidence["servers"] if original else load(RESULT.with_name("event-review.json"))["corrected_85"]
+    require(servers.keys() == evidence["servers"].keys())
+    remaining = set(servers)
     for name, body in archive_files(directory, evidence["extra"]):
         remaining.remove(name)
-        verify_file(name, body, evidence["servers"][name], rules)
+        verify_file(name, body, servers[name], rules, original=original)
     require(not remaining)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="folder with zeek.zip and the pinned IoT connection summaries")
-    verify(parser.parse_args().directory)
+    parser.add_argument("--original", action="store_true", help="audit the historical zeroed TCP/UDP values")
+    args = parser.parse_args()
+    verify(args.directory, original=args.original)

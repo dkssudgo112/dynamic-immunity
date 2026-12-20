@@ -91,3 +91,42 @@ immunity flow-review --journal ./private-flow
 - 파일당 통신 1천만 건, 기록 폴더당 출발지·구간 조합 100만 건, 최근 상대 관계 100만 개, 한 구간의 통계 항목 200만 개까지 허용한다. 동일한 통신 요약은 선택 필드 `copies`에 양의 정수 반복 횟수를 넣을 수 있다. 횟수만큼 입력 한도와 통계에 반영한다. 일반 비교 명령에는 이 확장이 적용되지 않는다.
 - `combined`는 이전 결합 방식, `peer_control`은 단순한 비교식 추가, `timeline`은 추가 6세대가 만든 방식이다. `median_delay_seconds_among_hits`는 발견한 출발지만 놓고 본 첫 양성 구간 종료부터 첫 정탐 구간 종료까지의 중앙값이다. 놓친 출발지 수와 함께 읽어야 한다. `empty_or_missing`은 비어 있거나 수집이 누락된 구간 수다.
 - 실제 조직의 `fp`와 `fn`은 정답이 있는 구간에서만 계산한다. 사람이 일부만 검토하면 최초로 발견된 양성 구간과 실제 사건의 시작 시각은 다를 수 있다. 이 명령은 외부 API를 부르거나 네트워크를 차단하지 않는다.
+
+## 한 연결에 내린 검토 결과를 다시 사용하는 방법
+
+[연결별 검증 결과](hyperagents.ko.md#한-구간에-있던-다른-연결의-위험을-학습하지-않도록-바꾸기) · [판독 코드](../src/dynamic_immunity/control/flow_evidence.py)
+
+`flow-review --event-review`는 한 조직의 종료된 연결 요약을 로컬에서 다시 읽는다. 모델 호출과 외부 송신, 정책 변경이 없다. [기존 입력 형식](network-review.ko.md#현장에서-직접-비교하기)의 한 줄 한 연결 파일을 종료 시각의 오름차순으로 둔다. 같은 시각의 순서를 보존하고, 모든 5분 구간이 끝난 파일을 사용한다. 이 모드에서는 묶음의 복제 수, 시간별 대기열, 장기 저널을 사용하지 않는다.
+
+```sh
+immunity flow-review closed.jsonl --event-review --show-references
+```
+
+각 발신지에서 최근 120초에 먼저 완료된 연결이 12개 이상인 첫 연결을 5분 구간마다 하나씩 찾는다. 같은 초에 끝난 연결은 서로를 과거 기록에 넣지 않는다. 한 구간에 발신지가 여러 개여도 검토 자리는 전체의 첫 연결 한 건이다. 같은 초에 후보가 여럿이면 파일 순서를 따른다. 이 자리는 이전 방어가 포착해도 그대로 사용한다.
+
+`references`에는 검토 대상의 1부터 시작하는 파일 줄 번호, 완료 시각, 구간 번호와 `ticket`이 나온다. 최대 200건이다. `references_truncated`가 참이면 `--show-references --event-after N`으로 마지막 줄 번호 N 다음부터 조회한다. 첫 명령의 결과는 조직 내부에서만 사용한다.
+
+해당 줄의 연결 자체를 검토한 뒤 `events.jsonl`에 다음 필드로 한 줄씩 기록한다.
+
+| 필드 | 입력 |
+|---|---|
+| `ticket` | 출력에서 복사한 검토표의 지문. 줄 번호와 가명 처리한 연결의 전체 측정값에 연결된다. |
+| `reviewed_at` | 검토가 완료된 유닉스 초 정수. 구간 마감 이후부터 현재까지 허용한다. |
+| `verdict` | `incident` 또는 `normal`. 원인 불명이면 기록을 생략한다. |
+
+```sh
+immunity flow-review closed.jsonl --event-review --event-feedback events.jsonl
+immunity flow-review closed.jsonl --event-review --event-feedback events.jsonl --labels windows.jsonl
+```
+
+- 원래 파일과 함께 반복 실행한다. 지문이 일치하지 않거나, 같은 검토를 두 번 넣거나, 마감 전이나 미래 시각을 지정하면 거부한다. 지문은 검토자의 신원을 인증하지 않는다. 검토 원본과 작성 권한은 조직이 관리해야 한다.
+- 구간 단위 판정은 기존 `--labels`로 입력해 평가에만 사용한다. 구간에 위험이 있어도 특정 연결이 정상이면 그 연결의 검토를 정상으로 유지한다. `counts.mixed`가 이런 검토의 수다.
+- `additions`의 `time`은 시간 조건만, `confirmed`는 같은 형태의 앞선 위험 검토가 있고 정상 검토가 없을 때, `candidate`는 여기에 명시적으로 넘긴 연구용 조건까지 합친 결과다. 기존 결합 방어가 이미 잡은 구간은 이 추가분에서 뺀다. `incident`, `normal`, `unknown`은 연결별 검토 결과고, `window_`로 시작하는 값은 구간 판정이다. 현재 연결의 판정은 같은 시각의 경보에 쓰이지 않는다.
+- `--event-policy policy.json`은 신뢰할 수 있는 로컬 연구용 조건 목록만 받는다. 예를 들어 저장소 루트에서 아래처럼 실험에 사용한 고정 학습법의 조건을 별도 파일로 꺼낼 수 있다. 최대 네 개의 산술식과 학습한 정수값만 제한된 해석기로 계산한다. 이 비교를 실행해도 정책을 설치하거나 승인하지 않는다.
+
+```sh
+python3 -c 'import json, pathlib; print(json.dumps(json.loads(pathlib.Path("benchmarks/results/event-review.json").read_text(encoding="utf-8"))["policies"]["fixed"]))' > policy.json
+immunity flow-review closed.jsonl --event-review --event-feedback events.jsonl --event-policy policy.json
+```
+
+비교에서 같은 형태는 발신지 가명, 전송 유형, 목적 서비스 가명, 패킷 수의 비트 길이, 응답 여부가 같은 경우다. 이는 연결의 정답과 다를 수 있다. 검토 지연과 14일 이력 한도, 발신지·전송 유형당 최근 64개 검토를 적용한다. 통계에서 전체 기간의 미검토 연결을 정상으로 세지 않는다. 운영 도입에는 독립 검증과 담당자 승인이 별도로 필요하다.

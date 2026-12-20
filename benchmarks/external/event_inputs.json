@@ -1,0 +1,30 @@
+{
+  "genis": {
+    "bytes": 491738368,
+    "members": [
+      "3-scenarios/scenarios-10-sec/scenario-1-disrupt.csv",
+      "3-scenarios/scenarios-10-sec/scenario-2-disrupt.csv",
+      "3-scenarios/scenarios-10-sec/scenario-3-disrupt.csv",
+      "3-scenarios/scenarios-10-sec/scenario-4-disrupt.csv",
+      "3-scenarios/scenarios-10-sec/scenario-5-disrupt.csv",
+      "3-scenarios/scenarios-10-sec/scenario-6-authtest.csv",
+      "3-scenarios/scenarios-10-sec/scenario-7-authtest.csv",
+      "3-scenarios/scenarios-10-sec/scenario-8-authtest.csv"
+    ],
+    "sha256": "8a56adc70d4400786b774012c69af1d5264d6733986d5a6d5d500e66b57cf246"
+  },
+  "iot": {
+    "CTU-IoT-Malware-Capture-48-1": {
+      "bytes": 531738215,
+      "path": "CTU-IoT-Malware-Capture-48-1/bro/conn.log.labeled",
+      "sha256": "9f69946243df93c199876c0783cb4b5fb188e6d2325c593858f2db8fb5fa847f"
+    },
+    "CTU-IoT-Malware-Capture-60-1": {
+      "bytes": 467559811,
+      "path": "CTU-IoT-Malware-Capture-60-1/bro/conn.log.labeled",
+      "sha256": "4e15902f6c39b1fad60605e667761b10c0c9866beb514aa6320b7baf108ea7c0"
+    }
+  },
+  "source": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/",
+  "zenodo": "https://zenodo.org/records/14919237/files/3-scenarios.zip"
+}
