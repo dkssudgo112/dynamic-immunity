@@ -94,7 +94,8 @@ def packet(study, bank):
         "prior_choice_experiment": (last_choice.get("summary") if last_choice.get("study") != study.get("id")
                                     and study.get("timing") else None),
         "prior_traces": [
-            {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only")}
+            {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
+             **({"window_rank": item["window_rank"]} if "window_rank" in item else {})}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -233,6 +234,8 @@ def _identity(job):
         parts.append(proposal["rank_code"])
     if proposal.get("trace"):
         parts.append({"trace": True, "calibrate": proposal.get("calibrate", False)})
+        if "window_rank" in proposal:
+            parts.append(proposal["window_rank"])
     return memory.fingerprint(parts)
 
 
@@ -293,9 +296,12 @@ def _record(bank, trial, baseline, *, study_id=None):
         # A temporal input index would have a different meaning in a tool pipeline.
         code = trial["proposal"]["code"]
         calibrated = trial["proposal"].get("calibrate", False)
-        bank.setdefault("trace_tools", {})[memory.fingerprint([code, calibrated])] = {
-            "code": code, "calibrate": calibrated, "evidence": trial["signature"], "gain": delta,
-        }
+        key = [code, calibrated]
+        item = {"code": code, "calibrate": calibrated, "evidence": trial["signature"], "gain": delta}
+        if "window_rank" in trial["proposal"]:
+            item["window_rank"] = trial["proposal"]["window_rank"]
+            key.append(item["window_rank"])
+        bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
         # The ordinary measurement may have been completely bypassed. Never
@@ -482,6 +488,7 @@ def seal(study):
         study["phase"] = "rejected"
         study.pop("parts")
         study.pop("timing", None)
+        study.pop("trace_controls", None)
 
 
 def record_verdict(bank, trial, test, passed):
@@ -495,6 +502,8 @@ def record_verdict(bank, trial, test, passed):
         result = "missed prior detections"
     elif delta.get("new_false"):
         result = "new false positives"
+    elif test.get("trace", {}).get("normal_conflict"):
+        result = "conflict with a confirmed normal outside the fit sample"
     elif "invalid" in test:
         result = "failed on independent inputs"
     else:

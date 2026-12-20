@@ -10,6 +10,8 @@ from dynamic_immunity.immune.program import Invalid
 
 AGE = "def observe(counts):\n    return [counts[31]]"
 FIRST = "def observe(counts):\n    return [counts[31] == 1]"
+GAIN = "def rank(counts):\n    return [counts[3]]"
+CONFLICT = "def rank(counts):\n    return [counts[2]]"
 
 
 def vector(age, value=1, proof=0):
@@ -116,6 +118,90 @@ class Traces(unittest.TestCase):
                          model.Predictor(base()["model"])("a", "s", vector(3)))
         self.assertEqual(events_seen, [1])
         self.assertRaises(Invalid, model.Predictor, dict(base()["model"], traces=[old] * 5))
+
+    def test_conflicting_old_inputs_can_support_a_bounded_new_alert(self):
+        fit = [(i, str(i % 3), "s", 1, 0, vector(4 + 2 * (i % 2))) for i in range(9)]
+        fit += [row(10, 0, 1), row(11, 0, 9)]
+        dev = [row(i, 1, 5) for i in range(10)] + [row(30, 0, 3), row(31, 0, 7)]
+        old = trace.trial(base(), fit, dev, AGE, calibrated=True)
+        self.assertEqual(old["dev_changes"]["gained"], 0)
+        new = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=GAIN)
+        self.assertTrue(new["dev_changes"]["passed"])
+        self.assertEqual(new["trace_changes"]["matched"], 2)
+        self.assertEqual(new["trace_changes"]["selected"]["conflicting_subjects"], 9)
+        self.assertTrue(new["trace_changes"]["outside_category"]["passed"])
+        rule, = new["model"]["traces"]
+        self.assertEqual(rule["window"], [0, 1, 4, 6])
+        predict = model.Predictor(json.loads(json.dumps(new["model"])))
+        self.assertEqual([predict("new", "s", vector(t)) >= 6000 for t in range(3, 8)],
+                         [False, True, True, True, False])
+        self.assertLess(predict("new", "s", vector(5, 2)), 6000)
+        self.assertEqual(predict("new", "s", vector(5, proof=1)), 6000)
+        self.assertLess(predict("new", "s", vector(5)[:32]), 6000)
+        self.assertNotIn("window_rank", json.dumps(new["model"]))
+        self.assertFalse(trace.trial(base(), fit + [row(99, 0, 5)], dev, AGE,
+                                     calibrated=True, window_rank=GAIN)["dev_changes"]["passed"])
+
+    def test_a_second_category_alone_cannot_validate_a_dominant_collision(self):
+        fit = [row(i * 2, 1, 7) for i in range(42)] + [row(85, 1, 7), row(86, 0, 9)]
+        dev = [row(i, 1, 7) for i in range(10)] + [row(40, 0, 9)]
+        candidate = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=GAIN)
+        self.assertEqual(candidate["dev_changes"]["gained"], 10)
+        self.assertFalse(candidate["dev_changes"]["passed"])
+        self.assertEqual(candidate["trace_changes"]["outside_category"]["unsupported"], 43)
+        rule = candidate["model"]["traces"][0]
+        # Other categories cover the central value, but only one category
+        # provides the endpoint. Repeated subjects cannot make up a quorum.
+        training = [(i, str(i % 3), "s", 1, 0, vector(7)) for i in range(9)] + [row(99, 0, 9)]
+        self.assertTrue(trace.outside_support(training, rule)["passed"])
+        training.append((100, "0", "s", 1, 0, vector(8)))
+        result = trace.outside_support(training, dict(rule, window=[0, 1, 7, 8]))
+        self.assertEqual(result, {"supported": 9, "unsupported": 1, "passed": False})
+        duplicates = [(0, *r[1:]) for r in training]
+        self.assertFalse(trace.outside_support(duplicates, rule)["passed"])
+
+    def test_ties_normal_gaps_and_missing_history_cannot_create_evidence(self):
+        fit = [row(i, 1, 4) for i in range(6)] + [row(12, 0, 9)]
+        dev = [row(i, 1, 4) for i in range(8)] + [row(50, 0, 9)]
+        def attempt(training, development):
+            return trace.trial(base(), training, development, AGE, calibrated=True, window_rank=GAIN)
+
+        for bad in (fit + [row(18, 0, 4)], fit[:2] * 4 + fit[-1:],
+                    [row(i * 2, 1, 4) for i in range(10)] + fit[-1:],
+                    [row(i, 1, 0) for i in range(10)] + fit[-1:]):
+            self.assertFalse(attempt(bad, dev)["dev_changes"]["passed"])
+        for bad in (dev + [row(80, 0, 4)], dev[:2] * 4 + dev[-1:],
+                    [row(2 * i, 1, 4) for i in range(8)] + dev[-1:]):
+            self.assertFalse(attempt(fit, bad)["dev_changes"]["passed"])
+        veto = attempt(fit, dev + [row(99, 0, 4)])["trace_changes"]
+        self.assertGreater(veto["unsafe_windows"], 0)
+        self.assertEqual(veto["eligible_windows"], 0)
+        rule = {"code": AGE, "window": [0, 1, 0, 3], "cells": [1], "cut": 6000}
+        self.assertEqual(trace.detector(rule)(vector(0)), 0)
+        for window in ([31, 1, 0, 3], [0, True, 0, 3], [1, 1, 5, 3], [1, 1, 0, 256], [0, 0, 0]):
+            self.assertRaises(Invalid, trace.detector, dict(rule, window=window))
+        self.assertRaises(Invalid, trace.detector, dict(rule, condition=[0, ">", 1, True, 0]))
+
+    def test_learned_ranking_changes_selection_only_between_supported_intervals(self):
+        fit = [(i, str(i % 3), "s", 1, 0, vector(3 if i < 10 else 7)) for i in range(19)]
+        fit.append(row(20, 0, 5))
+        dev = [row(i, 1, 3) for i in range(6)] + [row(i, 1, 7) for i in range(10, 19)] + [row(20, 0, 5)]
+        for rank, age, count in [(GAIN, 7, 9), (CONFLICT, 3, 6)]:
+            result = trace.trial(base(), fit, dev, AGE, calibrated=True, window_rank=rank)
+            self.assertTrue(result["dev_changes"]["passed"])
+            self.assertEqual(result["model"]["traces"][0]["window"][2:], [age, age])
+            self.assertEqual(result["dev_changes"]["gained"], count)
+        rejected = dev + [row(55, 0, 7)]
+        result = trace.trial(base(), fit, rejected, AGE, calibrated=True, window_rank=GAIN)
+        self.assertEqual(result["dev_changes"]["gained"], 6)
+        self.assertEqual(result["dev_changes"]["new_false"], 0)
+        proposal = {"name": "history", "topic": "sequence", "hypothesis": "Observe", "concepts": ["device"],
+                    "trace": True, "calibrate": True, "window_rank": GAIN, "code": AGE}
+        observer.validate(proposal)
+        for rank in (None, AGE, "def rank(counts):\n    return [counts[7]]", "def rank(counts):\n    return [-1]"):
+            self.assertRaises(Invalid, observer.validate, dict(proposal, window_rank=rank))
+        del proposal["calibrate"]
+        self.assertRaises(Invalid, observer.validate, proposal)
 
     def test_temporal_alert_survives_becoming_the_anchor_of_a_later_learner(self):
         rule = {"code": FIRST, "cut": 6000, "cells": [1]}

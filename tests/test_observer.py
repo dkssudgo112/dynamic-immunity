@@ -314,6 +314,105 @@ class Trial(control.Isolated):
         self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
         self.assertIsNone(self.store.get(events.ACTIVE))
 
+    def window_study(self, *, single_test=False):
+        study = self.trace_study()
+        for phase, rows in enumerate(study["parts"]):
+            for j, row in enumerate(rows):
+                if not single_test or phase != 2:
+                    row[1] = f"c-{phase}-{j % 3}"
+                row[5][0] = 1
+                row[5][m.WITH_FOLLOWUP] = 2 if row[3] else 8
+        observer._save(self.engine, study)
+        return study
+
+    def test_joint_age_rank_runs_in_worker_and_requires_independent_categories_and_approval(self):
+        self.window_study()
+        rank = "def rank(counts):\n    return [counts[2]+counts[6]]"
+        code = "def observe(counts):\n    return [counts[31]]"
+        observer.write(self.engine, proposal=dict(proposal(), code=code, trace=True, calibrate=True, window_rank=rank))
+        packet = observer.brief(self.engine)
+        self.assertEqual(packet["attempts"][0]["window_rank"], rank)
+        self.assertEqual(packet["campaign"]["prior_traces"][0]["window_rank"], rank)
+        self.assertGreater(packet["attempts"][0]["trace_changes"]["selected"]["conflicting_subjects"], 5)
+        observer.freeze(self.engine)
+        frozen, _ = observer._read(self.engine)
+        window = frozen["trials"][0]["model"]["traces"][0]["window"]
+        self.assertEqual(window, [0, 1, 2, 2])
+        self.assertTrue(observer.assess(self.engine)["changes"]["passed"])
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review, _ = observer._read(self.engine)
+        observer.change(self.engine, review["candidate"]["proof"])
+        active = observer._active(self.store)["record"]["model"]
+        self.assertNotIn("window_rank", active["traces"][0])
+        self.assertEqual(active["traces"][0]["window"], window)
+
+    def test_window_is_not_promoted_on_a_single_test_category(self):
+        self.window_study(single_test=True)
+        observer.write(self.engine, proposal=dict(proposal(), trace=True, calibrate=True,
+                       code="def observe(counts):\n    return [counts[31]]",
+                       window_rank="def rank(counts):\n    return [counts[3]]"))
+        observer.freeze(self.engine)
+        test = observer.assess(self.engine)
+        self.assertEqual(test["changes"]["gained"], 11)
+        self.assertFalse(test["trace"]["covered"])
+        self.assertFalse(test["changes"]["passed"])
+        self.assertEqual(observer._read(self.engine)[0]["phase"], "rejected")
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
+    def test_only_already_reviewed_repeats_become_private_negative_controls(self):
+        observer.configure(self.engine, True)
+        start = self.clock()
+        past = self.push(200, 0)
+        cfg = self.store.get(observer.SETTINGS)
+        cfg["through"] = start
+        self.store.put(observer.SETTINGS, cfg)
+        start = self.clock()
+        first = self.push(0, 0)
+        for i in range(1, 110):
+            self.push(i, i % 2)
+        x = [0] * m.WITH_TRACE
+        x[m.WITH_REVIEWS] = 1
+        x[-1] = 17
+        previous = [0] * m.WITH_TRACE
+        previous[-1] = 23
+        self.store._run("UPDATE sensor_cases SET counts=? WHERE id=?", (json.dumps(previous), past))
+        for j, (at, review, label) in enumerate(((1, 2, "normal"), (2, 660, "normal"),
+                                               (660, 700, "normal"), (3, 4, "incident"))):
+            self.store._run(
+                "INSERT INTO sensor_cases(id,tenant,actor,ts,fact,counts,label,reviewed_at) "
+                "SELECT ?,tenant,actor,?,fact,?,?,? FROM sensor_cases WHERE id=?",
+                (f"repeat-{j}", start + at, json.dumps(x), label, start + review, first),
+            )
+        self.assertEqual(observer.start(self.engine)["sizes"], [66, 22, 22])
+        study, _ = observer._read(self.engine)
+        x[m.WITH_REVIEWS] = 0
+        self.assertEqual(study["trace_controls"], [previous, x])
+        self.assertNotIn("trace_controls", observer.status(self.engine)["study"])
+        self.assertEqual(observer.brief(self.engine), observer.brief(self.engine, dict(study, trace_controls=[])))
+        observer.write(self.engine, proposal=dict(proposal(), code=m.ZERO))
+        self.assertEqual(observer.freeze(self.engine)["phase"], "rejected")
+        self.assertNotIn("trace_controls", observer._read(self.engine)[0])
+
+    def test_omitted_normal_vetoes_frozen_window_even_after_perfect_holdout(self):
+        study = self.window_study()
+        study["trace_controls"] = [study["parts"][0][1][5]]
+        observer._save(self.engine, study)
+        observer.write(self.engine, proposal=dict(proposal(), trace=True, calibrate=True,
+                       code="def observe(counts):\n    return [counts[31]]",
+                       window_rank="def rank(counts):\n    return [counts[3]]"))
+        observer.freeze(self.engine)
+        test = observer.assess(self.engine)
+        self.assertEqual(test["changes"]["gained"], 11)
+        self.assertEqual(test["changes"]["new_false"], 0)
+        self.assertTrue(test["trace"]["covered"])
+        self.assertTrue(test["trace"]["normal_conflict"])
+        self.assertFalse(test["changes"]["passed"])
+        final, _ = observer._read(self.engine)
+        self.assertEqual(final["phase"], "rejected")
+        self.assertNotIn("trace_controls", final)
+        self.assertNotIn("candidate", final)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+
     def test_legacy_padding_is_not_evidence_for_an_age_study(self):
         self.study()
         study, _ = observer._read(self.engine)

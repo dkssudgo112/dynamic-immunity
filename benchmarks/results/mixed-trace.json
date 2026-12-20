@@ -1,0 +1,633 @@
+{
+  "authoring": [
+    {
+      "focus": "f3",
+      "name": "seed",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[1]*10000+max(0,h[3]-h[4])*200+max(0,h[8]-h[9])*20+h[12]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>10:\n        return [best,\"Study unsafe interval failures and favor uncapped repeat spacing over one raw age or a memorized collision bucket\"]\n    return [best,\"Study transfer misses and try a steadier cross history spacing that separates repeat patterns without schedule timing\"]",
+      "next_rank": "D*2500+F*1600+G*900+E*700+C*80+B*30+A",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.05663,
+        "estimated_calls": 0,
+        "input": 1576,
+        "output": 1625
+      }
+    },
+    {
+      "focus": "f3",
+      "name": "1f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[5]*10+h[7]*20+h[10]*10+h[3]*5+h[4]*3+h[9]*2-h[1]*100\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Avoid unsafe raw-age windows and favor cross-category repeat-shape transfer.\"]\n    return [best,\"Study broad uncapped repeat regularity rather than another absolute age.\"]",
+      "next_rank": "D*200+E*600+F*300+G*300+C*80+B*30+A",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.05967,
+        "estimated_calls": 0,
+        "input": 1680,
+        "output": 1709
+      }
+    },
+    {
+      "focus": "f9",
+      "name": "1r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[1]*10000+h[2]*1000+h[5]*100+h[7]*50+h[10]*20+h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>10:\n        return [best,\"Study unsafe learned intervals and prefer compact repeat history with explicit sparse history penalties\"]\n    return [best,\"Study broad transfer rows and avoid single age cuts or one category collision rescue\"]",
+      "next_rank": "D*3000+F*2200+G*1500+E*900+C*300+B*80+A",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.05426,
+        "estimated_calls": 0,
+        "input": 1696,
+        "output": 1526
+      }
+    },
+    {
+      "focus": "f3",
+      "name": "2f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=max(0,h[5]*20+h[10]*10+h[7]*8+h[3]*5+h[11]*20-h[4]*50-h[1]*100)\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[9]<5:\n        return [best,\"Study broad transfer failures that missed the collision and prefer stable repeat spacing over one raw age\"]\n    return [best,\"Study collision rescue that still transfers across categories without concentrating in one bucket\"]",
+      "next_rank": "D*1800+F*1400+G*1000+E*900+C*120+B*40+A*2",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.046125,
+        "estimated_calls": 0,
+        "input": 1899,
+        "output": 1221
+      }
+    },
+    {
+      "focus": "1r",
+      "name": "2r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[5]*1000+h[6]*700+h[7]*500+h[1]*100+h[3]*50+h[11]*10+h[12]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[9]<5:\n        return [best,\"Rescue the collision with scale-free repeat regularity and explicit missing or capped history penalties.\"]\n    return [best,\"Inspect unsafe intervals before changing the measure, then favor windows with broad dev category spread.\"]",
+      "next_rank": "D*2600+F*1900+G*1500+E*1000+C*600+B*120+min(A,80)",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.04669,
+        "estimated_calls": 0,
+        "input": 1910,
+        "output": 1238
+      }
+    },
+    {
+      "focus": "f3",
+      "name": "3f",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[5]*3000+h[10]*2000+h[7]*1000+h[3]*500+h[6]*100+h[8]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[9]<5:\n        return [best,\"Prefer same-shape periodic ratios with explicit sparse and capped-history penalties over another raw age\"]\n    return [best,\"Study why collision rescue transferred before changing the spacing family\"]",
+      "next_rank": "D*3000+F*2500+G*1800+E*1000+C*200+B*100+min(A,80)",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.044915,
+        "estimated_calls": 0,
+        "input": 2161,
+        "output": 1137
+      }
+    },
+    {
+      "focus": "1r",
+      "name": "3r",
+      "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[10]*3000+h[7]*1600+h[5]*1200+h[6]*900+h[3]*200+h[1]*50\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[9]<5:\n        return [best,\"Add capped history penalties to repeat regularity and recheck collision rescue without chasing one bucket\"]\n    return [best,\"Keep the broad transfer pattern but study why collision rescue no longer aligns with development safety\"]",
+      "next_rank": "D*2800+F*2400+G*1800+E*1200+C*500+B*150+min(A,100)",
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.050595,
+        "estimated_calls": 0,
+        "input": 2181,
+        "output": 1323
+      }
+    }
+  ],
+  "omitted_normal_hits": {
+    "1f": [
+      9,
+      1
+    ],
+    "1r": [
+      7,
+      1
+    ],
+    "2f": [
+      2,
+      0
+    ],
+    "2r": [
+      13,
+      0
+    ],
+    "3f": [
+      19,
+      0
+    ],
+    "3r": [
+      4,
+      0
+    ],
+    "n0": [
+      22,
+      1
+    ],
+    "n1": [
+      2,
+      0
+    ],
+    "n2": [
+      8,
+      0
+    ],
+    "n3": [
+      4,
+      0
+    ],
+    "refit": [
+      15,
+      0
+    ],
+    "seed": [
+      9,
+      0
+    ]
+  },
+  "outside": {
+    "1f": [
+      0,
+      43,
+      false
+    ],
+    "1r": [
+      3,
+      0,
+      true
+    ],
+    "2f": [
+      3,
+      5,
+      false
+    ],
+    "2r": [
+      1,
+      0,
+      true
+    ],
+    "3f": [
+      1,
+      0,
+      true
+    ],
+    "3r": [
+      1,
+      0,
+      true
+    ],
+    "n0": [
+      32,
+      0,
+      true
+    ],
+    "n1": [
+      0,
+      29,
+      false
+    ],
+    "n2": [
+      24,
+      1,
+      false
+    ],
+    "n3": [
+      0,
+      25,
+      false
+    ],
+    "refit": [
+      0,
+      6,
+      false
+    ],
+    "seed": [
+      2,
+      0,
+      true
+    ]
+  },
+  "panels": {
+    "later": {
+      "additional": {
+        "fixed": [
+          12,
+          19
+        ],
+        "nonai": [
+          0,
+          22
+        ],
+        "prior": [
+          20,
+          0
+        ],
+        "rank_fixed": [
+          45,
+          28
+        ],
+        "refit": [
+          0,
+          8
+        ],
+        "revised": [
+          45,
+          28
+        ],
+        "structure_first": [
+          2001,
+          6
+        ]
+      },
+      "digests": {
+        "1f": "9ac86ae9dd9d63c24022c5c706ef7c405c90f92e81141d86d557604756c04d3a",
+        "1r": "7a214a18667c72198d9f05caf030e8c91f09859377f8d29279b8bdc2d66a0160",
+        "2f": "ced24b6fc6e0f1b4f8edc93091fe09b266fe59e517059bfe497bccb2897270d7",
+        "2r": "53ac6e4cdc4d0eab2ff466a9fa604ccaef10e6eb7e704017311ee9a08862bc0a",
+        "3f": "39e4ae11a1732d76a12ba55dafa6f8aeb85b59530743d841696cfcf0c6ffddfd",
+        "3r": "1e06a70e4a56cd77f420741e1b970ea2b0f2c0295989725b323654998589d9e0",
+        "cold": "de05bcf75fa64b3a9c62b2adc8c4cc35327f1b77da49822048f17d507f8bafe2",
+        "di": "1777a5539a491316b47d1b0c208a254408620bb5530e1815b165f39e85eaa85d",
+        "n0": "c16b374699fb9075512cde90515e5e174b92e6439b5641b4236c547a1db9c189",
+        "n1": "3294544399795b0046462d05b068e62cf7a6a86685fc6ecb91ca61642541a6da",
+        "n2": "f420b28fa6e897499e19aac9c79b44ed35e87f38340bc9cef8b98ee62a39807e",
+        "n3": "8307cbe95b48e06e7a51f24a11c3a69f4df730e8de9454eb25c1852b45f12fa7",
+        "old_1r": "ba42a603b4d7a70f3d453fa1a633430e3eaf18f9da1517833e08e3188c7c944e",
+        "old_2r": "4f4f8435bdc64b6d412c8ede79391627901c79fe1f3275b9a6d95f9a6dc49eac",
+        "old_3r": "9f69942892b741577fe2d2e2f97e612e595c2a94e5f08920747ad9b86ebd947a",
+        "old_seed": "0d22ba354c1bb989bf3c5a1e51dfbfd327725a22e21c18a34d70cac96dda145f",
+        "prior": "01a7c547a1f9de120d968f53f545ff373251c2b22fafbe625d77861f023608a9",
+        "refit": "f4537656d5586b18a24bd7b2095188a2b2250d93e9926ed6711f1f9e2e8158a3",
+        "review": "26331acdfab8e6a150886d36ceaded633a6beb1f598743e9f125e642cdb047b0",
+        "seed": "6624debe5a3bbc0f67b0838bfbee428a22c0574add85a829782a139be50c8317",
+        "truth": "ed1634a157544cbc949461e9bc0cece6980ff3e6963e01ae929119468bda1b5b"
+      }
+    },
+    "next_day": {
+      "additional": {
+        "fixed": [
+          77,
+          13
+        ],
+        "nonai": [
+          3,
+          20
+        ],
+        "prior": [
+          16,
+          0
+        ],
+        "rank_fixed": [
+          27,
+          9
+        ],
+        "refit": [
+          10,
+          3
+        ],
+        "revised": [
+          27,
+          9
+        ],
+        "structure_first": [
+          378,
+          1
+        ]
+      },
+      "digests": {
+        "1f": "601a38e1b9864ee4d8ba70733ce6281e75c826c638d888416c2b95b3367fabda",
+        "1r": "fd16ff5a2c8c675692c9b3725c3bbef2edd52518a219db722db0aa465a15f323",
+        "2f": "b3c86d655424377d64233b3af560078e0791c716cabc85f567dfa8ef5ca9e3df",
+        "2r": "0d30f420e053a89802dd17eee135dd05c307b721cbcb174ccaa2e1c359cec489",
+        "3f": "f9723e0939ac4cdb24a91afa104191a1354dbf0890a60075ed3679d274eecacd",
+        "3r": "b49bbb2fc8cb2d4bd86619c673f28f28b4213d27439a8ca422f05df451209721",
+        "cold": "a68f37197fe22a60c68a9f91c75a0abf477fcce8989659bfa9e4828a1c8abfc7",
+        "di": "83ef8f6dcdab779129effba117ddf2e4f2b02355c79b1284d344532f7a404997",
+        "n0": "7d93b495529e61437aa93a5af5c0e00789c9a842c772dc4a66327d1af4ac0993",
+        "n1": "9bfed6124687068742a3f950ffb20042fecb215e089dbd69820fd7f03d4bc8a4",
+        "n2": "e58a4e1558a66bfca8f3328c6c42f43dded5539b958f82d568979579e1debc69",
+        "n3": "cb0d32701ce0a00e446115eea872e0d5fa0ad501258d94ea92a71a1ea03de06c",
+        "old_1r": "26de0c471262273be1c793c224427dc6a420e2f56c182ffe62da41aabb9db3ae",
+        "old_2r": "708017656af331c82b5b01b5bb906fd006608ade9765a691b2c1b7851693a6f4",
+        "old_3r": "2f43e8aca3b26734c3303f8652b7885b7ddd12d85fa47101e078fe8e6fbb3381",
+        "old_seed": "3f830030f40752b0835a493a0f721a34bb8e264164622ab838e94edd3d7e9059",
+        "prior": "1d95492742b52efc8b680b93fb845364fd7c45b2d2c43f9f017de83f46b6c58d",
+        "refit": "8cb4bbd9d05c0c18ab439cc295f4bfc9d83867eb1d6a1652698a5a03c5333c31",
+        "review": "1481960dc02377b2f1db36d77323e905109f3f9f49bddcdeaba45da46d287260",
+        "seed": "b9c7eda0ae5c97720ff61f6ca33d4c90c0f32326c3cea005fdc6f2ec956edcba",
+        "truth": "8dee770b0efcf9450faca88c39d8b745b6eb778e63bb643cde6f8a205f879c8e"
+      }
+    },
+    "retention": {
+      "additional": {
+        "fixed": [
+          0,
+          278277
+        ],
+        "nonai": [
+          0,
+          71
+        ],
+        "prior": [
+          0,
+          0
+        ],
+        "rank_fixed": [
+          0,
+          48
+        ],
+        "refit": [
+          0,
+          320
+        ],
+        "revised": [
+          0,
+          48
+        ],
+        "structure_first": [
+          0,
+          0
+        ]
+      },
+      "digests": {
+        "1f": "73417efd71faf66e235fa3104bdf47000f21ed9e6e5df64cb08388c8caed8b00",
+        "1r": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "2f": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "2r": "d40027249cc138451d0757c6f16307f1c451750dbfc980b95544526801136a65",
+        "3f": "ed23834b20bf7ab85b634b902ea8fa0be902694090043f3e0a936948cd13f93b",
+        "3r": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "cold": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "di": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "n0": "c55452f8aec4744dfd5ac3c43fd5e05d7ca90889b3fdcf6b29711ff436e3af22",
+        "n1": "9587d4d28f4c237202cdf2f818a7687d41a630b617e5db4c94c135f30d2f1f67",
+        "n2": "2e3709ebab36ce105349b746bd5d938fa8e1a3796562b6dd359a48251c826fb0",
+        "n3": "d0a937d7722a88dbb252d63a0806901575f536e4ba616567ddea32cd39d94860",
+        "old_1r": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "old_2r": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "old_3r": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "old_seed": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "prior": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "refit": "b6db9e820b2650265c8843ddb7f451a9520f8aca4bbb920946d32e7a1cf32d8c",
+        "review": "a94bbbca7856fecafed137f689ba71ac2307853387a617983fb4b98b7048ba9d",
+        "seed": "c8e6d63ec1f1df39e0e539172d4a94cbd96d5f444047fee2120492c76369e15a",
+        "truth": "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284"
+      }
+    }
+  },
+  "paths": {
+    "fixed": [
+      "seed",
+      "1f",
+      "2f",
+      "3f"
+    ],
+    "nonai": [
+      "n0",
+      "n1",
+      "n2",
+      "n3"
+    ],
+    "prior": [
+      "prior"
+    ],
+    "rank_fixed": [
+      "seed",
+      "1r",
+      "2r",
+      "3r"
+    ],
+    "refit": [
+      "refit"
+    ],
+    "revised": [
+      "seed",
+      "1r",
+      "2r",
+      "3r"
+    ],
+    "structure_first": [
+      "old_seed",
+      "old_1r",
+      "old_2r",
+      "old_3r"
+    ]
+  },
+  "rankers": {
+    "fixed": [
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+    ],
+    "nonai": [
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+    ],
+    "rank_fixed": [
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+    ],
+    "refit": [
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+    ],
+    "revised": [
+      "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,counts[3]*2500+counts[5]*1600+counts[6]*900+counts[4]*700+counts[2]*80+counts[1]*30+counts[0]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,counts[3]*3000+counts[5]*2200+counts[6]*1500+counts[4]*900+counts[2]*300+counts[1]*80+counts[0]))]",
+      "def rank(counts):\n    return [max(0,min(1000000,counts[3]*2600+counts[5]*1900+counts[6]*1500+counts[4]*1000+counts[2]*600+counts[1]*120+min(counts[0],80)))]"
+    ]
+  },
+  "rules": {
+    "1f": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[48]-counts[43])*11-(counts[54]-counts[43])*5)//4+abs((counts[46]-counts[43])*5-(counts[48]-counts[43])*3)//2+abs((counts[45]-counts[43])*3-(counts[46]-counts[43])*2))]",
+      "window": [
+        2,
+        1,
+        1,
+        64
+      ]
+    },
+    "1r": {
+      "code": "def observe(counts):\n    return [min(255,max(0,counts[46]-counts[43])+abs(counts[44]+counts[44]-counts[43]-counts[45])+abs(counts[45]+counts[45]-counts[44]-counts[46])+max(0,1-counts[46])*255+max(0,1-counts[48])*40+max(0,1-counts[54])*10)]",
+      "window": [
+        30,
+        0,
+        53,
+        53
+      ]
+    },
+    "2f": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*4+abs(counts[45]+counts[45]-counts[44]-counts[46])*4+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+max(0,1-counts[48])*80+max(0,1-counts[54])*120+max(0,counts[54]-254)*30)]",
+      "window": [
+        3,
+        1,
+        201,
+        201
+      ]
+    },
+    "2r": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[45]+counts[45]-counts[44]-counts[46])*3+abs((counts[48]-counts[45])*3-(counts[54]-counts[45]))//2+max(0,1-counts[46])*80+max(0,1-counts[48])*50+max(0,1-counts[54])*30+max(0,counts[54]-254)*40)]",
+      "window": [
+        23,
+        1,
+        85,
+        93
+      ]
+    },
+    "3f": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[54]-counts[45]*4)+abs(counts[48]-counts[45]*2)+abs(counts[46]*3-counts[54])+max(0,1-counts[48])*40+max(0,1-counts[54])*80+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        151,
+        166
+      ]
+    },
+    "3r": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))//2+max(0,counts[54]-180)+max(0,1-counts[48])*90+max(0,1-counts[54])*120)]",
+      "window": [
+        9,
+        50,
+        212,
+        255
+      ]
+    },
+    "n0": {
+      "code": "def observe(counts):\n    return [counts[45]]",
+      "window": [
+        23,
+        1,
+        30,
+        32
+      ]
+    },
+    "n1": {
+      "code": "def observe(counts):\n    return [counts[48]]",
+      "window": [
+        23,
+        1,
+        62,
+        67
+      ]
+    },
+    "n2": {
+      "code": "def observe(counts):\n    return [counts[51]]",
+      "window": [
+        23,
+        1,
+        88,
+        97
+      ]
+    },
+    "n3": {
+      "code": "def observe(counts):\n    return [max(0,counts[46]-counts[43])]",
+      "window": [
+        23,
+        1,
+        31,
+        31
+      ]
+    },
+    "old_1r": {
+      "code": "def observe(counts):\n    return [min(255,max(0,counts[46]-counts[43])+abs(counts[44]+counts[44]-counts[43]-counts[45])+abs(counts[45]+counts[45]-counts[44]-counts[46])+max(0,1-counts[46])*255+max(0,1-counts[48])*40+max(0,1-counts[54])*10)]",
+      "condition": [
+        1,
+        "==",
+        107,
+        false,
+        73
+      ]
+    },
+    "old_2r": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[45]+counts[45]-counts[44]-counts[46])*3+abs((counts[48]-counts[45])*3-(counts[54]-counts[45]))//2+max(0,1-counts[46])*80+max(0,1-counts[48])*50+max(0,1-counts[54])*30+max(0,counts[54]-254)*40)]",
+      "condition": [
+        5,
+        "==",
+        59,
+        false,
+        160
+      ]
+    },
+    "old_3r": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))//2+max(0,counts[54]-180)+max(0,1-counts[48])*90+max(0,1-counts[54])*120)]",
+      "condition": [
+        13,
+        "==",
+        53,
+        true,
+        210
+      ]
+    },
+    "old_seed": {
+      "code": "def observe(counts):\n    return [min(255,max(0,255-counts[54])//4+abs(counts[44]+counts[44]-counts[43]-counts[45])+abs(counts[45]+counts[45]-counts[44]-counts[46])+abs((counts[46]-counts[44])*2-(counts[48]-counts[44]))+abs((counts[48]-counts[45])*2-(counts[54]-counts[45])))]",
+      "condition": [
+        9,
+        ">",
+        63,
+        false,
+        63
+      ]
+    },
+    "prior": {
+      "code": "def observe(counts):\n    return [min(255,max(0,max(0,counts[42]-counts[34])-max(0,counts[54]-counts[46])+max(0,counts[46]-counts[43])))]",
+      "condition": [
+        22,
+        ">",
+        5,
+        false,
+        1
+      ]
+    },
+    "refit": {
+      "code": "def observe(counts):\n    return [min(255,max(0,max(0,counts[42]-counts[34])-max(0,counts[54]-counts[46])+max(0,counts[46]-counts[43])))]",
+      "window": [
+        23,
+        1,
+        32,
+        37
+      ]
+    },
+    "seed": {
+      "code": "def observe(counts):\n    return [min(255,max(0,255-counts[54])//4+abs(counts[44]+counts[44]-counts[43]-counts[45])+abs(counts[45]+counts[45]-counts[44]-counts[46])+abs((counts[46]-counts[44])*2-(counts[48]-counts[44]))+abs((counts[48]-counts[45])*2-(counts[54]-counts[45])))]",
+      "window": [
+        13,
+        3,
+        63,
+        65
+      ]
+    }
+  },
+  "seal": "151837a36edececf85d39832e125732f3fc847dca77051bb7a5eb319e18b4af2",
+  "source": "78126306d3eb8f4634467a064429ac6200f00c0e5f9980b199d8b808ebc409e4",
+  "training": {
+    "fixed": [
+      42,
+      134
+    ],
+    "nonai": [
+      35,
+      159
+    ],
+    "prior": [
+      0,
+      163
+    ],
+    "rank_fixed": [
+      0,
+      294
+    ],
+    "refit": [
+      6,
+      42
+    ],
+    "revised": [
+      0,
+      294
+    ],
+    "structure_first": [
+      0,
+      215
+    ]
+  }
+}

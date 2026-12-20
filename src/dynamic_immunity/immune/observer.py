@@ -92,6 +92,17 @@ If support is sparse you may additionally set calibrate to true in trace mode. I
 only the timing statistic (0..255) using the same age indices. The first 31 inputs are
 masked to zero. The evaluator fits the structural condition and time boundary locally,
 using fit quantiles and development decisions only. Zero is then a statistic, not a label.
+In calibrated trace mode you can instead supply window_rank, a def rank(counts)
+returning one score [0..1000000]. This learns a field value and a timing interval
+together, with at least one incident whose old inputs coincide with a normal.
+Every fit normal splits the interval. New development hits must span two categories.
+The seven counts (capped at 255) are fit subjects, fit categories, conflicting fit
+subjects caught, new dev subjects caught, their categories, new subjects in unseen
+categories, and new subjects outside the largest category. Higher scores win.
+Use fit_windows, unsafe_windows, eligible_windows and selected to revise the ranking.
+The winning interval must also support every recovered collision without its own
+category. At least five other subjects in two other categories must span its
+measured value. See outside_category. Omitted confirmed normals can veto approval.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -144,6 +155,23 @@ def _rows(data):
     return [(i, cat, signal, y, first, tuple(values)) for i, cat, signal, y, first, values in data]
 
 
+def _trace_controls(store, tenant, since, cutoff, fit_ids):
+    """Keep veto evidence from repeats and earlier studies outside every worker request."""
+    controls = []
+    for row in store._all(
+        "SELECT id,counts FROM sensor_cases WHERE tenant=? AND label='normal' AND ts>? AND ts<? "
+        "AND reviewed_at>=ts AND reviewed_at<? ORDER BY ts,id LIMIT ?",
+        (tenant, since, cutoff, cutoff, events.MAX_CASES),
+    ):
+        if row["id"] in fit_ids:
+            continue
+        values = json.loads(row["counts"])
+        if len(values) == model.WITH_TRACE:
+            values[model.WITH_REVIEWS] = 0  # never carry the evaluator-only bit
+            controls.append(values)
+    return controls
+
+
 def start(engine):
     """Reserve a fresh time range. Disjoint people across fit, development and test."""
     store = engine.store
@@ -153,7 +181,7 @@ def start(engine):
     check(cfg.get("enabled") and not previous and engine.config["learning"]["enabled"])
     now = engine.clock()
     rows = store._all(
-        "SELECT ts,actor,fact,counts,label,reviewed_at FROM sensor_cases "
+        "SELECT id,ts,actor,fact,counts,label,reviewed_at FROM sensor_cases "
         "WHERE tenant=? AND label IN ('normal','incident') AND ts>? AND reviewed_at BETWEEN ts AND ? "
         "ORDER BY ts,id LIMIT 10000",
         (tenant, max(cfg.get("through", 0), now - 90 * DAY), now),
@@ -200,10 +228,15 @@ def start(engine):
     cut = baseline.get("cut")
     if cut is None:
         cut = model.choose_cut(base_dev)
-    key = memory.fingerprint([tenant, parts, timing, rows[-1]["ts"]])
+    trace = (1 <= cut <= 10000 and len(observation_trace.rules(baseline["model"])) < observation_trace.MAX_RULES
+             and all(len(r[-1]) == model.WITH_TRACE for part in parts[:2] for r in part))
+    fit_ids = {rows[r[0]]["id"] for r in parts[0]}
+    controls = _trace_controls(store, tenant, now - 90 * DAY, a, fit_ids) if trace else []
+    key = memory.fingerprint([tenant, parts, timing, controls, rows[-1]["ts"]])
     study = {
         "id": key,
         "parts": parts,
+        "trace_controls": controls,
         "timing": timing,
         "late": late,
         "sizes": list(map(len, parts)),
@@ -213,8 +246,7 @@ def start(engine):
         "baseline": {"model": baseline["model"], "cut": cut, "dev": model.panels(base_dev, cut),
                      "preserve_development": True, "test_support": True,
                      "require_followup": True,
-                     "trace": (1 <= cut <= 10000 and len(observation_trace.rules(baseline["model"])) < observation_trace.MAX_RULES
-                               and all(len(r[-1]) == model.WITH_TRACE for part in parts[:2] for r in part)),
+                     "trace": trace,
                      "reviews": all(len(r[-1]) in model.REVIEW_SIZES for part in parts[:2] for r in part)},
         "created": engine.clock(),
         "gaps": blind_spots(parts[1], base_dev, cut),
@@ -281,6 +313,8 @@ def brief(engine, study=None):
             if trial["proposal"].get("trace"):
                 report["trace"] = True
                 report["calibrate"] = trial["proposal"].get("calibrate", False)
+                if "window_rank" in trial["proposal"]:
+                    report["window_rank"] = trial["proposal"]["window_rank"]
                 if "trace_changes" in trial:
                     report["trace_changes"] = review_choice.feedback(trial["trace_changes"])
             if "review_code" in trial["proposal"]:
@@ -330,7 +364,13 @@ def brief(engine, study=None):
 
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
-    check(type(proposal) is dict and set(proposal) - {"review_code", "rank_code", "trace", "calibrate"} == required)
+    optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank"}
+    check(type(proposal) is dict and set(proposal) - optional == required)
+    if "window_rank" in proposal:
+        rank = proposal["window_rank"]
+        check("calibrate" in proposal and type(rank) is str and 0 < len(rank) <= 1600)
+        if compile_program:
+            observation_trace.window_ranker(rank)
     if "calibrate" in proposal:
         check(proposal["calibrate"] is True and "trace" in proposal)
     if "trace" in proposal:
@@ -373,7 +413,8 @@ def _trial(study, job):
     fit, dev = map(_rows, study["parts"][:2])
     if proposal.get("trace"):
         check(job["sample"] is None)
-        measured = observation_trace.trial(base, fit, dev, code, calibrated=proposal.get("calibrate", False))
+        measured = observation_trace.trial(base, fit, dev, code, calibrated=proposal.get("calibrate", False),
+                                           window_rank=proposal.get("window_rank"))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
@@ -517,6 +558,13 @@ def assess(engine):
             covered = observation_trace.validate(rows, before, after, rule)
             test["trace"] = {"covered": covered, "cells": len(rule["cells"])}
             delta["passed"] = delta["passed"] and covered
+            if "window" in rule:
+                # No veto data in the author or worker. Test only the frozen
+                # choice, without trying the runner-up if a conflict is found.
+                check("trace_controls" in study)
+                conflict = observation_trace.normal_conflict(rule, study["trace_controls"])
+                test["trace"].update(normal_conflict=conflict, normal_controls=len(study["trace_controls"]))
+                delta["passed"] = delta["passed"] and not conflict
         if best["method"] == "supported":
             support = model.support_gate(rows, best["model"], after, best["cut"])
             test["support_changes"] = support
@@ -539,6 +587,7 @@ def assess(engine):
     study["phase"] = "review" if passed else "rejected"
     parts = study.pop("parts")
     study.pop("timing", None)
+    study.pop("trace_controls", None)
     if passed:
         # Only development measurements for read-only robustness checks while approval is pending.
         # Drop the grouping key. Independent rows never return to any research worker.
@@ -631,7 +680,7 @@ def status(engine):
         result["last_invalid_model"] = store.get("observer_invalid")
     if store.get(STUDY):
         study, _ = _read(engine)
-        private = {"parts", "timing", "review_inputs", "trials", "baseline", "candidate"}
+        private = {"parts", "timing", "trace_controls", "review_inputs", "trials", "baseline", "candidate"}
         result["study"] = {k: v for k, v in study.items() if k not in private}
         result["study"]["trials"] = [{k: v for k, v in r.items() if k != "model"} for r in study["trials"]]
         result["study"]["baseline"] = study["baseline"]["dev"]
