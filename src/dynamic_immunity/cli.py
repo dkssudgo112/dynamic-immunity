@@ -1514,7 +1514,7 @@ def build_parser() -> argparse.ArgumentParser:
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--capture", type=Path, help="empty-stage policy used for candidate tickets")
     source.add_argument("--parent", type=Path, help="use matching v2 or v4 tickets, including v4 extensions for rehearsal, context learning or repair")
-    p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
+    p.add_argument("--plan", type=Path, required=True, help="finite learning plan, including signed repair weights in di.refinement-study.v2")
     p.add_argument("--check-coverage", nargs=3, type=Path, action="append", metavar=("EVENTS", "REVIEWS", "WARNINGS"),
                    help="count reachable choices on separate recordings without candidate labels (preview only)")
     p.add_argument("--flows", action="store_true", help="read the flow-review format for all recordings")

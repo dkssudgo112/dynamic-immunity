@@ -37,7 +37,7 @@ class RepairHistory(rehearsal.ReplayHistory):
 def plan(path):
     with Path(path).open("rb") as stream:
         data = parse(stream.read(16385), 16384)
-    if type(data) is dict and data.get("format") == refinement.FORMAT:
+    if type(data) is dict and data.get("format") in refinement.FORMATS:
         return refinement.plan(data)
     if type(data) is dict and data.get("format") == invariance.FORMAT:
         return invariance.validate(data)
@@ -65,7 +65,7 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
 
     rounds = plan(procedure)
     invariant = type(rounds) is dict and rounds["format"] == invariance.FORMAT
-    refined = type(rounds) is dict and rounds["format"] == refinement.FORMAT
+    refined = type(rounds) is dict and rounds["format"] in refinement.FORMATS
     if refined:
         require(check_coverage is None and len(inputs) == sum(rounds["records"]))
     elif invariant:

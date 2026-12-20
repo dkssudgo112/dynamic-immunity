@@ -1,0 +1,54 @@
+{
+  "201405.zip": {
+    "bytes": 223946714,
+    "sha256": "e1da746bfb41420a5eac25cae566a1eccbf50cc9fa590cfd4f82a9d349da281d"
+  },
+  "201406.zip": {
+    "bytes": 202883008,
+    "sha256": "ecc8e8811d0a5977d3f95991ca89554ba369dfeaf9804ce6d2aef9e1305d4c1b"
+  },
+  "201407.zip": {
+    "bytes": 197720145,
+    "sha256": "7ea4372f45f06d52da0de2641b28881c1d73f5cc965396bf0f98454c08ea3e71"
+  },
+  "201408.zip": {
+    "bytes": 126973571,
+    "sha256": "8983e74983e9264644fc00ade0bb6d7fa787786c7ab3e410c55ee8dedc1f181a"
+  },
+  "201409.zip": {
+    "bytes": 127738413,
+    "sha256": "1d3a5a742d7f023ba014e4f2a473de3225d8760f65a65a959d57e4ad5f7fd1c3"
+  },
+  "201410.zip": {
+    "bytes": 213758634,
+    "sha256": "4e1a363024e00df0917020a8a3bdab06c15dc667532b5c3a22780e5a4435abf9"
+  },
+  "201505.zip": {
+    "bytes": 229783909,
+    "sha256": "6e367717563a09378dbeeb04653daef45cca0a891f592ba66e8e5d71c53c4a07"
+  },
+  "201506.zip": {
+    "bytes": 206850329,
+    "sha256": "785aec421a4d530a186c11468258d0b6e3c606bfa7b03feca0ea452a62fb7dcd"
+  },
+  "201507.zip": {
+    "bytes": 204662094,
+    "sha256": "248df50cb1d16ed1def384b16754f56fd72974aa919dd52b70406c8aba786b5c"
+  },
+  "201508.zip": {
+    "bytes": 236324314,
+    "sha256": "717751a120978ec79e9cbe7a84dbf8aa0fd5bfb225fe125277fb8828ba5adc83"
+  },
+  "201509.zip": {
+    "bytes": 181064307,
+    "sha256": "2e9e3aa2c12a696fee238c2cfd84bc78afa920cc659322d0dd22d7681a5a5f01"
+  },
+  "201510.zip": {
+    "bytes": 170174211,
+    "sha256": "bbcbe4ed38805113de0d75be781c37e2cc8465e7f4c273ad880c9b8196b04d94"
+  },
+  "BGL.zip": {
+    "bytes": 57489019,
+    "sha256": "d67fd82a711aea0157a9b83175892c6ee60e384a2ddf5bc51f39118453816da8"
+  }
+}
