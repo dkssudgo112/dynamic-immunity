@@ -1,0 +1,2550 @@
+{
+  "assessments": {
+    "cloud": {
+      "all_slots": {
+        "bounds": {
+          "choices": 2303,
+          "eligible_rows": 24087,
+          "matching_upper_bound": 3,
+          "possible_first": 3,
+          "possible_subjects": 3
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 2
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 0,
+          "repeated": 2
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 213,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "2a0e1a41b07790eae6205e2794869f6be98d2589c801a1f63fe40ec99af318e3",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 2,
+              "first_window": 1,
+              "incidents": 4,
+              "nonburst": 0,
+              "normal": 214,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 717,
+              "subjects": 2,
+              "unknown": 0
+            },
+            "decisions": "96b9df68d8eef11167e6da5db0a7e9699d145a7e0268f201581da1f7fbfa9a3b",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 4
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 2
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 3,
+              "nonburst": 0,
+              "normal": 215,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "714aaaf6775e9f183286b8230e4de853a6ad6e6c42fe75eb842c22a096aa610c",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 1
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 4,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 213,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "703addd1f2b787ab4242108515760b5ad89ddd02386908d720a3daf63cf41e40",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 3,
+              "nonburst": 0,
+              "normal": 215,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "b705cad3df1889a044722e756985af917418bd55b692d98ba894c51e30ed86d7",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 3
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 1
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 71,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 0,
+              "reviews": 76,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "4d03ccaf9ef8afbad2a2dac64302da092430847af2fb2ffbb5ebd8cc3244e6bf",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 3,
+              "new_lines": 5
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 4
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 1,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 213,
+              "opportunities": 4,
+              "pending": 13,
+              "records": 1,
+              "reserved": 43,
+              "reviews": 218,
+              "seconds": 256,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "26c35e4c161cef1ec5da57fd4fd8acfb4905b5018cca6493f1d8b6fac5651da2",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 5
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            }
+          }
+        }
+      },
+      "events": 24087,
+      "labels": [
+        21502,
+        2585,
+        0
+      ],
+      "old_budget": {
+        "bounds": {
+          "choices": 1576,
+          "eligible_rows": 22417,
+          "matching_upper_bound": 3,
+          "possible_first": 3,
+          "possible_subjects": 3
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 0,
+          "repeated": 2
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 4,
+              "nonburst": 0,
+              "normal": 72,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "f823e9b6309ba3f261878cd017fa703e48970a0d47aed40613b886e968e53357",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 1
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 2,
+              "first_window": 1,
+              "incidents": 4,
+              "nonburst": 0,
+              "normal": 72,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 2517,
+              "subjects": 2,
+              "unknown": 0
+            },
+            "decisions": "2c011f304a726770a4f860acd3d9ec4ded268d827ca1a814f37e9488ac69645d",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 1,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 4
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 2,
+              "nonburst": 0,
+              "normal": 74,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 2356,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "58e4d2293fabd85aaa7d16420ac040b0a068f37eb3b907d0c57ef14d25827375",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 1
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 1,
+              "lost": 0,
+              "lost_lines": 4,
+              "new_lines": 1
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 4,
+              "nonburst": 0,
+              "normal": 72,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "f823e9b6309ba3f261878cd017fa703e48970a0d47aed40613b886e968e53357",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 3
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 1
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 2,
+              "nonburst": 0,
+              "normal": 74,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 2356,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "177462012c00118b0047697f565e3329f14f8e06cd67729f3056054cc360764b",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 1,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 1
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 71,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 0,
+              "reviews": 76,
+              "seconds": 556,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "4d03ccaf9ef8afbad2a2dac64302da092430847af2fb2ffbb5ebd8cc3244e6bf",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 2,
+              "new_lines": 5
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 4
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 1,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 71,
+              "opportunities": 4,
+              "pending": 0,
+              "records": 1,
+              "reserved": 15,
+              "reviews": 76,
+              "seconds": 256,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "dc09858ca51d81be579d51b7b8e541f3a38028bc3f6a74fbf32c52da4ae95725",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 4
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 5,
+              "new_lines": 5
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 1,
+              "new_lines": 4
+            }
+          }
+        }
+      },
+      "records": 1
+    },
+    "industry": {
+      "all_slots": {
+        "bounds": {
+          "choices": 1063,
+          "eligible_rows": 7619,
+          "matching_upper_bound": 1,
+          "possible_first": 1,
+          "possible_subjects": 1
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 31,
+              "new_lines": 2
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 9,
+          "repeated": 13
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 33,
+              "nonburst": 33,
+              "normal": 399,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 483,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "45f5132df391c0ac22d3ce1e8ba47a36f8f81906587297e426c4bc5419d8b92e",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 10,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 33
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 14,
+              "nonburst": 14,
+              "normal": 418,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 483,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "e89184575e4b37658e8f6fde85c91b960620f8609df1a0bdf62a11c19608b859",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 31,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 14
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 22,
+              "new_lines": 3
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 33,
+              "nonburst": 33,
+              "normal": 399,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 483,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "57c5cddd1b6aa5e4d054154415702cb27f245e606b1109dfcbf44342add9fdec",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 10,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 33
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 1,
+              "incidents": 25,
+              "nonburst": 25,
+              "normal": 407,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 183,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "07edcec80c163ed8c15c33dc8647e2bfe6c7ce1804f990153a0c1bfc57e8439d",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 28,
+              "new_lines": 10
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 25
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 24,
+              "new_lines": 16
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 0,
+              "incidents": 43,
+              "nonburst": 43,
+              "normal": 389,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 483,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "d944dd706a2ebaa8ac980b217b730cb6ef676a401e5bc0a498247ac56855b3a0",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 43
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 10
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "5b5346464b2168e0f32a97dde63d103bbc9062dc3f7c3d98b01f6770b7206fac",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 43,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 33,
+              "new_lines": 0
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 1,
+              "first_window": 1,
+              "incidents": 25,
+              "nonburst": 25,
+              "normal": 407,
+              "opportunities": 1,
+              "pending": 117,
+              "records": 1,
+              "reserved": 81,
+              "reviews": 432,
+              "seconds": 183,
+              "subjects": 1,
+              "unknown": 0
+            },
+            "decisions": "67a0a848f0adcf53274de37552d905459ef9d7a1b45997df746d96db0e87938f",
+            "vs_multi": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 28,
+              "new_lines": 10
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 25
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 24,
+              "new_lines": 16
+            }
+          }
+        }
+      },
+      "events": 7619,
+      "labels": [
+        7499,
+        120,
+        0
+      ],
+      "old_budget": {
+        "bounds": {
+          "choices": 7,
+          "eligible_rows": 48,
+          "matching_upper_bound": 0,
+          "possible_first": 0,
+          "possible_subjects": 0
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 0,
+          "repeated": 0
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "5b5346464b2168e0f32a97dde63d103bbc9062dc3f7c3d98b01f6770b7206fac",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "20125fa5df8b9daa3ed32278c297a6f09b2dbf977c1c0f2b7ae5b08e63b70775",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "e03b1d4e8992800e45124cc95d65e0db41d5a803e5b6ac76c4ebc715ead34978",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "5b5346464b2168e0f32a97dde63d103bbc9062dc3f7c3d98b01f6770b7206fac",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "20125fa5df8b9daa3ed32278c297a6f09b2dbf977c1c0f2b7ae5b08e63b70775",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "5b5346464b2168e0f32a97dde63d103bbc9062dc3f7c3d98b01f6770b7206fac",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 0,
+              "nonburst": 0,
+              "normal": 2,
+              "opportunities": 1,
+              "pending": 2,
+              "records": 0,
+              "reserved": 0,
+              "reviews": 2,
+              "seconds": 0,
+              "subjects": 0,
+              "unknown": 0
+            },
+            "decisions": "da13ba84c3bb2d0cd01373b9b2016c29d4fdcb6f3d29b5c9d029eceee340fefb",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        }
+      },
+      "records": 9
+    },
+    "regression": {
+      "all_slots": {
+        "bounds": {
+          "choices": 29197,
+          "eligible_rows": 152765,
+          "matching_upper_bound": 504,
+          "possible_first": 172,
+          "possible_subjects": 681
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 61,
+              "gained": 39,
+              "later": 28,
+              "lost": 140,
+              "lost_lines": 594,
+              "new_lines": 620
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 555,
+          "repeated": 592
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 173,
+              "first_window": 31,
+              "incidents": 372,
+              "nonburst": 367,
+              "normal": 2877,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 40,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 3818508,
+              "subjects": 216,
+              "unknown": 0
+            },
+            "decisions": "c32228c8ce928d56bea457ae7890aca3cce6b999d5568953ac7a7dce6d43750a",
+            "vs_multi": {
+              "earlier": 35,
+              "gained": 42,
+              "later": 53,
+              "lost": 126,
+              "lost_lines": 574,
+              "new_lines": 181
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 214,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 1,
+              "new_lines": 370
+            },
+            "vs_nonai": {
+              "earlier": 1,
+              "gained": 10,
+              "later": 35,
+              "lost": 101,
+              "lost_lines": 234,
+              "new_lines": 30
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 163,
+              "first_window": 36,
+              "incidents": 791,
+              "nonburst": 782,
+              "normal": 2458,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 30,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 2171260,
+              "subjects": 199,
+              "unknown": 0
+            },
+            "decisions": "d7ed265fae144f79eb6709d9f4924e52e52b43bfaaaefff5bbbcc646c28ec9c6",
+            "vs_multi": {
+              "earlier": 61,
+              "gained": 39,
+              "later": 28,
+              "lost": 140,
+              "lost_lines": 594,
+              "new_lines": 620
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 198,
+              "later": 0,
+              "lost": 2,
+              "lost_lines": 3,
+              "new_lines": 791
+            },
+            "vs_nonai": {
+              "earlier": 45,
+              "gained": 40,
+              "later": 22,
+              "lost": 148,
+              "lost_lines": 364,
+              "new_lines": 579
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 236,
+              "first_window": 66,
+              "incidents": 576,
+              "nonburst": 558,
+              "normal": 2673,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 43,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 4416436,
+              "subjects": 307,
+              "unknown": 0
+            },
+            "decisions": "7543f5620d1418540bd9cb4e9f850cb41398dfd23436ed94616e9c734cc86375",
+            "vs_multi": {
+              "earlier": 47,
+              "gained": 84,
+              "later": 34,
+              "lost": 77,
+              "lost_lines": 471,
+              "new_lines": 282
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 305,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 3,
+              "new_lines": 576
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 218,
+              "first_window": 35,
+              "incidents": 518,
+              "nonburst": 513,
+              "normal": 2731,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 38,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 4417606,
+              "subjects": 276,
+              "unknown": 0
+            },
+            "decisions": "75536d6cfaf8afdfa68e315497ff3a76b6e4fd319b2d48728edb0c88a734b02e",
+            "vs_multi": {
+              "earlier": 62,
+              "gained": 98,
+              "later": 61,
+              "lost": 122,
+              "lost_lines": 621,
+              "new_lines": 374
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 274,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 1,
+              "new_lines": 516
+            },
+            "vs_nonai": {
+              "earlier": 53,
+              "gained": 103,
+              "later": 60,
+              "lost": 134,
+              "lost_lines": 443,
+              "new_lines": 385
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 241,
+              "first_window": 58,
+              "incidents": 765,
+              "nonburst": 756,
+              "normal": 2484,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 39,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 5068313,
+              "subjects": 300,
+              "unknown": 0
+            },
+            "decisions": "f2688737d0ae424801756b239ca6d115cfb8a71e6b03a1786cbf5dd3715a8647",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 298,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 2,
+              "new_lines": 764
+            },
+            "vs_nonai": {
+              "earlier": 34,
+              "gained": 77,
+              "later": 47,
+              "lost": 84,
+              "lost_lines": 282,
+              "new_lines": 471
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 1,
+              "incidents": 3,
+              "nonburst": 0,
+              "normal": 60,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 3,
+              "reserved": 0,
+              "reviews": 63,
+              "seconds": 2056,
+              "subjects": 3,
+              "unknown": 0
+            },
+            "decisions": "32cba85b86a10b25ba96f4da8444be36129e2d403ebe10a4d447ffe2691eb99c",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 1,
+              "lost": 298,
+              "lost_lines": 764,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 1,
+              "lost": 305,
+              "lost_lines": 576,
+              "new_lines": 3
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 218,
+              "first_window": 40,
+              "incidents": 535,
+              "nonburst": 513,
+              "normal": 2714,
+              "opportunities": 1131,
+              "pending": 542,
+              "records": 41,
+              "reserved": 632,
+              "reviews": 3249,
+              "seconds": 4431016,
+              "subjects": 294,
+              "unknown": 0
+            },
+            "decisions": "2176fbedc1ca76ef1de63188608bea442b6adbe3bceb6e7431c7518ab2c0382e",
+            "vs_multi": {
+              "earlier": 62,
+              "gained": 116,
+              "later": 62,
+              "lost": 122,
+              "lost_lines": 622,
+              "new_lines": 392
+            },
+            "vs_native": {
+              "earlier": 1,
+              "gained": 293,
+              "later": 0,
+              "lost": 2,
+              "lost_lines": 3,
+              "new_lines": 535
+            },
+            "vs_nonai": {
+              "earlier": 53,
+              "gained": 121,
+              "later": 61,
+              "lost": 134,
+              "lost_lines": 443,
+              "new_lines": 402
+            }
+          }
+        }
+      },
+      "events": 152765,
+      "labels": [
+        124755,
+        28010,
+        0
+      ],
+      "old_budget": {
+        "bounds": {
+          "choices": 853,
+          "eligible_rows": 16131,
+          "matching_upper_bound": 32,
+          "possible_first": 29,
+          "possible_subjects": 89
+        },
+        "changes": {
+          "1": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 7,
+              "later": 0,
+              "lost": 5,
+              "lost_lines": 6,
+              "new_lines": 7
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "2": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "3": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "4": {
+            "fixed": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "prior": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "same_parent": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          }
+        },
+        "diagnostic": {
+          "after_delay": 0,
+          "repeated": 0
+        },
+        "results": {
+          "1c1": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 1,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 58,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 5,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 4682,
+              "subjects": 5,
+              "unknown": 0
+            },
+            "decisions": "89257ce1a33942cc73b67612dbc8c7b18e5d1e4b1877a093c6a760d29fedbd91",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 3,
+              "lost_lines": 5,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 13,
+              "lost_lines": 15,
+              "new_lines": 3
+            }
+          },
+          "1s1": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 0,
+              "incidents": 9,
+              "nonburst": 0,
+              "normal": 54,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 6,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 7272,
+              "subjects": 9,
+              "unknown": 0
+            },
+            "decisions": "eb0fe0104522da825cc556701f3f928699bf08544e1f12204167e8de258264e7",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 7,
+              "later": 0,
+              "lost": 5,
+              "lost_lines": 6,
+              "new_lines": 7
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 8,
+              "later": 0,
+              "lost": 2,
+              "lost_lines": 2,
+              "new_lines": 8
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 6,
+              "later": 0,
+              "lost": 13,
+              "lost_lines": 14,
+              "new_lines": 6
+            }
+          },
+          "3c0": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 4,
+              "incidents": 17,
+              "nonburst": 0,
+              "normal": 46,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 7,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 17589,
+              "subjects": 16,
+              "unknown": 0
+            },
+            "decisions": "95e88f3e96d38f3bfc687b2bc199739e6309b43e4890633564d081299b009efc",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 11,
+              "later": 0,
+              "lost": 2,
+              "lost_lines": 5,
+              "new_lines": 14
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 15,
+              "later": 0,
+              "lost": 2,
+              "lost_lines": 3,
+              "new_lines": 17
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            }
+          },
+          "burst": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 1,
+              "incidents": 5,
+              "nonburst": 0,
+              "normal": 58,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 5,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 4682,
+              "subjects": 5,
+              "unknown": 0
+            },
+            "decisions": "89257ce1a33942cc73b67612dbc8c7b18e5d1e4b1877a093c6a760d29fedbd91",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 3,
+              "lost_lines": 5,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 2
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 13,
+              "lost_lines": 15,
+              "new_lines": 3
+            }
+          },
+          "multi": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 2,
+              "incidents": 8,
+              "nonburst": 0,
+              "normal": 55,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 4,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 4497,
+              "subjects": 7,
+              "unknown": 0
+            },
+            "decisions": "c4fa1eb8df757d72dc70dc13408e11c53ff8ece37b19c96ccb46887576cb8a40",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 5,
+              "later": 0,
+              "lost": 1,
+              "lost_lines": 2,
+              "new_lines": 7
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 11,
+              "lost_lines": 14,
+              "new_lines": 5
+            }
+          },
+          "native": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 1,
+              "incidents": 3,
+              "nonburst": 0,
+              "normal": 60,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 3,
+              "reserved": 0,
+              "reviews": 63,
+              "seconds": 2056,
+              "subjects": 3,
+              "unknown": 0
+            },
+            "decisions": "32cba85b86a10b25ba96f4da8444be36129e2d403ebe10a4d447ffe2691eb99c",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 1,
+              "later": 0,
+              "lost": 5,
+              "lost_lines": 7,
+              "new_lines": 2
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_lines": 0,
+              "new_lines": 0
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 2,
+              "later": 0,
+              "lost": 15,
+              "lost_lines": 17,
+              "new_lines": 3
+            }
+          },
+          "sample": {
+            "counts": {
+              "before_end": 0,
+              "first_window": 6,
+              "incidents": 22,
+              "nonburst": 0,
+              "normal": 41,
+              "opportunities": 1131,
+              "pending": 62,
+              "records": 7,
+              "reserved": 8,
+              "reviews": 63,
+              "seconds": 17451,
+              "subjects": 22,
+              "unknown": 0
+            },
+            "decisions": "4f4461bc9d3b9437cb63c0859b56cb195a913e98830b5a99b6b68765e30659b3",
+            "vs_multi": {
+              "earlier": 0,
+              "gained": 19,
+              "later": 1,
+              "lost": 4,
+              "lost_lines": 6,
+              "new_lines": 20
+            },
+            "vs_native": {
+              "earlier": 0,
+              "gained": 22,
+              "later": 0,
+              "lost": 3,
+              "lost_lines": 3,
+              "new_lines": 22
+            },
+            "vs_nonai": {
+              "earlier": 0,
+              "gained": 19,
+              "later": 1,
+              "lost": 13,
+              "lost_lines": 15,
+              "new_lines": 20
+            }
+          }
+        }
+      },
+      "records": 48
+    }
+  },
+  "paths": {
+    "first": "1s1",
+    "fixed1": "1s1",
+    "fixed2": "1s1",
+    "fixed3": "1s1",
+    "fixed4": "1s1",
+    "fixed_own1": "1s1",
+    "fixed_own2": "1s1",
+    "fixed_own3": "1s1",
+    "fixed_own4": "1s1",
+    "multiscale": "multi",
+    "nonai1": "1c1",
+    "nonai2": "1c1",
+    "nonai3": "3c0",
+    "nonai4": "3c0",
+    "revised1": "1s1",
+    "revised2": "1s1",
+    "revised3": "1s1",
+    "revised4": "1s1",
+    "revised_own1": "1s1",
+    "revised_own2": "1s1",
+    "revised_own3": "1s1",
+    "revised_own4": "1s1",
+    "same_parent1": "1s1",
+    "same_parent2": "1s1",
+    "same_parent3": "1s1",
+    "same_parent4": "1s1"
+  },
+  "seal": "80075f505c841902c276daea155792637b14a871a9584629f8c4a14dd980ddfa"
+}

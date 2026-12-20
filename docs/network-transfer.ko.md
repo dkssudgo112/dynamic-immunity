@@ -227,3 +227,7 @@ immunity flow-learn --programs programs.json --independent-gains \
 | `independent_validation_required` | 추가 정탐이 있어도 별도 독립 평가와 승인이 필요하다. |
 
 위에서 아래로 먼저 해당하는 상태를 표시한다. 상태가 좋아도 미검토 연결과 다른 기록에서의 정탐 손실이 없는지 점검해야 한다. 운영 변경과 승인은 이 명령에서 수행하지 않는다.
+
+## 기존 시간 조건이 놓친 검토 기회 확인하기
+
+[검토 시점과 대상 비교](review-schedule.ko.md)는 `flow-review --event-review`의 기존 일반 검토를 기준으로 유지하면서 같은 5분 구간 내 다른 연결을 검토하면 무엇을 놓치는지 측정한다. `--flows --compare original --burst-budget`으로 원래 검토 횟수에 맞춘다. 기존 일반 검토표는 기준 판정으로만 읽는다. 새 검토를 기존 경보의 학습 자료에 자동으로 섞지 않는다.

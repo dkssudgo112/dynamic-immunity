@@ -1,0 +1,24 @@
+{
+  "cloud": {
+    "bytes": 4587424,
+    "path": "TestOn/labeled_cloudtrail_a.zip",
+    "revision": "18d3f248f4def592f4e86152c3fcb54506fbcbf6",
+    "sha256": "d5dce3dbdb61ffb935e16cb4728aaca933daa42201a672dfad7387fd168f6eb0"
+  },
+  "industry": {
+    "bytes": 194407140,
+    "doi": "10.5281/zenodo.7348493",
+    "members": [
+      "20200514_DNP3_Disable_Unsolicited_Messages_Attack/CSV Files/120_timeout/CIC_Flow_Labeled/20200514_DNP3_Disable_Unsolicited_Messages_Attack_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200515_DNP3_Cold_Restart_Attack/CSV Files/120_timeout/LABELED/CIC_Labeled/20200515_DNP3_Cold_Restart_Attack_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200515_DNP3_Warm_Restart_Attack/CSV Files/120_timeout/CIC_Flows_Labeled/20200515_DNP3_Warm_Restart_Attack_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200516_DNP3_Enumerate/CSV Files/120_timeout/CIC_Flows_Labeled/20200516_DNP3_Enumerate_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200516_DNP3_Ιnfo/CSV Files/120_timeout/CIC_Flows_Labeled/20200516_DNP3_info_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200518_DNP3_Initialize_Data_Attack/CSV Files/120_timeout/CIC_Flows_Labeled/20200518_Initialize_Data_Attack_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200518_DNP3_MITM_DoS/CSV Files/CIC_Flows_Labeled/20200518_MITM_DOS_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200518_DNP3_Replay_Attack/CSV Files/120_timeout/CIC_Flows_Labeled/20200518_Replay_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv",
+      "20200519_DNP3_Stop_Application_Attack/CSV Files/120_timeout/CIC_Labeled/20200519_Stop_Application_Attack_UOWM_DNP3_Dataset_Master.pcap_FlowLABELED.csv"
+    ],
+    "sha256": "ea27c6c4b044fcee6e25cd8a68dd2a08f64acd39f2938af77723646aee5bf5a9"
+  }
+}

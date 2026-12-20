@@ -299,6 +299,21 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_review_schedule(args: argparse.Namespace) -> int:
+    import time
+    from .control.review_schedule import review
+
+    try:
+        _print(review(args.input, time.time(), flows=args.flows, policy=args.policy,
+                      burst_budget=args.burst_budget, feedback=args.feedback,
+                      references=args.show_references, after=args.after,
+                      compare=args.compare, baseline_feedback=args.baseline_feedback))
+        return 0
+    except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
+        print("Review schedule unavailable. Check aliases, closed times, policy and tickets.", file=sys.stderr)
+        return 2
+
+
 def cmd_flow_learn(args: argparse.Namespace) -> int:
     import time
     from .control.flow_learning import learn
@@ -1423,6 +1438,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")
     p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
     p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p = add("review-schedule", cmd_review_schedule, "select one event per closed five minutes for local review only")
+    p.add_argument("input", type=Path, help="ordered pseudonymous activity records")
+    p.add_argument("--flows", action="store_true", help="accept the flow-review format instead")
+    p.add_argument("--policy", type=Path, help="bounded offline scheduling weights in JSON")
+    p.add_argument("--burst-budget", action="store_true", help="spend only the existing event review slots")
+    p.add_argument("--feedback", type=Path, help="dated verdicts on scheduled tickets, for reporting only")
+    p.add_argument("--compare", choices=("original", "multiscale", "sample"),
+                   help="trace displaced selections against a fixed local baseline")
+    p.add_argument("--baseline-feedback", type=Path, help="separate dated verdicts on baseline tickets")
+    p.add_argument("--show-references", action="store_true", help="show local line numbers and review tickets")
+    p.add_argument("--after", type=int, default=0, metavar="LINE", help="show references following this line")
     p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")
     p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),
                    help="repeat for each independent, closed recording and its selected connection judgements")
