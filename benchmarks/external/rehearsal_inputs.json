@@ -1,0 +1,18 @@
+{
+  "201508.zip": {
+    "bytes": 236324314,
+    "sha256": "717751a120978ec79e9cbe7a84dbf8aa0fd5bfb225fe125277fb8828ba5adc83"
+  },
+  "201509.zip": {
+    "bytes": 181064307,
+    "sha256": "2e9e3aa2c12a696fee238c2cfd84bc78afa920cc659322d0dd22d7681a5a5f01"
+  },
+  "201510.zip": {
+    "bytes": 170174211,
+    "sha256": "bbcbe4ed38805113de0d75be781c37e2cc8465e7f4c273ad880c9b8196b04d94"
+  },
+  "handbook.zip": {
+    "bytes": 29441451,
+    "sha256": "d2d38596905f3e2d8d482c49d59d38aad2b1a726f8bc00dcfe6d29d3a93c043a"
+  }
+}

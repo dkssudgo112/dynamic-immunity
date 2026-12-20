@@ -1,0 +1,2856 @@
+{
+  "seal": "0842791760d265e0c21eb2b790bc841abde52d56507c909b33cacd5ffcffb8e5",
+  "transfer": {
+    "kyoto": {
+      "later": {
+        "diagnostic": {
+          "attempts": [
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 6,
+              "projections": 6
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 5,
+              "projections": 5
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 4,
+              "projections": 4
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 3,
+              "projections": 3
+            }
+          ],
+          "differences": [
+            {
+              "differences": [
+                [
+                  "early",
+                  "aged",
+                  "multiple_incidents"
+                ],
+                [
+                  "within_minute",
+                  "within_five",
+                  "within_hour",
+                  "multiple_incidents"
+                ]
+              ],
+              "rows": 45
+            },
+            {
+              "differences": [
+                [
+                  "early",
+                  "aged"
+                ],
+                [
+                  "within_minute",
+                  "within_five",
+                  "within_hour"
+                ]
+              ],
+              "rows": 20
+            }
+          ],
+          "reachable_upper_bound": 0,
+          "separated": 65,
+          "training_patterns": 2
+        },
+        "dispatch": "695c19d4189762c2858eabbc6ec96405e14e808d5b1dab426c657856ad6a52a0",
+        "events": 6060338,
+        "evidence": "f618221ee66765ed62b76e25998ad7418d1c626caf9d0c7a948477ccdf4b80f4",
+        "mixed": 77,
+        "opportunities": 12840,
+        "primary": [
+          14979,
+          64,
+          0
+        ],
+        "remaining": [
+          1082,
+          3,
+          0
+        ],
+        "results": {
+          "132a78402abbae53": {
+            "alerts": "432d5a801e9bf7dec0d44dd573ba538ca7a529de709b5f3c20986e906d794454",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 9,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23361,
+              89,
+              0
+            ]
+          },
+          "137cf0c07f878ea5": {
+            "alerts": "05fe82b440a4f7b7b5fa087c9a69dc19402d5cbefaac4c06cfb941d0ddd0c88d",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 3,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23355,
+              89,
+              0
+            ]
+          },
+          "2851ae21cf504d6d": {
+            "alerts": "640255ba443271f284ba862fa482fe82305a7fe7dccc29fc965d942ae0803d12",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 12,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23364,
+              89,
+              0
+            ]
+          },
+          "41732f8903001755": {
+            "alerts": "9edc3fa4f77c76efc2f1e7b581f2f6aa699f25144d2811fee374c6eca9add9b1",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 17,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23369,
+              89,
+              0
+            ]
+          },
+          "5027088448763dd1": {
+            "alerts": "a40338bbe0e72bae2d10a79b7b38f7ab64df15dcf8500ceb8b5a254ed438c841",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 22,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23374,
+              89,
+              0
+            ]
+          },
+          "5b20a6b0dd026125": {
+            "alerts": "d54e2c96373100f0e23355d2be2aa5feb5696853918f0bf5b299d4e20c133816",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 24,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23376,
+              89,
+              0
+            ]
+          },
+          "7032b464fe474ecd": {
+            "alerts": "0ecfe75a05938c50516f6431efed9253db9335a5e13aa5814644ad5c1f690646",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 32,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23384,
+              89,
+              0
+            ]
+          },
+          "7dbcd5a81325d97a": {
+            "alerts": "400c19fc61d992de377388c5f9fc89df68873bb90ad3df6e8a9cb50aa4907f71",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 22,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23374,
+              89,
+              0
+            ]
+          },
+          "821c4097f4d2de14": {
+            "alerts": "44ce0a952bea4561e6e5b8f944885e5c088942e1a73ab70e1b7aab987d678bc0",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 11,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23363,
+              89,
+              0
+            ]
+          },
+          "8d6c601f7d445b69": {
+            "alerts": "ceed46d1871864c921c6daf5e6a60fc92301442acabda743802898fbe374ef15",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 29,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23381,
+              89,
+              0
+            ]
+          },
+          "9525f6a21e17dc8b": {
+            "alerts": "9edc3fa4f77c76efc2f1e7b581f2f6aa699f25144d2811fee374c6eca9add9b1",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 17,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23369,
+              89,
+              0
+            ]
+          },
+          "base": {
+            "alerts": "d41edca931642f25cd64a81b1d74ff03d85f55d042186d27dc0beb0ccb4d8ba9",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23352,
+              89,
+              0
+            ]
+          },
+          "d0315a25bb8c592a": {
+            "alerts": "62963b7718fc10d1a2fdbeb83997dc341b3cf5f7894295e0a13db21b6ed7f30c",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 35,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23387,
+              89,
+              0
+            ]
+          },
+          "dda73ade029ea8ac": {
+            "alerts": "640255ba443271f284ba862fa482fe82305a7fe7dccc29fc965d942ae0803d12",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 12,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23364,
+              89,
+              0
+            ]
+          },
+          "e047bb081881bd8e": {
+            "alerts": "640255ba443271f284ba862fa482fe82305a7fe7dccc29fc965d942ae0803d12",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 12,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23364,
+              89,
+              0
+            ]
+          },
+          "ed3d9ab8ed1c9767": {
+            "alerts": "432d5a801e9bf7dec0d44dd573ba538ca7a529de709b5f3c20986e906d794454",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 9,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23361,
+              89,
+              0
+            ]
+          },
+          "ef1da0a1687411f3": {
+            "alerts": "640255ba443271f284ba862fa482fe82305a7fe7dccc29fc965d942ae0803d12",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 12,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "a4027f80b76c26c9e7dfd8f786eb78768cf5b95e8650ccbb933d12c26efb6980",
+            "separated": 0,
+            "subjects": 2469,
+            "total": [
+              23364,
+              89,
+              0
+            ]
+          }
+        },
+        "reviews": 17856,
+        "separated": 65,
+        "steps": [
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 2,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 9,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 9,
+                "later": 0,
+                "lost": 3,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "132a78402abbae53",
+              "blind_fixed": "132a78402abbae53",
+              "broad": "821c4097f4d2de14",
+              "fixed": "132a78402abbae53",
+              "nonai": "ed3d9ab8ed1c9767",
+              "revised": "132a78402abbae53",
+              "same_parent": "132a78402abbae53",
+              "shared": "132a78402abbae53",
+              "simple": "137cf0c07f878ea5"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 3,
+                "later": 0,
+                "lost": 13,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 3,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 9,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "ef1da0a1687411f3",
+              "blind_fixed": "ef1da0a1687411f3",
+              "broad": "7dbcd5a81325d97a",
+              "fixed": "dda73ade029ea8ac",
+              "nonai": "e047bb081881bd8e",
+              "revised": "dda73ade029ea8ac",
+              "same_parent": "dda73ade029ea8ac",
+              "shared": "dda73ade029ea8ac",
+              "simple": "137cf0c07f878ea5"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 5,
+                "later": 0,
+                "lost": 12,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 5,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 3,
+                "later": 0,
+                "lost": 18,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 5,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 5,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "5b20a6b0dd026125",
+              "blind_fixed": "5027088448763dd1",
+              "broad": "7032b464fe474ecd",
+              "fixed": "41732f8903001755",
+              "nonai": "9525f6a21e17dc8b",
+              "revised": "41732f8903001755",
+              "same_parent": "41732f8903001755",
+              "shared": "41732f8903001755",
+              "simple": "2851ae21cf504d6d"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 12,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 5,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 18,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 5,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "8d6c601f7d445b69",
+              "blind_fixed": "5027088448763dd1",
+              "broad": "d0315a25bb8c592a",
+              "fixed": "41732f8903001755",
+              "nonai": "9525f6a21e17dc8b",
+              "revised": "41732f8903001755",
+              "same_parent": "41732f8903001755",
+              "shared": "41732f8903001755",
+              "simple": "2851ae21cf504d6d"
+            }
+          }
+        ]
+      },
+      "reserved": {
+        "diagnostic": {
+          "attempts": [
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 6,
+              "projections": 6
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 5,
+              "projections": 5
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 4,
+              "projections": 4
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 3,
+              "projections": 3
+            }
+          ],
+          "differences": [],
+          "reachable_upper_bound": 0,
+          "separated": 0,
+          "training_patterns": 2
+        },
+        "dispatch": "2c57f79a466859ab3f6988cc009e87d554d9122b6d1eb4da6b5322f90c757d0d",
+        "events": 1748380,
+        "evidence": "69afe9e03a1e4489371fca4ff529d0a8444220f665c5ca9808fbc94cd803cbc8",
+        "mixed": 0,
+        "opportunities": 4040,
+        "primary": [
+          4862,
+          21,
+          0
+        ],
+        "remaining": [
+          318,
+          0,
+          0
+        ],
+        "results": {
+          "132a78402abbae53": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "137cf0c07f878ea5": {
+            "alerts": "8e095f9d8483c4d1db4596be1cfb1ef1740f6b3945777afa9527e7092ea1cebf",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7549,
+              27,
+              0
+            ]
+          },
+          "2851ae21cf504d6d": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "41732f8903001755": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "5027088448763dd1": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "5b20a6b0dd026125": {
+            "alerts": "b468bb6ee71948785387edd0bcd17b359433251a5bee4b57cb6c0918cd4a849e",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 4,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7553,
+              27,
+              0
+            ]
+          },
+          "7032b464fe474ecd": {
+            "alerts": "5ae3d6f06bb766c9006e50e2342154152fa2d12b371cfda693d939dadde1c43b",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 7,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7556,
+              27,
+              0
+            ]
+          },
+          "7dbcd5a81325d97a": {
+            "alerts": "5ae3d6f06bb766c9006e50e2342154152fa2d12b371cfda693d939dadde1c43b",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 7,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7556,
+              27,
+              0
+            ]
+          },
+          "821c4097f4d2de14": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "8d6c601f7d445b69": {
+            "alerts": "b468bb6ee71948785387edd0bcd17b359433251a5bee4b57cb6c0918cd4a849e",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 4,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7553,
+              27,
+              0
+            ]
+          },
+          "9525f6a21e17dc8b": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "base": {
+            "alerts": "8e095f9d8483c4d1db4596be1cfb1ef1740f6b3945777afa9527e7092ea1cebf",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7549,
+              27,
+              0
+            ]
+          },
+          "d0315a25bb8c592a": {
+            "alerts": "5ae3d6f06bb766c9006e50e2342154152fa2d12b371cfda693d939dadde1c43b",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 7,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7556,
+              27,
+              0
+            ]
+          },
+          "dda73ade029ea8ac": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "e047bb081881bd8e": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "ed3d9ab8ed1c9767": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          },
+          "ef1da0a1687411f3": {
+            "alerts": "dc8d3a1d40eff655cbef3613f02bc1b42a2f75772dc253be325a03a847cf46cc",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "00874bb2b72e8d335b66ed23e769079f478d9439a01678b1f7cced2593b2c5e1",
+            "separated": 0,
+            "subjects": 842,
+            "total": [
+              7550,
+              27,
+              0
+            ]
+          }
+        },
+        "reviews": 5952,
+        "separated": 0,
+        "steps": [
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 1,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 1,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "132a78402abbae53",
+              "blind_fixed": "132a78402abbae53",
+              "broad": "821c4097f4d2de14",
+              "fixed": "132a78402abbae53",
+              "nonai": "ed3d9ab8ed1c9767",
+              "revised": "132a78402abbae53",
+              "same_parent": "132a78402abbae53",
+              "shared": "132a78402abbae53",
+              "simple": "137cf0c07f878ea5"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 6,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 1,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "ef1da0a1687411f3",
+              "blind_fixed": "ef1da0a1687411f3",
+              "broad": "7dbcd5a81325d97a",
+              "fixed": "dda73ade029ea8ac",
+              "nonai": "e047bb081881bd8e",
+              "revised": "dda73ade029ea8ac",
+              "same_parent": "dda73ade029ea8ac",
+              "shared": "dda73ade029ea8ac",
+              "simple": "137cf0c07f878ea5"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 3,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 6,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "5b20a6b0dd026125",
+              "blind_fixed": "5027088448763dd1",
+              "broad": "7032b464fe474ecd",
+              "fixed": "41732f8903001755",
+              "nonai": "9525f6a21e17dc8b",
+              "revised": "41732f8903001755",
+              "same_parent": "41732f8903001755",
+              "shared": "41732f8903001755",
+              "simple": "2851ae21cf504d6d"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 3,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 6,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "8d6c601f7d445b69",
+              "blind_fixed": "5027088448763dd1",
+              "broad": "d0315a25bb8c592a",
+              "fixed": "41732f8903001755",
+              "nonai": "9525f6a21e17dc8b",
+              "revised": "41732f8903001755",
+              "same_parent": "41732f8903001755",
+              "shared": "41732f8903001755",
+              "simple": "2851ae21cf504d6d"
+            }
+          }
+        ]
+      }
+    },
+    "payment": {
+      "later": {
+        "diagnostic": {
+          "attempts": [
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            }
+          ],
+          "differences": [],
+          "reachable_upper_bound": 0,
+          "separated": 0,
+          "training_patterns": 0
+        },
+        "dispatch": "214d7ce823d34c7b8073ab8a200cf358c6a839e3ecbda8cafd8e56ece6ea009c",
+        "events": 438321,
+        "evidence": "fa01082b8d86abaa4e66f63d6d0a71e9468b6725f45fd32dcd826d8c74bde849",
+        "mixed": 0,
+        "opportunities": 7,
+        "primary": [
+          123,
+          76,
+          0
+        ],
+        "remaining": [
+          0,
+          3,
+          0
+        ],
+        "results": {
+          "base": {
+            "alerts": "1f2af41b8ff269c759fd6710c0255c778cb77b2a93def6c27216afe4d12ca9ad",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "088cd7b4579cb3bc27f758b9f09c83988117ad01a8e5f60d0453bcc983a54cf3",
+            "separated": 0,
+            "subjects": 67,
+            "total": [
+              126,
+              77,
+              0
+            ]
+          }
+        },
+        "reviews": 35075,
+        "separated": 0,
+        "steps": [
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          }
+        ]
+      },
+      "reserved": {
+        "diagnostic": {
+          "attempts": [
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            },
+            {
+              "changed_policy": false,
+              "changed_selection": false,
+              "options": 0,
+              "projections": 0
+            }
+          ],
+          "differences": [],
+          "reachable_upper_bound": 0,
+          "separated": 0,
+          "training_patterns": 0
+        },
+        "dispatch": "f593f45b44e826df50630942d5f45ce52bff0d4504791dd2ae8432beaa4f3ce5",
+        "events": 146111,
+        "evidence": "12f5f87a5bbb3848fcfa4f85c1312b7e024d11ac84f2c4b910427d1231dc2b08",
+        "mixed": 0,
+        "opportunities": 2,
+        "primary": [
+          40,
+          24,
+          0
+        ],
+        "remaining": [
+          0,
+          1,
+          0
+        ],
+        "results": {
+          "base": {
+            "alerts": "c7b4bdbae0fdd3d7d11312119f317f618d2b167169737523d3c28c5e8e55fd60",
+            "change": {
+              "actors": 0,
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0,
+              "lost_actors": 0,
+              "new_normal": 0,
+              "new_unknown": 0
+            },
+            "first": "8fbed390d7accd3c90b165fa5d15cad89a3b171208811cd36502c02ace386990",
+            "separated": 0,
+            "subjects": 22,
+            "total": [
+              41,
+              24,
+              0
+            ]
+          }
+        },
+        "reviews": 11689,
+        "separated": 0,
+        "steps": [
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          },
+          {
+            "contrasts": {
+              "blind": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "blind_fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "broad": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "fixed": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "nonai": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "previous": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "revised": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "same_parent": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "shared": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              },
+              "simple": {
+                "actors": 0,
+                "earlier": 0,
+                "gain": 0,
+                "later": 0,
+                "lost": 0,
+                "lost_actors": 0,
+                "new_normal": 0,
+                "new_unknown": 0
+              }
+            },
+            "paths": {
+              "blind": "base",
+              "blind_fixed": "base",
+              "broad": "base",
+              "fixed": "base",
+              "nonai": "base",
+              "revised": "base",
+              "same_parent": "base",
+              "shared": "base",
+              "simple": "base"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1513,10 +1513,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="repeat for each independent recording, including separate candidate judgements")
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--capture", type=Path, help="empty-stage policy used for candidate tickets")
-    source.add_argument("--parent", type=Path, help="use own tickets from a v2 proposal or an empty v4 extension")
+    source.add_argument("--parent", type=Path, help="use matching v2 or v4 tickets, including v4 extensions for rehearsal")
     p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
     p.add_argument("--check-coverage", nargs=3, type=Path, action="append", metavar=("EVENTS", "REVIEWS", "WARNINGS"),
-                   help="count reachable choices on separate recordings without candidate labels (selection preview only)")
+                   help="count reachable choices on separate recordings without candidate labels (preview only)")
     p.add_argument("--flows", action="store_true", help="read the flow-review format for all recordings")
     p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")
     p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),

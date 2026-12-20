@@ -418,3 +418,53 @@ immunity review-schedule events.jsonl --hourly --policy ties.json \
 - `acquisition.original`과 `refined`는 16개와 28개 관찰값의 동일 입력에 양쪽 판정이 섞인 수다. 위험이 확인된 뒤에만 쓰는 별도 후속 관찰 32개·64개와 구분한다.
 - `comparison.changes`에 새 검토와 대체된 위험, 주체별 검토 시각과 후속 정탐 손익이 나온다. `comparison.warnings`는 사라진 오탐과 새 오탐, 처음 경보한 주체의 이득·손실·시각 변화를 별도로 표시한다. 한 정상 경보가 사라져도 다른 정상 행에 새 경보가 생기면 기각한다.
 - 판정 누락은 `incomplete`, 기존 보호 손실은 `confirmed_regression`, 공동 이득 부족은 `no_joint_improvement`다. 수치가 좋아져도 독립 검증과 담당자 승인이 필요하다.
+
+## 보류한 혼합 사례를 다시 학습하기
+
+검토 기회를 바꾸면 원래 발견한 위험을 잃을 수 있다. 이 기능은 지난 검토의 정답이 도착한 뒤 **기존 경보가 보류한 사례**에서만 추가 조건을 학습한다. 네 번째 형식의 비교안(`di.corroboration.v4`)에서 시작한다. 기존 순서 조건이 있어도 된다. 운영 배포나 모델 호출은 수행하지 않는다.
+
+`--history` 하나는 서로 다른 기록 하나다. 사건·검토 판정·기본 경보 판정·후속 후보 판정을 이 순서로 제공한다. 앞의 `fit_records`개는 학습에, 나머지는 시간상 뒤의 확인에 쓴다. 학습의 마지막 시각보다 확인의 첫 시각이 늦어야 한다. 각 기록은 독립적으로 관찰을 시작한다. 같은 파일이나 같은 근거를 중복 집계하지 않는다. 검토, 경보와 후보 판정은 모두 해당 비교안과 입력의 검토표에 맞아야 한다.
+
+먼저 `preview.json`에 다음 내용을 저장한다.
+
+```json
+{"format":"di.rehearsal-study.v1","fit_records":1,"rounds":[]}
+```
+
+```sh
+immunity learn-corroboration --parent v4.json --plan preview.json \
+  --history fit.jsonl fit.review fit.warning fit.candidate \
+  --history check.jsonl check.review check.warning check.candidate \
+  --check-coverage later.jsonl later.review later.warning
+```
+
+- `support`에서 기존 입력이 같은 정상과 섞인 위험(`mixed`), 추가 관찰로 구분된 위험(`separated`), 서로 다른 주체에 반복된 위험(`replicated`)과 학습할 수 있는 위험 패턴 수(`anchors`)를 확인한다. 위험 패턴이 둘 미만이거나 확인 기간의 보류 정상이 없으면 학습을 보류한다.
+- 선택 사항인 `--check-coverage`에는 확인 기간 뒤의 별도 기록을 준다. 이때 후속 후보의 정답은 받지 않는다. `reach.future.upper_bound`는 앞서 학습 가능한 기존 입력 32개 조합이 같은 기회의 수다. 0이면 현재 방식으로 추가할 수 있는 경보가 없다. 양수여도 위험 사건이거나 실제로 경보한다는 보장은 없다. 이 결과를 보고 조건을 바꿨다면 해당 기록은 개발에 사용한 것이다.
+- 미리보기에서 `policy`는 항상 `null`이다. 다른 기록으로 학습할 때는 그 기록의 판정표를 새로 준비한다.
+
+예를 들어 아래 계획을 `plan.json`으로 저장한다. 앞의 명령에서 `--plan plan.json`으로 바꾸고 `--check-coverage`와 그 인자를 뺀다.
+
+```json
+{
+  "format": "di.rehearsal-study.v1",
+  "fit_records": 1,
+  "rounds": [
+    {"features":[36,40,60,62], "minimum":2, "weights":[0,2,1,1,0,0,0,0,1,0]}
+  ]
+}
+```
+
+각 회차에 현재 조건이 놓치는 위험 패턴 하나를 고른다. 최대 네 번이며 기각한 패턴을 재사용하지 않는다. `minimum`은 2~6명의 서로 다른 주체 수다. `features`는 기존 32개 항목에 더할 순서·간격 항목 번호 32~63을 중복 없이 오름차순으로 지정한다. 학습 자료에서 정상이나 미확인을 포함하면 64개 모두가 일치해야 한다. 확인 기간에 새로운 정탐이 있으면서 오탐·미확인은 없을 때만 추가한다.
+
+`weights`의 각 정수는 −16~16이다. 순서대로 패턴 사례 수, 주체 수, 기록 수, 일수, 기록 후반 사례 수, 마지막 관찰로부터 지난 일수의 음수, 기존 입력이 같은 정상 수, 해당 정상의 세부 패턴 수, 새로 포함한 학습 위험 수, 64개 일치로 좁힌 여부에 곱한다. 합계가 높으면 먼저 확인한다. 각 회차에서 같은 부모와 관찰 항목에 첫 회의 학습법을 적용했을 때와 비교해 `different_selection`은 재학습한 패턴 차이, `different_policy`는 실제 채택된 규칙 차이를 나타낸다.
+
+채택한 조건이 있으면 `policy`에 다섯 번째 형식의 비교안이 생긴다. 기존 조건이 먼저 적용된다. 이 객체만 `v5.json`에 저장한 뒤 사용하지 않은 검증 기록에서 다음과 같이 대조한다. 각 판정은 해당 버전으로 발급한 표에 따로 연결한다. `--show-references`에서 새 규칙이 실제로 경보한 순서는 `replay`로 확인한다.
+
+```sh
+immunity review-schedule verify.jsonl --hourly \
+  --feedback verify.review --warning-feedback verify.warning \
+  --corroborate v5.json --candidate-feedback verify.v5 \
+  --baseline-corroborate v4.json --baseline-candidate-feedback verify.v4
+```
+
+`replacement.changes`의 정탐 손실과 신규 오탐, `replacement.first_warning`의 주체 손실과 지연을 확인한다. 기존 오탐이 남아도 안전하다고 간주하지 않는다. 수치가 개선된 비교안도 독립 검증과 담당자 승인 전에는 운영 환경에 적용하지 않는다.

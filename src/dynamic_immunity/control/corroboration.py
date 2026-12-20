@@ -19,9 +19,12 @@ class Audit:
             data = parse(stream.read(32769), 32768)
         require(isinstance(data, dict))
         self.corrected = data.get("format") == "di.corroboration.v3"
-        self.ordered = data.get("format") == "di.corroboration.v4"
+        self.rehearsed = data.get("format") == "di.corroboration.v5"
+        self.ordered = self.rehearsed or data.get("format") == "di.corroboration.v4"
         keys = ("format", "fields", "missing_action", "stages")
-        exact(data, (*keys, "extensions") if self.ordered else (*keys, "edits") if self.corrected else keys)
+        if self.ordered:
+            keys += ("extensions", "replays") if self.rehearsed else ("extensions",)
+        exact(data, (*keys, "edits") if self.corrected else keys)
         require(self.ordered or self.corrected or data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
         self.timed = data["format"] != "di.corroboration.v1"
         missing = data["missing_action"]
@@ -29,7 +32,11 @@ class Audit:
         if self.ordered:
             from .episode_order import Diagnostics
             self.witness = OrderWitness(missing)
-            self.policy = OrderPolicy(data["stages"], data["extensions"])
+            if self.rehearsed:
+                from ..immune.rehearsal import ReplayPolicy
+                self.policy = ReplayPolicy(data["stages"], data["extensions"], data["replays"])
+            else:
+                self.policy = OrderPolicy(data["stages"], data["extensions"])
             self.diagnostics = Diagnostics()
         else:
             self.witness = (normal.NormalWitness if self.timed else Witness)(missing)
@@ -94,7 +101,12 @@ class Audit:
         self.all_cases.add(evidence, verdict)
         if self.ordered:
             self.diagnostics.add(proof.values, verdict)
-            card["extension"] = max(0, stage - len(self.policy.parent.rules))
+            extension = stage
+            if self.rehearsed:
+                card["replay"] = max(0, stage - self.policy.original_count)
+                if card["replay"]:
+                    extension = 0
+            card["extension"] = max(0, extension - len(self.policy.parent.rules))
         if self.timed:
             original = proof.values[:len(FIELDS)]
             self.original.add(original, verdict)

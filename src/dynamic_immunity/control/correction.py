@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..immune.correction import FIELDS, METRICS, ORDERS, SUPPORT, Policy, Study, limits, projection
-from . import episode_order, selection
+from . import episode_order, rehearsal, selection
 from .corroboration import History
 from .model import exact, parse, require
 
@@ -27,6 +27,8 @@ class CorrectionHistory(History):
 def plan(path):
     with Path(path).open("rb") as stream:
         data = parse(stream.read(16385), 16384)
+    if type(data) is dict and data.get("format") == rehearsal.FORMAT:
+        return rehearsal.validate(data)
     if type(data) is dict and data.get("format") == selection.FORMAT:
         return selection.validate(data)
     if type(data) is dict and data.get("format") == episode_order.FORMAT:
@@ -52,19 +54,26 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
     if check_coverage is not None:
         require(type(rounds) is dict and not rounds["rounds"] and 1 <= len(check_coverage) <= 32)
     ordered = type(rounds) is dict and rounds["format"] == episode_order.FORMAT
-    history = episode_order.OrderHistory() if ordered else CorrectionHistory()
+    replay = type(rounds) is dict and rounds["format"] == rehearsal.FORMAT
+    if replay:
+        require(rounds["fit_records"] < len(inputs))
+        history = rehearsal.ReplayHistory()
+    else:
+        history = episode_order.OrderHistory() if ordered else CorrectionHistory()
     for path, feedback, warnings, candidates in inputs:
         _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
              warning_feedback=warnings, references=False, after=0, corroborate=parent,
              candidate_feedback=candidates, training=history)
-    require(ordered or len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
+    require(replay or ordered or len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
     if type(rounds) is dict:
         check = None
         if check_coverage is not None:
-            check = selection.Coverage(history)
+            check = rehearsal.FutureCoverage(history) if replay else selection.Coverage(history)
             for path, feedback, warnings in check_coverage:
                 _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
                      warning_feedback=warnings, references=False, after=0, corroborate=parent, training=check)
+        if replay:
+            return rehearsal.select(history, rounds, check)
         return (episode_order if ordered else selection).select(history, rounds, check)
     lab = Study(history.rows, history.stages)
     path, outcomes = "seed", []
