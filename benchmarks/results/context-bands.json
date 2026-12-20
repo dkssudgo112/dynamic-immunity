@@ -1,0 +1,1949 @@
+{
+  "normal_hits": {
+    "r09d770022048dc": [
+      0,
+      0
+    ],
+    "r1e932927a7f85c": [
+      0,
+      0
+    ],
+    "r274fa0f5bb1f11": [
+      0,
+      0
+    ],
+    "r2e08def7ec1a90": [
+      9,
+      0
+    ],
+    "r383237498fd34b": [
+      0,
+      0
+    ],
+    "r47ad029f1da54b": [
+      0,
+      0
+    ],
+    "r5b2dca7871601c": [
+      0,
+      0
+    ],
+    "r656f137e255e91": [
+      1,
+      0
+    ],
+    "r75855a4955a8aa": [
+      15,
+      0
+    ],
+    "r82c98a353c7a9c": [
+      0,
+      0
+    ],
+    "r85984b1deda757": [
+      0,
+      0
+    ],
+    "r8a547f17163a1a": [
+      7,
+      1
+    ],
+    "r934758becfeaac": [
+      10,
+      0
+    ],
+    "r97078645443384": [
+      3,
+      0
+    ],
+    "r97147cbed21b78": [
+      2,
+      0
+    ],
+    "r9a5776b422aabc": [
+      0,
+      0
+    ],
+    "rbf408c472b9677": [
+      22,
+      0
+    ],
+    "rbff5ce9ab31221": [
+      12,
+      0
+    ],
+    "rc00788bae7b4e2": [
+      1,
+      0
+    ],
+    "rd29d9ed90529f0": [
+      0,
+      0
+    ],
+    "rd3c1293be38f5b": [
+      1,
+      0
+    ],
+    "re248a8711a411f": [
+      16,
+      0
+    ]
+  },
+  "panels": {
+    "later": {
+      "additional": {
+        "anchor": [
+          0,
+          1
+        ],
+        "first_ai": [
+          77,
+          6
+        ],
+        "fixed": [
+          94,
+          71
+        ],
+        "fixed_own": [
+          10,
+          59
+        ],
+        "nonai": [
+          1871,
+          56
+        ],
+        "prior76": [
+          1257,
+          3
+        ],
+        "prior81": [
+          4,
+          41
+        ],
+        "prior82": [
+          626,
+          18
+        ],
+        "reference_nonai": [
+          471,
+          7
+        ],
+        "revised": [
+          17,
+          67
+        ],
+        "revised_own": [
+          7,
+          9
+        ],
+        "same_parent_0": [
+          0,
+          1
+        ],
+        "same_parent_1": [
+          10,
+          59
+        ],
+        "same_parent_2": [
+          12,
+          67
+        ],
+        "same_parent_3": [
+          94,
+          71
+        ],
+        "upper_fixed": [
+          23,
+          28
+        ],
+        "upper_revised": [
+          0,
+          0
+        ]
+      },
+      "digests": {
+        "cold": "de05bcf75fa64b3a9c62b2adc8c4cc35327f1b77da49822048f17d507f8bafe2",
+        "di": "1777a5539a491316b47d1b0c208a254408620bb5530e1815b165f39e85eaa85d",
+        "r09d770022048dc": "03140b6fcdee4d393d2704e51ff9cec442f73dad6bab89e2d8a72ce8f284bd15",
+        "r1e932927a7f85c": "35da9e745de27a1338c2770a4db44d96b9a89f5a933febefc66e2e7b178e58c4",
+        "r274fa0f5bb1f11": "294d755d80e0e8c360e40dc2099c978413f0c277071a3016bd91f0351610eeb0",
+        "r2e08def7ec1a90": "6624debe5a3bbc0f67b0838bfbee428a22c0574add85a829782a139be50c8317",
+        "r383237498fd34b": "7f674c71c3471f71ab430c6a81a1c17562f954c86a47a41a1858c74fd21a3288",
+        "r47ad029f1da54b": "4f2f9d0a18c035be9e3662347cc2c94cf761cefcd9bfc6be05d5ee1f2ae4b796",
+        "r5b2dca7871601c": "8b401e4ed330570a036634df39545e28404b1d530f76a1fe8329af1c783e3a72",
+        "r656f137e255e91": "4f6013cd87c41623beef82ec3872ded28ebc1d06ec32cf321e622ce295a7eb32",
+        "r75855a4955a8aa": "047368c4ea217f70b92c29bcc9aaf7b429c6f93cd667e61a573e959894072b7d",
+        "r82c98a353c7a9c": "01a7c547a1f9de120d968f53f545ff373251c2b22fafbe625d77861f023608a9",
+        "r85984b1deda757": "2f4591af7eebaa00853177533207743fe7eaab49e84a5e2634c2a1de9c2069ca",
+        "r8a547f17163a1a": "eab9cda09cc7c61e90b59fa56b421389072300f9b087f30ed811b199c6a523f5",
+        "r934758becfeaac": "902f6b3a23d48dd15661064e61f52158f6ee344c4d03c0815ff21f56094c6af8",
+        "r97078645443384": "6a934947e06972954ef9e6dd7e71eee6e5eee0f48761ea1c3691cfa76c032c1c",
+        "r97147cbed21b78": "f6807464c17fb78744300cce74325b7790db23ed9502feb1c202dea87736b0aa",
+        "r9a5776b422aabc": "180803b0d09e86875fdb78cdba48f92afeaa0be4fa019a7e25649036b7f9c517",
+        "rbf408c472b9677": "fd39c975e0655bf429aca607c2652993fe57bb2eb460157cec4de30bfd09d34d",
+        "rbff5ce9ab31221": "02c29ff556c2f8c9572952606c5e6db171b173117157b90ae742856ab745564c",
+        "rc00788bae7b4e2": "23c492f77ad2c6d7dd2608fb47abb0ad139f5bda8427f0209be49a37dce485c4",
+        "rd29d9ed90529f0": "527a5b381dbcc936a5c894c9124cf5053d4d59164e32b809111113fd1a57579a",
+        "rd3c1293be38f5b": "90652659174071dae617ffb4ef9cde5a548fd475141b2e1427206315b3662195",
+        "re248a8711a411f": "a74e6d834e5b58d0fd26da7ecd28a6c028eae5e2acfcf3384e19d201fad80398",
+        "review": "26331acdfab8e6a150886d36ceaded633a6beb1f598743e9f125e642cdb047b0",
+        "truth": "ed1634a157544cbc949461e9bc0cece6980ff3e6963e01ae929119468bda1b5b"
+      },
+      "steps": {
+        "anchor": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d"
+        ],
+        "first_ai": [
+          "78b9172c7478271c1ac9dcfa3a377c9632bdabe7b8b8976015cf0530a70bd2e5"
+        ],
+        "fixed": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1",
+          "9bbf1917ce63fcf56afeca95b251691c71a63e52de9f85b3b1a417053ab83e6e",
+          "86e48ff0349e890939f12a45066c50ecda9f2b369dc734cd6ffdfe3569238f6c"
+        ],
+        "fixed_own": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1"
+        ],
+        "nonai": [
+          "d99c71187c14786e76fe0dde513c02928eb176379ff673f32eb481957493f9f8",
+          "d99c71187c14786e76fe0dde513c02928eb176379ff673f32eb481957493f9f8",
+          "8b2c3ea4b99e1ad82b619b2cc3d25a2bcfbf99403959e7cd8621b5a80dd67905"
+        ],
+        "prior76": [
+          "b95bbadfa1985f8d209c5496297dd7087f74e23d454eecc6f08b8466bb77c6b3",
+          "c163c058d7b0390a2c70215a2caaaae8943a6d6b41f6b7d7d96eacb6a94ec944",
+          "4e8243059641434cf1c52b4eb06962cd520316055c36e2220073cd4e138ac0ef",
+          "1d4eec47a1c77be2b3c0527d682dfb958b4a0d2d0db6251c0a71a7774d18f57a"
+        ],
+        "prior81": [
+          "e69ecadab25ea31aaf577f1ff7f475afa96a0cebe0b4700b1c4336b2b779c2a0",
+          "5f9e81107c71265c1e1e51136c327b66e832e53fe06bf62e53b848ab94b76a46",
+          "aa930fc009871cbeca5419088e8b4ebba18abce0b055659df92e2f2924fa0554",
+          "90a8a26586e32eb772039158c872a0b5fc636e6c1d2c88983247a89d455c7808"
+        ],
+        "prior82": [
+          "f8d39f652917a373944df149fd6a003445ae0cb5f170383c69889d5b4bb73171",
+          "678d312aa267f6df24ef02743a7b6216b0c63f39e6a5a1998f1be7f9edeb2136",
+          "ecae31d35d211bde49fada428934af6a932a3d1587a44f6ba40dac92386bed6c",
+          "13dcd8673189381c8a79aaffa4b155b86026bff722103cbcfb286e6a6e16f448"
+        ],
+        "reference_nonai": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "7633caa0148d3d47b46c7ada7c6d80ff8a600a82892ee3425fbaf623831b8efb"
+        ],
+        "revised": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1",
+          "9bbf1917ce63fcf56afeca95b251691c71a63e52de9f85b3b1a417053ab83e6e",
+          "ac490266095d588befbc5df1db86a247c6f8880ddcf2c31b209ad362eeec0753"
+        ],
+        "revised_own": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "b9a9a23addc381772eb405bfb3a6c3aeec3ff7d1265451ea8ae84fc15a87c9a5",
+          "1cf0459ac7ff995dfecf0333ea9025a778b49cee7b9c8f07d7f9341c3868553a"
+        ],
+        "same_parent_0": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d"
+        ],
+        "same_parent_1": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1"
+        ],
+        "same_parent_2": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1",
+          "9bbf1917ce63fcf56afeca95b251691c71a63e52de9f85b3b1a417053ab83e6e"
+        ],
+        "same_parent_3": [
+          "96c84cf0f12c43ac9cf2b178e4a8457f85dee7646089bea992c5efda45315c0d",
+          "da4e4e6b6ecbb234e5746f1d0c6d08323edeeed71ae82c2aa202d7d73048a1e1",
+          "9bbf1917ce63fcf56afeca95b251691c71a63e52de9f85b3b1a417053ab83e6e",
+          "86e48ff0349e890939f12a45066c50ecda9f2b369dc734cd6ffdfe3569238f6c"
+        ],
+        "upper_fixed": [
+          "662d2e2a45025d840c35e30ef0c5aa08559947b624451d691a6f0f75aa1af67c"
+        ],
+        "upper_revised": []
+      }
+    },
+    "next_day": {
+      "additional": {
+        "anchor": [
+          3,
+          10
+        ],
+        "first_ai": [
+          15,
+          7
+        ],
+        "fixed": [
+          26,
+          25
+        ],
+        "fixed_own": [
+          4,
+          17
+        ],
+        "nonai": [
+          9,
+          2
+        ],
+        "prior76": [
+          429,
+          0
+        ],
+        "prior81": [
+          75,
+          5
+        ],
+        "prior82": [
+          25,
+          0
+        ],
+        "reference_nonai": [
+          5,
+          12
+        ],
+        "revised": [
+          48,
+          21
+        ],
+        "revised_own": [
+          47,
+          14
+        ],
+        "same_parent_0": [
+          3,
+          10
+        ],
+        "same_parent_1": [
+          4,
+          17
+        ],
+        "same_parent_2": [
+          25,
+          21
+        ],
+        "same_parent_3": [
+          26,
+          25
+        ],
+        "upper_fixed": [
+          0,
+          0
+        ],
+        "upper_revised": [
+          0,
+          0
+        ]
+      },
+      "digests": {
+        "cold": "a68f37197fe22a60c68a9f91c75a0abf477fcce8989659bfa9e4828a1c8abfc7",
+        "di": "83ef8f6dcdab779129effba117ddf2e4f2b02355c79b1284d344532f7a404997",
+        "r09d770022048dc": "011d4491c962994841cfc794a6e760b66a938ad7708bc49495da14a163439236",
+        "r1e932927a7f85c": "d71ddc57902fca26e9090db644261d072ed310d5e7367affb5ce7eaaba416678",
+        "r274fa0f5bb1f11": "7c6df1d93a75076a584fdb2ece660011d42bf0c7b473ff9c77463e05ea572ee1",
+        "r2e08def7ec1a90": "b9c7eda0ae5c97720ff61f6ca33d4c90c0f32326c3cea005fdc6f2ec956edcba",
+        "r383237498fd34b": "9a7ab2c4ea4b4efeaf8f2870eda2d6a33074bf48b6921e90e0bf1d17f5dab76e",
+        "r47ad029f1da54b": "fa12ed7dfd391311f421b8c1e630be87c089d10c3b7e55486923cc002dad6592",
+        "r5b2dca7871601c": "a18cf8833e8c1f4fc1c8a09eb61cb3443e7584881c0198f681d11fc035125eea",
+        "r656f137e255e91": "8a2fc0d90bea975ed5ac06256ee88e79ce7e6b531c24521b617d052e9fd3bfb7",
+        "r75855a4955a8aa": "021e93fff86428a5a7064ef16b9dc14d694ecde2c75df1908151d7a601f796ac",
+        "r82c98a353c7a9c": "1d95492742b52efc8b680b93fb845364fd7c45b2d2c43f9f017de83f46b6c58d",
+        "r85984b1deda757": "e73e1a1de64c060ea5210f1c24423c0350eebd9b4d05c646e87169578b1115ee",
+        "r8a547f17163a1a": "cd0909c824193295e96ffb21adc5c1e8604d69275b3312bd99c940aaa7ebbc5e",
+        "r934758becfeaac": "fa7ff00c435b491476d893cc4014ca9193ad5d1f865fd7bc38f0d71574415345",
+        "r97078645443384": "e58a4e1558a66bfca8f3328c6c42f43dded5539b958f82d568979579e1debc69",
+        "r97147cbed21b78": "1059fec2dc46eeee17d843833462c2faf12ff8415d57bf2efd653f2d655ecef1",
+        "r9a5776b422aabc": "0b0a97682e5d0a6717301e1057cdbd1b85094818238baf67ea7e6cd913e73701",
+        "rbf408c472b9677": "bb92244e5777f4440d75907afae2e03ba447e30c174de7fad5e22c8c558ce020",
+        "rbff5ce9ab31221": "09cf548cb746fe6654cfa9d73cec326ac4e3489b6bc26729a304e98d152f27b1",
+        "rc00788bae7b4e2": "f2c92eb130e5e86d8420f10d002e77ac8fcae2b20dc9e6b25f6238f15824f664",
+        "rd29d9ed90529f0": "e58a4e1558a66bfca8f3328c6c42f43dded5539b958f82d568979579e1debc69",
+        "rd3c1293be38f5b": "46236f5f673fe68a4e11470e8fba694e89b5f2a3976d706ae33c152911a800f5",
+        "re248a8711a411f": "a1bde4150352f85c000e344ae2d5d66efd000a1ec70fd3fc4a89feaa0de98354",
+        "review": "1481960dc02377b2f1db36d77323e905109f3f9f49bddcdeaba45da46d287260",
+        "truth": "8dee770b0efcf9450faca88c39d8b745b6eb778e63bb643cde6f8a205f879c8e"
+      },
+      "steps": {
+        "anchor": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11"
+        ],
+        "first_ai": [
+          "e4d4bd8fc321b9618d5db29833e52a696b7504d1e800608a6947bb40d587e45c"
+        ],
+        "fixed": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d",
+          "d0cc022a12c8bcd049e527308715d48798d13996d798f625d57688ab3b73935f",
+          "204c60b7a8c69d23e738a5152781806970f56bd245bcabf98dd0988a4611778f"
+        ],
+        "fixed_own": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d"
+        ],
+        "nonai": [
+          "faf8896277b8fb16ac510e957bc6525ac8ce8995247815dc7a0481a70350d6b9",
+          "29ff9115d9d742919380953da9fa2ee91640ca84f5b9ff39a9e02c3d0179295b",
+          "29ff9115d9d742919380953da9fa2ee91640ca84f5b9ff39a9e02c3d0179295b"
+        ],
+        "prior76": [
+          "00950482801ceb8694ae957845a3cb28e8afd2e59aecc94ed91fd6c301450ca4",
+          "8a6e139ad52c0c3fb0f9fd5f8ffb486ef70f2c78833394aa6e9e06f2af5f3c40",
+          "8713cc136c9eb23d7208ac81d1cf000c0e08bd7fa333e11f9a9c2d69b44c3ff4",
+          "4ed13b86fd7e4558f3c2022f32d7f6377a89f3f367f559a8f3267ac039cc02b9"
+        ],
+        "prior81": [
+          "00d6d5497b0a98b59599e486c264960c5a76f4e8e8e862bdd0b5256ea4ba29e8",
+          "d032c92eaabd2acb19419ed0ba2d57b18a40f9cc80a5e79e7e5536abaa064cf3",
+          "5620017c9058ff72b0966ffc2713523558f78be20cc8a7c69f2148ce468f2127",
+          "051f67697f3c99176572a7a534b18bf326bbcaf55fedf2ae9ab096066401b64a"
+        ],
+        "prior82": [
+          "a61f4563497ac565d6e807e18252d3f87adb5d634f8554afeeff67f5711b9083",
+          "444c6f5ebfa578008171d64023dae57a6129db96de0d78e3cbd2e453336db485",
+          "8e9a397d7bd702bf7835d43ced53b2832200f9fb12cd34ad92e0b4e7c5c18bcf",
+          "8e9a397d7bd702bf7835d43ced53b2832200f9fb12cd34ad92e0b4e7c5c18bcf"
+        ],
+        "reference_nonai": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "2a90aa4018c2f74eb57e9a3b12841ce7fbf98ccd59c27609d3ef9c1c3e54c25c",
+          "2a90aa4018c2f74eb57e9a3b12841ce7fbf98ccd59c27609d3ef9c1c3e54c25c"
+        ],
+        "revised": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d",
+          "d0cc022a12c8bcd049e527308715d48798d13996d798f625d57688ab3b73935f",
+          "98e015da74fa64ae9778de62f0025ca8d0e5e941f1d01d2802e91bf4b2899f53"
+        ],
+        "revised_own": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "f44e227bd6ebb4977578513f66b8c64667f02fdcc8f85c3e289c433590125251",
+          "ec6ac88bf072c677e8e3149c77e88b3393c3209c05fb1462f7a7aa7fd55b4da5"
+        ],
+        "same_parent_0": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11"
+        ],
+        "same_parent_1": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d"
+        ],
+        "same_parent_2": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d",
+          "d0cc022a12c8bcd049e527308715d48798d13996d798f625d57688ab3b73935f"
+        ],
+        "same_parent_3": [
+          "78e91b5fcc3a7a7b190d4bd0747bdf003a44586faf1a04155acec7057824ca11",
+          "90ee8cedf2e1ae2b40192c85916a3abe2800981ca8cb8efba05d78bd9e98398d",
+          "d0cc022a12c8bcd049e527308715d48798d13996d798f625d57688ab3b73935f",
+          "204c60b7a8c69d23e738a5152781806970f56bd245bcabf98dd0988a4611778f"
+        ],
+        "upper_fixed": [
+          "83ef8f6dcdab779129effba117ddf2e4f2b02355c79b1284d344532f7a404997"
+        ],
+        "upper_revised": []
+      }
+    },
+    "retention": {
+      "additional": {
+        "anchor": [
+          0,
+          7
+        ],
+        "first_ai": [
+          0,
+          0
+        ],
+        "fixed": [
+          0,
+          7
+        ],
+        "fixed_own": [
+          0,
+          7
+        ],
+        "nonai": [
+          0,
+          0
+        ],
+        "prior76": [
+          1,
+          0
+        ],
+        "prior81": [
+          0,
+          92
+        ],
+        "prior82": [
+          0,
+          5
+        ],
+        "reference_nonai": [
+          0,
+          7
+        ],
+        "revised": [
+          0,
+          7
+        ],
+        "revised_own": [
+          0,
+          7
+        ],
+        "same_parent_0": [
+          0,
+          7
+        ],
+        "same_parent_1": [
+          0,
+          7
+        ],
+        "same_parent_2": [
+          0,
+          7
+        ],
+        "same_parent_3": [
+          0,
+          7
+        ],
+        "upper_fixed": [
+          0,
+          0
+        ],
+        "upper_revised": [
+          0,
+          0
+        ]
+      },
+      "digests": {
+        "cold": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "di": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r09d770022048dc": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r1e932927a7f85c": "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284",
+        "r274fa0f5bb1f11": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r2e08def7ec1a90": "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+        "r383237498fd34b": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r47ad029f1da54b": "84a6b659c0cda62c2f06c5fc8a264d93bee66fd3de907aa2effb63a0930fedc0",
+        "r5b2dca7871601c": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r656f137e255e91": "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+        "r75855a4955a8aa": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r82c98a353c7a9c": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r85984b1deda757": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r8a547f17163a1a": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r934758becfeaac": "a665ca832fd857663a14f235df4423ebaf49c7783751f4179c02c55ff0331fb1",
+        "r97078645443384": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r97147cbed21b78": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "r9a5776b422aabc": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "rbf408c472b9677": "9e228412b40bcee11378f1ab98c68e3317296e431b92fbdf67ef5cb99f77b938",
+        "rbff5ce9ab31221": "bb2d26c15a5d518f0da2f3757cb0cbc8a7a979d9f15c58f2da4e5be905886905",
+        "rc00788bae7b4e2": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "rd29d9ed90529f0": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "rd3c1293be38f5b": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "re248a8711a411f": "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+        "review": "a94bbbca7856fecafed137f689ba71ac2307853387a617983fb4b98b7048ba9d",
+        "truth": "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284"
+      },
+      "steps": {
+        "anchor": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "first_ai": [
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7"
+        ],
+        "fixed": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "fixed_own": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "nonai": [
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7"
+        ],
+        "prior76": [
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7",
+          "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284",
+          "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284",
+          "be41156ddd827a6b8856b4c464a5ca12ddab2f5e6d85980b51cfb96946e8b284"
+        ],
+        "prior81": [
+          "74c569ebf74cea1be0f75aacbfaf738b4c3ec1b76b7893cf99aba44006d43c98",
+          "7f0d95004ae0af176968818b53b4185da13ba1b9dbb37a7cda41c2c261bc5f13",
+          "abcb5cee173877f0b5d280384257709dbb0caeb60b98bca7d3b987e479e1512b",
+          "219515edfcfe5779289aebeffc370006b5aa5af36e55c4aa780fc1ab4d9f8e12"
+        ],
+        "prior82": [
+          "84a6b659c0cda62c2f06c5fc8a264d93bee66fd3de907aa2effb63a0930fedc0",
+          "84a6b659c0cda62c2f06c5fc8a264d93bee66fd3de907aa2effb63a0930fedc0",
+          "84a6b659c0cda62c2f06c5fc8a264d93bee66fd3de907aa2effb63a0930fedc0",
+          "84a6b659c0cda62c2f06c5fc8a264d93bee66fd3de907aa2effb63a0930fedc0"
+        ],
+        "reference_nonai": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "revised": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "revised_own": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "same_parent_0": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "same_parent_1": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "same_parent_2": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "same_parent_3": [
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0",
+          "376a521027619aacd59717b0ae89f45613da9875ea83d1d476874f7a013813f0"
+        ],
+        "upper_fixed": [
+          "8a88157319597c32a8e9748c1002bc0ed31fef44ddc2babfb99e452fd1612ca7"
+        ],
+        "upper_revised": []
+      }
+    }
+  },
+  "paths": {
+    "anchor": [
+      "r656f137e255e91"
+    ],
+    "first_ai": [
+      "re248a8711a411f"
+    ],
+    "fixed": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2",
+      "rd3c1293be38f5b",
+      "r5b2dca7871601c"
+    ],
+    "fixed_own": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2"
+    ],
+    "nonai": [
+      "r383237498fd34b",
+      "r97147cbed21b78",
+      "r97078645443384"
+    ],
+    "prior76": [
+      "r82c98a353c7a9c",
+      "r1e932927a7f85c",
+      "r85984b1deda757",
+      "r9a5776b422aabc"
+    ],
+    "prior81": [
+      "r2e08def7ec1a90",
+      "rbf408c472b9677",
+      "r934758becfeaac",
+      "rbff5ce9ab31221"
+    ],
+    "prior82": [
+      "r47ad029f1da54b",
+      "r274fa0f5bb1f11",
+      "r09d770022048dc",
+      "r8a547f17163a1a"
+    ],
+    "reference_nonai": [
+      "r656f137e255e91",
+      "r97147cbed21b78",
+      "r97078645443384"
+    ],
+    "revised": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2",
+      "rd3c1293be38f5b",
+      "r75855a4955a8aa"
+    ],
+    "revised_own": [
+      "r656f137e255e91",
+      "rd3c1293be38f5b",
+      "r75855a4955a8aa"
+    ],
+    "same_parent_0": [
+      "r656f137e255e91"
+    ],
+    "same_parent_1": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2"
+    ],
+    "same_parent_2": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2",
+      "rd3c1293be38f5b"
+    ],
+    "same_parent_3": [
+      "r656f137e255e91",
+      "rc00788bae7b4e2",
+      "rd3c1293be38f5b",
+      "r5b2dca7871601c"
+    ],
+    "upper_fixed": [
+      "rd29d9ed90529f0"
+    ],
+    "upper_revised": []
+  },
+  "rules": {
+    "r09d770022048dc": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(50,(counts[31]+counts[32]+counts[33]+counts[36]+abs(counts[33]-counts[31]))//5)))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,max(counts[21]+counts[5]//2,counts[13]+counts[22]+counts[20])))))]",
+      "window": {
+        "minimum": 108,
+        "time": 0
+      }
+    },
+    "r1e932927a7f85c": {
+      "code": "def observe(counts):\n    return [min(255,max(0,counts[42]-2*counts[34]+counts[31]+max(0,counts[46]-counts[43])-max(0,counts[54]-counts[46])))]",
+      "condition": [
+        6,
+        ">",
+        105,
+        false,
+        1
+      ]
+    },
+    "r274fa0f5bb1f11": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(24,(counts[31]+counts[32]+abs(counts[32]-counts[31])+abs(counts[33]-counts[32]))//4)))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,max(counts[13],counts[7]+counts[9]+counts[22])))]",
+      "window": {
+        "minimum": 255,
+        "time": 0
+      }
+    },
+    "r2e08def7ec1a90": {
+      "code": "def observe(counts):\n    return [min(255,abs(counts[44]+counts[44]-counts[43]-counts[45])*5+abs(counts[45]+counts[45]-counts[44]-counts[46])*5+abs(counts[46]+counts[46]-counts[45]-counts[48])*2+max(0,1-counts[46])*120+max(0,1+counts[43]-counts[44])*80+max(0,counts[46]-254)*80)]",
+      "window": [
+        13,
+        3,
+        200,
+        200
+      ]
+    },
+    "r383237498fd34b": {
+      "code": "def observe(counts):\n    return [counts[32]]",
+      "context": "def observe(counts):\n    return [counts[13]]",
+      "window": {
+        "maximum": 63,
+        "minimum": 63,
+        "time": 1
+      }
+    },
+    "r47ad029f1da54b": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(24,(counts[44]+counts[47]+counts[50])//30)))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,counts[22]+counts[9]+counts[12]+max(0,counts[2]-7)))]",
+      "window": {
+        "minimum": 17,
+        "time": 7
+      }
+    },
+    "r5b2dca7871601c": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(31,abs((counts[33]-counts[31])-(counts[39]-counts[37]))//4)))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(255,counts[5]+counts[9]+4*counts[24]-counts[7])))))]",
+      "window": {
+        "maximum": 50,
+        "minimum": 49,
+        "time": 0
+      }
+    },
+    "r656f137e255e91": {
+      "code": "def observe(counts):\n    return [counts[44]//3]",
+      "context": "def observe(counts):\n    return [max(0,counts[7]-counts[9])]",
+      "window": {
+        "maximum": 0,
+        "minimum": 0,
+        "time": 7
+      }
+    },
+    "r75855a4955a8aa": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(31,abs((counts[33]-counts[31])-(counts[39]-counts[37]))//4)))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(255,counts[5]+counts[9]+4*counts[24]-counts[7])))))]",
+      "window": {
+        "maximum": 94,
+        "minimum": 93,
+        "time": 0
+      }
+    },
+    "r82c98a353c7a9c": {
+      "code": "def observe(counts):\n    return [min(255,max(0,max(0,counts[42]-counts[34])-max(0,counts[54]-counts[46])+max(0,counts[46]-counts[43])))]",
+      "condition": [
+        22,
+        ">",
+        5,
+        false,
+        1
+      ]
+    },
+    "r85984b1deda757": {
+      "code": "def observe(counts):\n    return [min(255,max(0,2*max(0,counts[32]-counts[31])+max(0,counts[34]-counts[33])+max(0,counts[38]-counts[37])-max(0,counts[42]-counts[41])+max(0,counts[46]-counts[43])-max(0,counts[54]-counts[46])))]",
+      "condition": [
+        9,
+        ">",
+        63,
+        false,
+        0
+      ]
+    },
+    "r8a547f17163a1a": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(28,(counts[43]+counts[45]+counts[48]+counts[54]+abs(counts[45]-counts[43])+abs(counts[54]-counts[48]))//35)))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,max(counts[13]+counts[22]+counts[20],counts[9]+counts[12]+max(0,counts[2]-7))))))]",
+      "window": {
+        "minimum": 63,
+        "time": 1
+      }
+    },
+    "r934758becfeaac": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[45]-counts[43])*2-(counts[46]-counts[43])*3)*3+abs((counts[46]-counts[44])*2-(counts[48]-counts[44]))*2+abs((counts[48]-counts[46])*3-(counts[54]-counts[48])*2)+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*2+max(0,1+counts[43]-counts[44])*60+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        148,
+        155
+      ]
+    },
+    "r97078645443384": {
+      "code": "def observe(counts):\n    return [counts[41]]",
+      "context": "def observe(counts):\n    return [counts[1]]",
+      "window": {
+        "maximum": 126,
+        "minimum": 124,
+        "time": 2
+      }
+    },
+    "r97147cbed21b78": {
+      "code": "def observe(counts):\n    return [counts[35]]",
+      "context": "def observe(counts):\n    return [counts[6]]",
+      "window": {
+        "maximum": 49,
+        "minimum": 49,
+        "time": 1
+      }
+    },
+    "r9a5776b422aabc": {
+      "code": "def observe(counts):\n    return [min(255,max(0,(counts[42]-counts[34])+max(0,counts[42]-2*counts[38]+counts[34])+max(0,counts[54]-counts[44])-max(0,counts[46]-counts[43])-max(0,counts[34]-counts[31])))]",
+      "condition": [
+        13,
+        ">",
+        82,
+        true,
+        2
+      ]
+    },
+    "rbf408c472b9677": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*2-(counts[34]-counts[31])*2)+abs(counts[44]+counts[44]-counts[43]-counts[45])*3+abs(counts[32]+counts[32]-counts[31]-counts[33])*3+abs((counts[48]-counts[45])*2-(counts[54]-counts[48]))+max(0,1-counts[48])*60+max(0,1-counts[34])*40)]",
+      "window": [
+        23,
+        1,
+        86,
+        93
+      ]
+    },
+    "rbff5ce9ab31221": {
+      "code": "def observe(counts):\n    return [min(255,abs((counts[46]-counts[43])*3-(counts[54]-counts[43]))+abs((counts[48]-counts[44])*2-(counts[54]-counts[44]))+abs((counts[34]-counts[31])-(counts[46]-counts[43]))*3+max(0,1-counts[54])*80+max(0,1-counts[34])*40+max(0,counts[54]-254)*80)]",
+      "window": [
+        23,
+        1,
+        129,
+        134
+      ]
+    },
+    "rc00788bae7b4e2": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[47]-counts[43])//8))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+max(0,counts[13]-counts[7])+4*counts[12])))]",
+      "window": {
+        "maximum": 46,
+        "minimum": 46,
+        "time": 0
+      }
+    },
+    "rd29d9ed90529f0": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(31,max(0,(counts[46]-counts[43])//4))))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(255,counts[9]+2*counts[13]+8*counts[24]-counts[7])))))]",
+      "window": {
+        "minimum": 33,
+        "time": 4
+      }
+    },
+    "rd3c1293be38f5b": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[50]-counts[43])//8))))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+counts[6]+max(0,counts[9]-counts[7]))))]",
+      "window": {
+        "maximum": 5,
+        "minimum": 5,
+        "time": 0
+      }
+    },
+    "re248a8711a411f": {
+      "code": "def observe(counts):\n    return [min(255,max(0,min(31,abs((counts[34]-counts[31])-(counts[38]-counts[35]))//3)))]",
+      "context": "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+counts[6]+counts[12])))]",
+      "window": {
+        "maximum": 165,
+        "minimum": 158,
+        "time": 0
+      }
+    }
+  },
+  "studies": {
+    "83": {
+      "authors": [
+        {
+          "common": "10f9ebe7b2b4e0328a4791f7e6d807308c99238240fc0e4baa94bbbae7759f95",
+          "focus": "anchor",
+          "name": "seed",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[5]+h[11]-h[1]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[5]>0:\n        return [best,\"Retain the incumbent while testing coarse recurrence gaps against separated structural bands.\"]\n    return [best,\"Prefer broad stable structure with low shifted-normal exposure over tiny timing-only gains.\"]",
+          "next_rank": "1000*C+D+E+F+G+H+K+L-I-J",
+          "request": "c8e9c93255c3fb8e612c4e629e9b991bc316104ba66a26ebe7a32ff813ecc7af",
+          "statistics": {
+            "seed1": [
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "seed2": [
+              120,
+              0,
+              108,
+              1,
+              1,
+              0,
+              80,
+              31,
+              1,
+              0,
+              1,
+              0
+            ],
+            "seed3": [
+              13,
+              4,
+              8,
+              1,
+              0,
+              0,
+              252,
+              24,
+              1,
+              0,
+              1,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.03148,
+            "estimated_calls": 0,
+            "input": 2258,
+            "output": 673
+          }
+        },
+        {
+          "common": "b698e6e612a6c44b9f60c6dcc92b84411d3d53506bc02d304b69c82d4bfbfac9",
+          "focus": "anchor",
+          "name": "1f",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[6]+h[7]+h[10]+h[11]-h[8]-h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Favor wider timing bins only when shifted-time normal exposure stays absent.\"]\n    return [best,\"Search for structural intervals with broad category support and large normal gaps.\"]",
+          "next_rank": "1000*C+D+E+F+G+H+K+L-I-J",
+          "request": "9f1ff08476e14933717bfc014bbffa258132909a377ccc077727d5c31b66c3d0",
+          "statistics": {
+            "1f1": [
+              2,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "1f2": [
+              92,
+              2,
+              87,
+              2,
+              0,
+              0,
+              207,
+              131,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.032205,
+            "estimated_calls": 0,
+            "input": 2487,
+            "output": 659
+          }
+        },
+        {
+          "common": "b698e6e612a6c44b9f60c6dcc92b84411d3d53506bc02d304b69c82d4bfbfac9",
+          "focus": "anchor",
+          "name": "1r",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[6]+h[7]+h[10]+h[11]-h[8]-h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Favor safer coarse timing bands with structural separation and no development vetoes.\"]\n    return [best,\"Keep the anchor and explore broader recurrence spans with low shifted-normal exposure.\"]",
+          "next_rank": "1000*C+D+E+F+G+H+K+L-I-J",
+          "request": "c5dd55dffd60ad2bf2160488780ed4c6be46555694bbb7b0d4ff27d16cd24f59",
+          "statistics": {
+            "1r1": [
+              8,
+              0,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "1r2": [
+              157,
+              5,
+              149,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.032115,
+            "estimated_calls": 0,
+            "input": 2493,
+            "output": 655
+          }
+        },
+        {
+          "common": "4d3ff50ec8b0dc4beb8401bf89380c64a630c819d07554adaaa0cd2b0d8f90a5",
+          "focus": "anchor",
+          "name": "2f",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[6]+h[7]+h[10]+h[11]-h[1]-h[8]-h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Prefer broader structural separation only when timing drift exposure stays empty\"]\n    return [best,\"Explore coarse recurrence gaps paired with mark and run surplus context\"]",
+          "next_rank": "1000*C+D+E+G+H+K+L-I-J",
+          "request": "b24eb9c219422dca947cb999ddd48d9f8a091dea4e6e65ad76fd7665095ade5c",
+          "statistics": {
+            "2f1": [
+              102,
+              0,
+              90,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "2f2": [
+              4,
+              2,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.033955,
+            "estimated_calls": 0,
+            "input": 2813,
+            "output": 663
+          }
+        },
+        {
+          "common": "4d3ff50ec8b0dc4beb8401bf89380c64a630c819d07554adaaa0cd2b0d8f90a5",
+          "focus": "base1",
+          "name": "2r",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[6]+h[7]+h[10]+h[11]-h[8]-h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Penalize any dev veto before trusting a broad recurrence rule\"]\n    return [best,\"Prefer coarse spans with mark and run separation under timing drift\"]",
+          "next_rank": "1000*C+D+E+F+G+H+K+L-I-J",
+          "request": "0fcfbc65e237e427dc64396909baf99f92131312cf0a12e70415d92ce45003ce",
+          "statistics": {
+            "2r1": [
+              3,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "2r2": [
+              104,
+              4,
+              93,
+              1,
+              0,
+              0,
+              8,
+              8,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.03387,
+            "estimated_calls": 0,
+            "input": 2820,
+            "output": 659
+          }
+        },
+        {
+          "common": "c30eceff78e2582d236eee854e811c88b5f20a048c32e2dc9e11bc2ff9ef1d94",
+          "focus": "anchor",
+          "name": "3f",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=h[6]+h[7]+h[5]-h[8]-h[9]-h[1]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Favor broader structural separation only when drift exposure stays empty\"]\n    return [best,\"Probe adjacent coarse timing bands with independent category support\"]",
+          "next_rank": "1000*C+D+E+G+H+K+L-20*B-5*I-5*J",
+          "request": "9822fa40e0f84c3c74b9901b286a4ee12e3fd46662f43067ff3fcdecad8a4990",
+          "statistics": {
+            "3f1": [
+              136,
+              2,
+              121,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "3f2": [
+              10,
+              2,
+              8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.041635,
+            "estimated_calls": 0,
+            "input": 3155,
+            "output": 862
+          }
+        },
+        {
+          "common": "c30eceff78e2582d236eee854e811c88b5f20a048c32e2dc9e11bc2ff9ef1d94",
+          "focus": "base1",
+          "name": "3r",
+          "next_method": "def revise(history):\n    best=0\n    for i in range(len(history)):\n        h=history[i]\n        score=1000*h[7]+h[6]+h[5]+h[10]+h[11]-h[8]-h[9]\n        if i==0 or score>high:\n            best=i\n            high=score\n    h=history[best]\n    if h[1]>0:\n        return [best,\"Shift away from vetoed narrow gains toward coarse stable timing with large context gaps\"]\n    return [best,\"Continue broad drift tests but require low shifted-normal exposure and category diversity\"]",
+          "next_rank": "1000*C+D+E+F+G+H+K+L-I-J",
+          "request": "d352176de3931c0f47eb02dd348d40cfb2eae4c82e53c9f437790ced7ab67b9b",
+          "statistics": {
+            "3r1": [
+              172,
+              2,
+              156,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "3r2": [
+              6,
+              0,
+              4,
+              2,
+              0,
+              0,
+              68,
+              30,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          "usage": {
+            "calls": 1,
+            "cost_usd": 0.03674,
+            "estimated_calls": 0,
+            "input": 3160,
+            "output": 698
+          }
+        }
+      ],
+      "development": {
+        "anchor": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            31,
+            0,
+            5
+          ],
+          "gain": 6
+        },
+        "first_ai": {
+          "coverage": [
+            0,
+            0,
+            0
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 252
+        },
+        "fixed": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 289
+        },
+        "fixed_own": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 213
+        },
+        "nonai": {
+          "coverage": [
+            0,
+            0,
+            0
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 931
+        },
+        "reference_nonai": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 377
+        },
+        "revised": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 270
+        },
+        "revised_own": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 63
+        },
+        "same_parent_0": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "gain": 6
+        },
+        "same_parent_1": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "gain": 213
+        },
+        "same_parent_2": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "gain": 221
+        },
+        "same_parent_3": {
+          "coverage": [
+            31,
+            0,
+            5
+          ],
+          "gain": 289
+        },
+        "upper_fixed": {
+          "coverage": [
+            0,
+            0,
+            0
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 139
+        },
+        "upper_revised": {
+          "coverage": [
+            0,
+            0,
+            0
+          ],
+          "excluded": [
+            0,
+            0,
+            0
+          ],
+          "gain": 0
+        }
+      },
+      "programs": {
+        "1f1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[36]-counts[31])//10))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[9]+8*counts[24])))]"
+        ],
+        "1f2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[47]-counts[43])//8))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+max(0,counts[13]-counts[7])+4*counts[12])))]"
+        ],
+        "1r1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[34]-counts[31])//5))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[9]+counts[12]+2*counts[24])))]"
+        ],
+        "1r2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[46]-counts[43])//5))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+counts[6]+counts[13])))]"
+        ],
+        "2f1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[48]-counts[44])//6))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,counts[9]+4*counts[24]+2*counts[12]-counts[7]))))]"
+        ],
+        "2f2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[38]-counts[32])//12))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,counts[5]+counts[13]+2*counts[24]-counts[7]))))]"
+        ],
+        "2r1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[42]-counts[31])//16))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[13]+2*counts[12]+4*counts[24])))]"
+        ],
+        "2r2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[50]-counts[43])//8))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+counts[6]+max(0,counts[9]-counts[7]))))]"
+        ],
+        "3f1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,(counts[49]-counts[43])//7))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[9]+2*counts[12]+6*counts[24]+max(0,counts[13]-counts[7]))))]"
+        ],
+        "3f2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,max(0,abs((counts[35]-counts[31])-(counts[40]-counts[36]))//4))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[13]+counts[14]+2*counts[12]+4*counts[24])))]"
+        ],
+        "3r1": [
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(31,max(0,(counts[46]-counts[43])//4))))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(255,counts[9]+2*counts[13]+8*counts[24]-counts[7])))))]"
+        ],
+        "3r2": [
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(31,abs((counts[33]-counts[31])-(counts[39]-counts[37]))//4)))))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,max(0,min(255,counts[5]+counts[9]+4*counts[24]-counts[7])))))]"
+        ],
+        "anchor": [
+          "def observe(counts):\n    return [counts[44]//3]",
+          "def observe(counts):\n    return [max(0,counts[7]-counts[9])]"
+        ],
+        "base0": [
+          "def observe(counts):\n    return [counts[31]]",
+          "def observe(counts):\n    return [counts[9]]"
+        ],
+        "base1": [
+          "def observe(counts):\n    return [counts[32]]",
+          "def observe(counts):\n    return [counts[13]]"
+        ],
+        "base10": [
+          "def observe(counts):\n    return [counts[45]]",
+          "def observe(counts):\n    return [counts[12]]"
+        ],
+        "base11": [
+          "def observe(counts):\n    return [counts[39]]",
+          "def observe(counts):\n    return [counts[8]]"
+        ],
+        "base12": [
+          "def observe(counts):\n    return [counts[40]]",
+          "def observe(counts):\n    return [counts[11]]"
+        ],
+        "base13": [
+          "def observe(counts):\n    return [counts[41]]",
+          "def observe(counts):\n    return [counts[1]]"
+        ],
+        "base14": [
+          "def observe(counts):\n    return [counts[46]]",
+          "def observe(counts):\n    return [counts[2]]"
+        ],
+        "base15": [
+          "def observe(counts):\n    return [counts[42]]",
+          "def observe(counts):\n    return [counts[23]]"
+        ],
+        "base2": [
+          "def observe(counts):\n    return [counts[43]]",
+          "def observe(counts):\n    return [counts[22]]"
+        ],
+        "base3": [
+          "def observe(counts):\n    return [counts[33]]",
+          "def observe(counts):\n    return [counts[7]]"
+        ],
+        "base4": [
+          "def observe(counts):\n    return [counts[34]]",
+          "def observe(counts):\n    return [counts[10]]"
+        ],
+        "base5": [
+          "def observe(counts):\n    return [counts[35]]",
+          "def observe(counts):\n    return [counts[6]]"
+        ],
+        "base6": [
+          "def observe(counts):\n    return [counts[44]]",
+          "def observe(counts):\n    return [counts[24]]"
+        ],
+        "base7": [
+          "def observe(counts):\n    return [counts[36]]",
+          "def observe(counts):\n    return [counts[14]]"
+        ],
+        "base8": [
+          "def observe(counts):\n    return [counts[37]]",
+          "def observe(counts):\n    return [counts[21]]"
+        ],
+        "base9": [
+          "def observe(counts):\n    return [counts[38]]",
+          "def observe(counts):\n    return [counts[5]]"
+        ],
+        "seed1": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,(counts[42]-counts[31])//8)))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[13]+2*counts[24])))]"
+        ],
+        "seed2": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,(counts[48]-counts[43])//4)))]",
+          "def observe(counts):\n    return [min(255,max(0,max(0,counts[9]-counts[7])))]"
+        ],
+        "seed3": [
+          "def observe(counts):\n    return [min(255,max(0,min(31,abs((counts[34]-counts[31])-(counts[38]-counts[35]))//3)))]",
+          "def observe(counts):\n    return [min(255,max(0,min(255,counts[5]+counts[6]+counts[12])))]"
+        ]
+      },
+      "seal": "87f8e0ca20ea7f5e17bda37a56748126f8fa8f48b8eb02c1df0f273c825bb031",
+      "steps": {
+        "anchor": [
+          {
+            "pool": [
+              "anchor"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "first_ai": [
+          {
+            "pool": [
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "fixed": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2",
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "fixed_own": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "nonai": [
+          {
+            "pool": [
+              "base0",
+              "base1",
+              "base2",
+              "base3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base4",
+              "base5",
+              "base6",
+              "base7"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base8",
+              "base9",
+              "base10",
+              "base11"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base12",
+              "base13",
+              "base14",
+              "base15"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "reference_nonai": [
+          {
+            "pool": [
+              "anchor",
+              "base1",
+              "base2",
+              "base3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base4",
+              "base5",
+              "base6",
+              "base7"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base8",
+              "base9",
+              "base10",
+              "base11"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "base12",
+              "base13",
+              "base14",
+              "base15"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "revised": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2",
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          }
+        ],
+        "revised_own": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          }
+        ],
+        "same_parent_0": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "same_parent_1": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "same_parent_2": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "same_parent_3": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2",
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "upper_fixed": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2",
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          }
+        ],
+        "upper_revised": [
+          {
+            "pool": [
+              "anchor",
+              "seed1",
+              "seed2",
+              "seed3"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]))]"
+          },
+          {
+            "pool": [
+              "1f1",
+              "1f2",
+              "1r1",
+              "1r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "2f1",
+              "2f2",
+              "2r1",
+              "2r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          },
+          {
+            "pool": [
+              "3f1",
+              "3f2",
+              "3r1",
+              "3r2"
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,1000*counts[2]+counts[3]+counts[4]+counts[5]+counts[6]+counts[7]+counts[10]+counts[11]-counts[8]-counts[9]))]"
+          }
+        ]
+      }
+    }
+  }
+}

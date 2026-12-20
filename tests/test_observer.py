@@ -418,10 +418,11 @@ class Trial(control.Isolated):
         self.assertEqual(state["spent"], lab.MAX_UNITS - 1)
         self.assertEqual(state["trials"][0]["rejected"], "resource limit")
 
-    def context_study(self, *, veto=False):
+    def context_study(self, *, veto=False, bands=False, groups=3):
         study = self.window_study()
         for phase, rows in enumerate(study["parts"]):
-            for row in rows:
+            for j, row in enumerate(rows):
+                row[1] = f"c-{phase}-{j % groups}"
                 row[5][0] = 7 if row[3] else 2
                 row[5][m.WITH_FOLLOWUP] = 4
             if phase == 0:
@@ -435,9 +436,45 @@ class Trial(control.Isolated):
         age = "def observe(counts):\n    return [counts[31]]"
         context = "def observe(counts):\n    return [counts[0]]"
         rank = "def rank(counts):\n    return [counts[3]+counts[7]]"
-        observer.write(self.engine, proposal=dict(proposal(), trace=True, calibrate=True, cross_category=True,
-                       code=age, alternatives=[age], window_rank=rank, contexts=[m.ZERO, context], abstain=True))
+        plan = dict(proposal(), trace=True, calibrate=True, cross_category=True, code=age, alternatives=[age],
+                    window_rank=rank, contexts=[m.ZERO, context], abstain=True)
+        if bands:
+            plan["bands"] = True
+        observer.write(self.engine, proposal=plan)
         return context
+
+    def test_category_refit_can_veto_a_perfect_independent_period_without_reselection(self):
+        self.context_study(bands=True)
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        test = observer.assess(self.engine)
+        self.assertEqual(test["changes"]["new_false"], 0)
+        self.assertEqual(test["changes"]["gained"], 11)
+        self.assertTrue(test["trace"]["covered"])
+        self.assertGreater(test["trace"]["recovery"]["lost"], 0)
+        self.assertFalse(test["changes"]["passed"])
+        study, _ = observer._read(self.engine)
+        self.assertEqual(study["phase"], "rejected")
+        self.assertNotIn("candidate", study)
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        bank = self.store.get(lab.ARCHIVE)
+        self.assertEqual(bank["past"][-1]["result"], "selection failed without its largest recovered category")
+        self.assertNotIn("c-0-", json.dumps(bank))
+
+    def test_band_selection_binds_the_maximum_through_review_and_approval(self):
+        self.context_study(bands=True, groups=5)
+        report = observer.brief(self.engine)
+        self.assertTrue(report["attempts"][0]["bands"])
+        self.assertTrue(report["campaign"]["prior_traces"][0]["bands"])
+        self.assertEqual(observer.freeze(self.engine)["phase"], "frozen")
+        test = observer.assess(self.engine)
+        self.assertTrue(test["trace"]["recovery"]["required"])
+        self.assertTrue(test["trace"]["recovery"]["passed"])
+        self.assertTrue(test["changes"]["passed"])
+        self.assertIsNone(self.store.get(events.ACTIVE))
+        review, _ = observer._read(self.engine)
+        observer.change(self.engine, review["candidate"]["proof"])
+        active, = observer._active(self.store)["record"]["model"]["traces"]
+        self.assertEqual(active["window"], {"time": 4, "minimum": 7, "maximum": 7})
 
     def test_context_program_survives_worker_and_replay_but_still_requires_approval(self):
         context = self.context_study()

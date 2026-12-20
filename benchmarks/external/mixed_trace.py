@@ -99,7 +99,9 @@ def timeline(records):
             picked = last != t // 60
             if picked:
                 last = t // 60
-                pending.append(((last + 1) * 60 + 3600, category, t, x, y))
+                # An unresolved review consumes the slot without becoming a vote.
+                if y is not None:
+                    pending.append(((last + 1) * 60 + 3600, category, t, x, y))
             if t <= START:
                 known.add(category)
             history = [v for v in prior[category] if v[1] >= t - HORIZON]
@@ -202,6 +204,7 @@ def compile_rule(rule):
     if "context" in rule:
         context = Program(rule["context"], "observe")
         time, minimum = rule["window"]["time"], rule["window"]["minimum"]
+        maximum = rule["window"].get("maximum", 255)
 
         @lru_cache(maxsize=8192)
         def severity(x):
@@ -209,7 +212,7 @@ def compile_rule(rule):
             value, = context.run(tuple(x), fuel=1800).value
             return value
 
-        return lambda x, ages: any(ages) and measure(ages) == time and severity(x) >= minimum
+        return lambda x, ages: any(ages) and measure(ages) == time and minimum <= severity(x) <= maximum
     if "window" in rule:
         j, key, lower, upper = rule["window"]
         return lambda x, ages: x[j] == key and any(ages) and lower <= measure(ages) <= upper

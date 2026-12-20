@@ -131,6 +131,14 @@ with a normal. Within a timing tie these can still have the same original
 inputs, equal context scores, lower scores than a normal, too few normal
 references, or be above all those normals. This last count precedes support
 checks and is not an actual detection.
+If contrasts show lower scores than a normal, you may set bands to true
+with contexts. For each timing score, learn contiguous context intervals
+containing fit incidents. A missing value or any fit normal breaks the
+interval. Scores below, between and above normals may qualify. Distance
+and exposure refer to both boundaries. Vetoes and support still apply.
+After freezing, the evaluator also removes the largest recovered mixed
+category from fit and development. Reselecting without it must still recover
+those conflicts without new alerts on withheld fit normals in that category.
 Avoid repeating a different implementation of the same measured decisions.
 Only development performance can guide revisions. Do not repeat an earlier program."""
 )
@@ -347,8 +355,9 @@ def brief(engine, study=None):
                         report["cross_category"] = True
                         if "contexts" in trial["proposal"]:
                             report["contexts"] = trial["proposal"]["contexts"]
-                            if trial["proposal"].get("abstain"):
-                                report["abstain"] = True
+                            for option in ("abstain", "bands"):
+                                if trial["proposal"].get(option):
+                                    report[option] = True
                         if "alternatives" in trial["proposal"]:
                             report["alternatives"] = trial["proposal"]["alternatives"]
                             rule = trial["model"]["traces"][-1]
@@ -405,7 +414,7 @@ def brief(engine, study=None):
 def validate(proposal, tools=(), *, compile_program=True):
     required = {"name", "hypothesis", "topic", "concepts", "code"}
     optional = {"review_code", "rank_code", "trace", "calibrate", "window_rank", "cross_category",
-                "alternatives", "contexts", "abstain"}
+                "alternatives", "contexts", "abstain", "bands"}
     check(type(proposal) is dict and set(proposal) - optional == required)
     if "cross_category" in proposal:
         check(proposal["cross_category"] is True and "window_rank" in proposal)
@@ -418,8 +427,9 @@ def validate(proposal, tools=(), *, compile_program=True):
         if compile_program:
             for code in codes:
                 observation_trace.Measurement(code, ages_only=True)
-    if "abstain" in proposal:
-        check(proposal["abstain"] is True and "contexts" in proposal)
+    for option in ("abstain", "bands"):
+        if option in proposal:
+            check(proposal[option] is True and "contexts" in proposal)
     if "contexts" in proposal:
         contexts = proposal["contexts"]
         check("cross_category" in proposal and type(contexts) is list
@@ -485,7 +495,8 @@ def _trial(study, job):
                                            cross_category=proposal.get("cross_category", False),
                                            alternatives=proposal.get("alternatives", ()),
                                            contexts=proposal.get("contexts", ()),
-                                           abstain=proposal.get("abstain", False))
+                                           abstain=proposal.get("abstain", False),
+                                           bands=proposal.get("bands", False))
         return {"proposal": proposal, **measured}
     learner = model.fit(fit, code, tools=job["pipeline"], sample=job["sample"], units=job["units"])
     pairs = list(model.classify(dev, learner))
@@ -636,6 +647,13 @@ def assess(engine):
                 conflict = observation_trace.normal_conflict(rule, study["trace_controls"])
                 test["trace"].update(normal_conflict=conflict, normal_controls=len(study["trace_controls"]))
                 delta["passed"] = delta["passed"] and not conflict
+                if best["proposal"].get("bands"):
+                    fit, dev = map(_rows, study["parts"][:2])
+                    stability = observation_trace.recovery_check(
+                        fit, dev, model.classify(dev, base["model"]), best["proposal"], rule,
+                    )
+                    test["trace"]["recovery"] = stability
+                    delta["passed"] = delta["passed"] and stability["passed"]
                 if delta["new_false"] and best["proposal"].get("cross_category"):
                     test["trace"]["conflicts"] = observation_trace.conflicting_alerts(rows, before, after, rule)
         if best["method"] == "supported":

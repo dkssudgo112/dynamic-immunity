@@ -24,7 +24,7 @@ def verify_choices(rows, fixture, *, omit=False):
         require([len(fit), len(dev)] == [7212, 157309])
 
     @lru_cache(maxsize=96)
-    def select(flags, pairs, rank, abstain, legacy):
+    def select(flags, pairs, rank, abstain, legacy, bands):
         codes, contexts = map(list, zip(*pairs, strict=True))
         proposal = dict(name="tie", topic="sequence", hypothesis="Separate timing ties", concepts=["device"],
                         trace=True, calibrate=True, cross_category=True, window_rank=rank, code=codes[0])
@@ -32,12 +32,14 @@ def verify_choices(rows, fixture, *, omit=False):
             proposal["contexts"] = contexts
         if abstain:
             proposal["abstain"] = True
+        if bands:
+            proposal["bands"] = True
         if len(codes) > 1:
             proposal["alternatives"] = codes[1:]
         observer.validate(proposal)
         before = [(CUT if b else 0,) for b in flags]
         _, rule = trace.select_measurement(fit, dev, before, codes, CUT, rank, {},
-                                           contexts=() if legacy else contexts, abstain=abstain)
+                                           contexts=() if legacy else contexts, abstain=abstain, bands=bands)
         if not rule["cells"]:
             return rule, flags
         require(trace.outside_support(fit, rule)["passed"])
@@ -54,13 +56,14 @@ def verify_choices(rows, fixture, *, omit=False):
                 continue
             keys = fixture["paths"][name]
             legacy = name.endswith("_time_only")
-            abstain = tag == "82b" and not (legacy or name.endswith("_allow_zero"))
+            abstain = tag in ("82b", "83") and not (legacy or name.endswith("_allow_zero"))
+            bands = tag == "83" and not name.startswith("upper_")
             flags = bytes(base)
             caught, errors = set(), set()
             count = 0
             for step in steps:
                 pairs = tuple(tuple(study["programs"][key]) for key in step["pool"])
-                rule, flags = select(flags, pairs, step["rank"], abstain, legacy)
+                rule, flags = select(flags, pairs, step["rank"], abstain, legacy, bands)
                 if not rule["cells"]:
                     continue
                 hit = trace.detector(rule)

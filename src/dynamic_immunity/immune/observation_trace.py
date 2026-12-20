@@ -326,10 +326,11 @@ def calibrate_window(fit, dev, before, measure, cut, source, feedback, *, cross_
     return rule
 
 
-def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contexts=(), abstain=False):
+def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contexts=(), abstain=False, bands=False):
     """Rank up to four predeclared measurements on the same development decisions."""
     check(1 <= len(codes) <= MAX_RULES and (not contexts or len(contexts) == len(codes)))
     check(type(abstain) is bool and (not abstain or contexts))
+    check(type(bands) is bool and (not bands or contexts))
     check(len(set(zip(codes, contexts, strict=True) if contexts else codes)) == len(codes))
     rank = window_ranker(source, cross_category=True)
     candidates = []
@@ -339,7 +340,7 @@ def select_measurement(fit, dev, before, codes, cut, source, feedback, *, contex
         measure = Measurement(code, ages_only=True)
         if contexts:
             rule = context_window.calibrate(fit, dev, before, measure, contexts[i], cut, rank, evidence,
-                                            abstain=abstain)
+                                            abstain=abstain, bands=bands)
             evidence["contrasts"] = context_window.contrast_losses(fit, measure, contexts[i])
         else:
             rule = calibrate_window(fit, dev, before, measure, cut, source, evidence, cross_category=True)
@@ -360,6 +361,41 @@ def normal_conflict(rule, controls):
     """Repeat observations can disprove a frozen window, never increase its support."""
     match = detector(rule)
     return any(match(tuple(x)) in rule["cells"] for x in controls)
+
+
+def recovery_check(fit, dev, before, proposal, rule):
+    """Can the same selection procedure recover its largest mixed category without it?
+
+    Keep the incumbent, observed histories and proposal fixed. Remove both
+    labels of the category from fitting and development. This refit can only
+    veto the frozen winner, never supply an alternative for deployment.
+    """
+    check(proposal.get("bands") is True and "maximum" in rule["window"])
+    old = detector(rule)
+    normal = {row[-1][:model.WITH_REVIEWS] for row in fit if not row[3]}
+    cases = defaultdict(list)
+    for row in fit:
+        if row[3] and row[-1][:model.WITH_REVIEWS] in normal and old(row[-1]):
+            cases[row[1]].append(row)
+    if not cases:
+        return {"required": False, "passed": True}
+    # Ties follow the order of first occurrence, not category identifiers.
+    category = max(cases, key=lambda k: len({r[0] for r in cases[k]}))
+    training = [row for row in fit if row[1] != category]
+    rows, prior = [], []
+    for row, score in zip(dev, before, strict=True):
+        if row[1] != category:
+            rows.append(row)
+            prior.append(score)
+    codes = (proposal["code"], *proposal.get("alternatives", ()))
+    _, selected = select_measurement(training, rows, prior, codes, rule["cut"], proposal["window_rank"], {},
+                                    contexts=proposal["contexts"], abstain=proposal.get("abstain", False),
+                                    bands=True)
+    op = detector(selected) if selected["cells"] else None
+    lost = {r[0] for r in cases[category] if op is None or not op(r[-1])}
+    errors = {r[0] for r in fit if r[1] == category and not r[3] and op and op(r[-1])}
+    return {"required": True, "subjects": len({r[0] for r in cases[category]}),
+            "lost": len(lost), "normal_hits": len(errors), "passed": not (lost or errors)}
 
 
 def conflicting_alerts(rows, before, after, rule):
@@ -456,7 +492,7 @@ def validate(rows, before, after, rule):
 
 
 def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_category=False,
-          alternatives=(), contexts=(), abstain=False):
+          alternatives=(), contexts=(), abstain=False, bands=False):
     """Lock the incumbent and threshold. Only the isolated fit set supplies labels to learn."""
     old, cut = base["model"], base["cut"]
     existing = rules(old)
@@ -473,10 +509,10 @@ def trial(base, fit, dev, code, *, calibrated=False, window_rank=None, cross_cat
     feedback = {}
     check(not cross_category or (calibrated and window_rank is not None))
     check(not (alternatives or contexts) or cross_category)
-    check(not abstain or contexts)
+    check(not (abstain or bands) or contexts)
     if alternatives or contexts:
         measure, rule = select_measurement(fit, dev, before, codes, cut, window_rank, feedback,
-                                          contexts=contexts, abstain=abstain)
+                                          contexts=contexts, abstain=abstain, bands=bands)
     else:
         measure = Measurement(code, ages_only=calibrated)
         if window_rank is not None:

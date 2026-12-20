@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
+from itertools import groupby
 
 from . import observer_model as model
 from .program import check
@@ -23,14 +24,18 @@ def sensor(source):
 def detector(rule, measure):
     check(measure.ages_only)
     window = rule["window"]
-    check(type(window) is dict and set(window) == {"time", "minimum"})
+    check(type(window) is dict and set(window) in ({"time", "minimum"}, {"time", "minimum", "maximum"}))
     time, minimum = window["time"], window["minimum"]
-    check(type(time) is int and 0 <= time <= 255 and type(minimum) is int and 1 <= minimum <= 255)
+    maximum = window.get("maximum", 255)
+    floor = 0 if "maximum" in window else 1
+    check(type(time) is int and 0 <= time <= 255)
+    check(type(minimum) is int and type(maximum) is int and floor <= minimum <= maximum <= 255)
     context = sensor(rule["context"])
 
     def match(vector):
         check(len(vector) == model.WITH_TRACE)
-        return int(any(vector[model.WITH_FOLLOWUP:]) and measure(vector) == time and context(vector)[0] >= minimum)
+        return int(any(vector[model.WITH_FOLLOWUP:]) and measure(vector) == time
+                   and minimum <= context(vector)[0] <= maximum)
 
     return match
 
@@ -58,9 +63,9 @@ def _partition(rows, measure, context):
 
 
 def _without_time(bins):
-    """How many normal rows could enter the same tail if their timing changed?"""
+    """How many normal rows could enter the same interval if their timing changed?"""
     scores = sorted(v for group in bins.values() for r, v in group if not r[3])
-    return lambda minimum: len(scores) - bisect_left(scores, minimum)
+    return lambda lo, hi: bisect_right(scores, hi) - bisect_left(scores, lo)
 
 
 def contrast_losses(fit, measure, source):
@@ -90,7 +95,27 @@ def contrast_losses(fit, measure, source):
     return losses
 
 
-def _candidates(fit, measure, context, feedback):
+def _intervals(group, normal, bands):
+    """Fit boundaries from training only. An empty integer cell breaks a band."""
+    values = sorted(v for r, v in group if r[3])
+    if bands:
+        eligible = sorted(set(values) - normal)
+        for _, run in groupby(enumerate(eligible), key=lambda pair: pair[1] - pair[0]):
+            points = [value for _, value in run]
+            yield points[0], points[-1]
+    else:
+        # Preserve the original upper-tail learner, including repeated values.
+        tail = values[bisect_right(values, max(normal)):]
+        if len(tail) >= model.MIN_SUPPORT:
+            for lo in sorted({tail[(len(tail) - 1) * i // 4] for i in range(5)}):
+                yield lo, 255
+
+
+def _distance(normal, lo, hi):
+    return min(max(lo - v, v - hi, 0) for v in normal)
+
+
+def _candidates(fit, measure, context, feedback, *, bands=False):
     from .observation_trace import _cross_support
 
     opposite = defaultdict(set)
@@ -99,22 +124,21 @@ def _candidates(fit, measure, context, feedback):
             opposite[row[-1][:model.WITH_REVIEWS]].add(row[1])
     bins = _partition(fit, measure, context)
     exposed = _without_time(bins)
-    maxima = sorted(((max(v for _, v in group), t) for t, group in bins.items()), reverse=True)[:2]
+    times = defaultdict(set)
+    for t, group in bins.items():
+        for _, value in group:
+            times[value].add(t)
     for t, group in sorted(bins.items()):
         negatives = [r for r, _ in group if not r[3]]
         if not _supported(negatives):
             continue
-        floor = max(v for r, v in group if not r[3])
-        values = sorted(v for r, v in group if r[3] and v > floor)
-        if len(values) < model.MIN_SUPPORT:
-            continue
-        # Only fit incidents define thresholds. Require the time condition to
-        # exclude at least one other fit observation above each threshold.
-        for minimum in sorted({values[(len(values) - 1) * i // 4] for i in range(5)}):
-            if not any(k != t and v >= minimum for v, k in maxima):
+        normal = {v for r, v in group if not r[3]}
+        for lo, hi in _intervals(group, normal, bands):
+            # Time must exclude at least one fit observation in this interval.
+            if not any(times[v] and times[v] != {t} for v in range(lo, hi + 1)):
                 continue
             feedback["fit_windows"] += 1
-            hits = [(r, v) for r, v in group if v >= minimum]
+            hits = [(r, v) for r, v in group if lo <= v <= hi]
             outside = _outside([r for r, _ in hits])
             cats = {r[1] for r, _ in hits}
             evidence = [(r[0], r[1], v, r[-1][:model.WITH_REVIEWS]) for r, v in hits]
@@ -126,31 +150,33 @@ def _candidates(fit, measure, context, feedback):
                     or (mixed and not _cross_support(evidence, opposite)["passed"])):
                 feedback["dependent_windows"] += 1
                 continue
-            yield (t, minimum), (len({r[0] for r, _ in hits}), len(cats), len(mixed), outside,
-                                 exposed(minimum), minimum - floor)
+            key = (t, lo, hi) if bands else (t, lo)
+            yield key, (len({r[0] for r, _ in hits}), len(cats), len(mixed), outside,
+                        exposed(lo, hi), _distance(normal, lo, hi))
 
 
-def options(fit, dev, before, measure, context, cut, feedback):
+def options(fit, dev, before, measure, context, cut, feedback, *, bands=False):
     """Veto on development. Never recalculate a threshold around a false alert."""
     check(measure.ages_only and type(cut) is int and 1 <= cut <= 10000)
     feedback.update(fit_windows=0, dependent_windows=0, unsafe_windows=0, untested_windows=0, eligible_windows=0)
-    candidates = dict(_candidates(fit, measure, context, feedback))
+    candidates = dict(_candidates(fit, measure, context, feedback, bands=bands))
     if not candidates:
         return
     known = {r[1] for r in fit}
     quiet = (r for r, old in zip(dev, before, strict=True) if old[0] < cut)
     bins = _partition(quiet, measure, context)
     exposed = _without_time(bins)
-    for (time, minimum), stats in candidates.items():
+    for key, stats in candidates.items():
+        time, lo, hi = key if bands else (*key, 255)
         group = bins[time]
         normal = [(r, v) for r, v in group if not r[3]]
-        if any(v >= minimum for _, v in normal):
+        if any(lo <= v <= hi for _, v in normal):
             feedback["unsafe_windows"] += 1
             continue
         if not _supported([r for r, _ in normal]):
             feedback["untested_windows"] += 1
             continue
-        hits = [r for r, v in group if v >= minimum]
+        hits = [r for r, v in group if lo <= v <= hi]
         if not _supported(hits):
             continue
         categories = defaultdict(set)
@@ -160,12 +186,12 @@ def options(fit, dev, before, measure, context, cut, feedback):
         extra = (gain, len(categories), len({r[0] for r in hits if r[1] not in known}),
                  gain - max(map(len, categories.values())))
         feedback["eligible_windows"] += 1
-        yield (time, minimum), (*stats[:3], *extra, *stats[3:5], exposed(minimum),
-                                stats[5], minimum - max(v for _, v in normal))
+        yield key, (*stats[:3], *extra, *stats[3:5], exposed(lo, hi),
+                    stats[5], _distance((v for _, v in normal), lo, hi))
 
 
-def calibrate(fit, dev, before, measure, source, cut, rank, feedback, *, abstain=False):
-    choices = options(fit, dev, before, measure, sensor(source), cut, feedback)
+def calibrate(fit, dev, before, measure, source, cut, rank, feedback, *, abstain=False, bands=False):
+    choices = options(fit, dev, before, measure, sensor(source), cut, feedback, bands=bands)
     best = max(choices, key=lambda item: (rank(item[1]), item[1][3], item[1][2]), default=None)
     rule = {"code": measure.code, "cut": cut, "cells": []}
     if best and abstain and rank(best[1]) == 0:
@@ -173,9 +199,12 @@ def calibrate(fit, dev, before, measure, source, cut, rank, feedback, *, abstain
         # the author deliberately gave every available option a veto.
         feedback["abstained"] = True
     elif best:
-        (time, minimum), stats = best
+        key, stats = best
         feedback["selected"] = dict(zip(FIELDS, stats, strict=True))
-        rule.update(cells=[1], context=source, window={"time": time, "minimum": minimum})
+        window = {"time": key[0], "minimum": key[1]}
+        if bands:
+            window["maximum"] = key[2]
+        rule.update(cells=[1], context=source, window=window)
     return rule
 
 

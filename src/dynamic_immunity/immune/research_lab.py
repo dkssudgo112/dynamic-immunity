@@ -96,7 +96,7 @@ def packet(study, bank):
                                     and study.get("timing") else None),
         "prior_traces": [
             {"code": item["code"], "calibrate": item["calibrate"], "result": item.get("review", "development only"),
-             **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain") if k in item}}
+             **{k: item[k] for k in ("window_rank", "cross_category", "contexts", "abstain", "bands") if k in item}}
             for item in bank.get("trace_tools", {}).values() if study.get("baseline", {}).get("trace")
         ][-4:],
     }
@@ -243,8 +243,9 @@ def _identity(job):
                     parts.append(proposal["alternatives"])
                 if "contexts" in proposal:
                     parts.append({"contexts": proposal["contexts"]})
-                    if proposal.get("abstain"):
-                        parts.append({"abstain": True})
+                    for option in ("abstain", "bands"):
+                        if proposal.get(option):
+                            parts.append({option: True})
     return memory.fingerprint(parts)
 
 
@@ -318,9 +319,10 @@ def _record(bank, trial, baseline, *, study_id=None):
                 if "contexts" in trial["proposal"]:
                     item["contexts"] = [trial["model"]["traces"][-1]["context"]]
                     key.append({"contexts": item["contexts"]})
-                    if trial["proposal"].get("abstain"):
-                        item["abstain"] = True
-                        key.append({"abstain": True})
+                    for option in ("abstain", "bands"):
+                        if trial["proposal"].get(option):
+                            item[option] = True
+                            key.append({option: True})
         bank.setdefault("trace_tools", {})[memory.fingerprint(key)] = item
         bank["trace_tools"] = dict(list(bank["trace_tools"].items())[-16:])
     elif delta > 0 and trial.get("method") == "supported" and "review_code" in trial["proposal"]:
@@ -537,6 +539,8 @@ def record_verdict(bank, trial, test, passed):
                 result = "new false positives with shared timing and context scores"
     elif test.get("trace", {}).get("normal_conflict"):
         result = "conflict with a confirmed normal outside the fit sample"
+    elif not test.get("trace", {}).get("recovery", {}).get("passed", True):
+        result = "selection failed without its largest recovered category"
     elif "invalid" in test:
         result = "failed on independent inputs"
     else:
