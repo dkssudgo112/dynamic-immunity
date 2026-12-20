@@ -1,0 +1,72 @@
+"""Fit offline shadow corrections from reviews bound to the exact existing proposal."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..immune.correction import FIELDS, METRICS, ORDERS, SUPPORT, Policy, Study, limits, projection
+from .corroboration import History
+from .model import exact, parse, require
+
+
+class CorrectionHistory(History):
+    def __init__(self):
+        super().__init__(timed=True)
+        self.stages = None
+
+    def attach(self, audit):
+        require(audit is not None and audit.timed and not audit.corrected and audit.policy.rules,
+                "expected a version two proposal with existing rules")
+        require(self.template in (None, audit.version))
+        self.template = audit.version
+        self.missing = audit.witness.missing
+        self.stages = [dict(features=bits, cells=sorted(cells)) for bits, cells in audit.policy.rules]
+        audit.sink = self.observe
+
+
+def plan(path):
+    with Path(path).open("rb") as stream:
+        data = parse(stream.read(16385), 16384)
+    exact(data, ("format", "rounds"))
+    require(data["format"] == "di.correction-study.v1")
+    rounds = data["rounds"]
+    require(type(rounds) is list and 1 <= len(rounds) <= 4)
+    for step in rounds:
+        exact(step, ("features", "order", "support"))
+        require(step["order"] in ORDERS and step["support"] in SUPPORT)
+        require(type(step["features"]) is list and 1 <= len(step["features"]) <= 4)
+        for features in step["features"]:
+            projection(features)
+    return rounds
+
+
+def learn(inputs, parent, procedure, now, *, flows=False):
+    from .hourly_review import Evidence, _run
+
+    require(2 <= len(inputs) <= 32)
+    rounds = plan(procedure)
+    history = CorrectionHistory()
+    for path, feedback, warnings, candidates in inputs:
+        _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
+             warning_feedback=warnings, references=False, after=0, corroborate=parent,
+             candidate_feedback=candidates, training=history)
+    require(len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
+    lab = Study(history.rows, history.stages)
+    path, outcomes = "seed", []
+    for i, step in enumerate(rounds):
+        prior = path
+        pool = {f"r{i}p{j}": bits for j, bits in enumerate(step["features"])}
+        path, audit = lab.choose(prior, pool, step)
+        outcomes.append(dict(changed=prior != path, chosen=path, proposals=audit))
+    edits = lab.paths[path]
+    Policy(history.stages, edits)
+    result = dict(format="di.corroboration.v3", fields=list(FIELDS), missing_action=history.missing,
+                  stages=history.stages, edits=edits)
+    before = limits(history.rows, lab.active)
+    after = limits(history.rows, lab.decisions[path])
+    unknown = sum(r.verdict == 2 for r in history.rows)
+    normal = sum(r.verdict == 0 for r in history.rows)
+    state = ("incomplete" if unknown else "no_normal_examples" if not normal else "no_corrections" if not edits
+             else "normal_warning" if after["normal"] else "independent_validation_required")
+    return dict(mode="offline_correction", state=state, records=len(inputs), rows=len(history.rows),
+                pending=history.pending, normal=normal, unknown=unknown, parent=history.template,
+                before=before, after=after, rounds=outcomes, metrics=list(METRICS), policy=result)

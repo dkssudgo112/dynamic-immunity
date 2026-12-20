@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..immune.corroboration import Contrasts, Example, FIELDS, METRICS, SUPPORT, Policy, Study, Witness, project
 from ..immune.hourly import HOUR
+from ..immune.correction import Policy as CorrectedPolicy
 from ..immune import normal_history as normal
 from .flow_evidence import read_feedback
 from .model import HEX, digest, exact, parse, require
@@ -15,15 +16,19 @@ class Audit:
     def __init__(self, path, feedback, now, schedule):
         with Path(path).open("rb") as stream:
             data = parse(stream.read(32769), 32768)
-        exact(data, ("format", "fields", "missing_action", "stages"))
-        require(data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
-        self.timed = data["format"] == "di.corroboration.v2"
+        require(isinstance(data, dict))
+        self.corrected = data.get("format") == "di.corroboration.v3"
+        keys = ("format", "fields", "missing_action", "stages")
+        exact(data, (*keys, "edits") if self.corrected else keys)
+        require(self.corrected or data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
+        self.timed = self.corrected or data["format"] == "di.corroboration.v2"
         policy = normal.NormalPolicy if self.timed else Policy
         require(data["fields"] == list(policy.fields))
         missing = data["missing_action"]
         require(missing is None or type(missing) is str and HEX.fullmatch(missing))
         self.witness = (normal.NormalWitness if self.timed else Witness)(missing)
-        self.policy = policy(data["stages"])
+        self.policy = (CorrectedPolicy(data["stages"], data["edits"]) if self.corrected
+                       else policy(data["stages"]))
         self.version = digest(["independent-opportunity-v1", schedule, data])
         self.graded = read_feedback(feedback, now)
         self.outcomes = Counter()
@@ -53,7 +58,12 @@ class Audit:
         proof = self.witness.observe(t, actor, peer, action, existing=existing)
         if proof is None:
             return None
-        stage = self.policy.match(proof.values)
+        if self.corrected:
+            stage, edit = self.policy.decision(proof.values)
+            origin = self.policy.origin(proof.values)
+            card.update(original_stage=origin[0], correction=edit)
+        else:
+            stage = self.policy.match(proof.values)
         identity = [self.version, i, prefix, proof.ticket, proof.ready, proof.values, proof.confirmed]
         if self.timed:
             # Prefix fixes event contents. Bind the particular subset confirmed normal too.
@@ -85,6 +95,8 @@ class Audit:
         if stage:
             features = self.policy.rules[stage - 1][0]
             region = stage, project(proof.values, features)
+            if self.corrected:
+                region = stage, (origin, region[1])
             self.outcomes[stage, grade] += 1
             self.projection.add(region, verdict)
             self.evidence.add(evidence, verdict)

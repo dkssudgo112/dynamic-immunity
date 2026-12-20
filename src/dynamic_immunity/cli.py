@@ -333,10 +333,14 @@ def cmd_review_schedule(args: argparse.Namespace) -> int:
 
 def cmd_learn_corroboration(args: argparse.Namespace) -> int:
     import time
-    from .control.corroboration import learn
+    if args.parent is not None:
+        from .control.correction import learn
+    else:
+        from .control.corroboration import learn
 
     try:
-        _print(learn(args.history, args.capture, args.plan, time.time(), flows=args.flows))
+        path = args.parent if args.parent is not None else args.capture
+        _print(learn(args.history, path, args.plan, time.time(), flows=args.flows))
         return 0
     except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
         print("Cannot fit evidence. Check independent histories, tickets and projections.", file=sys.stderr)
@@ -1489,7 +1493,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--history", nargs=4, type=Path, action="append", required=True,
                    metavar=("EVENTS", "REVIEWS", "WARNINGS", "CANDIDATES"),
                    help="repeat for each independent recording, including separate candidate judgements")
-    p.add_argument("--capture", type=Path, required=True, help="empty-stage policy used for candidate tickets")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--capture", type=Path, help="empty-stage policy used for candidate tickets")
+    source.add_argument("--parent", type=Path, help="correct a v2 supplemental proposal using its own tickets")
     p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
     p.add_argument("--flows", action="store_true", help="read the flow-review format for all recordings")
     p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")

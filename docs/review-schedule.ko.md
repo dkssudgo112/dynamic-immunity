@@ -220,3 +220,36 @@ immunity review-schedule later.jsonl --hourly --feedback later-reviews.jsonl \
 | `corroboration.contrasts` | 경보한 같은 사건을 선택 조건(`rules`), 원래 20개(`original`), 전체 32개(`full`)로 비교한다. 보류를 포함한 전체는 `original_all`, `all_cases`다. |
 
 `replacement.state`가 `incomplete`이면 판정이 빠져 있다. 이전 위험 경보 손실이나 지연, 새 정상 경보가 있으면 `confirmed_regression`이다. 새 정탐이 없으면 `no_additional_gain`이다. 어떤 결과도 운영 승인을 대신하지 않는다. [같은 입력을 사용한 검증과 실패 사례](hyperagents.ko.md#판정이-끝난-정상-활동과-속도를-비교하면-혼합된-사례가-갈리는가)를 참고한다.
+
+## 확인된 오탐으로 미승인 규칙 교정하기
+
+`learn-corroboration --parent`는 두 번째 형식의 기존 추가 규칙과 해당 규칙에 발급한 검토표를 받는다. 기본 검토와 기본 경보는 유지한다. 이 명령은 범위가 정해진 학습 계획을 로컬에서 실행한다. 모델을 호출하거나 실행 중인 서비스의 설정을 바꾸지 않는다.
+
+1. `review-schedule --hourly --corroborate parent.json --show-references`에 기록별 입력과 정기 검토·기본 경보의 판정표를 함께 준다. 기존 후보 중 경보를 보낸 행과 보류한 행을 모두 독립 판정한다. 앞 절의 빈 수집용 규칙으로 만든 표는 이 단계에 쓸 수 없다.
+2. 대조할 관찰값과 근거 기준을 정한다. 계획의 예는 아래와 같다. 운영에서 쓸 권장 정책이 아니다.
+3. 기존 후보로 수집한 독립 기록을 2~32개 준비한다. 같은 검토표나 같은 입력 기록을 중복 근거로 쓰지 않는다. 관찰값 32개의 순서는 [기존 정의](../src/dynamic_immunity/immune/normal_history.py)를 유지한다.
+
+```json
+{
+  "format": "di.correction-study.v1",
+  "rounds": [
+    {"features": [[0, 1, 2, 3, 23, 25], [5, 6, 13, 15, 24, 27]], "support": "two", "order": "balanced"}
+  ]
+}
+```
+
+```sh
+immunity learn-corroboration --parent parent.json --plan plan.json \
+  --history a.jsonl a-reviews.jsonl a-warnings.jsonl a-candidates.jsonl \
+  --history b.jsonl b-reviews.jsonl b-warnings.jsonl b-candidates.jsonl > fit.json
+python3 -c 'import json; print(json.dumps(json.load(open("fit.json"))["policy"]))' > corrected.json
+```
+
+**한 번에 4세대, 세대마다 4개 조합까지** 검토한다. 조합은 서로 다른 항목 번호 2~8개를 오름차순으로 지정한다. 출발 규칙이 같은 단계와 값에서 경보한 사례 안에서 더 세밀하게 나눈다. 보류했던 사건은 별도로 묶는다. 경보를 줄이려면 원래 같은 조건 안에 보존 대상인 정탐이 있어야 한다. 오판을 교정할 세부 조건에 반대 판정이나 미확인이 섞이면 버린다. 신규 경보에는 이전 기본 경보의 정탐 이력이나 비교할 정상 간격이 필요하다.
+
+- `support`의 기본값으로 쓰는 `two`는 전반에 판정이 도착한 서로 다른 기록·주체 쌍 두 개 이상을 요구한다. `three`는 세 쌍 이상, `separate`는 기록 두 개 이상, `margin`은 같은 원래 조건의 반대 사례와 선택 항목 두 개 이상이 다른 경우다. `reproduced`는 서로 다른 기록 두 개 이상과 전후반 각 두 쌍 이상을 요구한다. 모두 전반에 학습하고 후반에도 교정할 오판이 있는 조건만 채택한다. 전후반 모두 선택에 쓴 자료다.
+- `order`는 `balanced` 전체 교정 수, `protect` 정상 복구, `recover` 추가 정탐, `breadth` 적용 기록 수, `time` 후반의 교정 수 중 어떤 항목을 우선할지 지정한다. 계획에는 `support`와 `order`를 모두 명시한다.
+- `before`와 `after`는 학습에서의 추가 경보 결과다. `inseparable`은 같은 32개 값에 위험·미확인도 있어 안전하게 지울 수 없는 오탐이다. `removable`과 `recoverable`은 이 기록의 정답이 모두 주어졌을 때의 이론적인 상한이다. `rounds`의 `rejected`는 전반에서 제안한 뒤 탈락한 세부 조건 수다. `future_losses`, `future_false`, `future_unknown`은 걸러내기 전 제안의 개발 후반 손실이다.
+- 출력 `policy`는 세 번째 형식이다. 원래 규칙과 순서가 있는 교정 조건을 함께 보관한다. 경보 후보의 `original_stage`와 `stage`로 교정 전후를 비교한다. `correction`은 적용한 교정 순서이며 0이면 적용하지 않은 경우다. 교정 규칙을 다시 학습하려면 같은 출발 규칙과 그 규칙으로 수집한 새 판정 이력을 사용한다.
+
+다음 기간과 별도 환경에서는 앞 절처럼 `--corroborate corrected.json --baseline-corroborate parent.json`과 각 버전에 맞는 별도 판정표를 사용한다. 새 오탐과 사라진 정탐을 합쳐 판단하지 않는다. `fit.json`이 생겨도 배포가 허용되지 않는다. [개별 손실과 개선 가능성 검증](hyperagents.ko.md#첫-세대가-만든-오탐을-다음-세대가-고칠-수-있는가)을 참고한다.

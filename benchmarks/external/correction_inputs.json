@@ -1,0 +1,12 @@
+{
+  "train_transaction.csv": {
+    "url": "https://huggingface.co/datasets/aliceczr/ieee-fraud-detection/resolve/c908df307713c748cc348e3049369f16333e2b5c/train_transaction.csv",
+    "bytes": 683351067,
+    "sha256": "3a5c83ab6b3cc13dcabe5ffa9f522307fd5f7f7b6e6f6a60c32284ca6283d642"
+  },
+  "BGL.zip": {
+    "url": "https://zenodo.org/records/8196385/files/BGL.zip",
+    "bytes": 57489019,
+    "sha256": "d67fd82a711aea0157a9b83175892c6ee60e384a2ddf5bc51f39118453816da8"
+  }
+}
