@@ -1,0 +1,20 @@
+{
+  "dns.zip": {
+    "bytes": 245747418,
+    "members": [
+      "benign-csvs/benign-chrome.csv",
+      "benign-csvs/benign-firefox.csv",
+      "malic-csvs/mal-dns2tcp.csv",
+      "malic-csvs/mal-dnscat2.csv",
+      "malic-csvs/mal-iodine.csv"
+    ],
+    "sha256": "a64c36e7de5d9a9f12341a33b510a76a1808a7acc42241a9152e5b19510fbc21"
+  },
+  "sim.zip": {
+    "bytes": 35601528,
+    "members": [
+      "Final Transactions.csv"
+    ],
+    "sha256": "577bdd72b2df96c5ddb51ebc3bda497ed2835d3a50c459bf5917cd46d2d53475"
+  }
+}

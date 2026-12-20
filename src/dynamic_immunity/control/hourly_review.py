@@ -7,6 +7,7 @@ from heapq import heappop, heappush
 from pathlib import Path
 
 from . import flow_review as flow
+from .corroboration import Audit
 from .flow_evidence import read_feedback
 from .model import canonical, digest, exact, parse, require
 from .review_schedule import activities
@@ -78,7 +79,8 @@ class Evidence:
                     warning_loss=len(previous.warnings - self.warnings))
 
 
-def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, references, after):
+def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, references, after,
+         corroborate=None, candidate_feedback=None, training=None):
     require(type(after) is int and after >= 0 and (not after or references))
     rules, compiled = policy_for(policy)
     version = digest(["review-hour-v1", flows, FIELDS, CONTEXT, rules])
@@ -88,6 +90,11 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
     pending = {}
     chain = sha256()
     follow = FollowUp()
+    require(corroborate is not None or candidate_feedback is None)
+    extra = Audit(corroborate, candidate_feedback, now, version) if corroborate is not None else None
+    if training is not None:
+        training.attach(extra)
+    first_t = last_t = None
     counts = Counter(dict.fromkeys(("events", "hours", "protected", "reviews", "normal", "incident",
                                     "unreviewed", "wait_seconds", "before_hour_end", "warnings",
                                     "warning_incident", "warning_normal", "warning_unreviewed"), 0))
@@ -96,9 +103,13 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
     cards, more = [], False
 
     def stream():
+        nonlocal first_t, last_t
         rows = flow.read_rows(path, now) if flows else activities(path, now)
         for i, row in enumerate(rows, 1):
             require(row[0] // HOUR < int(now // HOUR))
+            if first_t is None:
+                first_t = row[0]
+            last_t = row[0]
             chain.update(canonical(row) + b"\n")
             pending[i] = row, chain.hexdigest()
             yield row[:4]
@@ -139,6 +150,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
             if ticket in reviewed:
                 stamp, verdict = reviewed.pop(ticket)
                 require(stamp >= issued)
+                if extra is not None:
+                    extra.record(line, row, ticket, issued, stamp, verdict)
                 if verdict == "incident":
                     actors.add(row[1])
                     follow.submit((row[1], row[3]), ticket, issued, stamp)
@@ -156,6 +169,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                 if ticket in graded:
                     stamp, result = graded.pop(ticket)
                     require(stamp >= t)
+                    if extra is not None:
+                        extra.record(i, row, ticket, t, stamp, result, warning=True)
                     require(card.get("verdict", "unreviewed") in ("unreviewed", result))
                     if result == "incident":
                         warned.add(actor)
@@ -163,6 +178,14 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                 counts["warnings"] += 1
                 counts["warning_" + result] += 1
                 card.update(warning_ticket=ticket, warning_verdict=result, based_on=source[1], ready=source[0])
+            if extra is not None:
+                additional = extra.inspect(i, row, prefix, source is not None, card)
+                if additional is not None:
+                    audit.add(i, actor, additional)
+                    counts["warnings"] += 1
+                    counts["warning_" + additional] += 1
+                    if additional == "incident":
+                        warned.add(actor)
             if card and references and i > after:
                 if len(cards) < flow.MAX_REFERENCES:
                     cards.append(dict(line=i, **card))
@@ -170,6 +193,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                     more = True
     require(counts["events"] and not pending and not reviewed and not graded)
     audit.fingerprint = chain.digest()
+    if training is not None:
+        training.finish(audit.fingerprint, first_t, last_t)
     counts.update(subjects=len(actors), warned_subjects=len(warned))
     state = ("normal_warning" if counts["warning_normal"] else
              "incomplete" if counts["unreviewed"] or counts["warning_unreviewed"] else
@@ -180,18 +205,22 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                          "superseded" if not row["selected"] else
                          "no_change" if not row["changed_event"] and not row["changed_time"] else "changed")
     report["rules"] = exposure
+    if extra is not None:
+        report["corroboration"] = extra.report()
     if references:
         report.update(references=cards, more=more)
     return report
 
 
 def review(path, now, *, flows=False, policy=None, feedback=None, warning_feedback=None, references=False,
-           after=0, compare=None, baseline_feedback=None, baseline_warning_feedback=None):
+           after=0, compare=None, baseline_feedback=None, baseline_warning_feedback=None,
+           corroborate=None, candidate_feedback=None):
     require(compare in (None, "multiscale"))
     require(compare or (baseline_feedback is None and baseline_warning_feedback is None))
     audit = Evidence()
     outcome = _run(path, now, audit, flows=flows, policy=policy, feedback=feedback,
-                   warning_feedback=warning_feedback, references=references, after=after)
+                   warning_feedback=warning_feedback, references=references, after=after,
+                   corroborate=corroborate, candidate_feedback=candidate_feedback)
     if not compare:
         return outcome
     previous = Evidence()

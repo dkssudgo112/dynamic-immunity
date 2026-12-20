@@ -93,3 +93,76 @@ immunity review-schedule activity.jsonl --hourly --policy trial.json --compare m
 `comparison.changes`에서 기존 위험 주체·검토 행·후속 경보 손실은 `lost`, `lost_lines`, `warning_loss`다. `later`는 공통 주체를 처음 검토한 시각이 더 늦어진 수다. `incomplete`이면 미확인이 있어 수치가 잠정적이다. `confirmed_regression`은 손실·지연·정상 검토 또는 정상 경보 증가, `no_joint_improvement`는 위험 주체와 후속 정탐 양쪽에 새 이득이 없는 경우다. `independent_validation_required`도 실제 차단이나 승인을 뜻하지 않는다.
 
 [WEB-IDS23 후속 검증](hyperagents.ko.md#web-ids23에서-시간-배분과-후속-경보-재검증)에서는 서비스가 기록되지 않은 행들이 한 범주로 묶였다. 주체가 같고 서비스가 둘 다 비어 있어도 동일한 행위라고 단정할 수 없다. 실제 자료를 연결할 때 행위의 의미와 누락 비율을 먼저 확인한다. 제품의 5분·시간당 행 한도를 넘은 기록은 연구 재생과 구분한다.
+
+## 기존 경보를 보존하면서 추가 신호를 학습하고 검증하기
+
+[검증 결과](hyperagents.ko.md#실제로-확인한-후속-위험에서-추가-경보의-근거를-학습할-수-있는가) · [관찰과 학습](../src/dynamic_immunity/immune/corroboration.py) · [검토표와 판정 대조](../src/dynamic_immunity/control/corroboration.py)
+
+매시간 고르는 두 건과 기존 후속 경보를 그대로 두고 별도 근거가 있는 사건 한 건까지 더 평가한다. **모든 명령은 오프라인 전용이다.** 입력 파일은 조직 안에 보관한다. 명령은 모델 API를 호출하지 않는다. 제안이나 검토표를 운영 정책으로 설치하지 않는다.
+
+### 추가로 볼 수 있는 사건 수집
+
+`--hourly`와 함께 `--corroborate`에 JSON 파일을 준다. 처음에는 아래처럼 추가 경보를 하나도 내지 않는 수집용 파일을 사용한다. 저장소의 소스 또는 해당 버전 설치본이 필요하다.
+
+```sh
+PYTHONPATH=src python3 - <<'PY' > capture.json
+import json
+from dynamic_immunity.immune.corroboration import FIELDS
+print(json.dumps(dict(format="di.corroboration.v1", fields=FIELDS, missing_action=None, stages=[])))
+PY
+
+immunity review-schedule activity.jsonl --hourly --feedback reviews.jsonl \
+  --warning-feedback warnings.jsonl --corroborate capture.json --show-references
+```
+
+- 행위가 항상 기록되면 `missing_action`은 `null`이다. 행위가 비어 있을 수 있다면 수집 시 결측에 예약한 64자리 소문자 16진수 가명을 사용하고 이 필드에도 똑같이 지정한다. 실제 행위와 결측에 같은 가명을 쓰지 않는다. 프로그램은 가명만 보고 어떤 값이 결측인지 알아낼 수 없다.
+- 검토 요청과 기존 경보의 판정표는 앞 절의 `--feedback`, `--warning-feedback` 형식을 그대로 사용한다. 검토 발행이나 경보가 발생한 지 한 시간 뒤와 실제 판정 시각 중 더 늦은 시각이 **완전히 지나야** 근거로 쓴다. 기존 경보 결과는 같은 주체의 최근 24시간 맥락에만 사용한다. 추가 사건의 판정은 이후 사건 선택에 쓰지 않는다.
+- 확인된 위험 주체에서 판정 후 한 번 이상 앞선 초의 관측이 있고 기존 경보와 겹치지 않는 사건을 찾는다. 검토한 상대와 같거나, 최근 본 상대가 반복되거나, 직전 관측이 5분 안이거나, 최근 한 시간에 앞선 두 초 이상에서 관측됐을 때만 후보가 된다. 행위의 결측끼리 일치하는 것만으로는 후보가 될 수 없다.
+- 가장 최근에 확인된 위험마다 24시간 안의 첫 해당 행만 후보로 고른다. 같은 초의 사건끼리는 이전 관측이 되지 않는다. 한 초에 여러 건이면 그 초의 마지막 사건이 이후의 비교에 남는다. 최근 관측은 최대 12개 초다. 새 위험 판정이 들어오면 독립적으로 다시 시작한다.
+- `candidate_ticket`은 추가 판정표, `risk_ticket`은 근거가 된 원래 위험의 검토표다. `stage`가 0이면 보류, 양수면 처음 일치한 추가 규칙 순서다. `missing_action`은 원사건이나 후보 중 행위가 빠진 경우다. `risk_ready`와 `prior_warning_ready`는 판단에 사용한 위험 검토 및 이전 경보의 판정 이용 가능 시각이다.
+- 실제 그 행을 검토해 `candidate_ticket`을 `ticket`으로, 행의 결과를 `verdict`로, 판정 시각을 `reviewed_at`으로 저장한다. 보류된 사건의 판정도 따로 남겨야 놓친 위험과 정상 대조를 확인할 수 있다. 알 수 없으면 제출하지 않는다. 이 추가 판정량은 기존 정기 검토 두 건과 별도로 관리한다.
+
+### 실제 판정으로 다시 학습하기
+
+아래는 공개한 개정 학습법의 제안과 채택 절차를 로컬 기록에 적용하는 예다. 이미 기각한 실험 절차를 재현하는 용도다. 외부 시험 자료를 학습에 재사용하지 않는다.
+
+```sh
+python3 - <<'PY' > plan.json
+import json
+from pathlib import Path
+trial = json.loads(Path("benchmarks/results/corroboration-study.json").read_text())["trial"]
+steps = []
+for group in trial["steps"]:
+    if not group["accepted"]:
+        continue
+    m = group["method"]
+    steps.append(dict(features=list(group["pool"].values()), support=m["support"], order=m["order"]))
+print(json.dumps(dict(format="di.corroboration-study.v1", rounds=steps)))
+PY
+
+immunity learn-corroboration --capture capture.json --plan plan.json \
+  --history a.jsonl a-reviews.jsonl a-warnings.jsonl a-candidates.jsonl \
+  --history b.jsonl b-reviews.jsonl b-warnings.jsonl b-candidates.jsonl > fitted.json
+python3 -c 'import json; print(json.dumps(json.load(open("fitted.json"))["policy"]))' > policy.json
+```
+
+각 `--history`는 고정된 시간별 검토와 빈 수집 규칙으로 처리한 독립 기록 하나다. 판정이 없는 종류에는 빈 파일을 사용한다. 모든 입력이 연결 형식이면 `--flows`도 지정한다. 동일한 기록이나 같은 위험 검토표로 중복 근거를 만들 수 없다. 가명 변경으로 생긴 중복과 실제 기록 간 독립성은 담당자가 확인해야 한다. 2~32개 기록, 총 후보 50,000개 이하이며 학습 가능한 후보가 있는 기록이 두 개 이상이어야 한다.
+
+- 한 세대에 특성 조합 최대 4개, 총 4세대까지 계산한다. 각 조합은 [FIELDS](../src/dynamic_immunity/immune/corroboration.py)에서 오름차순으로 고른 2~8개 위치다. 같은 관측 조합을 만든 사례를 모아 그 값의 실제 위험·정상 판정을 확인한다. `support`는 그중 어떤 위험을 근거로 셀지, `order`는 제안의 15개 평가값에 적용할 가중치다. 고정 방식은 각각 `"all"`과 `null`로 바꾼다.
+- 입력의 마지막 사건 전까지 한 시간도 남지 않은 후보는 `pending`으로 제외한다. 나머지 중 판정이 없거나 기록 종료 시점까지 도착하지 않은 결과는 미확인으로 처리해 채택을 막는다. 운영에서 학습 시각과 평가 시각을 분리하고 후속 시험 자료를 별도 보관한다.
+- 정상·미확인이 하나라도 섞인 값은 제외한다. 앞선 세대가 이미 경보한 경우를 추가 근거로 세지 않는다. 행위 정보를 가린 관측에서도 같은 주체를 중복으로 세지 않는다. 개발 시 전반의 사례만 배웠을 때 후반에 정상·미확인을 새로 잡는 제안도 기각한다. `policy`가 생기더라도 승인이 필요하다.
+
+### 새로운 자료에서 비교
+
+```sh
+immunity review-schedule later.jsonl --hourly --compare multiscale \
+  --feedback reviews.jsonl --baseline-feedback reviews.jsonl \
+  --warning-feedback warnings.jsonl --baseline-warning-feedback warnings.jsonl \
+  --corroborate policy.json --show-references
+```
+
+위 예는 검토와 기존 후속 경보가 두 경로에서 같으므로 같은 표를 사용한다. `--policy`로 검토 시점을 바꾸었다면 각각에 맞는 표가 필요하다. 추가 표는 적용한 제안, 원래의 위험 검토, 실제 관찰 내용과 사건에 묶이므로 수집용 표와 바꿔 쓸 수 없다. 제안의 추가 표를 판정하고 위 명령에 `--candidate-feedback later-candidates.jsonl`을 더한다.
+
+- 전체 결과의 `warning_incident`와 `warning_normal`은 기존과 추가 경보를 합친 수다. `corroboration.counts`의 `added_*`는 추가 경보에 한정하고, `withheld_*`는 보류한 기회를 나타낸다. `fired`와 `stages`에서 어느 세대 규칙이 얼마나 적용됐는지 확인한다.
+- `contrasts.rules`는 경보한 조건별, `contrasts.full`은 같은 경보들의 전체 20개 관찰값별, `contrasts.all_cases`는 보류까지 포함한 전체 관찰값별 집계다. `mixed`는 위험·정상이 함께 들어 있는 그룹 수, `incidents`와 `normals`는 그 그룹에 속하는 위험과 정상 행 수다. `unknown`은 해당 범위의 미확인 전체다. 전체 관찰값이 같아도 결과가 다르면 현재 입력만으로는 구분할 수 없다.
+- `normal_warning`은 새 정상 경보, `unverified_warning`은 새 경보의 미판정, `incomplete_contrasts`는 빠진 대조 판정이다. `no_examples`, `no_additions`, `no_normal_examples`는 각각 후보·추가 경보·정상 대조 부족이다. `comparison`의 기존 두 지표 동시 개선 기준은 그대로다. 어떤 상태도 배포나 차단을 허가하지 않는다.

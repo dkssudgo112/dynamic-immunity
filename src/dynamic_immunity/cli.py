@@ -312,9 +312,11 @@ def cmd_review_schedule(args: argparse.Namespace) -> int:
                                  feedback=args.feedback, warning_feedback=args.warning_feedback,
                                  compare=args.compare, baseline_feedback=args.baseline_feedback,
                                  baseline_warning_feedback=args.baseline_warning_feedback,
+                                 corroborate=args.corroborate, candidate_feedback=args.candidate_feedback,
                                  references=args.show_references, after=args.after))
             return 0
-        if args.warning_feedback is not None or args.baseline_warning_feedback is not None:
+        if (args.warning_feedback is not None or args.baseline_warning_feedback is not None
+                or args.corroborate is not None or args.candidate_feedback is not None):
             raise ValueError("warning feedback needs hourly review")
         _print(review(args.input, time.time(), flows=args.flows, policy=args.policy,
                       burst_budget=args.burst_budget, feedback=args.feedback,
@@ -323,6 +325,18 @@ def cmd_review_schedule(args: argparse.Namespace) -> int:
         return 0
     except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
         print("Review schedule unavailable. Check aliases, closed times, policy and tickets.", file=sys.stderr)
+        return 2
+
+
+def cmd_learn_corroboration(args: argparse.Namespace) -> int:
+    import time
+    from .control.corroboration import learn
+
+    try:
+        _print(learn(args.history, args.capture, args.plan, time.time(), flows=args.flows))
+        return 0
+    except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
+        print("Cannot fit evidence. Check independent histories, tickets and projections.", file=sys.stderr)
         return 2
 
 
@@ -1456,6 +1470,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hourly", action="store_true", help="keep one fixed review and time a second within each closed hour")
     p.add_argument("--warning-feedback", type=Path, help="separate verdicts on future hourly warning tickets")
     p.add_argument("--baseline-warning-feedback", type=Path, help="verdicts on the hourly multiscale baseline warnings")
+    p.add_argument("--corroborate", type=Path, help="audit a frozen supplemental hourly policy without replacing alerts")
+    p.add_argument("--candidate-feedback", type=Path, help="separate grades for exact supplemental opportunities only")
     p.add_argument("--policy", type=Path, help="bounded offline scheduling weights in JSON")
     p.add_argument("--burst-budget", action="store_true", help="spend only the existing event review slots")
     p.add_argument("--feedback", type=Path, help="dated verdicts on scheduled tickets, for reporting only")
@@ -1464,6 +1480,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--baseline-feedback", type=Path, help="separate dated verdicts on baseline tickets")
     p.add_argument("--show-references", action="store_true", help="show local line numbers and review tickets")
     p.add_argument("--after", type=int, default=0, metavar="LINE", help="show references following this line")
+    p = add("learn-corroboration", cmd_learn_corroboration, "refit bounded supplemental rules from local verdicts")
+    p.add_argument("--history", nargs=4, type=Path, action="append", required=True,
+                   metavar=("EVENTS", "REVIEWS", "WARNINGS", "CANDIDATES"),
+                   help="repeat for each independent recording, including separate candidate judgements")
+    p.add_argument("--capture", type=Path, required=True, help="empty-stage policy used for candidate tickets")
+    p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
+    p.add_argument("--flows", action="store_true", help="read the flow-review format for all recordings")
     p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")
     p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),
                    help="repeat for each independent, closed recording and its selected connection judgements")
