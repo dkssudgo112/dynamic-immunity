@@ -43,6 +43,16 @@ immunity gaps propose example/train --local --out local.json
 immunity gaps verify example/train example/check --candidate local.json --html review.html
 ```
 
+## From a bulletin to a verified update
+
+Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.
+
+```sh
+immunity respond demo sample
+immunity --home sample respond prepare orders --news sample/news.txt
+immunity --home sample respond status orders --html review-update.html
+```
+
 ## Quick start
 
 Install the [0.0.3 pre-release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3) in a Python 3.10+ virtual environment. The core uses the standard library.

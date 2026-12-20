@@ -71,7 +71,7 @@ def _http(url: str, body: dict[str, Any] | None = None, timeout: float = 15.0) -
         return json.loads(response.read().decode("utf-8"))
 
 
-def _fixed(vuln: dict[str, Any], name: str, ecosystem: str = "") -> str:
+def _fixes(vuln: dict[str, Any], name: str, ecosystem: str = ""):
     for affected in vuln.get("affected", []):
         package = affected.get("package") or {}
         if package.get("name", "").lower() != name.lower() or (ecosystem and package.get("ecosystem", ecosystem) != ecosystem):
@@ -79,8 +79,11 @@ def _fixed(vuln: dict[str, Any], name: str, ecosystem: str = "") -> str:
         for rng in affected.get("ranges", []):
             for event in rng.get("events", []):
                 if event.get("fixed"):
-                    return str(event["fixed"])
-    return ""
+                    yield str(event["fixed"])
+
+
+def _fixed(vuln: dict[str, Any], name: str, ecosystem: str = "") -> str:
+    return next(_fixes(vuln, name, ecosystem), "")
 
 
 def _severity(vuln: dict[str, Any]) -> str:
@@ -105,7 +108,7 @@ def incident_key(ecosystem: str, name: str, version: str) -> str:
 def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_details: int = 25,
           errors: list[str] | None = None,
           on_incident: Callable[[list[dict[str, Any]]], None] | None = None,
-          progress: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+          progress: dict[str, Any] | None = None, *, include_fixes: bool = False) -> list[dict[str, Any]]:
     """Ask OSV which of the given package versions have known vulnerabilities."""
     fetch = fetch or (lambda url, body=None: _http(url, body))
     unique = {}
@@ -195,6 +198,8 @@ def query(packages: list[dict[str, str]], fetch: Fetch | None = None, max_detail
         advisory.update(summary=str(vuln.get("summary", ""))[:400], details=str(vuln.get("details", ""))[:6000],
                         fixed=_fixed(vuln, advisory["package"], advisory["ecosystem"]), severity=_severity(vuln),
                         aliases=[a for a in vuln.get("aliases", []) if isinstance(a, str)])
+        if include_fixes:
+            advisory["releases"] = sorted(set(_fixes(vuln, advisory["package"], advisory["ecosystem"])))
     if errors is not None and len(details) > max_details:
         errors.append("OSV detail limit reached; additional IDs reported without enrichment")
     return advisories

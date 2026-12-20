@@ -100,6 +100,10 @@ class Defender:
         if any((engine.config.get("feeds") or {}).get(field)
                for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
+        if any(isinstance(plan, dict) and isinstance(plan.get("response"), dict)
+               and plan["response"].get("automatic") in ("scan", "prepare")
+               for plan in (engine.config.get("updates") or {}).values()):
+            timers["response"] = 300
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
@@ -113,6 +117,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'onboard'")
         if "control" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'control'")
+        if "response" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'response'")
         for name, every in self.settings["timers"].items():
             if every and every > 0:
                 # The arena takes a second or two; it waits for its first full interval instead of
@@ -398,6 +404,9 @@ class Defender:
             return result
         if kind == "feed":
             return self.check_feeds()
+        if kind == "response":
+            from ..ops import response
+            return response.run(self.engine, self.outbox, automated=True)
         if kind == "sensors":
             from ..sensors.configured import run_configured
             return run_configured(self.engine)

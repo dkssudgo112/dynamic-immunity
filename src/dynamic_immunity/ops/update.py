@@ -64,6 +64,8 @@ def _disk_digest(engine: Engine, name: str) -> str:
 def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
             advisory: dict[str, Any] | None = None) -> dict[str, Any]:
     entry = registered(engine).get(name)
+    if isinstance(entry, dict) and "response" in entry:
+        return {"ok": False, "error": "this plan requires isolation and tests via immunity respond prepare"}
     if not _valid(entry):
         return {"ok": False, "error": f"no update named '{name}' is registered",
                 "registered": sorted(registered(engine))}
@@ -113,6 +115,8 @@ def run_registered(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
     """Run an approved update. Called only from the approval path."""
     name = str(payload.get("name", ""))
     entry = registered(engine).get(name)
+    if "response" in payload or (isinstance(entry, dict) and "response" in entry):
+        return {"done": False, "error": "qualified response approval required"}
     if not entry:
         return {"done": False, "error": f"update '{name}' is no longer registered"}
     try:
@@ -195,7 +199,14 @@ def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[
     payload = stored["payload"]
     started = engine.clock()
     try:
-        result = run_registered(engine, payload)
+        if "response" in payload:
+            from . import response
+            if engine.clock() >= stored["expires"]:
+                result = {"done": False, "error": "qualification approval expired"}
+            else:
+                result = response.deploy(engine, outbox, payload, identifier)
+        else:
+            result = run_registered(engine, payload)
     except Exception as exc:
         result = {"done": False, "error": type(exc).__name__}
     # Process output can contain credentials. Publish only status, never stdout/stderr.

@@ -43,6 +43,16 @@ immunity gaps propose example/train --local --out local.json
 immunity gaps verify example/train example/check --candidate local.json --html review.html
 ```
 
+## 보안 속보에서 업데이트까지
+
+속보나 정기 점검에서 발견한 권고를 운영 버전, 소스 검토, 기존 보안 도구의 판정과 연결합니다. [긴급 업데이트](docs/response.ko.md)는 격리 환경에서 등록한 배포물을 시험하고 관리자 승인을 받습니다. 배포 직후 검사에 실패하면 이전 버전으로 복구를 시도하고 상태를 다시 확인합니다. 아래 명령은 소스 트리 설치 후 별도의 합성 서비스에서 승인 요청까지만 진행합니다.
+
+```sh
+immunity respond demo sample
+immunity --home sample respond prepare orders --news sample/news.txt
+immunity --home sample respond status orders --html review-update.html
+```
+
 ## 빠른 시작
 
 Python 3.10 이상 가상 환경에 [사전 릴리스 0.0.3](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3)을 설치합니다. 기본 엔진은 Python 표준 라이브러리만 사용합니다.

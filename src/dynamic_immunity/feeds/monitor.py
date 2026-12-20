@@ -80,7 +80,10 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
             report["signals"] = signals
             report["url"] = f"https://osv.dev/vulnerability/{signals[0]}"
             reason = f"{eco} {package} {version} · {', '.join(signals[:5])}. {report['url']}"
-        if plan and (fixed or incident) and outbox is not None:
+        if plan and "response" in update.registered(engine)[plan]:
+            # A protected plan always follows the qualification path, including on a feed refresh.
+            report["response_plan"] = plan
+        elif plan and (fixed or incident) and outbox is not None:
             evidence = {"source": uri, "event": category, "package": package, "ecosystem": eco, "version": version,
                         "signals": signals, "fixed": fixed,
                         "ids": ids, "fixes": [a["fixes"] for a in group if a.get("fixes")]}
