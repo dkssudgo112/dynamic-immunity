@@ -1,0 +1,10 @@
+{
+  "hikari.zip": {
+    "bytes": 68403081,
+    "sha256": "ba09d35269566fd2f269871043b24e7d8e372bc4a47e9c2027729e5ff2e660e0"
+  },
+  "transactions.zip": {
+    "bytes": 211766662,
+    "sha256": "4e32829b9ba5a6b17af707c513c15204011044df0e8971e431cedca3d8c0a8a1"
+  }
+}

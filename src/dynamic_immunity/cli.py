@@ -304,6 +304,18 @@ def cmd_review_schedule(args: argparse.Namespace) -> int:
     from .control.review_schedule import review
 
     try:
+        if args.hourly:
+            from .control.hourly_review import review as hourly_review
+            if args.burst_budget:
+                raise ValueError("hourly reviews use their own fixed allowance")
+            _print(hourly_review(args.input, time.time(), flows=args.flows, policy=args.policy,
+                                 feedback=args.feedback, warning_feedback=args.warning_feedback,
+                                 compare=args.compare, baseline_feedback=args.baseline_feedback,
+                                 baseline_warning_feedback=args.baseline_warning_feedback,
+                                 references=args.show_references, after=args.after))
+            return 0
+        if args.warning_feedback is not None or args.baseline_warning_feedback is not None:
+            raise ValueError("warning feedback needs hourly review")
         _print(review(args.input, time.time(), flows=args.flows, policy=args.policy,
                       burst_budget=args.burst_budget, feedback=args.feedback,
                       references=args.show_references, after=args.after,
@@ -1441,6 +1453,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("review-schedule", cmd_review_schedule, "select one event per closed five minutes for local review only")
     p.add_argument("input", type=Path, help="ordered pseudonymous activity records")
     p.add_argument("--flows", action="store_true", help="accept the flow-review format instead")
+    p.add_argument("--hourly", action="store_true", help="keep one fixed review and time a second within each closed hour")
+    p.add_argument("--warning-feedback", type=Path, help="separate verdicts on future hourly warning tickets")
+    p.add_argument("--baseline-warning-feedback", type=Path, help="verdicts on the hourly multiscale baseline warnings")
     p.add_argument("--policy", type=Path, help="bounded offline scheduling weights in JSON")
     p.add_argument("--burst-budget", action="store_true", help="spend only the existing event review slots")
     p.add_argument("--feedback", type=Path, help="dated verdicts on scheduled tickets, for reporting only")

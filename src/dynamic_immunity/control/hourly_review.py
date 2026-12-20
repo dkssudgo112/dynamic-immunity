@@ -1,0 +1,214 @@
+"""Offline hourly review. Bind each advisory to a completed, independently reviewed event."""
+from __future__ import annotations
+
+from collections import Counter
+from hashlib import sha256
+from heapq import heappop, heappush
+from pathlib import Path
+
+from . import flow_review as flow
+from .flow_evidence import read_feedback
+from .model import canonical, digest, exact, parse, require
+from .review_schedule import activities
+from ..immune.hourly import CONTEXT, FIELDS, HOUR, LIFE, choose, compile_patch, hours
+
+
+def policy_for(path):
+    if path is None:
+        return [], []
+    with Path(path).open("rb") as stream:
+        obj = parse(stream.read(16385), 16384)
+    exact(obj, ("format", "fields", "context", "rules"))
+    require(obj["format"] == "di.hourly.v1" and obj["fields"] == list(FIELDS) and obj["context"] == list(CONTEXT))
+    require(type(obj["rules"]) is list and len(obj["rules"]) <= 16)
+    return obj["rules"], [compile_patch(item) for item in obj["rules"]]
+
+
+class FollowUp:
+    """One subsequent matching event per confirmed incident. Collapse overlapping matches."""
+    def __init__(self):
+        self.pending = []
+        self.active = {}
+        self.last = -1
+
+    def submit(self, key, ticket, issued, reviewed):
+        require(reviewed >= issued)
+        heappush(self.pending, (max(issued + HOUR, reviewed), ticket, key))
+
+    def match(self, key, t):
+        require(t >= self.last)
+        self.last = t
+        while self.pending and self.pending[0][0] < t:
+            ready, ticket, pair = heappop(self.pending)
+            self.active[pair] = (ready, ticket)
+        source = self.active.pop(key, None)
+        if source and t <= source[0] + LIFE:
+            return source
+
+
+class Evidence:
+    def __init__(self):
+        self.verdicts = {}
+        self.hits = set()
+        self.warnings = set()
+        self.first = {}
+        self.fingerprint = None
+
+    def add(self, line, actor, verdict, issued=None):
+        if verdict == "unreviewed":
+            return
+        require(self.verdicts.setdefault(line, verdict) == verdict)
+        if verdict == "incident":
+            if issued is None:
+                self.warnings.add(line)
+            else:
+                self.hits.add(line)
+                self.first.setdefault(actor, issued)
+
+    def changes(self, previous):
+        require(self.fingerprint == previous.fingerprint)
+        require(all(self.verdicts[i] == previous.verdicts[i]
+                    for i in self.verdicts.keys() & previous.verdicts.keys()))
+        a, b = self.first, previous.first
+        both = a.keys() & b.keys()
+        return dict(gain=len(a.keys() - b.keys()), lost=len(b.keys() - a.keys()),
+                    earlier=sum(a[k] < b[k] for k in both), later=sum(a[k] > b[k] for k in both),
+                    new_lines=len(self.hits - previous.hits), lost_lines=len(previous.hits - self.hits),
+                    warning_gain=len(self.warnings - previous.warnings),
+                    warning_loss=len(previous.warnings - self.warnings))
+
+
+def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, references, after):
+    require(type(after) is int and after >= 0 and (not after or references))
+    rules, compiled = policy_for(policy)
+    version = digest(["review-hour-v1", flows, FIELDS, CONTEXT, rules])
+    base = digest(["review-hour-anchor-v1", flows])
+    reviewed = read_feedback(feedback, now)
+    graded = read_feedback(warning_feedback, now)
+    pending = {}
+    chain = sha256()
+    follow = FollowUp()
+    counts = Counter(dict.fromkeys(("events", "hours", "protected", "reviews", "normal", "incident",
+                                    "unreviewed", "wait_seconds", "before_hour_end", "warnings",
+                                    "warning_incident", "warning_normal", "warning_unreviewed"), 0))
+    exposure = [dict(matched=0, selected=0, changed_event=0, changed_time=0) for _ in compiled]
+    actors, warned = set(), set()
+    cards, more = [], False
+
+    def stream():
+        rows = flow.read_rows(path, now) if flows else activities(path, now)
+        for i, row in enumerate(rows, 1):
+            require(row[0] // HOUR < int(now // HOUR))
+            chain.update(canonical(row) + b"\n")
+            pending[i] = row, chain.hexdigest()
+            yield row[:4]
+
+    for hour in hours(stream()):
+        begin = counts["events"] + 1
+        end = begin + hour.size
+        counts["events"] += hour.size
+        counts["hours"] += 1
+        selected = [hour.anchor]
+        second = choose(hour, compiled)
+        if second is not None:
+            selected.append(second)
+            matching = [j for j, patch in enumerate(compiled) if patch.applies(hour.context)]
+            for j in matching:
+                exposure[j]["matched"] += 1
+            if matching:
+                j = matching[-1]
+                prior = choose(hour, compiled[:j])
+                exposure[j]["selected"] += 1
+                exposure[j]["changed_event"] += int(prior[0] != second[0])
+                exposure[j]["changed_time"] += int(prior[1] != second[1])
+        require(len(selected) == min(2, hour.size))
+        proposals = {}
+        last = begin - 1
+        for line, issued in selected:
+            while last + 1 < end and pending[last + 1][0][0] < issued:
+                last += 1
+            require(begin <= line <= last and line not in proposals)
+            protected = line == hour.anchor[0]
+            row = pending[line][0]
+            ticket = digest([base if protected else version, line, issued, pending[last][1]])
+            counts["protected"] += int(protected)
+            counts["reviews"] += 1
+            counts["before_hour_end"] += int(issued % HOUR != 0)
+            counts["wait_seconds"] += issued - row[0]
+            verdict = "unreviewed"
+            if ticket in reviewed:
+                stamp, verdict = reviewed.pop(ticket)
+                require(stamp >= issued)
+                if verdict == "incident":
+                    actors.add(row[1])
+                    follow.submit((row[1], row[3]), ticket, issued, stamp)
+            audit.add(line, row[1], verdict, issued)
+            counts[verdict] += 1
+            proposals[line] = dict(ticket=ticket, issued=issued, protected=protected, verdict=verdict)
+        for i in range(begin, end):
+            row, prefix = pending.pop(i)
+            t, actor, _, action = row[:4]
+            source = follow.match((actor, action), t)
+            card = proposals.get(i, {})
+            if source is not None:
+                ticket = digest(["follow-up-v1", version, i, prefix, source])
+                result = "unreviewed"
+                if ticket in graded:
+                    stamp, result = graded.pop(ticket)
+                    require(stamp >= t)
+                    require(card.get("verdict", "unreviewed") in ("unreviewed", result))
+                    if result == "incident":
+                        warned.add(actor)
+                audit.add(i, actor, result)
+                counts["warnings"] += 1
+                counts["warning_" + result] += 1
+                card.update(warning_ticket=ticket, warning_verdict=result, based_on=source[1], ready=source[0])
+            if card and references and i > after:
+                if len(cards) < flow.MAX_REFERENCES:
+                    cards.append(dict(line=i, **card))
+                else:
+                    more = True
+    require(counts["events"] and not pending and not reviewed and not graded)
+    audit.fingerprint = chain.digest()
+    counts.update(subjects=len(actors), warned_subjects=len(warned))
+    state = ("normal_warning" if counts["warning_normal"] else
+             "incomplete" if counts["unreviewed"] or counts["warning_unreviewed"] else
+             "no_confirmed_warning" if not counts["warning_incident"] else "independent_validation_required")
+    report = dict(mode="offline_hourly_review", policy=version, counts=dict(counts), state=state)
+    for row in exposure:
+        row["status"] = ("no_examples" if not row["matched"] else
+                         "superseded" if not row["selected"] else
+                         "no_change" if not row["changed_event"] and not row["changed_time"] else "changed")
+    report["rules"] = exposure
+    if references:
+        report.update(references=cards, more=more)
+    return report
+
+
+def review(path, now, *, flows=False, policy=None, feedback=None, warning_feedback=None, references=False,
+           after=0, compare=None, baseline_feedback=None, baseline_warning_feedback=None):
+    require(compare in (None, "multiscale"))
+    require(compare or (baseline_feedback is None and baseline_warning_feedback is None))
+    audit = Evidence()
+    outcome = _run(path, now, audit, flows=flows, policy=policy, feedback=feedback,
+                   warning_feedback=warning_feedback, references=references, after=after)
+    if not compare:
+        return outcome
+    previous = Evidence()
+    baseline = _run(path, now, previous, flows=flows, policy=None, feedback=baseline_feedback,
+                    warning_feedback=baseline_warning_feedback, references=references, after=after)
+    current, prior = outcome["counts"], baseline["counts"]
+    require(current["reviews"] == prior["reviews"])
+    delta = audit.changes(previous)
+    incomplete = any(data["unreviewed"] or data["warning_unreviewed"] for data in (current, prior))
+    if incomplete:
+        state = "incomplete"
+    elif (any(delta[k] for k in ("lost", "lost_lines", "later", "warning_loss"))
+          or current["normal"] > prior["normal"] or current["warning_normal"] > prior["warning_normal"]):
+        state = "confirmed_regression"
+    elif not delta["gain"] or not delta["warning_gain"]:
+        state = "no_joint_improvement"
+    else:
+        state = "independent_validation_required"
+    outcome.update(baseline=baseline, comparison=dict(changes=delta, state=state))
+    return outcome

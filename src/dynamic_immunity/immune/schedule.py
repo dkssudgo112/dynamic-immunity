@@ -75,7 +75,7 @@ def _signature(t, peer, action, past, first, seen):
     return sum(1 << i for i, flag in enumerate(flags) if flag)
 
 
-def slots(rows):
+def slots(rows, *, observe=None):
     """Ordered (completion second, actor, peer, action). No cross-recording state."""
     history = defaultdict(lambda: deque(maxlen=12))
     active = defaultdict(lambda: deque(maxlen=12))
@@ -98,6 +98,8 @@ def slots(rows):
                 while prior and window - prior[0] > 12:
                     prior.popleft()
                 bits = _signature(t, peer, action, history[actor], actor not in present, len(prior))
+                if observe is not None:
+                    observe(line, bits)
                 options.setdefault(bits, line)
                 if trigger is None and bits & 2:
                     trigger = line
