@@ -1,0 +1,22 @@
+{
+  "201504.zip": {
+    "bytes": 215105453,
+    "sha256": "c07712feb420d9d3ab3df766bbc3e73024bcd2a368212afb7b6e7e7a4ac35063"
+  },
+  "201505.zip": {
+    "bytes": 229783909,
+    "sha256": "6e367717563a09378dbeeb04653daef45cca0a891f592ba66e8e5d71c53c4a07"
+  },
+  "201506.zip": {
+    "bytes": 206850329,
+    "sha256": "785aec421a4d530a186c11468258d0b6e3c606bfa7b03feca0ea452a62fb7dcd"
+  },
+  "201507.zip": {
+    "bytes": 204662094,
+    "sha256": "248df50cb1d16ed1def384b16754f56fd72974aa919dd52b70406c8aba786b5c"
+  },
+  "transactions.tgz": {
+    "bytes": 278576638,
+    "sha256": "e9f589a0958f40d60f81b1a2e8428db86e00c05755caf44fb055827976c0efa2"
+  }
+}

@@ -20,10 +20,13 @@ class Audit:
         require(isinstance(data, dict))
         self.corrected = data.get("format") == "di.corroboration.v3"
         self.rehearsed = data.get("format") == "di.corroboration.v5"
-        self.ordered = self.rehearsed or data.get("format") == "di.corroboration.v4"
+        self.invariant = data.get("format") == "di.corroboration.v6"
+        self.ordered = self.invariant or self.rehearsed or data.get("format") == "di.corroboration.v4"
         keys = ("format", "fields", "missing_action", "stages")
         if self.ordered:
-            keys += ("extensions", "replays") if self.rehearsed else ("extensions",)
+            keys += ("extensions",)
+            if self.rehearsed or self.invariant:
+                keys += ("conditions" if self.invariant else "replays",)
         exact(data, (*keys, "edits") if self.corrected else keys)
         require(self.ordered or self.corrected or data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
         self.timed = data["format"] != "di.corroboration.v1"
@@ -32,7 +35,12 @@ class Audit:
         if self.ordered:
             from .episode_order import Diagnostics
             self.witness = OrderWitness(missing)
-            if self.rehearsed:
+            if self.invariant:
+                from ..immune.invariance import InvariantPolicy
+                from .invariance import ConflictAudit
+                self.policy = InvariantPolicy(data["stages"], data["extensions"], data["conditions"])
+                self.conflicts = ConflictAudit(self.policy)
+            elif self.rehearsed:
                 from ..immune.rehearsal import ReplayPolicy
                 self.policy = ReplayPolicy(data["stages"], data["extensions"], data["replays"])
             else:
@@ -99,12 +107,15 @@ class Audit:
         evidence = project(proof.values, range(len(self.policy.fields)))
         verdict = ("normal", "incident", "unreviewed").index(grade)
         self.all_cases.add(evidence, verdict)
+        if self.invariant:
+            self.conflicts.observe(stage, proof.values, verdict)
         if self.ordered:
             self.diagnostics.add(proof.values, verdict)
             extension = stage
-            if self.rehearsed:
-                card["replay"] = max(0, stage - self.policy.original_count)
-                if card["replay"]:
+            if self.rehearsed or self.invariant:
+                key = "invariant" if self.invariant else "replay"
+                card[key] = max(0, stage - self.policy.original_count)
+                if card[key]:
                     extension = 0
             card["extension"] = max(0, extension - len(self.policy.parent.rules))
         if self.timed:
@@ -177,6 +188,8 @@ class Audit:
                          all_cases=self.all_cases.report())
         result = dict(state=state, policy=self.version, counts=dict(counts), fired=self.stages,
                       stages=checks, contrasts=contrasts)
+        if self.invariant:
+            result["conflicts"] = self.conflicts.report()
         if self.ordered:
             result["order"] = self.diagnostics.report(counts["opportunities"])
         if self.timed:

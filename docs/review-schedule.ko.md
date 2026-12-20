@@ -468,3 +468,60 @@ immunity review-schedule verify.jsonl --hourly \
 ```
 
 `replacement.changes`의 정탐 손실과 신규 오탐, `replacement.first_warning`의 주체 손실과 지연을 확인한다. 기존 오탐이 남아도 안전하다고 간주하지 않는다. 수치가 개선된 비교안도 독립 검증과 담당자 승인 전에는 운영 환경에 적용하지 않는다.
+
+## 이전 관찰에서 어떤 차이를 허용할지 학습하기
+
+같은 유형의 위험이 한 번은 사건 직후, 한 번은 한참 뒤에 발생할 때 기존 관찰이 전부 일치해야만 경보하는 방식은 한쪽을 놓칠 수 있다. 이 기능은 기존 검토와 경보는 유지하면서 어떤 차이를 허용해도 정상과 구분할 수 있는지 검사한다.
+
+`di.corroboration.v4` 형식의 비교안과 해당 버전으로 판정한 독립 기록을 준비한다. 이전 순서 조건은 그대로 유지한다. 다음 예시는 세 기간에 기록이 한 개씩 있는 경우다. 한 기간에 1~16개씩 넣을 수 있다. 첫 `fit_records`개가 학습, 다음 `feedback_records`개가 오류 확인, 나머지가 채택 확인이다. 한 기간의 마지막 기록이 완전히 끝나고 다음 기간이 시작해야 한다. 세 기간의 기록은 중복될 수 없다. 후보 수는 판정 대기까지 합쳐 50,000건 이하다.
+
+```json
+{
+  "format": "di.invariance-study.v1",
+  "fit_records": 1,
+  "feedback_records": 1,
+  "rounds": [
+    {"detail":[61], "drop":[48,141,255], "minimum":2, "rank":"contrasts"},
+    {"detail":[45], "drop":[16,32,48], "minimum":2, "rank":"contrasts"}
+  ]
+}
+```
+
+```sh
+immunity learn-corroboration --parent v4.json --plan context.json \
+  --history fit.jsonl fit.review fit.warning fit.candidate \
+  --history feedback.jsonl feedback.review feedback.warning feedback.candidate \
+  --history check.jsonl check.review check.warning check.candidate
+```
+
+`detail`은 기존 64개 중 순서·간격 항목 번호 32~63을 1~12개, 오름차순으로 지정한다. `drop`에는 서로 다른 조합 세 가지를 넣는다. 각 조합은 아래 번호의 합이다. 예를 들어 48은 경과 시간(16)과 위험 확정 반복 여부(32)의 차이를 허용한다.
+
+| 번호 | 일치 조건에서 뺄 수 있는 묶음 | 기존 항목 번호 |
+|---:|---|---|
+| 1 | 상대 일치 | 0, 1 |
+| 2 | 행위 일치 | 2, 3 |
+| 4 | 직전 활동과 간격 | 5~7 |
+| 8 | 활동량·상대 수·행위 수 | 8~12 |
+| 16 | 확정 이후 경과 시간 | 13, 14 |
+| 32 | 위험 확정 반복 여부 | 15 |
+| 64 | 간격의 규칙성 | 19 |
+| 128 | 정상 관찰의 분포와 시각 | 20, 21, 23~31 |
+
+행위 정보 누락(4), 앞선 정탐·오탐(16·17), 중간 정상 판정(18), 정상 간격 근거 유무(22)는 유지한다. 기존처럼 선행 정탐 또는 정상 간격 근거가 있어야 한다. `minimum`은 서로 다른 주체 2~6개다. 남긴 항목이 같은 정상 사례와 대조하고 새 관찰까지 같으면 정상이나 미확인 한 건도 거부한다. 서로 다른 원래 조합 두 개 이상에서 위험이 확인돼야 한다.
+
+`rank`는 전체 위험 수(`volume`), 구분한 혼합 위험 수(`contrasts`), 가장 큰 조합 밖의 위험 수(`transfer`), 주체 수(`actors`), 원래 입력 조합 수(`diversity`) 중 우선할 기준이다. 회차별로 하나만 선택한다. 확인에 실패해도 같은 회차를 다시 사용하지 않는다. `rounds`는 최대 네 회다. 비어 있으면 요약만 반환한다.
+
+- `rounds[].options`가 0이면 시도할 수 있는 조건이 없었다. `different_selection`과 `different_rule`은 직전 개정과 같은 출발점에 첫 학습법과 이번 관찰을 썼을 때 선택과 오류 확인 결과가 바뀌는지를 보여 준다.
+- `confirmation`에서 별도 시기의 최종 확인 결과를 본다. 각 `matched`는 정탐, 오탐, 미확인 건수다. 이 단계에서는 기각만 가능하다. 마지막 확인에서도 정탐을 추가하고 정상 근거와 신규 오탐·미확인 0을 충족한 조건만 여섯 번째 형식의 `policy`로 나온다. 외부 모델 호출은 없다.
+- `policy`가 있으면 그 객체만 `v6.json`으로 저장한다. 독립된 새 기록에 대해 각 비교안의 검토표를 따로 판정하고 비교한다.
+
+```sh
+immunity review-schedule verify.jsonl --hourly \
+  --feedback verify.review --warning-feedback verify.warning \
+  --corroborate v6.json --candidate-feedback verify.v6 \
+  --baseline-corroborate v4.json --baseline-candidate-feedback verify.v4
+```
+
+`corroboration.conflicts`는 새 조건별로 오탐을 줄일 때의 손실을 집계한다. 오탐을 모두 제외할 수 있는 미사용 항목 한 개를 추가한다고 가정하고, 다른 규칙도 잡는 정탐(`shared_incident`)을 제외한 실제 손실 수(`lost`)를 보여 준다. `overlapping_normal`이면 다른 규칙도 같은 오탐을 내므로 그 조건만 좁혀서는 제거할 수 없다. 미확인이 남은 조건에는 대안을 표시하지 않는다. `retrospective_only`는 사후 진단이다. 그 결과를 사용해 다음 조건을 만들면 해당 기록은 새 평가에서 제외한다.
+
+운영 규칙은 바뀌지 않는다. 실제 배포 전에는 독립된 평가 기록에서 경보 손실과 최초 경보 지연, 정상 사례와 미확인을 다시 확인하고 담당자 승인을 받는다.
