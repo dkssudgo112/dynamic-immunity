@@ -360,3 +360,61 @@ immunity learn-corroboration --parent capture-order.json --plan preview-order.js
 - 한 단계에서 조건 하나를 더하거나 보류한다. `policy`가 있는 경우에만 파일로 분리해 다음 기간에서 별도 판정한다. `extension`이 0이면 추가한 조건의 경보가 아니다. `normal_warning`이면 기존 규칙까지 포함해 정상 경보가 남아 있다.
 
 교체 검증에는 새 규칙과 해당 판정표를 주고 `--baseline-corroborate parent.json`과 원래 판정표를 함께 준다. 정탐이나 최초 시각을 잃거나 새 정상 경보가 있으면 `confirmed_regression`이다. [개발과 이후 기간의 차이](hyperagents.ko.md#같은-입력의-위험과-정상을-사건-순서로-구분할-수-있는가)를 확인한다. 운영 변경에는 독립 검증과 담당자 승인이 필요하다.
+
+## 같은 우선순위에서 다음 검토 대상으로 무엇을 고를지 학습하기
+
+`review-schedule --hourly --policy`에서 `di.hourly-acquisition.v1` 형식을 사용하면 이전 검토 결과로 두 번째 자리를 고를 수 있다. 첫 검토의 사건과 시각, 두 번째 마감 시각, 기존 최고점은 유지한다. 동점이 없으면 선택이 달라지지 않는다. 이 기능은 로컬 검토용이며 모델을 부르지 않는다.
+
+### 1. 과거 판정을 어느 범위에서 모을지 지정하기
+
+아래는 [동점 검증](hyperagents.ko.md#동점에서-다른-사례를-검토하면-주체와-경보를-지킬-수-있는가)의 위험 우선 비AI 대조다. 운영에 승인된 정책이 아니다. 예를 들어 `ties.json`으로 저장한다.
+
+```json
+{
+  "format": "di.hourly-acquisition.v1",
+  "projection": [0, 1, 3, 5, 6, 7, 13, 15],
+  "detail": [0, 1, 3, 4, 7, 8],
+  "minimum": 2,
+  "days": 7,
+  "weights": [2, 5, 1, 1, 0, 0, 2, 0, 0, 0],
+  "margin": 0
+}
+```
+
+| 항목 | 의미 |
+|---|---|
+| `projection` | 기존 검토 관찰값 16개 중 같은 집단으로 묶을 번호 2~8개 |
+| `detail` | 추가 관찰값 12개 중 그 집단을 더 세분화할 번호 1~6개 |
+| `minimum` | 집단별 위험 비율을 적용하기 위한 최소 판정 수 1~12개 |
+| `days` | 효력이 생긴 판정을 참조할 기간 1~30일 |
+| `weights` | 아래 순서에 맞는 −16~16 정수 열 개 |
+| `margin` | 기존 후보의 점수보다 더 높아야 할 기준 0~3,200 |
+
+번호는 0부터 시작하고 오름차순으로 한 번씩만 쓴다. [기존 16개 항목](../src/dynamic_immunity/immune/schedule.py)은 활동 간격과 기록 길이, 새 대상과 행위 등을 나타낸다. [추가 12개 항목](../src/dynamic_immunity/immune/acquisition.py)은 직전 대상·행위·둘 모두의 일치, 대상·행위의 복귀, 대상·행위의 연속, 간격 단축·증가·유지, 앞선 두 시점 존재, 행위 누락 순서다. 같은 초의 사건은 서로를 직전 사례로 쓰지 않는다. 일반 활동에서 64자리 0인 행위는 추가 순서 비교에서 결측으로 둔다.
+
+열 개의 가중치는 집단 위험률, 세분화한 집단의 위험률, 두 비율의 절대 차이, 양쪽 판정 존재, 새 세부 유형, 두 집단의 다수 판정 차이, 위험만 확인한 세부 집단, 처음 보는 집단, 짧은 시간의 집중 활동, 직전 대상과 일치하지 않음 순이다. 직전 대상이 없는 행도 마지막 항목이 참이 된다. 비율은 위험과 정상에 한 건씩 더해 백분율의 정수 부분을 구한다. 표본이 부족하면 집단은 50, 세부 집단은 상위 집단의 값을 쓴다. 논리값은 0 또는 100이다. 점수 차이가 기준과 같으면 기존 검토를 유지한다.
+
+### 2. 실제 선택한 행의 판정만 돌려주기
+
+```sh
+immunity review-schedule events.jsonl --hourly --policy ties.json \
+  --show-references > pending.json
+```
+
+원본을 닫힌 시간까지 누적해 읽고, 발급한 검토표의 판정이 올 때마다 같은 명령에 `--feedback selected.jsonl`을 추가해 다시 계산한다. 효력이 생긴 판정이 바뀌면 그 뒤의 두 번째 검토표가 달라질 수 있다. 실제로 발급한 표와 시각을 보존한다. 이전 판정 이력에 묶인 표를 새 선택에 가져오면 거부한다. 한 번에 모든 후속 표를 미리 확정하지 않는다. 첫 검토표는 원래 일정과 같은 표를 사용한다.
+
+선택에 사용하는 판정은 발급 한 시간 뒤와 실제 검토 완료 중 늦은 시각을 **지난 뒤**에만 읽는다. 후속 경보의 판정은 결과 평가에만 쓴다. 다른 경로가 고른 행이나 검토하지 않은 행의 정답을 학습에 넣지 않는다.
+
+### 3. 합계가 좋아져도 잃은 경보가 있는지 확인하기
+
+```sh
+immunity review-schedule events.jsonl --hourly --policy ties.json \
+  --feedback selected.jsonl --warning-feedback selected-warnings.jsonl \
+  --compare multiscale --baseline-feedback original.jsonl \
+  --baseline-warning-feedback original-warnings.jsonl
+```
+
+- `acquisition.counts`는 최고점 동점 수(`ties`), 28개 값이 다른 후보가 함께 있던 수(`distinct`), 실제 변경 수(`changed`)를 표시한다. `informed`와 `changed_with_history`는 당시 참조 기간에 효력이 생긴 판정이 한 건 이상 있었는지를 센다. 이번 선택에 특정 판정이 원인이었다는 의미는 아니다.
+- `acquisition.original`과 `refined`는 16개와 28개 관찰값의 동일 입력에 양쪽 판정이 섞인 수다. 위험이 확인된 뒤에만 쓰는 별도 후속 관찰 32개·64개와 구분한다.
+- `comparison.changes`에 새 검토와 대체된 위험, 주체별 검토 시각과 후속 정탐 손익이 나온다. `comparison.warnings`는 사라진 오탐과 새 오탐, 처음 경보한 주체의 이득·손실·시각 변화를 별도로 표시한다. 한 정상 경보가 사라져도 다른 정상 행에 새 경보가 생기면 기각한다.
+- 판정 누락은 `incomplete`, 기존 보호 손실은 `confirmed_regression`, 공동 이득 부족은 `no_joint_improvement`다. 수치가 좋아져도 독립 검증과 담당자 승인이 필요하다.

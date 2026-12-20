@@ -1,0 +1,12 @@
+{
+  "201511.zip": {
+    "url": "https://www.takakura.com/Kyoto_data/new_data201704/2015/201511.zip",
+    "bytes": 216323865,
+    "sha256": "fcf13118bec2144cca8acd1b05265d29861bc1021bf1dae1b9cbdcb51b0b487b"
+  },
+  "HI-Small_Trans.csv.zip": {
+    "url": "https://huggingface.co/datasets/eexzzm/IBM-Transactions-for-Anti-Money-Laundering-HI-Small-Trans/resolve/6412f57ab89c9c28633ce5e837eca4c9a35c5dbe/HI-Small_Trans.csv.zip",
+    "bytes": 91084571,
+    "sha256": "4407435ec99e37262294b3d4e317f3adcb8a89caa0df66927d1c6ba4f46e8080"
+  }
+}

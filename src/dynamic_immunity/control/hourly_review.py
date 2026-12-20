@@ -7,10 +7,12 @@ from heapq import heappop, heappush
 from pathlib import Path
 
 from . import flow_review as flow
+from .acquisition import Acquisition, warning_changes
 from .corroboration import Audit, Replacement
 from .flow_evidence import read_feedback
 from .model import canonical, digest, exact, parse, require
 from .review_schedule import activities
+from ..immune import acquisition
 from ..immune.hourly import CONTEXT, FIELDS, HOUR, LIFE, choose, compile_patch, hours
 
 
@@ -19,6 +21,8 @@ def policy_for(path):
         return [], []
     with Path(path).open("rb") as stream:
         obj = parse(stream.read(16385), 16384)
+    if type(obj) is dict and obj.get("format") == acquisition.FORMAT:
+        return acquisition.validate(obj), []
     exact(obj, ("format", "fields", "context", "rules"))
     require(obj["format"] == "di.hourly.v1" and obj["fields"] == list(FIELDS) and obj["context"] == list(CONTEXT))
     require(type(obj["rules"]) is list and len(obj["rules"]) <= 16)
@@ -52,16 +56,22 @@ class Evidence:
         self.verdicts = {}
         self.hits = set()
         self.warnings = set()
+        self.false = set()
+        self.warning_time = {}
         self.first = {}
         self.fingerprint = None
 
-    def add(self, line, actor, verdict, issued=None):
+    def add(self, line, actor, verdict, issued=None, *, observed=None):
         if verdict == "unreviewed":
             return
         require(self.verdicts.setdefault(line, verdict) == verdict)
+        if issued is None and verdict == "normal":
+            self.false.add(line)
         if verdict == "incident":
             if issued is None:
                 self.warnings.add(line)
+                if observed is not None:
+                    self.warning_time.setdefault(actor, observed)
             else:
                 self.hits.add(line)
                 self.first.setdefault(actor, issued)
@@ -85,6 +95,7 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
     require(type(after) is int and after >= 0 and (not after or references))
     rules, compiled = policy_for(policy)
     version = digest(["review-hour-v1", flows, FIELDS, CONTEXT, rules])
+    adaptive = Acquisition(rules, flows=flows) if type(rules) is dict else None
     base = digest(["review-hour-anchor-v1", flows])
     reviewed = read_feedback(feedback, now)
     graded = read_feedback(warning_feedback, now)
@@ -121,13 +132,15 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
             pending[i] = row, chain.hexdigest()
             yield row[:4]
 
-    for hour in hours(stream()):
+    for hour in hours(stream(), capture=adaptive.ties.observe if adaptive else None):
         begin = counts["events"] + 1
         end = begin + hour.size
         counts["events"] += hour.size
         counts["hours"] += 1
         selected = [hour.anchor]
         second = choose(hour, compiled)
+        if adaptive:
+            second = adaptive.choose(hour, second)
         if second is not None:
             selected.append(second)
             matching = [j for j, patch in enumerate(compiled) if patch.applies(hour.context)]
@@ -148,7 +161,10 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
             require(begin <= line <= last and line not in proposals)
             protected = line == hour.anchor[0]
             row = pending[line][0]
-            ticket = digest([base if protected else version, line, issued, pending[last][1]])
+            identity = [base if protected else version, line, issued, pending[last][1]]
+            if adaptive and not protected:
+                identity.append(adaptive.learner.chain.hexdigest())
+            ticket = digest(identity)
             counts["protected"] += int(protected)
             counts["reviews"] += 1
             counts["before_hour_end"] += int(issued % HOUR != 0)
@@ -157,6 +173,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
             if ticket in reviewed:
                 stamp, verdict = reviewed.pop(ticket)
                 require(stamp >= issued)
+                if adaptive:
+                    adaptive.submit(line, issued, stamp, verdict)
                 if extra is not None:
                     extra.record(line, row, ticket, issued, stamp, verdict)
                 if replacement is not None:
@@ -187,7 +205,7 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                     require(card.get("verdict", "unreviewed") in ("unreviewed", result))
                     if result == "incident":
                         warned.add(actor)
-                audit.add(i, actor, result)
+                audit.add(i, actor, result, observed=t)
                 counts["warnings"] += 1
                 counts["warning_" + result] += 1
                 card.update(warning_ticket=ticket, warning_verdict=result, based_on=source[1], ready=source[0])
@@ -220,6 +238,8 @@ def _run(path, now, audit, *, flows, policy, feedback, warning_feedback, referen
                          "superseded" if not row["selected"] else
                          "no_change" if not row["changed_event"] and not row["changed_time"] else "changed")
     report["rules"] = exposure
+    if adaptive:
+        report["acquisition"] = adaptive.report()
     if extra is not None:
         report["corroboration"] = extra.report()
         if replacement is not None:
@@ -248,10 +268,12 @@ def review(path, now, *, flows=False, policy=None, feedback=None, warning_feedba
     current, prior = outcome["counts"], baseline["counts"]
     require(current["reviews"] == prior["reviews"])
     delta = audit.changes(previous)
+    guard = warning_changes(audit, previous) if "acquisition" in outcome else {}
     incomplete = any(data["unreviewed"] or data["warning_unreviewed"] for data in (current, prior))
     if incomplete:
         state = "incomplete"
-    elif (any(delta[k] for k in ("lost", "lost_lines", "later", "warning_loss"))
+    elif (any(guard.get(k) for k in ("new_normal", "lost", "later"))
+          or any(delta[k] for k in ("lost", "lost_lines", "later", "warning_loss"))
           or current["normal"] > prior["normal"] or current["warning_normal"] > prior["warning_normal"]):
         state = "confirmed_regression"
     elif not delta["gain"] or not delta["warning_gain"]:
@@ -259,4 +281,6 @@ def review(path, now, *, flows=False, policy=None, feedback=None, warning_feedba
     else:
         state = "independent_validation_required"
     outcome.update(baseline=baseline, comparison=dict(changes=delta, state=state))
+    if guard:
+        outcome["comparison"]["warnings"] = guard
     return outcome

@@ -52,7 +52,7 @@ class Hour:
     size: int = 0
 
 
-def hours(rows):
+def hours(rows, *, capture=None):
     """Summarize closed windows once. The same signature can be kept once per frame."""
     bank = {}
     features = {}
@@ -83,12 +83,15 @@ def hours(rows):
         hour.size += slot.size
         require(hour.size <= LIMIT)
         for i in lines:
-            _, who, _, verb = bank.pop(i)
+            row = bank.pop(i)
+            _, who, _, verb = row
             bits = features.pop(i)
             if i != hour.anchor[0]:
                 extra = (who != actor, who not in seen, counts[who] >= 3, verb != action)
                 bits |= sum(1 << (j + len(BASE)) for j, flag in enumerate(extra) if flag)
                 options.setdefault(bits, i)
+            if capture is not None:
+                capture(i, row, bits, i == hour.anchor[0])
         seen.update(counts)
         hour.frames.append((slot.end, options))
     if hour is not None:

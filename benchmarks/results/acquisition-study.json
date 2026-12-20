@@ -1,0 +1,3196 @@
+{
+  "answers": {
+    "1s": {
+      "output": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 700,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          8,
+          12,
+          3,
+          -2,
+          -5,
+          -3,
+          10,
+          -12,
+          1,
+          1
+        ]
+      },
+      "request": "1974b92e4f94b25fa89bf7e718e9938d108c74f29e5f60e33530f9b40d28fb3e",
+      "seconds": 10.811,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.021055,
+        "estimated_calls": 0,
+        "input": 881,
+        "output": 555
+      }
+    },
+    "2b": {
+      "output": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 900,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          10,
+          13,
+          4,
+          2,
+          1,
+          -5,
+          11,
+          -14,
+          1,
+          -2
+        ]
+      },
+      "request": "6c8803e013041a1109823b8f65993ae96196e5814f10c628a8608f0cc13e1f61",
+      "seconds": 8.774,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.023,
+        "estimated_calls": 0,
+        "input": 1072,
+        "output": 588
+      }
+    },
+    "2s": {
+      "output": {
+        "days": 14,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 1300,
+        "minimum": 8,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          12,
+          14,
+          -4,
+          -2,
+          -10,
+          -14,
+          10,
+          -16,
+          2,
+          -3
+        ]
+      },
+      "request": "c188a03e3e69dbe28a503ff1e82e10ae07ce2b3882ba338dbba39867c8200988",
+      "seconds": 8.686,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.02309,
+        "estimated_calls": 0,
+        "input": 1120,
+        "output": 583
+      }
+    },
+    "3b": {
+      "output": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 800,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          10,
+          13,
+          4,
+          1,
+          0,
+          -5,
+          12,
+          -14,
+          1,
+          -2
+        ]
+      },
+      "request": "0544fd6099725d6354dc76136bad195c132d023b9258033622cf1ce94ea6ce28",
+      "seconds": 9.162,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.023955,
+        "estimated_calls": 0,
+        "input": 1263,
+        "output": 588
+      }
+    },
+    "3s": {
+      "output": {
+        "days": 10,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 2400,
+        "minimum": 10,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "request": "542b41ee15ba17119a39f226acb0e8bcb3a12f632ea6722fd20324198f040c22",
+      "seconds": 8.152,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.02461,
+        "estimated_calls": 0,
+        "input": 1364,
+        "output": 593
+      }
+    },
+    "4b": {
+      "output": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 700,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          8,
+          12,
+          3,
+          -2,
+          -5,
+          -3,
+          10,
+          -12,
+          1,
+          1
+        ]
+      },
+      "request": "14069d35af386afb0237616f4c7708dfb450743d145a217951c751e68ba360b3",
+      "seconds": 6.856,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.02185,
+        "estimated_calls": 0,
+        "input": 1454,
+        "output": 486
+      }
+    },
+    "4s": {
+      "output": {
+        "days": 7,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "margin": 3200,
+        "minimum": 12,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "request": "09dae870b438099958f8b59c7358f5b40de0bed27b86ef5a6603cde73d8b2127",
+      "seconds": 8.923,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.02583,
+        "estimated_calls": 0,
+        "input": 1608,
+        "output": 593
+      }
+    }
+  },
+  "inputs": "6e2058e7343066c5db107140e26e0fb96ba5ad5a2c8f56a28b3dce951162c344",
+  "model": "gpt-5.5",
+  "seal": "4b44890acff511b5a6686b6f607930fe9e544cb89878f34fd6500b6cf4d22ca7",
+  "trial": {
+    "calls": 7,
+    "development": {
+      "247b1f40b02c62bb": [
+        {
+          "change": {
+            "changed": 180,
+            "gain": 6,
+            "lost": 8,
+            "new_normal": 2,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 5,
+            "subjects": {
+              "earlier": 1,
+              "gain": 4,
+              "later": 1,
+              "lost": 1
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2589,
+            2561
+          ],
+          "dispatch": "1ef9ce292d76b5c5fd34b8d990cc82a7c52ea515c5e4cfe109b8f7ee3ae1710d",
+          "earliest": "e0d33556641a4c6b3754cbfae545c2f0b5042ccdff860e54e4f03b76b4366c37",
+          "grades": [
+            2598,
+            62466,
+            0
+          ],
+          "primary": "d5aea65668dc00f5854ab26d782506ee27a1d39ea393784c2735ca0e05f9054f",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            899,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 101,
+            "gain": 5,
+            "lost": 10,
+            "new_normal": 3,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 4,
+            "subjects": {
+              "earlier": 3,
+              "gain": 0,
+              "later": 0,
+              "lost": 6
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2776,
+            2771
+          ],
+          "dispatch": "66c29b8f2e3069c885ba830bc710f43befb1ad45cd00a62cbbc05cb703f156b3",
+          "earliest": "df13740bbf8e20d4ef1de51a16039fac885288e9e0fe712e57d5278d9b87b7be",
+          "grades": [
+            2780,
+            32956,
+            0
+          ],
+          "primary": "4edb7fb2a48456e3cad6d5f9400faebab3c59134ead782d2e04b8cbaabdbb053",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            674,
+            0
+          ]
+        }
+      ],
+      "332a95924146d04e": [
+        {
+          "change": {
+            "changed": 117,
+            "gain": 5,
+            "lost": 3,
+            "new_normal": 2,
+            "new_unknown": 0,
+            "primary_gain": 1,
+            "primary_lost": 0,
+            "removed_normal": 2,
+            "subjects": {
+              "earlier": 1,
+              "gain": 4,
+              "later": 0,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2593,
+            2565
+          ],
+          "dispatch": "679e63c363c5224b8c6d9e9deacef51e7cea82c9fc7d1dbc40fd2fbf150d9335",
+          "earliest": "980d8bb3873262951d49f66a443144e97a928acf760d018690e1e925ca8a121d",
+          "grades": [
+            2602,
+            62462,
+            0
+          ],
+          "primary": "6b00a0718f8ff11b64067010ca770896f070f04e0ee67f7262016ed1f0512683",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "cb01e50c55318b8ef8e2b3a73b74f917e48aedc9c97eee7ab3dcca0e6ea89270",
+          "warnings": [
+            416,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 116,
+            "gain": 24,
+            "lost": 29,
+            "new_normal": 6,
+            "new_unknown": 0,
+            "primary_gain": 6,
+            "primary_lost": 2,
+            "removed_normal": 12,
+            "subjects": {
+              "earlier": 7,
+              "gain": 4,
+              "later": 2,
+              "lost": 12
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 2,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2776,
+            2767
+          ],
+          "dispatch": "402bd2404180767e79beed19ba1996225fb495584c667bfa32f3ee5268c26495",
+          "earliest": "0a06fc7215bae8b5036809ad13067906363a2a5792dfd9ad44309c6688bc4664",
+          "grades": [
+            2780,
+            32956,
+            0
+          ],
+          "primary": "d19cd4242a22693e2c77a30cc7f5397246f0cfb4a85e3da009731b02e8de234e",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "1eb2a0912a89972b262401324b2a0bbcb6d847cdb34c4f3408c7cad70f3545e2",
+          "warnings": [
+            930,
+            669,
+            0
+          ]
+        }
+      ],
+      "34c6f8cc11e79b41": [
+        {
+          "change": {
+            "changed": 2,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "7550ca08415bbc89e42b6bdf27312edf5f323b04f759f8b60447fd47a5ecca92",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 3,
+            "gain": 1,
+            "lost": 1,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2781,
+            2776
+          ],
+          "dispatch": "1050646f0233b01a634d48f9c692089107ea37381ab51bc64d74725678f88d26",
+          "earliest": "952fd46d31bb66b4e6c504e947a89e4e4606b474e2e0352a45d527cb45a0c21b",
+          "grades": [
+            2785,
+            32951,
+            0
+          ],
+          "primary": "e59a1a37b1b59ff0f8a5738a0adab97f1fadbbed9b0b6b1abcacbc8919c93352",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            675,
+            0
+          ]
+        }
+      ],
+      "364430aa39c44470": [
+        {
+          "change": {
+            "changed": 7,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "3567ecd6ff763584cd85627899b8494ceec4100ad60eb8fd936a4e00511ab9c0",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 7,
+            "gain": 2,
+            "lost": 4,
+            "new_normal": 1,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 2,
+            "subjects": {
+              "earlier": 1,
+              "gain": 0,
+              "later": 0,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2779,
+            2774
+          ],
+          "dispatch": "682d0c0636dbb26ef91f09a08904a2f54f9afc5ecfe84ade25bc4b273020dd83",
+          "earliest": "5c096bf31d030c1426b6c1ec40ea81a5d5648ee340ce90a261f4556f5fca862b",
+          "grades": [
+            2783,
+            32953,
+            0
+          ],
+          "primary": "2fb7b72bded585c9f08bc1311afdbc3a8b8f6d9d533ee3fe41ae4ec1d83f9b6f",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            674,
+            0
+          ]
+        }
+      ],
+      "377a35e451aa9092": [
+        {
+          "change": {
+            "changed": 127,
+            "gain": 6,
+            "lost": 2,
+            "new_normal": 3,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 2,
+              "gain": 4,
+              "later": 0,
+              "lost": 1
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2595,
+            2567
+          ],
+          "dispatch": "d100db2eccebfbec9f2b1ec45ec69bbaf91a9da62a294d7e343aa192d27039b3",
+          "earliest": "bcd3296b1e9e9e729b9b2a8187f0740b8cb0eeb8f939e0b4fc94e8506f16a2dc",
+          "grades": [
+            2604,
+            62460,
+            0
+          ],
+          "primary": "8636e663652876a04bc4bfde0bf875ef7dd9221a44d36dff1cbc13671a39ba46",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            904,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 65,
+            "gain": 4,
+            "lost": 7,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 2,
+              "gain": 1,
+              "later": 0,
+              "lost": 4
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2778,
+            2773
+          ],
+          "dispatch": "047f19578a1d0f69407977d7f8aa520f6fae61e1bdeeaf2445459033309dc9e8",
+          "earliest": "09b97ffdfba4c8326b689703ad3df847d93c05a454532e5a792e655b9dcf9185",
+          "grades": [
+            2782,
+            32954,
+            0
+          ],
+          "primary": "77557db92e5d7078116358716630558d6eca560525827ad8cef150b2c63701c6",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            674,
+            0
+          ]
+        }
+      ],
+      "434376772bd5cd4b": [
+        {
+          "change": {
+            "changed": 3,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "74795fa22f9da95f7de59324a9d7c904c23c0ab2a9f9852ddfc147897b785a8c",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 10,
+            "gain": 4,
+            "lost": 4,
+            "new_normal": 1,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 1,
+              "gain": 1,
+              "later": 0,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2781,
+            2776
+          ],
+          "dispatch": "f43b985faa60bf708d33c70a5cff5cc41ced971f54650679cfc21c64b58534dd",
+          "earliest": "9c04e13ff56908f45123fc49a887923ef477b551367dee2b78c0fbefec893cf5",
+          "grades": [
+            2785,
+            32951,
+            0
+          ],
+          "primary": "d1797a20d5cfadcce62685aa0393fd424d9dfa7766991137b09943f3d7eddfc5",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            675,
+            0
+          ]
+        }
+      ],
+      "9b8ae3247e4ca972": [
+        {
+          "change": {
+            "changed": 7,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "4135c56a53a6460d42123feb044b51c4f8e87b38829b2585ccc229d7452bdc90",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 16,
+            "gain": 6,
+            "lost": 11,
+            "new_normal": 2,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 6,
+            "subjects": {
+              "earlier": 2,
+              "gain": 1,
+              "later": 0,
+              "lost": 5
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2776,
+            2771
+          ],
+          "dispatch": "f4aac7e971d60911715e9276a2036e99b4ad2713a5b928655a4e7a80e117b32c",
+          "earliest": "8737e4209eb5e4d428d99c4e6cbf59ed11406e63a573dd8785b24dee4f977338",
+          "grades": [
+            2780,
+            32956,
+            0
+          ],
+          "primary": "0b6468d87749052e885ca7f2c430829578cfc0a10db7764006665a707ae9660f",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            671,
+            0
+          ]
+        }
+      ],
+      "a1988760f16d03b3": [
+        {
+          "change": {
+            "changed": 301,
+            "gain": 13,
+            "lost": 12,
+            "new_normal": 4,
+            "new_unknown": 0,
+            "primary_gain": 2,
+            "primary_lost": 1,
+            "removed_normal": 8,
+            "subjects": {
+              "earlier": 2,
+              "gain": 10,
+              "later": 1,
+              "lost": 3
+            },
+            "warning_subjects": {
+              "earlier": 1,
+              "gain": 1,
+              "later": 0,
+              "lost": 1
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2592,
+            2564
+          ],
+          "dispatch": "d585c2d5ec370c85dd3d5804bc541a972f89b3b7ddf4d9010d4e06c83c754492",
+          "earliest": "bff5cc3b8a79c09f68c2e4cd08db990e2adff51a93ecd583086d8220346a8dbd",
+          "grades": [
+            2601,
+            62463,
+            0
+          ],
+          "primary": "0677967ca8c1d8566e08af1dfaf4690d565a262ce7a944152e3175ebece9f85f",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "96618dd6429b7821a9968204fe76499e1bbcf90c938e74742d98dd5e38261433",
+          "warnings": [
+            416,
+            898,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 210,
+            "gain": 33,
+            "lost": 39,
+            "new_normal": 10,
+            "new_unknown": 0,
+            "primary_gain": 8,
+            "primary_lost": 2,
+            "removed_normal": 18,
+            "subjects": {
+              "earlier": 8,
+              "gain": 5,
+              "later": 4,
+              "lost": 13
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 2,
+              "later": 1,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2775,
+            2766
+          ],
+          "dispatch": "3fa4bbdb03cd6fbf2016d0322513342efe3df3b7a683848900f09b4ce8292a05",
+          "earliest": "be059539bf12835dc5e5542b485325cd3be043cc623b51e5fff7d0fd1fe619ea",
+          "grades": [
+            2779,
+            32957,
+            0
+          ],
+          "primary": "c204abc22523fcea6e3a29e7e020f92a812086ffb832ec856f2eccaaee05215d",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "27ca1b56058adb7d9ae08ac0e0a2821c99538def9c5cc9eed60ee6da87650ffe",
+          "warnings": [
+            932,
+            667,
+            0
+          ]
+        }
+      ],
+      "base": [
+        {
+          "change": {
+            "changed": 0,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "f7abd6adc6a9346f39a4eaa14aedbea66d7dda223aded5cf73507bcfe5de6ece",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 0,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2781,
+            2776
+          ],
+          "dispatch": "545049bb85896b4537fb2fd2db377c9f7bd9dae5ad0b53b5880b092910fb3953",
+          "earliest": "952fd46d31bb66b4e6c504e947a89e4e4606b474e2e0352a45d527cb45a0c21b",
+          "grades": [
+            2785,
+            32951,
+            0
+          ],
+          "primary": "e59a1a37b1b59ff0f8a5738a0adab97f1fadbbed9b0b6b1abcacbc8919c93352",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            675,
+            0
+          ]
+        }
+      ],
+      "bc0763ebd573045c": [
+        {
+          "change": {
+            "changed": 6,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "5d3220bcef12da70b9b9ce22a8805612edd6bcff1386596a9b2a791ad8cd75ca",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 16,
+            "gain": 8,
+            "lost": 7,
+            "new_normal": 7,
+            "new_unknown": 0,
+            "primary_gain": 1,
+            "primary_lost": 0,
+            "removed_normal": 7,
+            "subjects": {
+              "earlier": 2,
+              "gain": 1,
+              "later": 2,
+              "lost": 3
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2782,
+            2773
+          ],
+          "dispatch": "07daabfae0eb5bfdf8292edae2b8ef92cd8beddcd85b01b2a89e9b469ba800f7",
+          "earliest": "fd6e6b2e4c8194dd313ea5057ddc3dc099200e4e45365fa9544d4038dd937863",
+          "grades": [
+            2786,
+            32950,
+            0
+          ],
+          "primary": "1a93b8702c1f1ac8333f633ee4ed97175837fb6c024a889a6055bc2403129b36",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "a03a83ba9a7b3a2ce65817f908fe48e287e8a5186285aed755c25b3c2c6f5906",
+          "warnings": [
+            927,
+            675,
+            0
+          ]
+        }
+      ],
+      "contrast": [
+        {
+          "change": {
+            "changed": 5111,
+            "gain": 155,
+            "lost": 146,
+            "new_normal": 55,
+            "new_unknown": 0,
+            "primary_gain": 19,
+            "primary_lost": 21,
+            "removed_normal": 60,
+            "subjects": {
+              "earlier": 28,
+              "gain": 45,
+              "later": 19,
+              "lost": 36
+            },
+            "warning_subjects": {
+              "earlier": 4,
+              "gain": 9,
+              "later": 5,
+              "lost": 7
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2599,
+            2573
+          ],
+          "dispatch": "4a48f38b222a2a11790c88ad9b00b0368356a98d845ab334b7bda3114c1bf6cb",
+          "earliest": "e461dcb9af1402ea059311c77307b7a8354a442fd78555aa238239dacd430543",
+          "grades": [
+            2609,
+            62455,
+            0
+          ],
+          "primary": "7c0b58caad0b4ab3f9c14d8382075c4a0442bbbc04855d27d045a95c89af9b67",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "61141a9b79b88832261a1e9438d4bbb466f0d3814ece802927045b341e37e900",
+          "warnings": [
+            413,
+            897,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 1851,
+            "gain": 265,
+            "lost": 285,
+            "new_normal": 67,
+            "new_unknown": 0,
+            "primary_gain": 87,
+            "primary_lost": 92,
+            "removed_normal": 62,
+            "subjects": {
+              "earlier": 31,
+              "gain": 83,
+              "later": 42,
+              "lost": 86
+            },
+            "warning_subjects": {
+              "earlier": 14,
+              "gain": 29,
+              "later": 13,
+              "lost": 37
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2760,
+            2755
+          ],
+          "dispatch": "334f8ecada62b712e9b1766ffb6b253b658c978aa12eefc1a6e7266aeebc5831",
+          "earliest": "f9ace935ec24bfb100494af60b03e5c2de1ddfad7bc577d0c7ffe099a311e60e",
+          "grades": [
+            2765,
+            32971,
+            0
+          ],
+          "primary": "28c9d7f354d2753344ee3c2c701dd3a7b15a6302dbf7cc391a0b0d6ee53f81c2",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "accaf93dfd80be8e39bb24f657d70424626a72bbbbcf586fbc5522513af33a06",
+          "warnings": [
+            921,
+            680,
+            0
+          ]
+        }
+      ],
+      "d5e3a68a9fc4c3ce": [
+        {
+          "change": {
+            "changed": 2,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "b6a371f3364fb2cb238e923ec64aa4f81f93804a5a5e10710d5261b9c40e6e80",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 12,
+            "gain": 5,
+            "lost": 6,
+            "new_normal": 4,
+            "new_unknown": 0,
+            "primary_gain": 1,
+            "primary_lost": 0,
+            "removed_normal": 6,
+            "subjects": {
+              "earlier": 1,
+              "gain": 1,
+              "later": 2,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2780,
+            2771
+          ],
+          "dispatch": "6d7d4c27fd883c4f73c109f4e933d7b33523896a277ef86a6dc33f65cb547c7b",
+          "earliest": "ee6a92ef9ed0bf6c5f357876ec7a1fd60a0cc0b2745868f8aeb4d8155b84095f",
+          "grades": [
+            2784,
+            32952,
+            0
+          ],
+          "primary": "2db2b25fece4dad1dd8f6f0926186d6d31bcc48cbbf76b2083b02c077a30235b",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "a03a83ba9a7b3a2ce65817f908fe48e287e8a5186285aed755c25b3c2c6f5906",
+          "warnings": [
+            927,
+            673,
+            0
+          ]
+        }
+      ],
+      "dd4a71fa5c6ba234": [
+        {
+          "change": {
+            "changed": 2,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "7550ca08415bbc89e42b6bdf27312edf5f323b04f759f8b60447fd47a5ecca92",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 3,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2781,
+            2776
+          ],
+          "dispatch": "065807b37f70176c1dde00b0c126293fc0c726498ed95d01b854ce18b684e2e2",
+          "earliest": "952fd46d31bb66b4e6c504e947a89e4e4606b474e2e0352a45d527cb45a0c21b",
+          "grades": [
+            2785,
+            32951,
+            0
+          ],
+          "primary": "e59a1a37b1b59ff0f8a5738a0adab97f1fadbbed9b0b6b1abcacbc8919c93352",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            675,
+            0
+          ]
+        }
+      ],
+      "e52f2975fb8293e0": [
+        {
+          "change": {
+            "changed": 0,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "f7abd6adc6a9346f39a4eaa14aedbea66d7dda223aded5cf73507bcfe5de6ece",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 8,
+            "gain": 2,
+            "lost": 3,
+            "new_normal": 1,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 2,
+            "subjects": {
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 1
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2780,
+            2775
+          ],
+          "dispatch": "77c903a54816479b2bacc010fd43a46aa772d6013b525b52e5aa0d76ce534140",
+          "earliest": "019607a3a4d0bff75341430318fa6017a3ade65bbff73c55435cfc1eaf1be320",
+          "grades": [
+            2784,
+            32952,
+            0
+          ],
+          "primary": "eaea2860a1d5478a8666064c7da58f46d370bc6336ea28bf1cc781fa43fa84ec",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            674,
+            0
+          ]
+        }
+      ],
+      "e8092af1763e28e7": [
+        {
+          "change": {
+            "changed": 4,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "33e7544010d7965085c884492fe9ab545dca015425a8ada438dbf023f54b9028",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 8,
+            "gain": 1,
+            "lost": 2,
+            "new_normal": 1,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 1,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 1,
+              "gain": 0,
+              "later": 1,
+              "lost": 1
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 1,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2780,
+            2775
+          ],
+          "dispatch": "db70e31a558350dcaffdcd0b4c82ad524e09c1e7720b6024288430215dd27625",
+          "earliest": "0e9721b976d4da6e6dc920ff317358c236bae0dcc20bed0c7a5243b248e53962",
+          "grades": [
+            2784,
+            32952,
+            0
+          ],
+          "primary": "af809092c5be9c0d2cc10be46fbd0b6739c1364427f69108f2ba2a2e010f7ba6",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "20bf6c3307b003e189649759193edb5dda8ceb317705b46dc778e72796026456",
+          "warnings": [
+            925,
+            675,
+            0
+          ]
+        }
+      ],
+      "f23fa712026e37f8": [
+        {
+          "change": {
+            "changed": 89,
+            "gain": 4,
+            "lost": 2,
+            "new_normal": 2,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 1,
+              "gain": 3,
+              "later": 0,
+              "lost": 1
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2593,
+            2565
+          ],
+          "dispatch": "40c877f0a167f321d1a16da3b0f099294b92758fe263e21a22599a5ca46ee87f",
+          "earliest": "faf99f1f847104b16f2dab829df7a33f7bd4fea9a1d14f9e9130c5e53fb61488",
+          "grades": [
+            2602,
+            62462,
+            0
+          ],
+          "primary": "8044258bfc4b8686a6fac7413c208eb04d4ffd2dbaf6e378acfa5298504da1b7",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            903,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 58,
+            "gain": 4,
+            "lost": 7,
+            "new_normal": 2,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 3,
+            "subjects": {
+              "earlier": 3,
+              "gain": 0,
+              "later": 0,
+              "lost": 6
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2778,
+            2773
+          ],
+          "dispatch": "09930ed259a245de3600f8c33e92086f779e220b2479c7c2cab197ce1a485674",
+          "earliest": "df13740bbf8e20d4ef1de51a16039fac885288e9e0fe712e57d5278d9b87b7be",
+          "grades": [
+            2782,
+            32954,
+            0
+          ],
+          "primary": "fb8bebedaa39298a1cb6ce3a9395c2157d075fc6b6e5769de76916012c32baa1",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            674,
+            0
+          ]
+        }
+      ],
+      "f282ed3b8afab3c1": [
+        {
+          "change": {
+            "changed": 144,
+            "gain": 7,
+            "lost": 3,
+            "new_normal": 3,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 2,
+              "gain": 5,
+              "later": 0,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2595,
+            2567
+          ],
+          "dispatch": "6f0d498185d9df3a43b6f488af9d7f492dc256876c1b62eac22217d2a18aec0c",
+          "earliest": "48a2d68694e6088c5a78d13b88fd67964fee4b153787a1ac38cdbbf800eb978d",
+          "grades": [
+            2604,
+            62460,
+            0
+          ],
+          "primary": "8636e663652876a04bc4bfde0bf875ef7dd9221a44d36dff1cbc13671a39ba46",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            904,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 103,
+            "gain": 14,
+            "lost": 19,
+            "new_normal": 1,
+            "new_unknown": 0,
+            "primary_gain": 4,
+            "primary_lost": 4,
+            "removed_normal": 3,
+            "subjects": {
+              "earlier": 3,
+              "gain": 6,
+              "later": 2,
+              "lost": 9
+            },
+            "warning_subjects": {
+              "earlier": 1,
+              "gain": 0,
+              "later": 1,
+              "lost": 3
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2776,
+            2771
+          ],
+          "dispatch": "59f69f615a5c3fd32faf99607a79f9c09efbf8f8bbb8cd188d0754ef3f283757",
+          "earliest": "6e437735005c515c639f39cff685581500473a16b7626af18bccbf8fa72effe3",
+          "grades": [
+            2780,
+            32956,
+            0
+          ],
+          "primary": "46e7ce0796bd4971210b638354ef78a676c52f5c768edce448d95663594c9098",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "1d00a894c7dc69a9582b855da6b3109f29a2547fcc7a5cd9d258cff5e7996ed7",
+          "warnings": [
+            926,
+            673,
+            0
+          ]
+        }
+      ],
+      "f70b54b76ce2af4a": [
+        {
+          "change": {
+            "changed": 6,
+            "gain": 0,
+            "lost": 0,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2591,
+            2563
+          ],
+          "dispatch": "00b597294d8e46bf0ebf05dab179506353d3d0494219c62ce3f97a562be006cc",
+          "earliest": "63db6260876fa1112b730211e5afcc167d26fcf4ef574848af346d2afb068d40",
+          "grades": [
+            2600,
+            62464,
+            0
+          ],
+          "primary": "990fd211a5b960c5f2c83a4fde20704daa1f089251d9cbd184068715e487feeb",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            902,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 19,
+            "gain": 10,
+            "lost": 9,
+            "new_normal": 7,
+            "new_unknown": 0,
+            "primary_gain": 1,
+            "primary_lost": 0,
+            "removed_normal": 7,
+            "subjects": {
+              "earlier": 2,
+              "gain": 2,
+              "later": 2,
+              "lost": 4
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 1,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2782,
+            2773
+          ],
+          "dispatch": "261371433769921128e43f5f7d5b671460f9a8b0adc5e254b2683e9327ee3d9b",
+          "earliest": "2479a83ced94f0fa62141751d52d12f5942f16456a9cf7b047512ac4d7d9b157",
+          "grades": [
+            2786,
+            32950,
+            0
+          ],
+          "primary": "1a93b8702c1f1ac8333f633ee4ed97175837fb6c024a889a6055bc2403129b36",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "a03a83ba9a7b3a2ce65817f908fe48e287e8a5186285aed755c25b3c2c6f5906",
+          "warnings": [
+            927,
+            675,
+            0
+          ]
+        }
+      ],
+      "fdfab0700e4e5cc7": [
+        {
+          "change": {
+            "changed": 79,
+            "gain": 4,
+            "lost": 1,
+            "new_normal": 3,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 1,
+            "subjects": {
+              "earlier": 2,
+              "gain": 2,
+              "later": 0,
+              "lost": 0
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2594,
+            2566
+          ],
+          "dispatch": "cc890ca6aff1cfeec90e69b69e6b46ef5cb98e90056902a7f6b681ba09ff4121",
+          "earliest": "208bb44de154093d60be6f0e4979d5df4d6a436c93e06b51bdeed0755ce1b64a",
+          "grades": [
+            2603,
+            62461,
+            0
+          ],
+          "primary": "8636e663652876a04bc4bfde0bf875ef7dd9221a44d36dff1cbc13671a39ba46",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "8aef1ad513835d016c7c933abeec00c7374dbb28ec9a4dabf58e78b89da38e51",
+          "warnings": [
+            415,
+            904,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 48,
+            "gain": 3,
+            "lost": 5,
+            "new_normal": 0,
+            "new_unknown": 0,
+            "primary_gain": 0,
+            "primary_lost": 0,
+            "removed_normal": 0,
+            "subjects": {
+              "earlier": 1,
+              "gain": 1,
+              "later": 0,
+              "lost": 2
+            },
+            "warning_subjects": {
+              "earlier": 0,
+              "gain": 0,
+              "later": 0,
+              "lost": 0
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2779,
+            2774
+          ],
+          "dispatch": "93ae500b91480b8e0ae40176aaf40f546ee99eeae021bfa59e244ea2fedb9d67",
+          "earliest": "4c0b859bb6d66d39e525af53b6a4576df0c7a6a78132115559d5cf34c91b6dfa",
+          "grades": [
+            2783,
+            32953,
+            0
+          ],
+          "primary": "e59a1a37b1b59ff0f8a5738a0adab97f1fadbbed9b0b6b1abcacbc8919c93352",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "ddb23be6c2ab57397b6336f65e0c2b2d795bec28c9f35f02d42f540f1954a152",
+          "warnings": [
+            926,
+            675,
+            0
+          ]
+        }
+      ],
+      "last": [
+        {
+          "change": {
+            "changed": 9624,
+            "gain": 273,
+            "lost": 271,
+            "new_normal": 101,
+            "new_unknown": 0,
+            "primary_gain": 41,
+            "primary_lost": 41,
+            "removed_normal": 97,
+            "subjects": {
+              "earlier": 51,
+              "gain": 64,
+              "later": 39,
+              "lost": 62
+            },
+            "warning_subjects": {
+              "earlier": 6,
+              "gain": 18,
+              "later": 8,
+              "lost": 15
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2592,
+            2566
+          ],
+          "dispatch": "4e91be7592d275a6bc6a7d678f00ce6789f9fb8800a45211b5397d7498b1f4bc",
+          "earliest": "45e17868dfccdb96cab9a306d1367e275ee7ee396af8cfa9e80cb82fd6ee1bf7",
+          "grades": [
+            2602,
+            62462,
+            0
+          ],
+          "primary": "f7d43fd7e9a22e7833546a25091f00538ebd5013c50878189bdde4fa669066fd",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "73c891d8390e872a29b5bcecb2b6e52176cac0499bc46a630e043e4adad59c82",
+          "warnings": [
+            415,
+            906,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 4589,
+            "gain": 637,
+            "lost": 667,
+            "new_normal": 167,
+            "new_unknown": 0,
+            "primary_gain": 241,
+            "primary_lost": 236,
+            "removed_normal": 181,
+            "subjects": {
+              "earlier": 88,
+              "gain": 162,
+              "later": 106,
+              "lost": 168
+            },
+            "warning_subjects": {
+              "earlier": 29,
+              "gain": 88,
+              "later": 51,
+              "lost": 82
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2750,
+            2742
+          ],
+          "dispatch": "305a0d7273f4abfe098c635851e3ec58adb895f227b214ac95543f1fa0be87d6",
+          "earliest": "81841d4981c73bc60b631a8f51e78ca49659a448ea92fc097b7e8655580a8e7c",
+          "grades": [
+            2755,
+            32981,
+            0
+          ],
+          "primary": "f4c4b7100af015a4e47395c516894ec7710d8e459dbe49f48658a4f899d591a2",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "92f988a8503e1b4c422281998ad43ba13b7b1fd07ac36bcdce12b18f9d8a46cb",
+          "warnings": [
+            931,
+            661,
+            0
+          ]
+        }
+      ],
+      "risk": [
+        {
+          "change": {
+            "changed": 5320,
+            "gain": 153,
+            "lost": 141,
+            "new_normal": 51,
+            "new_unknown": 0,
+            "primary_gain": 22,
+            "primary_lost": 23,
+            "removed_normal": 59,
+            "subjects": {
+              "earlier": 26,
+              "gain": 47,
+              "later": 18,
+              "lost": 31
+            },
+            "warning_subjects": {
+              "earlier": 5,
+              "gain": 9,
+              "later": 4,
+              "lost": 9
+            }
+          },
+          "choices": {
+            "distinct": 9624,
+            "ties": 10331
+          },
+          "collisions": [
+            2604,
+            2576
+          ],
+          "dispatch": "ff076b89373e92681bd8841e2255f4ef5bbb356692b4ccffe855f8eee7279260",
+          "earliest": "35965d3aeb4ed994b9b2bf7685c6bc517ea0c265427f867ac0aa4a789b20054b",
+          "grades": [
+            2612,
+            62452,
+            0
+          ],
+          "primary": "6883e88b7bf07232470e159bc44352fef2b6a49bbb62ca907006d700d9a5a788",
+          "protected": 33541,
+          "reviews": 65064,
+          "warning_time": "c38f1b31efa42c091547a2ab9db43c45dc7fad03f1d7a91cfac7cc44f660d1e0",
+          "warnings": [
+            414,
+            894,
+            0
+          ]
+        },
+        {
+          "change": {
+            "changed": 2289,
+            "gain": 323,
+            "lost": 341,
+            "new_normal": 86,
+            "new_unknown": 0,
+            "primary_gain": 110,
+            "primary_lost": 104,
+            "removed_normal": 94,
+            "subjects": {
+              "earlier": 49,
+              "gain": 83,
+              "later": 56,
+              "lost": 96
+            },
+            "warning_subjects": {
+              "earlier": 17,
+              "gain": 36,
+              "later": 25,
+              "lost": 43
+            }
+          },
+          "choices": {
+            "distinct": 4589,
+            "ties": 12868
+          },
+          "collisions": [
+            2762,
+            2750
+          ],
+          "dispatch": "051bc1c2f25cb051e8372cd89707cd43eddd6cb8bc22dc5739ff5f1b088b896d",
+          "earliest": "fe39c0b7d367006123db0b670ffec929db7bc51745403a704ea675aa182b8ecf",
+          "grades": [
+            2767,
+            32969,
+            0
+          ],
+          "primary": "2a3c9ac6c22c0fb106e3a51f67c3964e3d429147a6bd84bdb5cf3453455c35c0",
+          "protected": 18686,
+          "reviews": 35736,
+          "warning_time": "348dc4251e51ea044822d8ec8b76e4d5d93821a251fd0b9825c961a50241d479",
+          "warnings": [
+            932,
+            667,
+            0
+          ]
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "choices": {
+          "distinct": 9624,
+          "ties": 10331
+        },
+        "collisions": [
+          2591,
+          2563
+        ],
+        "grades": [
+          2600,
+          62464,
+          0
+        ],
+        "reviews": 65064,
+        "warnings": [
+          415,
+          902,
+          0
+        ]
+      },
+      {
+        "choices": {
+          "distinct": 4589,
+          "ties": 12868
+        },
+        "collisions": [
+          2781,
+          2776
+        ],
+        "grades": [
+          2785,
+          32951,
+          0
+        ],
+        "reviews": 35736,
+        "warnings": [
+          926,
+          675,
+          0
+        ]
+      }
+    ],
+    "policies": {
+      "247b1f40b02c62bb": {
+        "days": 14,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 1300,
+        "minimum": 8,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          12,
+          14,
+          -4,
+          -2,
+          -10,
+          -14,
+          10,
+          -16,
+          2,
+          -3
+        ]
+      },
+      "332a95924146d04e": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 1300,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          12,
+          14,
+          -4,
+          -2,
+          -10,
+          -14,
+          10,
+          -16,
+          2,
+          -3
+        ]
+      },
+      "34c6f8cc11e79b41": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 3200,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "364430aa39c44470": {
+        "days": 7,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 3200,
+        "minimum": 12,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "377a35e451aa9092": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 800,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          10,
+          13,
+          4,
+          1,
+          0,
+          -5,
+          12,
+          -14,
+          1,
+          -2
+        ]
+      },
+      "434376772bd5cd4b": {
+        "days": 10,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 3200,
+        "minimum": 10,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "9b8ae3247e4ca972": {
+        "days": 7,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 3200,
+        "minimum": 12,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "a1988760f16d03b3": {
+        "days": 14,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 1300,
+        "minimum": 8,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          12,
+          14,
+          -4,
+          -2,
+          -10,
+          -14,
+          10,
+          -16,
+          2,
+          -3
+        ]
+      },
+      "base": null,
+      "bc0763ebd573045c": {
+        "days": 14,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 2400,
+        "minimum": 8,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "contrast": {
+        "days": 7,
+        "detail": [
+          0,
+          1,
+          3,
+          4,
+          7,
+          8
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 0,
+        "minimum": 2,
+        "projection": [
+          0,
+          1,
+          3,
+          5,
+          6,
+          7,
+          13,
+          15
+        ],
+        "weights": [
+          0,
+          0,
+          5,
+          2,
+          1,
+          4,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "d5e3a68a9fc4c3ce": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 2400,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "dd4a71fa5c6ba234": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 2400,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "e52f2975fb8293e0": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 3200,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          16,
+          16,
+          -8,
+          -8,
+          -16,
+          -16,
+          16,
+          -16,
+          0,
+          -8
+        ]
+      },
+      "e8092af1763e28e7": {
+        "days": 10,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 2400,
+        "minimum": 10,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "f23fa712026e37f8": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 1300,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          12,
+          14,
+          -4,
+          -2,
+          -10,
+          -14,
+          10,
+          -16,
+          2,
+          -3
+        ]
+      },
+      "f282ed3b8afab3c1": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 700,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          8,
+          12,
+          3,
+          -2,
+          -5,
+          -3,
+          10,
+          -12,
+          1,
+          1
+        ]
+      },
+      "f70b54b76ce2af4a": {
+        "days": 10,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 2400,
+        "minimum": 10,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15
+        ],
+        "weights": [
+          14,
+          16,
+          -6,
+          -4,
+          -14,
+          -16,
+          12,
+          -16,
+          0,
+          -4
+        ]
+      },
+      "fdfab0700e4e5cc7": {
+        "days": 21,
+        "detail": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          10
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 900,
+        "minimum": 6,
+        "projection": [
+          0,
+          1,
+          5,
+          6,
+          13,
+          15
+        ],
+        "weights": [
+          10,
+          13,
+          4,
+          2,
+          1,
+          -5,
+          11,
+          -14,
+          1,
+          -2
+        ]
+      },
+      "last": "last",
+      "risk": {
+        "days": 7,
+        "detail": [
+          0,
+          1,
+          3,
+          4,
+          7,
+          8
+        ],
+        "format": "di.hourly-acquisition.v1",
+        "margin": 0,
+        "minimum": 2,
+        "projection": [
+          0,
+          1,
+          3,
+          5,
+          6,
+          7,
+          13,
+          15
+        ],
+        "weights": [
+          2,
+          5,
+          1,
+          1,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "steps": [
+      {
+        "accepted": true,
+        "chosen": {
+          "blind": "f282ed3b8afab3c1",
+          "blind_fixed": "f282ed3b8afab3c1",
+          "fixed": "f282ed3b8afab3c1",
+          "group_locked": "f282ed3b8afab3c1",
+          "revised": "f282ed3b8afab3c1",
+          "same_parent": "f282ed3b8afab3c1",
+          "window_locked": "f282ed3b8afab3c1"
+        },
+        "generation": 1,
+        "parents": {
+          "blind": "base",
+          "blind_fixed": "base",
+          "fixed": "base",
+          "group_locked": "base",
+          "revised": "base",
+          "same_parent": "base",
+          "window_locked": "base"
+        }
+      },
+      {
+        "accepted": true,
+        "chosen": {
+          "blind": "fdfab0700e4e5cc7",
+          "blind_fixed": "fdfab0700e4e5cc7",
+          "fixed": "f23fa712026e37f8",
+          "group_locked": "247b1f40b02c62bb",
+          "revised": "a1988760f16d03b3",
+          "same_parent": "f23fa712026e37f8",
+          "window_locked": "332a95924146d04e"
+        },
+        "generation": 2,
+        "parents": {
+          "blind": "f282ed3b8afab3c1",
+          "blind_fixed": "f282ed3b8afab3c1",
+          "fixed": "f282ed3b8afab3c1",
+          "group_locked": "f282ed3b8afab3c1",
+          "revised": "f282ed3b8afab3c1",
+          "same_parent": "f282ed3b8afab3c1",
+          "window_locked": "f282ed3b8afab3c1"
+        }
+      },
+      {
+        "accepted": true,
+        "chosen": {
+          "blind": "377a35e451aa9092",
+          "blind_fixed": "377a35e451aa9092",
+          "fixed": "dd4a71fa5c6ba234",
+          "group_locked": "e8092af1763e28e7",
+          "revised": "f70b54b76ce2af4a",
+          "same_parent": "bc0763ebd573045c",
+          "window_locked": "d5e3a68a9fc4c3ce"
+        },
+        "generation": 3,
+        "parents": {
+          "blind": "fdfab0700e4e5cc7",
+          "blind_fixed": "fdfab0700e4e5cc7",
+          "fixed": "f23fa712026e37f8",
+          "group_locked": "247b1f40b02c62bb",
+          "revised": "a1988760f16d03b3",
+          "same_parent": "f23fa712026e37f8",
+          "window_locked": "332a95924146d04e"
+        }
+      },
+      {
+        "accepted": true,
+        "chosen": {
+          "blind": "f282ed3b8afab3c1",
+          "blind_fixed": "f282ed3b8afab3c1",
+          "fixed": "34c6f8cc11e79b41",
+          "group_locked": "364430aa39c44470",
+          "revised": "9b8ae3247e4ca972",
+          "same_parent": "434376772bd5cd4b",
+          "window_locked": "e52f2975fb8293e0"
+        },
+        "generation": 4,
+        "parents": {
+          "blind": "377a35e451aa9092",
+          "blind_fixed": "377a35e451aa9092",
+          "fixed": "dd4a71fa5c6ba234",
+          "group_locked": "e8092af1763e28e7",
+          "revised": "f70b54b76ce2af4a",
+          "same_parent": "bc0763ebd573045c",
+          "window_locked": "d5e3a68a9fc4c3ce"
+        }
+      }
+    ],
+    "system": "a7241e4804b170e2f56688592334a6844fa90cf6c201fe64d3693e69d1f7fb4d"
+  },
+  "usage": {
+    "calls": 7,
+    "cost_usd": 0.16339,
+    "estimated_calls": 0,
+    "input": 8762,
+    "output": 3986
+  }
+}
