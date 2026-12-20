@@ -145,18 +145,24 @@ def read_feedback(path, now):
     return outcomes
 
 
-def review(path, now, *, labels=None, feedback=None, policy=None, references=False, after=0):
+def review(path, now, *, labels=None, feedback=None, policy=None, references=False, after=0,
+           audit=False, audit_feedback=None):
     """Score closed observations locally. Labels for whole windows are evaluator-only."""
     from ..immune.event_review import Policy, confirmed
 
     require(type(after) is int and after >= 0 and (not after or references))
+    require((not audit or policy is not None) and (audit or audit_feedback is None))
     stages = []
     if policy is not None:
         with Path(policy).open("rb") as file:
             stages = parse(file.read(32769), 32768)
     additions = Policy(stages)
+    proposal = digest(stages)
     base = flow.study()
     answers = read_feedback(feedback, now)
+    separate = read_feedback(audit_feedback, now)
+    checked = Counter(selected=0, outside=0, incident=0, normal=0, unknown=0)
+    reused = checked.copy()
     window_labels = flow._labels(labels)
     timeline = Timeline()
     requested = []
@@ -167,6 +173,18 @@ def review(path, now, *, labels=None, feedback=None, policy=None, references=Fal
 
     def resolve(trigger):
         return answers.get(trigger.ticket)
+
+    def reference(hit, ticket, basis=None):
+        if references and hit.line > after:
+            # A source may appear early but trigger late in its window.
+            # Keep the lowest line numbers even if sources arrive out of order.
+            record = dict(line=hit.line, closed=hit.closed, window=hit.closed // flow.SPAN, ticket=ticket)
+            if basis:
+                record["basis"] = basis
+            heapq.heappush(requested, (-hit.line, record))
+            if len(requested) > flow.MAX_REFERENCES:
+                heapq.heappop(requested)
+                stats["truncated"] += 1
 
     for w, features, hits in timeline.windows(flow.read_rows(path, now), resolve):
         for actor, values in features.items():
@@ -185,23 +203,41 @@ def review(path, now, *, labels=None, feedback=None, policy=None, references=Fal
                     outcome = response[1]
                     stats["reviewed_events"] += 1
                     stats["mixed"] += int(outcome == "normal" and verdict == "incident")
-                if references and hit.line > after:
-                    if len(requested) < flow.MAX_REFERENCES:
-                        requested.append(dict(line=hit.line, closed=hit.closed, window=w, ticket=hit.ticket))
-                    else:
-                        stats["truncated"] += 1
+                if not audit:
+                    reference(hit, hit.ticket)
             if incumbent:
                 continue
             stats["opportunities"] += 1
-            for name, keep in (("time", True), ("confirmed", confirmed(hit.counts)),
-                               ("candidate", additions(hit.counts))):
+            existing, proposed = confirmed(hit.counts), additions(hit.counts)
+            if audit and proposed:
+                # A matching history can also be wrong. Keep these reviews
+                # separate from new signal gains and from the training stream.
+                basis = "history" if existing else "proposal"
+                group = reused if existing else checked
+                group["selected" if hit.picked else "outside"] += 1
+                observed = outcome
+                if not hit.picked:
+                    ticket = digest(["flow-audit-v1", proposal, basis, hit.ticket])
+                    reference(hit, ticket, basis)
+                    independent = separate.pop(ticket, None)
+                    if independent:
+                        require(independent[0] >= (w + 1) * flow.SPAN)
+                        observed = independent[1]
+                group[observed] += 1
+            for name, keep in (("time", True), ("confirmed", existing), ("candidate", proposed)):
                 if keep:
                     flags[name]["alerts"] += 1
                     flags[name][outcome] += 1
                     flags[name]["window_" + verdict] += 1
-    require(stats["windows"] and not answers and not window_labels)
+    require(stats["windows"] and not answers and not window_labels and not separate)
     report = dict(mode="offline_event_review", policy_changed=False, incumbent_profile=flow.TRIAL_SHA256,
-                  proposal=digest(stages), connections=timeline.lines, counts=dict(stats), additions=flags)
+                  proposal=proposal, connections=timeline.lines, counts=dict(stats), additions=flags)
+    if audit:
+        for key, group in (("audit", checked), ("history_audit", reused)):
+            state = ("normal_alert" if group["normal"] else "unreviewed" if group["unknown"]
+                     else "independent_validation_required" if group["incident"] else "no_new_alerts")
+            report[key] = dict(group, state=state)
     if references:
-        report.update(references=requested, references_truncated=bool(stats["truncated"]))
+        report.update(references=[r for _, r in sorted(requested, reverse=True)],
+                      references_truncated=bool(stats["truncated"]))
     return report

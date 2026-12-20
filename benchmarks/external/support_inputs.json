@@ -1,0 +1,22 @@
+{
+  "iot": {
+    "CTU-IoT-Malware-Capture-49-1": {
+      "bytes": 853630635,
+      "path": "CTU-IoT-Malware-Capture-49-1/bro/conn.log.labeled",
+      "sha256": "12e12cd6d01cb0f2b5330c217069ab4de103aa2044a97dd60d8af5f0d3cfa54f"
+    },
+    "CTU-IoT-Malware-Capture-9-1": {
+      "bytes": 993459767,
+      "path": "CTU-IoT-Malware-Capture-9-1/bro/conn.log.labeled",
+      "sha256": "b2749ab394d6a8f96dab5f9aa0e848c9c5b85ad4a6fa3034040d718de56c918b"
+    }
+  },
+  "sfc": {
+    "bytes": 898729127,
+    "length": 14871520298,
+    "member": "iot_dataset_complete.csv",
+    "sha256": "0865ce82be28dbfde3eb379f6c7a5bed8bc80a385016272cb54c82c2480c12ed"
+  },
+  "source": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/",
+  "zenodo": "https://zenodo.org/records/22055639/files/iot_dataset_complete.zip"
+}

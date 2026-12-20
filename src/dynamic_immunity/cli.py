@@ -269,9 +269,11 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
                     or args.journal is not None or args.review_sample):
                 raise ValueError("event review needs a separate closed file")
             _print(review_events(args.input, time.time(), labels=args.labels, feedback=args.event_feedback,
-                                 policy=args.event_policy, references=args.show_references, after=args.event_after))
+                                 policy=args.event_policy, references=args.show_references, after=args.event_after,
+                                 audit=args.audit_additions, audit_feedback=args.audit_feedback))
             return 0
-        if args.event_feedback is not None or args.event_policy is not None or args.event_after:
+        if (args.event_feedback is not None or args.event_policy is not None or args.event_after
+                or args.audit_additions or args.audit_feedback is not None):
             raise ValueError("event options need --event-review")
         if args.queue_from is not None and not args.queue:
             raise ValueError("the hourly boundary applies only to queues")
@@ -293,6 +295,19 @@ def cmd_flow_review(args: argparse.Namespace) -> int:
         return 0
     except (OSError, TypeError, ValueError, KeyError, ArithmeticError, IndexError, sqlite3.Error, RecursionError):
         print("Flow comparison unavailable. Check the private journal, closed windows, aliases, labels and profile.",
+              file=sys.stderr)
+        return 2
+
+
+def cmd_flow_learn(args: argparse.Namespace) -> int:
+    import time
+    from .control.flow_learning import learn
+
+    try:
+        _print(learn(args.history, args.programs, time.time()))
+        return 0
+    except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
+        print("Flow learning unavailable. Check independent closed histories, tickets and programs.",
               file=sys.stderr)
         return 2
 
@@ -1407,12 +1422,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")
     p.add_argument("--check-only", action="store_true", help="test current decisions without proposing or promoting")
     p.add_argument("--surface", choices=("server", "agent"), default="server")
+    p = add("flow-learn", cmd_flow_learn, "compare offline proposals using dated reviews from independent recordings")
+    p.add_argument("--history", nargs=2, type=Path, required=True, action="append", metavar=("FLOWS", "FEEDBACK"),
+                   help="repeat for each independent, closed recording and its selected connection judgements")
+    p.add_argument("--programs", type=Path, required=True, help="bounded observation and ranking programs in JSON")
     p = add("flow-review", cmd_flow_review, "compare frozen research scores on completed local network flows")
     p.add_argument("input", type=Path, nargs="?", help="new complete windows, omit only to revisit a journal")
     p.add_argument("--labels", type=Path, help="separate adjudicated source windows, never used for scoring")
     p.add_argument("--event-review", action="store_true", help="replay one selected connection per closed window")
     p.add_argument("--event-feedback", type=Path, help="dated judgements for exact selected tickets only")
     p.add_argument("--event-policy", type=Path, help="bounded offline event comparison programs in JSON")
+    p.add_argument("--audit-additions", action="store_true",
+                   help="review new policy alerts separately, show references only outside routine sampling")
+    p.add_argument("--audit-feedback", type=Path, help="offline audit responses only, never used for learning")
     p.add_argument("--event-after", type=int, default=0, metavar="LINE",
                    help="with --show-references, list event tickets after this input line")
     p.add_argument("--timeline", action="store_true", help="include first-hit and temporal research comparisons")

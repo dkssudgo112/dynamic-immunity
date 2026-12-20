@@ -130,3 +130,55 @@ immunity flow-review closed.jsonl --event-review --event-feedback events.jsonl -
 ```
 
 비교에서 같은 형태는 발신지 가명, 전송 유형, 목적 서비스 가명, 패킷 수의 비트 길이, 응답 여부가 같은 경우다. 이는 연결의 정답과 다를 수 있다. 검토 지연과 14일 이력 한도, 발신지·전송 유형당 최근 64개 검토를 적용한다. 통계에서 전체 기간의 미검토 연결을 정상으로 세지 않는다. 운영 도입에는 독립 검증과 담당자 승인이 별도로 필요하다.
+
+## 여러 기록으로 배우고 놓친 경보를 따로 검토하는 방법
+
+[검증 결과](hyperagents.ko.md#근거가-부족한-제안과-실제로-오탐한-제안-구분하기) · [학습 명령](../src/dynamic_immunity/control/flow_learning.py) · [근거 계산](../src/dynamic_immunity/immune/transfer_support.py)
+
+### 검토한 연결에서 배우기
+
+한 조직에서 수집한 독립적인 과거 기록과 각 기록의 일반 검토표를 준비한다. 앞 절의 `--event-review --show-references`로 받은 표를 사용한다. 같은 파일을 여러 번 쓰거나 같은 사건을 여러 녹화본으로 반복하면 근거가 과장된다. 명령은 같은 완료 초·발신지·전송 유형·형태가 반복되는 검토를 거부한다. 가명을 바꿔 중복한 자료까지 판별할 수 없으므로 기록의 독립성과 출처는 따로 확인한다.
+
+프로그램 파일은 1~4단계의 JSON 배열이다. 각 단계에 1~6개의 관찰식과 순위식 하나를 넣는다. 아래 예시는 현재 커밋의 [공개 연구 기록](../benchmarks/results/support-study.json)으로 같은 제안과 개정 순위를 구성한다. 신뢰한 파일만 사용한다.
+
+```sh
+python3 - <<'PY' > programs.json
+from pathlib import Path
+import json
+trial = json.loads(Path("benchmarks/results/support-study.json").read_text(encoding="utf-8"))["trial"]
+rounds = []
+for step in trial["steps"]:
+    order = step["decisions"]["revised"]["pool"]
+    rounds.append(dict(signals=[step["offers"][k] for k in order], rank=step["ranks"]["revised"]))
+print(json.dumps(rounds))
+PY
+immunity flow-learn --programs programs.json \
+  --history earlier-a.jsonl decisions-a.jsonl \
+  --history earlier-b.jsonl decisions-b.jsonl > comparison.json
+```
+
+- 이 명령은 네트워크 연결, 모델 호출, 운영 정책 변경 없이 로컬에서 동작한다. 2~32개 기록과 합계 8,192건 이하의 검토를 받는다. 연결 기록 안의 마지막 관측보다 먼저 끝난 판정만 학습에 쓴다. 기존 결합 방어의 적중은 제외한다. 두 기록 이상에서 남은 사례가 있고 전체에 정상과 위험이 모두 있어야 한다.
+- `rounds[].chosen`은 0부터 시작하는 제안 번호다. 선택을 보류하면 `null`이다. `reports[].values`에는 기록을 하나씩 제외하고 다시 학습한 결과가 담긴다. `false_without_capture`가 양수면 기존에 없던 정상 경보가 발견된 제안이므로 순위와 관계없이 거부한다.
+- `short_sources`, `short_records`, `short_both`는 기록을 제외하면 사라지는 추가 정탐을 각각 발신지 부족, 기록 부족, 양쪽 부족으로 나눈다. `near_normal`은 다른 기록의 위험 발신지 한 쌍이 더 있으면 조건을 충족할 정상 사례다. 이 항목 자체는 오탐에 포함하지 않는다.
+- `increment.supported_without_prior`는 선택된 식에서 이미 포착한 사례를 근거에서 제외해도 같은 기준을 충족하는 추가 정탐 수다. `cells_needing_prior`는 기존 사례가 있어야 근거를 충족하는 값의 개수다. 이 설명은 선택 후 계산하므로 원래의 판정과 순위를 바꾸지 않는다.
+
+### 새로운 기록에서만 추가분 검토하기
+
+`proposal`은 로컬 비교용 조건 목록이다. 다음 명령은 이전 기록과 분리한 평가 파일에서 실행한다. 원래 검토표는 기존 방식대로 확보한다. 아래 명령에서 `later-decisions.jsonl`은 그 일반 검토 결과다.
+
+```sh
+python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["proposal"]))' < comparison.json > proposal.json
+immunity flow-review later.jsonl --event-review --event-policy proposal.json \
+  --event-feedback later-decisions.jsonl --audit-additions --show-references
+```
+
+일반 검토 대상에 들지 않은 추가 경보가 `references`에 나온다. `basis`가 `history`면 같은 형태의 과거 위험을 재사용했고, `proposal`이면 새 식이 잡은 사례다. 앞 절과 같은 방식으로 마지막 줄 번호 다음부터 200건씩 조회할 수 있다. 검토자가 각 연결을 별도로 확인해 `ticket`, `reviewed_at`, `verdict`를 따로 저장한다. 미확인은 생략한다.
+
+```sh
+immunity flow-review later.jsonl --event-review --event-policy proposal.json \
+  --event-feedback later-decisions.jsonl --audit-additions --audit-feedback audit.jsonl
+```
+
+일반 검토 대상에 든 추가 경보는 원래 판정을 유지한다. `audit`은 새 식의 추가분, `history_audit`은 과거 위험을 재사용한 추가분이다. `selected`와 `outside`는 일반 검토 대상에 포함된 건수와 밖에 있던 건수다. `normal_alert`는 정상 경보가 확인된 상태다. `unreviewed`면 미확인이 남아 있다. `no_new_alerts`면 해당 종류의 추가 경보가 없다. `independent_validation_required`도 승인 상태가 아니다.
+
+추가 검토표는 제안 지문·근거 종류·연결에 묶인다. 다른 제안이나 일반 검토표에 섞으면 거부한다. 추가 검토 결과는 `additions`의 기존 수치, 후속 이력, 학습에 전달하지 않는다. 기존 시간 조건이 애초에 놓친 사건은 이 검토로 드러나지 않는다. 실험 결과에는 별도 검토량을 보고하고, 현장 변경 전에는 독립 평가와 담당자 승인을 거친다.

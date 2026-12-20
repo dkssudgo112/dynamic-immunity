@@ -76,6 +76,9 @@ class Study:
     fixed development cutoff. Fitting and selection are not deployment approval.
     """
 
+    metrics = METRICS
+    max_offers = 4
+
     def __init__(self, cases):
         self.cases = tuple(cases)
         self.first = set()
@@ -92,13 +95,27 @@ class Study:
                 marked.add((capture, actor))
         self.base = frozenset(i for i, r in enumerate(self.cases) if confirmed(r[-1]))
 
+    def _holdout(self, values, gain, before):
+        stable = false = 0
+        # A capture cannot supply its own support or its own normal veto.
+        for group in self.groups:
+            other = _accepted(values, self.cases, group)
+            for j, (capture, _, y, _) in enumerate(self.cases):
+                if capture == group and j not in before and values[j] in other:
+                    stable += int(j in gain)
+                    false += 1 - y
+        return stable, false
+
+    def _eligible(self, stats):
+        return stats["distinct_sources"] >= 2 and stats["captures"] >= 2
+
     def select(self, codes, prior, rank_code=DEFAULT_RANK):
-        check(1 <= len(codes) <= 4 and all(type(code) is str for code in codes))
+        check(1 <= len(codes) <= self.max_offers and all(type(code) is str for code in codes))
         check(len(set(codes)) == len(codes) and len(prior) < MAX_STAGES)
         check(type(rank_code) is str and len(rank_code) <= 1600 and "#" not in rank_code)
         rank = Program(rank_code, "rank")
         for n in (0, 255):
-            rank.run((n,) * len(METRICS), fuel=1800)
+            rank.run((n,) * len(self.metrics), fuel=1800)
         previous = Policy(prior)
         before = {i for i, r in enumerate(self.cases) if previous(r[-1])}
         covered = {self.owners[i] for i in before if self.cases[i][2]}
@@ -112,22 +129,16 @@ class Study:
             check(all(self.cases[i][2] for i in gain))
             counts = Counter(self.cases[i][0] for i in gain)
             owners = {self.owners[i] for i in gain}
-            stable = false = 0
-            # A capture cannot supply its own support or its own normal veto.
-            for group in self.groups:
-                other = _accepted(values, self.cases, group)
-                for j, (capture, _, y, _) in enumerate(self.cases):
-                    if capture == group and j not in before and values[j] in other:
-                        stable += int(j in gain)
-                        false += 1 - y
+            stable, false, *details = self._holdout(values, gain, before)
             fresh = sum(not any(self.cases[i][-1][2:4]) for i in gain)
             cold = sum(not any(self.cases[i][-1][:4]) for i in gain)
             stats = (len(gain), len(owners - covered), len(gain & self.first), len(counts),
                      len(gain) - max(counts.values(), default=0), fresh, cold, len(owners), len(cells),
-                     stable, false, len(hits & before))
-            eligible = len(owners) >= 2 and len(counts) >= 2
+                     stable, false, len(hits & before), *details)
+            measured = dict(zip(self.metrics, stats, strict=True))
+            eligible = self._eligible(measured)
             score = rank.run(tuple(min(n, 255) for n in stats), fuel=1800).value[0] if eligible else 0
-            report = dict(values=dict(zip(METRICS, stats, strict=True)), eligible=eligible, priority=score)
+            report = dict(values=measured, eligible=eligible, priority=score)
             prev = seen.setdefault(frozenset(gain), index)
             if prev != index:
                 report["same_decisions_as"] = prev
