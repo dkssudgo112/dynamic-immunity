@@ -2,7 +2,7 @@
 
 **English** · [한국어](cli.ko.md) · [Dynamic Immunity](../README.md) · [Operator manual](README.md) · [onboard](cli-onboard.md) · [control](cli-control.md)
 
-Version 0.0.3 has 53 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 46 site operations.
+The current source tree has 58 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 46 site operations.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -22,7 +22,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 | [Incident response](#incident-response) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
 | [Reviews and updates](#reviews-and-updates) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
 | [Learning and evaluation](#learning-and-evaluation) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
-| [Offline review](#offline-review) | [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
+| [Offline review](#offline-review) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [Enterprise commands](#enterprise-commands) | [`onboard`](#onboard) · [`control`](#control) |
 
 ## Start and inspect
@@ -818,6 +818,19 @@ Choose at most one of `--show`, `--accept`, `--forget`.
 ## Offline review
 
 [Guide](README.md) · [Back to commands](#cli-reference)
+
+### `gaps`
+
+Reconcile existing detector decisions with independent reviews and test an advisory correlation. See [input formats and approval boundaries](gaps.md). Available in the source tree. Only `--ai` requests a model completion.
+
+```text
+immunity gaps demo DIRECTORY
+immunity gaps export DIRECTORY --start TIME --end TIME --tool NAME [--tool NAME ...]
+immunity gaps audit DIRECTORY [--show-references]
+immunity gaps propose TRAINING (--local | --ai) --out CANDIDATE
+immunity gaps verify TRAINING VALIDATION --candidate CANDIDATE [--show-references] [--html REPORT]
+immunity gaps shadow TRAINING VALIDATION INCOMING --candidate CANDIDATE --out QUEUE
+```
 
 ### `flow-review`
 

@@ -1474,6 +1474,8 @@ def build_parser() -> argparse.ArgumentParser:
     onboarding.register(add("onboard", onboarding.run, "discover products, learn and qualify new adapters"))
     from .defender import setup
     setup.register(add("ai", setup.run, "configure models, credentials, roles, data access and budgets"))
+    from .control import gap_cli
+    gap_cli.register(add("gaps", gap_cli.run, "find confirmed misses across tools and test advisory rules"))
 
     p = add("init", cmd_init, "create the data directory and check what is connected")
     ai = p.add_mutually_exclusive_group()

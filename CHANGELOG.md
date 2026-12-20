@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- [Analyze missed incidents across tools](docs/gaps.md) with `immunity gaps`. Combine explicit detector decisions with independent reviews, propose an ordered rule using a local baseline or an authorized research model, and verify it on later activity. Export a review report and a separate advisory queue without changing enforcement.
+
 ## 0.0.3 (pre-release)
 
 This release includes the enterprise integrations, local training tools and offline review studies that followed 0.0.2. The [English](docs/README.md) and [Korean](docs/README.ko.md) manuals cover deployment, model access, messaging and human review. See the [CLI reference](docs/cli.md) for commands and options.

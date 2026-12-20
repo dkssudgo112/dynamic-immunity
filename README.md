@@ -18,7 +18,7 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity is a self-hosted security engine for web services, AI agents and enterprise systems.** It checks requests and tool calls locally before execution while Defender tests new rules against past attacks and legitimate traffic in the background.
+**Dynamic Immunity finds incidents missed across your existing security tools and uses AI to propose supplemental detection rules.** Reconcile WAF, endpoint and identity decisions with independent reviews, then test a proposed sequence of signals on later activity. The self-hosted engine also supports real-time checks for web services, AI agents and enterprise systems.
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4">
@@ -30,6 +30,18 @@
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4"><b>▶ Download 60-second demo</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
+
+## Work alongside existing security tools
+
+Use the current checkout for [gap analysis and rule validation](docs/gaps.md). This synthetic walkthrough runs locally. Use `--ai` with an authorized research profile and budget to request a model proposal. Results go to a human reviewer. No rules are installed.
+
+```sh
+python -m pip install .
+immunity gaps demo example
+immunity gaps audit example/train
+immunity gaps propose example/train --local --out local.json
+immunity gaps verify example/train example/check --candidate local.json --html review.html
+```
 
 ## Quick start
 

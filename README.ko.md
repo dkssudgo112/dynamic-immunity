@@ -18,7 +18,7 @@
 
 # Dynamic Immunity
 
-**웹 서비스와 AI 에이전트, 기업 시스템에 직접 설치해 사용하는 실시간 보안 엔진입니다.** 요청과 도구 호출은 실행 전에 로컬에서 검사하고, Defender는 과거의 공격과 정상 트래픽을 재현해 새 방어 규칙을 검증합니다.
+**기존 보안 도구가 함께 놓친 위험을 찾아 보완 규칙을 연구하는 AI 보안 엔진입니다.** WAF, EDR, 인증 시스템의 판정과 별도 검토 결과를 대조합니다. AI가 여러 활동을 시간순으로 연결하는 조건을 제안하면 이후 기록에서 추가 정탐과 오탐을 검증합니다. 기존 웹·에이전트·기업 시스템의 실시간 검사도 계속 지원합니다.
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4">
@@ -30,6 +30,18 @@
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4"><b>▶ 60초 데모 다운로드</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
+
+## 기존 보안 도구와 함께 사용하기
+
+저장소 소스에서 [미탐 분석과 규칙 검증](docs/gaps.ko.md)을 사용할 수 있습니다. 아래 합성 예제는 모델 호출 없이 실행됩니다. 실제 모델은 연구 권한과 예산을 설정한 뒤 `--ai`로 요청합니다. 검증 결과는 담당자에게 전달되며 자동 차단은 없습니다.
+
+```sh
+python -m pip install .
+immunity gaps demo example
+immunity gaps audit example/train
+immunity gaps propose example/train --local --out local.json
+immunity gaps verify example/train example/check --candidate local.json --html review.html
+```
 
 ## 빠른 시작
 

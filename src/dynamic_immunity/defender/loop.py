@@ -437,6 +437,16 @@ class Defender:
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         return maximum - used, reserve
 
+    def gap_author(self):
+        """One explicitly routed, metered research completion. Never start a worker."""
+        if not self.settings.get("enabled", True) or not self.roster.gateway.managed:
+            raise ProviderError("configure a research route first")
+        providers = self._research_provider(manual=True)
+        available, reserve = self._research_budget()
+        if not providers or available < 1:
+            raise ProviderError("research unavailable")
+        return authors.Route(providers[:1], reserve)
+
     def league(self, seed, rounds, count, *, remember, scheduled=False):
         """Pin each author to a distinct approved research profile, even on transport failure."""
         from ..immune import arena_league

@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-0.0.3의 최상위 명령은 53개입니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 46개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 58개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 46개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -22,7 +22,7 @@ immunity proxy --help
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
 | [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
-| [오프라인 검토](#오프라인-검토) | [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
+| [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
 
 ## 시작과 상태 확인
@@ -818,6 +818,19 @@ Slack·Discord 버튼의 서명된 콜백을 루프백에서 수신합니다. �
 ## 오프라인 검토
 
 [관련 안내](README.ko.md) · [명령 목록으로](#cli-레퍼런스)
+
+### `gaps`
+
+기존 보안 도구의 판정과 사후 검토를 대조하고 보완 경보를 검증한다. [자료 형식과 승인 절차](gaps.ko.md)를 참고한다. 소스 트리의 기능이며 `--ai`에서만 모델에 요청한다.
+
+```text
+immunity gaps demo DIRECTORY
+immunity gaps export DIRECTORY --start TIME --end TIME --tool NAME [--tool NAME ...]
+immunity gaps audit DIRECTORY [--show-references]
+immunity gaps propose TRAINING (--local | --ai) --out CANDIDATE
+immunity gaps verify TRAINING VALIDATION --candidate CANDIDATE [--show-references] [--html REPORT]
+immunity gaps shadow TRAINING VALIDATION INCOMING --candidate CANDIDATE --out QUEUE
+```
 
 ### `flow-review`
 
