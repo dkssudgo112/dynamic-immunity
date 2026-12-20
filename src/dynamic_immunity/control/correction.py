@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..immune.correction import FIELDS, METRICS, ORDERS, SUPPORT, Policy, Study, limits, projection
-from . import selection
+from . import episode_order, selection
 from .corroboration import History
 from .model import exact, parse, require
 
@@ -15,7 +15,7 @@ class CorrectionHistory(History):
         self.stages = None
 
     def attach(self, audit):
-        require(audit is not None and audit.timed and not audit.corrected and audit.policy.rules,
+        require(audit is not None and audit.timed and not audit.corrected and not audit.ordered and audit.policy.rules,
                 "expected a version two proposal with existing rules")
         require(self.template in (None, audit.version))
         self.template = audit.version
@@ -29,6 +29,8 @@ def plan(path):
         data = parse(stream.read(16385), 16384)
     if type(data) is dict and data.get("format") == selection.FORMAT:
         return selection.validate(data)
+    if type(data) is dict and data.get("format") == episode_order.FORMAT:
+        return episode_order.validate(data)
     exact(data, ("format", "rounds"))
     require(data["format"] == "di.correction-study.v1")
     rounds = data["rounds"]
@@ -49,12 +51,13 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
     rounds = plan(procedure)
     if check_coverage is not None:
         require(type(rounds) is dict and not rounds["rounds"] and 1 <= len(check_coverage) <= 32)
-    history = CorrectionHistory()
+    ordered = type(rounds) is dict and rounds["format"] == episode_order.FORMAT
+    history = episode_order.OrderHistory() if ordered else CorrectionHistory()
     for path, feedback, warnings, candidates in inputs:
         _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
              warning_feedback=warnings, references=False, after=0, corroborate=parent,
              candidate_feedback=candidates, training=history)
-    require(len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
+    require(ordered or len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")
     if type(rounds) is dict:
         check = None
         if check_coverage is not None:
@@ -62,7 +65,7 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
             for path, feedback, warnings in check_coverage:
                 _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
                      warning_feedback=warnings, references=False, after=0, corroborate=parent, training=check)
-        return selection.select(history, rounds, check)
+        return (episode_order if ordered else selection).select(history, rounds, check)
     lab = Study(history.rows, history.stages)
     path, outcomes = "seed", []
     for i, step in enumerate(rounds):

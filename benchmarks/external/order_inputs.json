@@ -1,0 +1,18 @@
+{
+  "card": {
+    "url": "https://media.githubusercontent.com/media/IBM-Labs/TabFormer/main/data/credit_card/transactions.tgz",
+    "bytes": 278576638,
+    "sha256": "e9f589a0958f40d60f81b1a2e8428db86e00c05755caf44fb055827976c0efa2"
+  },
+  "log": {
+    "url": "https://zenodo.org/records/8196385/files/Thunderbird.tar.gz",
+    "archive_bytes": 2016100298,
+    "archive_md5": "0891b048df2919dc78c99c4428686b44",
+    "sample": {
+      "lines": 6000000,
+      "skipped": 0,
+      "prefix_sha256": "08b889aaa59a9d5bcf7c80c2bbbcafba746a02498658e9b60102e643b42ce36b",
+      "split": 1132078292
+    }
+  }
+}

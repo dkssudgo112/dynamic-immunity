@@ -331,6 +331,17 @@ def cmd_review_schedule(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_order_capture(args: argparse.Namespace) -> int:
+    from .control.episode_order import capture
+
+    try:
+        _print(capture(args.parent))
+        return 0
+    except (OSError, ValueError, TypeError, IndexError, KeyError, ArithmeticError, RecursionError):
+        print("Cannot prepare ordered evidence. Check the version two parent.", file=sys.stderr)
+        return 2
+
+
 def cmd_learn_corroboration(args: argparse.Namespace) -> int:
     import time
     if args.parent is not None:
@@ -1494,13 +1505,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--baseline-feedback", type=Path, help="separate dated verdicts on baseline tickets")
     p.add_argument("--show-references", action="store_true", help="show local line numbers and review tickets")
     p.add_argument("--after", type=int, default=0, metavar="LINE", help="show references following this line")
+    p = add("order-capture", cmd_order_capture, "prepare an offline ordered observation profile")
+    p.add_argument("--parent", type=Path, required=True, help="version two supplemental rules to preserve")
     p = add("learn-corroboration", cmd_learn_corroboration, "refit bounded supplemental rules from local verdicts")
     p.add_argument("--history", nargs=4, type=Path, action="append", required=True,
                    metavar=("EVENTS", "REVIEWS", "WARNINGS", "CANDIDATES"),
                    help="repeat for each independent recording, including separate candidate judgements")
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--capture", type=Path, help="empty-stage policy used for candidate tickets")
-    source.add_argument("--parent", type=Path, help="correct a v2 supplemental proposal using its own tickets")
+    source.add_argument("--parent", type=Path, help="use own tickets from a v2 proposal or an empty v4 extension")
     p.add_argument("--plan", type=Path, required=True, help="finite evidence projections and learning settings")
     p.add_argument("--check-coverage", nargs=3, type=Path, action="append", metavar=("EVENTS", "REVIEWS", "WARNINGS"),
                    help="count reachable choices on separate recordings without candidate labels (selection preview only)")

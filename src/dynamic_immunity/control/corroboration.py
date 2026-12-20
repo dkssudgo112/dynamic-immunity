@@ -7,6 +7,7 @@ from pathlib import Path
 from ..immune.corroboration import Contrasts, Example, FIELDS, METRICS, SUPPORT, Policy, Study, Witness, project
 from ..immune.hourly import HOUR
 from ..immune.correction import Policy as CorrectedPolicy
+from ..immune.episode_order import OrderPolicy, OrderWitness
 from ..immune import normal_history as normal
 from .flow_evidence import read_feedback
 from .model import HEX, digest, exact, parse, require
@@ -18,17 +19,24 @@ class Audit:
             data = parse(stream.read(32769), 32768)
         require(isinstance(data, dict))
         self.corrected = data.get("format") == "di.corroboration.v3"
+        self.ordered = data.get("format") == "di.corroboration.v4"
         keys = ("format", "fields", "missing_action", "stages")
-        exact(data, (*keys, "edits") if self.corrected else keys)
-        require(self.corrected or data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
-        self.timed = self.corrected or data["format"] == "di.corroboration.v2"
-        policy = normal.NormalPolicy if self.timed else Policy
-        require(data["fields"] == list(policy.fields))
+        exact(data, (*keys, "extensions") if self.ordered else (*keys, "edits") if self.corrected else keys)
+        require(self.ordered or self.corrected or data["format"] in ("di.corroboration.v1", "di.corroboration.v2"))
+        self.timed = data["format"] != "di.corroboration.v1"
         missing = data["missing_action"]
         require(missing is None or type(missing) is str and HEX.fullmatch(missing))
-        self.witness = (normal.NormalWitness if self.timed else Witness)(missing)
-        self.policy = (CorrectedPolicy(data["stages"], data["edits"]) if self.corrected
-                       else policy(data["stages"]))
+        if self.ordered:
+            from .episode_order import Diagnostics
+            self.witness = OrderWitness(missing)
+            self.policy = OrderPolicy(data["stages"], data["extensions"])
+            self.diagnostics = Diagnostics()
+        else:
+            self.witness = (normal.NormalWitness if self.timed else Witness)(missing)
+            policy = normal.NormalPolicy if self.timed else Policy
+            self.policy = (CorrectedPolicy(data["stages"], data["edits"]) if self.corrected
+                           else policy(data["stages"]))
+        require(data["fields"] == list(self.policy.fields))
         self.version = digest(["independent-opportunity-v1", schedule, data])
         self.graded = read_feedback(feedback, now)
         self.outcomes = Counter()
@@ -50,12 +58,16 @@ class Audit:
 
     def record(self, i, row, ticket, issued, reviewed, verdict, *, warning=False):
         require(reviewed >= issued and verdict in ("incident", "normal"))
+        if self.ordered and not warning and verdict == "incident":
+            self.diagnostics.confirmed += 1
         self.witness.submit(row[1], row[2], row[3], i, ticket, max(issued + HOUR, reviewed),
                             verdict == "incident", warning=warning)
 
     def inspect(self, i, row, prefix, existing, card):
         t, actor, peer, action = row[:4]
         proof = self.witness.observe(t, actor, peer, action, existing=existing)
+        if self.ordered:
+            self.diagnostics.observe(self.witness, t, actor)
         if proof is None:
             return None
         if self.corrected:
@@ -80,6 +92,9 @@ class Audit:
         evidence = project(proof.values, range(len(self.policy.fields)))
         verdict = ("normal", "incident", "unreviewed").index(grade)
         self.all_cases.add(evidence, verdict)
+        if self.ordered:
+            self.diagnostics.add(proof.values, verdict)
+            card["extension"] = max(0, stage - len(self.policy.parent.rules))
         if self.timed:
             original = proof.values[:len(FIELDS)]
             self.original.add(original, verdict)
@@ -150,6 +165,8 @@ class Audit:
                          all_cases=self.all_cases.report())
         result = dict(state=state, policy=self.version, counts=dict(counts), fired=self.stages,
                       stages=checks, contrasts=contrasts)
+        if self.ordered:
+            result["order"] = self.diagnostics.report(counts["opportunities"])
         if self.timed:
             contrasts.update(original=self.selected_original.report(), original_all=self.original.report())
             groups = self._controls()
@@ -172,7 +189,7 @@ class History:
         self.missing = None
 
     def attach(self, audit):
-        require(audit is not None and not audit.policy.rules, "capture opportunities with empty stages")
+        require(audit is not None and not audit.ordered and not audit.policy.rules, "capture opportunities with empty stages")
         require(self.timed == audit.timed and self.template in (None, audit.version))
         self.template = audit.version
         self.missing = audit.witness.missing

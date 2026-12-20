@@ -290,3 +290,73 @@ immunity learn-corroboration --parent parent.json --plan preview.json \
 - 숫자 방식의 `method`에는 `weights`(출력 `metrics` 순서의 정수 16개, 각각 −32~32), `minimum`(최소 재현 기록 수 2~8), `distance`(반대 사례와 다른 관찰 항목의 최소 개수 0~4)를 준다. `votes`에는 목록의 추천 번호를 최대 세 개 넣는다. 추천은 한 항목의 가중치에만 작용한다. 근거 기준을 통과하고 점수가 양수인 조건 중 최고점을 선택한다.
 - `reveal`은 마지막 다섯 통계의 공개 범위다. 0은 모두 숨김, 1은 후반 오류, 2는 기록을 뺀 시험의 정탐 손실·새 오탐·미확인까지, 3은 성공 수도 포함한다. 비공개 항목은 계산할 때 0으로 둔다.
 - 출력이 `normal_warning`이면 개발 기록에서 정상 경보가 남았다. `independent_validation_required`도 배포 승인 상태가 아니다. 후보가 있을 때만 `policy`를 분리해 새 기록과 다음 시점에서 위의 교체 검증을 한다. [판정 예시와 한계](hyperagents.ko.md#실패를-반영한-선택이-다른-환경에서도-작동했는가)를 참고한다.
+
+## 위험 판정 전후의 순서를 비교하기
+
+같은 32개 관찰값에 정상과 위험이 섞여 있다면, 서로 다른 시점에서 대상과 행위가 바뀌는 순서를 비교할 수 있다. 이 과정은 오프라인으로 실행한다. 기존 검토 일정과 기본 경보, 출발 규칙의 경보는 그대로 남는다. 모델을 호출하거나 서비스 설정을 수정하지 않는다.
+
+### 1. 기존 규칙을 유지한 채 새 판정표 만들기
+
+`order-capture`에 두 번째 형식의 미승인 출발 규칙을 준다. 기존 파일과 다른 이름으로 저장한다. 네 번째 형식은 원래 규칙과 64개 관찰값의 순서, 비어 있는 `extensions`를 포함한다.
+
+```sh
+immunity order-capture --parent parent.json > capture-order.json
+immunity review-schedule a.jsonl --hourly --feedback a-reviews.jsonl \
+  --warning-feedback a-warnings.jsonl --corroborate capture-order.json \
+  --show-references > a-opportunities.json
+```
+
+기록별로 검토표를 확인하고 경보와 보류 사례를 모두 판정한다. 후보의 `candidate_ticket`으로 별도 판정표를 만든다. 버전이나 입력이 달라지면 새 검토표를 발급한다. 이전 형식의 후보 판정표를 재사용하면 거부된다. `more`가 참이면 앞서 설명한 `--after`로 나머지 항목을 확인한다.
+
+| 관찰 지점 | 실제로 사용하는 행 |
+|---|---|
+| B | 위험으로 확인된 사건보다 앞선 직전 초의 마지막 행 |
+| R | 정기 검토에서 위험으로 확인한 사건 |
+| M | R보다 뒤이며 판정이 유효해진 시점까지 들어온 마지막 행 |
+| P | 판정이 유효해진 뒤 현재보다 앞선 직전 초의 마지막 행 |
+| X | 지금 판단할 후속 후보 |
+
+판정은 발급 후 한 시간과 실제 판정 시각 중 늦은 때를 지나야 유효하다. X와 같은 초의 다른 행은 P를 대신하지 않는다. 비교할 행이 없거나 행위가 누락되면 이를 같거나 다른 행위의 증거로 세지 않는다. 새 항목은 행의 존재, 대상과 확인된 행위의 일치 여부, 이탈과 복귀, 전환의 반복·역전, B에서 R과 P에서 X까지 경과 시간의 비율을 다룬다. 항목 순서는 [정의 파일](../src/dynamic_immunity/immune/episode_order.py)에서 확인할 수 있다.
+
+### 2. 추가 경보를 평가할 기회가 있는지 보기
+
+`corroboration.order`에서 아래 수치를 확인한다. 단계별 수에는 현재 보고서에 제공한 판정만 반영된다.
+
+| 값 | 뜻 |
+|---|---|
+| `confirmed` | 위험으로 판정된 정기 검토 수 |
+| `continued` | 판정 후 24시간 안에 같은 주체의 활동이 이어진 횟수 |
+| `two_seconds` | 판정 후 서로 다른 두 시점 이상에 활동이 있었던 횟수 |
+| `candidates` | 기본 경보와 겹치지 않고 실제 추가 판단까지 도달한 횟수 |
+
+같은 주체에 새 위험 판정이 유효해지면 앞선 판정의 관찰 기간은 끝난다. `previous`, `sequence`, `intervals`에는 각각 기존 값, 기존 값과 순서, 기존 값과 간격을 함께 썼을 때 판정이 섞이는 건수가 나온다. 전체 64개 값의 결과는 `corroboration.contrasts.all_cases`다. 이 수치가 줄어도 새로운 환경에서 안전하게 경보할 수 있다는 보장은 없다.
+
+### 3. 근거 점검과 학습
+
+`preview-order.json`에 아래 내용을 저장한다.
+
+```json
+{"format":"di.episode-order-study.v1","rounds":[]}
+```
+
+```sh
+immunity learn-corroboration --parent capture-order.json --plan preview-order.json \
+  --history a.jsonl a-reviews.jsonl a-warnings.jsonl a-order-labels.jsonl \
+  --history b.jsonl b-reviews.jsonl b-warnings.jsonl b-order-labels.jsonl \
+  --check-coverage c.jsonl c-reviews.jsonl c-warnings.jsonl > order-check.json
+```
+
+기록은 2~32개, 학습 후보는 5,000건까지다. 선택 사항인 `--check-coverage`는 앞 절처럼 개발과 별개인 사전 관찰 기간에서만 사용한다. 후보 정답은 제출하지 않는다. 빈 계획에서만 쓸 수 있다. 후보가 없으면 `no_examples`, 보류된 위험과 정상 중 한쪽이 없으면 `missing_contrasts`, 실제 변경이 두 가지 미만이면 `insufficient_choices`다. 이 경우 유료 요청을 보류한다.
+
+근거가 충분하면 `rounds`에 아래와 같은 단계를 최대 네 개 넣고 같은 기록에서 `--check-coverage` 없이 다시 실행한다.
+
+```json
+{"selector":"records","proposals":[],"visible":true}
+```
+
+- 기본 후보는 기존 항목 하나와 새 항목 하나를 조합한다. 각 단계에서 `proposals`로 0~2개 조합을 추가할 수 있다. 한 조합은 0~31과 32~63 양쪽에서 최소 하나씩 뽑은 서로 다른 번호 2~6개를 오름차순으로 나열한다.
+- 선택한 기존 항목이 같은 정상 대조가 있어야 한다. 새 항목을 붙인 뒤에도 정상이나 미확인이 섞인 조건은 버린다. 이미 경보하는 행을 제외한 뒤에도 서로 다른 기록 두 개 이상에서 위험이 확인돼야 한다.
+- `selector`는 교정 수 우선인 `volume`, 재현 기록 수 우선인 `records`, 또는 `minimum`(기록 수 2~6), `both`(전반과 후반 모두 요구하는지), `weights`(출력 `metrics` 순서의 −32~32 정수 12개)를 가진 객체다. `visible`이 거짓이면 기록 제외 오탐·미확인·성공 통계 세 개를 순위 계산에서 가린다.
+- 한 단계에서 조건 하나를 더하거나 보류한다. `policy`가 있는 경우에만 파일로 분리해 다음 기간에서 별도 판정한다. `extension`이 0이면 추가한 조건의 경보가 아니다. `normal_warning`이면 기존 규칙까지 포함해 정상 경보가 남아 있다.
+
+교체 검증에는 새 규칙과 해당 판정표를 주고 `--baseline-corroborate parent.json`과 원래 판정표를 함께 준다. 정탐이나 최초 시각을 잃거나 새 정상 경보가 있으면 `confirmed_regression`이다. [개발과 이후 기간의 차이](hyperagents.ko.md#같은-입력의-위험과-정상을-사건-순서로-구분할-수-있는가)를 확인한다. 운영 변경에는 독립 검증과 담당자 승인이 필요하다.
