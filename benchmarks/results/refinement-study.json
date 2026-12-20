@@ -1,0 +1,2605 @@
+{
+  "answers": {
+    "1s": {
+      "output": {
+        "minimum": 2,
+        "observations": [
+          33,
+          1,
+          13,
+          45,
+          42,
+          6
+        ],
+        "rank": "def rank(counts):\n    return max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25))",
+        "width": 2
+      },
+      "request": "7cfdc12f363de6f6bcd98ee32dd6cbb9d9f05ba8c3f56c7028f8bc362ff25b8d",
+      "seconds": 11.591,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.024535,
+        "estimated_calls": 0,
+        "input": 1073,
+        "output": 639
+      }
+    },
+    "2b": {
+      "output": {
+        "minimum": 2,
+        "observations": [
+          5,
+          33,
+          35,
+          43,
+          44,
+          63
+        ],
+        "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[0]*10+counts[2]*100+counts[3]*50+counts[4]*50+counts[5]*20+counts[6]*20+counts[10]*2+counts[11]-counts[8]*1000-counts[9]))]",
+        "width": 2
+      },
+      "request": "1c2192b8f977547e5f33108de47d143db3439f57a5d904c0534cf5af9ae0c1b2",
+      "seconds": 13.34,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.03358,
+        "estimated_calls": 0,
+        "input": 1370,
+        "output": 891
+      }
+    },
+    "2s": {
+      "output": {
+        "minimum": 2,
+        "observations": [
+          5,
+          33,
+          35,
+          1,
+          43,
+          60
+        ],
+        "rank": "def rank(counts):\n    return max(0,min(1000000,counts[1]*30000+counts[2]*3000+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*400+counts[0]*30+counts[10]*20+counts[11]*5-counts[9]*200-counts[8]*2500))",
+        "width": 3
+      },
+      "request": "891aa6ecbd1bb1f2e8e9e459d3812fbbb734811523a9557668194995cfa59f79",
+      "seconds": 12.103,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.02646,
+        "estimated_calls": 0,
+        "input": 1404,
+        "output": 648
+      }
+    },
+    "3b": {
+      "output": {
+        "minimum": 3,
+        "observations": [
+          13,
+          35,
+          43,
+          44,
+          62,
+          63
+        ],
+        "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*52000+counts[2]*900+counts[3]*350+counts[4]*350+counts[6]*250+counts[5]*120+counts[10]*25+counts[8]*900+counts[0]*6-counts[9]*180-counts[11]*4))]",
+        "width": 2
+      },
+      "request": "12a75dfe1b32ad8fbebc0b1665c892b4056d91584f7f8bf2357d20dd165164b5",
+      "seconds": 10.992,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.027335,
+        "estimated_calls": 0,
+        "input": 1633,
+        "output": 639
+      }
+    },
+    "3s": {
+      "output": {
+        "minimum": 2,
+        "observations": [
+          1,
+          14,
+          35,
+          43,
+          60,
+          63
+        ],
+        "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*2500+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*500+counts[0]*80+counts[10]*20+counts[11]*10-counts[8]*3000-counts[9]*300))]",
+        "width": 3
+      },
+      "request": "ebf06419437b3b15ed713dd2dc707bbd3be143cfa93ce7c25ec9e194a56a2451",
+      "seconds": 11.684,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.027905,
+        "estimated_calls": 0,
+        "input": 1681,
+        "output": 650
+      }
+    },
+    "4b": {
+      "output": {
+        "minimum": 3,
+        "observations": [
+          0,
+          1,
+          8,
+          43,
+          60,
+          62
+        ],
+        "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*1200+counts[3]*500+counts[4]*500+counts[6]*300+counts[5]*150+counts[10]*20+counts[0]*5-counts[9]*300-counts[11]*5-counts[8]*200))]",
+        "width": 2
+      },
+      "request": "68dded51989b313008b3cd9ef74dafbd848ff656cd2b616de1cea8c09a20b4fe",
+      "seconds": 10.142,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.028685,
+        "estimated_calls": 0,
+        "input": 1897,
+        "output": 640
+      }
+    },
+    "4s": {
+      "output": {
+        "minimum": 2,
+        "observations": [
+          0,
+          1,
+          8,
+          43,
+          60,
+          62
+        ],
+        "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*60000+counts[2]*3500+counts[3]*1500+counts[4]*1500+counts[6]*1200+counts[7]*1800+counts[5]*700+counts[0]*40+counts[10]*25+counts[11]*5-counts[8]*2500-counts[9]*400))]",
+        "width": 3
+      },
+      "request": "47051144ae0e5a065b83cd00efbf90618848e40fc44f81606f39d43fc140a7fd",
+      "seconds": 14.811,
+      "usage": {
+        "calls": 1,
+        "cost_usd": 0.037895,
+        "estimated_calls": 0,
+        "input": 1957,
+        "output": 937
+      }
+    }
+  },
+  "inputs": "e456a1a0caa0e89d3aa442334cbd7893f73c3c7d37a165cc8fdc4b7a814d323e",
+  "model": "gpt-5.5",
+  "seal": "6a664ab32d33fdd15331b0c757422e997d116512739e0ba42f36b12346f03012",
+  "trial": {
+    "calls": 7,
+    "seed": {
+      "context": 3,
+      "detail": [
+        61
+      ],
+      "drop": 255,
+      "value": 0
+    },
+    "steps": [
+      {
+        "generation": 1,
+        "methods": {
+          "blind": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "blind_fixed": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "fixed": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "greedy": {
+            "minimum": 2,
+            "observations": [
+              6,
+              7,
+              8,
+              33,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "restart": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "revised": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "same_parent": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "shared": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "simple": {
+            "minimum": 2,
+            "observations": [
+              6,
+              7,
+              8,
+              33,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 1
+          }
+        },
+        "paths": {
+          "blind": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 398,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "blind_fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 398,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 398,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "greedy": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 164,
+              "removed": 0,
+              "retained": 398,
+              "score": 398,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "restart": {
+            "rules": [
+              {
+                "bits": [
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1362,
+                20,
+                0
+              ],
+              "indistinguishable": 38,
+              "metrics": [
+                323,
+                73,
+                225,
+                12,
+                1,
+                323,
+                0,
+                323,
+                1,
+                1,
+                76,
+                0
+              ],
+              "options": 25,
+              "removed": 0,
+              "retained": 323,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "revised": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 398,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "same_parent": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 398,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "shared": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 100,
+              "removed": 0,
+              "retained": 398,
+              "score": 398,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          },
+          "simple": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                734,
+                3,
+                0
+              ],
+              "indistinguishable": 36,
+              "metrics": [
+                398,
+                36,
+                213,
+                12,
+                1,
+                398,
+                0,
+                398,
+                1,
+                1,
+                137,
+                0
+              ],
+              "options": 6,
+              "removed": 0,
+              "retained": 398,
+              "score": 398,
+              "selected": {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              }
+            }
+          }
+        },
+        "response": {
+          "seen": {
+            "minimum": 2,
+            "observations": [
+              1,
+              6,
+              13,
+              33,
+              42,
+              45
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          }
+        }
+      },
+      {
+        "generation": 2,
+        "methods": {
+          "blind": {
+            "minimum": 2,
+            "observations": [
+              5,
+              33,
+              35,
+              43,
+              44,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[0]*10+counts[2]*100+counts[3]*50+counts[4]*50+counts[5]*20+counts[6]*20+counts[10]*2+counts[11]-counts[8]*1000-counts[9]))]",
+            "width": 2
+          },
+          "blind_fixed": {
+            "minimum": 2,
+            "observations": [
+              5,
+              33,
+              35,
+              43,
+              44,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "fixed": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "greedy": {
+            "minimum": 2,
+            "observations": [
+              8,
+              13,
+              14,
+              35,
+              36,
+              60
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "restart": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*30000+counts[2]*3000+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*400+counts[0]*30+counts[10]*20+counts[11]*5-counts[9]*200-counts[8]*2500)))]",
+            "width": 3
+          },
+          "revised": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*30000+counts[2]*3000+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*400+counts[0]*30+counts[10]*20+counts[11]*5-counts[9]*200-counts[8]*2500)))]",
+            "width": 3
+          },
+          "same_parent": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "shared": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "simple": {
+            "minimum": 2,
+            "observations": [
+              8,
+              13,
+              14,
+              35,
+              36,
+              60
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 1
+          }
+        },
+        "paths": {
+          "blind": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                77,
+                18,
+                39,
+                24,
+                2,
+                37,
+                37,
+                37,
+                2,
+                2,
+                17,
+                292
+              ],
+              "options": 29,
+              "removed": 0,
+              "retained": 828,
+              "score": 905774,
+              "selected": {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "blind_fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                77,
+                18,
+                39,
+                24,
+                2,
+                37,
+                37,
+                37,
+                2,
+                2,
+                17,
+                292
+              ],
+              "options": 29,
+              "removed": 0,
+              "retained": 828,
+              "score": 309760,
+              "selected": {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                77,
+                18,
+                39,
+                24,
+                2,
+                37,
+                37,
+                37,
+                2,
+                2,
+                17,
+                292
+              ],
+              "options": 24,
+              "removed": 0,
+              "retained": 828,
+              "score": 309760,
+              "selected": {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "greedy": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                178,
+                0,
+                56,
+                24,
+                2,
+                105,
+                73,
+                73,
+                1,
+                1,
+                68,
+                65
+              ],
+              "options": 163,
+              "removed": 0,
+              "retained": 929,
+              "score": 178,
+              "selected": {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            }
+          },
+          "restart": {
+            "rules": [
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2492,
+                29,
+                0
+              ],
+              "indistinguishable": 130,
+              "metrics": [
+                153,
+                19,
+                74,
+                24,
+                2,
+                79,
+                74,
+                74,
+                1,
+                1,
+                73,
+                0
+              ],
+              "options": 85,
+              "removed": 1,
+              "retained": 153,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "revised": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                77,
+                18,
+                39,
+                24,
+                2,
+                37,
+                37,
+                37,
+                2,
+                2,
+                17,
+                292
+              ],
+              "options": 79,
+              "removed": 0,
+              "retained": 828,
+              "score": 790510,
+              "selected": {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "same_parent": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                77,
+                18,
+                39,
+                24,
+                2,
+                37,
+                37,
+                37,
+                2,
+                2,
+                17,
+                292
+              ],
+              "options": 24,
+              "removed": 0,
+              "retained": 828,
+              "score": 309760,
+              "selected": {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              }
+            }
+          },
+          "shared": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                78,
+                15,
+                36,
+                20,
+                2,
+                40,
+                38,
+                38,
+                1,
+                1,
+                26,
+                57
+              ],
+              "options": 79,
+              "removed": 0,
+              "retained": 829,
+              "score": 78,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "simple": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                1456,
+                4,
+                0
+              ],
+              "indistinguishable": 124,
+              "metrics": [
+                178,
+                0,
+                56,
+                24,
+                2,
+                105,
+                73,
+                73,
+                1,
+                1,
+                68,
+                65
+              ],
+              "options": 6,
+              "removed": 0,
+              "retained": 929,
+              "score": 178,
+              "selected": {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            }
+          }
+        },
+        "response": {
+          "blind": {
+            "minimum": 2,
+            "observations": [
+              5,
+              33,
+              35,
+              43,
+              44,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[0]*10+counts[2]*100+counts[3]*50+counts[4]*50+counts[5]*20+counts[6]*20+counts[10]*2+counts[11]-counts[8]*1000-counts[9]))]",
+            "width": 2
+          },
+          "seen": {
+            "minimum": 2,
+            "observations": [
+              1,
+              5,
+              33,
+              35,
+              43,
+              60
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*30000+counts[2]*3000+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*400+counts[0]*30+counts[10]*20+counts[11]*5-counts[9]*200-counts[8]*2500)))]",
+            "width": 3
+          }
+        }
+      },
+      {
+        "generation": 3,
+        "methods": {
+          "blind": {
+            "minimum": 3,
+            "observations": [
+              13,
+              35,
+              43,
+              44,
+              62,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*52000+counts[2]*900+counts[3]*350+counts[4]*350+counts[6]*250+counts[5]*120+counts[10]*25+counts[8]*900+counts[0]*6-counts[9]*180-counts[11]*4))]",
+            "width": 2
+          },
+          "blind_fixed": {
+            "minimum": 2,
+            "observations": [
+              13,
+              35,
+              43,
+              44,
+              62,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "fixed": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "greedy": {
+            "minimum": 2,
+            "observations": [
+              8,
+              35,
+              36,
+              40,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "restart": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*2500+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*500+counts[0]*80+counts[10]*20+counts[11]*10-counts[8]*3000-counts[9]*300))]",
+            "width": 3
+          },
+          "revised": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*2500+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*500+counts[0]*80+counts[10]*20+counts[11]*10-counts[8]*3000-counts[9]*300))]",
+            "width": 3
+          },
+          "same_parent": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "shared": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "simple": {
+            "minimum": 2,
+            "observations": [
+              8,
+              35,
+              36,
+              40,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 1
+          }
+        },
+        "paths": {
+          "blind": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                107,
+                15,
+                36,
+                31,
+                3,
+                29,
+                67,
+                29,
+                1,
+                1,
+                30,
+                81
+              ],
+              "options": 40,
+              "removed": 0,
+              "retained": 1279,
+              "score": 846318,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "blind_fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                107,
+                15,
+                36,
+                31,
+                3,
+                29,
+                67,
+                29,
+                1,
+                1,
+                30,
+                81
+              ],
+              "options": 42,
+              "removed": 0,
+              "retained": 1279,
+              "score": 277675,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                107,
+                15,
+                36,
+                31,
+                3,
+                29,
+                67,
+                29,
+                1,
+                1,
+                30,
+                81
+              ],
+              "options": 35,
+              "removed": 0,
+              "retained": 1279,
+              "score": 277675,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "greedy": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                173,
+                0,
+                54,
+                35,
+                3,
+                54,
+                110,
+                54,
+                1,
+                1,
+                34,
+                166
+              ],
+              "options": 115,
+              "removed": 0,
+              "retained": 1490,
+              "score": 173,
+              "selected": {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            }
+          },
+          "restart": {
+            "rules": [
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  1,
+                  14,
+                  60
+                ],
+                "value": 5
+              }
+            ],
+            "summary": {
+              "grades": [
+                3631,
+                37,
+                0
+              ],
+              "indistinguishable": 190,
+              "metrics": [
+                186,
+                8,
+                52,
+                34,
+                3,
+                58,
+                105,
+                47,
+                3,
+                3,
+                52,
+                13
+              ],
+              "options": 50,
+              "removed": 0,
+              "retained": 399,
+              "score": 774550,
+              "selected": {
+                "bits": [
+                  1,
+                  14,
+                  60
+                ],
+                "value": 5
+              }
+            }
+          },
+          "revised": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                107,
+                15,
+                36,
+                31,
+                3,
+                29,
+                67,
+                29,
+                1,
+                1,
+                30,
+                81
+              ],
+              "options": 106,
+              "removed": 0,
+              "retained": 1279,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "same_parent": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                107,
+                15,
+                36,
+                31,
+                3,
+                29,
+                67,
+                29,
+                1,
+                1,
+                30,
+                81
+              ],
+              "options": 35,
+              "removed": 0,
+              "retained": 1279,
+              "score": 277675,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "shared": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                234,
+                0,
+                54,
+                34,
+                3,
+                73,
+                135,
+                62,
+                1,
+                1,
+                71,
+                110
+              ],
+              "options": 74,
+              "removed": 0,
+              "retained": 1403,
+              "score": 234,
+              "selected": {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              }
+            }
+          },
+          "simple": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  14
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2095,
+                4,
+                0
+              ],
+              "indistinguishable": 180,
+              "metrics": [
+                173,
+                0,
+                54,
+                35,
+                3,
+                54,
+                110,
+                54,
+                1,
+                1,
+                34,
+                166
+              ],
+              "options": 6,
+              "removed": 0,
+              "retained": 1490,
+              "score": 173,
+              "selected": {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            }
+          }
+        },
+        "response": {
+          "blind": {
+            "minimum": 3,
+            "observations": [
+              13,
+              35,
+              43,
+              44,
+              62,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*52000+counts[2]*900+counts[3]*350+counts[4]*350+counts[6]*250+counts[5]*120+counts[10]*25+counts[8]*900+counts[0]*6-counts[9]*180-counts[11]*4))]",
+            "width": 2
+          },
+          "seen": {
+            "minimum": 2,
+            "observations": [
+              1,
+              14,
+              35,
+              43,
+              60,
+              63
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*2500+counts[3]*1200+counts[4]*1200+counts[6]*900+counts[7]*1500+counts[5]*500+counts[0]*80+counts[10]*20+counts[11]*10-counts[8]*3000-counts[9]*300))]",
+            "width": 3
+          }
+        }
+      },
+      {
+        "generation": 4,
+        "methods": {
+          "blind": {
+            "minimum": 3,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*1200+counts[3]*500+counts[4]*500+counts[6]*300+counts[5]*150+counts[10]*20+counts[0]*5-counts[9]*300-counts[11]*5-counts[8]*200))]",
+            "width": 2
+          },
+          "blind_fixed": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "fixed": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "greedy": {
+            "minimum": 2,
+            "observations": [
+              35,
+              36,
+              38,
+              40,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "restart": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*60000+counts[2]*3500+counts[3]*1500+counts[4]*1500+counts[6]*1200+counts[7]*1800+counts[5]*700+counts[0]*40+counts[10]*25+counts[11]*5-counts[8]*2500-counts[9]*400))]",
+            "width": 3
+          },
+          "revised": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*60000+counts[2]*3500+counts[3]*1500+counts[4]*1500+counts[6]*1200+counts[7]*1800+counts[5]*700+counts[0]*40+counts[10]*25+counts[11]*5-counts[8]*2500-counts[9]*400))]",
+            "width": 3
+          },
+          "same_parent": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [(max(0,min(1000000,counts[1]*10000+counts[2]*1500+counts[3]*600+counts[4]*600+counts[5]*400+counts[6]*250+counts[7]*800+counts[0]*20+counts[11]*10-counts[8]*1200-counts[9]*25)))]",
+            "width": 2
+          },
+          "shared": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 3
+          },
+          "simple": {
+            "minimum": 2,
+            "observations": [
+              35,
+              36,
+              38,
+              40,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n return [counts[0]]",
+            "width": 1
+          }
+        },
+        "paths": {
+          "blind": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                122,
+                14,
+                25,
+                39,
+                4,
+                33,
+                88,
+                25,
+                1,
+                1,
+                50,
+                1019
+              ],
+              "options": 33,
+              "removed": 0,
+              "retained": 1924,
+              "score": 778865,
+              "selected": {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            }
+          },
+          "blind_fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                122,
+                14,
+                25,
+                39,
+                4,
+                33,
+                88,
+                25,
+                1,
+                1,
+                50,
+                1019
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 1924,
+              "score": 269905,
+              "selected": {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            }
+          },
+          "fixed": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                122,
+                14,
+                25,
+                39,
+                4,
+                33,
+                88,
+                25,
+                1,
+                1,
+                50,
+                1019
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 1924,
+              "score": 269905,
+              "selected": {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            }
+          },
+          "greedy": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                144,
+                18,
+                40,
+                40,
+                4,
+                50,
+                94,
+                26,
+                1,
+                1,
+                35,
+                127
+              ],
+              "options": 158,
+              "removed": 1,
+              "retained": 1938,
+              "score": 144,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          },
+          "restart": {
+            "rules": [
+              {
+                "bits": [
+                  8,
+                  60
+                ],
+                "value": 3
+              }
+            ],
+            "summary": {
+              "grades": [
+                4740,
+                45,
+                0
+              ],
+              "indistinguishable": 287,
+              "metrics": [
+                456,
+                0,
+                89,
+                48,
+                4,
+                119,
+                337,
+                109,
+                2,
+                2,
+                93,
+                0
+              ],
+              "options": 58,
+              "removed": 2,
+              "retained": 456,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  8,
+                  60
+                ],
+                "value": 3
+              }
+            }
+          },
+          "revised": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                122,
+                14,
+                25,
+                39,
+                4,
+                33,
+                88,
+                25,
+                1,
+                1,
+                50,
+                1019
+              ],
+              "options": 99,
+              "removed": 0,
+              "retained": 1924,
+              "score": 1000000,
+              "selected": {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            }
+          },
+          "same_parent": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  5,
+                  33
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                122,
+                14,
+                25,
+                39,
+                4,
+                33,
+                88,
+                25,
+                1,
+                1,
+                50,
+                1019
+              ],
+              "options": 34,
+              "removed": 0,
+              "retained": 1924,
+              "score": 269905,
+              "selected": {
+                "bits": [
+                  60
+                ],
+                "value": 0
+              }
+            }
+          },
+          "shared": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                280,
+                0,
+                57,
+                48,
+                4,
+                81,
+                199,
+                63,
+                1,
+                1,
+                51,
+                188
+              ],
+              "options": 99,
+              "removed": 1,
+              "retained": 1938,
+              "score": 280,
+              "selected": {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              }
+            }
+          },
+          "simple": {
+            "rules": [
+              {
+                "bits": [
+                  6
+                ],
+                "value": 0
+              },
+              {
+                "bits": [
+                  8
+                ],
+                "value": 1
+              },
+              {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            ],
+            "summary": {
+              "grades": [
+                2939,
+                5,
+                0
+              ],
+              "indistinguishable": 277,
+              "metrics": [
+                144,
+                18,
+                40,
+                40,
+                4,
+                50,
+                94,
+                26,
+                1,
+                1,
+                35,
+                127
+              ],
+              "options": 6,
+              "removed": 1,
+              "retained": 1938,
+              "score": 144,
+              "selected": {
+                "bits": [
+                  35
+                ],
+                "value": 1
+              }
+            }
+          }
+        },
+        "response": {
+          "blind": {
+            "minimum": 3,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*50000+counts[2]*1200+counts[3]*500+counts[4]*500+counts[6]*300+counts[5]*150+counts[10]*20+counts[0]*5-counts[9]*300-counts[11]*5-counts[8]*200))]",
+            "width": 2
+          },
+          "seen": {
+            "minimum": 2,
+            "observations": [
+              0,
+              1,
+              8,
+              43,
+              60,
+              62
+            ],
+            "rank": "def rank(counts):\n    return [max(0,min(1000000,counts[1]*60000+counts[2]*3500+counts[3]*1500+counts[4]*1500+counts[6]*1200+counts[7]*1800+counts[5]*700+counts[0]*40+counts[10]*25+counts[11]*5-counts[8]*2500-counts[9]*400))]",
+            "width": 3
+          }
+        }
+      }
+    ],
+    "system": "0b0d6dead7c309c0b997fd6953e6e71879a1c371bf85d2c29b60ea0a6e33bbcd"
+  },
+  "usage": {
+    "calls": 7,
+    "cost_usd": 0.206395,
+    "estimated_calls": 0,
+    "input": 11015,
+    "output": 5044
+  }
+}

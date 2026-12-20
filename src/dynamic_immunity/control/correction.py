@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..immune.correction import FIELDS, METRICS, ORDERS, SUPPORT, Policy, Study, limits, projection
-from . import episode_order, invariance, rehearsal, selection
+from . import episode_order, invariance, refinement, rehearsal, selection
 from .corroboration import History
 from .model import exact, parse, require
 
@@ -24,9 +24,21 @@ class CorrectionHistory(History):
         audit.sink = self.observe
 
 
+class RepairHistory(rehearsal.ReplayHistory):
+    def finish(self, fingerprint, first, last):
+        # A prior v4 alarm is never a repair candidate. Retain all blocked
+        # evidence, not just rows with positive verdicts.
+        start = len(self.rows)
+        super().finish(fingerprint, first, last)
+        self.rows[start:] = refinement.eligible(self.policy, self.rows[start:])
+        self.periods[-1] = first, last, len(self.rows)
+
+
 def plan(path):
     with Path(path).open("rb") as stream:
         data = parse(stream.read(16385), 16384)
+    if type(data) is dict and data.get("format") == refinement.FORMAT:
+        return refinement.plan(data)
     if type(data) is dict and data.get("format") == invariance.FORMAT:
         return invariance.validate(data)
     if type(data) is dict and data.get("format") == rehearsal.FORMAT:
@@ -53,7 +65,10 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
 
     rounds = plan(procedure)
     invariant = type(rounds) is dict and rounds["format"] == invariance.FORMAT
-    if invariant:
+    refined = type(rounds) is dict and rounds["format"] == refinement.FORMAT
+    if refined:
+        require(check_coverage is None and len(inputs) == sum(rounds["records"]))
+    elif invariant:
         require(check_coverage is None)
         require(1 <= len(inputs) - rounds["fit_records"] - rounds["feedback_records"] <= 16)
     else:
@@ -62,7 +77,9 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
         require(type(rounds) is dict and not rounds["rounds"] and 1 <= len(check_coverage) <= 32)
     ordered = type(rounds) is dict and rounds["format"] == episode_order.FORMAT
     replay = type(rounds) is dict and rounds["format"] == rehearsal.FORMAT
-    if replay or invariant:
+    if refined:
+        history = RepairHistory()
+    elif replay or invariant:
         require(rounds["fit_records"] < len(inputs))
         history = rehearsal.ReplayHistory()
     else:
@@ -71,6 +88,8 @@ def learn(inputs, parent, procedure, now, *, flows=False, check_coverage=None):
         _run(path, now, Evidence(), flows=flows, policy=None, feedback=feedback,
              warning_feedback=warnings, references=False, after=0, corroborate=parent,
              candidate_feedback=candidates, training=history)
+    if refined:
+        return refinement.select(history, rounds)
     if invariant:
         return invariance.select(history, rounds)
     require(replay or ordered or len({r.source for r in history.rows}) >= 2, "insufficient independent recordings")

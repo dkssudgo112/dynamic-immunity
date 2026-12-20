@@ -525,3 +525,56 @@ immunity review-schedule verify.jsonl --hourly \
 `corroboration.conflicts`는 새 조건별로 오탐을 줄일 때의 손실을 집계한다. 오탐을 모두 제외할 수 있는 미사용 항목 한 개를 추가한다고 가정하고, 다른 규칙도 잡는 정탐(`shared_incident`)을 제외한 실제 손실 수(`lost`)를 보여 준다. `overlapping_normal`이면 다른 규칙도 같은 오탐을 내므로 그 조건만 좁혀서는 제거할 수 없다. 미확인이 남은 조건에는 대안을 표시하지 않는다. `retrospective_only`는 사후 진단이다. 그 결과를 사용해 다음 조건을 만들면 해당 기록은 새 평가에서 제외한다.
 
 운영 규칙은 바뀌지 않는다. 실제 배포 전에는 독립된 평가 기록에서 경보 손실과 최초 경보 지연, 정상 사례와 미확인을 다시 확인하고 담당자 승인을 받는다.
+
+## 오탐으로 기각한 조건의 일부만 복구하기
+
+`di.refinement-study.v1`은 이미 판정한 정상 사례에 잘못 경보한 조건에서 다시 쓸 수 있는 부분을 찾는다. 승인 전 실험에 한정한다. 기존 v4 방어를 바꾸지 않으며 모델 호출도 수행하지 않는다.
+
+1. 기준은 `--parent`에 지정한 v4 조건이다. 추가하려다 기각한 v6의 조건 하나를 계획의 `rejected`에 넣는다. 기존 경보가 이미 잡은 사건은 수정 대상에서 제외한다.
+2. 과거 검토 결과와 시각을 같은 v4 검토표에 연결한다. `records`의 마지막 숫자는 채택 확인에 쓸 기록 수다. 앞의 숫자는 매 회차에 새로 추가할 기록 수다. 각 기간에 1~16개씩, 학습은 최대 네 회다. 기간끼리 시각이 겹치거나 입력·근거가 중복되면 거절한다.
+3. 다음은 한 기간에 기록 하나씩을 사용하는 두 회차의 예시다. 계산식은 입력 벡터의 정수만 사용하는 제한 계산기에서 평가한다. 아래 수식은 사용법을 설명하는 예시다.
+
+```json
+{
+  "format":"di.refinement-study.v1",
+  "rejected":{"drop":255,"detail":[61],"context":3,"value":0},
+  "records":[1,1,1],
+  "rounds":[
+    {"observations":[1,6,13,33,42,45],"width":2,"minimum":2,
+     "rank":"def rank(counts):\n return [counts[0]]"},
+    {"observations":[1,5,33,35,43,60],"width":3,"minimum":2,
+     "rank":"def rank(counts):\n return [min(1000000, counts[0]+4*counts[1]+2*counts[7])]"}
+  ]
+}
+```
+
+```sh
+immunity learn-corroboration --parent v4.json --plan repair.json \
+  --history first.jsonl first.review first.warning first.candidate \
+  --history next.jsonl next.review next.warning next.candidate \
+  --history check.jsonl check.review check.warning check.candidate
+```
+
+`observations`는 기각 조건에서 사용하지 않은 관찰 번호 여섯 개를 중복 없이 오름차순으로 지정한다. `width`는 동시에 일치해야 할 관찰 수의 상한 1~3이다. `minimum`은 같은 기간에 새로 포함해야 할 서로 다른 주체 수의 최솟값 2~8이다. 확인된 원안 오탐이 없으면 수정하지 않는다. 정상이나 미확인에 한 번이라도 닿은 추가 조건은 학습에서 제외한다. 직전까지 추가한 조건이 새로 들어온 정상 또는 미확인과 겹치면 그 조건은 제거한다.
+
+`rank`는 [제한된 프로그램](../src/dynamic_immunity/immune/program.py) 형식의 ASCII 800자 이하 함수다. 매 계산의 한도는 900단계다. 0~1,000,000의 정수 하나를 담은 목록을 반환한다. 최고점이 같으면 짧은 조건을 먼저 쓰고 항목 번호와 일치 값을 오름차순으로 비교한다.
+
+| 위치 | `counts`가 나타내는 값 |
+|---|---|
+| 0~2 | 새로 포함한 정탐 수, 그중 전체 관찰로 구분된 혼합 위험 수, 한 기간에서 가장 많은 주체 수 |
+| 3~5 | 해당 기록 수, 해당 기간 수, 가장 최근 기간의 적중 수 |
+| 6~8 | 가장 많은 기간을 제외한 정탐 수, 0을 포함한 최약 기간의 정탐 수, 조건에 쓴 항목 수 |
+| 9~11 | 한 항목만 다른 정상·미확인의 서로 다른 조합 수, 정탐의 고유 전체 관찰 조합 수, 중복 정탐 수 |
+
+`rounds[].ranking`에서 서로 다른 점수 수와 최고점 동점 수(`top_ties`), 한도 도달 건수(`at_limit`)를 함께 확인한다. `indistinguishable`은 전체 관찰이 정상·미확인과 같은 위험 수다. `retained`는 누적 학습 자료에서 복구한 건수다. `different`는 현재 관찰을 그대로 두고 직전 부모에 첫 학습법으로 계산했을 때 실제 조건이 달랐는지를 표시한다.
+
+`confirmation`의 `matched`는 새로 잡은 위험, 정상, 미확인 수다. 원안 범위에 정상 근거가 있고 새 정탐이 있으면서 오탐·미확인이 없는 조건만 남긴다. 탈락한 조건을 같은 확인 기록에서 다시 고를 수 없다. 결과의 `policy`가 비어 있으면 적용할 후보가 없다. 값이 있으면 그 객체만 v7 비교안으로 저장해 새 평가 자료의 별도 판정과 비교한다.
+
+```sh
+immunity review-schedule verify.jsonl --hourly \
+  --feedback verify.review --warning-feedback verify.warning \
+  --corroborate v7.json --candidate-feedback verify.v7 \
+  --baseline-corroborate v4.json --baseline-candidate-feedback verify.v4
+```
+
+같은 자료를 다른 버전의 후보 검토표로 채점하지 않는다. `--show-references`를 붙이면 어떤 추가 조건이 경보했는지 `repair`로 볼 수 있다. `corroboration.conflicts`의 사후 수정 비용은 실제 복구 수에 합산하지 않는다. 원안의 정탐 손실과 기존 방어의 정탐 손실도 별도로 계산한다. 운영 적용은 독립 검증과 담당자 승인 뒤에만 가능하다.
