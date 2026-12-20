@@ -1,0 +1,112 @@
+{
+  "web-ids23_benign.csv": {
+    "bytes": 227925967,
+    "id": 4420,
+    "sha256": "5dd54435ab3a31c15ad6741add6b800bb0030b3f92cd2902b5adb680dc8be707"
+  },
+  "web-ids23_bruteforce_http.csv": {
+    "bytes": 275603576,
+    "id": 4419,
+    "sha256": "eeea32e04be0880f35bfce64b52a284d61ce0054905625cfd9118041d713f4a6"
+  },
+  "web-ids23_bruteforce_https.csv": {
+    "bytes": 259811306,
+    "id": 4418,
+    "sha256": "19eed2599ca7c7c4c0d7164e79c92360ea8356f849b00b04f76da4f47d0ad7c0"
+  },
+  "web-ids23_dos_http.csv": {
+    "bytes": 25510011,
+    "id": 4407,
+    "sha256": "91223b6d0a53bd5918abbfe04affb9976f2a050c23e97cda61b729ca48535f40"
+  },
+  "web-ids23_dos_https.csv": {
+    "bytes": 9862232,
+    "id": 4414,
+    "sha256": "911708766615ce8fc8bd49b17b5862974f6ae6d1ddf642abe677cb9efdf1ae16"
+  },
+  "web-ids23_ftp_login.csv": {
+    "bytes": 137362575,
+    "id": 4424,
+    "sha256": "a69a00614806436ce85ee39cae96a55b89879645526e862aa42cc652718ccb57"
+  },
+  "web-ids23_ftp_version.csv": {
+    "bytes": 3283380,
+    "id": 4406,
+    "sha256": "f9d102fae3f228b457f61b9048324683ae43194047037d6d7c1d9a96c7103260"
+  },
+  "web-ids23_hostsweep_Pn.csv": {
+    "bytes": 864507990,
+    "id": 4417,
+    "sha256": "62fba8d42d32d8a546f4aefab147559a63ef16bf128c6f466f6cf79860accd95"
+  },
+  "web-ids23_hostsweep_sn.csv": {
+    "bytes": 5633264,
+    "id": 4411,
+    "sha256": "8b1c3fbd538302d21da15748fc6b4300810c227b9173a56d163f4eec38d20811"
+  },
+  "web-ids23_portscan.csv": {
+    "bytes": 1386813386,
+    "id": 4423,
+    "sha256": "96f5d96a0c5d6bcad28a0f480abf54d055c68cfb3bf629f01934ba56870859a4"
+  },
+  "web-ids23_revshell_http.csv": {
+    "bytes": 2540779,
+    "id": 4421,
+    "sha256": "43e92878f8534f9e6010968a93fb4f93a28746282293c995f1c414e4d95fa6ff"
+  },
+  "web-ids23_revshell_https.csv": {
+    "bytes": 2811853,
+    "id": 4416,
+    "sha256": "db819faaac8cffed7929014b956b59b49699671c9afe8b347f91951c7cc47d39"
+  },
+  "web-ids23_smtp_enum.csv": {
+    "bytes": 2741,
+    "id": 4413,
+    "sha256": "2ec30953249df9875ae1afafe916b196c696c3b693e679c7cac26402d97ba427"
+  },
+  "web-ids23_smtp_version.csv": {
+    "bytes": 3296406,
+    "id": 4422,
+    "sha256": "8b5246242e49213fb1576e92b5fffc24e37e603e6be1c8c906113f2fcbbf18e4"
+  },
+  "web-ids23_sql_injection_http.csv": {
+    "bytes": 22579240,
+    "id": 4412,
+    "sha256": "f2e280b020a658de04d0b3b804b1ff309298277b2af98b8f623443f6aba14961"
+  },
+  "web-ids23_sql_injection_https.csv": {
+    "bytes": 31415203,
+    "id": 4405,
+    "sha256": "6fc727d9dc1070e7dcace36159144a01a2c02ce2fb2a6ad1a13d95eaba66f88f"
+  },
+  "web-ids23_ssh_login.csv": {
+    "bytes": 9980013,
+    "id": 4410,
+    "sha256": "1e185d23e71d5ea8daa5f59c88ce46eac2ea4bc07c77a6b68c8d5ec32d198441"
+  },
+  "web-ids23_ssh_login_successful.csv": {
+    "bytes": 10309753,
+    "id": 4426,
+    "sha256": "1a0c3b8f306273f84e55a6461900c0b1e6a6c9cae927f8ef30afeb2dfa10901f"
+  },
+  "web-ids23_ssrf_http.csv": {
+    "bytes": 1659070,
+    "id": 4409,
+    "sha256": "3c10f5a65fc8f2c2ddb5bbc59dd22b9a7307faaef7de65c043fe3077b282af74"
+  },
+  "web-ids23_ssrf_https.csv": {
+    "bytes": 2003079,
+    "id": 4408,
+    "sha256": "c956ae2866a0f3e36e169b146f745e2f1dd56f0c37381d181993abbe962868f6"
+  },
+  "web-ids23_xss_http.csv": {
+    "bytes": 1361758,
+    "id": 4415,
+    "sha256": "2cc1dcdb3feddb701557edc511c15e049f2375b6b01014857c3d06b2158350d7"
+  },
+  "web-ids23_xss_https.csv": {
+    "bytes": 1354390,
+    "id": 4425,
+    "sha256": "b4040ae584beaca9c34fe83d0f50783937188339db6b59b950dc2269647e15f1"
+  }
+}

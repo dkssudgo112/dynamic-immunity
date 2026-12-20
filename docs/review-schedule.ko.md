@@ -91,3 +91,5 @@ immunity review-schedule activity.jsonl --hourly --policy trial.json --compare m
 기준은 동일한 첫 검토와 정각에 고르는 고정된 둘째 검토다. `baseline`에 기준 결과를 따로 표시한다. 두 목록을 넘길 때는 `more`가 참인 목록 중 마지막 행 번호가 더 작은 쪽을 `--after`에 넣고 이미 확인한 표는 지문으로 중복을 제거한다. 두 판독에서 입력 지문이 다르거나 같은 행의 판정이 충돌하면 거부한다.
 
 `comparison.changes`에서 기존 위험 주체·검토 행·후속 경보 손실은 `lost`, `lost_lines`, `warning_loss`다. `later`는 공통 주체를 처음 검토한 시각이 더 늦어진 수다. `incomplete`이면 미확인이 있어 수치가 잠정적이다. `confirmed_regression`은 손실·지연·정상 검토 또는 정상 경보 증가, `no_joint_improvement`는 위험 주체와 후속 정탐 양쪽에 새 이득이 없는 경우다. `independent_validation_required`도 실제 차단이나 승인을 뜻하지 않는다.
+
+[WEB-IDS23 후속 검증](hyperagents.ko.md#web-ids23에서-시간-배분과-후속-경보-재검증)에서는 서비스가 기록되지 않은 행들이 한 범주로 묶였다. 주체가 같고 서비스가 둘 다 비어 있어도 동일한 행위라고 단정할 수 없다. 실제 자료를 연결할 때 행위의 의미와 누락 비율을 먼저 확인한다. 제품의 5분·시간당 행 한도를 넘은 기록은 연구 재생과 구분한다.
