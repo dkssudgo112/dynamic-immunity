@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Detect long-term intrusion signals](docs/persistence.md) with opt-in 30–365 day review, persistent alert context and authenticated inventory comparisons. Require a separately signed policy and fresh corroboration for temporary actor-scoped containment.
+
 - [Approve supplemental alerts](docs/adapt.md) with `immunity adapt`. Bind a Claude review or local survey to mapped files, or use a runtime-only plan. Learn from feedback, test on later records and require human approval for each activation.
 
 - [Qualify urgent updates](docs/response.md) with `immunity respond`. Link a confirmed advisory to deployed software, source review and detector evidence. Test a pinned release in isolation, request human approval, verify the rollout and check rollback on failure.

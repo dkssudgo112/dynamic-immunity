@@ -121,7 +121,13 @@ def context(store, plan):
     mode = plan.get("mode")
     require(mode in ("source", "runtime"), "choose source or runtime")
     extra = "source" if mode == "source" else "targets"
-    exact(plan, ("mode", "scope", "directory", "author", "automatic", extra))
+    options = {}
+    if "history_days" in plan:
+        from ..control.long_cases import PERIODS
+        days = plan["history_days"]
+        require(type(days) is int and days in PERIODS, "unsupported history period")
+        options["history_days"] = days
+    exact(plan, ("mode", "scope", "directory", "author", "automatic", extra, *options))
     require(plan["author"] in ("ai", "local") and type(plan["automatic"]) is bool)
     require(Path(plan["directory"]).is_absolute(), "absolute ledger directory required")
     alias(plan["scope"])
@@ -133,4 +139,4 @@ def context(store, plan):
         require(type(targets) is list and 0 < len(targets) <= len(FACTS)
                 and len({target(f) for f in targets}) == len(targets), "invalid runtime targets")
         review = dict(provider="none", counts={}, findings=[])
-    return dict(mode=mode, targets=targets, review=review, binding=digest(plan))
+    return dict(mode=mode, targets=targets, review=review, binding=digest(plan), **options)

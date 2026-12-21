@@ -38,7 +38,9 @@ SIGNALS = {
 }
 # Existing learner bit positions must remain stable when adding session evidence.
 PRESENCE = ("iam.active", "vdi.active", "pam.active")
-FACTS = tuple(f"{d}.{s}" for d, signals in SIGNALS.items() for s in signals if s != "active") + PRESENCE
+# Only the local inventory verifier may assert this fact. Keep previous bit positions stable.
+PERSISTENCE = "service.persistence"
+FACTS = tuple(f"{d}.{s}" for d, signals in SIGNALS.items() for s in signals if s != "active") + PRESENCE + (PERSISTENCE,)
 WINDOW = 300
 FUTURE = 5
 MAX_BODY = 65536
@@ -111,13 +113,21 @@ def check_event(event, now=None):
     exact(event, ("id", "time", "tenant", "source", "zone", "fact", *SUBJECTS))
     for k in ("tenant", "source", "zone"):
         name(event[k])
-    require(event["fact"] in FACTS and type(event["time"]) is int and event["time"] > 0)
+    require(event["fact"] in FACTS and event["fact"] != PERSISTENCE
+            and type(event["time"]) is int and event["time"] > 0)
     require(isinstance(event["id"], str) and HEX.fullmatch(event["id"]))
     require(any(event[k] for k in SUBJECTS), "missing trusted identity")
     require(all(isinstance(event[k], str) and (not event[k] or HEX.fullmatch(event[k])) for k in SUBJECTS))
     if now is not None:
         require(now - WINDOW < event["time"] <= now + FUTURE, "stale or future evidence")
     return event
+
+
+def supports_inventory(clause, targets):
+    return PERSISTENCE not in clause or (
+        all(not target.startswith("host.") and not target.endswith(".session") for target in targets)
+        and all(not f.startswith("service.") and f not in PRESENCE for f in clause if f != PERSISTENCE)
+    )
 
 
 def check_policy(policy):
@@ -139,6 +149,7 @@ def check_policy(policy):
         require(all(f in FACTS for f in c) and c == sorted(set(c)))
         require(len({f.split(".")[0] for f in c}) >= 2, "two domains required")
         require(set(c) - set(PRESENCE), "session presence alone cannot justify containment")
+        require(supports_inventory(c, targets), "inventory needs independent signals and actor-scoped targets")
     require(clauses == sorted(clauses) and len(set(map(tuple, clauses))) == len(clauses))
     return policy
 

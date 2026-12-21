@@ -121,13 +121,13 @@ def evidence(events, clause):
     return matches
 
 
-def process(store, tenant, now, consume=None, limit=256):
+def process(store, tenant, now, consume=None, limit=256, *, history_days=14):
     """Drain once. Callback runs inside the same local transaction as the cursor advance."""
     changed, reviews = [], []
     with store.atomic():
         central = consume is None and store.get("control_owner") == [tenant, "central"]
         if central:
-            long_cases.expire(store, now)
+            long_cases.expire(store, now, history_days)
             from . import observation
 
             sensor = observation.prepare(store, tenant, now)
@@ -139,7 +139,7 @@ def process(store, tenant, now, consume=None, limit=256):
             pivot = json.loads(row["data"])
             store._run("UPDATE control_events SET processed=1 WHERE id=?", (pivot["id"],))
             if central:
-                candidate = long_cases.observe(store, pivot, now)
+                candidate = long_cases.observe(store, pivot, now, history_days)
                 if candidate:
                     reviews.append(candidate)
                 if sensor:

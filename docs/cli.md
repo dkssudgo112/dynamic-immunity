@@ -2,7 +2,7 @@
 
 **English** · [한국어](cli.ko.md) · [Dynamic Immunity](../README.md) · [Operator manual](README.md) · [onboard](cli-onboard.md) · [control](cli-control.md)
 
-The current source tree has 60 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 46 site operations.
+The current source tree has 60 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 49 site operations.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -548,7 +548,7 @@ Check the configured software inventory and advisory feeds. This can contact ext
 Manage supplemental alerts with optional code review and mandatory approval. See the [input format and two rounds](adapt.md). The `pin` command prints private paths.
 
 ```text
-immunity adapt demo DIRECTORY --mode {source,runtime}
+immunity adapt demo DIRECTORY --mode {source,runtime} [--long-term]
 immunity adapt pin --root PROJECT --map FACT=FILE [--map FACT=FILE ...] (--claude RESULTS | --survey)
 immunity adapt learn SERVICE
 immunity adapt scan SERVICE
@@ -947,7 +947,7 @@ Manage signed evidence, independent approval, site policy and recovery.
 
 `immunity control [--config FILE] OPERATION --help`
 
-[All 46 subcommands](cli-control.md)
+[All 49 subcommands](cli-control.md)
 
 | Option | Behavior and values |
 |---|---|

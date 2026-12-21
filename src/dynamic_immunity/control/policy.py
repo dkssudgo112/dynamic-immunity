@@ -5,7 +5,7 @@ from itertools import combinations
 
 from ..immune import hyper
 from ..immune.program import Invalid
-from .model import FACTS, HEX, PRESENCE, check_policy, digest, exact, follows, require
+from .model import FACTS, HEX, PRESENCE, check_policy, digest, exact, follows, require, supports_inventory
 
 
 def samples(rows):
@@ -92,7 +92,8 @@ def learn(tenant, rows, targets, revision, *, prior=None, ttl=120, learner=None)
              "parent": digest(prior) if prior else "", "clauses": clauses, "targets": sorted(targets)}
     unseen = {i for i, r in enumerate(bad) if not triggers(prior, r["facts"])}
     generators = []
-    candidates = list(_candidate(bad, good, learner))
+    # A new inventory association must not disrupt an existing mixed-scope learner.
+    candidates = [entry for entry in _candidate(bad, good, learner) if supports_inventory(entry[0], targets)]
     while unseen and len(clauses) < 16:
         if not candidates:
             break

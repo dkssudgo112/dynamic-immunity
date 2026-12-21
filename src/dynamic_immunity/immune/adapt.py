@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .. import config
 from ..control import gaps
+from ..control.long_cases import DAY
 from ..control.model import Refused, digest, name, require
 from ..defender.providers import ProviderError
 from ..feeds import code_review
@@ -46,13 +47,20 @@ def _inputs(plan, number, now, previous):
             training = gaps.append(gaps.append(training, check), gaps.load(root / f"feedback-{i}", now))
         check = gaps.load(root / ("check" if i == 1 else f"check-{i}"), now)
         gaps.separate(training, check)
+        if "history_days" in plan:
+            require({e.actor for e in training.events}.isdisjoint(e.actor for e in check.events),
+                    "long-term validation needs separate subjects")
         if i <= len(previous):
             require([training.fingerprint, check.fingerprint] == previous[i-1]["inputs"], "history changed")
     return training, check
 
 
+def _rule(record):
+    return rules.Rule.read(record["candidate"]["rule"], days=record.get("context", {}).get("history_days"))
+
+
 def _experience(record, training):
-    rule = rules.Rule.read(record["candidate"]["rule"])
+    rule = _rule(record)
     fit, _ = rules.measure(rule, training)
     return dict(rule=rule.export(), feedback=fit)
 
@@ -77,12 +85,13 @@ def _delta(batch, old, new):
 
 
 def _qualify(service, context, active, number, training, check, candidate):
-    result = rules.verify(training, check, candidate, targets=context["targets"])
+    days = context.get("history_days")
+    result = rules.verify(training, check, candidate, targets=context["targets"], days=days)
     reasons = list(result["assessment"]["reasons"])
     changes = {}
     if active:
-        old = rules.Rule.read(active["record"]["candidate"]["rule"])
-        new = rules.Rule.read(candidate["rule"])
+        old = _rule(active["record"])
+        new = rules.Rule.read(candidate["rule"], days=days)
         for label, batch in (("training", training), ("independent", check)):
             delta = changes[label] = _delta(batch, old, new)
             if delta["lost"]:
@@ -111,6 +120,8 @@ def _ticket(record):
         f"Alert only. Inspect or stop with immunity adapt status / withdraw {service}.\n"
         f"Evidence {digest(record)}"
     )
+    if "history_days" in context:
+        body += "\nLong-term review across three domains. First evidence must precede the alert by over 14 days."
     return title, body, dict(action=KIND, service=service, proof=digest(record), summary=digest([title, body]))
 
 
@@ -138,7 +149,7 @@ def _false_examples(batch, rule):
 
 def _feedback(state, training):
     if state.get("corrections"):
-        rule = rules.Rule.read(state["active"]["record"]["candidate"]["rule"])
+        rule = _rule(state["active"]["record"])
         require(set(state["corrections"]) <= _false_examples(training, rule),
                 "include the reviewed false alerts in feedback")
 
@@ -192,7 +203,8 @@ def learn(defender, service, *, scheduled=False):
         state.update(attempt=token, failed=False)
         store.put(_key(service), state)
     try:
-        draft = rules.propose(training, author, targets=context["targets"], context=info)
+        draft = rules.propose(training, author, targets=context["targets"], context=info,
+                              days=context.get("history_days"))
     except ERRORS:
         # A person can retry transport failures. The timer must not keep paying for them.
         with store.atomic():
@@ -202,6 +214,8 @@ def learn(defender, service, *, scheduled=False):
         raise
     candidate = draft["candidate"]
     row = dict(state=draft["state"], number=number, candidate=candidate)
+    if "history_days" in context:
+        row["context"] = context
     if draft["state"] == "needs_independent_review":
         record = _qualify(service, context, state["active"], number, training, check, candidate)
         row = dict(record, state="rejected" if record["reasons"] else "awaiting_approval")
@@ -209,7 +223,7 @@ def learn(defender, service, *, scheduled=False):
     with store.atomic():
         latest = _locked(store, service)
         require(latest == state, "concurrent change")
-        if state["active"] and _false_examples(check, rules.Rule.read(state["active"]["record"]["candidate"]["rule"])):
+        if state["active"] and _false_examples(check, _rule(state["active"]["record"])):
             _pause(state, box, service)
         if row["state"] == "awaiting_approval":
             identifier = box.request_approval(KIND, *_ticket(record))
@@ -267,6 +281,27 @@ def resolve(engine, box, resolved):
         return failed
 
 
+def _carry(store, service, context, rule, incoming, check, now):
+    """Carry only approved prerequisites. Never count an earlier alert or a holdout as evidence."""
+    key = "defense-history:" + service
+    previous = store.get(key, {})
+    kept = {}
+    if previous.get("binding") == context["binding"] and previous["stack"] == incoming.manifest:
+        for row in previous["events"]:
+            if row["at"] > check.end and row["at"] >= now - context["history_days"] * DAY:
+                kept[row["id"]] = gaps.Event(**row)
+    for event in incoming.events:
+        prior = kept.pop(event.id, None)
+        if prior:
+            require((prior.actor, prior.fact, prior.at) == (event.actor, event.fact, event.at),
+                    "reused event reference")
+    require(len(kept) + len(incoming.events) <= gaps.MAX_EVENTS, "review history full")
+    events = sorted([*kept.values(), *incoming.events], key=lambda e: (e.at, e.id))
+    batch = gaps._batch(incoming.manifest, events)
+    memory = [vars(e) for e in events if e.fact in rule.after and e.at >= now - context["history_days"] * DAY]
+    return batch, (key, previous, dict(binding=context["binding"], stack=incoming.manifest, events=memory))
+
+
 def scan(engine, box, service):
     """Consume a closed snapshot. Never reinterpret an old alert or unclear decision as a miss."""
     _box(engine, box)
@@ -281,7 +316,14 @@ def scan(engine, box, service):
     batch = gaps.load(Path(plan["directory"]) / "incoming", engine.clock())
     gaps.separate(training, batch)
     gaps.separate(check, batch)
-    rule = rules.Rule.read(active["record"]["candidate"]["rule"])
+    rule = _rule(active["record"])
+    carry = None
+    timeline = {}
+    if "history_days" in context:
+        batch, carry = _carry(store, service, context, rule, batch, check, engine.clock())
+        gaps.separate(training, batch)
+        gaps.separate(check, batch)
+        timeline = {e.id: dict(at=e.at, fact=e.fact) for e in batch.events}
     new, false_alerts = [], 0
     detected = incomplete = reviewed = 0
     for event, prior in rules.matches(rule, batch):
@@ -293,10 +335,19 @@ def scan(engine, box, service):
             reviewed += 1
             false_alerts += int(event.verdict == "normal")
         else:
-            new.append(dict(id=event.id, at=event.at, fact=event.fact, prior=prior, approval=active["approval"]))
+            alert = dict(id=event.id, at=event.at, fact=event.fact, prior=prior, approval=active["approval"])
+            if timeline:
+                alert.update(timeline=[timeline[k] for k in (*prior, event.id)],
+                             span_seconds=event.at - timeline[prior[0]]["at"])
+            new.append(alert)
     with store.atomic():
         require(_locked(store, service) == state, "concurrent change")
         _approved(box, active, context, service)
+        if carry:
+            key, previous, updated = carry
+            require(store.get(key, {}) == previous, "concurrent input")
+            if updated != previous:
+                store.put(key, updated)
         if false_alerts:
             state["corrections"] = sorted(_false_examples(batch, rule))
             _pause(state, box, service)
@@ -333,6 +384,7 @@ def withdraw(engine, box, service):
         for item in (state["pending"], state["active"]):
             if item:
                 state["rounds"][item["record"]["number"] - 1]["state"] = "withdrawn"
+        store._run("DELETE FROM kv WHERE key=?", ("defense-history:" + service,))
         state.update(active=None, pending=None, paused=False, corrections=[])
         state["last"]["state"] = "withdrawn"
         store.put(_key(service), state)

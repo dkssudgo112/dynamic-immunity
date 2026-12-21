@@ -1,11 +1,13 @@
 """Advisory temporal correlations over adjudicated misses. No enforcement path."""
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, permutations
 
 from ..control.gaps import LIMIT, histories, separate
+from ..control.long_cases import DAY, HORIZON, PERIODS
 from ..control.model import FACTS, PRESENCE, canonical, digest, exact, parse, require
 from ..defender.authors import attribution
 
@@ -31,13 +33,18 @@ class Rule:
     within: int
 
     @classmethod
-    def read(cls, data):
+    def read(cls, data, *, days=None):
         exact(data, ("when", "after", "within"))
         when, after, within = data["when"], data["after"], data["within"]
         require(when in FACTS and when not in PRESENCE, "invalid target")
         require(type(after) is list and 1 <= len(after) <= 2 and all(f in FACTS for f in after))
         require(len(after) == len(set(after)), "duplicate prerequisite")
-        require(type(within) is int and 30 <= within <= max(WINDOWS), "unsupported window")
+        if days is None:
+            require(type(within) is int and 30 <= within <= max(WINDOWS), "unsupported window")
+        else:
+            require(type(days) is int and days in PERIODS and type(within) is int
+                    and HORIZON < within <= days * DAY, "unsupported long window")
+            require(_independent(when, after), "three non-presence domains required")
         return cls(when, tuple(after), within)
 
     def export(self):
@@ -54,25 +61,36 @@ class Rule:
         return True
 
 
-def _evidence(batch, targets=None):
-    """Bound the search before forming pairs. All selected rules get a complete replay."""
-    contexts = defaultdict(Counter)
-    for e, past in histories(batch.events):
-        if (e.status == "clear" and e.verdict == "incident" and e.fact not in PRESENCE
-                and (targets is None or e.fact in targets)):
-            contexts[e.fact].update(f for f, r in past.items() if e.at - r.at <= max(WINDOWS))
-    # At most eight preceding fact types per target, ordered independently of input file order.
-    fields = {k: sorted(sorted(c, key=lambda f: (-c[f], f))[:8]) for k, c in contexts.items()}
-    stats = defaultdict(Counter)
-    actors = defaultdict(set)
-    span = Counter()
-    controls = defaultdict(set)
+def _independent(when, after):
+    return (len(after) == 2 and not set(after).intersection(PRESENCE)
+            and len({f.partition(".")[0] for f in (*after, when)}) == 3)
+
+
+def _sequences(batch, fields):
+    """Find an actual chronological pair. A repeated first signal must not erase earlier evidence."""
+    seen = defaultdict(list)
+    for event in batch.events:
+        for first, second in fields.get(event.fact, ()):
+            right = seen.get((event.actor, second))
+            left = seen.get((event.actor, first))
+            if not left or not right:
+                continue
+            j = bisect_left(right, (event.at,))
+            if not j:
+                continue
+            b, second_id = right[j - 1]
+            i = bisect_left(left, (min(b, event.at - HORIZON),))
+            if i:
+                a, first_id = left[i - 1]
+                yield event, (first, second), event.at - a, [first_id, second_id]
+        if event.status != "unresolved":
+            seen[event.actor, event.fact].append((event.at, event.id))
+
+
+def _short(batch, fields):
     for e, past in histories(batch.events):
         if e.fact not in fields or e.status == "detected":
             continue
-        label = e.verdict if e.status == "clear" else "incomplete"
-        if label == "normal":
-            controls[e.fact].add(e.actor)
         for seconds in WINDOWS:
             seen = sorted((f for f in fields[e.fact] if f in past and e.at - past[f].at <= seconds),
                           key=lambda f: past[f].at)
@@ -80,11 +98,43 @@ def _evidence(batch, targets=None):
                 for after in combinations(seen, size):
                     if size == 2 and past[after[0]].at == past[after[1]].at:
                         continue
-                    rule = Rule(e.fact, after, seconds)
-                    stats[rule][label] += 1
-                    if label == "incident":
-                        actors[rule].add(e.actor)
-                        span[rule] = max(span[rule], e.at - past[after[0]].at)
+                    yield e, Rule(e.fact, after, seconds), e.at - past[after[0]].at
+
+
+def _long(batch, fields, days):
+    pairs = {k: [p for p in permutations(values, 2) if _independent(k, p)] for k, values in fields.items()}
+    for event, after, span, _ in _sequences(batch, pairs):
+        for period in PERIODS:
+            if period <= days and span <= period * DAY:
+                yield event, Rule(event.fact, after, period * DAY), span
+
+
+def _evidence(batch, targets=None, *, days=None):
+    """Bound the search before forming pairs. All selected rules get a complete replay."""
+    require(days is None or type(days) is int and days in PERIODS, "invalid period")
+    maximum = days * DAY if days else max(WINDOWS)
+    contexts = defaultdict(Counter)
+    for e, past in histories(batch.events):
+        if (e.status == "clear" and e.verdict == "incident" and e.fact not in PRESENCE
+                and (targets is None or e.fact in targets)):
+            contexts[e.fact].update(f for f, r in past.items() if e.at - r.at <= maximum)
+    # At most eight preceding fact types per target, ordered independently of input file order.
+    fields = {k: sorted(sorted(c, key=lambda f: (-c[f], f))[:8]) for k, c in contexts.items()}
+    stats = defaultdict(Counter)
+    actors = defaultdict(set)
+    span = Counter()
+    controls = defaultdict(set)
+    for e in batch.events:
+        if e.fact in fields and e.status == "clear" and e.verdict == "normal":
+            controls[e.fact].add(e.actor)
+    for e, rule, distance in (_long(batch, fields, days) if days else _short(batch, fields)):
+        if e.status == "detected":
+            continue
+        label = e.verdict if e.status == "clear" else "incomplete"
+        stats[rule][label] += 1
+        if label == "incident":
+            actors[rule].add(e.actor)
+            span[rule] = max(span[rule], distance)
     records = []
     for rule, counts in stats.items():
         if len(actors[rule]) < 2 or len(controls[rule.when]) < 2:
@@ -100,6 +150,11 @@ def _evidence(batch, targets=None):
 
 
 def matches(rule, batch):
+    if rule.within > max(WINDOWS):
+        for event, _, span, prior in _sequences(batch, {rule.when: [rule.after]}):
+            if span <= rule.within:
+                yield event, prior
+        return
     for e, past in histories(batch.events):
         if rule.matches(e, past):
             yield e, [past[f].id for f in rule.after]
@@ -159,27 +214,41 @@ def _candidate(batch, rule, author, control):
     return dict(data, fingerprint=digest(data))
 
 
-def propose(batch, author=None, *, targets=None, context=None):
+def propose(batch, author=None, *, targets=None, context=None, days=None):
     """Only fixed vocabulary and anonymous counts are shared with the research provider."""
-    evidence = _evidence(batch, targets)
+    evidence = _evidence(batch, targets, days=days)
     if not evidence:
         return dict(state="insufficient_clean_evidence", enforcement=False, candidate=None)
     best = evidence[0]
-    local = Rule.read({k: best[k] for k in ("when", "after", "within")})
+    local = Rule.read({k: best[k] for k in ("when", "after", "within")}, days=days)
     if author is None:
         rule, name = local, "local"
     else:
         shortlist = evidence[:32]
         request = dict(evidence=shortlist)
         system = SYSTEM
+        if days:
+            system = (
+                "Propose one supplemental long-term warning using aggregate training evidence only. "
+                "Select a listed target and two ordered earlier facts from three distinct domains. "
+                "Both must occur before the target for the same subject. The first must be more than "
+                f"14 days before it. Give within in integer seconds, above {HORIZON} and at most {days * DAY}. "
+                "Allow at least hit_span seconds to retain the training hits. Avoid normal, unknown and "
+                "incomplete matches. Give the shortest clean supported profile some time slack."
+            )
         if context is not None:
             request["context"] = context
             system += ("\nReview counts describe mapped files, never proof of incidents. Use previous"
                        " rule feedback to cover additional misses or correct false positives while"
                        " keeping every previously correct alert. Avoid repeating a failed rule.")
+        if days:
+            system += ('\nRespond with exactly ONE JSON object of this form: '
+                       '{"when":"domain.fact","after":["domain.fact","domain.fact"],"within":2592000}. '
+                       'Use signal names from the evidence and a whole number of seconds. '
+                       'No prose, markdown, reasoning, comments or other keys. Start with { and end with }.')
         prompt = canonical(request).decode("ascii")
         raw = author.complete(system, prompt, role="research", timeout=90)
-        rule = Rule.read(parse(raw.encode("utf-8"), 4096))
+        rule = Rule.read(parse(raw.encode("utf-8"), 4096), days=days)
         name = author.name
         require(name != "local" and attribution(name), "invalid research author")
         advertised = {f for row in shortlist if row["when"] == rule.when for f in row["after"]}
@@ -189,14 +258,14 @@ def propose(batch, author=None, *, targets=None, context=None):
                 enforcement=False, candidate=candidate)
 
 
-def check_candidate(batch, data, *, targets=None):
+def check_candidate(batch, data, *, targets=None, days=None):
     exact(data, ("format", "author", "training", "closed", "rule", "local_rule", "fit", "fingerprint"))
     require(data["format"] == VERSION and attribution(data["author"]))
     require(data["training"] == batch.fingerprint, "training evidence changed")
-    rule = Rule.read(data["rule"])
-    evidence = _evidence(batch, targets)
+    rule = Rule.read(data["rule"], days=days)
+    evidence = _evidence(batch, targets, days=days)
     require(evidence, "insufficient training evidence")
-    local = Rule.read({k: evidence[0][k] for k in ("when", "after", "within")})
+    local = Rule.read({k: evidence[0][k] for k in ("when", "after", "within")}, days=days)
     advertised = {f for row in evidence[:32] if row["when"] == rule.when for f in row["after"]}
     require(set(rule.after) <= advertised, "unsupported prerequisites")
     require(data["author"] != "local" or rule == local, "local rule changed")
@@ -206,10 +275,12 @@ def check_candidate(batch, data, *, targets=None):
     return rule, local
 
 
-def verify(training, later, candidate, *, references=False, targets=None):
+def verify(training, later, candidate, *, references=False, targets=None, days=None):
     separate(training, later)
-    rule, local = check_candidate(training, candidate, targets=targets)
+    rule, local = check_candidate(training, candidate, targets=targets, days=days)
     known = {e.actor for e in training.events}
+    if days:
+        require(known.isdisjoint(e.actor for e in later.events), "long-term validation needs separate subjects")
     result, hits = measure(rule, later, known=known, references=references)
     control, other = measure(local, later, known=known)
     baseline = Counter(e.verdict for e in later.events if e.status == "detected")

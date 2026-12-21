@@ -27,6 +27,9 @@ def register(parent):
         return parser
 
     command("collect", "normalize and sign local JSON lines from stdin", "source")
+    command("baseline-state", "project a reviewed inventory from stdin for offline pinning")
+    command("attest-state", "authenticate a fresh complete inventory from stdin")
+    command("inventory", "inspect the local inventory drift and freshness")
     command("session-collect", "sign active session evidence for the central collector only", "source")
     command("session-ingest", "accept one signed central session snapshot, including empty snapshots", "source")
     command("ingest", "verify a batch of up to 256 signed JSON lines from stdin")
@@ -130,6 +133,16 @@ def _execute(args):
     engine = None if args.config else _engine(args)
     config = read(args.config) if args.config else engine.config.get("control", {})
     require(isinstance(config, dict) and config.get("tenant"), "missing control configuration")
+    if op in ("baseline-state", "attest-state", "inventory"):
+        from . import persistence
+        if op == "inventory":
+            engine = engine or _engine(args)
+            stream.bind(engine.store, config)
+            return persistence.status(engine.store, config, engine.clock())
+        data = parse(sys.stdin.buffer.read(persistence.SIZE + 1), persistence.SIZE)
+        if op == "baseline-state":
+            return persistence.baseline(config, data)
+        return persistence.attest(config, data, time.time())
     if op == "libvirt-serve":
         from .hypervisor import serve
         require(args.config and sys.platform == "linux", "libvirt relay requires Linux and a private configuration")
@@ -204,7 +217,7 @@ def _execute(args):
         if op in ("timelines", "review-timeline"):
             from . import long_cases
             with store.atomic():
-                long_cases.expire(store, now)
+                long_cases.expire(store, now, config.get("history_days", 14))
                 if op == "timelines":
                     return long_cases.review(store,config["tenant"])
                 return long_cases.adjudicate(store,config["tenant"],args.case_id,args.verdict)

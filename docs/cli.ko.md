@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-현재 소스 트리에는 최상위 명령이 60개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 46개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 60개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -548,7 +548,7 @@ Slack·Discord 버튼의 서명된 콜백을 루프백에서 수신합니다. �
 소스 검토를 연결하거나 운영 근거만 사용해 승인형 보완 경보를 관리한다. [자료 구성과 두 세대 예제](adapt.ko.md)를 참고한다. `pin` 출력에는 비공개 경로가 포함된다.
 
 ```text
-immunity adapt demo DIRECTORY --mode {source,runtime}
+immunity adapt demo DIRECTORY --mode {source,runtime} [--long-term]
 immunity adapt pin --root PROJECT --map FACT=FILE [--map FACT=FILE ...] (--claude RESULTS | --survey)
 immunity adapt learn SERVICE
 immunity adapt scan SERVICE
@@ -947,7 +947,7 @@ immunity gaps shadow TRAINING VALIDATION INCOMING --candidate CANDIDATE --out QU
 
 `immunity control [--config FILE] OPERATION --help`
 
-[하위 명령 46개 전체 보기](cli-control.ko.md)
+[하위 명령 49개 전체 보기](cli-control.ko.md)
 
 | 옵션 | 동작과 값 |
 |---|---|

@@ -13,7 +13,7 @@ immunity control publish --help
 
 | 작업&nbsp;분류 | 명령 바로가기 |
 |---|---|
-| [서명된 근거](#서명된-근거) | [`collect`](#control-collect) · [`ingest`](#control-ingest) · [`tick`](#control-tick) · [`cases`](#control-cases) · [`timelines`](#control-timelines) · [`review-timeline`](#control-review-timeline) · [`label`](#control-label) · [`learn`](#control-learn) · [`candidate`](#control-candidate) |
+| [서명된 근거](#서명된-근거) | [`collect`](#control-collect) · [`ingest`](#control-ingest) · [`tick`](#control-tick) · [`cases`](#control-cases) · [`baseline-state`](#control-baseline-state) · [`attest-state`](#control-attest-state) · [`inventory`](#control-inventory) · [`timelines`](#control-timelines) · [`review-timeline`](#control-review-timeline) · [`label`](#control-label) · [`learn`](#control-learn) · [`candidate`](#control-candidate) |
 | [승인과 배포](#승인과-배포) | [`validate`](#control-validate) · [`request`](#control-request) · [`approve`](#control-approve) · [`publish`](#control-publish) · [`install`](#control-install) · [`probe`](#control-probe) · [`attest`](#control-attest) · [`status`](#control-status) · [`history`](#control-history) · [`actions`](#control-actions) |
 | [현장 정책 적용](#현장-정책-적용) | [`serve`](#control-serve) · [`check`](#control-check) · [`fleet-serve`](#control-fleet-serve) · [`fleet-check`](#control-fleet-check) · [`fleet-hook`](#control-fleet-hook) · [`fleet-signal`](#control-fleet-signal) · [`database-serve`](#control-database-serve) · [`libvirt-serve`](#control-libvirt-serve) · [`gerrit`](#control-gerrit) · [`context`](#control-context) · [`opa`](#control-opa) · [`bridge`](#control-bridge) · [`ack`](#control-ack) · [`command-samples`](#control-command-samples) |
 | [활성 세션](#활성-세션) | [`session-collect`](#control-session-collect) · [`session-ingest`](#control-session-ingest) · [`sessions`](#control-sessions) · [`session-review`](#control-session-review) · [`session-status`](#control-session-status) · [`session-reconcile`](#control-session-reconcile) |
@@ -46,6 +46,24 @@ immunity control publish --help
 여러 시스템에서 수집한 최근 사건을 확인합니다.
 
 `immunity control cases`
+
+### `control baseline-state`
+
+검토된 목록 배열을 표준 입력에서 읽고 가명 기준과 지문을 출력합니다. [장기 잠복 침투 보호](persistence.ko.md)에서 기준과 수집기를 설정합니다.
+
+`immunity control baseline-state`
+
+### `control attest-state`
+
+관찰 시각과 전체 목록을 읽고 지정 수신자용 인증 자료를 출력합니다.
+
+`immunity control attest-state`
+
+### `control inventory`
+
+마지막 대조 결과와 현재 자료의 유효성을 확인합니다.
+
+`immunity control inventory`
 
 ### `control timelines`
 

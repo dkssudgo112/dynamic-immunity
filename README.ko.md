@@ -55,6 +55,15 @@ immunity --home example-runtime adapt learn reports
 immunity --home example-runtime adapt status reports
 ```
 
+## 장기 잠복 침투에 대비하기
+
+[장기 사건과 현장 보호](docs/persistence.ko.md)는 몇 달에 걸친 인증·호스트·데이터 접근을 연결합니다. 승인된 목록에 없던 인증 수단이나 권한이 계속 확인되면 담당자에게 알립니다. 다른 구역의 최신 근거와 별도로 승인·서명된 정책이 있을 때만 해당 계정의 지정 작업을 일시 제한할 수 있습니다.
+
+```sh
+immunity adapt demo history-lab --mode runtime --long-term
+immunity --home history-lab adapt learn reports
+```
+
 ## 보안 속보에서 업데이트까지
 
 속보나 정기 점검에서 발견한 권고를 운영 버전, 소스 검토, 기존 보안 도구의 판정과 연결합니다. [긴급 업데이트](docs/response.ko.md)는 격리 환경에서 등록한 배포물을 시험하고 관리자 승인을 받습니다. 배포 직후 검사에 실패하면 이전 버전으로 복구를 시도하고 상태를 다시 확인합니다. 아래 명령은 소스 트리 설치 후 별도의 합성 서비스에서 승인 요청까지만 진행합니다.

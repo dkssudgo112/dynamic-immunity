@@ -7,8 +7,8 @@ import subprocess
 from pathlib import Path
 
 from .. import outcomes
-from . import adapters, gates, policy, stream
-from .model import MAX_BODY, digest, exact, parse, require
+from . import adapters, gates, persistence, policy, stream
+from .model import MAX_BODY, canonical, digest, exact, parse, require
 
 FILE_LIMIT = 2 * 1024 * 1024
 
@@ -77,7 +77,20 @@ def central(engine, config, outbox=None):
     stream.bind(store, config)
     result = spool(store, config, now)
     with store.atomic():
-        result.update(stream.process(store, config["tenant"], now))
+        if "inventory" in config:
+            report, signals, new = persistence.refresh(store, config, now)
+            result["inventory"] = report
+            # Publish the transition once. A polling loop must not fill the timeline.
+            for actor in sorted(new):
+                event = signals[actor]
+                store._run("INSERT OR IGNORE INTO control_events(id,tenant,ts,actor,session,asset,data) "
+                           "VALUES(?,?,?,?,'','',?)", (event["id"], event["tenant"], event["time"],
+                                                     actor, canonical(event).decode()))
+            if outbox and (report["state"] == "unavailable" or report["added"] or new):
+                outbox.notify("control", "Inventory needs review",
+                              f"Status {report['state']}. Inspect locally with immunity control inventory.",
+                              severity="warning", dedupe="inventory-" + digest(report))
+        result.update(stream.process(store, config["tenant"], now, history_days=config.get("history_days", 14)))
         for identifier in result["cases"]:
             if outbox:
                 outbox.notify("control", "Cross-domain activity needs review",
@@ -180,6 +193,8 @@ def local_tick(site):
         attempt("install", update)
     attempt("input", lambda: spool(site.store, cfg, now))
     attempt("drain", site.drain)
+    if status.get("drain", {}).get("inventory", {}).get("state") == "unavailable":
+        status["errors"].append("inventory")
     if status.get("drain", {}).get("over_budget"):
         status["errors"].append("budget")
     attempt("probe", lambda: monitor(site))

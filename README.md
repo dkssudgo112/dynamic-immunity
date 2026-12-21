@@ -55,6 +55,15 @@ immunity --home example-runtime adapt learn reports
 immunity --home example-runtime adapt status reports
 ```
 
+## Detect long-term intrusion signals
+
+[Long-term review and site protection](docs/persistence.md) connect identity, host and data access over months. Review additions to the approved inventory even during quiet periods. A temporary veto requires fresh independent evidence and a separately approved and signed site policy.
+
+```sh
+immunity adapt demo history-lab --mode runtime --long-term
+immunity --home history-lab adapt learn reports
+```
+
 ## From a bulletin to a verified update
 
 Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.

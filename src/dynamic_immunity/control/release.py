@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .model import HEX, canonical, check_policy, digest, exact, name, require
+from .model import HEX, PERSISTENCE, canonical, check_policy, digest, exact, name, require
+from .persistence import policy_binding
 from .policy import qualify
 
 ROLES = ("validation", "approval", "publication", "witness", "recovery")
@@ -75,6 +76,9 @@ def verify(role, body, signature, trust):
 def validate(candidate, evidence, trust, key, now, prior=None):
     """Run on the independent evaluator, with previously unseen local evidence."""
     audit = qualify(candidate, evidence, prior)
+    if any(PERSISTENCE in c for c in candidate["policy"]["clauses"]):
+        require("inventory" in trust, "review the inventory binding first")
+        audit["inventory"] = policy_binding(trust)
     body = {"policy": candidate["policy"], "audit": audit, "issued": int(now),
             "expires": int(now) + LIFETIME, "canary": trust["canary"]}
     packet = {"body": body, "validation": sign("validation", body, key)}
@@ -102,6 +106,9 @@ def check_validation(packet, trust, now, *, installed=False):
         check_packet(body, trust)
         return body["policy"]
     audit = body["audit"]
+    if any(PERSISTENCE in c for c in body["policy"]["clauses"]):
+        require("inventory" in trust and audit.get("inventory") == policy_binding(trust),
+                "unapproved inventory binding")
     require(HEX.fullmatch(audit["dataset"]) and audit["after"]["detected"] > audit["before"]["detected"]
             and not audit["after"]["false_positive"] and not audit["after"]["missed"], "rejected audit")
     return body["policy"]
@@ -121,9 +128,13 @@ def request(packet, trust, outbox, now):
             f"Second decoder {peer}. API operations {', '.join(bindings) or 'none'}. "
             f"Arena reviewed {audit['rows']} cases with {audit['false_positive']} false positives. "
             f"Pilot {packet['body']['canary']}. Reviewed digest {binding}.", {**payload, "system": system})
+    context = ""
+    if any(PERSISTENCE in c for c in policy["clauses"]):
+        context = ("Repeated unapproved access plus independent live evidence. "
+                   f"Inventory binding {packet['body']['audit']['inventory']}. ")
     return outbox.request_approval("control", f"Review defence policy {policy['tenant']} v{policy['revision']}",
                                    f"Targets {', '.join(policy['targets'])}. Containment {policy['ttl']} seconds. "
-                                   f"Canary {packet['body']['canary']}. Reviewed digest {binding}. "
+                                   f"{context}Canary {packet['body']['canary']}. Reviewed digest {binding}. "
                                    "A separate approval signature is required before publication.", payload)
 
 

@@ -1,5 +1,7 @@
 # Improve supplemental alerts with code reviews and operational feedback
 
+See [long-term intrusion signals and site protection](persistence.md) for 30–365 day windows and inventory checks.
+
 [한국어](adapt.ko.md) · [CLI](cli.md#adapt) · [Ledger format](gaps.md) · [AI permissions and budgets](ai-gateway.md)
 
 `immunity adapt` manages one temporal rule per named service. For example, it can flag a bulk database read after an identity risk signal and a process launch for the same subject. It requires explicit clearance by the applicable products, independent validation and human approval. This path can issue alerts only. Blocking, patches and deployment retain their separate controls.

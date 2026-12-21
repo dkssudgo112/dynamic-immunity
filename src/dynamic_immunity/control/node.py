@@ -1,11 +1,13 @@
 """Independent local enforcement. No central RPC, LLM or vendor administrator token on the decision path."""
 from __future__ import annotations
 
+import json
 import secrets
 
-from . import release, stream
+from . import persistence, release, stream
 from .model import (
     IMMUTABLE,
+    PERSISTENCE,
     PRESENCE,
     RECOVERY,
     SUBJECTS,
@@ -67,7 +69,7 @@ def restrictions(policy, signals, targets, now):
         if not matched:
             continue
         # Polling a live session must never renew a restriction based on old evidence.
-        signals_at = [v["time"] for v in matched if v["fact"] not in PRESENCE]
+        signals_at = [v["time"] for v in matched if v["fact"] not in PRESENCE and v["fact"] != PERSISTENCE]
         if not signals_at:
             continue
         deadline = min(int(now), max(signals_at)) + policy["ttl"]
@@ -175,8 +177,8 @@ class Node:
         issued, refused = [], []
         subjects = set()
 
-        def contain(pivot, events):
-            for action in restrictions(policy, events, self.cfg["targets"], now):
+        def contain(pivot, events, approved=policy):
+            for action in restrictions(approved, events, self.cfg["targets"], now):
                 if action["subject"] not in subjects and len(subjects) >= self.cfg.get("max_subjects", 512):
                     refused.append(action["target"])
                     continue
@@ -184,6 +186,7 @@ class Node:
                 key = self._issue(action)
                 if key:
                     issued.append(key)
+        extra = {}
         with self.store.atomic():
             require(self.store.get("control_slot", {}) == slot, "concurrent rollout")
             if policy:
@@ -191,6 +194,27 @@ class Node:
                     "SELECT DISTINCT subject FROM control_leases WHERE revision=? AND until_ts>?",
                     (policy["revision"], now)))
             result = stream.process(self.store, self.cfg["tenant"], now, contain)
+            if "inventory" in self.cfg:
+                report, signals, _ = persistence.refresh(self.store, self.cfg, now)
+                extra["inventory"] = report
+                clauses = [c for c in policy["clauses"] if PERSISTENCE in c] if policy else []
+                if clauses and signals:
+                    audit = slot["current"]["release"]["signed"]["validated"]["body"]["audit"]
+                    require(audit["inventory"] == persistence.policy_binding(self.cfg), "inventory binding changed")
+                    selected = dict(policy, clauses=clauses)
+                    for actor, current in signals.items():
+                        # No inferred identity from a session, workstation or IP. Either arrival order works.
+                        rows = self.store._all(
+                            "SELECT data FROM control_events WHERE tenant=? AND actor=? AND ts>? AND ts<=? "
+                            "ORDER BY ts,id LIMIT 257", (self.cfg["tenant"], actor, now - stream.WINDOW, now))
+                        if len(rows) > 256:
+                            refused.append("inventory")
+                            continue
+                        witnesses = [json.loads(row["data"]) for row in rows]
+                        witnesses = [e for e in witnesses if e["zone"] != current["zone"]
+                                     and e["source"] != current["source"] and e["fact"] != PERSISTENCE]
+                        if witnesses:
+                            contain(current, [*witnesses, current], selected)
             if issued:
                 self._record(policy["revision"], "issued", digest(sorted(issued)))
             if refused:
@@ -198,7 +222,7 @@ class Node:
             self.store._run("DELETE FROM control_leases WHERE until_ts<=?", (now,))
             self.store._run("DELETE FROM control_recovery WHERE deadline<=?", (now,))
             self.store._run("DELETE FROM control_audit WHERE ts<?", (now - 90 * 86400,))
-        return {"processed": result["processed"], "issued": len(issued), "over_budget": len(refused)}
+        return {"processed": result["processed"], "issued": len(issued), "over_budget": len(refused), **extra}
 
     def check(self, request: dict, ticket=None) -> dict:
         with self.store.atomic():

@@ -10,7 +10,13 @@ from .model import PRESENCE, WINDOW, canonical, digest, name, require
 
 DAY = 86400
 HORIZON = 14 * DAY
+PERIODS = (30, 90, 180, 365)
 LIMIT = 64
+
+
+def horizon(days):
+    require(type(days) is int and days in (14, *PERIODS), "unsupported history period")
+    return days * DAY
 
 
 def features(kind, seconds, count, context):
@@ -58,9 +64,10 @@ SCHEMA = (
 )
 
 
-def expire(store, now):
-    store._run("DELETE FROM historical_signals WHERE ts<?", (now - HORIZON,))
-    store._run("DELETE FROM historical_cases WHERE updated<?", (now - 90 * DAY,))
+def expire(store, now, days=14):
+    age = horizon(days)
+    store._run("DELETE FROM historical_signals WHERE ts<?", (now - age,))
+    store._run("DELETE FROM historical_cases WHERE updated<?", (now - max(age, 90 * DAY),))
 
 
 def prior(store, tenant, actor):
@@ -72,9 +79,12 @@ def prior(store, tenant, actor):
         (tenant,),
     ):
         if item["actor"] not in seen:
-            seen.add(item["actor"])
             detail = json.loads(item["data"])
-            model.learn(keys(model, *(detail["timeline"][i] for i in detail["pair"])), item["label"] == "incident")
+            first, last = (detail["timeline"][i] for i in detail["pair"])
+            if last["ts"] - first["ts"] > HORIZON:
+                continue
+            seen.add(item["actor"])
+            model.learn(keys(model, first, last), item["label"] == "incident")
     return model
 
 
@@ -84,10 +94,11 @@ def keys(model, first, last):
     )
 
 
-def observe(store, event, now):
+def observe(store, event, now, days=14):
     """Only for authenticated central evidence. Bound both sides of out-of-order arrivals."""
     actor, tenant, at = event["actor"], event["tenant"], event["time"]
-    if not actor or event["fact"] in PRESENCE or not now - HORIZON <= at <= now:
+    age = horizon(days)
+    if not actor or event["fact"] in PRESENCE or not now - age <= at <= now:
         return
     inserted = store._run(
         "INSERT OR IGNORE INTO historical_signals VALUES(?,?,?,?,?,?,?)",
@@ -97,8 +108,8 @@ def observe(store, event, now):
         return
     rows = store._all(
         "SELECT id,ts,fact,zone,source FROM historical_signals WHERE tenant=? AND actor=? "
-        "AND (ts<? OR ts>?) AND source!=? AND zone!=? ORDER BY ts DESC,id LIMIT ?",
-        (tenant, actor, at - WINDOW, at + WINDOW, event["source"], event["zone"], LIMIT + 1),
+        "AND ts>=? AND ts<=? AND (ts<? OR ts>?) AND source!=? AND zone!=? ORDER BY ts DESC,id LIMIT ?",
+        (tenant, actor, now - age, now, at - WINDOW, at + WINDOW, event["source"], event["zone"], LIMIT + 1),
     )
     if len(rows) > LIMIT:
         store.put("control_overflow", int(now))
@@ -114,7 +125,8 @@ def observe(store, event, now):
         earlier, later = sorted((row, current), key=lambda item: item["ts"])
         key = features("actor", later["ts"] - earlier["ts"], len(matches), earlier["fact"] + "/" + later["fact"])
         rate, n = profile.rate(keys(profile, earlier, later))
-        if profile.cells.get((later["fact"].partition(".")[0], later["fact"]), (0, 0))[1] < 12:
+        if (later["ts"] - earlier["ts"] > HORIZON or
+                profile.cells.get((later["fact"].partition(".")[0], later["fact"]), (0, 0))[1] < 12):
             rate, n = 0, 0
         proposals.append((rate, earlier["ts"] - later["ts"], row["id"], key, n, earlier, later))
     rate, _, _, key, n, first, last = max(proposals)

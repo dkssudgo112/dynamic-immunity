@@ -1,5 +1,7 @@
 # Enterprise policy learning and local enforcement
 
+See [long-term intrusion signals and site protection](persistence.md) for 30–365 day windows and inventory checks.
+
 For backup services see [Restic file verification, signed quarantine restores and Velero job monitoring](recovery.md). Storage immutability and routing traffic to a recovered service remain independent operator controls.
 
 For active logins, see [session directories and approved responses](sessions.md). Central evidence collection and local response use separate audiences. Presence facts alone cannot trigger a restriction.

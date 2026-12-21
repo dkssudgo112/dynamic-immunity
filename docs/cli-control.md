@@ -13,7 +13,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 
 | Task | Jump to command |
 |---|---|
-| [Signed evidence](#signed-evidence) | [`collect`](#control-collect) · [`ingest`](#control-ingest) · [`tick`](#control-tick) · [`cases`](#control-cases) · [`timelines`](#control-timelines) · [`review-timeline`](#control-review-timeline) · [`label`](#control-label) · [`learn`](#control-learn) · [`candidate`](#control-candidate) |
+| [Signed evidence](#signed-evidence) | [`collect`](#control-collect) · [`ingest`](#control-ingest) · [`tick`](#control-tick) · [`cases`](#control-cases) · [`baseline-state`](#control-baseline-state) · [`attest-state`](#control-attest-state) · [`inventory`](#control-inventory) · [`timelines`](#control-timelines) · [`review-timeline`](#control-review-timeline) · [`label`](#control-label) · [`learn`](#control-learn) · [`candidate`](#control-candidate) |
 | [Approval and rollout](#approval-and-rollout) | [`validate`](#control-validate) · [`request`](#control-request) · [`approve`](#control-approve) · [`publish`](#control-publish) · [`install`](#control-install) · [`probe`](#control-probe) · [`attest`](#control-attest) · [`status`](#control-status) · [`history`](#control-history) · [`actions`](#control-actions) |
 | [Site enforcement](#site-enforcement) | [`serve`](#control-serve) · [`check`](#control-check) · [`fleet-serve`](#control-fleet-serve) · [`fleet-check`](#control-fleet-check) · [`fleet-hook`](#control-fleet-hook) · [`fleet-signal`](#control-fleet-signal) · [`database-serve`](#control-database-serve) · [`libvirt-serve`](#control-libvirt-serve) · [`gerrit`](#control-gerrit) · [`context`](#control-context) · [`opa`](#control-opa) · [`bridge`](#control-bridge) · [`ack`](#control-ack) · [`command-samples`](#control-command-samples) |
 | [Active sessions](#active-sessions) | [`session-collect`](#control-session-collect) · [`session-ingest`](#control-session-ingest) · [`sessions`](#control-sessions) · [`session-review`](#control-session-review) · [`session-status`](#control-session-status) · [`session-reconcile`](#control-session-reconcile) |
@@ -46,6 +46,24 @@ Consume signed events and process cases or local containment.
 Show recent cross-domain cases.
 
 `immunity control cases`
+
+### `control baseline-state`
+
+Read a reviewed array from stdin and print a pseudonymous baseline and fingerprint. See [long-term protection](persistence.md) for setup.
+
+`immunity control baseline-state`
+
+### `control attest-state`
+
+Read an observed time and complete inventory and print authenticated evidence for the configured audience.
+
+`immunity control attest-state`
+
+### `control inventory`
+
+Inspect the latest comparison and input freshness.
+
+`immunity control inventory`
 
 ### `control timelines`
 

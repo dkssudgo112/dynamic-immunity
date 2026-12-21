@@ -21,6 +21,7 @@ def register(parser):
     demo = commands.add_parser("demo", help="create an isolated two-round example home")
     demo.add_argument("directory", type=Path)
     demo.add_argument("--mode", choices=("source", "runtime"), required=True)
+    demo.add_argument("--long-term", action="store_true", help="simulate months of activity and later feedback")
     pin = commands.add_parser("pin", help="print private source configuration for an already reviewed snapshot")
     pin.add_argument("--root", type=Path, required=True)
     pin.add_argument("--map", action="append", required=True, metavar="FACT=FILE")
@@ -41,7 +42,7 @@ def run(args):
     try:
         if args.task == "demo":
             from ..demo.adapt import create
-            data = create(args.directory, args.mode)
+            data = create(args.directory, args.mode, long_term=args.long_term)
         else:
             home = Path(args.home) if args.home else config.find_home()
             require((home / "config.json").is_file(), "initialize an authorized home first")
