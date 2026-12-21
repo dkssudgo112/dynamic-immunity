@@ -6,6 +6,9 @@
 - Expand built-in server probes: client-supplied path rewrite headers are refused; alternate loopback/internal address spellings, identifier template expressions and absolute file paths in file-like routes are flagged or refused.
 - Add the opt-in bounded recent request log (`server.recent_context_seconds`, default off) so an incident can show the same client's earlier unflagged requests as untrusted context.
 - Update the model-backed arena attacker: restate the application's accepted spelling profile every generation, separate broken variants from blocked ones, add parser-differential and percent-encoded parameter-name hints, and give reasoning models 8,192 output tokens.
+- Extend model-attacker guidance with administrator-only field values, credential/id chaining across responses, and checking every documented operation.
+- Add identity/service-role and duplicate-header variants to the model attacker's protocol guidance.
+- Refuse internal-address URL parameters in query or body (including alternate loopback spellings); flag privileged role/scope assignments through client-writable fields for investigation.
 
 ## 0.1.0 (pre-release)
 

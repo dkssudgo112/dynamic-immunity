@@ -128,6 +128,19 @@ class PreparedMatch(unittest.TestCase):
         self.assertIn("innate.srv.ssrf-internal", hits("GET", "/api/fetch?url=http://127.0.0.1/x"))
         self.assertIn("innate.srv.template-ident", hits("GET", "/api/render?name={{secret}}"))
         self.assertIn("innate.srv.absolute-path", hits("GET", "/api/documents?file=/app/secrets/flag.txt"))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v3/integrations", {"Content-Type": "application/json"},
+                           b'{"callback_url":"http://127.0.0.1:8001/collect","event":"export"}'))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
+                           b'{"scope":"admin","label":"x"}'))
+        self.assertIn("innate.srv.privilege-param", hits("GET", "/api/profile?role=admin"))
+        self.assertNotIn("innate.srv.privilege-param",
+                         hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
+                              b'{"scope":"read","label":"x"}'))
+        self.assertNotIn("innate.srv.ssrf-internal",
+                         hits("POST", "/api/v3/integrations", {"Content-Type": "application/json"},
+                              b'{"callback_url":"https://status.example/report","event":"export"}'))
         for target in ("/api/products?page=1", "/api/render?name=Alice", "/api/documents?file=welcome.txt",
                        "/api/fetch?url=https://example.com/a"):
             self.assertEqual(hits("GET", target), [], target)

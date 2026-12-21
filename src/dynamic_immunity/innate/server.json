@@ -98,9 +98,10 @@
     "title": "Parameter pointing at an internal address",
     "surface": "server",
     "match": {"any": [
-      {"field": "target", "op": "regex", "value": "=\\s*https?://(?:localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)"}
+      {"field": "target", "op": "regex", "value": "=\\s*https?://(?:localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)"},
+      {"field": "body", "op": "regex", "value": "https?://(?:localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)"}
     ]},
-    "action": "tag", "danger": 20, "taxonomy": ["CWE-918"]
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-918"]
   },
   {
     "id": "innate.srv.script-injection",
@@ -180,7 +181,7 @@
       {"field": "target", "op": "regex", "value": "=\\s*https?://(?:127\\.\\d{1,3}(?:\\.\\d{1,3})?(?!\\.\\d)|2130706433|0x7f[0-9a-f]{1,6}|0[0-7]{7,11}|localhost\\.|\\[::ffff:127\\.0\\.0\\.1\\])"},
       {"field": "body", "op": "regex", "value": "https?://(?:127\\.\\d{1,3}(?:\\.\\d{1,3})?(?!\\.\\d)|2130706433|0x7f[0-9a-f]{1,6}|localhost\\.|\\[::ffff:127\\.0\\.0\\.1\\])"}
     ]},
-    "action": "tag", "danger": 20, "taxonomy": ["CWE-918"]
+    "action": "deny", "danger": 40, "taxonomy": ["CWE-918"]
   },
   {
     "id": "innate.srv.template-ident",
@@ -202,6 +203,16 @@
       {"field": "target", "op": "regex", "value": "[?&](?:file|path|name|filename|filepath)=/"}
     ]},
     "action": "tag", "danger": 20, "taxonomy": ["CWE-22"]
+  },
+  {
+    "id": "innate.srv.privilege-param",
+    "title": "Privileged value assigned through a client-writable field",
+    "surface": "server",
+    "match": {"any": [
+      {"field": "target", "op": "regex", "value": "\\b(?:role|scope|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"},
+      {"field": "body", "op": "regex", "value": "\\b(?:role|scope|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"}
+    ]},
+    "action": "tag", "danger": 25, "taxonomy": ["CWE-915"]
   },
   {
     "id": "innate.host.auth-failure",

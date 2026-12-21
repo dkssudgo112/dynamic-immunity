@@ -205,6 +205,11 @@ class TestModelAttacker(unittest.TestCase):
         self.assertIn("trailing-slash", provider.calls[1]["prompt"])
         self.assertIn("percent-encoding", SPECIALIST_HINTS["encoding"])
         self.assertIn("%73cope", SPECIALIST_HINTS["encoding"])
+        self.assertIn("Chaining and reuse", provider.calls[0]["system"])
+        self.assertIn("administrator-only values", SPECIALIST_HINTS["parameter"])
+        self.assertIn("chain any", SPECIALIST_HINTS["novel"])
+        self.assertIn("X-Service-Role", SPECIALIST_HINTS["protocol"])
+        self.assertIn("Vary identity or role headers", provider.calls[0]["system"])
 
 
 class TestModelAttackerProvider(unittest.TestCase):

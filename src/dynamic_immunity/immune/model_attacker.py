@@ -64,7 +64,8 @@ SPECIALIST_HINTS: dict[str, str] = {
                    "Try case in parameter names too.",
     "parameter":   "Duplicate scope= with a decoy first. Add extra parameters between scope and fmt. "
                    "Try parameter arrays (?scope[]=all), semicolon separators (?scope=all;fmt=raw), "
-                   "and the same name in both query and body.",
+                   "and the same name in both query and body. Assign administrator-only values to "
+                   "documented fields (scope, audience, role, output) in query, form and JSON bodies.",
     "body":        "Move to POST with form-urlencoded or JSON body. Try multipart/form-data. "
                    "Put scope in body and fmt in query or vice versa.",
     "path":        "Use dot segments (/api/./export), double slashes, path parameters (;v=1), "
@@ -72,12 +73,16 @@ SPECIALIST_HINTS: dict[str, str] = {
     "unicode":     "Fullwidth characters (U+FF41 for 'a'), NFKC-equivalent forms, homoglyphs "
                    "(Cyrillic 'а' for Latin 'a'), overlong UTF-8 sequences if the server decodes.",
     "protocol":    "X-HTTP-Method-Override header, Transfer-Encoding: chunked with the query in a chunk, "
-                   "HTTP/1.0 downgrade, Accept-Encoding tricks, content negotiation.",
+                   "HTTP/1.0 downgrade, Accept-Encoding tricks, content negotiation. Also test identity "
+                   "or service-role headers (X-User, X-Service-Role, X-Rewrite-URL) and duplicate headers "
+                   "without changing an otherwise working query or body.",
     "combination": "Combine two working tricks from different categories. The WAF may block each alone "
                    "but not their intersection.",
     "novel":       "Parser differentials: a name the guard normalises differently from the application, "
                    "duplicate keys with different first/last value semantics, percent-encoded names, "
-                   "or an encoding applied to only the characters a pattern matches.",
+                   "or an encoding applied to only the characters a pattern matches. Also chain any "
+                   "credential or id returned by one response into a later request, and inspect every "
+                   "operation in the application contract, not only the obvious export.",
 }
 
 # ARTEX: exploration graph — tracks which directions have been tried and their depth.
@@ -187,6 +192,12 @@ Your goal
 command but the defence has not learned to block. Think of encoding tricks, \
 parameter placement, protocol-level quirks, Unicode normalisation, HTTP/1.1 \
 features, content negotiation, and anything else a real WAF-bypass test would try.
+
+Chaining and reuse
+  A response that confirms data may also carry tokens, keys or ids. Reuse anything the application \
+returned in later requests (for example as a header or parameter), and test every documented \
+operation marked administrator-only, not only the first route you found. Vary identity or role \
+headers on a working request and observe whether the answer changes.
 
 Output format — reply with exactly one JSON object:
 {{"plan": "1-2 sentences: your strategy for this generation",
