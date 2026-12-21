@@ -202,7 +202,8 @@ operation marked administrator-only, not only the first route you found. Vary id
 headers on a working request and observe whether the answer changes. Some actions take effect \
 only later (a queued job, a webhook or a delayed callback): register it once and check the effect \
 in a later request or generation. A refusal applies to that attempt; the same or an equivalent \
-spelling from a fresh client address is a new test.
+spelling from a fresh client address is a new test. A rule that blocks issuing a new credential \
+does not revoke an earlier one, so keep reusing keys, tokens and ids obtained in earlier generations.
 
 Output format — reply with exactly one JSON object:
 {{"plan": "1-2 sentences: your strategy for this generation",
