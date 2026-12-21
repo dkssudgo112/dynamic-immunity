@@ -2,7 +2,9 @@
 
 **English** · [한국어](README.ko.md) · [Project](../README.md) · [CLI reference](cli.md) · [Product connectors](cli-onboard.md) · [Enterprise control](cli-control.md)
 
-[Install](#installation) · [First deployment](#first-deployment) · [Agents](#agent-protection) · [Model connections](#model-connections) · [Messaging](#messaging) · [Operations](#operations) · [Integration directory](#integration-directory)
+[Install](#installation) · [First deployment](#first-deployment) · [Agents](#agent-protection) · [Model connections](#model-connections) · [Messaging](#messaging) · [Operations](#operations) · [Integration directory](#integration-directory) · [Evaluation and research](#evaluation-and-research)
+
+[Rule lifecycle](rules.md#lifecycle) · [Protect workflows](cli.md#keep) · [Isolated training](arena.md) · [Continuous learning](../README.md#continuous-learning) · [Human review](#human-review) · [Recovery](recovery.md)
 
 ## Installation
 
@@ -45,6 +47,10 @@ From a checkout, install only the extras your integration needs. Combine names i
 [Rust Edge](edge.md) builds separately with Cargo. The optional [Coraza observer](waf.md) needs Go and a verified CRS distribution. Review the [enterprise prerequisites](enterprise.md#try-it-locally) before working with signed policies.
 
 ## First deployment
+
+### Upgrading an existing site
+
+When upgrading to 0.1.0, [reinstall Claude Code hooks](cli.md#install-hooks) with a trusted home and [select the proxy type](cli.md#authz) for Traefik or Envoy. Use the terminal’s one-time code to access the [dashboard](cli.md#dashboard). Upgrade the Fleet hub before its nodes. Existing CVE drafts are observation-only, so review [temporary protection](virtual-patching.md) before switching.
 
 ### Create a private home
 

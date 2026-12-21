@@ -2,7 +2,9 @@
 
 [English](README.md) · **한국어** · [프로젝트 홈](../README.ko.md) · [CLI 레퍼런스](cli.ko.md) · [제품 연동](cli-onboard.ko.md) · [기업 정책](cli-control.ko.md)
 
-[설치](#설치) · [첫 배포](#첫-배포) · [에이전트 보호](#에이전트-보호) · [모델 연결](#모델-연결) · [메신저 연동](#메신저-연동) · [운영 점검](#운영-점검) · [연동 문서](#연동-문서)
+[설치](#설치) · [첫 배포](#첫-배포) · [에이전트 보호](#에이전트-보호) · [모델 연결](#모델-연결) · [메신저 연동](#메신저-연동) · [운영 점검](#운영-점검) · [연동 문서](#연동-문서) · [평가와 연구](#평가와-연구)
+
+[방어 규칙](rules.md#lifecycle) · [정상 업무 보호](cli.ko.md#keep) · [격리 훈련](arena-league.ko.md) · [학습 방식](../README.ko.md#지속적인-학습) · [담당자 승인](#담당자-검토와-승인) · [복구](recovery.ko.md)
 
 ## 설치
 
@@ -45,6 +47,10 @@ immunity --version
 [Rust Edge](edge.md)는 Cargo로 따로 빌드합니다. 선택형 [Coraza 관찰기](waf.ko.md)에는 Go와 검증된 CRS 배포본이 필요합니다. 서명된 정책을 배포하기 전에 [기업 정책 준비 사항](enterprise.ko.md)을 확인하세요.
 
 ## 첫 배포
+
+### 기존 설치 전환
+
+0.1.0으로 업그레이드할 때는 [Claude Code 훅](cli.ko.md#install-hooks)에 신뢰할 홈을 지정해 다시 설치하고 Traefik과 Envoy는 [프록시 종류](cli.ko.md#authz)를 지정합니다. [대시보드](cli.ko.md#dashboard)는 터미널의 일회용 코드로 로그인합니다. Fleet은 허브부터 업데이트하세요. 기존 CVE 초안은 관찰 전용이므로 [임시 보호 범위](virtual-patching.ko.md)를 확인하세요.
 
 ### 설치 홈 만들기
 

@@ -13,104 +13,31 @@
 <p align="center">
   <a href="README.md">English</a> · <b>한국어</b>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#빠른-시작"><b>빠른&nbsp;시작</b></a> · <a href="docs/README.ko.md"><b>사용&nbsp;설명서</b></a> · <a href="docs/cli.ko.md"><b>CLI</b></a> · <a href="#ai-연동"><b>AI</b></a> · <a href="#알림과-승인"><b>메신저</b></a> · <a href="#아키텍처"><b>아키텍처</b></a> · <a href="CHANGELOG.md"><b>변경&nbsp;이력</b></a>
+  <a href="#빠른-시작"><b>빠른&nbsp;시작</b></a> · <a href="docs/README.ko.md"><b>사용&nbsp;설명서</b></a> · <a href="docs/cli.ko.md"><b>CLI</b></a> · <a href="docs/README.ko.md#연동-문서"><b>전체&nbsp;연동</b></a> · <a href="#ai-연동"><b>AI</b></a> · <a href="#알림과-승인"><b>메신저</b></a> · <a href="#아키텍처"><b>아키텍처</b></a> · <a href="CHANGELOG.md"><b>변경&nbsp;이력</b></a>
 </p>
 
 # Dynamic Immunity
 
-**Dynamic Immunity는 웹 서비스, AI 에이전트, 기업 업무 시스템에 연결하는 오픈소스 AI 보안 엔진입니다.** 연결한 지점에서 로컬 규칙으로 위험한 작업을 막습니다. AI는 백그라운드에서 기존 방어가 놓친 위험을 분석하고 보완책을 제안합니다. 새 가상 패치는 독립 검사와 관리자 승인을 거쳐 적용합니다.
+Dynamic Immunity는 공격을 실시간으로 막고 새로운 방어 규칙을 스스로 찾아내는 오픈소스 AI 보안 엔진입니다. 웹 서비스와 AI 에이전트, 데이터베이스, 기업 업무 시스템에 연결해 씁니다.
+
+AI는 놓친 공격과 잘못 차단한 요청을 살펴보고 새 규칙을 제안합니다. 공격이 없는 동안에도 지난 사건을 재현해 새 규칙을 시험합니다. 기존에 잡아내던 공격을 놓치거나 정상 업무를 막는지도 확인합니다. 연구 기능을 켜면 AI가 [규칙을 만드는 방법](#지속적인-학습)까지 바꿔 보고, 학습에 쓰지 않은 사례로 기존 방식과 성능을 비교합니다.
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-ko.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.ko.jpg">
-      <img src="docs/assets/demo.ko.webp" width="100%" alt="Dynamic Immunity 12초 미리보기 · AI가 고른 가상 패치, 독립 검사, 주문 조회와 내보내기 판정">
+      <img src="docs/assets/demo.ko.webp" width="100%" alt="Dynamic Immunity 프로젝트 소개 미리보기 · 운영 대시보드, 실시간 검사, 격리 훈련과 새 규칙 검증">
     </picture>
   </a>
   <br>
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-ko.mp4"><b>▶ 60초 데모 다운로드</b></a> · <sub>MP4 · 1080p · 63 MB · 한국어 AI 내레이션·자막</sub>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-ko.mp4"><b>▶ 프로젝트 소개 영상 다운로드</b></a> · <sub>60초 · MP4 · 1080p · 한국어 AI 내레이션과 자막</sub>
 </p>
-
-## 내 서비스에 연결하기
-
-직접 관리하는 HTTP 서비스가 같은 호스트의 8000번 포트에서 실행 중이라면, Python 3.10 이상 가상 환경에서 이 버전의 소스 폴더로 이동한 뒤 실행하세요. 원본 서비스에 유인 경로 확인용 GET 요청을 보냅니다.
-
-```sh
-python -m pip install .
-immunity --home "$HOME/.immunity-site" protect --ai --upstream http://127.0.0.1:8000
-```
-
-처음 한 번 모델과 전송 범위, 역할, 비용 한도를 지정합니다. 새 홈에서 `--ai`를 생략하면 외부 모델 없이 로컬 규칙으로 차단합니다. **앞단 요청을 `127.0.0.1:8080`으로 보내고 원본 직접 접근을 제한하세요.** 정상 요청을 보낸 뒤 다른 터미널에서 최근 판정 시각과 작업자 상태를 확인합니다.
-
-```sh
-immunity --home "$HOME/.immunity-site" status
-```
-
-프록시가 열려 있어도 요청이 그 경로를 거쳐야 보호됩니다. 기존 보안 도구, 권고 감시, 데이터베이스 검사는 각 연동 지점을 등록하세요.
-
-[프록시·MCP·기존 업무 시스템 연결](docs/cli.ko.md#protect) · [논문 13편과 제품 검증 범위](docs/research-evidence.ko.md) · [공식 업데이트 전 임시 보호](docs/virtual-patching.ko.md)
-
-## 기존 보안 도구와 함께 사용하기
-
-[미탐 분석과 규칙 검증](docs/gaps.ko.md)은 기존 제품의 판정과 사후 검토를 대조합니다. 아래 예제는 합성 자료를 사용하며 모델 호출이나 차단이 없습니다. 실제 모델을 쓰려면 연구 역할과 예산을 설정한 뒤 `--ai`를 사용하세요.
-
-```sh
-immunity --version
-immunity gaps demo example
-immunity gaps audit example/train
-immunity gaps propose example/train --local --out local.json
-immunity gaps verify example/train example/check --candidate local.json --html review.html
-```
-
-## 보완 경보를 승인하고 개선하기
-
-[보완 경보](docs/adapt.ko.md)는 소스가 있으면 Claude 보안 리뷰나 기존 자체 검토에서 확인한 파일을 운영 신호와 연결합니다. 소스가 없으면 운영 기록과 사후 판정만 사용합니다. 다음 규칙이 기존 정탐을 보존하면서 미탐이나 오탐을 줄이는지 별도 자료에서 확인한 뒤, 관리자 승인을 받아 경보에 적용합니다.
-
-아래는 외부 호출 없이 승인 대기까지 진행하는 예제입니다. 소스 검토 예제는 새 디렉터리에서 `--mode source`로 실행합니다.
-
-```sh
-immunity adapt demo example-runtime --mode runtime
-immunity --home example-runtime adapt learn reports
-immunity --home example-runtime adapt status reports
-```
-
-## 장기 잠복 침투에 대비하기
-
-[장기 사건과 현장 보호](docs/persistence.ko.md)는 몇 달에 걸친 인증·호스트·데이터 접근을 연결합니다. 승인된 목록에 없던 인증 수단이나 권한이 계속 확인되면 담당자에게 알립니다. 다른 구역의 최신 근거와 별도로 승인·서명된 정책이 있을 때만 해당 계정의 지정 작업을 일시 제한할 수 있습니다.
-
-```sh
-immunity adapt demo history-lab --mode runtime --long-term
-immunity --home history-lab adapt learn reports
-```
-
-## 정식 업데이트 전 가상 패치
-
-[가상 패치](docs/virtual-patching.ko.md)는 운영 버전과 권고를 대조하고, 소스가 있는 환경에서는 고정한 코드 검토도 확인합니다. 독립 검증과 관리자 승인 후 웹 요청, 도구 호출, SQLite 또는 연결한 업무 작업에 임시 제한을 적용합니다. 오탐이나 장애가 확인되면 철회하며, 정식 업데이트가 검증되면 회수합니다. 기존 CVE 초안은 관찰 전용으로 바뀌므로 전환 전에 보호 계획을 확인하세요.
-
-영상에 나온 웹 서비스와 같은 방식으로, 여러 위험을 한 번에 검증할 수 있습니다. 아래 명령은 격리된 웹 시연을 실행하고, 별도 데이터베이스 실습용으로 두 개의 제한 대상 열과 정상 조회 사례를 만듭니다.
-
-```sh
-immunity demo cve
-immunity virtual demo db-lab --mode runtime --target database.read --grouped
-```
-
-## 보안 속보에서 업데이트까지
-
-[권고 자동 감시](docs/watch.ko.md)를 설정하면 작업자가 기본 5분마다 권고 식별자를 등록 자산과 대조합니다. 기사 원문은 가상 패치를 선택하는 모델에 전달하지 않습니다. 독립 검증자가 확인한 근거가 있어야 가상 패치와 정식 업데이트를 각각 심사할 수 있습니다.
-
-배포 버전, 노출 여부, 기존 도구의 탐지 기록과 가능한 경우 코드 검토까지 연결합니다. [긴급 업데이트](docs/response.ko.md)는 등록된 배포물을 격리 시험하고 승인을 요청합니다. 배포 직후 검사에 실패하면 이전 버전으로 복구를 시도하고 결과를 확인합니다. 아래 합성 예제는 승인 요청까지만 진행합니다.
-
-```sh
-immunity respond demo sample
-immunity --home sample respond prepare orders --news sample/news.txt
-immunity --home sample respond status orders --html review-update.html
-```
 
 ## 빠른 시작
 
-직접 관리하는 서버 없이도 대시보드에서 격리된 사건 처리 과정을 체험할 수 있습니다. Python 3.10 이상 가상 환경에 [사전 릴리스 0.1.0](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.1.0)을 설치하세요. 이 버전의 소스 폴더에서는 설치 명령 대신 `python -m pip install .`을 쓰세요. 이미 설치했다면 첫 줄은 생략합니다.
+대시보드에서 어떤 요청을 왜 막았는지 확인하고 AI가 제안한 규칙을 살펴보세요. 데모는 임시 서버와 미리 준비한 모델 응답을 사용합니다. API 키는 필요 없습니다.
 
-테스트 앱과 프록시는 임시 환경에서 실행됩니다. 미리 준비한 모델 응답을 사용하므로 API 키가 필요 없습니다.
+Python 3.10 이상 가상 환경에서 다음 두 명령을 실행하세요. 이미 설치했다면 두 번째 명령만 실행합니다.
 
 ```sh
 python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
@@ -123,26 +50,15 @@ immunity demo dashboard
 
 ## 배포와 연동
 
-**기존 설치 전환**  [Claude Code 훅을 다시 등록](docs/cli.ko.md#install-hooks)하고, Traefik과 Envoy에서는 [프록시 종류](docs/cli.ko.md#authz)를 지정하세요. [대시보드](docs/cli.ko.md#dashboard)는 터미널 일회용 코드로 로그인합니다. Fleet은 응답 인증을 위해 허브부터 업데이트하세요.
+웹 서비스에는 앞단에 프록시를 두고, AI 에이전트에는 도구 호출 전에 실행되는 훅을 연결합니다. 데이터베이스나 사내 시스템에서도 위험한 작업을 막으려면 실행 전에 검사할 수 있어야 합니다. 감사 로그만 연결한 경우에는 이미 끝난 작업을 조사할 수 있습니다.
 
-### 관찰 전용으로 평가하기
-
-정상 업무에 미치는 영향을 먼저 확인하려면 실습 전용 홈을 사용하세요. 아래 명령은 해당 홈의 모델 호출과 엔진 차단을 끕니다. 프록시의 형식 검사는 유지됩니다.
+같은 서버의 8000번 포트에서 웹 서비스를 운영한다면 아래 명령으로 연결하세요. 처음 설치하면 차단 모드로 시작합니다. 정상 업무에 미치는 영향을 먼저 살피려면 [관찰 모드](docs/README.ko.md#차단-모드로-전환하기-전)를 선택하세요.
 
 ```sh
-immunity --home "$HOME/.immunity-observe" init --mode observe --no-ai
-immunity --home "$HOME/.immunity-observe" status
+immunity --home "$HOME/.immunity-site" protect --ai --upstream http://127.0.0.1:8000
 ```
 
-이 관찰용 프록시는 8081번을 사용합니다. 시작할 때 원본 서비스에 유인 경로 확인용 GET 요청을 보냅니다.
-
-```sh
-immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8081 --dashboard 9190
-```
-
-기존 프록시에 연결할 때는 `immunity authz --print-nginx`로 nginx 설정을, Claude Code에는 `immunity --home "$HOME/.immunity-site" install-hooks`로 훅 설정을 미리 봅니다. 두 명령 모두 설정 파일을 직접 변경하지 않습니다.
-
-감사 로그를 연결하면 이미 발생한 작업을 조사할 수 있습니다. 작업을 막으려면 실행 전에 판정을 받을 수 있는 프록시, 훅 또는 권한 검사 지점에 연결해야 합니다.
+첫 실행 때 모델과 전송 범위, 권한, 예산을 정합니다. 프록시는 시작할 때 GET 요청을 보내 유인 경로가 기존 서비스와 겹치는지 확인합니다. 요청을 `127.0.0.1:8080`으로 보내고 원본에 직접 접근할 수 없도록 설정하세요. [연결 확인](docs/README.ko.md#http-연결) · [기존 설치 전환](docs/README.ko.md#기존-설치-전환)
 
 | 대상 | 연결 방식과 설정 문서 |
 |---|---|
@@ -165,6 +81,14 @@ CLI와 대시보드는 같은 로컬 저장소를 읽습니다. 접속자 상태
 </p>
 
 [![immunity status, antibody list, Arena League 복제본 검사 실행 결과](docs/assets/screen-cli.png)](docs/assets/screen-cli.png)
+
+| 운영 업무 | 관련 기능과 사용법 |
+|---|---|
+| 사건 조사와 방어 규칙 검토 | [사건 기록](docs/README.ko.md#운영-점검) · [규칙의 적용 범위와 폐기](docs/rules.md#lifecycle) · [정상 업무 등록](docs/cli.ko.md#keep) |
+| 기존 보안 솔루션과 연동 | [미탐 분석](docs/gaps.ko.md) · [소스 검토와 보완 경보](docs/adapt.ko.md) · [장기 잠복 징후](docs/persistence.ko.md) |
+| 공격이 없는 동안 훈련 | [과거 공격 변형](docs/rules.md#the-drill) · [격리 훈련](docs/arena-league.ko.md) · [실패 기록 활용](docs/dreaming.ko.md) |
+| 취약점 대응과 복구 | [권고 감시](docs/watch.ko.md) · [가상 패치](docs/virtual-patching.ko.md) · [업데이트 검증](docs/response.ko.md) · [복구](docs/recovery.ko.md) |
+| 여러 시스템의 정책 관리 | [독립 검증과 서명](docs/enterprise.ko.md) · [시범 배포](docs/cli-control.ko.md) · [서버 간 공유](docs/fleet.md) |
 
 ## AI 연동
 
@@ -240,7 +164,7 @@ immunity --home "$HOME/.immunity-site" ai usage --days 7
 
 ## 아키텍처
 
-HTTP 요청은 Python 또는 Rust로 판정합니다. 언어 모델의 응답을 기다리지 않습니다.
+요청과 도구 호출은 로컬 엔진이 실행 전에 검사합니다. AI Defender는 별도로 사건 기록을 분석합니다. 그래서 현장에서 위험한 작업을 막을 때 모델의 답을 기다릴 필요가 없습니다.
 
 [![현장 판정, Defender, CLI·API 모델 연동, 메신저와 대시보드의 담당자 검토, 격리된 실험 환경](docs/assets/architecture.ko.svg)](docs/assets/architecture.ko.svg)
 
@@ -262,7 +186,7 @@ HTTP 요청은 Python 또는 Rust로 판정합니다. 언어 모델의 응답을
 
 [HTTP 성능](docs/performance.md) · [WAF와 CRS](docs/waf.ko.md) · [AgentDojo](benchmarks/external/DISCOVERY.md) · [기업 시스템 검증](docs/enterprise.ko.md) · [오프라인 검토 연구](docs/README.ko.md#평가와-연구)
 
-[가상 패치 합성 검사](docs/research-evidence.ko.md)에서 위험 요청 4건을 모두 식별했고 정상 2건은 허용했습니다. 격리된 프록시에서는 승인 후 전체·보관 주문 내보내기가 차단됐고 내 주문 조회는 유지됐습니다. 이 작은 예제로 현장 오탐률을 추정할 수 없습니다. [외부 자료 검증](docs/hyperagents.ko.md#실제-모델과-두-시간-구간의-비교)에서는 기존 방어와 중복되는 탐지와 새 오탐도 집계합니다. 낯선 환경에서 학습법이 반복적으로 우위를 보이는지는 미입증입니다.
+[외부 자료로 비교한 결과](docs/hyperagents.ko.md#실제-모델과-두-시간-구간의-비교)에는 새로 잡은 공격, 기존 방식에서만 잡은 공격, 정상 업무를 위험하다고 잘못 판단한 사례가 함께 나옵니다. 낯선 환경에서도 학습 방법을 바꿀 때마다 성능이 꾸준히 향상되는지는 아직 연구 중입니다. [참고 논문과 제품에서 직접 확인한 범위](docs/research-evidence.ko.md)
 
 ## 보안과 개인정보
 
