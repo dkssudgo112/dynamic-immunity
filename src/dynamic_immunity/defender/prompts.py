@@ -175,7 +175,10 @@ Reply with exactly one JSON object and nothing else:
 
 Write a rule only when the advisory gives enough detail about how the weakness is reached (an
 endpoint, a parameter, a header, a file type). If it does not, return an empty rules list; a vague
-rule would block normal users and protect nobody. At most three rules.
+rule would block normal users and protect nobody. At most three rules. These drafts only observe.
+Prefer exact eq fields combined with all. A scoped HTTP approval needs path_clean plus a specific
+args value (name=value). A tool approval needs the exact tool and source or a classification label,
+and MCP needs both mcp_server and mcp_tool. Never invent selectors or request activation.
 
 """ + RULE_FORMAT
 

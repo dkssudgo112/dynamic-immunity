@@ -241,7 +241,7 @@ class Link:
         counted, disputed = state.setdefault("counts", {}), state.setdefault("disputes", {})
         held = set()
         for record in records[:2000]:
-            if not isinstance(record, dict) or not isinstance(record.get("rule"), dict) or \
+            if not isinstance(record, dict) or record.get("origin") == "cve" or not isinstance(record.get("rule"), dict) or \
                     record.get("state") not in ("active", "observing"):
                 continue
             rule = {**record["rule"], "fleet": True}
@@ -317,7 +317,8 @@ class Hub:
                         "observe_started", "evidence", "note")
                 rules = {"version": version,
                          "antibodies": [{k: record[k] for k in keep}
-                                        for record in store.antibodies(states=("active", "observing"))]}
+                                        for record in store.antibodies(states=("active", "observing"))
+                                        if record["origin"] != "cve"]}
         return {"ok": True, "seq": seq, "rules": rules,
                 "verdicts": {"serial": rows[-1]["serial"] if rows else after, "items": items}}
 

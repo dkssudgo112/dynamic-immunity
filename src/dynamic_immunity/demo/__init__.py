@@ -429,74 +429,83 @@ def demo_agent(fast: bool = True, live: bool = False, *, owner=None) -> int:
 
 
 def demo_cve(fast: bool = True, live: bool = False, *, owner=None) -> int:
-    from ..ops import update
+    """Use the production qualification, approval, monitoring and update paths in a disposable home."""
+    import os
+    import secrets
+    from unittest.mock import patch
+    from ..ops import virtual_patch as guard, response, update
     from ..outbox import Outbox
+    from . import virtual_patch as fixture
+    from .response import CVE, PACKAGE, PLAN
 
-    show = Stage(fast)
-    clock = Clock()
-    with tempfile.TemporaryDirectory(prefix="immunity-demo-") as tmp:
-        root = Path(tmp)
-        engine = _site(root, "site", clock)
-        marker = root / "upgraded.txt"
-        engine.config["updates"] = {"notes-lib": {
-            "description": "Upgrade notes-lib to the fixed release and restart the service",
-            "command": [sys.executable, "-c", f"open(r'{marker}', 'w').write('2.4.1')"]}}
+    show, clock = Stage(fast), Clock()
+    with tempfile.TemporaryDirectory(prefix="immunity-demo-") as tmp, patch.dict(
+            os.environ, {fixture.HEALTH: secrets.token_hex(32)}):
+        home = Path(tmp) / "site"
+        fixture.create(home, "runtime", "web.request")
+        settings = cfg.init_home(home, dict(virtual_patches={fixture.NAME: dict(author="feed")}))
+        engine = Engine(home, config=settings, clock=clock)
         upstream = Quiet(("127.0.0.1", 0), SampleApp)
         app_port = _serve(upstream)
         proxy = http_proxy.make_server(engine, ("127.0.0.1", 0), f"http://127.0.0.1:{app_port}")
         port = _serve(proxy)
-        _visitors(port)
-        time.sleep(0.2)
-
-        show.title("1. A new advisory is published for a library this server uses")
-        advisory = {"id": "OSV-DEMO-0001", "package": "notes-lib", "ecosystem": "PyPI", "version": "2.4.0",
-                    "fixed": "2.4.1", "severity": "HIGH",
-                    "summary": "notes-lib: /api/export returns all users' notes when scope=all is passed",
-                    "details": "The export handler does not check ownership when the scope parameter is 'all'."}
-        engine.store.save_advisory(advisory)
-        show.line("feed", f"{advisory['id']}  notes-lib 2.4.0", "AFFECTED", f"fixed in {advisory['fixed']}", "yellow")
-
-        show.title("2. The AI defender reads it and writes a temporary rule")
-        if live:
-            roster = Roster((owner or engine).config, store=(owner or engine).store, scope="demo")
-            if not roster:
-                print("  No model is connected, so --live has nothing to use. Run without --live.")
+        try:
+            show.title("1. A published advisory matches the synthetic service")
+            advisory = dict(id=CVE, package=PACKAGE, ecosystem="PyPI", version="1.0.0", fixed="1.0.1",
+                            severity="HIGH", summary="Export endpoint /api/export needs a limit on scope=all.")
+            if live:
+                roster = Roster((owner or engine).config, store=(owner or engine).store, scope="demo")
+            else:
+                rule = dict(RULE, match={"all": [{"field": "path_clean", "op": "eq", "value": "/api/export"},
+                                                  {"field": "args", "op": "eq", "value": "scope=all"}]})
+                roster = Roster({}, env={}, providers=[StandIn([dict(applies=True, rules=[rule])])])
+                show.note("Scripted advisory author. All approvals and health observations are simulated.")
+            box = Outbox(home, engine.config, engine.store, clock=clock)
+            defender = Defender(engine, roster, box)
+            draft = defender.vaccinate(advisory)
+            if not draft["rules"]:
+                show.note("No eligible preventive draft. No protection enabled.")
                 return 1
-        else:
-            roster = Roster(engine.config, providers=[StandIn([{
-                "applies": True, "why": "The export endpoint is reachable from outside and takes the scope parameter.",
-                "rules": [dict(RULE, title="Block scope=all on the export endpoint")], "upgrade": "notes-lib 2.4.1"}])])
-            show.note("AI defender: scripted stand-in (run with --live to use your connected model).")
-        outbox = Outbox(engine.home, engine.config, engine.store, clock=clock)
-        defender = Defender(engine, roster, outbox)
-        result = defender.vaccinate(advisory)
-        show.line("defender", "temporary rule", "OBSERVING" if result["rules"] else "NONE",
-                  "checked against normal traffic first" if result["rules"] else "the advisory gave too little to go on",
-                  "cyan")
-        clock.advance(3700)
-        lifecycle.cycle(engine)
-        status, _ = _request(port, "/api/export?scope=all", "198.51.100.5", SCRIPT_AGENT)
-        show.line("attacker", "GET /api/export?scope=all", str(status), "stopped before the library is upgraded", "red")
-        status, _ = _request(port, "/api/export?scope=mine", "192.0.2.11", BROWSER)
-        show.line("visitor", "GET /api/export?scope=mine", str(status), "ordinary use still works", "green")
-
-        show.title("3. The upgrade itself waits for a person")
-        asked = update.request(engine, outbox, "notes-lib", reason=f"{advisory['id']}: {advisory['summary']}")
-        show.line("defender", "request: run update 'notes-lib'", "WAITING", f"approval {asked['approval']}", "yellow")
-        show.note("Sent to the configured channels (Slack, Discord, Telegram) and shown in the dashboard.")
-        show.note(f"Nothing has run yet: upgraded = {marker.exists()}")
-        outbox.decide(asked["approval"], "approved", by="demo-operator", via="cli")
-        handled = [h for h in defender.tick()["handled"] if h["kind"] == "approval"]
-        done = bool(handled and handled[0].get("result", {}).get("done"))
-        show.line("operator", "approve", "APPROVED", "by demo-operator", "green")
-        show.line("guard", "run the registered command", "DONE" if done else "FAILED",
-                  f"upgraded = {marker.exists()}", "green" if done else "red")
-        show.note("The command was written by the operator in the configuration. The model only asked for it.")
-        for server in (proxy, upstream):
-            server.shutdown()
-            server.server_close()
-        engine.store.close()
-    return 0
+            show.title("2. Independent controls and approval before any temporary veto")
+            try:
+                row = guard.prepare(defender, fixture.NAME)
+            except guard.ERRORS:
+                show.note("Draft not qualified. No protection enabled.")
+                return 1
+            if row["state"] != "awaiting_approval":
+                return 1
+            before, _ = _request(port, "/api/export?scope=all", upstream.server_address[0], BROWSER)
+            show.line("before", "waiting for approval", str(before))
+            box.decide(row["approval"], "approved", "demo-operator")
+            if not defender.execute_approval(box.get(row["approval"]))["done"]:
+                return 1
+            for step in (1, 31):
+                clock.advance(step)
+                report = dict(approval=row["approval"], proof=row["proof"], observed=int(clock()),
+                              healthy=True, false_positives=0, samples=10)
+                (home / "health.json").write_text(json.dumps(guard.attest(fixture.HEALTH, report)))
+                phase = guard.monitor(engine, box, fixture.NAME)["state"]
+                show.line("monitor", "temporary protection", phase.upper())
+            denied, _ = _request(port, "/api/export?scope=all", upstream.server_address[0], BROWSER)
+            normal, _ = _request(port, "/api/export?scope=mine", upstream.server_address[0], BROWSER)
+            show.line("guard", "scoped export", str(denied), "temporary veto", "red")
+            show.line("visitor", "ordinary export", str(normal), "permitted", "green")
+            if (before, denied, normal) != (200, 403, 200):
+                return 1
+            show.title("3. Qualify a separate update and withdraw only after verified deployment")
+            item, = response.run(engine, box, name=PLAN, prepare=True)["results"]
+            if item["state"] != "awaiting_approval":
+                return 1
+            box.decide(item["approval"], "approved", "demo-operator")
+            deployed = update.execute_once(engine, box, box.get(item["approval"]))
+            final = guard.status(engine, fixture.NAME)["state"]
+            show.line("update", "simulated service", final.upper())
+            return int(not deployed.get("verified") or final != "fixed")
+        finally:
+            for server in (proxy, upstream):
+                server.shutdown()
+                server.server_close()
+            engine.store.close()
 
 
 def demo_dashboard(fast: bool = True, live: bool = False, *, owner=None) -> int:

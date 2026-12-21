@@ -60,6 +60,11 @@ LEGACY_ENTITIES = sorted(name for name in html.entities.html5 if not name.endswi
 ENGINE_CONFIG = ("mode", "stages", "fever", "server", "learning", "notify", "honeytokens")
 
 
+def needs_virtual_guard(engine):
+    return any(isinstance(plan, dict) and plan.get("target") == "web.request"
+               for plan in (engine.config.get("virtual_patches") or {}).values())
+
+
 def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
     """What an edge may decide by itself, and what it must leave to the engine."""
     now = engine.clock() if now is None else now
@@ -69,6 +74,9 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
     config = engine.config
     server = config["server"]
     refer_all: list[str] = []
+    virtual = needs_virtual_guard(engine)
+    if virtual:
+        refer_all.append("temporary protection requires the local approval and health store")
     profile = getattr(engine, "_web_profile", None)
     if profile:
         refer_all.append("the approved web profile needs the full request stream")
@@ -95,7 +103,7 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
             if reason not in refer_all:
                 refer_all.append(reason)
     decoys = sorted(engine._decoy_paths) if server.get("decoys", {}).get("enabled") else []
-    return {
+    result = {
         "format": 2 if profile else FORMAT,
         "generated": now,
         "refer_all": refer_all,
@@ -121,6 +129,10 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
             "token_forms": engine._token_forms(),
         },
     }
+    if virtual:
+        # A standalone reader cannot recheck the live grant. Only referral is supported.
+        del result["engine"]
+    return result
 
 
 def write(policy: dict[str, Any], path: Path) -> None:
@@ -260,6 +272,8 @@ def release_binary() -> Path:
 def binary(engine: Engine) -> Path | None:
     """Where the edge is: named in the environment or the configuration, on the path, or built in
     the checkout this code runs from."""
+    if needs_virtual_guard(engine):
+        return None
     candidates = [os.environ.get("IMMUNITY_EDGE"), (engine.config.get("edge") or {}).get("binary"),
                   shutil.which("immunity-edge"), release_binary()]
     for candidate in candidates:
@@ -296,6 +310,8 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
     does both on every pass. Returns the edge's exit code; the edge is stopped when this function
     is left for any reason.
     """
+    if needs_virtual_guard(engine):
+        raise FileNotFoundError("virtual web protection requires --engine python or the referral edge")
     program = binary(engine)
     if program is None:
         raise FileNotFoundError("immunity-edge was not found: build it (cargo build --release in edge/) or name it "

@@ -1,5 +1,7 @@
 # 보안 속보와 평시 점검에서 시작하는 긴급 업데이트
 
+[가상 패치](virtual-patching.ko.md)로 정식 업데이트 전까지 적용할 임시 보호를 별도 승인할 수 있다.
+
 [English](response.md) · [CLI](cli.ko.md#respond) · [사건 연결](../src/dynamic_immunity/feeds/response.py) · [격리 검사](../src/dynamic_immunity/ops/staging.py) · [승인과 배포](../src/dynamic_immunity/ops/response.py)
 
 `immunity respond`는 서비스에 설치된 버전에 해당하는 공개 권고를 찾는다. 소스 검토 결과, 서비스 노출, 보안 도구별 판정을 한 사건에 표시한다. 등록된 배포물로 호환성과 독립 시험을 통과한 뒤 기존 승인 대기열을 사용한다. 담당자가 승인하면 등록한 작업을 실행하고, 배포 직후 검사에 실패하면 이전 버전 복구를 시도한다.

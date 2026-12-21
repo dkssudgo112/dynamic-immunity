@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-현재 소스 트리에는 최상위 명령이 60개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 61개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -20,7 +20,7 @@ immunity proxy --help
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
+| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
@@ -554,6 +554,20 @@ immunity adapt learn SERVICE
 immunity adapt scan SERVICE
 immunity adapt status SERVICE
 immunity adapt withdraw SERVICE
+```
+
+### `virtual`
+
+기존 CVE 초안은 관찰 전용이다. [가상 패치](virtual-patching.ko.md)에서 서비스와 근거를 고정하고, 별도 승인 후 임시 제한과 회수를 관리한다.
+
+```text
+immunity virtual demo DIRECTORY --mode {source,runtime} --target TARGET [--fail-health]
+immunity virtual prepare NAME [--news FILE]
+immunity virtual status NAME
+immunity virtual monitor NAME
+immunity virtual withdraw NAME [--false-positive]
+immunity virtual attest KEY_ENV
+immunity virtual check TARGET
 ```
 
 ### `respond`

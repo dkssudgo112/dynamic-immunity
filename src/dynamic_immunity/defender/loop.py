@@ -107,6 +107,8 @@ class Defender:
         if any(isinstance(plan, dict) and plan.get("automatic") is True
                for plan in (engine.config.get("defense_reviews") or {}).values()):
             timers["defense-review"] = 300
+        if engine.config.get("virtual_patches"):
+            timers["virtual-patch"] = 60
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
@@ -124,6 +126,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'response'")
         if "defense-review" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'defense-review'")
+        if "virtual-patch" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'virtual-patch'")
         for name, every in self.settings["timers"].items():
             if every and every > 0:
                 # The arena takes a second or two; it waits for its first full interval instead of
@@ -415,6 +419,9 @@ class Defender:
         if kind == "defense-review":
             from ..immune import adapt
             return adapt.run(self)
+        if kind == "virtual-patch":
+            from ..ops import virtual_patch
+            return virtual_patch.tick(self)
         if kind == "sensors":
             from ..sensors.configured import run_configured
             return run_configured(self.engine)
@@ -762,7 +769,8 @@ class Defender:
         """Turn an advisory into temporary rules. Upgrading stays a human decision."""
         if not self.roster.usable("advisory") or not self._spend():
             return {"advisory": advisory.get("id"), "rules": [], "model": False}
-        profile = self.engine.store.get("self_profile") or {}
+        # Scoped plans bind their own review. Never reuse another service's survey for a feed draft.
+        profile = {} if self.engine.config.get("virtual_patches") else self.engine.store.get("self_profile") or {}
         prompt = json.dumps({
             "advisory": {"id": advisory.get("id"), "package": advisory.get("package"),
                          "installed_version": advisory.get("version"), "fixed_version": advisory.get("fixed"),
@@ -787,10 +795,12 @@ class Defender:
                                                  f"is upgraded")
                 if outcome["accepted"]:
                     accepted.append(outcome["id"])
+                    self.engine.store.put("advisory-draft:" + outcome["id"],
+                                          {k: advisory.get(k) for k in ("id", "package", "version", "ecosystem")})
         if self.outbox is not None and self.roster.gateway.grant(reply.provider, "notify"):
             self.outbox.notify(
                 "advisory", f"{advisory.get('id')} affects {advisory.get('package')} {advisory.get('version')}",
-                f"Temporary rules added: {len(accepted)}. Upgrade to: {advisory.get('fixed') or 'see advisory'}.",
+                f"Observation drafts: {len(accepted)}. Upgrade to: {advisory.get('fixed') or 'see advisory'}.",
                 severity="warning", untrusted=str(answer.get("why", "")), dedupe=f"advisory:{advisory.get('id')}")
         return {"advisory": advisory.get("id"), "applies": bool(answer.get("applies")), "rules": accepted,
                 "upgrade": str(answer.get("upgrade", ""))[:200], "model": True}
@@ -865,6 +875,9 @@ class Defender:
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
         """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if isinstance(resolved.get("payload"), dict) and resolved["payload"].get("action") == "virtual-patch":
+            from ..ops import virtual_patch
+            return virtual_patch.resolve(self.engine, self.outbox, resolved)
         if isinstance(resolved.get("payload"), dict) and resolved["payload"].get("action") == "defense-review":
             from ..immune import adapt
             return adapt.resolve(self.engine, self.outbox, resolved)

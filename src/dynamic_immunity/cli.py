@@ -1480,7 +1480,8 @@ def build_parser() -> argparse.ArgumentParser:
     setup.register(add("ai", setup.run, "configure models, credentials, roles, data access and budgets"))
     from .control import gap_cli
     gap_cli.register(add("gaps", gap_cli.run, "find confirmed misses across tools and test advisory rules"))
-    from .ops import adapt_cli, response_cli
+    from .ops import adapt_cli, response_cli, virtual_cli
+    virtual_cli.register(add("virtual", virtual_cli.run, "qualify and monitor temporary protection until verified repair"))
     adapt_cli.register(add("adapt", adapt_cli.run, "learn and approve supplemental alerts with or without source"))
     response_cli.register(add("respond", response_cli.run, "correlate advisories and qualify registered updates"))
 

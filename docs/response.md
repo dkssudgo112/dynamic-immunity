@@ -1,5 +1,7 @@
 # Respond to a security bulletin or an inventory finding
 
+[Virtual patching](virtual-patching.md) has its own approval and health checks while a permanent repair is being prepared.
+
 [한국어](response.ko.md) · [CLI](cli.md#respond) · [Evidence](../src/dynamic_immunity/feeds/response.py) · [Staging](../src/dynamic_immunity/ops/staging.py) · [Workflow](../src/dynamic_immunity/ops/response.py)
 
 `immunity respond` correlates a registered service with a published advisory, existing code review findings, runtime exposure and adjudicated detector records. It rehearses a pinned release before requesting human approval. The existing update worker runs the approved plan and checks recovery if deployment or post-deployment health checks fail.

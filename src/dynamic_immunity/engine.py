@@ -218,6 +218,9 @@ class Engine:
                 continue
             data = dict(record["rule"])
             data.update(id=record["id"], state=record["state"], origin=record["origin"])
+            if record["origin"] == "cve":
+                # Earlier builds could automatically promote an advisory draft.
+                data["state"] = "observing"
             if not lint(data, allow_regex=record["origin"] in REGEX_ORIGINS):
                 rule = Rule.from_dict(data)
                 rule.proven = bool(record["evidence"]) and record["origin"] in ("learned", "defender")
@@ -495,6 +498,15 @@ class Engine:
             if not permits_tool(self.config["agent"]["control_client"], mcp):
                 # Local constraints cannot relax existing decisions or become evidence against the tool itself.
                 reason = Reason("control.site", "The local site did not authorize this tool", "deny", origin="control")
+                return Decision("deny", "normal", event.principals[0], event.id, reasons=[reason])
+        if self.config.get("virtual_patches") and event.surface in ("server", "agent"):
+            from .ops.virtual_patch import veto
+            target = "web.request" if event.surface == "server" else (
+                "mcp.call" if event.view.get("mcp_server") or event.view.get("source") == "mcp-proxy" else "agent.tool")
+            hit = veto(self, target, event.principals[0], event.view)
+            if hit:
+                # A temporary veto is not evidence for quarantine or permanent rule learning.
+                reason = Reason("virtual." + hit, "Temporary protection", "deny", origin="virtual")
                 return Decision("deny", "normal", event.principals[0], event.id, reasons=[reason])
         if event.surface != "server":
             return self._judge(event, now)      # type: ignore[return-value]

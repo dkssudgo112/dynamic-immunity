@@ -259,6 +259,8 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             _set(engine, record, "retired", "operator contract changed or was removed", retirement="contract")
             changed["expired"].append(record["id"])
             continue
+        if record["origin"] == "cve" and record["state"] == "active":
+            _set(engine, record, "observing", "advisory draft requires independent virtual patch approval")
         doubters = len(record["rule"].get("disputed_by", []))
         proven = bool(record["evidence"])           # written from a recorded attack, not ahead of one
         if record["state"] == "observing" and doubters and (
@@ -275,7 +277,9 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                 _set(engine, record, "rejected", problem)
                 changed["rejected"].append(record["id"])
                 continue
-            if hold_promotions:
+            # Advisory drafts are never production grants. Only the separate, scoped
+            # virtual patch gate can enforce a qualification with a human decision.
+            if hold_promotions or record["origin"] == "cve":
                 changed["held"].append(record["id"])
                 continue
             if reviewer is not None:

@@ -45,15 +45,22 @@ class _GuardedConnection(sqlite3.Connection):
         return self.cursor().executescript(*args, **kwargs)
 
 
-def guarded_database(site, path, actor):
+def guarded_database(site, path, actor, *, virtual_engine=None):
     """Open a new application connection; reauthorize even repeated statements at prepare time."""
     require({"database.read", "database.write", "database.admin"} <= set(site.cfg["targets"]),
             "all database authorizer operations must be registered")
     require(claims(site.cfg, {"actor": actor})["actor"], "trusted database actor required")
-    return _authorized_database(path, lambda target: site.check({"target": target, "actor": actor})["decision"] == "pass")
+    return _authorized_database(path, lambda target: site.check({"target": target, "actor": actor})["decision"] == "pass",
+                                virtual_engine=virtual_engine, actor=actor)
 
 
-def _authorized_database(path, permitted):
+def virtual_database(engine, path, actor):
+    """Standalone SQLite veto. Use guarded_database(..., virtual_engine=...) at a controlled site."""
+    require(isinstance(actor, str) and actor, "trusted database actor required")
+    return _authorized_database(path, lambda target: True, virtual_engine=engine, actor=actor)
+
+
+def _authorized_database(path, permitted, *, virtual_engine=None, actor=None):
     # 3.10 enforces a minimum cache size even when zero was requested.
     connection = sqlite3.connect(path, cached_statements=0, factory=_GuardedConnection)
 
@@ -67,7 +74,14 @@ def _authorized_database(path, permitted):
         else:
             operation = "admin"
         try:
-            if permitted("database." + operation):
+            target = "database." + operation
+            if permitted(target):
+                if virtual_engine is not None and _table:
+                    from ..ops.virtual_patch import check_operation
+                    qualifier = {sqlite3.SQLITE_INSERT: "insert", sqlite3.SQLITE_DELETE: "delete"}.get(
+                        code, _column or operation)
+                    if check_operation(virtual_engine, target, actor, _table, qualifier)["decision"] == "deny":
+                        return sqlite3.SQLITE_DENY
                 return sqlite3.SQLITE_OK
         except Exception:
             pass

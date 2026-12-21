@@ -164,7 +164,7 @@ def detection_context(spec, ids, version, now):
                 evidence=digest([vars(selected[k]) for k in sorted(selected)]))
 
 
-def inspect(engine, name, focus=()):
+def inspect(engine, name, focus=(), *, include_project=True):
     entry = engine.config["updates"][name]
     spec = entry["response"]
     now = engine.clock()
@@ -197,7 +197,7 @@ def inspect(engine, name, focus=()):
         state = "awaiting_artifact"
     elif target_affected or target not in fixed or engine.store.get(osv.incident_key(eco, package, target)):
         state = "target_unconfirmed"
-    source = source_context(engine, spec, eco, package, version)
+    source = source_context(engine, spec, eco, package, version) if include_project else dict(state="unmapped", findings=[])
     detections = detection_context(spec, ids, version, now)
     case = digest([name, live["service"], coordinate, ids, live["sha256"]])
     return dict(case=case, state=state, name=name, service=live["service"], ecosystem=eco, package=package,

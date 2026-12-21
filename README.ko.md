@@ -64,6 +64,17 @@ immunity adapt demo history-lab --mode runtime --long-term
 immunity --home history-lab adapt learn reports
 ```
 
+## 정식 업데이트 전 가상 패치
+
+[가상 패치](docs/virtual-patching.ko.md)는 운영 버전과 권고를 대조하고, 소스가 있는 환경에서는 고정한 코드 검토도 확인합니다. 독립 검증과 관리자 승인 후 웹 요청, 도구 호출, SQLite 또는 연결한 업무 작업에 임시 제한을 적용합니다. 오탐이나 장애가 확인되면 철회하며, 정식 업데이트가 검증되면 회수합니다. 기존 CVE 초안은 관찰 전용으로 바뀌므로 전환 전에 보호 계획을 확인하세요.
+
+현재 저장소를 설치한 뒤 아래 명령으로 격리된 웹 예제를 실행하거나 데이터베이스용 설정과 합성 자료를 만들 수 있습니다.
+
+```sh
+immunity demo cve
+immunity virtual demo db-lab --mode runtime --target database.read
+```
+
 ## 보안 속보에서 업데이트까지
 
 속보나 정기 점검에서 발견한 권고를 운영 버전, 소스 검토, 기존 보안 도구의 판정과 연결합니다. [긴급 업데이트](docs/response.ko.md)는 격리 환경에서 등록한 배포물을 시험하고 관리자 승인을 받습니다. 배포 직후 검사에 실패하면 이전 버전으로 복구를 시도하고 상태를 다시 확인합니다. 아래 명령은 소스 트리 설치 후 별도의 합성 서비스에서 승인 요청까지만 진행합니다.

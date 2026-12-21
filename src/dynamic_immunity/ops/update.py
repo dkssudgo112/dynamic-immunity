@@ -248,4 +248,7 @@ def execute_once(engine: Engine, outbox: Any, approval: dict[str, Any]) -> dict[
         outbox.notify("update.result", f"{subject} {payload['name']} {public['state']}", body,
                       severity="warning" if result["done"] and not incident else "critical", fields=public)
     notify.emit(engine.home, "update.result", public)
+    if "response" in payload and engine.config.get("virtual_patches"):
+        from . import virtual_patch
+        virtual_patch.after_update(engine, outbox, payload["name"])
     return public

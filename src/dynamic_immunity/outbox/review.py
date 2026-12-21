@@ -28,6 +28,7 @@ SCHEMA = (
 
 TITLES = {"info": "상세 정보", "analyze": "추가 분석", "research": "추가 연구", "ask": "질문 답변"}
 ACTION = {
+    "virtual-patch": "해당 서비스의 임시 제한과 상태 검사 후 확대만 승인합니다. 정식 업데이트 승인은 별도입니다.",
     "observer-review": "중앙 검토 목록의 참고 점수만 바뀝니다. 기존 차단 정책은 유지됩니다.",
     "control": "검토 승인 뒤 별도 서명과 검증이 필요합니다. 승인만으로 배포되지 않습니다.",
     "restore-plan": "격리 복구 계획 검토입니다. 실행에는 별도 서명이 필요합니다.",
@@ -239,6 +240,18 @@ def overview(box, a):
             f"실험 {len(study['trials'])}개 · 계산 {study.get('spent', 0)}단위",
             "제한된 표본의 결과입니다. 운영 중 오탐을 확인하고 필요하면 후보 지문으로 철회하세요.",
         ]
+    elif action == "virtual-patch":
+        from ..control.model import digest
+        row = box.store.get("virtual:" + str(p.get("name", "")), {})
+        record = row.get("record")
+        if not record or row.get("approval") != a["id"] or digest(record) != p.get("proof"):
+            return "현재 가상 패치 기록과 다릅니다. 승인 전에 근거를 확인하세요."
+        ctx = record["context"]
+        test = record["checks"]["validation"]
+        lines.append(f"서비스 {_show(ctx['binding']['service'])} · 대상 {_show(ctx['binding']['target'])} · "
+                     f"독립 검사 {test['protected']}/{test['positive']} · 정상 차단 {test['false_positives']}/{test['normal']}")
+        lines.append(f"시범 적용 {ctx['pilot_percent']}% · 최대 {ctx['ttl']}초 · "
+                     "장애, 오탐, 상태 보고 만료 시 임시 제한을 해제합니다.")
     elif action == "update":
         adv = p.get("advisory") or {}
         if isinstance(adv, dict) and adv:

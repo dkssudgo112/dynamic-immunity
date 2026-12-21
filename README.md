@@ -64,6 +64,17 @@ immunity adapt demo history-lab --mode runtime --long-term
 immunity --home history-lab adapt learn reports
 ```
 
+## Virtual patching before an upgrade
+
+[Virtual patching](docs/virtual-patching.md) checks the running deployment against an advisory, with a pinned review when source is available. Independent tests and human approval precede a monitored veto on web requests, tool calls, SQLite or integrated operations. Withdraw on false positives, service failure or verified repair. Legacy CVE drafts now observe only. Review existing coverage before migrating.
+
+After installing this checkout, run the isolated web example or generate a synthetic database home.
+
+```sh
+immunity demo cve
+immunity virtual demo db-lab --mode runtime --target database.read
+```
+
 ## From a bulletin to a verified update
 
 Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.

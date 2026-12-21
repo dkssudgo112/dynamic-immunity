@@ -76,11 +76,12 @@ def wheel(folder, version, requires=""):
     return file
 
 
-def create(directory, fail_health=False):
+def create(directory, fail_health=False, *, with_source=True):
     home = Path(directory).resolve()
     home.mkdir(mode=0o700)
     app = home / "sample"
-    app.mkdir(mode=0o700)
+    if with_source:
+        app.mkdir(mode=0o700)
     current, target = wheel(home, "1.0.0"), wheel(home, "1.0.1")
     (home / "active.whl").write_bytes(current.read_bytes())
     if fail_health:
@@ -90,8 +91,9 @@ def create(directory, fail_health=False):
     (home / "runtime.json").write_text(json.dumps(runtime))
     (home / "news.txt").write_text("Synthetic bulletin " + CVE)
     (home / "maintain.py").write_text(HOOK)
-    (app / "requirements.txt").write_text("di-example==1.0.0\n")
-    (app / "service.py").write_text("import di_example\n")
+    if with_source:
+        (app / "requirements.txt").write_text("di-example==1.0.0\n")
+        (app / "service.py").write_text("import di_example\n")
     test = home / "smoke.py"
     test.write_text("import di_example\nif di_example.VERSION != '1.0.1': raise SystemExit(1)\n")
     record = home / "advisory.json"
@@ -108,21 +110,23 @@ def create(directory, fail_health=False):
     spec = dict(service=PLAN, runtime=str(home / "runtime.json"), record=pin(record),
                 hooks=[pin(home / "maintain.py")],
                 candidate=dict(pin(target), version="1.0.1"), baseline=pin(current), test=pin(test),
-                project=dict(root=str(app), files=["service.py"]),
                 detections=dict(batch=str(batch), scope=scope, links=str(links)),
                 checks=2, interval=0, automatic="off")
+    if with_source:
+        spec["project"] = dict(root=str(app), files=["service.py"])
     command = [sys.executable, "-I", "maintain.py"]
     entry = dict(command=command + ["deploy"], verify=command + ["verify"], rollback=command + ["rollback"],
                  verify_recovery=command + ["recovery"], cwd=str(home), timeout=120, response=spec,
                  watch=dict(source="osv", package=PACKAGE, ecosystem="PyPI"))
     config.init_home(home, dict(mode="observe", feeds=dict(osv_enabled=False, kev=False),
                                 defender=dict(providers=[]), updates={PLAN: entry}))
-    engine = Engine.open(home)
-    try:
-        # An existing local review is only context. No provider or production system is contacted.
-        engine.store.put("self_profile", dict(root=str(app), weaknesses=[
-            dict(file="service.py", line=1, cwe="CWE-1104", severity="high")]))
-    finally:
-        engine.store.close()
+    if with_source:
+        engine = Engine.open(home)
+        try:
+            # An existing local review is only context. No provider or production system is contacted.
+            engine.store.put("self_profile", dict(root=str(app), weaknesses=[
+                dict(file="service.py", line=1, cwe="CWE-1104", severity="high")]))
+        finally:
+            engine.store.close()
     return dict(mode="synthetic", plan=PLAN, forced_health_failure=fail_health, external_calls=0,
                 state="not_prepared")
