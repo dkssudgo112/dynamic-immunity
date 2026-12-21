@@ -983,6 +983,17 @@ class Engine:
                                  principal=primary["key"], action=decision.action, danger=decision.danger,
                                  rules=rule_ids, stage=stage_after, payload=payload, flagged=flagged,
                                  drill=False, incident=decision.incident)
+        recent_seconds = float((self.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
+        if recent_seconds > 0 and event.surface == "server":
+            try:
+                self.store.add_recent(
+                    ts=now, principal=primary["key"], surface=event.surface, action=decision.action,
+                    danger=decision.danger, rules=rule_ids,
+                    payload=payload if payload is not None else self._payload(parts),
+                    ref=event.id if stored else "",
+                    keep=int((self.config.get("server") or {}).get("recent_context_keep", 2000)))
+            except Exception as exc:
+                notify.emit(self.home, "guard-failure", {"where": "recent-requests", "error": type(exc).__name__})
         if flagged and decision.incident:
             self.store.touch_incident(id=decision.incident, principal=primary["key"], surface=event.surface, ts=now,
                                       danger=primary["danger"], stage=stage_after,

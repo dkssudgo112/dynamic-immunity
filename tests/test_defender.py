@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dynamic_immunity.defender.inbox import Inbox
 from dynamic_immunity.defender.loop import Defender, pack_files
-from dynamic_immunity.defender.providers import Provider, ProviderError, Roster, extract_json
+from dynamic_immunity.defender.providers import Provider, ProviderError, Roster, extract_json, extract_tool_call
 from dynamic_immunity.defender.tools import Toolbox, wrap
 from dynamic_immunity.immune import lifecycle
 
@@ -161,6 +161,32 @@ class Investigation(unittest.TestCase):
         result = defender.investigate(incident)
         self.assertEqual(result["ended"], "reached the step limit")
         self.assertEqual(result["steps"], defender.settings["max_steps"])
+
+    def test_xml_tool_call_fallback_keeps_the_toolbox_gate(self):
+        xml = ('<invoke name="finish"><parameter name="verdict">attack</parameter>'
+               '<parameter name="confidence">0.8</parameter>'
+               '<parameter name="summary">tautology in login body</parameter></invoke>')
+        engine, _, defender, incident, _, _ = setup([xml])
+        result = defender.investigate(incident)
+        self.assertEqual(result["verdict"], "attack")
+        self.assertEqual(result["ended"], "finished")
+
+    def test_recent_request_log_gives_incident_context_only_when_enabled(self):
+        engine, _ = make_engine(server={"recent_context_seconds": 300})
+        get(engine, "/api/products?page=1")
+        _, decision = get(engine, "/search?q=1%27+union+select+password+from+users--")
+        self.assertEqual(decision.action, "deny")
+        incident = engine.store.principal("ip:203.0.113.7")["incident"]
+        opening = Toolbox(engine).call("get_incident", {"incident": incident})
+        texts = " ".join(str(item) for item in opening.get("earlier_client_requests", []))
+        self.assertIn("/api/products?page=1", texts)
+        plain, _ = make_engine()
+        get(plain, "/api/products?page=1")
+        _, plain_decision = get(plain, "/search?q=1%27+union+select+password+from+users--")
+        plain_incident = plain.store.principal("ip:203.0.113.7")["incident"]
+        self.assertTrue(plain_decision.action == "deny" and plain_incident)
+        self.assertNotIn("earlier_client_requests",
+                         Toolbox(plain).call("get_incident", {"incident": plain_incident}))
 
     def test_actions_per_run_are_capped(self):
         blocks = [call("escalate", principal=f"ip:198.51.100.{n}", stage="watch", reason="x") for n in range(1, 10)]
@@ -430,6 +456,17 @@ class InboxAndHelpers(unittest.TestCase):
                          {"tool": "finish", "args": {"a": "}"}})
         with self.assertRaises(ProviderError):
             extract_json("nothing here")
+
+    def test_tool_call_accepts_xml_invoke_and_reads_json_parameters(self):
+        text = ('will replay\n<invoke name="replay_rule"><parameter name="rule">'
+                '{"title": "x", "match": {"field": "route", "op": "eq", "value": "/api/login"}}'
+                '</parameter><parameter name="incident">inc_1</parameter></invoke>')
+        action = extract_tool_call(text)
+        self.assertEqual(action["tool"], "replay_rule")
+        self.assertEqual(action["args"]["incident"], "inc_1")
+        self.assertEqual(action["args"]["rule"]["match"]["value"], "/api/login")
+        with self.assertRaises(ProviderError):
+            extract_tool_call("still prose")
 
 
 if __name__ == "__main__":

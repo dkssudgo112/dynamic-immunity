@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Read model replies that use XML `<invoke>`/`<parameter>` tool-call markup through the same defender toolbox gates as JSON calls, and keep the defender prompt on JSON.
+- Expand built-in server probes: client-supplied path rewrite headers are refused; alternate loopback/internal address spellings, identifier template expressions and absolute file paths in file-like routes are flagged or refused.
+- Add the opt-in bounded recent request log (`server.recent_context_seconds`, default off) so an incident can show the same client's earlier unflagged requests as untrusted context.
+
 ## 0.1.0 (pre-release)
 
 Connect the local guard and its authorized worker in one command. This release adds advisory monitoring, supervised virtual patches, staged software updates and long-term incident review. See the [operator guide](docs/README.md) or [한국어 사용 설명서](docs/README.ko.md) for setup and upgrade steps.

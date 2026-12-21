@@ -77,6 +77,18 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 CREATE INDEX IF NOT EXISTS events_flagged ON events (flagged, ts);
+CREATE TABLE IF NOT EXISTS recent_requests (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    principal TEXT NOT NULL,
+    surface TEXT NOT NULL,
+    action TEXT NOT NULL,
+    danger REAL NOT NULL DEFAULT 0,
+    rules TEXT NOT NULL DEFAULT '[]',
+    payload TEXT NOT NULL,
+    ref TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS recent_requests_principal ON recent_requests (principal, ts);
 CREATE TABLE IF NOT EXISTS antibodies (
     id TEXT PRIMARY KEY,
     state TEXT NOT NULL,
@@ -536,6 +548,33 @@ class Store:
             (id, ts, surface, kind, principal, action, danger, json.dumps(rules), stage, payload,
              int(flagged), int(drill), incident),
         )
+
+    def add_recent(self, *, ts: float, principal: str, surface: str, action: str, danger: float,
+                   rules: list[str], payload: str, ref: str = "", keep: int = 2000) -> None:
+        """Bounded recent request log used only as incident context when enabled by configuration."""
+        keep = max(50, int(keep))
+        self._run(
+            "INSERT INTO recent_requests (ts, principal, surface, action, danger, rules, payload, ref) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (ts, principal, surface, action, danger, json.dumps(rules), payload, ref),
+        )
+        self._run("DELETE FROM recent_requests WHERE seq <= (SELECT COALESCE(MAX(seq), 0) FROM recent_requests) - ?",
+                  (keep,))
+
+    def recent_requests(self, principal: str, since: float, until: float, limit: int = 15) -> list[dict[str, Any]]:
+        rows = self._all(
+            "SELECT * FROM recent_requests WHERE principal = ? AND ts >= ? AND ts <= ? ORDER BY ts DESC LIMIT ?",
+            (principal, since, until, max(1, int(limit))),
+        )
+        out: list[dict[str, Any]] = []
+        for row in reversed(rows):
+            data = dict(row)
+            data["id"] = "recent-%s" % data["seq"]
+            data["rules"] = json.loads(data["rules"])
+            data["stage"] = ""
+            data["kind"] = "http.request"
+            out.append(data)
+        return out
 
     def timeline(self, principal: str, limit: int = 40) -> list[dict[str, Any]]:
         rows = self._all("SELECT * FROM events WHERE principal = ? AND drill = 0 ORDER BY ts DESC LIMIT ?",

@@ -28,7 +28,7 @@ from ..immune import lifecycle, synthesize
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from . import authors, prompts
 from .inbox import Inbox
-from .providers import ProviderError, Roster, extract_json
+from .providers import ProviderError, Roster, extract_json, extract_tool_call
 from .tools import Toolbox, describe_event, wrap
 
 DEFAULTS = {
@@ -640,7 +640,7 @@ class Defender:
             if reply.provider not in providers:
                 providers.append(reply.provider)
             try:
-                action = extract_json(reply.text)
+                action = extract_tool_call(reply.text)
                 name, args = str(action.get("tool", "")), action.get("args") or {}
                 if not name:
                     raise ProviderError("no tool named")

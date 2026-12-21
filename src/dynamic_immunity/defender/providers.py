@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -64,6 +65,42 @@ def extract_json(text: str) -> dict[str, Any]:
             return value
         index = text.find("{", index + 1)
     raise ProviderError("reply contained no JSON object")
+
+
+_INVOKE = re.compile(r'<invoke\s+name=["\']([^"\']+)["\'][^>]*>(.*?)(?:</invoke>|$)', re.S)
+_PARAMETER = re.compile(r'<parameter\s+name=["\']([^"\']+)["\'][^>]*>(.*?)(?:</parameter>|$)', re.S)
+
+
+def extract_tool_call(text: str) -> dict[str, Any]:
+    """The defender's tool call, from the requested JSON object or an XML tool-call block.
+
+    Some models occasionally fall back to ``<invoke name="..."><parameter ...>`` markup when
+    they should have replied with JSON. The content is read the same way, still gated by the
+    toolbox's permission checks and every validator behind it; a reply with neither form is
+    still refused.
+    """
+    try:
+        data = extract_json(text)
+    except ProviderError:
+        data = None
+    if isinstance(data, dict) and data.get("tool"):
+        return data
+    match = _INVOKE.search(text)
+    if not match:
+        if isinstance(data, dict):
+            return data
+        raise ProviderError("reply contained no tool call")
+    args: dict[str, Any] = {}
+    for item in _PARAMETER.finditer(match.group(2)):
+        raw = item.group(2).strip()
+        if raw.startswith("```"):
+            raw = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+        try:
+            args[item.group(1).strip()] = json.loads(raw)
+        except ValueError:
+            args[item.group(1).strip()] = raw
+    return {"thought": text[:match.start()].strip()[:400], "tool": match.group(1).strip(), "args": args}
 
 
 class Provider:
