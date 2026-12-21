@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 from itertools import combinations
 from urllib.parse import quote, urlsplit
 
-from .. import memory
+from .. import __version__, memory
 from .program import check
 
 DAY = 86400
@@ -104,7 +104,7 @@ def fetch(name):
         conn.request(
             "GET",
             path.path + ("?" + path.query if path.query else ""),
-            headers={"User-Agent": "Dynamic-Immunity/0.0.3 research-library", "Accept-Encoding": "identity"},
+            headers={"User-Agent": f"Dynamic-Immunity/{__version__} research-library", "Accept-Encoding": "identity"},
         )
         response = conn.getresponse()
         expected = ("application/atom+xml", "application/xml", "text/xml") if name in SEARCHES else ("text/html",)

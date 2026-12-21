@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0 (pre-release)
+
+Connect the local guard and its authorized worker in one command. This release adds advisory monitoring, supervised virtual patches, staged software updates and long-term incident review. See the [operator guide](docs/README.md) or [한국어 사용 설명서](docs/README.ko.md) for setup and upgrade steps.
+
 - [Connect a guard](docs/cli.md#protect) with a loopback listener or an MCP stdio server and the authorized worker. Check site examples before serving and report when traffic reaches the decision engine.
 - [Group distinct risk patterns](docs/virtual-patching.md) under one monitored approval. Verify every condition against separate subjects. See the [research and evidence limits](docs/research-evidence.md).
 

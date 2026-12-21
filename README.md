@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml"><img src="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3"><img src="https://img.shields.io/badge/release-v0.0.3%20pre--release-d29922" alt="v0.0.3 pre-release"></a>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0%20pre--release-d29922" alt="v0.1.0 pre-release"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-39c5cf" alt="Python 3.10+"></a>
   <a href="docs/README.md#installation"><img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-64748b" alt="Linux, macOS, Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3fb950" alt="Apache 2.0"></a>
@@ -18,38 +18,44 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity blocks risky operations at connected web, agent and enterprise gates.** Local rules decide each request. An authorized AI worker investigates incidents and gaps in existing controls. New virtual patches go through separate checks and operator approval.
+**Dynamic Immunity is an open-source AI security engine for web services, AI agents and enterprise systems.** Local rules block risky operations at connected gates. An authorized AI worker investigates gaps in existing controls and proposes defenses. New virtual patches require independent checks and operator approval.
 
 <p align="center">
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4">
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-en.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.en.jpg">
-      <img src="docs/assets/demo.en.webp" width="100%" alt="12-second preview of Dynamic Immunity showing the dashboard, attack replay, rule learning and independent evaluation">
+      <img src="docs/assets/demo.en.webp" width="100%" alt="12-second preview of AI patch selection, independent checks and order export decisions">
     </picture>
   </a>
   <br>
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4"><b>▶ Download 60-second demo</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-en.mp4"><b>▶ Download the 60-second demo</b></a> · <sub>MP4 · 1080p · 64 MB · AI narration and captions in English</sub>
 </p>
 
 ## Connect a service
 
-Install from this checkout. For an HTTP service you own on port 8000, start a local guard. Startup sends GETs to check for real pages at decoy paths.
+For an HTTP service you control on local port 8000, run these commands from this source directory in a Python 3.10+ virtual environment. Startup sends GETs to the origin to check for real pages at decoy paths.
 
 ```sh
 python -m pip install .
-immunity --home ~/.immunity-site protect --ai --upstream http://127.0.0.1:8000
+immunity --home "$HOME/.immunity-site" protect --ai --upstream http://127.0.0.1:8000
 ```
 
-Choose a model, permissions and budget once. Omit `--ai` on a new home for local enforcement without model calls. **Route requests through `127.0.0.1:8080` and restrict direct access to the origin.** Send a normal request and run `immunity --home ~/.immunity-site status` from a second terminal in the same directory to see the last decision time and worker lease.
+Choose the model, data permissions, roles and budget once. Omit `--ai` on a new home to use local rules without model calls. **Send traffic to `127.0.0.1:8080` and restrict direct access to the origin.** After a normal request, check the last decision time and worker lease from a second terminal.
+
+```sh
+immunity --home "$HOME/.immunity-site" status
+```
+
+Each protected operation must pass through a gate. Register existing security products, advisory monitoring and database checks separately.
 
 [Proxy, MCP and existing gates](docs/cli.md#protect) · [13 papers and product evidence](docs/research-evidence.md) · [Temporary protection](docs/virtual-patching.md)
 
 ## Work alongside existing security tools
 
-Use the current checkout for [gap analysis and rule validation](docs/gaps.md). This synthetic walkthrough runs locally. Use `--ai` with an authorized research profile and budget to request a model proposal. Results go to a human reviewer. No rules are installed.
+[Gap analysis and validation](docs/gaps.md) compare product decisions with later reviews. This synthetic example makes no model calls and cannot block traffic. To use a model, authorize a research route and budget before selecting `--ai`.
 
 ```sh
-python -m pip install .
+immunity --version
 immunity gaps demo example
 immunity gaps audit example/train
 immunity gaps propose example/train --local --out local.json
@@ -81,18 +87,18 @@ immunity --home history-lab adapt learn reports
 
 [Virtual patching](docs/virtual-patching.md) checks the running deployment against an advisory, with a pinned review when source is available. Independent tests and human approval precede a monitored veto on web requests, tool calls, SQLite or integrated operations. Withdraw on false positives, service failure or verified repair. Legacy CVE drafts now observe only. Review existing coverage before migrating.
 
-After installing this checkout, run the isolated web example or generate a synthetic database home.
+A single patch can cover several distinct risks. These commands run an isolated web demonstration and create a separate database example with two restricted columns and a normal read.
 
 ```sh
 immunity demo cve
-immunity virtual demo db-lab --mode runtime --target database.read
+immunity virtual demo db-lab --mode runtime --target database.read --grouped
 ```
 
 ## From a bulletin to a verified update
 
-[Advisory watch](docs/watch.md) checks bulletin IDs against registered assets every five minutes when enabled. Articles stay out of model prompts. Independent evidence is required to prepare separate approvals for temporary protection and permanent updates.
+[Advisory watch](docs/watch.md) checks bulletin IDs against registered assets every five minutes by default when configured. It keeps article text out of the patch selection prompt. Independent evidence is required for each patch and update review.
 
-Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.
+Connect the deployed version, exposure, detector history and any available code review. [Response plans](docs/response.md) test a registered update in isolation and request approval. Failed post-deployment checks trigger a rollback attempt and verification. This example stops at a synthetic approval request.
 
 ```sh
 immunity respond demo sample
@@ -102,16 +108,16 @@ immunity --home sample respond status orders --html review-update.html
 
 ## Quick start
 
-This dashboard demo uses the earlier release. Install the current checkout for `protect`.
+Try the workflow without an existing server. Install the [0.1.0 pre-release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.1.0) in a Python 3.10+ virtual environment. From the source directory, use `python -m pip install .` instead of the archive URL. Skip installation if already installed.
 
-Install the [0.0.3 pre-release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3) in a Python 3.10+ virtual environment. The core uses the standard library.
+The test app and proxy use temporary data and scripted model responses. No API key is needed.
 
 ```sh
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
 immunity demo dashboard
 ```
 
-Open [localhost:9190](http://127.0.0.1:9190). The demo starts its own app and proxy, uses scripted model responses and stores data in a temporary directory. No API key is required. Press Ctrl+C to exit.
+Open the [local dashboard](http://127.0.0.1:9190) and enter the terminal’s one-time code within five minutes. Press Ctrl+C to stop and remove the temporary data.
 
 [Linux, macOS and Windows installation](docs/README.md#installation) · [Optional packages](docs/README.md#optional-packages) · [Build Rust Edge](docs/edge.md) · [Connect a model](docs/ai-gateway.md)
 
@@ -121,20 +127,20 @@ Open [localhost:9190](http://127.0.0.1:9190). The demo starts its own app and pr
 
 ### Evaluate in observation mode
 
-Use a separate directory for this walkthrough. It disables model calls and enforcement.
+Use a separate home to observe the impact on normal workflows. These commands turn off model calls and engine enforcement in that home. Proxy format checks remain in place.
 
 ```sh
-immunity init --mode observe --no-ai
-immunity status
+immunity --home "$HOME/.immunity-observe" init --mode observe --no-ai
+immunity --home "$HOME/.immunity-observe" status
 ```
 
-For an HTTP service you control at `127.0.0.1:8000`, start a loopback proxy and dashboard. Startup sends GET requests to check for existing decoy routes.
+The observation proxy uses port 8081. It sends GETs to the origin at startup to check for decoy collisions.
 
 ```sh
-immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --dashboard 9190
+immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8081 --dashboard 9190
 ```
 
-For an existing proxy, preview the nginx configuration with `immunity authz --print-nginx`. For Claude Code, preview the project hooks with `immunity install-hooks`. Both commands print configuration without installing it.
+For an existing proxy, preview the nginx configuration with `immunity authz --print-nginx`. For Claude Code, preview the project hooks with `immunity --home "$HOME/.immunity-site" install-hooks`. Both commands print configuration without installing it.
 
 Choose the integration that owns the operation. A log feed provides evidence after the fact. Blocking requires a proxy, hook or authorization check before the operation completes.
 
@@ -154,7 +160,7 @@ Choose the integration that owns the operation. A log feed provides evidence aft
 The CLI and dashboard read the same local store. Inspect client state, trace an incident to the rules that matched it, and compare the active policy with its replica.
 
 <p align="center">
-  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.0.3 dashboard with client and agent session states, the incident queue and Defender's actions"></a>
+  <a href="docs/assets/dashboard-full.png"><img src="docs/assets/dashboard.png" width="100%" alt="Dynamic Immunity 0.1.0 dashboard with client and agent session states, the incident queue and Defender's actions"></a>
   <br><sub><b>Operator dashboard</b> · Local demo data · <a href="docs/assets/dashboard-full.png">Full dashboard and event timeline</a></sub>
 </p>
 
@@ -162,12 +168,12 @@ The CLI and dashboard read the same local store. Inspect client state, trace an 
 
 ## AI connections
 
-Defender can use a command-line client, a local model server or a remote API. Run setup as the account that runs Defender.
+Defender supports CLI clients, local inference servers and remote APIs. Use the service account and home selected above. Skip `ai setup` if you already configured a profile.
 
 ```sh
-immunity ai catalog
-immunity ai setup
-immunity ai status
+immunity --home "$HOME/.immunity-site" ai catalog
+immunity --home "$HOME/.immunity-site" ai setup
+immunity --home "$HOME/.immunity-site" ai status
 ```
 
 | Route | Mode and supported tools |
@@ -176,9 +182,14 @@ immunity ai status
 | **Local** | `local` · Ollama, LM Studio, vLLM, llama.cpp, LocalAI, MLX |
 | **API** | `routed` · OpenAI, Anthropic, Google, Azure, Vertex AI, Bedrock, LiteLLM or a custom endpoint |
 
-Codex, Gemini and `agy` use the service account’s CLI login. Automated Claude Code calls require `IMMUNITY_CLAUDE_CLI_API_KEY`. For local inference, use a numeric loopback address. For a remote endpoint, bind a credential reference to the profile.
+Codex, Gemini and `agy` use the service account’s CLI login. Register a dedicated key for Claude Code automation. The default environment variable is `IMMUNITY_CLAUDE_CLI_API_KEY`. Use numeric loopback addresses for local servers and explicit credential references for remote APIs.
 
-Choose a model and assign roles. Grant only the actions each profile needs — `notify`, `propose` or `contain` — and set a daily budget. Restart the worker after saving. `immunity ai test PROFILE` makes a real, potentially billable call. Inspect usage with `immunity ai usage --days 7`.
+Choose role group 5 for events, advisory analysis and research. Grant notification (`notify`), proposal (`propose`) and containment (`contain`) permissions separately. Restart the worker after saving the limits. Replace `PROFILE` with a configured profile ID. A live test can incur charges.
+
+```sh
+immunity --home "$HOME/.immunity-site" ai test PROFILE
+immunity --home "$HOME/.immunity-site" ai usage --days 7
+```
 
 The [Claude Code hook](docs/deployment.md#claude-code) checks an agent's tool calls. The Claude CLI profile lets Defender consult a model. You can enable either independently.
 
@@ -186,11 +197,11 @@ The [Claude Code hook](docs/deployment.md#claude-code) checks an agent's tool ca
 
 ## People in the loop
 
-Defender sends requests and supporting evidence through the local outbox. Reviewers can use the dashboard, the CLI or a messaging channel.
+Review the request and evidence in the dashboard, CLI or messenger. Decide channel-restricted requests in the designated channel.
 
 1. Create a bot for [Slack](docs/channels.md#slack), [Discord](docs/channels.md#discord) or [Telegram](docs/channels.md#telegram). Give the worker access to the corresponding `IMMUNITY_SLACK_TOKEN`, `IMMUNITY_DISCORD_TOKEN` or `IMMUNITY_TELEGRAM_TOKEN` environment variable.
-2. Merge the channels you use into `.immunity/config.json`. Replace the placeholders with platform IDs. Use `"approvers": []` for notifications only.
-3. Restart the worker. For a standalone installation, run `immunity defender run`. Check pending requests with `immunity approvals list`.
+2. Merge the channels you use into `~/.immunity-site/config.json`. Replace the placeholders with platform IDs. Use `"approvers": []` for notifications only.
+3. Restart the worker. A running `protect` with its worker enabled is sufficient. Check pending requests with `immunity --home "$HOME/.immunity-site" approvals list`.
 
 ```json
 {
@@ -225,7 +236,7 @@ Reply to the original request with `info`, `analyze` or `research` to inspect th
   </tr>
 </table>
 
-The Defender and Claude Code captures are from earlier model sessions. The 0.0.3 dashboard and CLI show local demo data and simulated hook events. Select an image for the full resolution.
+The dashboard and terminal show isolated 0.1.0 fixtures. The Defender and Claude Code captures illustrate earlier live model sessions. Select an image for full resolution.
 
 ## Architecture
 
@@ -251,11 +262,11 @@ With the optional [research role](docs/defender.md#model-authored-research), a m
 
 [HTTP performance](docs/performance.md) · [WAF and CRS](benchmarks/external/WAF.md) · [AgentDojo](benchmarks/external/DISCOVERY.md) · [Enterprise tests](docs/enterprise.md#evidence-and-limits) · [Offline review studies](docs/README.md#evaluation-and-research)
 
-The project reports new detections, lost detections and false positives separately. The [latest HTTP timing study](docs/hyperagents.ko.md#ai가-새-관찰값을-만들면-실제-탐지가-늘어나는가) rejected both final candidates because each introduced new false alarms. Repeated gains across unfamiliar deployments remain unproven.
+The [synthetic patch check](docs/research-evidence.md) identified four risky requests and allowed both ordinary cases. In an isolated proxy, the approved patch blocked full and archived exports while preserving individual orders. This small fixture cannot estimate production error rates. [External replay](docs/hyperagents.ko.md#실제-모델과-두-시간-구간의-비교) also measures overlap with existing controls and false alerts. Repeated gains across unfamiliar deployments remain unproven.
 
 ## Security and privacy
 
-- Protect `.immunity/`. Observation mode can retain request excerpts, normal traffic samples and tool arguments. Review [storage and model access](docs/safety.md) before enabling external providers.
+- Protect `~/.immunity-site/`. Observation mode can retain request excerpts, normal traffic samples and tool arguments. Review [storage and model access](docs/safety.md) before enabling external providers.
 - The proxy and middleware inspect at most the first 64 KiB of a body. The authorization endpoint sees metadata only. Check [inspection limits](docs/deployment.md#what-is-read-of-a-body) and [overload behavior](docs/deployment.md#when-there-is-more-traffic-than-the-guard-can-judge) before deployment.
 - Report vulnerabilities through the [private disclosure process](SECURITY.md). See the [threat model](docs/threat-model.md) for coverage and exclusions.
 

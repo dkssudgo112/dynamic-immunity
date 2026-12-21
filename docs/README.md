@@ -6,14 +6,14 @@
 
 ## Installation
 
-Use Python 3.10 or later. Keep the virtual environment separate from the private directory that holds policies and evidence. These commands install the tagged source release.
+Use Python 3.10 or later and install pre-release 0.1.0 in a virtual environment. Keep the site home for policies and events separate from the Python environment. For a checkout, use `python -m pip install .` from the root of this version in place of the archive URL.
 
 **Linux and macOS**
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
 immunity --version
 ```
 
@@ -22,11 +22,11 @@ immunity --version
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
 immunity --version
 ```
 
-In PowerShell, join the lines of multi-line shell commands and remove the trailing backslashes. For a source checkout, use `python -m pip install .` from the repository root. Run `immunity demo dashboard` for a temporary, local installation with scripted responses. Visit [127.0.0.1:9190](http://127.0.0.1:9190) and press Ctrl+C in the terminal to stop it. The demo does not initialize a persistent deployment.
+In PowerShell, join continued shell commands on one line without trailing backslashes. To try a temporary service with scripted responses, run `immunity demo dashboard` and enter the terminal code on the [dashboard](http://127.0.0.1:9190). Ctrl+C removes demo data.
 
 ### Optional packages
 
@@ -48,38 +48,51 @@ From a checkout, install only the extras your integration needs. Combine names i
 
 ### Create a private home
 
-From a fresh working directory, initialize an observation-only installation. Keep the resulting `.immunity/` outside any tree served to clients or shared with an agent.
+Set a private home in an operator terminal, outside web roots and agent workspaces. Skip initialization if you already started `protect --ai` with this home. For local rules on a fresh site, use `--no-ai` in place of `--ai`.
 
 ```sh
-immunity init --mode observe --no-ai
-immunity status
-immunity ai status
+immunity --home "$HOME/.immunity-site" init --ai
+immunity --home "$HOME/.immunity-site" status
+immunity --home "$HOME/.immunity-site" ai status
 ```
 
-Check the home path, mode and model state. Use `immunity --home HOME status` to inspect a specific installation. Set `IMMUNITY_HOME` for services or hooks launched from another directory. Use different homes for a central collector, reviewer and enforcement site.
+Set the same home in each terminal and service used below. Use `export IMMUNITY_HOME="$HOME/.immunity-site"` on Linux or macOS and `$env:IMMUNITY_HOME = "$HOME/.immunity-site"` in PowerShell. An explicit `--home` takes priority. Give the collector, independent reviewer and site nodes separate homes.
 
 ### Connect HTTP
 
-For a test service you control at `127.0.0.1:8000`, run the following in the initialized directory. The proxy probes the upstream with GET requests for decoy paths before it starts listening.
+Use an HTTP service you own on local port 8000. Fresh homes enforce by default. Startup checks registered examples and sends GETs to the origin to identify real pages at decoy paths. Only one worker processes the site queue at a time.
 
 ```sh
-immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 \
-  --engine python --no-defender --dashboard 9190
+immunity protect --upstream http://127.0.0.1:8000
 ```
 
-Use [the proxy](http://127.0.0.1:8080) to reach the application. Inspect [the dashboard](http://127.0.0.1:9190) and [Prometheus metrics](http://127.0.0.1:9190/metrics) from the same host. This command pins the Python engine and omits the background worker. Remove `--no-defender` when ready to process incidents, timers and messages.
+Route traffic through the [proxy](http://127.0.0.1:8080) and restrict direct origin access. After sending a normal request, wait a few seconds and run the following in a second terminal with the same home.
+
+```sh
+immunity status --json
+immunity dashboard --port 9190
+```
+
+Check that `engine.protect_last_decision.proxy` advances after a new request. Inspect `defender.worker.lease` separately. Open the [dashboard](http://127.0.0.1:9190) and enter the one-time terminal code within five minutes. The signed-in tab is valid for one hour. Data endpoints including `/metrics` require both the session cookie and the tab token.
 
 - `mode` (Default `enforce`) `observe` records engine decisions. Protocol validation and independent site policies still apply.
-- `proxy --listen` (Default `0.0.0.0:8080`) Specify a loopback address to avoid listening on every IPv4 interface.
-- `--engine` (Default `auto`) Selects Rust Edge when supported and available. Use Python for proxy TLS.
+- [`protect`](cli.md#protect) uses the Python engine. The HTTP proxy defaults to `127.0.0.1:8080` and the authorization listener to `127.0.0.1:9191`. Change either with `--port`.
+- Use the separate `proxy` command for Rust Edge, direct TLS termination or a custom listener. It defaults to `0.0.0.0:8080`. Its `--engine auto` prefers Rust where supported and uses Python when the proxy handles TLS.
 - `server.trust_forwarded_for` (Default `false`) Set only behind trusted proxies. Verify `forwarded_hops` against the actual chain.
 - `server.max_wait_ms` · `server.overload` (Default `50` · `allow`) The Python engine may pass requests it cannot judge in time. Watch `not_judged`.
 - `learning.observe_seconds` (Default `86400`) New rules normally observe matches for a day before promotion. This is separate from the installation mode.
 - `control.enabled` (Default `false`) Enterprise collection and signed site deployments require separate setup.
 
-For an existing ingress, print the configuration with `immunity authz --print-nginx` and review its failure behavior. The [authorization service](deployment.md#behind-nginx-envoy-or-traefik) receives request metadata only. Use the [proxy or middleware](deployment.md#what-is-read-of-a-body) for bounded body checks. [Proxy flags](cli.md#proxy) · [Readiness checks](managed-gates.md#prepare-http-defenses-before-opening-a-listener)
+For an existing proxy, choose the correct header contract with `immunity protect --authz nginx`, `--authz traefik` or `--authz envoy`. Preview nginx with `immunity authz --print-nginx`. [External authorization](cli.md#authz) sees metadata only. For body checks use a [proxy or middleware](deployment.md#servers). See [startup checks](cli.md#prepare).
 
 ### Before enabling enforcement
+
+To observe before enforcing, use this separate home and port 8081. Supply the same `--home` when inspecting observations. `protect` leaves existing observation homes unchanged.
+
+```sh
+immunity --home "$HOME/.immunity-observe" init --mode observe --no-ai
+immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8081
+```
 
 1. Confirm client identity, trusted proxy hops and the operation that actually reaches the check.
 2. Register normal requests with [`immunity keep`](cli.md#keep). Inspect `immunity keep list`, `immunity antibody list` and `immunity check-normal`. A clean report with no examples or learned deny rules gives no coverage evidence.
@@ -88,13 +101,13 @@ For an existing ingress, print the configuration with `immunity authz --print-ng
 
 ## Agent protection
 
-Run `immunity install-hooks` to preview the Claude Code settings. After review, `immunity install-hooks --write --scope project` merges the hooks and backs up the existing file. The hooks run before and after tool use. In unattended environments, review the effect of `agent.headless` on prompts.
+Run `immunity install-hooks` to preview the Claude Code settings. After review, `immunity install-hooks --write --scope project` merges the hooks and backs up the existing file. The hooks run before and after tool use. In unattended environments, review the effect of `agent.headless` on prompts. When upgrading, reinstall hooks against the trusted home. For a hook-only site run `immunity protect --worker` with that home.
 
-For a stdio MCP server, set the client's executable to `immunity` and its arguments to `mcp-proxy --name SERVER -- COMMAND ARGUMENTS`. Keep the real server's arguments separate. Run `immunity mcp pins` to inspect definitions and review changes before `immunity mcp approve SERVER TOOL`. [Hook and proxy setup](deployment.md#ai-agents) · [CLI flags](cli.md#agent-protection)
+For a trusted stdio MCP server, configure the client to launch `immunity --home SITE protect --mcp SERVER -- COMMAND ARGUMENTS`. Use an absolute site path and pass each argument separately. Provide server credentials separately. Keep `mcp-proxy --name SERVER -- COMMAND ARGUMENTS` for a standalone proxy without an embedded worker. Check `immunity mcp pins` before approving changed tools. [Agents](deployment.md#ai-agents) · [MCP options](cli.md#mcp-proxy)
 
 ## Model connections
 
-Run `immunity ai catalog` for offline discovery and `immunity ai setup` for the wizard. The gateway has a shared routing mode. `off` stops managed inference, `local` limits destinations to numeric loopback and `routed` permits explicitly configured CLI and remote routes. A local server may forward requests elsewhere.
+Run `immunity ai catalog` for offline discovery and `immunity ai setup` for the wizard. The gateway has a shared routing mode. `off` stops managed inference, `local` limits destinations to numeric loopback and `routed` permits explicitly configured CLI and remote routes. A local server may forward requests elsewhere. Wizard group 5 combines events, advisories and research. Choose 2 for research only. Review the research route and budget for [automatic monitoring](watch.md).
 
 ### Scripted setup
 
@@ -122,7 +135,7 @@ immunity ai add analyst --provider openai-responses --model MODEL_ID \
   --roles investigate --allow events --actions propose --daily-calls 4
 ```
 
-Codex, Gemini CLI and Antigravity use the service account's own login. Claude Code automation needs a dedicated `IMMUNITY_CLAUDE_CLI_API_KEY`. Never paste secret values into commands. The gateway accepts environment, private file and keyring references. [Authentication options](cli.md#ai-auth) · [All supported profiles](ai-gateway.md#providers-and-authentication)
+Codex, Gemini CLI and Antigravity use the service account login. Register a dedicated key for Claude Code automation. The default reference is `env:IMMUNITY_CLAUDE_CLI_API_KEY`. See [credential storage options](ai-gateway.md).
 
 ### Verify and operate
 
@@ -146,7 +159,7 @@ Configure the bot under the worker's service account. Store the token in its env
 - **[Telegram](channels.md#telegram)** · `IMMUNITY_TELEGRAM_TOKEN`<br>Use `chat` for the chat ID and `approvers` for user IDs. Avoid concurrent update consumers.
 - **[Webhook](channels.md#webhook)** · Variable named by `url_env`<br>Outbound JSON only. The receiver cannot cast votes.
 
-Restart the worker. The proxy and authorization service start one by default. With standalone middleware or hooks, run `immunity defender run` against the same home. Replies and reactions use polling. Optional [Slack and Discord buttons](channels.md#optional-native-slack-and-discord-buttons) require signed callbacks. The default `review-buttons` port and `authz` port are both 9191. Assign distinct ports if both run on one host.
+Restart the worker. The proxy and authorization service start one by default. With standalone middleware or hooks, run `immunity protect --worker` against the same home. Replies and reactions use polling. Optional [Slack and Discord buttons](channels.md#optional-native-slack-and-discord-buttons) require signed callbacks. The default `review-buttons` port and `authz` port are both 9191. Assign distinct ports if both run on one host. An existing `protect` worker is sufficient. Requests limited to channel approvers require a decision in the designated channel.
 
 ### Human review
 
@@ -162,6 +175,7 @@ Restart the worker. The proxy and authorization service start one by default. Wi
 
 | Task | Inspect | Details |
 |---|---|---|
+| Last recorded decision | `immunity status --json` | [Connection check](cli.md#protect) |
 | Worker health | `immunity defender status` | [Timers and background jobs](defender.md) |
 | Incident investigation | `immunity incidents ID` | [Timeline capture](assets/screen-incident.png) |
 | Learned rules | `immunity antibody list` | [Scope, disputes and expiry](rules.md#lifecycle) |
@@ -170,6 +184,9 @@ Restart the worker. The proxy and authorization service start one by default. Wi
 | Training history | `immunity evolve --lineage` · `immunity dream` | [Learning](architecture.md#learning-algorithms) · [Memory](memory.md) |
 | Service outcomes | `immunity outcomes --days 30 --daily` | [Observation gaps](cli.md#outcomes) |
 | Software inventory | `immunity update list` · `immunity patch list` | [Advisories](deployment.md#security-updates) · [Patches](deployment.md#code-fixes) |
+| Advisories and temporary protection | `immunity watch status` · `immunity virtual status NAME` | [Collection](watch.md) · [Pilot and withdrawal](virtual-patching.md) |
+| Missed incidents and persistent activity | `immunity adapt status NAME` | [Gaps](gaps.md) · [Additional alerts](adapt.md) · [Persistence](persistence.md) |
+| Staged update | `immunity respond status NAME` | [Approval and recovery](response.md) |
 
 The dashboard binds to loopback and includes approval controls. Keep it private. Protect `config.json`, the SQLite stores, backups and credentials. Review [storage](safety.md#what-is-stored), [external data flows](safety.md#what-the-model-sees) and [failure behavior](safety.md#if-the-guard-fails).
 
@@ -186,7 +203,7 @@ The dashboard binds to loopback and includes approval controls. Keep it private.
 
 ## Evaluation and research
 
-Start with [benchmark scope](../benchmarks/README.md), [paired HTTP and agent studies](../benchmarks/external/README.md) and [performance limits](performance.md). The [offline commands](cli.md#offline-review) use supplied records. They do not enforce traffic decisions.
+[Research evidence](research-evidence.md) separates 13 primary sources from the product checks. Start with [benchmark scope](../benchmarks/README.md), [paired HTTP and agent studies](../benchmarks/external/README.md) and [performance limits](performance.md). The [offline commands](cli.md#offline-review) use supplied records. They do not enforce traffic decisions.
 
 [Network flows](../benchmarks/external/QUEUE.md) · [Incident review](../benchmarks/external/PRIORITY.md) · [Delayed feedback](../benchmarks/external/FEEDBACK.md) · [Access review](../benchmarks/external/relations/README.md) · [Workday review](../benchmarks/external/workday/README.md) · [Research scheduling](../benchmarks/external/OBSERVATIONS.md) · [Predictions](hypotheses.md)
 

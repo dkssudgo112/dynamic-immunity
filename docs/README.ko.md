@@ -6,14 +6,14 @@
 
 ## 설치
 
-Python 3.10 이상을 사용합니다. Python 가상 환경과 정책·사건 기록을 보관하는 설치 홈을 구분해서 관리합니다. 다음 명령은 버전을 고정한 소스 패키지를 설치합니다.
+Python 3.10 이상 가상 환경에 사전 릴리스 0.1.0을 설치합니다. 다음 명령은 패키지 설치 위치와 정책·사건 기록을 보관하는 서비스 홈을 구분합니다. 소스가 있다면 설치 단계에서 압축 파일 URL 대신 이 버전의 저장소 루트에서 `python -m pip install .`을 실행하세요.
 
 **Linux와 macOS**
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
 immunity --version
 ```
 
@@ -22,11 +22,11 @@ immunity --version
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.0.3.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
 immunity --version
 ```
 
-PowerShell에서 아래 셸 명령을 실행할 때는 줄 끝의 역슬래시를 빼고 한 줄로 이어서 입력하세요. 저장소를 내려받았다면 루트에서 `python -m pip install .`로 설치할 수 있습니다. `immunity demo dashboard`를 실행한 뒤 [127.0.0.1:9190](http://127.0.0.1:9190)을 엽니다. 데모는 준비된 응답과 임시 데이터를 사용합니다. 터미널에서 Ctrl+C를 누르면 종료됩니다. 실제 배포에 쓸 홈은 다음 단계에서 따로 만듭니다.
+아래 셸 예제는 PowerShell에서 한 줄로 합치고 줄 끝의 역슬래시를 뺍니다. 서비스 없이 체험하려면 `immunity demo dashboard`를 실행하고 [대시보드](http://127.0.0.1:9190)에 터미널의 일회용 코드를 입력하세요. 미리 준비한 모델 응답을 사용합니다. Ctrl+C로 종료하면 실습 데이터가 정리됩니다.
 
 ### 선택 패키지
 
@@ -48,38 +48,51 @@ PowerShell에서 아래 셸 명령을 실행할 때는 줄 끝의 역슬래시�
 
 ### 설치 홈 만들기
 
-새 작업 디렉터리에서 관찰 모드로 시작합니다. `.immunity/`는 웹에서 제공하는 경로나 에이전트와 공유하는 소스 트리 밖에 두세요.
+관리자 터미널에서 운영자 전용 홈을 지정합니다. 웹에서 제공하는 경로와 에이전트가 쓰는 소스 트리 밖에 두세요. 앞서 같은 홈으로 `protect --ai`를 시작했다면 초기화는 건너뜁니다. 새 설치에서 로컬 규칙만 사용하려면 `--ai` 대신 `--no-ai`를 지정합니다.
 
 ```sh
-immunity init --mode observe --no-ai
-immunity status
-immunity ai status
+immunity --home "$HOME/.immunity-site" init --ai
+immunity --home "$HOME/.immunity-site" status
+immunity --home "$HOME/.immunity-site" ai status
 ```
 
-홈 경로, 모드와 모델 연결 상태를 확인합니다. 특정 설치 환경은 `immunity --home HOME status`로 조회합니다. 서비스나 훅을 다른 디렉터리에서 실행할 때는 `IMMUNITY_HOME`을 지정합니다. 중앙 수집기, 독립 검토자와 현장 노드는 서로 다른 홈을 사용합니다.
+아래 명령을 실행할 각 터미널과 서비스에서 같은 홈을 지정합니다. Linux와 macOS는 `export IMMUNITY_HOME="$HOME/.immunity-site"`, PowerShell은 `$env:IMMUNITY_HOME = "$HOME/.immunity-site"`를 사용합니다. `--home`을 명시하면 해당 경로가 우선합니다. 중앙 수집기, 독립 검토자와 현장 노드는 별도 홈을 사용합니다.
 
 ### HTTP 연결
 
-직접 관리하는 테스트 서비스를 `127.0.0.1:8000`에 띄운 뒤 초기화한 디렉터리에서 실행합니다. 프록시는 시작할 때 유인용 경로가 실제 앱에 있는지 GET 요청을 보내 확인합니다.
+직접 관리하는 HTTP 서비스가 같은 호스트의 8000번 포트에서 실행 중일 때 사용합니다. 새 홈은 기본 차단 모드입니다. 아래 명령은 등록된 정상·제한 사례를 점검하고 원본에 유인 경로 확인용 GET 요청을 보냅니다. 실행 중인 사이트 작업자가 있으면 같은 대기열을 중복 처리하지 않습니다.
 
 ```sh
-immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 \
-  --engine python --no-defender --dashboard 9190
+immunity protect --upstream http://127.0.0.1:8000
 ```
 
-같은 컴퓨터에서 [프록시](http://127.0.0.1:8080), [대시보드](http://127.0.0.1:9190), [Prometheus 지표](http://127.0.0.1:9190/metrics)를 확인합니다. 이 명령은 Python 엔진을 지정하고 백그라운드 작업자를 끕니다. 사건 처리, 예약 작업과 메신저 연동을 시작할 때는 `--no-defender`를 빼고 재시작합니다.
+앞단의 요청을 [프록시](http://127.0.0.1:8080)로 보내고 원본 직접 접근을 제한하세요. 정상 요청을 보낸 뒤 몇 초 기다렸다가 같은 홈을 사용하는 두 번째 터미널에서 다음 명령을 실행합니다.
+
+```sh
+immunity status --json
+immunity dashboard --port 9190
+```
+
+`engine.protect_last_decision.proxy`의 시각이 새 요청 뒤 갱신됐는지 확인합니다. `defender.worker.lease`는 작업자 상태입니다. [대시보드](http://127.0.0.1:9190)에는 5분 안에 터미널의 일회용 코드를 입력합니다. 로그인은 해당 탭에서 1시간 동안 유효합니다. `/metrics`를 포함한 데이터 조회에는 인증 쿠키와 탭 토큰이 모두 필요합니다.
 
 - `mode` (기본값 `enforce`) `observe`에서는 엔진의 판정을 기록합니다. 프록시의 형식 검사와 별도 현장 정책은 계속 적용됩니다.
-- `proxy --listen` (기본값 `0.0.0.0:8080`) 외부에서 접속할 필요가 없다면 루프백 주소를 지정합니다.
-- `--engine` (기본값 `auto`) 지원하는 환경에서 사용 가능한 Rust Edge를 우선합니다. 프록시에서 TLS를 처리할 때는 Python을 사용합니다.
+- [`protect`](cli.ko.md#protect)는 Python 엔진을 사용합니다. 기본 주소는 HTTP 프록시 `127.0.0.1:8080`, 외부 인가 서비스 `127.0.0.1:9191`입니다. `--port`로 바꿀 수 있습니다.
+- Rust Edge, 직접 TLS 종료 또는 별도 수신 주소가 필요하면 `proxy` 명령을 사용하세요. `proxy --listen`의 기본값은 `0.0.0.0:8080`입니다. `--engine auto`는 지원 환경에서 Rust를 우선하며 프록시가 TLS를 처리할 때는 Python을 사용합니다.
 - `server.trust_forwarded_for` (기본값 `false`) 신뢰하는 프록시 뒤에서만 켭니다. 실제 프록시 수와 `forwarded_hops`가 일치하는지 확인합니다.
 - `server.max_wait_ms` · `server.overload` (기본값 `50` · `allow`) 대기 한도를 초과하면 Python 엔진이 요청을 판정하지 못하고 통과시킬 수 있습니다. `not_judged`를 확인합니다.
 - `learning.observe_seconds` (기본값 `86400`) 새 규칙은 기본적으로 하루 동안 일치 여부를 관찰합니다. 설치 전체의 관찰 모드와 별개입니다.
 - `control.enabled` (기본값 `false`) 기업용 수집기와 서명된 현장 정책은 따로 설정합니다.
 
-기존 프록시에 연결하려면 `immunity authz --print-nginx`로 설정을 출력하고 장애 시 동작을 검토합니다. [외부 인가 서비스](deployment.md#behind-nginx-envoy-or-traefik)는 메타데이터만 받습니다. 본문 검사가 필요하면 [프록시나 미들웨어](deployment.md#what-is-read-of-a-body)를 사용합니다. [프록시 옵션](cli.ko.md#proxy) · [시작 전 검증](managed-gates.ko.md#6-웹-서비스를-열기-전-학습)
+기존 프록시는 `immunity protect --authz nginx`, `--authz traefik`, `--authz envoy` 중 실제 앞단에 맞춰 선택합니다. nginx 설정은 `immunity authz --print-nginx`로 미리 봅니다. [외부 인가](cli.ko.md#authz)는 메타데이터만 검사합니다. 본문에는 [프록시·미들웨어](deployment.md#servers)가 필요합니다. [시작 전 검증](cli.ko.md#prepare)도 확인하세요.
 
 ### 차단 모드로 전환하기 전
+
+관찰부터 시작하려면 별도 홈을 사용하세요. 아래 예제는 앞의 차단 모드와 별도로 8081번 포트에서 실행합니다. 관찰 결과를 점검할 때도 같은 `--home`을 지정하세요. `protect`는 기존 관찰 홈을 임의로 차단 모드로 바꾸지 않습니다.
+
+```sh
+immunity --home "$HOME/.immunity-observe" init --mode observe --no-ai
+immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8081
+```
 
 1. 접속자 식별, 프록시 경유 횟수, 검사 지점까지 실제로 전달되는 작업을 확인합니다.
 2. [`immunity keep`](cli.ko.md#keep)으로 정상 요청을 등록합니다. `immunity keep list`, `immunity antibody list`, `immunity check-normal`을 확인합니다. 정상 사례나 학습한 차단 규칙이 없을 때 충돌이 0건이어도 안전성이 검증된 것은 아닙니다.
@@ -88,13 +101,13 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 \
 
 ## 에이전트 보호
 
-`immunity install-hooks`로 Claude Code 설정을 미리 봅니다. 검토 후 `immunity install-hooks --write --scope project`로 프로젝트 설정을 백업하고 훅을 병합합니다. 훅은 도구 실행 전후에 작동합니다. 무인 실행 환경에서는 `agent.headless`가 확인 요청을 어떻게 처리하는지 검토하세요.
+`immunity install-hooks`로 Claude Code 설정을 미리 봅니다. 검토 후 `immunity install-hooks --write --scope project`로 프로젝트 설정을 백업하고 훅을 병합합니다. 훅은 도구 실행 전후에 작동합니다. 무인 실행 환경에서는 `agent.headless`가 확인 요청을 어떻게 처리하는지 검토하세요. 업그레이드 시 신뢰할 홈을 지정해 훅을 다시 등록합니다. 훅만 사용하는 경우 같은 홈에서 `immunity protect --worker`를 실행하세요.
 
-표준 입출력 MCP 서버는 클라이언트의 실행 파일을 `immunity`로 지정하고 인자에 `mcp-proxy --name SERVER -- COMMAND ARGUMENTS`를 넣습니다. 실제 서버의 각 인자는 구분해서 전달합니다. `immunity mcp pins`로 도구 정의를 확인합니다. 보류된 변경을 검토한 뒤에만 `immunity mcp approve SERVER TOOL`로 승인하세요. [훅과 프록시 설정](deployment.md#ai-agents) · [CLI 옵션](cli.ko.md#에이전트-보호)
+신뢰하는 표준 입출력 MCP 서버는 클라이언트의 서버 명령을 `immunity --home SITE protect --mcp SERVER -- COMMAND ARGUMENTS`로 바꿉니다. `SITE`에는 실제 홈의 절대 경로를 넣고 각 인자를 따로 전달하세요. 서버 인증은 별도로 준비합니다. 작업자 없이 기존 프록시만 쓸 때는 `mcp-proxy --name SERVER -- COMMAND ARGUMENTS`를 유지합니다. `immunity mcp pins`에서 도구 변경을 검토한 후 승인하세요. [에이전트 연결](deployment.md#ai-agents) · [MCP 옵션](cli.ko.md#mcp-proxy)
 
 ## 모델 연결
 
-`immunity ai catalog`는 네트워크 호출 없이 설치된 도구를 확인합니다. 대화형 설정은 `immunity ai setup`으로 시작합니다. 전송 모드는 설치 환경 전체에 적용됩니다. `off`는 모델 호출 중지, `local`은 숫자로 된 루프백 주소만 허용, `routed`는 명시적으로 등록한 CLI와 외부 경로 허용입니다. 로컬 서버가 요청을 다른 곳으로 보낼 수 있으니 서버 설정도 확인하세요.
+`immunity ai catalog`는 네트워크 호출 없이 설치된 도구를 확인합니다. 대화형 설정은 `immunity ai setup`으로 시작합니다. 전송 모드는 설치 환경 전체에 적용됩니다. `off`는 모델 호출 중지, `local`은 숫자로 된 루프백 주소만 허용, `routed`는 명시적으로 등록한 CLI와 외부 경로 허용입니다. 로컬 서버가 요청을 다른 곳으로 보낼 수 있으니 서버 설정도 확인하세요. 마법사의 역할 5는 사건·권고·연구를 함께 허용합니다. 연구만 필요하면 2를 선택하세요. [자동 감시](watch.ko.md)에서 AI를 사용하려면 연구 경로와 예산을 확인합니다.
 
 ### 명령으로 등록하기
 
@@ -122,7 +135,7 @@ immunity ai add analyst --provider openai-responses --model MODEL_ID \
   --roles investigate --allow events --actions propose --daily-calls 4
 ```
 
-Codex, Gemini CLI와 Antigravity는 서비스 계정의 기존 CLI 로그인을 사용합니다. Claude Code 자동 호출에는 별도 `IMMUNITY_CLAUDE_CLI_API_KEY`가 필요합니다. 명령행에 키 원문을 넣지 마세요. 환경 변수, 비공개 파일 또는 운영체제 키 저장소를 참조할 수 있습니다. [인증 옵션](cli.ko.md#ai-auth) · [지원 프로필](ai-gateway.ko.md)
+Codex, Gemini CLI, Antigravity는 서비스 계정의 로그인 상태를 사용합니다. Claude Code 자동 호출에는 전용 키를 등록합니다. 기본 참조는 `env:IMMUNITY_CLAUDE_CLI_API_KEY`입니다. [인증 정보 보관 방법](ai-gateway.ko.md)을 확인하세요.
 
 ### 검증과 운영
 
@@ -146,7 +159,7 @@ Codex, Gemini CLI와 Antigravity는 서비스 계정의 기존 CLI 로그인을 
 - **[Telegram](channels.md#telegram)** · `IMMUNITY_TELEGRAM_TOKEN`<br>`chat`은 대화방 ID, `approvers`는 사용자 ID입니다. 여러 프로그램이 동시에 업데이트를 읽지 않게 합니다.
 - **[웹훅](channels.md#webhook)** · `url_env`로 지정한 변수<br>JSON 알림을 전송합니다. 수신 측에는 승인 권한이 없습니다.
 
-작업자를 재시작합니다. 프록시와 인가 서비스는 기본적으로 작업자를 함께 시작합니다. 미들웨어나 훅만 사용한다면 같은 홈을 지정해 `immunity defender run`을 실행합니다. 답글과 이모지 반응은 주기적으로 조회합니다. [Slack·Discord 기본 버튼](channels.md#optional-native-slack-and-discord-buttons)은 서명된 콜백을 따로 설정합니다. `review-buttons`와 `authz`는 기본 포트가 모두 9191이므로 함께 실행할 때는 포트를 구분하세요.
+작업자를 재시작합니다. 프록시와 인가 서비스는 기본적으로 작업자를 함께 시작합니다. 미들웨어나 훅만 사용한다면 같은 홈을 지정해 `immunity protect --worker`을 실행합니다. 답글과 이모지 반응은 주기적으로 조회합니다. [Slack·Discord 기본 버튼](channels.md#optional-native-slack-and-discord-buttons)은 서명된 콜백을 따로 설정합니다. `review-buttons`와 `authz`는 기본 포트가 모두 9191이므로 함께 실행할 때는 포트를 구분하세요. `protect`로 이미 실행한 작업자는 중복 실행하지 않습니다. 승인자를 지정한 채널의 요청은 해당 채널에서 결정합니다.
 
 ### 담당자 검토와 승인
 
@@ -186,6 +199,7 @@ flowchart TD
 
 | 항목 | 확인 명령 | 관련 문서 |
 |---|---|---|
+| 최근 실제 판정 | `immunity status --json` | [연결 확인](cli.ko.md#protect) |
 | 작업자 상태 | `immunity defender status` | [예약 작업](defender.md) |
 | 사건 조사 | `immunity incidents ID` | [타임라인 화면](assets/screen-incident.png) |
 | 학습한 규칙 | `immunity antibody list` | [적용 범위와 폐기](rules.md#lifecycle) |
@@ -194,6 +208,9 @@ flowchart TD
 | 학습 이력 | `immunity evolve --lineage` · `immunity dream` | [학습기](hyperagents.ko.md) · [메모리](memory.ko.md) |
 | 운영 결과 | `immunity outcomes --days 30 --daily` | [관측 누락](cli.ko.md#outcomes) |
 | 업데이트 및 패치 | `immunity update list` · `immunity patch list` | [보안 권고](deployment.md#security-updates) · [패치](deployment.md#code-fixes) |
+| 권고·가상 패치 | `immunity watch status` · `immunity virtual status NAME` | [권고 수집](watch.ko.md) · [시범 적용과 회수](virtual-patching.ko.md) |
+| 미탐·장기 징후 | `immunity adapt status NAME` | [미탐 검증](gaps.ko.md) · [보완 경보](adapt.ko.md) · [잠복 징후](persistence.ko.md) |
+| 격리 업데이트 | `immunity respond status NAME` | [승인과 복구](response.ko.md) |
 
 대시보드는 루프백에서 열리며 승인 기능이 있습니다. 외부에 공개하지 마세요. `config.json`, SQLite 저장소, 백업과 인증 정보에 대한 접근을 제한합니다. [보관 항목](safety.md#what-is-stored), [외부 전송](safety.md#what-the-model-sees), [장애 시 동작](safety.md#if-the-guard-fails)을 확인하세요.
 
@@ -210,7 +227,7 @@ flowchart TD
 
 ## 평가와 연구
 
-[벤치마크 범위](../benchmarks/README.md), [HTTP·에이전트 대조 연구](../benchmarks/external/README.md), [성능 측정 조건](performance.md)을 확인하세요. [오프라인 검토 명령](cli.ko.md#오프라인-검토)은 입력한 기록을 사용하며 운영 트래픽을 차단하지 않습니다.
+[논문 13편과 제품 검증 범위](research-evidence.ko.md)에서 설계 근거와 합성 검사 결과를 구분합니다. [벤치마크 범위](../benchmarks/README.md), [HTTP·에이전트 대조 연구](../benchmarks/external/README.md), [성능 측정 조건](performance.md)을 확인하세요. [오프라인 검토 명령](cli.ko.md#오프라인-검토)은 입력한 기록을 사용하며 운영 트래픽을 차단하지 않습니다.
 
 [네트워크](network-queue.ko.md) · [사건 순위](incident-priority.ko.md) · [판정 지연](review-cycle.ko.md) · [인증·접촉](access-relations.ko.md) · [업무 기록](workday-review.ko.md) · [연구 자원 배분](research-lab.ko.md) · [예측](hypotheses.ko.md)
 
