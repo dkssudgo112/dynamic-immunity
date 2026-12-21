@@ -95,6 +95,17 @@ Web plans select Python automatically. Explicit standalone Rust Edge is refused.
 
 For other [registered operations](../src/dynamic_immunity/control/model.py), call `immunity --home HOME virtual check network.egress` with a server-derived object such as `{"actor":"account-alias","resource":"registered-service","qualifier":"restricted-destination"}` on stdin. Derive identity and operation values at the trusted application boundary. Exit 1 denies, 2 is an error. Even on 0, continue native authorization. Python integrations can use `dynamic_immunity.ops.virtual_patch.check_operation`. No remote OS or network appliance changes are made by these calls. Immutable backup and recovery operations remain separately controlled.
 
+## Cover multiple risk patterns
+
+One orders table can have two restricted columns, `private_notes` and `archive_notes`, and a permitted column, `title`. An existing site plan can now cover both restrictions under one service, version, advisory and operation.
+
+1. Keep the existing single condition and ticket format when one condition suffices. Otherwise group up to eight alternatives using observed training tuples only. Each alternative requires all its fields. A match on any alternative counts. Values from different rows never form a new tuple.
+2. Never reuse a training event across alternatives. Each must uniquely protect at least two subjects in training and two more in validation. Both panels need a legitimate example on the corresponding resource. A missed risk or a single false positive prevents approval. Search is bounded and can miss feasible combinations.
+3. `ai` requires an authorized research route. `auto` permits local selection if that route is unavailable. An invalid response or failed validation cannot authorize a patch. Legacy `feed` drafts support single conditions only. See the [research evidence](research-evidence.md).
+4. In `virtual status NAME`, `record.proposal.selector.any` and `record.checks.validation.groups` share an order. Each `unique` count is exclusive to that alternative. Approval and withdrawal cover the entire group. A confirmed false positive retires it. Failure history excludes each component and broader equivalents because attribution within a group is uncertain.
+
+Add `--grouped` to the earlier `virtual demo` command using a fresh directory to exercise both columns. Two synthetic controls cannot estimate a production false positive rate.
+
 ## Priority and approvals
 
 | Situation | Minimum observation before requesting approval | Internal preparation target |

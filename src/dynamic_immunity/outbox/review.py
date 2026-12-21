@@ -250,6 +250,9 @@ def overview(box, a):
         test = record["checks"]["validation"]
         lines.append(f"서비스 {_show(ctx['binding']['service'])} · 대상 {_show(ctx['binding']['target'])} · "
                      f"독립 검사 {test['protected']}/{test['positive']} · 정상 차단 {test['false_positives']}/{test['normal']}")
+        if groups := test.get("groups"):
+            counts = ", ".join(str(g["unique"]) for g in groups)
+            lines.append(f"조건 {len(groups)}개를 한 번에 승인·해제합니다. 조건별로 추가 보호한 독립 사례는 {counts}건입니다.")
         lines.append(f"시범 적용 {ctx['pilot_percent']}% · 최대 {ctx['ttl']}초 · "
                      "장애, 오탐, 상태 보고 만료 시 임시 제한을 해제합니다.")
     elif action == "update":

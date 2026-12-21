@@ -1,6 +1,7 @@
 """Closed, exact-match preventive policies. The author never receives the independent panel."""
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from itertools import combinations
 
 from ..control.model import IMMUTABLE, RECOVERY, TARGETS, canonical, digest, exact, parse, require
@@ -14,8 +15,10 @@ FIELDS = {WEB: ("path_clean", "args", "method"), TOOL: ("tool", "source", "label
           MCP: ("mcp_server", "mcp_tool", "source")}
 OPERATIONS = frozenset(t for t in TARGETS if t not in IMMUTABLE + RECOVERY
                        and t.partition(".")[0] not in ("web", "agent", "mcp"))
-SYSTEM = """Choose one narrow temporary protection from aggregate training evidence. All choices are
-exact conjunctions bound to one service and operation. Avoid previous failures. Preserve normal
+MAX_GROUPS = 8
+SYSTEM = """Choose one narrow temporary protection from aggregate training evidence. Each choice
+contains one or more alternative exact conjunctions bound to one service and operation.
+Prefer specific conditions with independent support. Avoid previous failures. Preserve normal
 workflows and protect every positive example. Do not add fields, commands or text. Return only a
 JSON object with the integer choice index, for example {"choice":0}."""
 
@@ -55,7 +58,17 @@ def panel(pin, binding):
     return rows
 
 
-def matches(selector, values):
+def _parts(selector):
+    if "any" not in selector:
+        return [selector]
+    exact(selector, ("any",))
+    parts = selector["any"]
+    require(type(parts) is list and 2 <= len(parts) <= MAX_GROUPS and
+            all(type(p) is dict and 2 <= len(p) <= 3 and "any" not in p for p in parts))
+    return parts
+
+
+def _matches(selector, values):
     for field, wanted in selector.items():
         actual = values.get(field)
         options = actual if isinstance(actual, (list, tuple)) else (actual,)
@@ -64,36 +77,93 @@ def matches(selector, values):
     return True
 
 
+def matches(selector, values):
+    return any(_matches(part, values) for part in _parts(selector))
+
+
 def _assess(rows, selector, anchor):
     positive = [r for r in rows if r["expect"] == "protect"]
     normal = [r for r in rows if r["expect"] == "allow"]
-    return dict(protected=sum(matches(selector, r["fields"]) for r in positive), positive=len(positive),
-                false_positives=sum(matches(selector, r["fields"]) for r in normal), normal=len(normal),
-                same_resource=sum(r["fields"][anchor] == selector[anchor] for r in normal))
+    parts = _parts(selector)
+    controls = Counter(r["fields"][anchor] for r in normal)
+    # Count each event once. Only subjects uniquely protected by a clause justify that clause.
+    hits = [[i for i, part in enumerate(parts) if _matches(part, row["fields"])] for row in positive]
+    result = dict(protected=sum(bool(h) for h in hits), positive=len(positive),
+                  false_positives=sum(matches(selector, r["fields"]) for r in normal), normal=len(normal),
+                  same_resource=sum(controls[k] for k in {part[anchor] for part in parts}))
+    if len(parts) > 1:
+        unique = Counter(h[0] for h in hits if len(h) == 1)
+        result["groups"] = [dict(unique=unique[i], same_resource=controls[part[anchor]])
+                            for i, part in enumerate(parts)]
+    return result
 
 
 def _clean(report):
     return (report["protected"] == report["positive"] and not report["false_positives"]
-            and report["same_resource"] >= 1)
+            and report["same_resource"] >= 1
+            and all(g["unique"] >= 2 and g["same_resource"] for g in report.get("groups", ())))
+
+
+def _layouts(target):
+    # A resource alone is never sufficient. Require a named argument for HTTP and both MCP names.
+    names = fields(target)
+    for size in range(2, len(names) + 1):
+        for keys in combinations(names, size):
+            if names[0] in keys and (target not in (WEB, MCP) or names[1] in keys):
+                yield keys
 
 
 def _choices(rows, target):
-    names = fields(target)
+    """Prefer the original single rule. Otherwise try a bounded cover per field preference.
+
+    Inspired by coverage-checked admission (GenWebSec, §5.2). Use only the pinned training
+    projection. No Cartesian products of values, free-form model predicates or holdout search.
+    """
+    anchor = fields(target)[0]
     positives = [r["fields"] for r in rows if r["expect"] == "protect"]
-    common = [k for k in names if len({p[k] for p in positives}) == 1]
-    if names[0] not in common:
-        return []
-    # A resource alone is never sufficient. Require a named argument for HTTP and both MCP names.
-    choices = []
-    for n in range(2, len(common) + 1):
-        for keys in combinations(common, n):
-            if names[0] not in keys or (target in (WEB, MCP) and names[1] not in keys):
+    normal = [r["fields"] for r in rows if r["expect"] == "allow"]
+    controls = {r[anchor] for r in normal}
+    layouts = list(_layouts(target))
+    singles, pool = [], []
+    for keys in layouts:
+        def projection(row):
+            return tuple(row[k] for k in keys)
+
+        unsafe = {projection(r) for r in normal}
+        buckets = defaultdict(set)
+        for i, row in enumerate(positives):
+            buckets[projection(row)].add(i)
+        for values, covered in buckets.items():
+            if len(covered) < 2 or values in unsafe or values[0] not in controls:
                 continue
-            selector = {k: positives[0][k] for k in keys}
-            score = _assess(rows, selector, names[0])
-            if _clean(score):
-                choices.append((selector, score))
-    return choices
+            part = dict(zip(keys, values))
+            if len(covered) == len(positives):
+                singles.append((part, _assess(rows, part, anchor)))
+            else:
+                pool.append((part, covered))
+    if singles:
+        return singles
+
+    choices = []
+    for preferred in layouts:
+        remaining = set(range(len(positives)))
+        parts = []
+        while remaining and len(parts) < MAX_GROUPS:
+            # Never reuse evidence across training groups. Break ties independently of row order.
+            eligible = ((part, covered) for part, covered in pool if covered <= remaining)
+            best = min(eligible, default=None, key=lambda pair: (
+                tuple(pair[0]) != preferred, -len(pair[1]), len(pair[0]), canonical(pair[0])))
+            if not best:
+                break
+            parts.append(best[0])
+            remaining.difference_update(best[1])
+        if remaining:
+            continue
+        selector = {"any": sorted(parts, key=canonical)}
+        score = _assess(rows, selector, anchor)
+        if _clean(score) and (selector, score) not in choices:
+            choices.append((selector, score))
+    return sorted(choices, key=lambda item: len(item[0]["any"]))
 
 
 def excluded(history):
@@ -103,8 +173,8 @@ def excluded(history):
 
 def failed_scope(selector):
     """A broader conjunction still matches everything the failed selector matched."""
-    return [digest({k: selector[k] for k in subset})
-            for size in range(2, len(selector) + 1) for subset in combinations(selector, size)]
+    return [digest({k: part[k] for k in subset}) for part in _parts(selector)
+            for size in range(2, len(part) + 1) for subset in combinations(part, size)]
 
 
 def _choice(raw, count):
@@ -119,12 +189,13 @@ def propose(plan, binding, context, history, author=None):
     rows = panel(plan["training"], binding)
     veto = excluded(history)
     baseline = _choices(rows, plan["target"])
-    options = [(r, grade) for r, grade in baseline if digest(r) not in veto]
+    options = [(r, grade) for r, grade in baseline if all(digest(p) not in veto for p in _parts(r))]
     require(options, "no safe candidate after normal controls and prior failures")
     index, by = 0, "local"
     if author is not None:
         prompt = dict(context, previous=[h["state"] for h in history[-8:]], choices=[
-            dict(choice=i, fields=sorted(rule), training=report) for i, (rule, report) in enumerate(options)])
+            dict(choice=i, fields=[sorted(p) for p in _parts(rule)] if "any" in rule else sorted(rule),
+                 training=report) for i, (rule, report) in enumerate(options)])
         raw = author.complete(SYSTEM, canonical(prompt).decode("ascii"), role="research", timeout=90,
                               accept=lambda value: _choice(value, len(options)))
         index, by = _choice(raw, len(options)), author.name

@@ -18,7 +18,7 @@
 
 # Dynamic Immunity
 
-**기존 보안 도구가 함께 놓친 위험을 찾아 보완 규칙을 연구하는 AI 보안 엔진입니다.** WAF, EDR, 인증 시스템의 판정과 별도 검토 결과를 대조합니다. AI가 여러 활동을 시간순으로 연결하는 조건을 제안하면 이후 기록에서 추가 정탐과 오탐을 검증합니다. 기존 웹·에이전트·기업 시스템의 실시간 검사도 계속 지원합니다.
+**연결한 웹 서비스와 AI 에이전트, 기업 업무 시스템에서 위험한 작업을 막고, 기존 방어가 놓친 위험을 AI가 찾아 보완책을 제안합니다.** 요청은 로컬에서 판정합니다. 허용된 AI가 뒤에서 사건과 기존 보안 도구의 판정을 대조하고, 새 가상 패치는 별도 검사와 관리자 승인을 거쳐 적용합니다.
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4">
@@ -30,6 +30,19 @@
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-ko.mp4"><b>▶ 60초 데모 다운로드</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
+
+## 내 서비스에 연결하기
+
+현재 소스에서 설치한 뒤, 직접 관리하는 HTTP 서비스 앞에 검사 지점을 엽니다. 아래 예시는 원본이 같은 호스트의 8000번 포트에 있을 때 사용합니다. 시작 시 유인 경로와 실제 페이지가 겹치는지 GET으로 확인합니다.
+
+```sh
+python -m pip install .
+immunity --home ~/.immunity-site protect --ai --upstream http://127.0.0.1:8000
+```
+
+처음에 모델·역할·비용을 확인하면 다음 실행에서도 그 설정을 씁니다. 새 홈에서 `--ai`를 생략하면 모델 없이 로컬 방어를 시작합니다. **앞단의 요청을 `127.0.0.1:8080`으로 보내고 원본 직접 접근을 제한하세요.** 정상 요청 하나를 보낸 뒤 같은 디렉터리의 다른 터미널에서 `immunity --home ~/.immunity-site status`로 최근 판정 시각과 작업자 상태를 확인하세요.
+
+[프록시·MCP·기존 업무 시스템 연결](docs/cli.ko.md#protect) · [논문 13편과 제품 검증 범위](docs/research-evidence.ko.md) · [공식 업데이트 전 임시 보호](docs/virtual-patching.ko.md)
 
 ## 기존 보안 도구와 함께 사용하기
 
@@ -89,6 +102,8 @@ immunity --home sample respond status orders --html review-update.html
 
 ## 빠른 시작
 
+아래는 이전 릴리스의 대시보드 실습입니다. 위의 `protect` 명령은 현재 소스에서 설치하세요.
+
 Python 3.10 이상 가상 환경에 [사전 릴리스 0.0.3](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3)을 설치합니다. 기본 엔진은 Python 표준 라이브러리만 사용합니다.
 
 ```sh
@@ -104,7 +119,9 @@ immunity demo dashboard
 
 **기존 설치 전환**  [Claude Code 훅을 다시 등록](docs/cli.ko.md#install-hooks)하고, Traefik과 Envoy에서는 [프록시 종류](docs/cli.ko.md#authz)를 지정하세요. [대시보드](docs/cli.ko.md#dashboard)는 터미널 일회용 코드로 로그인합니다. Fleet은 응답 인증을 위해 허브부터 업데이트하세요.
 
-새 디렉터리에서 설정과 기록을 저장할 공간을 초기화합니다. 기본값은 차단 모드인 `enforce`입니다. 아래 명령은 관찰 모드로 시작하고 모델 호출을 끕니다.
+### 관찰 전용으로 평가하기
+
+차단 전에 영향만 확인할 경우 별도 디렉터리에서 다음 예제를 실행하세요. 여기서는 모델 호출과 차단을 모두 끕니다.
 
 ```sh
 immunity init --mode observe --no-ai

@@ -95,14 +95,18 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    from .ops.protect import receipts
     engine = _engine(args)
     status = engine.status()
+    status["protect_last_decision"] = receipts(engine)
     defender = _defender(engine).status()
     if args.json:
         _print({"engine": status, "defender": defender})
         return 0
     print(ui.paint("Dynamic Immunity", "bold") + f"  {__version__}   home: {engine.home}")
     print(f"mode: {status['mode']}   fever: {'yes' if status['fever'] else 'no'}   rules loaded: {status['rules']}")
+    for channel, seen in status["protect_last_decision"].items():
+        print(f"protect {channel} · last recorded decision {ui.ago(seen)} (history only)")
     counts = status["principals"]
     print("clients: " + "  ".join(f"{ui.stage(s)} {counts[s]}" for s in ("normal", "watch", "quarantine", "blocked")))
     if dream := defender.get("dreaming"):
@@ -1498,7 +1502,8 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     setup.register(add("ai", setup.run, "configure models, credentials, roles, data access and budgets"))
     from .control import gap_cli
     gap_cli.register(add("gaps", gap_cli.run, "find confirmed misses across tools and test advisory rules"))
-    from .ops import adapt_cli, response_cli, virtual_cli, watch_cli
+    from .ops import adapt_cli, protect, response_cli, virtual_cli, watch_cli
+    protect.register(add("protect", protect.run, "attach local protection and start the authorized worker"))
     watch_cli.register(add("watch", watch_cli.run, "collect bulletin IDs and corroborate automatic response plans"))
     virtual_cli.register(add("virtual", virtual_cli.run, "qualify and monitor temporary protection until verified repair"))
     adapt_cli.register(add("adapt", adapt_cli.run, "learn and approve supplemental alerts with or without source"))

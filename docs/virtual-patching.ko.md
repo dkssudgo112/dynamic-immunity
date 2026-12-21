@@ -97,6 +97,17 @@ SQLite는 `from dynamic_immunity.control.gates import virtual_database` 후 `vir
 
 기타 [작업 종류](../src/dynamic_immunity/control/model.py)는 실행 직전에 `immunity --home HOME virtual check network.egress`의 표준 입력으로 `{"actor":"account-alias","resource":"registered-service","qualifier":"restricted-destination"}`처럼 전달한다. 서버가 인증한 주체와 실제 작업에서 얻은 값을 사용한다. 종료 코드 1은 거부, 2는 오류다. 0이어도 원래 접근 검사를 계속한다. Python 연동은 `dynamic_immunity.ops.virtual_patch.check_operation`을 사용한다. 이 기능은 연결하지 않은 OS나 네트워크 장비를 원격으로 변경하지 않는다. 불변 백업과 별도 복구 권한은 대상에서 제외한다.
 
+## 서로 다른 위험을 함께 보호하기
+
+예를 들어 같은 주문 테이블에서 `private_notes`와 `archive_notes` 두 열의 읽기를 제한하고 `title`은 허용해야 할 수 있다. 이전에는 한 조건으로 두 제한을 모두 표현할 수 없었다. 이제 한 서비스·버전·권고·작업 안에서 조건을 자동으로 묶는다. 일반 설정은 그대로 둔다.
+
+1. 한 조건이 학습 사례를 모두 구분하면 기존 방식과 승인 형식을 유지한다. 어려우면 학습 자료에 실제로 함께 나타난 필드 조합에서 최대 8개 조건을 고른다. 한 조건 안의 값은 모두 일치해야 한다. 묶음에서는 한 조건이 맞으면 해당한다. 서로 다른 행의 값을 섞지 않는다.
+2. 학습에서 이미 배정한 사건은 다른 조건의 근거로 재사용하지 않는다. 각 조건이 단독으로 보호하는 주체가 학습과 독립 검사에서 각각 2명 이상이어야 한다. 두 자료에 모두 해당 자원의 정상 사례가 있어야 한다. 일부 위험이 빠지거나 정상 사례 하나라도 막으면 승인할 수 없다. 탐색을 제한하므로 가능한 조합을 모두 찾는다는 보장은 없다.
+3. `ai`는 허가된 연구 경로가 필요하다. `auto`는 해당 경로를 쓸 수 없으면 로컬 선택을 허용한다. 호출 후 형식 위반이나 후보 검증 실패를 승인으로 처리하지 않는다. 이전 `feed` 초안은 단일 조건만 지원한다. 선택 과정의 범위는 [연구 근거](research-evidence.ko.md)에 정리했다.
+4. `virtual status NAME`의 `record.proposal.selector.any`와 `record.checks.validation.groups`는 같은 순서다. `unique`는 그 조건만 보호한 사례 수다. 한 번의 승인이 전체 묶음에 적용되고 한 조건이라도 오탐이 확인되면 함께 회수한다. 어느 조건이 원인인지 확정할 수 없으므로 기존 실패 이력은 구성 조건 각각과 그보다 넓은 조건을 함께 제외한다.
+
+앞의 실습에서 새 디렉터리를 쓰고 `virtual demo`에 `--grouped`를 붙이면 두 열을 확인할 수 있다. 실습은 구분 가능한 합성 예제이며 정상 사례 2건으로 운영 오차단율을 추정할 수 없다.
+
 ## 긴급 처리와 관리자 결정
 
 | 확인한 상황 | 승인 요청 전 최소 관찰 | 요청 준비 목표 |

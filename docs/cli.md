@@ -2,7 +2,7 @@
 
 **English** · [한국어](cli.ko.md) · [Dynamic Immunity](../README.md) · [Operator manual](README.md) · [onboard](cli-onboard.md) · [control](cli-control.md)
 
-The current source tree has 61 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 49 site operations.
+The current source tree has 63 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 49 site operations.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -15,7 +15,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 
 | Task | Jump to command |
 |---|---|
-| [Start and inspect](#start-and-inspect) | [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
+| [Start and inspect](#start-and-inspect) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
 | [Web services](#web-services) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
 | [Agent protection](#agent-protection) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI profiles](#ai-profiles) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
@@ -28,6 +28,31 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 ## Start and inspect
 
 [Guide](README.md) · [Back to commands](#cli-reference)
+
+### `protect`
+
+Replace `SITE` with a dedicated private directory. Choose one of the first four commands in an operator terminal. Use the last in a second terminal.
+
+```sh
+immunity --home SITE protect --ai --upstream http://127.0.0.1:8000
+immunity --home SITE protect --authz nginx
+immunity --home SITE protect --mcp reports -- python reports_server.py
+immunity --home SITE protect --worker
+immunity --home SITE status --json
+```
+
+| Attachment | Behavior | Check |
+|---|---|---|
+| `--upstream` | Checks decoy collisions with GETs and inspects HTTP on loopback port 8080. | Terminate TLS in front, route traffic through the guard and restrict direct origin access. |
+| `--authz` | Uses the selected `nginx`, `traefik` or `envoy` header contract on loopback port 9191. | [Configure the front proxy](#authz). The request body is unavailable. |
+| `--mcp` | Starts a trusted stdio server, inspects tool calls and writes diagnostics to stderr. | Replace the server command in the client. Configure profiles with [ai setup](#ai-setup) in a terminal first. |
+| `--worker` | Runs the worker for configured hooks, [business operations](virtual-patching.md) and [advisory checks](watch.md). | Initialize the site and attach actual gates before relying on the worker. |
+
+- Home selection uses `--home`, `IMMUNITY_HOME`, then the user's `~/.immunity`. Checkout discovery is disabled. New dedicated homes use `enforce` and an empty provider list. An existing observation mode or a failed startup contract stops startup without changing the setting. A missing contract is reported and startup continues.
+- Both listeners use the Python engine on loopback. Override the port with `--port`. The MCP child receives only process path, locale, temporary directory and operating system launch variables. Provision application credentials separately. Isolate same-account filesystem access at the OS level.
+- `--ai` opens the [setup wizard](ai-gateway.md) on first use. Choose group 5 for events, advisories and research or 2 for research only. Review permissions and budgets. Subsequent launches reuse approved routes even without this flag. Legacy auto-discovery homes require an explicit choice with `ai setup` or `ai off`.
+- Local rules keep working when the model is unavailable. Model calls run outside the request path. One worker holds the site's queue lease. Disabled workers stay disabled. Existing `virtual` and `watch` plans, independent verification and approvals still apply.
+- `engine.protect_last_decision` records the last enforced evaluation per channel every two seconds. Startup replay, health checks and shed requests do not count. Timestamps survive restarts. Compare before and after a fresh request. `defender.worker.lease` reports the queue lease. Check model usage and route coverage separately.
 
 ### `init`
 
@@ -562,7 +587,7 @@ immunity adapt withdraw SERVICE
 Poll bulletin IDs and [corroborate registered deployments](watch.md). Virtual protection and deployment have separate approvals. Run `attest` only on the independent verifier.
 
 ```sh
-immunity watch demo DIRECTORY --mode {source,runtime} --target TARGET
+immunity watch demo DIRECTORY --mode {source,runtime} --target TARGET [--grouped]
 immunity watch run
 immunity watch status
 immunity watch attest KEY_ENV [--panel SLOT TRAIN CHECK] < reviewed.json
@@ -573,7 +598,7 @@ immunity watch attest KEY_ENV [--panel SLOT TRAIN CHECK] < reviewed.json
 Legacy CVE drafts only observe. [Virtual patching](virtual-patching.md) binds temporary vetoes to an affected service, independent checks and a human grant.
 
 ```text
-immunity virtual demo DIRECTORY --mode {source,runtime} --target TARGET [--fail-health]
+immunity virtual demo DIRECTORY --mode {source,runtime} --target TARGET [--fail-health] [--grouped]
 immunity virtual prepare NAME [--news FILE]
 immunity virtual status NAME
 immunity virtual monitor NAME

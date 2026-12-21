@@ -11,11 +11,13 @@
 ```sh
 export DI_VIRTUAL_HEALTH="$(openssl rand -hex 32)"
 export DI_WATCH_WITNESS="$(openssl rand -hex 32)"
-immunity watch demo watch-lab --mode runtime --target database.read
+immunity watch demo watch-lab --mode runtime --target database.read --grouped
 immunity --home watch-lab watch run
 immunity --home watch-lab watch status
 immunity --home watch-lab approvals
 ```
+
+이 예제의 `--grouped`는 같은 테이블의 두 열을 보호하고 일반 열은 열어 둔다. `immunity --home watch-lab virtual status export`에서 각 조건을 단독으로 뒷받침하는 주체 수와 승인 상태를 확인한다. 이미 초기화한 운영 홈에서 [`protect`](cli.ko.md#protect)가 실행 중이면 별도 작업자를 더 띄울 필요가 없다.
 
 가상 패치와 정식 업데이트가 서로 다른 승인 번호로 대기한다. 같은 입력으로 다시 실행해도 새 심사를 발행하지 않는다. 소스가 있는 경우 새 실습 디렉터리에 `--mode source --target agent.tool`을 사용한다. 두 예제 모두 로컬 합성 권고와 배포물을 사용한다. 새 홈에서 외부 AI나 메신저를 사용하지 않는다.
 

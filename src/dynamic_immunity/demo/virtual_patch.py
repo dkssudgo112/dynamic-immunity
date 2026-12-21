@@ -28,7 +28,17 @@ def examples(target):
     return risk, dict(risk, qualifier="title"), dict(risk, resource="other")
 
 
-def create(directory, mode, target, fail_health=False):
+def alternatives(target, risk):
+    if target == rules.WEB:
+        return dict(risk, args="scope=archive")
+    if target == rules.TOOL:
+        return dict(risk, source="sync-lab", labels="bulk")
+    if target == rules.MCP:
+        return dict(risk, mcp_tool="archive")
+    return dict(risk, qualifier="archive_notes")
+
+
+def create(directory, mode, target, fail_health=False, *, grouped=False):
     rules.fields(target)
     home = Path(directory).resolve()
     response.create(home, fail_health, with_source=mode == "source")
@@ -39,10 +49,13 @@ def create(directory, mode, target, fail_health=False):
                 health=str(home / "health.json"), health_env=HEALTH, author="local",
                 automatic=False, pilot_percent=20, soak_seconds=30, ttl_seconds=3600)
     risk, allowed, other = examples(target)
+    risks = [risk, risk]
+    if grouped:
+        risks.extend([alternatives(target, risk)] * 2)
     for group in ("training", "validation"):
         rows = [dict(id=f"{group}-event-{n}", subject=f"{group}-subject-{n}",
-                     expect="protect" if n < 2 else "allow", fields=values)
-                for n, values in enumerate((risk, risk, allowed, other))]
+                     expect="protect" if n < len(risks) else "allow", fields=values)
+                for n, values in enumerate((*risks, allowed, other))]
         path = home / (group + ".json")
         path.write_bytes(canonical(dict(binding=binding, cases=rows)))
         plan[group] = response.pin(path)

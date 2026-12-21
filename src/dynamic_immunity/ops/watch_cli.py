@@ -23,6 +23,7 @@ def register(parser):
     demo.add_argument("directory", type=Path)
     demo.add_argument("--mode", choices=("source", "runtime"), required=True)
     demo.add_argument("--target", required=True)
+    demo.add_argument("--grouped", action="store_true", help="include two distinct risks for the same service")
     sign = sub.add_parser("attest", help="independent verifier only, read reviewed evidence from stdin")
     sign.add_argument("key_env")
     sign.add_argument("--panel", nargs=3, action="append", default=[], metavar=("SLOT", "TRAIN", "CHECK"))
@@ -36,7 +37,7 @@ def run(args):
             result = attestation.attest(args.key_env, report, args.panel)
         elif args.task == "demo":
             from ..demo.watch import create
-            result = create(args.directory, args.mode, args.target)
+            result = create(args.directory, args.mode, args.target, grouped=args.grouped)
         else:
             home = Path(args.home) if args.home else config.find_home()
             require((home / "config.json").is_file())

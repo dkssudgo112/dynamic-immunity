@@ -378,8 +378,10 @@ def wizard(engine):
     for role, data in ROLES.items():
         print(f"  {role:16} {data}", file=sys.stderr)
     print("1 Events and advisories   2 Research   3 Adapter writer   4 Independent review", file=sys.stderr)
+    print("5 Events, advisories and research (includes automatic rule selection)", file=sys.stderr)
     roles = _ask("Role group number or comma-separated roles", "1")
-    roles = {"1": "triage,investigate,advisory", "2": "research", "3": "adapter", "4": "review"}.get(roles, roles)
+    roles = {"1": "triage,investigate,advisory", "2": "research", "3": "adapter", "4": "review",
+             "5": "triage,investigate,advisory,research"}.get(roles, roles)
     options.extend(["--roles", roles])
     actions = _ask("Allowed actions (notify,propose,contain or none)", "notify")
     options.extend(["--actions", "" if actions == "none" else actions])

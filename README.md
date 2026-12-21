@@ -18,7 +18,7 @@
 
 # Dynamic Immunity
 
-**Dynamic Immunity finds incidents missed across your existing security tools and uses AI to propose supplemental detection rules.** Reconcile WAF, endpoint and identity decisions with independent reviews, then test a proposed sequence of signals on later activity. The self-hosted engine also supports real-time checks for web services, AI agents and enterprise systems.
+**Dynamic Immunity blocks risky operations at connected web, agent and enterprise gates.** Local rules decide each request. An authorized AI worker investigates incidents and gaps in existing controls. New virtual patches go through separate checks and operator approval.
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4">
@@ -30,6 +30,19 @@
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.0.3/dynamic-immunity-0.0.3-en.mp4"><b>▶ Download 60-second demo</b></a> · <sub>MP4 · 1080p · 62 MB</sub>
 </p>
+
+## Connect a service
+
+Install from this checkout. For an HTTP service you own on port 8000, start a local guard. Startup sends GETs to check for real pages at decoy paths.
+
+```sh
+python -m pip install .
+immunity --home ~/.immunity-site protect --ai --upstream http://127.0.0.1:8000
+```
+
+Choose a model, permissions and budget once. Omit `--ai` on a new home for local enforcement without model calls. **Route requests through `127.0.0.1:8080` and restrict direct access to the origin.** Send a normal request and run `immunity --home ~/.immunity-site status` from a second terminal in the same directory to see the last decision time and worker lease.
+
+[Proxy, MCP and existing gates](docs/cli.md#protect) · [13 papers and product evidence](docs/research-evidence.md) · [Temporary protection](docs/virtual-patching.md)
 
 ## Work alongside existing security tools
 
@@ -89,6 +102,8 @@ immunity --home sample respond status orders --html review-update.html
 
 ## Quick start
 
+This dashboard demo uses the earlier release. Install the current checkout for `protect`.
+
 Install the [0.0.3 pre-release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.0.3) in a Python 3.10+ virtual environment. The core uses the standard library.
 
 ```sh
@@ -104,7 +119,9 @@ Open [localhost:9190](http://127.0.0.1:9190). The demo starts its own app and pr
 
 **Upgrading an existing site**  [Reinstall Claude Code hooks](docs/cli.md#install-hooks), [select the proxy](docs/cli.md#authz) for Traefik or Envoy, and use the terminal code to access the [dashboard](docs/cli.md#dashboard). Upgrade the Fleet hub before its nodes for authenticated replies.
 
-Start in a fresh directory with a private data store. The default mode is `enforce`. The following commands select observation mode and disable model calls.
+### Evaluate in observation mode
+
+Use a separate directory for this walkthrough. It disables model calls and enforcement.
 
 ```sh
 immunity init --mode observe --no-ai

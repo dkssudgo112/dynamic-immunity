@@ -11,10 +11,10 @@ from . import response, virtual_patch
 WITNESS = "DI_WATCH_WITNESS"
 
 
-def create(directory, mode, target):
+def create(directory, mode, target, *, grouped=False):
     require(secret(WITNESS) != secret(virtual_patch.HEALTH), "set separate health and verification keys")
     home = Path(directory).resolve()
-    result = virtual_patch.create(home, mode, target)
+    result = virtual_patch.create(home, mode, target, grouped=grouped)
     path = home / "config.json"
     settings = parse(path.read_bytes())
     spec = settings["updates"][response.PLAN]["response"]

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Connect a guard](docs/cli.md#protect) with a loopback listener or an MCP stdio server and the authorized worker. Check site examples before serving and report when traffic reaches the decision engine.
+- [Group distinct risk patterns](docs/virtual-patching.md) under one monitored approval. Verify every condition against separate subjects. See the [research and evidence limits](docs/research-evidence.md).
+
 - Pin the [proxy and Claude Code hook configuration](docs/deployment.md), validate individual rule inputs and isolate failed evaluations. Python and Rust now preserve parameter boundaries and conditional SQL text. The ASGI adapter checks WebSocket handshakes. Reinstall existing hooks and rebuild the edge.
 - [Dashboard sign-in](docs/cli.md#dashboard) uses a terminal code. Data routes including metrics require authentication. Channel-restricted approvals stay with the designated approvers in the dashboard.
 - Upgrade Fleet hubs before nodes. New clients require authenticated responses. Evidence collection reports rejected records while continuing to validate later rows. A stream containing any rejected record ends with a failure status.

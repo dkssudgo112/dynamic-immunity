@@ -11,11 +11,13 @@ Run in one shell after installing the checkout. Use fresh keys solely for this e
 ```sh
 export DI_VIRTUAL_HEALTH="$(openssl rand -hex 32)"
 export DI_WATCH_WITNESS="$(openssl rand -hex 32)"
-immunity watch demo watch-lab --mode runtime --target database.read
+immunity watch demo watch-lab --mode runtime --target database.read --grouped
 immunity --home watch-lab watch run
 immunity --home watch-lab watch status
 immunity --home watch-lab approvals
 ```
+
+Here `--grouped` covers two columns while preserving a normal read. Use `immunity --home watch-lab virtual status export` to inspect exclusive support and approval status. A running [`protect`](cli.md#protect) with the site worker enabled can handle these checks without another worker.
 
 The synthetic publisher, verifier, test wheels and approval store are local. Repeat the poll to check deduplication. For a service with source, try `--mode source --target agent.tool` in a fresh directory. Neither example needs a remote model or a messaging channel.
 

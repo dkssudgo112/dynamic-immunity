@@ -107,10 +107,16 @@ def _scope(engine, plan, entry):
 def _ticket(record):
     identity, binding = record["context"], record["context"]["binding"]
     grade = record["checks"]["validation"]
+    # Leave existing single-condition tickets byte-for-byte valid through an upgrade.
+    coverage = ""
+    if groups := grade.get("groups"):
+        counts = ", ".join(str(g["unique"]) for g in groups)
+        coverage = f"{len(groups)} alternatives in one grant. Unique independent cases per condition: {counts}.\n"
     title = f"Temporary protection for {binding['service']} | {binding['advisory']}?"
     body = (
         f"{identity['priority']} | {identity['exposure']} | {identity['mode']} | {identity['review']['provider']}\n"
         f"{identity['ecosystem']} {identity['package']} {binding['version']} | {binding['target']}\n"
+        f"{coverage}"
         f"Independent checks {grade['protected']}/{grade['positive']}, false positives "
         f"{grade['false_positives']}/{grade['normal']}. Pilot {identity['pilot_percent']}%, "
         f"minimum {identity['soak_seconds']}s, then expand on healthy observations. "
@@ -214,9 +220,8 @@ def prepare(defender, key, *, focus=(), scheduled=False):
                    due=now+budget, history=history, hits=0)
         engine.store.put(_key(key), row)
     try:
-        if "witness" in entry["response"]:
-            # In particular, a changed held-out file cannot trigger paid attempts.
-            rules.check_panels(plan, binding)
+        # Missing, changed or overlapping panels must not trigger paid attempts.
+        rules.check_panels(plan, binding)
         author = None
         if plan["author"] in ("ai", "auto"):
             try:

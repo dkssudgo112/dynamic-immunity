@@ -655,7 +655,7 @@ def _stop(child: subprocess.Popen, grace: float) -> None:
 
 
 def run_proxy(engine: Any, server_name: str, command: list[str], *, session: str | None = None,
-              stdin: Any = None, stdout: Any = None, stderr: Any = None) -> int:
+              stdin: Any = None, stdout: Any = None, stderr: Any = None, clean_env: bool = False) -> int:
     """Run ``command`` as the real MCP server and relay stdio through the guard.
 
     Returns the server's exit code (128 + signal number if a signal ended it,
@@ -676,11 +676,16 @@ def run_proxy(engine: Any, server_name: str, command: list[str], *, session: str
         argv = [shutil.which(command[0]) or command[0], *command[1:]]
         # Only the proxy authenticates checks. The product must never inherit its site credential.
         control = (engine.config.get("agent") or {}).get("control_client")
+        # With an embedded worker, do not give its credentials to the server process.
         env = None
+        if clean_env:
+            allowed = {"PATH", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PATHEXT"}
+            env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
         if control:
             if not isinstance(control, dict) or not isinstance(control.get("key_env"), str):
                 raise ValueError("invalid site client key reference")
-            env = os.environ.copy()
+            if env is None:
+                env = os.environ.copy()
             env.pop(control["key_env"], None)
         child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=None if stderr is None else subprocess.PIPE, env=env)

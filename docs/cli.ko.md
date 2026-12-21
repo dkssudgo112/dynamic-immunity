@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-현재 소스 트리에는 최상위 명령이 61개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 63개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -15,7 +15,7 @@ immunity proxy --help
 
 | 작업&nbsp;분류 | 명령 바로가기 |
 |---|---|
-| [시작과 상태 확인](#시작과-상태-확인) | [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
+| [시작과 상태 확인](#시작과-상태-확인) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
 | [웹 서비스](#웹-서비스) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
@@ -28,6 +28,31 @@ immunity proxy --help
 ## 시작과 상태 확인
 
 [관련 안내](README.ko.md) · [명령 목록으로](#cli-레퍼런스)
+
+### `protect`
+
+`SITE`를 운영자만 관리하는 전용 경로로 바꾸고 앞의 네 가지 실행 방식 중 하나를 선택한다. 기존 승인 권한이 있는 운영자 터미널에서 시작한다. 마지막 명령은 별도 터미널에서 같은 홈의 상태를 읽는다.
+
+```sh
+immunity --home SITE protect --ai --upstream http://127.0.0.1:8000
+immunity --home SITE protect --authz nginx
+immunity --home SITE protect --mcp reports -- python reports_server.py
+immunity --home SITE protect --worker
+immunity --home SITE status --json
+```
+
+| 연결 | 자동으로 하는 일 | 운영자가 확인할 점 |
+|---|---|---|
+| `--upstream` | 원본의 유인 경로 중복을 GET으로 확인하고 로컬 8080에서 HTTP를 검사한다. | 앞단에서 TLS를 처리하고 검사 포트로 보낸다. 원본 직접 접근을 제한한다. |
+| `--authz` | `nginx`, `traefik`, `envoy` 중 지정한 헤더 규약으로 로컬 9191에서 판정한다. | [앞단 설정](#authz)을 적용하고 실제 요청을 확인한다. 본문은 볼 수 없다. |
+| `--mcp` | 신뢰하는 stdio 서버를 실행하고 도구 호출을 검사한다. 진단은 표준 오류로만 보낸다. | MCP 클라이언트의 서버 명령을 바꾼다. 모델 설정은 앞서 별도 터미널의 [ai setup](#ai-setup)에서 마친다. |
+| `--worker` | 등록한 훅, [업무 시스템](virtual-patching.ko.md), [권고 감시](watch.ko.md)에 쓰는 작업자를 실행한다. | 이미 초기화한 홈이 필요하다. 각 연결의 실제 작업 직전에 검사를 호출해야 한다. |
+
+- 명시한 홈, `IMMUNITY_HOME`, 사용자 홈의 `.immunity` 순으로 고른다. 작업 폴더를 자동 탐색하지 않는다. 새 전용 홈은 `enforce`와 빈 모델 목록으로 시작한다. 기존 `observe` 설정, 저장된 미통과 시작 사례는 그대로 두고 실행을 중지한다. 해당 분야의 시작 사례가 없으면 그 사실을 알리고 시작한다.
+- 두 HTTP 방식은 Python 엔진과 루프백 주소를 사용한다. `--port`로 포트를 바꿀 수 있다. MCP 하위 프로세스에는 실행 경로, 언어, 임시 폴더, 운영체제 실행 관련 환경 변수만 전달한다. 필요한 별도 인증은 서버 쪽에서 설정한다. 같은 OS 계정의 파일 접근은 별도 격리가 필요하다.
+- `--ai`는 첫 실행에서 [모델 설정](ai-gateway.ko.md)을 연다. 역할 5는 사건·권고·연구 자료의 사용을 함께 허용한다. 연구만 허용하려면 2를 선택한다. 비용 한도와 전송 범위를 확인한다. 기존 프로필은 옵션을 생략해도 권한대로 동작한다. 구형 자동 탐색 홈에서는 명시적으로 `ai setup` 또는 `ai off`를 먼저 실행한다.
+- 활성 모델이 없어도 내장 규칙은 동작한다. 모델은 요청 경로 밖에서 동작하고 같은 홈에서 한 작업자만 대기열을 처리한다. `virtual`과 `watch` 설정, 독립 검증과 승인 요건은 유지된다. 작업자를 끈 홈은 이 설정을 유지한다.
+- `engine.protect_last_decision`은 이 명령으로 시작한 연결에서 실제 판정이 있었던 최근 시각을 종류별로 남긴다. 기록은 약 2초마다 반영된다. 시작 검사, 상태 조회, 과부하로 건너뛴 판정은 제외된다. 과거 기록은 재시작 뒤에도 남으므로 새 요청 전후 시각을 비교한다. `defender.worker.lease`는 작업자 상태다. 이 둘만으로 모든 경로가 보호되거나 모델 호출이 성공했다고 판단할 수 없다.
 
 ### `init`
 
@@ -562,7 +587,7 @@ immunity adapt withdraw SERVICE
 신규 권고 ID를 수집하고 [등록한 서비스와 독립 근거를 대조](watch.ko.md)한다. 가상 패치와 정식 업데이트의 승인은 분리한다. `attest`는 별도 검증 시스템에서 실행한다.
 
 ```sh
-immunity watch demo DIRECTORY --mode {source,runtime} --target TARGET
+immunity watch demo DIRECTORY --mode {source,runtime} --target TARGET [--grouped]
 immunity watch run
 immunity watch status
 immunity watch attest KEY_ENV [--panel SLOT TRAIN CHECK] < reviewed.json
@@ -573,7 +598,7 @@ immunity watch attest KEY_ENV [--panel SLOT TRAIN CHECK] < reviewed.json
 기존 CVE 초안은 관찰 전용이다. [가상 패치](virtual-patching.ko.md)에서 서비스와 근거를 고정하고, 별도 승인 후 임시 제한과 회수를 관리한다.
 
 ```text
-immunity virtual demo DIRECTORY --mode {source,runtime} --target TARGET [--fail-health]
+immunity virtual demo DIRECTORY --mode {source,runtime} --target TARGET [--fail-health] [--grouped]
 immunity virtual prepare NAME [--news FILE]
 immunity virtual status NAME
 immunity virtual monitor NAME

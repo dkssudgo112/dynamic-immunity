@@ -22,6 +22,7 @@ def register(parser):
     demo.add_argument("--mode", required=True, choices=("source", "runtime"))
     demo.add_argument("--target", required=True, help="web.request, agent.tool, mcp.call or an operation")
     demo.add_argument("--fail-health", action="store_true", help="simulate a failed permanent update")
+    demo.add_argument("--grouped", action="store_true", help="include two distinct risks for the same service")
     for key in ("prepare", "status", "monitor", "withdraw"):
         cmd = sub.add_parser(key)
         cmd.add_argument("name")
@@ -37,7 +38,7 @@ def run(args):
     try:
         if args.task == "demo":
             from ..demo.virtual_patch import create
-            result = create(args.directory, args.mode, args.target, args.fail_health)
+            result = create(args.directory, args.mode, args.target, args.fail_health, grouped=args.grouped)
         elif args.task == "attest":
             result = guard.attest(args.key_env, parse(sys.stdin.buffer.read(4097), 4096))
         else:
