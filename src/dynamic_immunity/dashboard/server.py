@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from .. import __version__, notify
+from .. import __version__, knowledge, knowledge_view, notify
 from ..engine import Engine
 from ..immune import isi, label_review, lifecycle
 from ..onboarding.coverage import public_summary
@@ -80,6 +80,7 @@ class Api:
             line.pop("ua", None)
             events.append(line)
         return {**incident, "events_total": incident["events"], "events": events,
+                "evidence_id": knowledge.ref(knowledge.LOCAL, "incident", incident_id),
                 "case_review": label_review.report(self.engine, incident_id)}
 
     def clients(self) -> list[dict[str, Any]]:
@@ -261,6 +262,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif url.path == "/metrics":
                 self._send(200, api.metrics().encode("utf-8"), "text/plain; version=0.0.4; charset=utf-8")
+            elif url.path == "/api/knowledge":
+                self._json(knowledge_view.overview(api.engine))
+            elif url.path == "/api/knowledge/trace" and knowledge.enabled(api.engine):
+                try:
+                    data = knowledge_view.trace(api.engine.store, api.engine.clock(), (query.get("id") or [""])[0])
+                except ValueError:
+                    data = {"error": "invalid graph identifier"}
+                    self._json(data, 400)
+                else:
+                    self._json(data)
             elif url.path == "/api/incident":
                 self._json(api.incident((query.get("id") or [""])[0]))
             elif url.path in routes:

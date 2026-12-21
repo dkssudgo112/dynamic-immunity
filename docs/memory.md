@@ -6,6 +6,8 @@ See [the research registry](hypotheses.md) for frozen predictions, seven dated c
 
 Each installation keeps its own collection checkpoints and experiment history in `immunity.db`. The worker can resume after a restart without loading a model. Local request checks do not search the history.
 
+[Defense knowledge graph](knowledge.md) connects incident reviews, rule transitions and approvals.
+
 ## Inspect progress
 
 Use [memory dreaming](dreaming.md) to inspect recurring problems, independent retests and long-term trends. `immunity memory --kind dream` lists the daily receipts.

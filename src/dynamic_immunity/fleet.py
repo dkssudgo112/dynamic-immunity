@@ -484,10 +484,10 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def make_server(engine: Engine, listen: tuple[str, int], token: str, *, certfile: str = "",
-                keyfile: str = "") -> ThreadingHTTPServer:
+                keyfile: str = "", hub=None) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer(listen, _Handler)
     server.daemon_threads = True
-    server.hub = Hub(engine)  # type: ignore[attr-defined]
+    server.hub = Hub(engine) if hub is None else hub  # type: ignore[attr-defined]
     server.token = token  # type: ignore[attr-defined]
     server.skew = float((engine.config.get("fleet") or {}).get("max_clock_skew_seconds", 300))  # type: ignore[attr-defined]
     if certfile:

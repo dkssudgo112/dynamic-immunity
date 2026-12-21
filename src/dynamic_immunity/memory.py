@@ -53,6 +53,9 @@ def record(engine, kind: str, subject: str, result: str, **metrics: Any) -> None
     store = engine.store
     seq = store._run("INSERT INTO memory_journal(ts,kind,subject,result,metrics) VALUES(?,?,?,?,?)",
                      (engine.clock(), kind, subject, result, json.dumps(metrics, separators=(",", ":")))).lastrowid
+    if kind == "research":
+        from . import knowledge
+        knowledge.record(engine, knowledge.research, subject, result, metrics)
     if seq % 256 == 0:
         prune(engine)
 

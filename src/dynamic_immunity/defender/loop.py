@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, notify, project
+from .. import dreaming, knowledge, notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
@@ -365,6 +365,9 @@ class Defender:
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
+                knowledge.record(self.engine, knowledge.prune)
+                if self.engine.store.get("knowledge_indexed") is None:
+                    knowledge.record(self.engine, knowledge.reconcile)
                 from ..immune import observer, web_users, workflows
                 web_users.prune(self.engine)
                 workflows.prune(self.engine)
@@ -608,6 +611,13 @@ class Defender:
 
         toolbox = Toolbox(self.engine, self.outbox, cross_check=self._cross_check, grants=self.roster.gateway.grant)
         opening = toolbox.call("get_incident", {"incident": incident_id})
+        before = knowledge.investigation_version(self.engine, self.roster)
+        experience, sources = knowledge.recall(self.engine, incident, before.get("policy")) if before else ({}, [])
+        if experience:
+            opening["past_human_reviews"] = experience
+            opening["review_scope"] = ("Different clients with matching rule IDs. Context only. "
+                                       "Do not infer this incident's verdict or permission to act.")
+        receipts = []
         steps: list[tuple[dict[str, Any], dict[str, Any]]] = []
         seen: Counter[str] = Counter()
         deadline = time.time() + float(self.settings["run_timeout_seconds"])
@@ -623,6 +633,8 @@ class Defender:
             except ProviderError as exc:
                 ended = f"no model reply ({exc})"
                 break
+            if before:
+                receipts.append([fingerprint([prompts.DEFENDER_SYSTEM, prompt]), fingerprint(reply.text)])
             self._author = reply.provider
             toolbox.author = reply.provider
             if reply.provider not in providers:
@@ -660,10 +672,14 @@ class Defender:
         }
         store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
                               actions=toolbox.actions, reviewed_events=incident["events"])
+        family = [self.roster.gateway.identity(name) for name in providers]
         if toolbox.finished:
             from ..immune import label_review
-            family = [self.roster.gateway.identity(name) for name in providers]
             label_review.capture(self.engine, incident, verdict, family)
+        if before:
+            knowledge.record(self.engine, knowledge.incident, incident,
+                             verdict["verdict"] if toolbox.finished else "unreviewed", family,
+                             receipts, before, sources)
         notify.emit(self.engine.home, "verdict", {"incident": incident_id, "principal": incident["principal"],
                                                   **verdict, "actions": len(toolbox.actions), "by": providers})
         if (self.outbox is not None and (verdict["verdict"] == "attack" or toolbox.actions)
@@ -685,6 +701,7 @@ class Defender:
         self.engine.store.review_incident(incident["id"], verdict="unreviewed", summary=summary,
                                           actions=[{"tool": "synthesize", "id": a} for a in accepted],
                                           reviewed_events=incident["events"])
+        knowledge.record(self.engine, knowledge.incident, incident, "unreviewed", [], [], {}, [])
         return {"incident": incident["id"], "verdict": "unreviewed", "summary": summary, "actions": accepted}
 
     @staticmethod

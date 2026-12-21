@@ -143,6 +143,8 @@ DEFAULTS: dict[str, Any] = {
     "audit": {"max_events": 50000},
     # Several machines, one defence; see docs/fleet.md. The token is the shared secret every machine
     # signs with; it may also come from the environment (IMMUNITY_FLEET_TOKEN).
+    # Graph reads never authorize an operation. Sharing requires an explicit mapping at both ends.
+    "knowledge": {"enabled": True, "recall": True, "publish": {}, "subscribe": {}},
     "fleet": {"token": "", "node": "", "interval_seconds": 5, "max_clock_skew_seconds": 300},
 }
 

@@ -5,6 +5,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
+from .. import knowledge
 from ..control.model import FUTURE, WINDOW, digest, name, require
 from ..store import Store
 from . import scope, sources
@@ -245,6 +246,7 @@ def persist(engine, plan, report, peers, outbox):
                                        "assets": delta})
     engine.store.put("coverage_detail", detail)
     engine.store.put("coverage_summary", summary)
+    knowledge.record(engine, knowledge.coverage, detail)
     day = summary["at"] // 86400
     series = engine.store.get("coverage_daily", {})
     days = {k: v for k, v in series.pop(plan.binding, {}).items() if int(k) > day-90}

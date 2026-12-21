@@ -148,6 +148,8 @@ def decide(engine, key, proof, label):
         result = store._run("UPDATE case_opinions SET human=?,decided=? WHERE incident=? AND proof=? AND human=''",
                             (label,now,key,proof))
         require(result.rowcount == 1)
+        from .. import knowledge
+        knowledge.record(engine, knowledge.reviewed, row, label)
         if label == "benign":
             store._run("DELETE FROM case_protected WHERE reviewed<?", (now-HORIZON,))
             for event in events:

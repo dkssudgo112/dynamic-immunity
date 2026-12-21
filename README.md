@@ -84,7 +84,7 @@ The CLI and dashboard read the same local store. Inspect client state, trace an 
 
 | Task | Features and guides |
 |---|---|
-| Investigate incidents and review rules | [Incident history](docs/README.md#operations) · [Rule scope and retirement](docs/rules.md#lifecycle) · [Protect workflows](docs/cli.md#keep) |
+| Investigate incidents and review rules | [Incident history](docs/README.md#operations) · [Defense knowledge graph](docs/knowledge.md) · [Rule scope and retirement](docs/rules.md#lifecycle) · [Protect workflows](docs/cli.md#keep) |
 | Work with existing security tools | [Missed detections](docs/gaps.md) · [Source review and supplemental alerts](docs/adapt.md) · [Persistent activity](docs/persistence.md) |
 | Train between incidents | [Attack variations](docs/rules.md#the-drill) · [Isolated exercises](docs/arena.md) · [Learn from past failures](docs/dreaming.md) |
 | Respond to vulnerabilities | [Advisory monitoring](docs/watch.md) · [Virtual patches](docs/virtual-patching.md) · [Test updates](docs/response.md) · [Recovery](docs/recovery.md) |

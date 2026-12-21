@@ -430,6 +430,8 @@ def practice(engine, seed, rounds=6, *, routes=(), remember=True, reason=None):
             return {"skipped": "learner or policy changed"}
         store.put(KEY, state)
         store.put(KEY + "_last", result)
+        from .. import knowledge
+        knowledge.record(engine, knowledge.practice, state, result["trials"])
         memory.record(engine, "arena", "league", "gaps" if summary["raw_open"] else "ok",
                       seed=seed, checkpoint=state["stamp"], **summary)
     return result

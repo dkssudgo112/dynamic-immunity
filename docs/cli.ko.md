@@ -15,7 +15,7 @@ immunity proxy --help
 
 | 작업&nbsp;분류 | 명령 바로가기 |
 |---|---|
-| [시작과 상태 확인](#시작과-상태-확인) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
+| [시작과 상태 확인](#시작과-상태-확인) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`knowledge`](#knowledge) · [`outcomes`](#outcomes) |
 | [웹 서비스](#웹-서비스) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
@@ -125,6 +125,20 @@ immunity --home SITE status --json
 | `--subject SUBJECT` | 이전 결과에 표시된 출처 또는 지문 |
 | `--limit LIMIT` | 최대 표시 건수 · 기본값 `30` |
 | `--before BEFORE` | 이전 페이지의 커서로 조회 계속 |
+
+### `knowledge`
+
+[방어 지식 그래프](knowledge.ko.md)에서 사건별 근거와 보호 범위를 추적합니다. 관리자의 설치 홈을 지정하세요.
+
+```sh
+immunity --home "$HOME/.immunity-site" knowledge status
+immunity --home "$HOME/.immunity-site" knowledge list incident --limit 20
+immunity --home "$HOME/.immunity-site" knowledge trace --incident INCIDENT_ID
+immunity --home "$HOME/.immunity-site" knowledge trace --id NODE_ID --depth 3 --limit 64
+immunity --home "$HOME/.immunity-site" knowledge reconcile
+```
+
+조회 깊이는 1~6단계입니다. 명시적으로 설정한 경우에만 `serve`와 `pull`로 보완 경보 후보를 공유합니다. `mirror`는 전용 PostgreSQL로 한 서버의 조회용 사본을 전송합니다.
 
 ### `outcomes`
 

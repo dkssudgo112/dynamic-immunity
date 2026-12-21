@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import sqlite3
 
+from .. import knowledge
 from .. import config
 from ..control.gaps import read_object
 from ..control.model import digest, exact, name, require
@@ -163,6 +164,7 @@ def _stop(engine, box, row, reason):
                "Inspect the current deployment and any outstanding advisory locally.",
                severity="info" if reason == "fixed" else "warning")
     engine.store.put(_key(row["name"]), row)
+    knowledge.record(engine, knowledge.patch, row)
     return row
 
 
@@ -182,6 +184,7 @@ def _request(engine, box, row):
     row.update(approval=identifier, state="awaiting_approval", requested=int(engine.clock()),
                proof=digest(record))
     engine.store.put(_key(row["name"]), row)
+    knowledge.record(engine, knowledge.patch, row)
     return row
 
 
@@ -252,6 +255,7 @@ def prepare(defender, key, *, focus=(), scheduled=False):
         if engine.clock() < row["earliest"]:
             row.update(state="observing")
             engine.store.put(_key(key), row)
+            knowledge.record(engine, knowledge.patch, row)
             return row
         return _request(engine, box, row)
 
@@ -287,6 +291,7 @@ def resolve(engine, box, resolved):
                        expires=int(grant["resolved_at"]) + row["record"]["context"]["ttl"],
                        heartbeat=now + HEARTBEAT, probes=0)
             engine.store.put(_key(key), row)
+            knowledge.record(engine, knowledge.patch, row, grant)
         return dict(approval=identifier, done=True, state="pilot")
     except ERRORS:
         return failure
@@ -459,6 +464,7 @@ def monitor(engine, box, key):
         if updated != row:
             store.put(_key(key), updated)
             if updated["state"] != state:
+                knowledge.record(engine, knowledge.patch, updated)
                 box.notify(KIND, f"Temporary protection expanded for {key}", "Pilot health checks passed.")
     return updated
 

@@ -50,6 +50,8 @@ def expire(engine: Engine, record: dict) -> bool:
              record["id"], now, record["updated"]))
         if not updated.rowcount:
             return False
+        from .. import knowledge
+        knowledge.record(engine, knowledge.rule, dict(record, state="retired"), "ttl")
         memory.record(engine, "rule", record["signature"], "expired", rule=memory.rule_ref(record["id"]))
     notify.emit(engine.home, "antibody", {"id": record["id"], "state": "retired",
                                         "title": record["rule"].get("title", ""), "why": "expired without further matches"})
@@ -205,6 +207,8 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
             if not claimed.rowcount:
                 return _refused(data, "expired rule was already revisited or withdrawn")
         engine.store.save_antibody(record)
+        from .. import knowledge
+        knowledge.record(engine, knowledge.rule, record, previous=existing["id"] if existing else None)
         memory.record(engine, "rule", sig, record["state"], rule=memory.rule_ref(record["id"]),
                       previous=memory.rule_ref(existing["id"]) if existing else None, evidence=len(evidence))
     if passed:
@@ -326,6 +330,8 @@ def _set(engine: Engine, record: dict[str, Any], state: str, note: str, *, retir
     record["note"] = note
     with engine.store.atomic():
         engine.store.save_antibody(record, retirement=retirement)
+        from .. import knowledge
+        knowledge.record(engine, knowledge.rule, record, retirement)
         memory.record(engine, "rule", record["signature"], state, rule=memory.rule_ref(record["id"]),
                       retirement=retirement)
         if record["rule"].get("_author_code") and state in ("active", "rejected"):

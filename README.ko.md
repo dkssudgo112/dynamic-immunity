@@ -84,7 +84,7 @@ CLI와 대시보드는 같은 로컬 저장소를 읽습니다. 접속자 상태
 
 | 운영 업무 | 관련 기능과 사용법 |
 |---|---|
-| 사건 조사와 방어 규칙 검토 | [사건 기록](docs/README.ko.md#운영-점검) · [규칙의 적용 범위와 폐기](docs/rules.md#lifecycle) · [정상 업무 등록](docs/cli.ko.md#keep) |
+| 사건 조사와 방어 규칙 검토 | [사건 기록](docs/README.ko.md#운영-점검) · [방어 지식 그래프](docs/knowledge.ko.md) · [규칙의 적용 범위와 폐기](docs/rules.md#lifecycle) · [정상 업무 등록](docs/cli.ko.md#keep) |
 | 기존 보안 솔루션과 연동 | [미탐 분석](docs/gaps.ko.md) · [소스 검토와 보완 경보](docs/adapt.ko.md) · [장기 잠복 징후](docs/persistence.ko.md) |
 | 공격이 없는 동안 훈련 | [과거 공격 변형](docs/rules.md#the-drill) · [격리 훈련](docs/arena-league.ko.md) · [실패 기록 활용](docs/dreaming.ko.md) |
 | 취약점 대응과 복구 | [권고 감시](docs/watch.ko.md) · [가상 패치](docs/virtual-patching.ko.md) · [업데이트 검증](docs/response.ko.md) · [복구](docs/recovery.ko.md) |

@@ -84,6 +84,18 @@
                  padding: 11px; border-radius: 6px; border: 1px solid var(--line); font-family: var(--mono); }
   #login button { padding: 11px; background: var(--cyan); color: var(--bg); font-weight: 650; }
   #login-error { color: var(--amber); }
+  #evidence .kg-good { color: var(--green); border-color: #285137; }
+  #evidence .kg-watch { color: var(--amber); border-color: #805926; }
+  #evidence .kg-bad { color: var(--red); border-color: #7a3535; }
+  #evidence .kg-list { max-height: 390px; overflow: auto; margin-top: 12px; }
+  #evidence .kg-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #evidence button { text-align: left; font: 12px/1.5 var(--mono); }
+  #evidence button.current { color: var(--cyan); border-color: var(--cyan); }
+  #evidence summary { cursor:pointer; color:var(--cyan); overflow-wrap:anywhere; }
+  #evidence .kg-facts { font: 12px/1.6 var(--mono); overflow-wrap:anywhere; padding:6px 0; }
+  #evidence details { padding:6px 0; }
+  #evidence .kg-graph { display:grid; grid-template-columns:minmax(180px,1fr) minmax(0,2fr); gap:24px; }
+  @media(max-width:760px) { #evidence .kg-graph { grid-template-columns: minmax(0,1fr); gap:8px; } }
 </style>
 </head>
 <body>
@@ -148,6 +160,19 @@
   <section class="card span-4">
     <h2>Recent activity</h2>
     <div class="alerts" id="alerts"></div>
+  </section>
+  <section class="card span-12" id="evidence">
+    <h2>Protection coverage</h2>
+    <div class="muted" id="kg-coverage">Checking local evidence…</div>
+    <div class="kg-list" id="kg-assets"></div>
+    <h2 style="margin-top:20px">Defense knowledge</h2>
+    <div class="muted" id="kg-state" role="status"></div>
+    <div class="kg-graph">
+      <div class="kg-list" id="kg-records"></div>
+      <div class="kg-list" id="kg-path">
+        <div class="empty">Select a record to see its evidence, reviews and policy revisions.</div>
+      </div>
+    </div>
   </section>
 </main>
 <script>
@@ -348,6 +373,11 @@ function renderDetail(d) {
   head.append(tag(d.verdict || "unreviewed"), document.createTextNode("  " + d.events.length + " of " + (d.events_total || d.events.length) + " events shown"));
   verdict.append(head);
   verdict.append(el("p", "", d.summary || "The AI defender has not looked at this incident yet."));
+  if (d.evidence_id) {
+    const link = el("button", "", "Trace decision");
+    link.onclick = () => { openTrace(d.evidence_id); $("evidence").scrollIntoView({block:"start"}); };
+    verdict.append(link);
+  }
   const review = d.case_review;
   if (review) {
     verdict.append(el("p", "muted", "AI prediction " + review.prediction + " · Self-reported confidence "
@@ -489,10 +519,93 @@ function renderApprovals(a) {
     transcript.scrollTop=transcript.scrollHeight;
   }
 }
+let graphRoot = "", graphVersion = "", graphRun = 0;
+const words = value => String(value || "unknown").replaceAll("_", " ");
+function evidenceTag(value) {
+  const label = tag(words(value));
+  if (["checked","approved","passed","verified","covered"].includes(value)) label.classList.add("kg-good");
+  if (["unknown","observed","unreviewed","historical","awaiting_approval","stale"].includes(value)) label.classList.add("kg-watch");
+  if (["failed","rejected","missing_checks","expired","source_withdrawn","false_positive","paused"].includes(value)) label.classList.add("kg-bad");
+  return label;
+}
+function nodeButton(node) {
+  const b = el("button", node.id === graphRoot ? "current" : "", words(node.kind) + " · " + node.id.slice(0, 9));
+  b.title = node.id; b.onclick = () => openTrace(node.id);
+  return b;
+}
+async function openTrace(id) {
+  graphRoot = id;
+  const run = ++graphRun, path = $("kg-path");
+  try {
+    const trace = await get("/api/knowledge/trace?id=" + encodeURIComponent(id));
+    if (run !== graphRun) return;
+    const nodes = new Map(trace.nodes.map(n => [n.id,n]));
+    clear(path);
+    if (!nodes.has(id)) {
+      path.append(el("div", "empty", "No retained evidence for this record."));
+      return;
+    }
+    const root = nodes.get(id);
+    path.append(el("strong", "", words(root.kind) + " · " + words(root.status)));
+    for (const n of [root, ...trace.nodes.filter(x => x.kind === "snapshot" && x.id !== id)]) {
+      const details = el("details");
+      details.append(el("summary", "", words(n.kind) + " · " + n.id.slice(0, 12) + " · " + new Date(n.updated*1000).toLocaleString()));
+      for (const [key, value] of Object.entries({id:n.id, ...n.details}))
+        details.append(el("div", "kg-facts", words(key) + "  " + value));
+      path.append(details);
+    }
+    for (const link of trace.edges) {
+      const a = nodes.get(link.src), b = nodes.get(link.dst), line = el("div", "kg-line");
+      line.append(nodeButton(a),el("span","muted",words(link.relation) + " →"),nodeButton(b),evidenceTag(b.status));
+      path.append(line);
+    }
+    if (trace.truncated) path.append(el("div","muted","Partial view. Open a linked record to continue."));
+    path.scrollTop = 0;
+  } catch (err) {
+    if (run === graphRun) path.textContent = "Evidence view unavailable.";
+  }
+}
+async function refreshKnowledge() {
+  try {
+    const data = await get("/api/knowledge");
+    const version = JSON.stringify(data);
+    if (version === graphVersion) return;
+    graphVersion = version;
+    const c = data.protection, assets = $("kg-assets"), records = $("kg-records");
+    clear(assets); clear(records);
+    $("kg-coverage").textContent = c.stage === "unconfigured"
+      ? "No reference inventory. Register assets to check coverage."
+      : words(c.stage) + " · " + (c.checked || 0) + " of " + (c.expected || 0) + " checked · " +
+        (c.observe_only || 0) + " observation only · " + (c.needs_review || 0) + " need review" +
+        (c.next ? " · " + words(c.next) : "") + (c.omitted ? " · more in CLI" : "");
+    for (const asset of c.assets) {
+      const row = el("div", "kg-line");
+      row.append(nodeButton({id:asset.id,kind:"asset"}),evidenceTag(asset.stage),
+        el("span","",asset.confirmed + " / " + asset.required + " operations verified"),
+        el("span","muted",asset.last ? "Latest proof " + new Date(asset.last*1000).toLocaleString() : "No operation proof"),
+        el("span","muted",words(asset.next)));
+      assets.append(row);
+    }
+    $("kg-state").textContent = "Evidence index · " + words(data.stage) +
+      (data.history_gap ? " · Past records may be incomplete." : "") +
+      " · Historical records. Deployment requires independent checks and authorization.";
+    for (const n of data.recent) {
+      const row = el("div","kg-line");
+      row.append(nodeButton(n),evidenceTag(n.status));
+      records.append(row);
+    }
+    if (!data.recent.length) records.append(el("div","empty","No retained records."));
+    if (graphRoot) await openTrace(graphRoot);
+  } catch (err) {
+    graphVersion = ""; clear($("kg-assets")); clear($("kg-records")); clear($("kg-path"));
+    $("kg-coverage").textContent = "Coverage unknown"; $("kg-state").textContent = "Evidence unavailable";
+  }
+}
 async function refresh() {
   try {
     const [o, incidents, antibodies, approvals] = await Promise.all([get("/api/overview"), get("/api/incidents"), get("/api/antibodies"), get("/api/approvals")]);
     const now = renderOverview(o); renderIncidents(incidents, now, o.case_review); renderAntibodies(antibodies); renderApprovals(approvals);
+    await refreshKnowledge();
     if (selected) {
       const id = selected;
       const d = await get("/api/incident?id=" + encodeURIComponent(id));

@@ -15,7 +15,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 
 | Task | Jump to command |
 |---|---|
-| [Start and inspect](#start-and-inspect) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`outcomes`](#outcomes) |
+| [Start and inspect](#start-and-inspect) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`knowledge`](#knowledge) · [`outcomes`](#outcomes) |
 | [Web services](#web-services) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
 | [Agent protection](#agent-protection) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI profiles](#ai-profiles) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
@@ -125,6 +125,20 @@ Read collection checkpoints and the local experiment journal.
 | `--subject SUBJECT` | Source or fingerprint from a previous result |
 | `--limit LIMIT` | Maximum records to show · Default `30` |
 | `--before BEFORE` | Continue from the previous page cursor |
+
+### `knowledge`
+
+[Defense knowledge graph](knowledge.md) follows evidence and coverage. Specify the operator home.
+
+```sh
+immunity --home "$HOME/.immunity-site" knowledge status
+immunity --home "$HOME/.immunity-site" knowledge list incident --limit 20
+immunity --home "$HOME/.immunity-site" knowledge trace --incident INCIDENT_ID
+immunity --home "$HOME/.immunity-site" knowledge trace --id NODE_ID --depth 3 --limit 64
+immunity --home "$HOME/.immunity-site" knowledge reconcile
+```
+
+Trace depth ranges from 1 to 6. Optional `serve` and `pull` exchange supplemental candidates. `mirror` publishes one site to a dedicated PostgreSQL database.
 
 ### `outcomes`
 

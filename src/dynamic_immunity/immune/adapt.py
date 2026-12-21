@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .. import knowledge, knowledge_fleet
 from .. import config
 from ..control import gaps
 from ..control.long_cases import DAY
@@ -122,6 +123,9 @@ def _ticket(record):
     )
     if "history_days" in context:
         body += "\nLong-term review across three domains. First evidence must precede the alert by over 14 days."
+    if record.get("transfer"):
+        body += ("\nFleet suggestion · independently checked here · alert only · "
+                 "source withdrawal or expiry disables it. Receipt " + record["transfer"]["receipt"])
     return title, body, dict(action=KIND, service=service, proof=digest(record), summary=digest([title, body]))
 
 
@@ -181,17 +185,23 @@ def learn(defender, service, *, scheduled=False):
         return dict(state="awaiting_approval", approval=state["pending"]["approval"])
     if state["active"]:
         _approved(box, state["active"], context, service)
+        knowledge_fleet.require_current(engine, state["active"]["record"])
     number = len(state["rounds"]) + 1
     if number > 1 and not (Path(plan["directory"]) / f"check-{number}").exists():
         return dict(state="waiting_for_feedback", next_round=number)
     training, check = _inputs(plan, number, engine.clock(), state["rounds"])
     _feedback(state, training)
     info = _context(context, state, training)
+    hint = knowledge_fleet.suggestion(engine, service, context)
+    if hint:
+        info["untrusted_suggestion"] = hint["rule"]
     if state["active"] and info["approved"]["feedback"]["added_false_positives"] and not state["paused"]:
         with store.atomic():
             require(_locked(store, service) == state, "concurrent change")
             _pause(state, box, service)
             store.put(_key(service), state)
+            knowledge.record(engine, knowledge.defense, service, state["active"]["record"], "paused",
+                             state["active"]["approval"])
     author = defender.gap_author(scheduled=scheduled) if plan["author"] == "ai" else None
     # Reserve an attempt before any external call. A failed call never switches providers or modes.
     token = digest([context["binding"], training.fingerprint, number])
@@ -205,6 +215,19 @@ def learn(defender, service, *, scheduled=False):
     try:
         draft = rules.propose(training, author, targets=context["targets"], context=info,
                               days=context.get("history_days"))
+        if hint and author is None:
+            # Nominate only a locally supported rule. No imported labels or qualification flags.
+            candidate = draft.get("candidate")
+            if candidate:
+                days = context.get("history_days")
+                try:
+                    suggested = rules._candidate(training, rules.Rule.read(hint["rule"], days=days),
+                                                 "fleet-review", rules.Rule.read(candidate["rule"], days=days))
+                    rules.check_candidate(training, suggested, targets=context["targets"], days=days)
+                    draft.update(candidate=suggested, state="needs_independent_review")
+                except ValueError:
+                    # The fallback uses only the independently generated local candidate.
+                    hint = None
     except ERRORS:
         # A person can retry transport failures. The timer must not keep paying for them.
         with store.atomic():
@@ -218,6 +241,10 @@ def learn(defender, service, *, scheduled=False):
         row["context"] = context
     if draft["state"] == "needs_independent_review":
         record = _qualify(service, context, state["active"], number, training, check, candidate)
+        if hint:
+            record["transfer"] = hint
+            if record["result"]["local_only"]:
+                record["reasons"].append("transfer_lost_local_hits")
         row = dict(record, state="rejected" if record["reasons"] else "awaiting_approval")
     require(_plan(engine, service)[1] == context, "review inputs changed")
     with store.atomic():
@@ -226,6 +253,7 @@ def learn(defender, service, *, scheduled=False):
         if state["active"] and _false_examples(check, _rule(state["active"]["record"])):
             _pause(state, box, service)
         if row["state"] == "awaiting_approval":
+            knowledge_fleet.require_current(engine, record)
             identifier = box.request_approval(KIND, *_ticket(record))
             state["pending"] = dict(approval=identifier, record=record)
             row["approval"] = identifier
@@ -233,6 +261,8 @@ def learn(defender, service, *, scheduled=False):
                                     state=row["state"], approval=row.get("approval")))
         state["last"] = row
         store.put(_key(service), state)
+        knowledge.record(engine, knowledge.defense, service, dict(row, context=context), row["state"],
+                         row.get("approval"), inputs=state["rounds"][-1]["inputs"])
     return row
 
 
@@ -256,25 +286,39 @@ def resolve(engine, box, resolved):
                 plan, context = _plan(engine, service)
                 if state["active"]:
                     _approved(box, state["active"], context, service)
+                    knowledge_fleet.require_current(engine, state["active"]["record"])
                 number = len(state["rounds"])
                 training, check = _inputs(plan, number, engine.clock(), state["rounds"])
                 _feedback(state, training)
                 record = _qualify(service, context, state["active"], number, training, check,
                                   pending["record"]["candidate"])
+                if "transfer" in pending["record"]:
+                    record["transfer"] = pending["record"]["transfer"]
+                    knowledge_fleet.require_current(engine, record)
+                    require(not record["result"]["local_only"])
                 require(not record["reasons"] and digest(record) == grant["payload"]["proof"])
             except ERRORS:
                 decision = "stale"
         with store.atomic():
             require(_locked(store, service) == state and _decision(box, pending)["decision"] == grant["decision"])
+            if decision == "approved":
+                try:
+                    knowledge_fleet.require_current(engine, pending["record"])
+                except ERRORS:
+                    decision = "stale"
             if decision == "approved" and grant["expires"] > engine.clock():
                 if state["active"]:
                     state["rounds"][state["active"]["record"]["number"] - 1]["state"] = "superseded"
+                    knowledge.record(engine, knowledge.defense, service, state["active"]["record"],
+                                     "superseded", state["active"]["approval"])
                 state.update(active=pending, paused=False, corrections=[])
                 decision = "active"
             elif decision == "approved":
                 decision = "stale"
             state["pending"] = None
             state["last"]["state"] = state["rounds"][-1]["state"] = decision
+            knowledge.record(engine, knowledge.defense, service, pending["record"], decision,
+                             identifier, grant, inputs=state["rounds"][-1]["inputs"])
             store.put(_key(service), state)
         return dict(approval=identifier, done=decision == "active", state=decision, enforcement=False)
     except ERRORS:
@@ -312,6 +356,7 @@ def scan(engine, box, service):
         return dict(state="paused" if state["paused"] else "inactive", alerts=0)
     plan, context = _plan(engine, service)
     _approved(box, active, context, service)
+    knowledge_fleet.require_current(engine, active["record"])
     training, check = _inputs(plan, len(state["rounds"]), engine.clock(), state["rounds"])
     batch = gaps.load(Path(plan["directory"]) / "incoming", engine.clock())
     gaps.separate(training, batch)
@@ -343,6 +388,7 @@ def scan(engine, box, service):
     with store.atomic():
         require(_locked(store, service) == state, "concurrent change")
         _approved(box, active, context, service)
+        knowledge_fleet.require_current(engine, active["record"])
         if carry:
             key, previous, updated = carry
             require(store.get(key, {}) == previous, "concurrent input")
@@ -367,6 +413,10 @@ def scan(engine, box, service):
         state["alerts"] = state["alerts"][-gaps.LIMIT:]
         report = dict(state="paused" if state["paused"] else "active", alerts=emitted, reviewed=reviewed,
                       already_detected=detected, incomplete=incomplete, false_alerts=false_alerts, enforcement=False)
+        if state.get("scan") != report or state.get("scan_input") != batch.fingerprint:
+            knowledge.record(engine, knowledge.defense, service, active["record"], report["state"],
+                             active["approval"], scan=report, inputs=[batch.fingerprint])
+        state["scan_input"] = batch.fingerprint
         state["scan"] = report
         store.put(_key(service), state)
     return report
@@ -384,6 +434,7 @@ def withdraw(engine, box, service):
         for item in (state["pending"], state["active"]):
             if item:
                 state["rounds"][item["record"]["number"] - 1]["state"] = "withdrawn"
+                knowledge.record(engine, knowledge.defense, service, item["record"], "withdrawn", item["approval"])
         store._run("DELETE FROM kv WHERE key=?", ("defense-history:" + service,))
         state.update(active=None, pending=None, paused=False, corrections=[])
         state["last"]["state"] = "withdrawn"
@@ -400,6 +451,7 @@ def status(engine, box, service):
         plan, context = _plan(engine, service)
         if active:
             _approved(box, active, context, service)
+            knowledge_fleet.require_current(engine, active["record"])
             _inputs(plan, len(state["rounds"]), engine.clock(), state["rounds"])
     except ERRORS:
         phase = "stale"

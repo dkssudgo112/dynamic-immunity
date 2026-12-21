@@ -1494,6 +1494,8 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
         p.set_defaults(func=func)
         return p
 
+    from . import knowledge_cli
+    knowledge_cli.register(add("knowledge", knowledge_cli.run, "trace local defense evidence and approved learning"))
     from .control import cli as control
     control.register(add("control", control.run, "cross-domain evidence, policy validation and site enforcement"))
     from .onboarding import cli as onboarding

@@ -5,6 +5,7 @@ import json
 import os
 import time
 
+from .. import knowledge
 from .. import config
 from ..control.model import HEX, NAME, Refused, digest, require
 from ..feeds import response as evidence
@@ -152,6 +153,7 @@ def _refresh(engine, outbox, name, focus, prepare, automated):
         if prepare and case["state"] == "matched":
             row["state"] = "qualifying"
         engine.store.put(key, row)
+        knowledge.record(engine, knowledge.update, row)
     if row["state"] != "qualifying":
         return row
 
@@ -174,6 +176,7 @@ def _refresh(engine, outbox, name, focus, prepare, automated):
                 return dict(name=name, state="superseded")
             row.update(state="qualification_failed", reason=_reason(exc))
             engine.store.put(key, row)
+    knowledge.record(engine, knowledge.update, row)
     return row
 
 
@@ -274,4 +277,5 @@ def deploy(engine, outbox, payload, identifier):
             if result["rolled_back"]:
                 result["recovered"] = healthy("verify_recovery", case["version"], case["runtime_sha256"])
             result["recovery_seconds"] = round(time.monotonic() - start, 3)
+        knowledge.record(engine, knowledge.update, row, authorization, result)
         return result

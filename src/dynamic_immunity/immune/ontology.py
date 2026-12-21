@@ -70,6 +70,8 @@ def remember(engine, key, data, history):
         return
     edges = history["graph"]
     engine.store.put(name, {"created": created, "at": engine.clock(), "study": key, "edges": edges})
+    from .. import knowledge
+    knowledge.record(engine, knowledge.workflow, data["scope"], key, edges)
     memory.record(engine, "signal", key, "workflow-relations", **Counter(r["status"] for r in edges))
 
 

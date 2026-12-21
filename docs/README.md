@@ -4,7 +4,7 @@
 
 [Install](#installation) · [First deployment](#first-deployment) · [Agents](#agent-protection) · [Model connections](#model-connections) · [Messaging](#messaging) · [Operations](#operations) · [Integration directory](#integration-directory) · [Evaluation and research](#evaluation-and-research)
 
-[Rule lifecycle](rules.md#lifecycle) · [Protect workflows](cli.md#keep) · [Isolated training](arena.md) · [Continuous learning](../README.md#continuous-learning) · [Human review](#human-review) · [Recovery](recovery.md)
+[Defense knowledge graph](knowledge.md) · [Rule lifecycle](rules.md#lifecycle) · [Protect workflows](cli.md#keep) · [Isolated training](arena.md) · [Continuous learning](../README.md#continuous-learning) · [Human review](#human-review) · [Recovery](recovery.md)
 
 ## Installation
 

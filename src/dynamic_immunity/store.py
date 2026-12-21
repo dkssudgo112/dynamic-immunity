@@ -156,6 +156,26 @@ CREATE TABLE IF NOT EXISTS defense_outcomes (
 CREATE INDEX IF NOT EXISTS outcome_time ON defense_outcomes(ts);
 CREATE INDEX IF NOT EXISTS outcome_source_time ON defense_outcomes(source, ts);
 CREATE INDEX IF NOT EXISTS outcome_evidence ON defense_outcomes(source, kind, verdict, ts);
+-- Read model. Links are meaningful only inside one partition.
+CREATE TABLE IF NOT EXISTS knowledge_nodes (
+    id TEXT PRIMARY KEY, scope TEXT NOT NULL, kind TEXT NOT NULL,
+    status TEXT NOT NULL, first_seen REAL NOT NULL, updated REAL NOT NULL,
+    expires REAL NOT NULL, details TEXT NOT NULL,
+    UNIQUE(scope,id)
+);
+CREATE INDEX IF NOT EXISTS knowledge_recent ON knowledge_nodes(updated DESC,id);
+CREATE INDEX IF NOT EXISTS knowledge_type ON knowledge_nodes(scope,kind,updated DESC);
+CREATE INDEX IF NOT EXISTS knowledge_expiry ON knowledge_nodes(expires);
+CREATE TABLE IF NOT EXISTS knowledge_edges (
+    scope TEXT NOT NULL, src TEXT NOT NULL, relation TEXT NOT NULL, dst TEXT NOT NULL,
+    updated REAL NOT NULL, expires REAL NOT NULL,
+    PRIMARY KEY(scope,src,relation,dst),
+    CHECK(src<>dst),
+    FOREIGN KEY(scope,src) REFERENCES knowledge_nodes(scope,id) ON DELETE CASCADE,
+    FOREIGN KEY(scope,dst) REFERENCES knowledge_nodes(scope,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS knowledge_reverse ON knowledge_edges(scope,dst,relation,src);
+CREATE INDEX IF NOT EXISTS knowledge_edge_expiry ON knowledge_edges(expires);
 CREATE TABLE IF NOT EXISTS memory_sources (
     kind TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -189,6 +209,12 @@ CREATE TABLE IF NOT EXISTS workflow_studies (
     id TEXT PRIMARY KEY, created REAL NOT NULL, state TEXT NOT NULL, owner TEXT,
     lease REAL, samples TEXT NOT NULL, history TEXT NOT NULL, stamp TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS knowledge_studies (
+    study TEXT PRIMARY KEY REFERENCES workflow_studies(id) ON DELETE CASCADE, scope TEXT UNIQUE NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS knowledge_forget AFTER DELETE ON knowledge_studies BEGIN
+    DELETE FROM knowledge_nodes WHERE scope=OLD.scope;
+END;
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id TEXT PRIMARY KEY, group_id TEXT NOT NULL, account TEXT NOT NULL, started INTEGER NOT NULL,
     updated INTEGER NOT NULL, steps TEXT NOT NULL, goal TEXT NOT NULL DEFAULT ''
@@ -371,6 +397,7 @@ class Store:
         target = Path(self.path).resolve().as_uri() + "?mode=ro" if self._read_only else self.path
         conn = sqlite3.connect(target, uri=self._read_only, timeout=10, check_same_thread=False, factory=_Connection)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
         try:
             if not self._read_only and self.path != ":memory:":
                 conn.execute("PRAGMA journal_mode=WAL")
