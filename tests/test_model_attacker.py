@@ -211,6 +211,8 @@ class TestModelAttacker(unittest.TestCase):
         self.assertIn("X-Service-Role", SPECIALIST_HINTS["protocol"])
         self.assertIn("Vary identity or role headers", provider.calls[0]["system"])
         self.assertIn("register it once", provider.calls[0]["system"])
+        self.assertIn("fresh client address", provider.calls[0]["system"])
+        self.assertIn("JSON Unicode escapes", SPECIALIST_HINTS["encoding"])
 
     def test_winning_spelling_appears_in_later_feedback(self):
         provider = FakeProvider([GOOD_REPLY, NOVEL_REPLY])

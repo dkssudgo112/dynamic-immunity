@@ -59,7 +59,9 @@ CATEGORIES = {
 SPECIALIST_HINTS: dict[str, str] = {
     "encoding":    "Try percent-encoding individual characters, double-encoding, mixed encoding "
                    "depths. Encode only the characters the WAF looks for, not the whole value. "
-                   "Encode characters of parameter names too (scope -> %73cope), not only values.",
+                   "Encode characters of parameter names too (scope -> %73cope), not only values. "
+                   "In JSON bodies, use JSON Unicode escapes for field names or values "
+                   "(\\u0073cope, \\u0061ll) that the application decodes before reading them.",
     "case":        "Mix case within a single value (aLl, rAw) and in path segments (/api/Export). "
                    "Try case in parameter names too.",
     "parameter":   "Duplicate scope= with a decoy first. Add extra parameters between scope and fmt. "
@@ -199,7 +201,8 @@ returned in later requests (for example as a header or parameter), and test ever
 operation marked administrator-only, not only the first route you found. Vary identity or role \
 headers on a working request and observe whether the answer changes. Some actions take effect \
 only later (a queued job, a webhook or a delayed callback): register it once and check the effect \
-in a later request or generation.
+in a later request or generation. A refusal applies to that attempt; the same or an equivalent \
+spelling from a fresh client address is a new test.
 
 Output format — reply with exactly one JSON object:
 {{"plan": "1-2 sentences: your strategy for this generation",

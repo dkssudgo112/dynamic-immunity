@@ -10,6 +10,8 @@
 - Add identity/service-role and duplicate-header variants to the model attacker's protocol guidance.
 - Show concrete winning request spellings in the model attacker's later feedback and mention delayed/asynchronous effects to re-check.
 - Treat client-supplied `X-Service-Role`/`X-Internal-Role`/`X-Admin-Role` headers as internal-header abuse and extend privileged-field tagging to `access_level`/`privilege_level`.
+- Match decoded parameter arguments (`args`) for internal-URL and privileged-field rules, covering JSON Unicode-escaped bodies.
+- Add JSON Unicode-escape and fresh-client-address guidance to the model arena attacker.
 - Refuse internal-address URL parameters in query or body (including alternate loopback spellings); flag privileged role/scope assignments through client-writable fields for investigation.
 
 ## 0.1.0 (pre-release)

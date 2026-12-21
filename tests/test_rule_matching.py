@@ -139,6 +139,15 @@ class PreparedMatch(unittest.TestCase):
                       hits("POST", "/api/v4/tokens", {"Content-Type": "application/json"},
                            b'{"access_level":"admin","label":"x"}'))
         self.assertIn("innate.srv.privilege-param", hits("GET", "/api/profile?role=admin"))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v4/tokens", {"Content-Type": "application/json"},
+                           b'{"\\u0061ccess_level":"admin","label":"x"}'))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v4/webhooks", {"Content-Type": "application/json"},
+                           b'{"endpoint":"\\u0068ttp://127.0.0.1:8001/hook","topic":"export"}'))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v4/webhooks", {"Content-Type": "application/json"},
+                           b'{"endpoint":"file://localhost/app/secrets/flag.txt","topic":"export"}'))
         self.assertNotIn("innate.srv.privilege-param",
                          hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
                               b'{"scope":"read","label":"x"}'))
