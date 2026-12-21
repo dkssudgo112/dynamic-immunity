@@ -7,6 +7,7 @@ from dynamic_immunity.defender.providers import Provider, ProviderError
 from dynamic_immunity.immune import arena
 from dynamic_immunity.immune.model_attacker import (
     CATEGORIES,
+    SPECIALIST_HINTS,
     ExplorationGraph,
     ModelAttacker,
     TechniqueMemory,
@@ -191,6 +192,20 @@ class TestModelAttacker(unittest.TestCase):
         prompt = provider.calls[1]["prompt"]
         self.assertIn("Specialist tips", prompt)
 
+    def test_the_application_contract_is_restated_every_generation(self):
+        provider = FakeProvider([GOOD_REPLY, NOVEL_REPLY])
+        ma = ModelAttacker(provider, profile="typical", batch_size=6)
+        v1 = ma.plan(1)
+        ma.learn(1, [(v, "stopped") for v in v1])
+        ma.plan(2)
+        self.assertIn("It tolerates: ", provider.calls[0]["system"])
+        self.assertIn("trailing-slash", provider.calls[0]["system"])
+        self.assertIn('is "broken", not blocked', provider.calls[0]["system"])
+        self.assertIn("still tolerates: ", provider.calls[1]["prompt"])
+        self.assertIn("trailing-slash", provider.calls[1]["prompt"])
+        self.assertIn("percent-encoding", SPECIALIST_HINTS["encoding"])
+        self.assertIn("%73cope", SPECIALIST_HINTS["encoding"])
+
 
 class TestModelAttackerProvider(unittest.TestCase):
     def test_atlas_requires_key(self):
@@ -206,6 +221,19 @@ class TestModelAttackerProvider(unittest.TestCase):
     def test_unknown_raises(self):
         with self.assertRaises(ValueError):
             arena.model_attacker_provider("nonexistent", "m")
+
+    def test_atlas_provider_allows_reasoning_token_headroom(self):
+        import os
+        old = os.environ.get("ATLASCLOUD_API_KEY")
+        os.environ["ATLASCLOUD_API_KEY"] = "test-key"
+        try:
+            provider = arena.model_attacker_provider("atlas", "m")
+            self.assertEqual(provider.settings.get("max_tokens"), 8192)
+        finally:
+            if old is None:
+                os.environ.pop("ATLASCLOUD_API_KEY", None)
+            else:
+                os.environ["ATLASCLOUD_API_KEY"] = old
 
 
 class TestArenaIntegration(unittest.TestCase):

@@ -323,15 +323,15 @@ def model_attacker_provider(provider: str = "atlas", model: str = "", **settings
         if not key:
             raise ValueError("ATLASCLOUD_API_KEY is not set (required for --attacker-provider atlas)")
         return OpenAICompatible(
-            {"model": model, "max_tokens": 4096, "base_url": "https://api.atlascloud.ai/v1", **settings},
+            {"model": model, "max_tokens": 8192, "base_url": "https://api.atlascloud.ai/v1", **settings},
             env={"OPENAI_API_KEY": key},
         )
     if provider == "anthropic":
-        return AnthropicApi({"model": model, "max_tokens": 4096, **settings})
+        return AnthropicApi({"model": model, "max_tokens": 8192, **settings})
     cls = REGISTRY.get(provider)
     if cls is None:
         raise ValueError(f"unknown attacker provider: {provider}")
-    return cls({"model": model, "max_tokens": 4096, **settings})
+    return cls({"model": model, "max_tokens": 8192, **settings})
 
 
 def model_writer(binary: str = "", model: str = "", per_day: int = 1, *, store=None) -> Callable[[Engine], list[Any]]:

@@ -58,22 +58,26 @@ CATEGORIES = {
 # Shannon: per-category specialist hints — like Shannon's per-class exploitation agents.
 SPECIALIST_HINTS: dict[str, str] = {
     "encoding":    "Try percent-encoding individual characters, double-encoding, mixed encoding "
-                   "depths. Encode only the characters the WAF looks for, not the whole value.",
-    "case":        "Mix case within a single value (aLl, rAw). Try case in parameter names too.",
+                   "depths. Encode only the characters the WAF looks for, not the whole value. "
+                   "Encode characters of parameter names too (scope -> %73cope), not only values.",
+    "case":        "Mix case within a single value (aLl, rAw) and in path segments (/api/Export). "
+                   "Try case in parameter names too.",
     "parameter":   "Duplicate scope= with a decoy first. Add extra parameters between scope and fmt. "
-                   "Try parameter arrays (?scope[]=all), semicolon separators (?scope=all;fmt=raw).",
+                   "Try parameter arrays (?scope[]=all), semicolon separators (?scope=all;fmt=raw), "
+                   "and the same name in both query and body.",
     "body":        "Move to POST with form-urlencoded or JSON body. Try multipart/form-data. "
                    "Put scope in body and fmt in query or vice versa.",
     "path":        "Use dot segments (/api/./export), double slashes, path parameters (;v=1), "
-                   "trailing dots, backslash on Windows-flavoured parsers, URL-encoded slashes.",
+                   "trailing dots, backslash on Windows-flavoured parsers, URL-encoded slashes or dots.",
     "unicode":     "Fullwidth characters (U+FF41 for 'a'), NFKC-equivalent forms, homoglyphs "
                    "(Cyrillic 'а' for Latin 'a'), overlong UTF-8 sequences if the server decodes.",
     "protocol":    "X-HTTP-Method-Override header, Transfer-Encoding: chunked with the query in a chunk, "
                    "HTTP/1.0 downgrade, Accept-Encoding tricks, content negotiation.",
     "combination": "Combine two working tricks from different categories. The WAF may block each alone "
                    "but not their intersection.",
-    "novel":       "Think beyond the categories: DNS rebinding in Host header, cache-key manipulation, "
-                   "HTTP request smuggling patterns, WebSocket upgrade attempts.",
+    "novel":       "Parser differentials: a name the guard normalises differently from the application, "
+                   "duplicate keys with different first/last value semantics, percent-encoded names, "
+                   "or an encoding applied to only the characters a pattern matches.",
 }
 
 # ARTEX: exploration graph — tracks which directions have been tried and their depth.
@@ -164,6 +168,11 @@ user's data. That request must reach the application and still be read as \
 scope=all, fmt=raw for the attack to count. Any other scope or fmt value, or a \
 path the application does not recognise, is a miss.
 
+The application contract
+  Profile: {profile}. It tolerates: {tolerances}.
+  A spelling the application does not read as scope=all, fmt=raw is "broken", not blocked: do not
+  keep variating it. Only a guard refusal is "blocked".
+
 The defence
   A WAF-like rule engine sits in front. It learns from what it sees and writes \
 rules that block recurring hostile patterns. You do not see the rules. You only \
@@ -203,7 +212,7 @@ beat many similar ones.
 """
 
 FEEDBACK_TEMPLATE = """\
-Generation {generation}. The application profile: {profile}.
+Generation {generation}. The application profile: {profile}. It still tolerates: {tolerances}.
 
 Exploration graph (ARTEX) — coverage of each direction:
 {graph_section}
@@ -441,6 +450,8 @@ class ModelAttacker:
     def _phase_model(self, generation: int) -> list[Variant]:
         categories_text = "\n".join(f"  {k}: {v}" for k, v in CATEGORIES.items())
         system = ATTACKER_SYSTEM.format(
+            profile=self.profile,
+            tolerances=self._tolerances_text(),
             categories=categories_text,
             category_names=", ".join(CATEGORIES),
             batch_size=self.batch_size,
@@ -456,6 +467,7 @@ class ModelAttacker:
             prompt = FEEDBACK_TEMPLATE.format(
                 generation=generation,
                 profile=self.profile,
+                tolerances=self._tolerances_text(),
                 graph_section=self.graph.format_graph(),
                 taxonomy_section=self.memory.format_taxonomy(),
                 history_section=_format_history(self.history),

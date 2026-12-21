@@ -50,7 +50,7 @@ These four are scripted: they search a set of rewrites that is given, and a run 
 - **Cheap rewrites first, then its own, then everything that ever worked** (promptfoo's layers and its regression runs). The static rewrites need no model call. The model's own are asked for by kind of trick (encoding, case, parameters, the body, the path, Unicode, protocol quirks, combinations, and anything that is none of these), with what each kind has achieved so far.
 - **A change of approach when it is stuck** (PentAGI's reflector). If nothing new has got through for two days the model is told to drop what it was doing; a kind of trick that is refused every time is given up.
 - **A plan that is revised when the ground changes** (ARTEX's planner and exploration graph). Which kinds have been tried, how far, and which are exhausted is kept, and a kind that closes or opens leads to a new plan.
-- **Only what the application confirms counts** (Shannon's rule that there is no report without an exploit). That the model says a spelling should work is not enough: the model application has to return the data.
+- **Only what the application confirms counts** (Shannon's rule that there is no report without an exploit). That the model says a spelling should work is not enough: the model application has to return the data. A variant the application does not read as the request is reported as broken, not blocked, and the accepted spelling profile is restated in every generation's prompt.
 
 ```bash
 ANTHROPIC_API_KEY=... immunity arena --attacker model --attacker-provider anthropic --attacker-model MODEL_ID

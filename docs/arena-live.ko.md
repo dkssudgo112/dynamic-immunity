@@ -31,7 +31,8 @@
 - `defender/providers.py` `extract_tool_call`: JSON 또는 XML `<invoke>`/`<parameter>` 도구 호출을 읽되 기존 도구 권한·검증 경로를 그대로 통과. `DEFENDER_SYSTEM`에 XML 금지 문장 추가.
 - `innate/server.json`: `innate.srv.rewrite-header`(deny), `innate.srv.ssrf-internal-alt`(tag), `innate.srv.template-ident`(deny), `innate.srv.absolute-path`(tag) 추가.
 - `server.recent_context_seconds`/`recent_context_requests`/`recent_context_keep`(기본 0, 꺼짐): 켜면 유한한 최근 서버 요청 로그를 유지하고 `get_incident`가 같은 클라이언트의 직전 무탐 요청을 `earlier_client_requests`로 비신뢰 텍스트에 추가한다. 저장소 테이블·정리·단위 테스트 포함.
-- `CHANGELOG.md`, `docs/defender.md`, 테스트 갱신.
+- 내장 아레나 레드팀(`immune/model_attacker.py`, `arena.model_attacker_provider`): 매 세대 애플리케이션 계약(프로필·허용 파싱)을 다시 제시, `broken`(앱이 읽지 않음)과 `blocked`(방어 차단) 구분, `%73cope` 같은 인코딩된 파라미터 이름·파서 차이 힌트 추가, 추론 모델 응답 잘림을 줄이도록 출력 토큰 상한 8,192. 내장 아레나의 스크립트 공격 연산자와 기존 벤치마크 수치는 비교 가능성을 위해 유지했다.
+- `CHANGELOG.md`, `docs/defender.md`, `docs/arena.md`, 테스트 갱신.
 
 ## 한계
 
