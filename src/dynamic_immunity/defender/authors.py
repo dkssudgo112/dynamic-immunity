@@ -106,7 +106,7 @@ class Route:
         if len(self.providers) > 1:
             self.providers = self.providers[1:] + self.providers[:1]
 
-    def complete(self, system, prompt, **kwargs):
+    def complete(self, system, prompt, *, accept=None, **kwargs):
         for provider in self.providers:
             if not ready(provider):
                 continue
@@ -123,6 +123,11 @@ class Route:
                 raw = raw.strip()
                 if raw.startswith(("```json\n", "```\n")) and raw.endswith("```"):
                     raw = raw.split("\n", 1)[1][:-3].strip()
+                if accept is not None:
+                    try:
+                        accept(raw)
+                    except ValueError:
+                        continue
                 self.name = provider.name
                 return raw
             except (Refused, ModelRefused):

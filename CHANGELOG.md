@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Advisory watch](docs/watch.md) correlates untrusted bulletin IDs with registered assets and requires independent, expiring evidence before qualification. Automatic slots can bind new IDs without editing configuration. Enabling watch replaces legacy feed drafts and automatic feed update requests for the home. Existing queued feed jobs drop external prose.
+
 - [Virtual patching](docs/virtual-patching.md) adds separately approved, monitored vetoes for a verified deployment, with code review or runtime evidence alone. Legacy CVE drafts now observe only. Migrate any existing CVE protection before switching workers. Confirmed repair, false positives, service failure and expiry end temporary protection.
 
 - [Detect long-term intrusion signals](docs/persistence.md) with opt-in 30–365 day review, persistent alert context and authenticated inventory comparisons. Require a separately signed policy and fresh corroboration for temporary actor-scoped containment.

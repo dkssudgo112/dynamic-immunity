@@ -20,7 +20,7 @@ immunity proxy --help
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
+| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
@@ -554,6 +554,17 @@ immunity adapt learn SERVICE
 immunity adapt scan SERVICE
 immunity adapt status SERVICE
 immunity adapt withdraw SERVICE
+```
+
+### `watch`
+
+신규 권고 ID를 수집하고 [등록한 서비스와 독립 근거를 대조](watch.ko.md)한다. 가상 패치와 정식 업데이트의 승인은 분리한다. `attest`는 별도 검증 시스템에서 실행한다.
+
+```sh
+immunity watch demo DIRECTORY --mode {source,runtime} --target TARGET
+immunity watch run
+immunity watch status
+immunity watch attest KEY_ENV [--panel SLOT TRAIN CHECK] < reviewed.json
 ```
 
 ### `virtual`

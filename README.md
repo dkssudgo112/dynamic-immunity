@@ -77,6 +77,8 @@ immunity virtual demo db-lab --mode runtime --target database.read
 
 ## From a bulletin to a verified update
 
+[Advisory watch](docs/watch.md) checks bulletin IDs against registered assets every five minutes when enabled. Articles stay out of model prompts. Independent evidence is required to prepare separate approvals for temporary protection and permanent updates.
+
 Connect published advisories to deployed versions, code review findings and detector evidence. [Response plans](docs/response.md) stage a pinned release, request human approval, then verify rollout and recovery. After installing this checkout, try the following synthetic example through the approval request.
 
 ```sh

@@ -99,11 +99,11 @@ def request(engine: Engine, outbox: Any, name: str, reason: str = "", *,
     return {"ok": True, "approval": approval, "state": "waiting for a person"}
 
 
-def _run(argv: list[str], cwd: str | None, timeout: float, context: str = "") -> tuple[int, str]:
+def _run(argv: list[str], cwd: str | None, timeout: float, context: str = "", env=None) -> tuple[int, str]:
     try:
         done = subprocess.run([str(a) for a in argv], input=context, capture_output=True,
                               text=True, errors="replace",
-                              cwd=cwd or None, timeout=timeout)
+                              cwd=cwd or None, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {int(timeout)}s"
     except OSError as exc:

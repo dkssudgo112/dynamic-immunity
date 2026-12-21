@@ -100,7 +100,9 @@ class Defender:
         if any((engine.config.get("feeds") or {}).get(field)
                for field in ("nginx", "paths", "sboms", "installed_python", "vendor_files")):
             timers["feed"] = 300
-        if any(isinstance(plan, dict) and isinstance(plan.get("response"), dict)
+        if "advisory_watch" in engine.config:
+            timers["advisory-watch"] = 300
+        elif any(isinstance(plan, dict) and isinstance(plan.get("response"), dict)
                and plan["response"].get("automatic") in ("scan", "prepare")
                for plan in (engine.config.get("updates") or {}).values()):
             timers["response"] = 300
@@ -124,6 +126,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'control'")
         if "response" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'response'")
+        if "advisory-watch" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'advisory-watch'")
         if "defense-review" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'defense-review'")
         if "virtual-patch" not in self.settings["timers"]:
@@ -189,17 +193,21 @@ class Defender:
 
     def check_feeds(self, packages: list[dict[str, str]] | None = None, *, rules: bool = True,
                     immediate: bool = False) -> dict[str, Any]:
-        from ..feeds import monitor
+        from ..feeds import monitor, news
         pending = []
 
         def enqueue(advisory: dict[str, Any]) -> None:
+            advisory = news.coordinates(advisory)
+            if not {"id", "ecosystem", "package", "version"} <= advisory.keys():
+                return
             if immediate:
                 pending.append(advisory)
                 return
             key = [advisory[k] for k in ("id", "ecosystem", "package", "version")]
             self.inbox.put("advisory", advisory, source="advisory:" + hashlib.sha256(json.dumps(key).encode()).hexdigest())
 
-        result = monitor.scan(self.engine, self.outbox, packages=packages, enqueue=enqueue if rules else None,
+        drafts = rules and "advisory_watch" not in self.engine.config
+        result = monitor.scan(self.engine, self.outbox, packages=packages, enqueue=enqueue if drafts else None,
                               flush=self.pump)
         # Deliver urgent notices before any model-backed investigation.
         self.pump()
@@ -377,7 +385,11 @@ class Defender:
         if kind == "patrol":
             return self.patrol()
         if kind == "advisory":
-            return self.vaccinate(payload)
+            from ..feeds.news import coordinates
+            advisory = coordinates(payload)
+            if not {"id", "ecosystem", "package", "version"} <= advisory.keys():
+                return {"rules": [], "model": False}
+            return self.vaccinate(advisory)
         if kind == "approval":
             return self.execute_approval(payload)
         if kind == "survey":
@@ -413,7 +425,12 @@ class Defender:
             return result
         if kind == "feed":
             return self.check_feeds()
+        if kind == "advisory-watch":
+            from ..ops import watch
+            return watch.run(self) if "advisory_watch" in self.engine.config else {"state": "disabled"}
         if kind == "response":
+            if "advisory_watch" in self.engine.config:
+                return {"state": "managed_by_watch"}
             from ..ops import response
             return response.run(self.engine, self.outbox, automated=True)
         if kind == "defense-review":
@@ -461,15 +478,15 @@ class Defender:
         used = counts.get("calls", 0) if counts.get("day") == day else 0
         return maximum - used, reserve
 
-    def gap_author(self, *, scheduled=False):
-        """One explicitly routed, metered research completion. Never start a worker."""
+    def gap_author(self, *, scheduled=False, failover=False):
+        """Use only explicitly routed, metered profiles. Never start a worker."""
         if not self.settings.get("enabled", True) or not self.roster.gateway.managed:
             raise ProviderError("configure a research route first")
         providers = self._research_provider(manual=not scheduled)
         available, reserve = self._research_budget()
         if not providers or available < 1:
             raise ProviderError("research unavailable")
-        return authors.Route(providers[:1], reserve)
+        return authors.Route(providers[:3] if failover else providers[:1], reserve)
 
     def league(self, seed, rounds, count, *, remember, scheduled=False):
         """Pin each author to a distinct approved research profile, even on transport failure."""
@@ -767,6 +784,9 @@ class Defender:
     # ── advisories ────────────────────────────────────────
     def vaccinate(self, advisory: dict[str, Any]) -> dict[str, Any]:
         """Turn an advisory into temporary rules. Upgrading stays a human decision."""
+        if "advisory_watch" in self.engine.config:
+            # Includes legacy advisory jobs queued before the site enabled the watcher.
+            return {"rules": [], "model": False, "state": "managed_by_watch"}
         if not self.roster.usable("advisory") or not self._spend():
             return {"advisory": advisory.get("id"), "rules": [], "model": False}
         # Scoped plans bind their own review. Never reuse another service's survey for a feed draft.

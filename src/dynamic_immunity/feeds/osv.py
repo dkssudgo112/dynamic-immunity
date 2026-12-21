@@ -63,12 +63,21 @@ def inventory(root: Path) -> list[dict[str, str]]:
     return list(found.values())
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def _http(url: str, body: dict[str, Any] | None = None, timeout: float = 15.0) -> dict[str, Any]:
+    from ..control.model import parse, require
     data = json.dumps(body).encode("utf-8") if body is not None else None
     request = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
                                                               "User-Agent": "dynamic-immunity"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
+        require(response.status == 200)
+        result = parse(response.read(4194305), 4194304)
+        require(isinstance(result, dict))
+        return result
 
 
 def _fixes(vuln: dict[str, Any], name: str, ecosystem: str = ""):

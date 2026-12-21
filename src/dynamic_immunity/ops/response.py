@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from .. import config
@@ -23,6 +24,8 @@ def _entry(engine, name):
 def _configured(engine, name, entry):
     disk = config.load(engine.home)
     require(digest(disk.get("updates", {}).get(name)) == digest(entry)
+            and digest(disk.get("advisory_watch")) == digest(engine.config.get("advisory_watch"))
+            and ("advisory_watch" in disk) == ("advisory_watch" in engine.config)
             and digest(disk.get("feeds")) == digest(engine.config.get("feeds")), "reload changed configuration")
 
 
@@ -141,7 +144,8 @@ def _refresh(engine, outbox, name, focus, prepare, automated):
             return prior
         if prior and prior.get("case", {}).get("case") != case["case"]:
             engine.store.put(PREFIX + "archive:" + prior["case"]["case"], prior)
-        if prior.get("revision") != revision and outbox and (prepare or automated):
+        if prior.get("revision") != revision and outbox and (prepare or automated) and (
+                case.get("witness", "verified") == "verified" or prior.get("state") != case["state"]):
             outbox.notify("security.response", f"Review {case['service']} update evidence",
                           f"Case {case['case']} | {case['state']} | {case['exposure']}",
                           severity="critical" if case["priority"] == "urgent" else "warning")
@@ -228,13 +232,20 @@ def deploy(engine, outbox, payload, identifier):
     with staging.staged_candidate(spec) as target:
         require(engine.clock() < authorization["expires"], "approval expired")
         _validate(engine, name, entry)
+        if "witness" in entry["response"]:
+            require(evidence.inspect(engine, name) == case, "verification changed before deployment")
         context = json.dumps(dict(service=case["service"], package=case["package"], version=case["version"],
                                   target=case["target"], artifact=str(target), sha256=proof["qualified"]["artifact"],
                                   case=case["case"]), sort_keys=True) + "\n"
         started = time.monotonic()
 
         def call(phase):
-            return update._run(entry[phase], entry.get("cwd"), entry.get("timeout", 300), context)[0]
+            args = (entry[phase], entry.get("cwd"), entry.get("timeout", 300), context)
+            if "witness" in spec:
+                # Site deployers use their own credentials, never inherit verifier, health or AI secrets.
+                env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "COMSPEC", "LANG") if k in os.environ}
+                return update._run(*args, dict(env, PATH=os.defpath))[0]
+            return update._run(*args)[0]
 
         def healthy(phase, version, sha):
             if call(phase) != 0:

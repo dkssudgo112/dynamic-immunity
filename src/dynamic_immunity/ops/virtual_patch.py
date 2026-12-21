@@ -8,7 +8,7 @@ from .. import config
 from ..control.gaps import read_object
 from ..control.model import digest, exact, name, require
 from ..defender.providers import ProviderError
-from ..feeds import code_review
+from ..feeds import attestation, code_review
 from ..feeds import response as evidence
 from ..immune import virtual_rules as rules
 from ..outbox import Outbox
@@ -41,8 +41,7 @@ def _plan(engine, key):
     keys = ("update", "advisory", "target", "mode", "training", "validation", "author", "automatic",
             "health", "health_env", "pilot_percent", "soak_seconds", "ttl_seconds")
     exact(plan, (*keys, "source") if mode == "source" else keys)
-    require(plan["author"] in ("ai", "local", "feed") and type(plan["automatic"]) is bool)
-    require(evidence.IDENTIFIER.fullmatch(plan["advisory"]) and plan["advisory"] == plan["advisory"].upper())
+    require(plan["author"] in ("ai", "local", "feed", "auto") and type(plan["automatic"]) is bool)
     rules.fields(plan["target"])
     require(Path(plan["health"]).is_absolute())
     from ..control.model import secret
@@ -60,11 +59,17 @@ def _plan(engine, key):
     for k in ("virtual_service", "virtual_patches", "mode", "defender", "learning"):
         require(digest(disk.get(k)) == digest(engine.config.get(k)), "reload changed configuration")
     response._configured(engine, plan["update"], entry)
+    if plan["advisory"] == "auto" or "witness" in entry["response"]:
+        plan = attestation.bind(engine, key, plan, entry)
+    require(evidence.IDENTIFIER.fullmatch(plan["advisory"]) and plan["advisory"] == plan["advisory"].upper())
     return plan, entry
 
 
 def _binding(engine, key, plan, entry):
-    case = evidence.inspect(engine, plan["update"], [plan["advisory"]], include_project=False)
+    case = evidence.inspect(engine, plan["update"], [plan["advisory"]], include_project=False,
+                            protection=(key, plan))
+    require(case.get("witness", "verified") == "verified", "independent verification required")
+    require(not case.get("witness") or plan["author"] != "feed", "feed authors disabled during watch")
     require("case" in case and case["state"] not in ("incident_response_required", "exposure_unconfirmed"),
             "no verified vulnerable deployment")
     review = dict(provider="none", counts={})
@@ -92,8 +97,11 @@ def _binding(engine, key, plan, entry):
 
 
 def _scope(engine, plan, entry):
-    return digest([plan, engine.config["mode"], entry["watch"], entry["response"]["runtime"],
-                   entry["response"].get("record")])
+    scope = [plan, engine.config["mode"], entry["watch"], entry["response"]["runtime"],
+             entry["response"].get("record")]
+    if "witness" in entry["response"]:
+        scope.append(entry["response"]["witness"])
+    return digest(scope)
 
 
 def _ticket(record):
@@ -206,7 +214,16 @@ def prepare(defender, key, *, focus=(), scheduled=False):
                    due=now+budget, history=history, hits=0)
         engine.store.put(_key(key), row)
     try:
-        author = defender.gap_author(scheduled=scheduled) if plan["author"] == "ai" else None
+        if "witness" in entry["response"]:
+            # In particular, a changed held-out file cannot trigger paid attempts.
+            rules.check_panels(plan, binding)
+        author = None
+        if plan["author"] in ("ai", "auto"):
+            try:
+                author = defender.gap_author(scheduled=scheduled, failover=True)
+            except ProviderError:
+                if plan["author"] == "ai":
+                    raise
         hints = dict(target=plan["target"], mode=context["mode"], priority=context["priority"],
                      exposure=context["exposure"], missed=context["missed"], findings=context["review"]["counts"])
         if draft:
@@ -273,6 +290,9 @@ def resolve(engine, box, resolved):
 def _runtime(engine, plan, record):
     context, binding = record["context"], record["context"]["binding"]
     entry = response._entry(engine, context["update"])
+    if "witness" in entry["response"]:
+        template = engine.config["virtual_patches"][context["name"]]
+        plan = attestation.bind(engine, context["name"], template, entry, context=context)
     require(_scope(engine, plan, entry) == context["config"] and engine.config.get("virtual_service") == binding["service"])
     live = evidence.runtime(entry, engine.clock())
     require(all(live[k] == binding[k] for k in ("service", "version"))
@@ -523,7 +543,8 @@ def tick(defender):
     for key, plan in engine.config.get("virtual_patches", {}).items():
         try:
             row = monitor(engine, defender.outbox, key)
-            if plan.get("automatic") is True and row["state"] not in BUSY:
+            if (plan.get("automatic") is True and row["state"] not in BUSY
+                    and "advisory_watch" not in engine.config):
                 row = prepare(defender, key, scheduled=True)
             results.append(dict(name=key, state=row["state"]))
         except ERRORS:

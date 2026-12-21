@@ -426,6 +426,14 @@ class Roster:
         site = (config.get("agent") or {}).get("control_client")
         if isinstance(site, dict) and isinstance(site.get("key_env"), str):
             self.env.pop(site["key_env"], None)
+        for entry in (config.get("updates") or {}).values():
+            spec = entry.get("response") if isinstance(entry, dict) else None
+            witness = spec.get("witness") if isinstance(spec, dict) else None
+            if isinstance(witness, dict) and isinstance(witness.get("key_env"), str):
+                self.env.pop(witness["key_env"], None)
+        for plan in (config.get("virtual_patches") or {}).values():
+            if isinstance(plan, dict) and isinstance(plan.get("health_env"), str):
+                self.env.pop(plan["health_env"], None)
         self.gateway = Gateway(self.config, store, self.env)
         self.scope = scope
         self.unavailable: dict[str, str] = {}

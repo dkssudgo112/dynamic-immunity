@@ -107,6 +107,14 @@ def failed_scope(selector):
             for size in range(2, len(selector) + 1) for subset in combinations(selector, size)]
 
 
+def _choice(raw, count):
+    reply = parse(raw.encode(), 1024)
+    exact(reply, ("choice",))
+    index = reply["choice"]
+    require(type(index) is int and 0 <= index < count, "unrecognized model choice")
+    return index
+
+
 def propose(plan, binding, context, history, author=None):
     rows = panel(plan["training"], binding)
     veto = excluded(history)
@@ -117,12 +125,10 @@ def propose(plan, binding, context, history, author=None):
     if author is not None:
         prompt = dict(context, previous=[h["state"] for h in history[-8:]], choices=[
             dict(choice=i, fields=sorted(rule), training=report) for i, (rule, report) in enumerate(options)])
-        raw = author.complete(SYSTEM, canonical(prompt).decode("ascii"), role="research", timeout=90)
-        reply = parse(raw.encode(), 1024)
-        exact(reply, ("choice",))
-        index, by = reply["choice"], author.name
-        require(type(index) is int and 0 <= index < len(options) and by != "local" and attribution(by),
-                "unrecognized model choice")
+        raw = author.complete(SYSTEM, canonical(prompt).decode("ascii"), role="research", timeout=90,
+                              accept=lambda value: _choice(value, len(options)))
+        index, by = _choice(raw, len(options)), author.name
+        require(by != "local" and attribution(by), "unrecognized model choice")
     return dict(selector=options[index][0], author=by, baseline=baseline[0][0])
 
 
@@ -142,11 +148,16 @@ def conflicts(engine, target, selector, *, deployed=False):
                                 for payload, _, trusted in engine.store.corpus_rows(surface) if trusted)
 
 
-def verify(engine, plan, binding, proposal):
+def check_panels(plan, binding):
     train = panel(plan["training"], binding)
     holdout = panel(plan["validation"], binding)
     for k in ("id", "subject"):
         require({r[k] for r in train}.isdisjoint(r[k] for r in holdout), "independent panel overlaps training")
+    return train, holdout
+
+
+def verify(engine, plan, binding, proposal):
+    train, holdout = check_panels(plan, binding)
     choices = _choices(train, plan["target"])
     rule = proposal["selector"]
     require(choices and rule in [item[0] for item in choices] and proposal["baseline"] == choices[0][0],

@@ -1,5 +1,7 @@
 # Respond to a security bulletin or an inventory finding
 
+[Advisory watch](watch.md) can poll new bulletins and prepare both approval requests after independent checks.
+
 [Virtual patching](virtual-patching.md) has its own approval and health checks while a permanent repair is being prepared.
 
 [한국어](response.ko.md) · [CLI](cli.md#respond) · [Evidence](../src/dynamic_immunity/feeds/response.py) · [Staging](../src/dynamic_immunity/ops/staging.py) · [Workflow](../src/dynamic_immunity/ops/response.py)

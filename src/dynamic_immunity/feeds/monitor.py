@@ -83,7 +83,7 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
         if plan and "response" in update.registered(engine)[plan]:
             # A protected plan always follows the qualification path, including on a feed refresh.
             report["response_plan"] = plan
-        elif plan and (fixed or incident) and outbox is not None:
+        elif plan and (fixed or incident) and outbox is not None and "advisory_watch" not in engine.config:
             evidence = {"source": uri, "event": category, "package": package, "ecosystem": eco, "version": version,
                         "signals": signals, "fixed": fixed,
                         "ids": ids, "fixes": [a["fixes"] for a in group if a.get("fixes")]}

@@ -164,7 +164,7 @@ def detection_context(spec, ids, version, now):
                 evidence=digest([vars(selected[k]) for k in sorted(selected)]))
 
 
-def inspect(engine, name, focus=(), *, include_project=True):
+def inspect(engine, name, focus=(), *, include_project=True, protection=None):
     entry = engine.config["updates"][name]
     spec = entry["response"]
     now = engine.clock()
@@ -176,6 +176,17 @@ def inspect(engine, name, focus=(), *, include_project=True):
     rows, target_affected, origin = _published(engine, spec, coordinate, target)
     ids = sorted({key.upper() for r in rows for key in [r["id"], *r.get("aliases", [])]
                   if isinstance(key, str) and TOKEN.fullmatch(key)})
+    trust = {}
+    if "witness" in spec or "advisory_watch" in engine.config:
+        from . import attestation
+        subject = dict(name=name, service=live["service"], ecosystem=eco, package=package,
+                       version=version, runtime_sha256=live["sha256"])
+        trust["witness"] = attestation.assess(engine, spec, subject, rows, candidate, protection)
+        if subject.get("corroborated"):
+            # Do not let an injected alias change priority, incident identity or approval scope.
+            ids = trust["corroborated"] = subject["corroborated"]
+        if not rows and trust["witness"] == "witness_conflict":
+            return dict(state="witness_conflict", name=name, service=spec["service"])
     if not rows or (focus and not set(focus).intersection(ids)):
         return dict(state="no_confirmed_match", name=name, service=spec["service"])
     require(0 < len(ids) <= 128)
@@ -191,6 +202,8 @@ def inspect(engine, name, focus=(), *, include_project=True):
         state = "incident_response_required"
     elif live["exposure"] == "unknown":
         state = "exposure_unconfirmed"
+    elif trust and trust["witness"] != "verified":
+        state = trust["witness"]
     elif not all(releases):
         state = "fix_unconfirmed"
     elif not candidate:
@@ -200,8 +213,9 @@ def inspect(engine, name, focus=(), *, include_project=True):
     source = source_context(engine, spec, eco, package, version) if include_project else dict(state="unmapped", findings=[])
     detections = detection_context(spec, ids, version, now)
     case = digest([name, live["service"], coordinate, ids, live["sha256"]])
-    return dict(case=case, state=state, name=name, service=live["service"], ecosystem=eco, package=package,
-                version=version, target=target, exposure=live["exposure"], runtime_sha256=live["sha256"],
-                release=digest(candidate), origin=origin, ids=ids, fixed=fixed, kev=known, kev_checked=fresh,
-                priority="urgent" if known or malicious or live["exposure"] == "external"
-                or detections.get("missed") else "review", source=source, detections=detections)
+    result = dict(case=case, state=state, name=name, service=live["service"], ecosystem=eco, package=package,
+                  version=version, target=target, exposure=live["exposure"], runtime_sha256=live["sha256"],
+                  release=digest(candidate), origin=origin, ids=ids, fixed=fixed, kev=known, kev_checked=fresh,
+                  priority="urgent" if known or malicious or live["exposure"] == "external"
+                  or detections.get("missed") else "review", source=source, detections=detections, **trust)
+    return result

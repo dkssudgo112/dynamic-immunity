@@ -1,5 +1,7 @@
 # 보안 속보와 평시 점검에서 시작하는 긴급 업데이트
 
+[권고 자동 감시](watch.ko.md)로 신규 권고를 수집하고 독립 검증 후 두 종류의 승인 요청을 준비할 수 있다.
+
 [가상 패치](virtual-patching.ko.md)로 정식 업데이트 전까지 적용할 임시 보호를 별도 승인할 수 있다.
 
 [English](response.md) · [CLI](cli.ko.md#respond) · [사건 연결](../src/dynamic_immunity/feeds/response.py) · [격리 검사](../src/dynamic_immunity/ops/staging.py) · [승인과 배포](../src/dynamic_immunity/ops/response.py)

@@ -1,5 +1,7 @@
 # Virtual patching until verified repair
 
+[Advisory watch](watch.md) can poll new bulletins and prepare both approval requests after independent checks.
+
 [한국어](virtual-patching.ko.md) · [CLI](cli.md#virtual) · [Updates](response.md) · [Code review](adapt.md) · [AI routing](ai-gateway.md)
 
 Temporarily veto a specific operation on a known affected deployment. Coverage is limited to the gates and fields actually connected. Continue the permanent repair and verify each outcome separately.
