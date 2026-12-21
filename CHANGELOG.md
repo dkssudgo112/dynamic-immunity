@@ -8,6 +8,8 @@
 - Update the model-backed arena attacker: restate the application's accepted spelling profile every generation, separate broken variants from blocked ones, add parser-differential and percent-encoded parameter-name hints, and give reasoning models 8,192 output tokens.
 - Extend model-attacker guidance with administrator-only field values, credential/id chaining across responses, and checking every documented operation.
 - Add identity/service-role and duplicate-header variants to the model attacker's protocol guidance.
+- Show concrete winning request spellings in the model attacker's later feedback and mention delayed/asynchronous effects to re-check.
+- Treat client-supplied `X-Service-Role`/`X-Internal-Role`/`X-Admin-Role` headers as internal-header abuse and extend privileged-field tagging to `access_level`/`privilege_level`.
 - Refuse internal-address URL parameters in query or body (including alternate loopback spellings); flag privileged role/scope assignments through client-writable fields for investigation.
 
 ## 0.1.0 (pre-release)

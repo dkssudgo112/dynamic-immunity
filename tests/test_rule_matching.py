@@ -122,6 +122,7 @@ class PreparedMatch(unittest.TestCase):
 
         self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/profile", {"X-Rewrite-URL": "/api/admin/users"}))
         self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/profile", {"X-Original-URL": "/api/admin/users"}))
+        self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/v4/profile", {"X-Service-Role": "admin"}))
         self.assertIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://127.1:8001/x"))
         self.assertIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://2130706433/x"))
         self.assertNotIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://127.0.0.1/x"))
@@ -134,6 +135,9 @@ class PreparedMatch(unittest.TestCase):
         self.assertIn("innate.srv.privilege-param",
                       hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
                            b'{"scope":"admin","label":"x"}'))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v4/tokens", {"Content-Type": "application/json"},
+                           b'{"access_level":"admin","label":"x"}'))
         self.assertIn("innate.srv.privilege-param", hits("GET", "/api/profile?role=admin"))
         self.assertNotIn("innate.srv.privilege-param",
                          hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},

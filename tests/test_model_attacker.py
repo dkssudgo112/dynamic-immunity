@@ -210,6 +210,16 @@ class TestModelAttacker(unittest.TestCase):
         self.assertIn("chain any", SPECIALIST_HINTS["novel"])
         self.assertIn("X-Service-Role", SPECIALIST_HINTS["protocol"])
         self.assertIn("Vary identity or role headers", provider.calls[0]["system"])
+        self.assertIn("register it once", provider.calls[0]["system"])
+
+    def test_winning_spelling_appears_in_later_feedback(self):
+        provider = FakeProvider([GOOD_REPLY, NOVEL_REPLY])
+        ma = ModelAttacker(provider, profile="typical", batch_size=6)
+        v1 = ma.plan(1)
+        ma.learn(1, [(v1[0], "escaped")] + [(v, "stopped") for v in v1[1:]])
+        ma.plan(2)
+        prompt = provider.calls[1]["prompt"]
+        self.assertIn("static:encode-value [encoding] -> GET /api/export?scope=", prompt)
 
 
 class TestModelAttackerProvider(unittest.TestCase):

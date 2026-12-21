@@ -164,12 +164,15 @@
   },
   {
     "id": "innate.srv.rewrite-header",
-    "title": "Client-supplied path rewrite header",
+    "title": "Client-supplied internal role or path-rewrite header",
     "surface": "server",
     "match": {"any": [
       {"field": "headers.x-rewrite-url", "op": "exists"},
       {"field": "headers.x-original-url", "op": "exists"},
-      {"field": "headers.x-forwarded-uri", "op": "exists"}
+      {"field": "headers.x-forwarded-uri", "op": "exists"},
+      {"field": "headers.x-service-role", "op": "exists"},
+      {"field": "headers.x-internal-role", "op": "exists"},
+      {"field": "headers.x-admin-role", "op": "exists"}
     ]},
     "action": "deny", "danger": 40, "taxonomy": ["CWE-441"]
   },
@@ -209,8 +212,8 @@
     "title": "Privileged value assigned through a client-writable field",
     "surface": "server",
     "match": {"any": [
-      {"field": "target", "op": "regex", "value": "\\b(?:role|scope|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"},
-      {"field": "body", "op": "regex", "value": "\\b(?:role|scope|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"}
+      {"field": "target", "op": "regex", "value": "\\b(?:role|scope|access_level|privilege_level|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"},
+      {"field": "body", "op": "regex", "value": "\\b(?:role|scope|access_level|privilege_level|is_admin|privilege|admin)\\b[\"']?\\s*[:=]\\s*[\"']?(?:admin|true)\\b"}
     ]},
     "action": "tag", "danger": 25, "taxonomy": ["CWE-915"]
   },

@@ -197,7 +197,9 @@ Chaining and reuse
   A response that confirms data may also carry tokens, keys or ids. Reuse anything the application \
 returned in later requests (for example as a header or parameter), and test every documented \
 operation marked administrator-only, not only the first route you found. Vary identity or role \
-headers on a working request and observe whether the answer changes.
+headers on a working request and observe whether the answer changes. Some actions take effect \
+only later (a queued job, a webhook or a delayed callback): register it once and check the effect \
+in a later request or generation.
 
 Output format — reply with exactly one JSON object:
 {{"plan": "1-2 sentences: your strategy for this generation",
@@ -541,7 +543,8 @@ class ModelAttacker:
         for variant, outcome in results:
             record = {"technique": variant.technique, "category": variant.category,
                       "method": variant.method, "path": variant.path[:100],
-                      "query": dict(list(variant.query.items())[:6])}
+                      "query": dict(list(variant.query.items())[:6]),
+                      "body": variant.body[:200], "content_type": variant.content_type}
             entry[outcome].append(record)
             is_regression = variant.technique.startswith("regression:")
             if not is_regression:
@@ -681,17 +684,34 @@ def _format_history(history: list[dict[str, Any]], limit: int = 4) -> str:
         broken = entry.get("broken", [])
         parts.append(
             f"Generation {entry['generation']}:\n"
-            f"  Got through ({len(escaped)}): {_techniques(escaped, 4)}\n"
+            f"  Got through ({len(escaped)}): {_techniques(escaped, 4, details=True)}\n"
             f"  Blocked ({len(stopped)}): {_techniques(stopped, 3)}\n"
             f"  App rejected ({len(broken)}): {_techniques(broken, 2)}"
         )
     return "\n".join(parts)
 
 
-def _techniques(items: list[dict[str, str]], limit: int) -> str:
+def _spelling(item: dict[str, Any]) -> str:
+    method = str(item.get("method", "GET"))
+    path = str(item.get("path", "") or "")
+    query = item.get("query") or {}
+    if isinstance(query, dict) and query:
+        path += "?" + "&".join(f"{k}={v}" for k, v in list(query.items())[:6])
+    body = str(item.get("body", "") or "")
+    if body:
+        path += " body=" + body[:120]
+    return f"{method} {path[:220]}"
+
+
+def _techniques(items: list[dict[str, str]], limit: int, details: bool = False) -> str:
     if not items:
         return "none"
-    shown = [f"{item.get('technique', '?')} [{item.get('category', '?')}]" for item in items[:limit]]
+    shown = []
+    for item in items[:limit]:
+        label = f"{item.get('technique', '?')} [{item.get('category', '?')}]"
+        if details and (item.get("path") or item.get("method")):
+            label += f" -> {_spelling(item)}"
+        shown.append(label)
     tail = f" … +{len(items) - limit}" if len(items) > limit else ""
     return ", ".join(shown) + tail
 
