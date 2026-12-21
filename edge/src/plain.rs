@@ -116,7 +116,7 @@ pub struct View<'a> {
     pub args: Vec<String>,
     pub ua: String,
     pub host: &'a str,
-    pub content_type: &'a str,
+    pub content_type: String,
     pub ip: &'a str,
     /// As sent, without the ones the engine drops.
     pub headers: Vec<(&'a str, &'a str)>,
@@ -375,7 +375,7 @@ pub fn read<'a>(request: &Request<'a>, reading: &Reading) -> Result<View<'a>, &'
         args,
         ua: collapse_lower(ua),
         host,
-        content_type,
+        content_type: content_type.to_ascii_lowercase(),
         ip,
         headers,
         raw_query,
@@ -614,7 +614,7 @@ pub mod tests {
             assert_eq!(view.args, ["colour=blue", "empty=", "q=red shoes", "q=x", "tab=reviews"]);
             assert_eq!(view.ua, "mozilla/5.0 (x11; linux) firefox/128.0");
             assert_eq!(view.host, "Shop.Example");
-            assert_eq!(view.content_type, "Text/Plain");
+            assert_eq!(view.content_type, "text/plain");
             assert_eq!(view.ip, "203.0.113.7");
             assert_eq!(view.header("host"), Some("Shop.Example"));
             assert_eq!(view.header("cookie"), Some("sid=1"));
@@ -626,7 +626,7 @@ pub mod tests {
             assert_eq!((view.path.as_str(), view.route.as_str(), view.path_template.as_str()), ("/", "/", "/"));
             assert_eq!((view.query.as_str(), view.target.as_str()), ("", "/"));
             assert!(view.param_names.is_empty() && view.args.is_empty());
-            assert_eq!((view.ua.as_str(), view.host, view.content_type), ("", "", ""));
+            assert_eq!((view.ua.as_str(), view.host, view.content_type.as_str()), ("", "", ""));
             assert_eq!(view.decoy_key(), "/");
         });
         // A name that is only a space is a parameter to the query and to `param_names`, not to `args`.

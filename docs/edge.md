@@ -47,7 +47,7 @@ immunity edge policy --write               # once: writes edge/policy.json; from
 immunity defender run                      # beside it: learning, and what a person is asked
 ```
 
-`check` speaks the protocol of the Python endpoint, so the nginx configuration of `immunity authz --print-nginx` is used unchanged.
+`check` speaks the protocol of the Python endpoint, so the nginx configuration of `immunity authz --print-nginx` is used unchanged. Select one [proxy contract](deployment.md#behind-nginx-envoy-or-traefik) per listener. Rebuild the binary before activating the setting. The prefilter compares the media type in lowercase and refuses oversized check headers.
 
 `GET /immunity/edge` on the port of `check` returns its counters. `immunity-edge view`, `match` and `replay` read requests, rules and scripts of traffic from standard input and print what the reader, the rules and the engine make of them; the comparisons below are built on them.
 
@@ -119,7 +119,7 @@ This is strong evidence, and it is evidence. What would turn a difference into a
 - **Under load.** The Python engine judges one request at a time, and a request that would wait longer than `server.max_wait_ms` is not judged. A lock that another process holds on the store counts as load too: the edge waits for it no longer than that. The edge judges about twice as many at a time as there are processors, the others wait at the door for at most that time, and a request there is no time for is still asked of the rules, which are in memory: one that a rule refuses is refused, with nothing recorded. If the store has no time, what was decided stands and only the record is left out (`not_recorded` in the counters, a `guard-overload` alert).
 - **What another process decides.** A block or a release by the defender, an operator or another machine of a [fleet](fleet.md) reaches the edge through the store: at the client's next request that is judged in full, or within two seconds. Between two Python processes it is the same.
 - **Errors.** Where the Python engine raises, the edge rolls back what it was writing and answers what `server.overload` says, with a `guard-failure` alert. A client known to be blocked is refused all the same.
-- **A rule it cannot evaluate.** `rule-not-portable` is raised once, and the rule does not match. The check every rule passes before it is loaded now refuses what only Python's matcher can decide (backreferences, conditional groups, atomic groups, possessive quantifiers, `\N{...}`), so no rule that Python loads should be one.
+- **A rule it cannot evaluate.** `rule-not-portable` is raised once per rule and policy. An unsupported rule detected during loading remains excluded. An unresolved regex resource limit in an active protective rule refuses the affected request. Observation and tag rules cannot trigger that refusal. The check every rule passes before it is loaded now refuses what only Python's matcher can decide (backreferences, conditional groups, atomic groups, possessive quantifiers, `\N{...}`), so no rule that Python loads should be one.
 
 ### What it reads and writes
 

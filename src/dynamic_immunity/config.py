@@ -38,6 +38,7 @@ DEFAULTS: dict[str, Any] = {
         "multiplier": 1.5,
     },
     "server": {
+        "authz_proxy": "nginx",  # pin one trusted header contract per authorization listener
         "trust_forwarded_for": False,
         "forwarded_hops": 1,     # proxies in front that each add an address to X-Forwarded-For
         "max_inspect_bytes": 1048576,

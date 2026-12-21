@@ -203,8 +203,11 @@ class CodexCli(CliProvider):
             return out.read_text(encoding="utf-8", errors="replace")
 
     def complete(self, system: str, prompt: str, *, role: str = "triage", timeout: int = 180) -> str:
+        # Text-only completions get the same isolated tool and environment policy on legacy routes.
+        from .authors import isolated
+        runner = self if self.settings.get("isolated_author") else isolated(self)
         with tempfile.TemporaryDirectory(prefix="immunity-") as empty:
-            return self._exec(system, prompt, Path(empty), "read-only", timeout)
+            return runner._exec(system, prompt, Path(empty), "read-only", timeout)
 
     def explore(self, system: str, prompt: str, cwd: Path, *, timeout: int = 900) -> str:
         return self._exec(system, prompt, cwd, "read-only", timeout)

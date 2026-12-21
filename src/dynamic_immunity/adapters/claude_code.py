@@ -19,7 +19,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
+import os
+import shlex
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -56,7 +58,7 @@ def handle(payload: dict[str, Any], engine: Engine) -> dict[str, Any] | None:
 
     if name == "PreToolUse":
         event = tool_event(session, tool, payload.get("tool_input") or {}, cwd=str(payload.get("cwd", "")),
-                           agent_config=engine.config["agent"])
+                           agent_config=dict(engine.config["agent"], _guard_home=str(engine.home)))
         event.id = event_id_for(session, tool_use_id)
         decision = engine.evaluate(event)
         if not decision.enforced or decision.action == "allow":
@@ -102,7 +104,7 @@ def handle(payload: dict[str, Any], engine: Engine) -> dict[str, Any] | None:
     return None
 
 
-def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -> int:
+def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None, *, home=None) -> int:
     """Entry point for ``immunity hook``. Never raises: a broken guard asks the user instead."""
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
@@ -110,10 +112,12 @@ def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -
     engine: Engine | None = None
     try:
         payload = json.loads(stdin.read() or "{}")
-        engine = Engine.open(_home_for(payload))
+        if not isinstance(payload, dict):
+            raise ValueError("invalid hook event")
+        engine = Engine.open(_home_for(payload, home))
         result = handle(payload, engine)
-    except Exception as exc:
-        if payload.get("hook_event_name") != "PreToolUse":
+    except BaseException as exc:
+        if isinstance(payload, dict) and payload.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
             return 0
         result = {"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
@@ -123,7 +127,7 @@ def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -
         if engine is not None:
             try:
                 engine.store.close()
-            except Exception:
+            except BaseException:
                 pass
     if result is not None:
         stdout.write(json.dumps(result))
@@ -131,22 +135,59 @@ def main(argv: list[str] | None = None, stdin: Any = None, stdout: Any = None) -
     return 0
 
 
-def _home_for(payload: dict[str, Any]) -> Path | None:
-    """Use the project's ``.immunity`` when the hook runs inside one, else the default resolution."""
+def _home_for(payload: dict[str, Any], home=None) -> Path:
+    """Never discover a policy in the repository being inspected."""
     from .. import config as cfg
+    path = Path(home or os.environ.get(cfg.HOME_ENV) or Path.home() / cfg.DIR_NAME).expanduser()
+    if not path.is_absolute() or path.is_symlink():
+        raise ValueError("hook home must be pinned")
+    path = path.resolve(strict=True)
+    policy = path / "config.json"
+    if not policy.is_file() or policy.is_symlink():
+        raise ValueError("missing hook configuration")
+    if hasattr(os, "getuid"):
+        for item in (path, policy):
+            info = item.stat()
+            if info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise PermissionError("untrusted hook configuration")
+    here = Path(payload.get("cwd") or Path.cwd()).resolve()
+    for directory in (here, *here.parents):
+        candidate = directory / cfg.DIR_NAME
+        if candidate == path:
+            break
+        if candidate.is_symlink() or candidate.exists():
+            raise PermissionError("another policy shadows the pinned home")
+    return path
 
-    cwd = payload.get("cwd")
-    return cfg.find_home(Path(cwd)) if cwd else None
+
+def hook_command(home=None) -> str:
+    """Pin both the isolated Python entry point and the operator's chosen policy."""
+    from .. import config as cfg
+    path = Path(home or os.environ.get(cfg.HOME_ENV) or Path.home() / cfg.DIR_NAME).expanduser().absolute()
+    module = Path(__file__).resolve().parents[1] / "__main__.py"
+    words = [sys.executable, "-I", str(module), "--home", str(path), "hook"]
+    return subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
 
 
-def hook_command() -> str:
-    """The command Claude Code should run. Prefers the installed console script."""
-    script = shutil.which("immunity")
-    if script:
-        return f'"{script}" hook' if " " in script else f"{script} hook"
-    python = sys.executable or "python"
-    quoted = f'"{python}"' if " " in python else python
-    return f"{quoted} -m dynamic_immunity hook"
+def _installed(command):
+    """Recognize legacy entries without replacing unrelated hooks that mention immunity."""
+    if not isinstance(command, str):
+        return False
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    if not words or words[-1] != "hook":
+        return False
+    if len(words) >= 4 and words[-3] == "--home":
+        words = words[:-3] + ["hook"]
+    if len(words) == 2:
+        return Path(words[0]).stem.lower() == "immunity"
+    if len(words) == 4:
+        return (Path(words[0]).stem.lower().startswith("python") and
+                (words[1:3] == ["-m", "dynamic_immunity"] or
+                 words[1] == "-I" and Path(words[2]).parts[-2:] == ("dynamic_immunity", "__main__.py")))
+    return False
 
 
 def settings_snippet(command: str | None = None) -> dict[str, Any]:
@@ -166,9 +207,11 @@ def install(settings_path: Path, command: str | None = None) -> Path | None:
     hooks = current.setdefault("hooks", {})
     for event in HOOK_EVENTS:
         groups = hooks.setdefault(event, [])
-        already = any(h.get("command", "").rstrip().endswith("hook") and "immunity" in h.get("command", "")
-                      for g in groups for h in g.get("hooks", []))
-        if not already:
+        previous = [h for group in groups for h in group.get("hooks", [])
+                    if h.get("command") == command or _installed(h.get("command", ""))]
+        for hook in previous:
+            hook["command"] = command
+        if not previous:
             groups.append({"hooks": [{"type": "command", "command": command, "timeout": 15}]})
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     settings_path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")

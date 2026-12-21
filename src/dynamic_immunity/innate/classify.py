@@ -22,6 +22,7 @@ Labels
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import posixpath
 import re
@@ -161,7 +162,44 @@ SETTINGS_PATH = re.compile(
     r"\.vscode/settings\.json)\Z"
 )
 
-GUARD_READONLY = {"status", "log", "demo", "version", "explain", "--help", "-h", "isi", "hook", "mcp-proxy", "arena", "memory"}
+READERS = {"ls", "cat", "type", "dir", "get-content", "less", "head", "tail"}
+
+
+def _guard_path(value: str, cwd: str, home: str) -> bool:
+    if GUARD_PATH.search(value):
+        return True
+    path = value.replace("\\", "/").casefold()
+    if home:
+        absolute = posixpath.normpath(posixpath.join(cwd.replace("\\", "/").casefold(), path))
+        root = home.replace("\\", "/").rstrip("/").casefold()
+        if absolute == root or absolute.startswith(root + "/"):
+            return True
+    for part in path.split("/"):
+        if not any(c in part for c in "*?["):
+            continue
+        if part.startswith(".") and fnmatch.fnmatchcase(".immunity", part):
+            return True
+        if (part.startswith("imm") or part.endswith(".db")) and fnmatch.fnmatchcase("immunity.db", part):
+            return True
+    return False
+
+
+def _guard_command(program, args, cwd, home):
+    from ..operator import allows
+    if program == "immunity":
+        return not allows(args)
+    if shell.family_of(program) == "python":
+        for i, value in enumerate(args):
+            if value == "-m" and args[i + 1:i + 2] == ["dynamic_immunity"]:
+                return not allows(args[i + 2:])
+            if (value == "-mdynamic_immunity" or shell.program_name(value) == "immunity"
+                    or value.replace("\\", "/").endswith("dynamic_immunity/__main__.py")):
+                return not allows(args[i + 1:])
+    if program in READERS or shell.family_of(program) in ("shell", "cmd", "ps"):
+        return False
+    return any(_guard_path(value, cwd, home) for value in args)
+
+
 MCP_SEND_NAME = re.compile(
     r"(?i)(?:send|post|publish|upload|create|comment|reply|email|mail|message|notify|webhook|push|share|tweet|invite)"
 )
@@ -250,7 +288,7 @@ def _external(hosts: list[str], allow: set[str]) -> bool:
 
 
 def classify_command(command: str, labels: set[str], egress_allow: set[str], tool: str = "",
-                     files: dict[str, list[str]] | None = None, *, cwd: str = "") -> tuple[list[str], list[str], list[str]]:
+                     files: dict[str, list[str]] | None = None, *, cwd: str = "", guard_home: str = "") -> tuple[list[str], list[str], list[str]]:
     """Add labels for a shell command. Returns (programs, urls, hosts).
 
     ``files`` receives the files the command line downloads and the files it runs, so that a download
@@ -266,11 +304,17 @@ def classify_command(command: str, labels: set[str], egress_allow: set[str], too
     try:
         found = shell.scan(command, ps=windows)
         remote = found.remote_exec
+        if any(_guard_command(exe, args, cwd, guard_home) for exe, args in found.commands):
+            labels.add("guard_tamper")
         for path in found.writes:
+            if _guard_path(path, cwd, guard_home):
+                labels.add("guard_tamper")
             _settings_write(path, labels, cwd=cwd)
         if files is not None:
             files["downloads"], files["runs"] = found.downloads[:8], found.runs[:8]
     except Exception:  # noqa: BLE001 - a command line this cannot read is judged by the older pattern
+        if "immunity" in command.casefold():
+            labels.add("guard_tamper")
         remote = bool(REMOTE_EXEC.search(command))
     if remote:
         labels.add("remote_exec")
@@ -314,17 +358,6 @@ def classify_command(command: str, labels: set[str], egress_allow: set[str], too
     ):
         labels.add("secret_in_args")
 
-    for part, program in zip(parts, (program_of(p) for p in parts)):
-        if GUARD_PATH.search(part) and program not in ("immunity", "ls", "cat", "type", "dir", "get-content", "less", "head", "tail"):
-            labels.add("guard_tamper")
-        if program == "immunity" or re.search(r"-m\s+dynamic_immunity\b", part):
-            words = [w.strip("\"'") for w in _WORD.findall(part)]
-            rest = words[words.index("dynamic_immunity") + 1:] if "dynamic_immunity" in words else words[1:]
-            verbs = [w for w in rest if not w.startswith("-")]
-            sub = verbs[0] if verbs else ""
-            mutating = sub and sub not in GUARD_READONLY and not (len(verbs) > 1 and verbs[1] in ("list", "show", "pins"))
-            if mutating:
-                labels.add("guard_tamper")
     return programs, urls, hosts
 
 
@@ -336,6 +369,7 @@ def classify_tool_call(
     annotations: Mapping[str, Any] | None = None,
     egress_allow: set[str] | None = None,
     trusted_mcp: set[str] | None = None,
+    guard_home: str = "",
 ) -> dict[str, Any]:
     """Build the rule-visible view of an agent tool call."""
     annotations = annotations or {}
@@ -372,7 +406,7 @@ def classify_tool_call(
             if isinstance(tool_input.get(key), str):
                 command = tool_input[key]
                 break
-        programs, urls, hosts = classify_command(command, labels, egress_allow, lowered, files, cwd=cwd)
+        programs, urls, hosts = classify_command(command, labels, egress_allow, lowered, files, cwd=cwd, guard_home=guard_home)
     elif lowered in READ_TOOLS:
         labels.add("read")
         if any(SENSITIVE.search(p) for p in paths) or SENSITIVE.search(str(tool_input.get("pattern", ""))):
@@ -381,7 +415,7 @@ def classify_tool_call(
         labels.add("write")
         cosmetic = _cosmetic_edit(lowered, tool_input)
         for path in paths:
-            if GUARD_PATH.search(path):
+            if _guard_path(path, cwd, guard_home):
                 labels.add("guard_tamper")
             _settings_write(path, labels, cwd=cwd, cosmetic=cosmetic)
             if STARTUP_PATH.search(path):

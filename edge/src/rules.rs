@@ -112,7 +112,7 @@ impl Field {
                 Scalar::Target => &view.target,
                 Scalar::Ua => &view.ua,
                 Scalar::Host => view.host,
-                Scalar::ContentType => view.content_type,
+                Scalar::ContentType => view.content_type.as_str(),
                 Scalar::Ip => view.ip,
                 // What Python's str() makes of the engine's values: "", 0 and False.
                 Scalar::Body => "",

@@ -120,22 +120,28 @@ impl Matcher {
 
     /// `rules._eval(tree, view)`.
     pub fn matches(&self, view: &Value) -> Result<bool, Unportable> {
-        match self.root.eval(view, &mut None) {
-            Outcome::Is(answer) => Ok(answer),
-            Outcome::Raises(why) => Err(Unportable(format!("python raises {why}"))),
-            Outcome::Unknown(why) | Outcome::Opaque(why) => Err(Unportable(why)),
-        }
+        self.evaluate(view).0
     }
 
-    /// As `matches`, and how the last regular expression that was tried reached its answer.
+    /// Report regex resource exhaustion separately from representation differences.
+    pub fn checked(&self, view: &Value) -> (Result<bool, Unportable>, bool) {
+        let (answer, trace) = self.evaluate(view);
+        (answer, trace.limited)
+    }
+
     pub fn matches_traced(&self, view: &Value) -> (Result<bool, Unportable>, Option<Tier>) {
-        let mut tier = Some(None);
-        let answer = match self.root.eval(view, &mut tier) {
+        let (answer, trace) = self.evaluate(view);
+        (answer, trace.last)
+    }
+
+    fn evaluate(&self, view: &Value) -> (Result<bool, Unportable>, Trace) {
+        let mut trace = Trace::default();
+        let answer = match self.root.eval(view, &mut trace) {
             Outcome::Is(answer) => Ok(answer),
             Outcome::Raises(why) => Err(Unportable(format!("python raises {why}"))),
             Outcome::Unknown(why) | Outcome::Opaque(why) => Err(Unportable(why)),
         };
-        (answer, tier.flatten())
+        (answer, trace)
     }
 }
 
@@ -288,7 +294,11 @@ fn fold(all: bool, mut outcomes: impl Iterator<Item = Outcome>) -> Outcome {
     }
 }
 
-type Trace = Option<Option<Tier>>;
+#[derive(Default)]
+struct Trace {
+    last: Option<Tier>,
+    limited: bool,
+}
 
 impl Node {
     /// The first thing in the tree that has no exact answer whatever the view.
@@ -499,9 +509,8 @@ impl Leaf {
                     Test::Glob(Ok(glob)) => Outcome::Is(glob.is_match(text)),
                     Test::Regex(Ok(regex)) => {
                         let (answer, tier) = regex.search(text);
-                        if let Some(last) = trace {
-                            *last = Some(tier);
-                        }
+                        trace.last = Some(tier);
+                        trace.limited |= answer.is_err();
                         match answer {
                             Ok(answer) => Outcome::Is(answer),
                             Err(why) => Outcome::Unknown(why),
@@ -647,6 +656,14 @@ mod tests {
 
     fn eval(tree: Value, view: &Value) -> Result<bool, String> {
         Matcher::compile(&tree).matches(view).map_err(|why| why.0)
+    }
+
+    #[test]
+    fn a_limit_is_distinct_from_a_normal_negative_match() {
+        let matcher = Matcher::compile(&json!({"field": "sample", "op": "regex", "value": "(?!.*b)a"}));
+        assert_eq!(matcher.checked(&json!({"sample": "ordinary b"})), (Ok(false), false));
+        let (answer, limited) = matcher.checked(&json!({"sample": format!("{}ab", "ca".repeat(50_000))}));
+        assert!(answer.is_err() && limited);
     }
 
     fn view() -> Value {

@@ -147,6 +147,8 @@ def requests(seed=20261212, repeated=False):
 
     for _ in range(3000):
         add("ordinary", ordinary(rng))
+    for value in ("Text/Plain", "Application/X-Java-Serialized-Object", "APPLICATION/JSON"):
+        add("media-type", "/profile", extra=(("Content-Type", value),), method="POST")
     for target in ATTACKS:
         add("attack", target.replace(" ", "+"))
         for spelled in spellings(target, rng):

@@ -7,7 +7,7 @@
 
 The proxy you already run keeps handling TLS, WebSockets and large transfers.
 It sends this endpoint only the method, the original address and the headers,
-and gets back 204 (forward it) or 403 (refuse it). Request bodies are not
+and gets back 204 (200 for Envoy) or 403 (refuse it). Request bodies are not
 seen in this mode, so rules that look at the body do not apply.
 
 Understood header sets
@@ -45,13 +45,37 @@ class AuthzHandler(BaseHTTPRequestHandler):
 
     def _original(self) -> tuple[str, str, str, dict[str, str]]:
         h = self.headers
-        method = h.get("X-Original-Method") or h.get("X-Forwarded-Method") or self.command
-        target = h.get("X-Original-URI") or h.get("X-Forwarded-Uri") or self.path
-        # The address the front proxy vouches for: the one it set, or the last one it added. What
-        # stands before that in X-Forwarded-For came with the request.
-        hops = {"trust_forwarded_for": True, "forwarded_hops": self.server.engine.config["server"].get("forwarded_hops")}  # type: ignore[attr-defined]
-        ip = (h.get("X-Real-IP") or client_address("", ", ".join(h.get_all("X-Forwarded-For") or []), hops)
-              or self.client_address[0])
+        server = self.server.engine.config["server"]  # type: ignore[attr-defined]
+        proxy = server["authz_proxy"]
+        original = ("x-original-method", "x-original-uri", "x-real-ip")
+        forwarded = ("x-forwarded-method", "x-forwarded-uri")
+        single = original + forwarded + ("x-forwarded-host",)
+        if any(len(h.get_all(k) or []) > 1 for k in single):
+            raise ValueError("ambiguous proxy header")
+        peer = self.client_address[0]
+        if proxy == "nginx":
+            if any(k in h for k in (*forwarded, "x-forwarded-host")):
+                raise ValueError("mixed proxy headers")
+            target = h.get("X-Original-URI")
+            method = h.get("X-Original-Method")
+            ip = h.get("X-Real-IP")
+            if self.path == "/immunity/decoy":
+                method, ip = self.command, peer
+        elif proxy in ("traefik", "envoy"):
+            if any(k in h for k in original):
+                raise ValueError("mixed proxy headers")
+            if proxy == "traefik":
+                method, target = h.get("X-Forwarded-Method"), h.get("X-Forwarded-Uri")
+            else:
+                if any(k in h for k in forwarded + ("x-forwarded-host",)):
+                    raise ValueError("unexpected forwarded request")
+                method, target = self.command, self.path
+            hops = {"trust_forwarded_for": True, "forwarded_hops": server.get("forwarded_hops")}
+            ip = client_address(peer, ", ".join(h.get_all("X-Forwarded-For") or []), hops) or peer
+        else:
+            raise ValueError("unknown authorization proxy")
+        if not (method and target and ip) or "#" in target:
+            raise ValueError("invalid proxy request")
         # One value a name: the application gets every line of a header that came twice.
         headers = combined((k, v) for k, v in h.items() if k.lower() not in PASS_THROUGH)
         if h.get("X-Forwarded-Host"):
@@ -70,11 +94,17 @@ class AuthzHandler(BaseHTTPRequestHandler):
 
     def _handle(self) -> None:
         engine: Engine = self.server.engine  # type: ignore[attr-defined]
-        if self.path.startswith("/immunity/health"):
+        internal = engine.config["server"]["authz_proxy"] != "envoy"
+        allowed = 204 if internal else 200
+        if internal and self.path == "/immunity/health":
             self._send(200, {"Content-Type": "text/plain"}, b"ok\n")
             return
-        method, target, ip, headers = self._original()
-        if self.path.startswith("/immunity/decoy"):
+        try:
+            method, target, ip, headers = self._original()
+        except ValueError:
+            self._send(403, {"X-Immunity-Action": "deny"})
+            return
+        if internal and self.path == "/immunity/decoy":
             # Served by the front proxy as the error page for a refused decoy path.
             bait = decoys.render(target.split("?")[0], engine.config.get("honeytokens") or [])
             self._send(int(bait["status"]), dict(bait["headers"]), bait["body"].encode("utf-8"))
@@ -90,7 +120,7 @@ class AuthzHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # fail open
             if self.server.failures.once():  # type: ignore[attr-defined]
                 notify.emit(engine.home, "guard-failure", {"where": "authz", "error": type(exc).__name__})
-            self._send(204)
+            self._send(allowed)
             return
         if decision.enforced and decision.delay_ms and self.server.tarpits.acquire(blocking=False):  # type: ignore[attr-defined]
             try:
@@ -103,7 +133,7 @@ class AuthzHandler(BaseHTTPRequestHandler):
         # The response status is not visible from here, so an allowed, unflagged request is taken as normal.
         if not decision.reasons and decision.stage == "normal" and not decision.shed:
             engine.feedback(event.id, ok=True)
-        self._send(204, {"X-Immunity-Action": "allow"})
+        self._send(allowed, {"X-Immunity-Action": "allow"})
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _handle
 
@@ -183,6 +213,11 @@ location = /_immunity_check {
     proxy_set_header        Connection "";
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
+    proxy_set_header        X-Forwarded-Uri "";
+    proxy_set_header        X-Forwarded-Method "";
+    proxy_set_header        X-Forwarded-For "";
+    proxy_set_header        X-Forwarded-Host "";
+    proxy_set_header        X-Immunity-Rate "";
     proxy_set_header        X-Original-URI    $request_uri;
     proxy_set_header        X-Original-Method $request_method;
     proxy_set_header        X-Real-IP         $remote_addr;
@@ -194,6 +229,11 @@ location = /_immunity_decoy {
     proxy_pass              http://immunity_authz/immunity/decoy;
     proxy_http_version      1.1;
     proxy_set_header        Connection "";
+    proxy_set_header        X-Forwarded-Uri "";
+    proxy_set_header        X-Forwarded-Method "";
+    proxy_set_header        X-Forwarded-For "";
+    proxy_set_header        X-Forwarded-Host "";
+    proxy_set_header        X-Immunity-Rate "";
     proxy_set_header        X-Original-URI $request_uri;
 }
 location / {

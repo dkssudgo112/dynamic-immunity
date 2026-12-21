@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 import time
@@ -541,6 +542,12 @@ def cmd_authz(args: argparse.Namespace) -> int:
         print(authz.NGINX_SNIPPET)
         return 0
     engine = _engine(args)
+    if args.proxy:
+        engine.config["server"]["authz_proxy"] = args.proxy
+    if engine.config["server"]["authz_proxy"] not in ("nginx", "traefik", "envoy"):
+        raise SystemExit("Select nginx, traefik or envoy for server.authz_proxy")
+    if args.edge and engine.config["server"]["authz_proxy"] != "nginx":
+        raise SystemExit("The referral edge requires nginx. Use --engine edge or --engine python directly.")
     if getattr(args, "prepare", None) is not None and _prepare(engine, args.prepare, headers_only=True):
         return 2
     _start_background(engine, args)
@@ -638,19 +645,30 @@ def cmd_fleet(args: argparse.Namespace) -> int:
 
 def cmd_hook(args: argparse.Namespace) -> int:
     from .adapters import claude_code
-    return claude_code.main()
+    return claude_code.main(home=args.home)
 
 
 def cmd_install_hooks(args: argparse.Namespace) -> int:
     from .adapters import claude_code
+    base = Path.home() if args.scope == "user" else Path.cwd()
+    home = Path(args.home or os.environ.get(cfg.HOME_ENV) or base / cfg.DIR_NAME).expanduser().absolute()
+    command = claude_code.hook_command(home)
     if not args.write:
         print("Add this to .claude/settings.json (project) or ~/.claude/settings.json (user),")
         print("or run again with --write to merge it for you:\n")
-        _print(claude_code.settings_snippet())
+        _print(claude_code.settings_snippet(command))
         return 0
-    base = Path.home() if args.scope == "user" else Path.cwd()
     path = base / ".claude" / "settings.json"
-    backup = claude_code.install(path)
+    try:
+        if home.is_symlink() or (home / "config.json").is_symlink() or path.is_symlink() or path.parent.is_symlink():
+            raise ValueError("untrusted hook path")
+        if not (home / "config.json").exists():
+            cfg.init_home(home)
+        claude_code._home_for({"cwd": base}, home)
+        backup = claude_code.install(path, command)
+    except (OSError, ValueError, TypeError):
+        print("Cannot install hooks. Check the selected home, settings and ownership.", file=sys.stderr)
+        return 2
     print(f"Hook added to {path}" + (f" (previous version saved as {backup.name})" if backup else ""))
     return 0
 
@@ -1461,8 +1479,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return run_demo(args.name, fast=not args.slow, live=args.live, owner=_engine(args) if args.live else None)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="immunity", description="Dynamic Immunity: runtime defense that learns.")
+def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser:
+    parser = parser_type(prog="immunity", description="Dynamic Immunity: runtime defense that learns.")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--home", help="data directory (default: nearest .immunity, else ~/.immunity)")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
@@ -1616,6 +1634,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="who judges: immunity-edge, the same engine in Rust on every core, with this process beside it "
                         "for the rules (edge), or this process (python). auto, the default: the edge if it is "
                         "installed or built, else this process (docs/edge.md)")
+    p.add_argument("--proxy", choices=("nginx", "traefik", "envoy"), help="pin the trusted proxy header contract")
     p.add_argument("--print-nginx", action="store_true", help="print an nginx configuration snippet and exit")
     p.add_argument("--no-defender", action="store_true")
     p.add_argument("--dashboard", type=int, metavar="PORT")
@@ -1884,6 +1903,10 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "func", None):
         parser.print_help()
         return 0
+    from .operator import agent_session, read_only
+    if agent_session() and args.func != cmd_hook and not read_only(args):
+        print("This operation requires an operator session outside the guarded agent.", file=sys.stderr)
+        return 2
     try:
         from .defender.providers import ProviderError
         return int(args.func(args) or 0)

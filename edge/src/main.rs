@@ -293,7 +293,7 @@ fn view_json(view: &View) -> Value {
         ("target", view.target.as_str()),
         ("ua", view.ua.as_str()),
         ("host", view.host),
-        ("content_type", view.content_type),
+        ("content_type", view.content_type.as_str()),
         ("ip", view.ip),
     ];
     for (name, value) in texts {

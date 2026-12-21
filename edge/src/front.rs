@@ -214,6 +214,25 @@ fn original(head: &Head, peer: &str, hops: usize) -> Original {
     Original { method, target, ip, headers, rate }
 }
 
+/// Validate the pinned contract before extracting anything, including address and host.
+fn trusted(head: &Head, proxy: &str) -> bool {
+    let count = |name: &str| head.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case(name.as_bytes())).count();
+    let nginx = ["x-original-method", "x-original-uri", "x-real-ip"];
+    let forwarded = ["x-forwarded-method", "x-forwarded-uri"];
+    let present = |key: &&str| head.header(key).is_some_and(|v| !v.is_empty());
+    if nginx.iter().chain(forwarded.iter()).any(|k| count(k) > 1) || count("x-forwarded-host") > 1 {
+        return false;
+    }
+    match proxy {
+        "nginx" => forwarded.iter().all(|k| count(k) == 0)
+            && count("x-forwarded-host") == 0
+            && (nginx.iter().all(present) || (head.path == b"/immunity/decoy" && present(&"x-original-uri"))),
+        "traefik" => nginx.iter().all(|k| count(k) == 0) && forwarded.iter().all(present),
+        "envoy" => nginx.iter().chain(forwarded.iter()).all(|k| count(k) == 0) && count("x-forwarded-host") == 0,
+        _ => false,
+    }
+}
+
 impl Front {
     fn connection(&self, mut stream: TcpStream) {
         if stream.set_read_timeout(Some(IDLE)).is_err() || stream.set_write_timeout(Some(WRITE)).is_err() {
@@ -266,15 +285,23 @@ impl Front {
         }
         let lasting = head.lasting();
         let connection = head.connection_line();
-        if head.path.starts_with(b"/immunity/health") {
+        let published = self.engine.published();
+        let proxy = published.config.authz_proxy;
+        if proxy != "envoy" && head.path == b"/immunity/health" {
             return (answer("200 OK", &[("Content-Type", "text/plain")], connection, b"ok\n"), lasting);
         }
-        if head.method == b"GET" && head.path.split(|byte| *byte == b'?').next() == Some(b"/immunity/edge") {
+        if proxy != "envoy" && head.method == b"GET" && head.path == b"/immunity/edge" {
             return (answer("200 OK", &[("Content-Type", "application/json")], connection, self.report().as_bytes()), lasting);
         }
-        let published = self.engine.published();
+        let invalid = || (answer("403 Forbidden", &[("X-Immunity-Action", "deny")], connection, b""), lasting);
+        if !trusted(head, proxy) {
+            return invalid();
+        }
         let request = original(head, peer, published.config.forwarded_hops);
-        if head.path.starts_with(b"/immunity/decoy") {
+        if request.target.contains('#') {
+            return invalid();
+        }
+        if proxy != "envoy" && head.path == b"/immunity/decoy" {
             // Served by the front proxy as the error page for a refused decoy path.
             let bait = decoy::render(request.target.split('?').next().unwrap_or(""), &published.config.honeytokens);
             let status = bait.get("status").and_then(Value::as_u64).unwrap_or(200);
@@ -282,11 +309,12 @@ impl Front {
             let body = bait.get("body").and_then(Value::as_str).unwrap_or("");
             return (answer(&format!("{status} OK"), &[("Content-Type", content_type)], connection, body.as_bytes()), lasting);
         }
+        let allowed = if proxy == "envoy" { "200 OK" } else { "204 No Content" };
         let judged = catch_unwind(AssertUnwindSafe(|| self.judge(&request)));
         let Ok((decision, event)) = judged else {
             // As the Python endpoint does when the guard itself fails: the service stays up.
             self.faults.fetch_add(1, Ordering::Relaxed);
-            return (answer("204 No Content", &[("X-Immunity-Action", "allow")], connection, b""), lasting);
+            return (answer(allowed, &[("X-Immunity-Action", "allow")], connection, b""), lasting);
         };
         if decision.enforced && decision.delay_ms > 0 && self.tarpits.fetch_update(Ordering::AcqRel, Ordering::Acquire, |held| (held < MAX_TARPITS).then_some(held + 1)).is_ok() {
             std::thread::sleep(Duration::from_millis(decision.delay_ms.clamp(0, 5000) as u64));
@@ -300,7 +328,7 @@ impl Front {
         if decision.reasons.is_empty() && decision.stage == "normal" && !decision.shed {
             self.engine.feedback(&event.id, None, Some(true));
         }
-        (answer("204 No Content", &[("X-Immunity-Action", "allow")], connection, b""), lasting)
+        (answer(allowed, &[("X-Immunity-Action", "allow")], connection, b""), lasting)
     }
 
     fn judge(&self, request: &Original) -> (Decision, Event) {

@@ -17,6 +17,7 @@ anything, which is what makes automatic promotion and vaccine packs safe to offe
 from __future__ import annotations
 
 import fnmatch
+import math
 import operator
 import re
 from dataclasses import dataclass, field
@@ -192,9 +193,9 @@ def _scalar(op: str, actual: Any, expected: Any) -> bool:
     if op in ("gt", "ge", "lt", "le"):
         try:
             a, e = float(actual), float(expected)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return False
-        return {"gt": a > e, "ge": a >= e, "lt": a < e, "le": a <= e}[op]
+        return math.isfinite(a) and math.isfinite(e) and {"gt": a > e, "ge": a >= e, "lt": a < e, "le": a <= e}[op]
     text = str(actual)
     if op == "eq":
         return text == str(expected)
@@ -332,9 +333,9 @@ def _compile_scalar(op: str, expected: Any) -> Callable[[Any], bool]:
         def number(actual: Any) -> bool:
             try:
                 a, e = float(actual), float(expected)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return False
-            return compare(a, e)
+            return math.isfinite(a) and math.isfinite(e) and compare(a, e)
         return number
     if op == "in":
         among = frozenset(str(e) for e in expected)
@@ -508,6 +509,15 @@ def _only_python_decides(parsed: Any) -> str | None:
 def lint(data: dict[str, Any], allow_regex: bool = True) -> list[str]:
     """Validate a rule dictionary. An empty list means it is safe to load."""
     problems: list[str] = []
+    if not isinstance(data, dict):
+        return ["rule must be an object"]
+    for key in ("title", "id"):
+        if key in data and not isinstance(data[key], str):
+            problems.append(f"'{key}' must be text")
+    for key in ("labels", "taxonomy"):
+        values = data.get(key, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            problems.append(f"'{key}' must be a list of strings")
     for key in ("id", "title", "match"):
         if not data.get(key):
             problems.append(f"missing '{key}'")
@@ -522,7 +532,7 @@ def lint(data: dict[str, Any], allow_regex: bool = True) -> list[str]:
     if data.get("scope", "all") not in SCOPES:
         problems.append(f"unknown scope {data.get('scope')!r}")
     danger = data.get("danger", 0)
-    if not isinstance(danger, (int, float)) or not 0 <= danger <= 100:
+    if type(danger) not in (int, float) or not 0 <= danger <= 100:
         problems.append("danger must be between 0 and 100")
     count = [0]
     if isinstance(data.get("match"), dict):
@@ -561,6 +571,14 @@ def _lint_node(node: Any, problems: list[str], count: list[int], allow_regex: bo
     op = node.get("op", "eq")
     if op not in SCALAR_OPS + LIST_OPS:
         problems.append(f"unknown op {op!r}")
+    if isinstance(op, str) and op in _COMPARE:
+        value = node.get("value")
+        try:
+            finite = type(value) in (int, float, str) and math.isfinite(float(value))
+        except (ValueError, OverflowError):
+            finite = False
+        if not finite:
+            problems.append(f"'{op}' needs a finite numeric value")
     if op in ("in", "has_any", "has_all") and not isinstance(node.get("value"), list):
         problems.append(f"op '{op}' needs a list value")
     if op == "regex":

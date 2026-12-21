@@ -101,6 +101,28 @@ def _incoming():
         yield parse(raw)
 
 
+def _collect(config, source, stream):
+    """Isolate bad individual source records. Keep configuration and output failures fatal."""
+    adapters.validate_ingress(config)
+    adapters._source(config, source)
+    rejected = 0
+    while raw := stream.readline(MAX_BODY + 1):
+        try:
+            if len(raw) > MAX_BODY:
+                while raw and not raw.endswith(b"\n"):
+                    raw = stream.readline(MAX_BODY + 1)
+                raise Refused("oversized evidence row")
+            event = adapters.normalize(config, source, parse(raw))
+        except (ValueError, TypeError, KeyError, OverflowError, AttributeError, IndexError, RecursionError):
+            rejected += 1
+            if rejected == 1:
+                print("control: invalid evidence row skipped", file=sys.stderr)
+            continue
+        if event:
+            _emit(adapters.seal(config, event))
+    require(not rejected, f"rejected evidence rows: {rejected}")
+
+
 def _serve(site, args):
     require(.1 <= args.interval <= 10, "polling interval must be 0.1 to 10 seconds")
     http = gates.server(site, args.port) if args.port is not None else None
@@ -172,11 +194,7 @@ def _execute(args):
             _emit(frame)
         return
     if op == "collect":
-        adapters.validate_ingress(config)
-        for row in _incoming():
-            event = adapters.normalize(config, args.source, row)
-            if event:
-                _emit(adapters.seal(config, event))
+        _collect(config, args.source, sys.stdin.buffer)
         return
     if op == "validate":
         return release.validate(read(args.candidate), read(args.evidence), config, args.key, time.time(),

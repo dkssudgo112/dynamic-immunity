@@ -769,6 +769,7 @@ def _path_like(text: str) -> bool:
 # ── the question ──────────────────────────────────────────────────────────────────────────────────
 @dataclass
 class Finding:
+    commands: list[tuple[str, list[str]]] = field(default_factory=list)
     remote_exec: bool = False
     why: str = ""
     downloads: list[str] = field(default_factory=list)    # files this command line downloads
@@ -889,6 +890,8 @@ def _script(script: Script, finding: Finding, ps: bool, depth: int) -> None:
 
 
 def _simple(simple: Simple, info: Info, finding: Finding, ps: bool, depth: int) -> None:  # noqa: C901
+    if info.program:
+        finding.commands.append((info.program, [w.text for w in info.args]))
     finding.writes.extend(target.text for op, target in simple.redirects if ">" in op)
     program = info.program
     if program in {"cp", "copy", "copy-item", "install", "mv", "move", "move-item", "tee", "sed",

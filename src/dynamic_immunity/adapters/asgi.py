@@ -36,7 +36,8 @@ class ImmunityMiddleware:
         self._tarpits = 0       # responses being slowed down right now; see MAX_TARPITS in the WSGI adapter
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope.get("type") != "http":
+        websocket = scope.get("type") == "websocket"
+        if not websocket and scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
         engine = self.engine
@@ -47,7 +48,7 @@ class ImmunityMiddleware:
         # Keep the entire crossing message for replay, but inspect only its prefix.
         messages: deque[dict[str, Any]] = deque()
         body = bytearray()
-        while len(body) < limit:
+        while not websocket and len(body) < limit:
             message = await receive()
             messages.append(message)
             if message["type"] != "http.request":
@@ -66,17 +67,20 @@ class ImmunityMiddleware:
         loop = asyncio.get_running_loop()
         try:
             target = scope.get("path", "/")
-            if scope.get("query_string"):
-                target += "?" + scope["query_string"].decode("latin-1")
             client = scope.get("client") or ("0.0.0.0", 0)
             ip = client_address(client[0], headers.get("x-forwarded-for", ""), engine.config["server"])
-            event = http_event(scope.get("method", "GET"), target, headers, bytes(body), ip)
+            event = http_event(scope.get("method", "GET"), target, headers, bytes(body), ip,
+                               query_string=scope.get("query_string", b"").decode("latin-1"))
             decision = await loop.run_in_executor(None, engine.evaluate, event)
         except Exception as exc:  # fail open
             notify.emit(engine.home, "guard-failure", {"where": "asgi", "error": type(exc).__name__})
             await self.app(scope, replay, send)
             return
 
+        if websocket and decision.blocked:
+            if (await receive())["type"] == "websocket.connect":
+                await send({"type": "websocket.close", "code": 1008})
+            return
         if self.authenticated_user:
             try:
                 identity = self.authenticated_user(scope)
@@ -85,7 +89,7 @@ class ImmunityMiddleware:
                     await loop.run_in_executor(None, engine.record_workflow, event, decision, identity, self.workflow(scope))
             except Exception as exc:
                 notify.emit(engine.home, "guard-failure", {"where": "asgi-account", "error": type(exc).__name__})
-        if decision.enforced:
+        if decision.enforced and not websocket:
             if decision.delay_ms and self._tarpits < MAX_TARPITS:
                 self._tarpits += 1
                 try:

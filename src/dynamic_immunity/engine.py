@@ -207,6 +207,8 @@ class Engine:
                 except (OSError, ValueError):
                     continue
                 for data in loaded if isinstance(loaded, list) else [loaded]:
+                    if not isinstance(data, dict):
+                        continue
                     data.setdefault("origin", "operator")
                     if not lint(data) and data["id"] not in disabled:
                         rules.append(Rule.from_dict(data))
@@ -233,6 +235,7 @@ class Engine:
             if not (profile and getattr(self, "_web_profile", None) and self._web_profile.model == profile.model):
                 self._web_profile = profile
             self._rules = rules
+            self._faulted_rules: set[int] = set()
             self._ruleset = (rules, {})
             self._version = self.store.get("rules_version", 0)
             self._fever_until = float(self.store.get("fever_until", 0.0))
@@ -658,30 +661,38 @@ class Engine:
             elif event.surface == "agent":
                 self._agent_reflexes(event, primary, stage_before, reasons)
             for rule in self._candidates(event.surface, view):
-                if not rule.matches(view):
+                if id(rule) in self._faulted_rules:
                     continue
-                if rule.state == "observing":
-                    observed.append(rule.id)
-                    # Optional: a rule written from an attack recorded here already refuses clients without
-                    # standing while it observes. An agent that keeps trying within the hour does not wait
-                    # for the observation period; clients in good standing are not touched until it is over.
-                    if not (rule.proven and standing != "clean" and event.surface == "server"
-                            and self.config["learning"].get("contain_while_observing")):
+                try:
+                    if not rule.matches(view):
                         continue
-                if rule.origin in LEARNED_ORIGINS and standing == "clean":
-                    if rule.scope != "untrusted":
-                        doubted.append(rule.id)
-                    elif self._take_pass(primary, rule.id, now):
-                        spared.append(rule.id)
-                        continue
-                action = rule.action
-                if action == "deny" and event.surface == "agent" and rule.origin in LEARNED_ORIGINS and \
-                        rule.scope == "untrusted":
-                    # Its effect on legitimate use is not known, and on this surface a person can be asked.
-                    # A headless agent has nobody to ask, and "ask" becomes "deny" further down.
-                    action = "ask"
-                reasons.append(Reason(rule.id, rule.title, action, float(rule.danger), rule.origin,
-                                      list(rule.taxonomy)))
+                    if rule.state == "observing":
+                        observed.append(rule.id)
+                        # Optional: a rule written from an attack recorded here already refuses clients without
+                        # standing while it observes. An agent that keeps trying within the hour does not wait
+                        # for the observation period; clients in good standing are not touched until it is over.
+                        if not (rule.proven and standing != "clean" and event.surface == "server"
+                                and self.config["learning"].get("contain_while_observing")):
+                            continue
+                    if rule.origin in LEARNED_ORIGINS and standing == "clean":
+                        if rule.scope != "untrusted":
+                            doubted.append(rule.id)
+                        elif self._take_pass(primary, rule.id, now):
+                            spared.append(rule.id)
+                            continue
+                    action = rule.action
+                    if action == "deny" and event.surface == "agent" and rule.origin in LEARNED_ORIGINS and \
+                            rule.scope == "untrusted":
+                        # Its effect on legitimate use is not known, and on this surface a person can be asked.
+                        # A headless agent has nobody to ask, and "ask" becomes "deny" further down.
+                        action = "ask"
+                    reasons.append(Reason(rule.id, rule.title, action, float(rule.danger), rule.origin,
+                                          list(rule.taxonomy)))
+                except Exception as exc:
+                    # A broken predicate cannot cancel the rest of the decision or flood the notifier.
+                    self._faulted_rules.add(id(rule))
+                    notify.emit(self.home, "guard-failure", {
+                        "where": "rule", "rule": rule.id, "error": type(exc).__name__})
             if event.surface == "server" and self._web_profile:
                 from .innate.web_profile import RULE_ID, TITLE
                 if self._web_profile.matches(view, primary["key"], now, dry=dry) and not any(
@@ -746,7 +757,7 @@ class Engine:
         key = primary["key"]
         decoy = None
 
-        if view.get("unreadable"):
+        if view.get("unreadable") or view.get("query_over_limit"):
             reasons.append(Reason("reflex.unreadable", "A request the guard could not read", "deny", 30.0,
                                   "reflex", ["CWE-20"]))
 

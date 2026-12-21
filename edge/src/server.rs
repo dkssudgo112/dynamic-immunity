@@ -441,7 +441,12 @@ impl Edge {
         let mut buffer: Vec<u8> = Vec::with_capacity(4096);
         let mut raw_head: Vec<u8> = Vec::with_capacity(2048);
         loop {
-            let Some(head_len) = read_head(&mut stream, &mut buffer) else { return };
+            let Some(head_len) = read_head(&mut stream, &mut buffer) else {
+                if buffer.len() > MAX_HEAD {
+                    let _ = stream.write_all(&own_answer("403 Forbidden", "deny", "unreadable", "Connection: close\r\n"));
+                }
+                return;
+            };
             raw_head.clear();
             raw_head.extend(buffer.drain(..head_len));
             let head = parse_head(&raw_head);
@@ -465,6 +470,10 @@ impl Edge {
         let connection = head.connection_line();
         if head.method == b"GET" && head.path.split(|byte| *byte == b'?').next() == Some(b"/immunity/edge") {
             return (self.report(connection), lasting);
+        }
+        if head.header("x-original-uri").is_some() && ["x-forwarded-uri", "x-forwarded-method", "x-forwarded-host"]
+            .iter().any(|name| head.header(name).is_some()) {
+            return (own_answer("403 Forbidden", "deny", "mixed", connection), lasting);
         }
         let mut rate = None;
         if let Some(request) = head.check() {

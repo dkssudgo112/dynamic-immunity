@@ -434,7 +434,7 @@ fn connection_line(head: &Head) -> &'static str {
 /// names a host as well, which a server may take in place of `Host`; the name of an authority
 /// (CONNECT) is no request for the application at all.
 fn forwardable(head: &Head) -> bool {
-    head.path.starts_with(b"/") || (head.path == b"*" && head.method == b"OPTIONS")
+    !head.path.contains(&b'#') && (head.path.starts_with(b"/") || (head.path == b"*" && head.method == b"OPTIONS"))
 }
 
 /// How long a client may take over the parts of a request.
@@ -1689,8 +1689,8 @@ mod tests {
     #[test]
     fn targets_that_name_something_of_the_application() {
         let goes = |line: &str| forwardable(&parse_head(format!("{line}\r\n\r\n").as_bytes()));
-        assert!(goes("GET / HTTP/1.1") && goes("GET //a//b?c#d HTTP/1.1") && goes("OPTIONS * HTTP/1.1") && goes("CONNECT /x HTTP/1.1"));
-        let others = ["GET * HTTP/1.1", "GET http://other.test/admin HTTP/1.1", "GET ws://x/admin HTTP/1.1", "CONNECT db:5432 HTTP/1.1", "GET admin HTTP/1.1"];
+        assert!(goes("GET / HTTP/1.1") && goes("GET //a//b?c%23d HTTP/1.1") && goes("OPTIONS * HTTP/1.1") && goes("CONNECT /x HTTP/1.1"));
+        let others = ["GET //a//b?c#d HTTP/1.1", "GET * HTTP/1.1", "GET http://other.test/admin HTTP/1.1", "GET ws://x/admin HTTP/1.1", "CONNECT db:5432 HTTP/1.1", "GET admin HTTP/1.1"];
         for line in others.into_iter().chain(["GET immunity:edge HTTP/1.1", "GET ?a=1 HTTP/1.1"]) {
             assert!(!goes(line), "{line}");
         }

@@ -100,7 +100,8 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         data["_author"] = author
     if contract:
         data["_contract"] = contract
-    data.setdefault("id", "ab-" + uuid.uuid4().hex[:10])
+    # A proposal is never an instruction to replace an existing DB row.
+    data["id"] = "ab-" + uuid.uuid4().hex[:10]
     data.setdefault("title", "Learned rule")
     data["origin"] = origin
     data["state"] = "candidate"
@@ -129,7 +130,6 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
                 "state": existing["state"], "reason": f"same rule already {existing['state']}", "replay": None}
     if existing:
         # A new generation has its own counters, observation window and audit identity.
-        data["id"] = "ab-" + uuid.uuid4().hex[:10]
         evidence = fresh
 
     # Requests that are known to be legitimate: named by an operator, read from the application's code
@@ -194,6 +194,9 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         record["note"] = reason
     record["rule"]["state"] = record["state"]
     with engine.store.atomic():
+        engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (data["id"],))
+        if engine.store.antibody(data["id"]) is not None:
+            return _refused(data, "rule identifier already allocated")
         if existing:
             # Do not race a second proposal, withdrawal or operator veto.
             claimed = engine.store._run(

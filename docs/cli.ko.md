@@ -70,7 +70,7 @@ immunity proxy --help
 
 ### `dashboard`
 
-루프백에서 운영 대시보드를 엽니다. 해당 프로세스의 Prometheus 지표도 조회할 수 있습니다.
+루프백 대시보드를 운영자 터미널에서 시작합니다. 최초 5분 이내에 터미널의 일회용 코드를 입력하세요. 로그인은 해당 브라우저 탭에서 1시간 동안 유효합니다. 조회·결정 API와 지표도 인증을 요구합니다. 터미널이 없는 프로세스는 코드를 로그에 남기지 않습니다. 채널 승인자가 지정된 요청은 해당 채널에서 결정합니다.
 
 `immunity dashboard [OPTIONS]`
 
@@ -147,6 +147,7 @@ immunity proxy --help
 | 옵션 | 동작과 값 |
 |---|---|
 | `--prepare SECONDS` | 본문이 필요 없는 시작 검사 대기 시간(초) |
+| `--proxy PROXY` | 이 리스너가 신뢰할 프록시 종류를 고정합니다. `server.authz_proxy` 기본값은 `nginx`입니다. Traefik과 Envoy는 각각 `traefik`, `envoy`를 지정합니다. |
 | `--listen LISTEN` | 리스너 바인딩 주소 · 기본값 `127.0.0.1:9191` |
 | `--edge` | 별도 Edge용 정책 파일과 이벤트 기록을 동기화 |
 | `--engine ENGINE` | HTTP 엔진 선택. 자동 모드는 지원되는 환경에서 사용 가능한 Edge 우선 · `auto`(기본값), `edge`, `python` |
@@ -226,7 +227,7 @@ Claude Code 설정을 출력합니다. 쓰기를 선택하면 기존 설정을 �
 
 ### `hook`
 
-표준 입력에서 Claude Code 이벤트를 읽습니다. 환경 변수 또는 프로젝트에서 설정 위치를 찾습니다.
+설치 시 인터프리터와 가드 홈의 절대 경로를 저장합니다. 이전 설치는 신뢰하는 디렉터리에서 `immunity --home GUARD_HOME install-hooks --write`로 갱신합니다. 사용자 설치는 `--scope user`를 추가합니다. 홈을 지정하지 않은 수동 호출은 `IMMUNITY_HOME` 또는 사용자 홈의 `.immunity`만 사용합니다. 가까운 다른 설정이나 손상된 설정이 있으면 실행 전에 확인을 요청합니다. 인식된 에이전트 세션에서는 운영자 변경 명령을 거부합니다.
 
 `immunity hook`
 

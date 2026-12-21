@@ -102,6 +102,8 @@ immunity demo dashboard
 
 ## 배포와 연동
 
+**기존 설치 전환**  [Claude Code 훅을 다시 등록](docs/cli.ko.md#install-hooks)하고, Traefik과 Envoy에서는 [프록시 종류](docs/cli.ko.md#authz)를 지정하세요. [대시보드](docs/cli.ko.md#dashboard)는 터미널 일회용 코드로 로그인합니다. Fleet은 응답 인증을 위해 허브부터 업데이트하세요.
+
 새 디렉터리에서 설정과 기록을 저장할 공간을 초기화합니다. 기본값은 차단 모드인 `enforce`입니다. 아래 명령은 관찰 모드로 시작하고 모델 호출을 끕니다.
 
 ```sh

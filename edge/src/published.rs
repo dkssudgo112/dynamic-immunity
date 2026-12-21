@@ -69,6 +69,7 @@ pub struct Config {
     /// `server.trust_forwarded_for`: a proxy stands in front, and the client is the address it
     /// added to `X-Forwarded-For`.
     pub trust_forwarded_for: bool,
+    pub authz_proxy: &'static str,
     /// `server.forwarded_hops`: how many proxies in front each add an address; the client's is that
     /// many from the end. One, unless the configuration names a number of one or more.
     pub forwarded_hops: usize,
@@ -234,6 +235,15 @@ fn config(policy: &Json) -> Result<Config, String> {
             None => 1_048_576,
         },
         trust_forwarded_for: at.truthy("server.trust_forwarded_for"),
+        authz_proxy: match at.find("server.authz_proxy") {
+            None => "nginx",
+            Some(value) => match value.as_str() {
+                Some("nginx") => "nginx",
+                Some("traefik") => "traefik",
+                Some("envoy") => "envoy",
+                _ => return Err("unknown server.authz_proxy".into()),
+            },
+        },
         // `max(1, int(value or 1))`, and 1 where `int` raises.
         forwarded_hops: match at.find("server.forwarded_hops") {
             Some(Json::Big(digits)) if !digits.starts_with('-') => usize::MAX,

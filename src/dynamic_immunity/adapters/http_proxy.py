@@ -222,6 +222,8 @@ class GuardHandler(BaseHTTPRequestHandler):
             return 400, "The version is neither HTTP/1.1 nor HTTP/1.0"
         if any(ord(char) < 33 or ord(char) == 127 for char in target):
             return 400, "The target has a control character in it"
+        if "#" in target:
+            return 400, "Fragments are not valid request targets"
         if not target.startswith("/") and not (target == "*" and method == "OPTIONS"):
             # ``http://host/path``, ``ws://host/path``: servers differ in what they take for the path.
             return 400, "The target is not a path"

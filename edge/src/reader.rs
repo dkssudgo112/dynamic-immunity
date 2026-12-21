@@ -180,24 +180,27 @@ fn invisible(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
 }
 
-/// `_SQL_COMMENT.sub(" ", text)`: each `/*` up to the next `*/` becomes one space.
+/// Like normalize._fold_comments, preserve value boundaries and conditional SQL.
 fn without_comments(text: &str) -> Cow<'_, str> {
-    let Some(mut at) = text.find("/*") else { return Cow::Borrowed(text) };
-    let mut out = String::new();
-    let mut copied = 0;
-    while let Some(close) = text[at + 2..].find("*/") {
-        out.push_str(&text[copied..at]);
-        out.push(' ');
-        copied = at + 2 + close + 2;
-        match text[copied..].find("/*") {
-            Some(next) => at = copied + next,
-            None => break,
+    if !text.contains("/*") { return Cow::Borrowed(text) }
+    let mut out = String::with_capacity(text.len());
+    for mut part in text.split_inclusive(['&', ';', '"', '\r', '\n']) {
+        while let Some(at) = part.find("/*") {
+            let body = &part[at + 2..];
+            let Some(end) = body.find("*/") else { break };
+            out.push_str(&part[..at]);
+            out.push(' ');
+            let inside = &body[..end];
+            if let Some(code) = inside.strip_prefix('!').or_else(|| inside.strip_prefix("M!"))
+                .or_else(|| inside.strip_prefix("m!")) {
+                let digits = code.bytes().take_while(u8::is_ascii_digit).count();
+                out.push_str(if matches!(digits, 5 | 6) { &code[digits..] } else { code });
+                out.push(' ');
+            }
+            part = &body[end + 2..];
         }
+        out.push_str(part);
     }
-    if copied == 0 {
-        return Cow::Borrowed(text); // a comment that is never closed is not one
-    }
-    out.push_str(&text[copied..]);
     Cow::Owned(out)
 }
 
@@ -1184,6 +1187,9 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     view.insert("has_null".to_string(), Value::Bool(null));
     view.insert("ip".to_string(), Value::String(client_ip.to_string()));
     view.insert("_secrets".to_string(), Value::String(secret_text));
+    if raw_query.chars().count() > MAX_FIELD || query_sent.chars().count() > MAX_FIELD {
+        view.insert("query_over_limit".to_string(), Value::Bool(true));
+    }
     if let Some(kept) = kept {
         view.insert("_kept".to_string(), kept);
     }

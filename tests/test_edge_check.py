@@ -213,19 +213,16 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
         """What the edge made of the checks that came after the others, by itself."""
         answers = [answer for answer, kind in zip(self.answers["edge"], self.kinds) if kind == "more"]
         allowed, denied = (204, "allow"), (403, "deny")
-        self.assertEqual(answers, [denied, denied, allowed, allowed, allowed] + [allowed] * 8 + [denied, allowed, allowed])
+        self.assertEqual(answers, [denied, denied, allowed, denied, allowed] + [denied] * 10 + [allowed])
         time.sleep(0.2)
         there = Engine(self.homes["edge"])
         try:
             for engine in (self.engine, there):
-                # The client is the last address of X-Forwarded-For, or the one the proxy set.
-                for known in ("192.0.2.206", "192.0.2.207", "192.0.2.208", "192.0.2.209", "192.0.2.212", "192.0.2.213", "192.0.2.214", "127.0.0.1"):
-                    self.assertGreater(engine.store.principal(f"ip:{known}")["hits"], 0, known)
-                # What the client wrote before it is nobody, and so is nothing at all.
-                for nobody in ("198.18.0.1", "198.18.0.2", "198.18.0.3", "198.18.0.4", "198.18.0.5", "192.0.2.210", "192.0.2.211", ""):
-                    self.assertEqual(engine.store.principal(f"ip:{nobody}")["hits"], 0, nobody)
-                self.assertEqual(engine.store.principal("ip:127.0.0.1")["hits"], 4)        # the four checks that named no address
-                self.assertGreater(engine.store.principal("ip:192.0.2.212")["danger"], 0)
+                # This listener is pinned to nginx. No attribution to conflicting or unselected headers.
+                for index in (203, 205, 214):
+                    self.assertGreater(engine.store.principal(f"ip:192.0.2.{index}")["hits"], 0)
+                for index in range(206, 214):
+                    self.assertEqual(engine.store.principal(f"ip:192.0.2.{index}")["hits"], 0)
                 self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.201")), "blocked")
                 self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.202")), "blocked")
         finally:
@@ -267,7 +264,7 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
 class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
     """Two proxies stand in front of the guard and each adds an address: the client's is the second from the end."""
 
-    settings: ClassVar[dict] = {"server": {**TheEdgeAnswersAsTheEngineDoes.settings["server"], "forwarded_hops": 2}}
+    settings: ClassVar[dict] = {"server": {**TheEdgeAnswersAsTheEngineDoes.settings["server"], "forwarded_hops": 2, "authz_proxy": "traefik"}}
     events_at_least, shadow_lines_at_least = 3, 5
 
     @classmethod
@@ -277,7 +274,7 @@ class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
 
     def test_the_checks_were_of_every_kind(self):
         allowed, denied = (204, "allow"), (403, "deny")
-        self.assertEqual(self.answers["edge"], [allowed] * 6 + [denied] * 5 + [allowed, allowed, denied])
+        self.assertEqual(self.answers["edge"], [allowed] * 6 + [denied] * 5 + [allowed, denied, denied])
 
     def test_a_header_that_comes_twice_and_the_address_in_every_shape(self):
         time.sleep(0.2)
@@ -286,7 +283,7 @@ class BehindTwoProxies(TheEdgeAnswersAsTheEngineDoes):
             for engine in (self.engine, there):
                 known = {state["key"] for state in engine.store.principals(limit=1000) if state["key"].startswith("ip:")}
                 self.assertEqual(known, {"ip:192.0.2.231", "ip:192.0.2.232", "ip:192.0.2.233", "ip:192.0.2.234", "ip:127.0.0.1", "ip:192.0.2.235",
-                                         "ip:10.0.0.3", "ip:192.0.2.236", "ip:192.0.2.237"})
+                                         "ip:10.0.0.3", "ip:192.0.2.237"})
                 self.assertEqual(engine.stage_of(engine.store.principal("ip:192.0.2.235")), "blocked")
                 self.assertEqual(engine.store.principal("ip:127.0.0.1")["hits"], 2)
         finally:

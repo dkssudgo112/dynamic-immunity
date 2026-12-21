@@ -274,6 +274,10 @@ class Outbox:
             return False
         now = self.clock()
         self._expire(now)
+        if route == "dashboard":
+            record = self.get(str(approval_id))
+            if not record or record["route"] != "local" or any(record["approvers"].values()):
+                return False
         return self._resolve(str(approval_id), word, actor, route, now)
 
     def withdraw(self, approval_id: str) -> bool:

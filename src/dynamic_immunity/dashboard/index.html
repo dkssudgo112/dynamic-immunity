@@ -77,6 +77,13 @@
   button:hover { filter: brightness(1.2); }
   .empty { color: var(--muted); padding: 16px 0; text-align: center; }
   .alerts div { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  #login { max-width: 390px; margin: 12vh auto; padding: 28px; display: grid; gap: 14px; }
+  #login h2 { margin: 0; }
+  #login label { color: var(--muted); }
+  #login input { width: 100%; box-sizing: border-box; color: var(--text); background: var(--bg);
+                 padding: 11px; border-radius: 6px; border: 1px solid var(--line); font-family: var(--mono); }
+  #login button { padding: 11px; background: var(--cyan); color: var(--bg); font-weight: 650; }
+  #login-error { color: var(--amber); }
 </style>
 </head>
 <body>
@@ -88,7 +95,14 @@
   <span class="pill fever" id="fever" hidden>fever: sensitivity raised</span>
   <span class="pill" id="defender"><span class="dot"></span><span id="defender-text">AI defender</span></span>
 </header>
-<main>
+<form id="login" class="card" method="post">
+  <h2>Operator sign-in</h2>
+  <label for="code">Enter the one-time code printed in the dashboard terminal. It expires after five minutes.</label>
+  <input id="code" required type="password" autocomplete="off" maxlength="128" autofocus>
+  <button type="submit">Open dashboard</button>
+  <span role="alert" id="login-error"></span>
+</form>
+<main hidden>
   <section class="card span-4">
     <h2>Immune strength</h2>
     <div class="score">
@@ -137,14 +151,45 @@
   </section>
 </main>
 <script>
-const TOKEN = "__TOKEN__";
+let TOKEN = sessionStorage.getItem("operator") || "";
+const main = document.querySelector("main");
 let selected = null;
 const $ = id => document.getElementById(id);
 // Every value from the server may contain text an attacker wrote, so nothing is ever inserted as HTML.
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
 function tag(value) { return el("span", "tag t-" + (value || "none"), value || "–"); }
 function ago(ts, now) { const s = Math.max(0, Math.round(now - ts)); if (s >= 86400) return Math.floor(s / 86400) + "d"; if (s >= 3600) return Math.floor(s / 3600) + "h"; if (s >= 60) return Math.floor(s / 60) + "m"; return s + "s"; }
-async function get(path) { const r = await fetch(path, { cache: "no-store" }); return r.json(); }
+async function get(path) {
+  const response = await fetch(path, {cache: "no-store", headers: {"X-Immunity-Token": TOKEN}});
+  if (response.status === 403) {
+    sessionStorage.removeItem("operator");
+    location.reload();
+  }
+  if (!response.ok) throw new Error("Could not load dashboard");
+  return response.json();
+}
+function openDashboard() {
+  $("login").hidden = true;
+  main.hidden = false;
+  refresh();
+  setInterval(refresh, 3000);
+}
+$("login").onsubmit = async event => {
+  event.preventDefault();
+  const code = $("code").value.trim();
+  $("code").value = "";
+  try {
+    const response = await fetch("/api/session", {
+      method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({code})
+    });
+    if (!response.ok) throw new Error();
+    TOKEN = (await response.json()).token;
+    sessionStorage.setItem("operator", TOKEN);
+    openDashboard();
+  } catch (_) {
+    $("login-error").textContent = "Code invalid or expired. Check the dashboard terminal.";
+  }
+};
 function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
 async function decide(id, decision) {
@@ -407,6 +452,10 @@ function reviewCard(p) {
     buttons.append(button);
   }
   card.append(input,buttons,status);
+  if (p.route !== "local") {
+    card.append(el("p","muted","A designated approver must decide in the configured channel."));
+    return card;
+  }
   const decisions = el("div","review-buttons decision");
   for (const [action,label,style] of [["approved","Approve","ok"],["denied","Deny","no"]]) {
     const button = el("button",style,label);
@@ -451,7 +500,7 @@ async function refresh() {
     }
   } catch (e) { /* the next tick retries */ }
 }
-refresh(); setInterval(refresh, 3000);
+if (TOKEN) openDashboard();
 </script>
 </body>
 </html>

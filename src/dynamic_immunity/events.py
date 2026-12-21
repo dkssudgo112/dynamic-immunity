@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlsplit
 
-from .normalize import has_null, norm_text, path_details, path_template, truncate
+from .normalize import MAX_FIELD, has_null, norm_text, path_details, path_template, truncate
 
 # In this order: ``_secrets`` joins their values, and two processes should build the same text.
 SECRET_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie")
@@ -508,6 +508,7 @@ def http_event(
     body: bytes | str = b"",
     client_ip: str = "0.0.0.0",
     *,
+    query_string: str | None = None,
     dry_run: bool = False,
     ts: float | None = None,
 ) -> Event:
@@ -518,7 +519,7 @@ def http_event(
     A request that cannot be read comes back as an event that says so, and the engine refuses it.
     """
     try:
-        return _http_event(method, target, headers, body, client_ip, dry_run=dry_run, ts=ts)
+        return _http_event(method, target, headers, body, client_ip, query_string=query_string, dry_run=dry_run, ts=ts)
     except Exception as exc:
         view = {"method": str(method).upper()[:32], "path": "/", "path_clean": "/", "path_template": "/",
                 "query": "", "target": "/", "body": "", "headers": {}, "ua": "", "host": "", "content_type": "",
@@ -535,14 +536,17 @@ def _http_event(
     body: bytes | str = b"",
     client_ip: str = "0.0.0.0",
     *,
+    query_string: str | None = None,
     dry_run: bool = False,
     ts: float | None = None,
 ) -> Event:
     lowered = {str(k).lower(): truncate(str(v), 2048) for k, v in headers.items()}
-    raw_path, raw_query = split_target(target)
+    # Gateways already split and decoded the path. A literal '?' or '#' there is path data.
+    raw_path, raw_query = split_target(target) if query_string is None else (target, query_string)
     path, path_clean, path_has_null = path_details(raw_path)
     # For absolute targets, fragments and queries keep checking the entire original target.
-    target_has_null = path_has_null if target == raw_path else has_null(target)
+    target_has_null = (path_has_null or has_null(raw_query)) if query_string is not None else (
+        path_has_null if target == raw_path else has_null(target))
     # Rules see the query whole. What is kept of it is another matter, as with a body.
     query_sent, query_kept = _query(raw_query)
     query = norm_text(query_sent, plus=True)
@@ -601,6 +605,8 @@ def _http_event(
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
     }
+    if len(raw_query) > MAX_FIELD or len(query_sent) > MAX_FIELD:
+        view["query_over_limit"] = True
     if query_kept != query_sent or args_kept != args:
         # What ``stored_view`` puts in the place of these fields: the same without the values of
         # parameters whose names look like credentials.
@@ -631,6 +637,7 @@ def tool_event(
         tool, tool_input, cwd=cwd, annotations=annotations or {},
         egress_allow=set(agent_config.get("egress_allow", [])),
         trusted_mcp=set(agent_config.get("trusted_mcp", [])),
+        guard_home=agent_config.get("_guard_home", ""),
     )
     view["source"] = source
     view["cwd"] = cwd

@@ -36,7 +36,7 @@ immunity authz --listen 127.0.0.1:9191 --dashboard 9190
 immunity authz --print-nginx
 ```
 
-Your existing proxy keeps handling TLS, WebSockets and large transfers and asks this endpoint, per request, whether to forward. It answers 204 (forward) or 403 (refuse). The nginx snippet uses `auth_request`, serves decoys through an internal location, and forwards to your upstream when the endpoint cannot be reached, so the guard failing does not take the site down.
+Your existing proxy keeps handling TLS, WebSockets and large transfers and asks this endpoint, per request, whether to forward. It answers 204 for nginx and Traefik, 200 for Envoy HTTP authorization, or 403 to refuse. The nginx snippet uses `auth_request`, serves decoys through an internal location, and forwards to your upstream when the endpoint cannot be reached, so the guard failing does not take the site down.
 
 The snippet declares an `upstream` with `keepalive`, so nginx reuses its connections to the endpoint. Keep that: with a new connection for every check the endpoint answers about half as many ([performance.md](performance.md)).
 
@@ -45,6 +45,13 @@ Limits of this mode: request bodies are not seen, and the response status is not
 A check the endpoint cannot read (a hundred header lines or more, a header line longer than 64 KB) is refused, not answered with an error: the snippet forwards on errors, and that must not be a way past the guard.
 
 **Who judges.** If `immunity-edge` is installed or built (`cargo build --release` in `edge/`), `immunity authz` has it judge: the same engine in Rust, on every core, answering on the same port, with the Python process beside it for the defender and the rules. Nothing in the nginx configuration changes. `--engine python` has the Python process judge, as it does when there is no edge; both work on the same store, so going back is that one option. [edge.md](edge.md) says how the two are kept alike, and [performance.md](performance.md) what each of them answers a second.
+
+Pin one proxy to each private listener. Use `server.authz_proxy` in the home or `immunity authz --proxy nginx|traefik|envoy` with one value. Keep clients away from the check listener. Install Python and the rebuilt Rust edge together.
+
+- **nginx** is the default. Regenerate the internal check location with `--print-nginx`. nginx must set the original method, URI and real IP and remove conflicting forwarded request fields. A supplied forwarded address never overrides that IP.
+- **[Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/forwardauth/)** uses the forwarded URI, method and address chain. Set the trusted hop count and restrict forwarded headers to those the application needs. Exclude nginx original request and real IP headers.
+- **[Envoy](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_authz/v3/ext_authz.proto)** uses the original check path and method for HTTP external authorization. Preserve the path. Do not route health checks or management calls to this listener as application exemptions.
+- The optional referral prefilter `serve` is for nginx. Its check head limit is 64 KiB. An oversized head gets a refusal. For the other contracts use the direct Python endpoint or `immunity-edge check` with a current policy.
 
 This is the recommended mode for GitLab-style deployments that already bundle nginx.
 
@@ -68,7 +75,8 @@ immunity defender run
 
 The proxy and middleware can inspect a body. The authorization endpoint behind nginx receives only the request metadata.
 
-- The reader inspects up to the first 64 KiB, subject to `server.max_inspect_bytes`, and matches about 16,000 normalized characters. Larger requests still get a prefix check.
+- A query exceeding 16,384 characters as received or reassembled is refused in enforcement mode. Header rules see the first **2,048 characters per value**. Enforce a matching limit upstream for fields whose suffix matters. Body inspection reads up to 64 KiB subject to `server.max_inspect_bytes` and normalizes up to 16,384 characters. Larger bodies receive a prefix check.
+- The WSGI middleware rejects unreadable or short framed bodies with 400. ASGI evaluates WebSocket connections before handoff. It does not inspect subsequent messages. The reverse proxies reject raw URI fragments.
 - The [ASGI middleware](../src/dynamic_immunity/adapters/asgi.py) reads [HTTP body messages](https://asgi.readthedocs.io/en/stable/specs/www.html#request-receive-event) even without a content length. The [WSGI middleware](../src/dynamic_immunity/adapters/wsgi.py) respects the [input boundary](https://peps.python.org/pep-3333/#input-and-error-streams) in `CONTENT_LENGTH`. Without a length, it reads only if the server sets `wsgi.input_terminated`. Both replay consumed bytes before the application reads the remainder. Set request timeouts at the serving layer.
 - The fields of a form (`x-www-form-urlencoded`, `multipart/form-data`) and the top level of a JSON body are parameters like those of the query. A rule that names a parameter finds it in any of them.
 - A file in a `multipart` form counts as the name it was sent under. Its content is not read: an upload is not a parameter, and rules written for text would misjudge a document. An application that parses uploaded files as input (JSON sent as a file part, for one) is not covered there.
@@ -92,9 +100,11 @@ The limit keeps the guard from adding delay. It does not make the process faster
 
 **With the edge judging**, the same settings mean the same, and three things are different. About twice as many requests are judged at a time as the machine has processors; the others wait, for at most `server.max_wait_ms`. A request there is no time for is still asked of the rules, which cost about a microsecond: one that a rule refuses is refused, and only the others get what `server.overload` says. And when the store cannot keep up with what is to be written (every request from a new address is a record), what was decided stands and the record is left out; `not_recorded` counts those. Under a flood of attacks from addresses nobody has seen, every one of them is refused.
 
-To see it happen, start the proxy or the endpoint with `--dashboard 9190` and read `http://127.0.0.1:9190/metrics`. It is in the text format Prometheus reads: decisions by outcome (`allowed`, `refused`, `refused_from_memory`, `not_judged`) since the process started, rules in force, clients by stage.
+Use the [dashboard](cli.md#dashboard) in an operator terminal. Its code is single use, expires after five minutes and is never embedded in HTML. API calls and `/metrics` require both the session cookie and the tab's request header. Previous unauthenticated scrapers will receive 403. Restart the dashboard in an operator terminal for a new session. When an embedded dashboard has no terminal, leave it private and use a standalone dashboard for human access. Per-process counters belong to the owning process.
 
 ### Several machines
+
+Upgrade the hub first. New nodes verify an authenticated response bound to their request and a fresh challenge. They reject unsigned replies from older hubs. A shared fleet secret still represents full membership. Keep nodes on a trusted network, use TLS, and separate fleets with different operators.
 
 A site on several machines behind a load balancer runs the guard on each of them, with a store of its own, and connects them: `immunity fleet serve` on the machine where the defender runs, `immunity fleet join URL` on the others. A client blocked on one is blocked on all within seconds, rules are written once, and the defender sees an attack wherever it arrived. [fleet.md](fleet.md) has the setup and what to know before relying on it.
 
@@ -110,7 +120,9 @@ immunity install-hooks --write --scope user
 
 The hook runs before and after every tool call. It answers `deny` or `ask` when it objects and stays silent otherwise, so Claude Code's own permission prompts are unaffected. If the hook itself fails, it answers `ask`.
 
-On Windows the hook command is `python -m dynamic_immunity hook` with the interpreter that ran `install-hooks`.
+Existing installations need a new `install-hooks --write` in their original scope. The generated command pins an isolated interpreter, module path and absolute home. Keep the policy and the guard home owned by the operator and unwritable by other accounts. Avoid symlinks for the selected directory and policy. A closer project policy cannot override the pin.
+
+Shell classification uses the parsed command, wrappers, nested calls and output destinations. The CLI also refuses operator mutations inside recognized agent sessions. This is defense in depth. A process sharing the operator account and unrestricted filesystem access is still privileged. Run untrusted automation under separate OS credentials with a protected policy and approval store. Text-only Codex completions require the same isolation flags as managed authors.
 
 Set `agent.headless` to `true` for unattended runs: every `ask` becomes `deny`.
 
@@ -212,7 +224,7 @@ Configure the upstream nginx binary in `feeds.nginx.binary` as an absolute path.
 
 For approval requests, set the registered update's `watch` to `{"source":"nginx","ecosystem":"nginx","package":"nginx"}` or an exact OSV binding such as `{"source":"osv","ecosystem":"PyPI","package":"examplepkg"}`. Register a `verify` argument array that checks the deployed service, plus an optional `rollback` array. Never put secrets in arguments shown for approval. If no single plan matches or a fix is unavailable, the operator receives a notice for investigation.
 
-Inspect the plan with `immunity approvals show ID`. Deciding via Slack, Discord, Telegram, the local dashboard or CLI resolves the same approval. Webhooks are outbound only. The worker claims an approved update before running it, checks the plan, verifies the result and reports any rollback. Investigate interrupted deployments manually. A started command is never retried automatically for the same approval ID.
+Inspect the plan with `immunity approvals show ID`. The dashboard can decide local requests. For a request assigned to chat approvers, use its designated channel. The trusted operator CLI retains its local override. Webhooks are outbound only. The worker claims an approved update before running it, checks the plan, verifies the result and reports any rollback. Investigate interrupted deployments manually. A started command is never retried automatically for the same approval ID.
 
 ### Supply-chain response
 

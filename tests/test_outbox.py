@@ -820,10 +820,11 @@ class ApprovalRules(OutboxCase):
         self.assertFalse(outbox.decide(approval_id, "maybe", "alice"))
         self.assertFalse(outbox.decide(approval_id, "approve", ""))
         self.assertFalse(outbox.decide("apr_0000000000", "approve", "alice"))
-        self.assertTrue(outbox.decide(approval_id, "deny", "alice", via="dashboard"))
+        self.assertFalse(outbox.decide(approval_id, "deny", "alice", via="dashboard"))
+        self.assertTrue(outbox.decide(approval_id, "deny", "alice", via="cli"))
         self.assertFalse(outbox.decide(approval_id, "approve", "bob"))
         approval = outbox.get(approval_id)
-        self.assertEqual((approval["decision"], approval["by"], approval["via"]), ("denied", "alice", "dashboard"))
+        self.assertEqual((approval["decision"], approval["by"], approval["via"]), ("denied", "alice", "cli"))
         # The request was never posted: it was resolved before the first pump.
         resolved = self.tick(outbox)
         self.assertEqual([(item["id"], item["decision"]) for item in resolved], [(approval_id, "denied")])

@@ -153,7 +153,8 @@ class AdvisoryUpdates(OutboxCase):
 
     def test_dashboard_approval_and_transactional_handoff(self):
         identifier = self.scan()["notices"][0]["approval"]
-        self.assertTrue(Api(self.engine, self.box).decide(identifier, "approved")["ok"])
+        self.assertFalse(Api(self.engine, self.box).decide(identifier, "approved")["ok"])
+        self.assertTrue(self.box.decide(identifier, "approved", "operator"))
         with patch.object(self.worker.inbox, "put", side_effect=OSError("simulated interruption")):
             with self.assertRaises(OSError):
                 self.worker.pump()

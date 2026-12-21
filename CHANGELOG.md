@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Pin the [proxy and Claude Code hook configuration](docs/deployment.md), validate individual rule inputs and isolate failed evaluations. Python and Rust now preserve parameter boundaries and conditional SQL text. The ASGI adapter checks WebSocket handshakes. Reinstall existing hooks and rebuild the edge.
+- [Dashboard sign-in](docs/cli.md#dashboard) uses a terminal code. Data routes including metrics require authentication. Channel-restricted approvals stay with the designated approvers in the dashboard.
+- Upgrade Fleet hubs before nodes. New clients require authenticated responses. Evidence collection reports rejected records while continuing to validate later rows. A stream containing any rejected record ends with a failure status.
+
 - [Advisory watch](docs/watch.md) correlates untrusted bulletin IDs with registered assets and requires independent, expiring evidence before qualification. Automatic slots can bind new IDs without editing configuration. Enabling watch replaces legacy feed drafts and automatic feed update requests for the home. Existing queued feed jobs drop external prose.
 
 - [Virtual patching](docs/virtual-patching.md) adds separately approved, monitored vetoes for a verified deployment, with code review or runtime evidence alone. Legacy CVE drafts now observe only. Migrate any existing CVE protection before switching workers. Confirmed repair, false positives, service failure and expiry end temporary protection.

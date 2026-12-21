@@ -102,6 +102,8 @@ Open [localhost:9190](http://127.0.0.1:9190). The demo starts its own app and pr
 
 ## Deployment
 
+**Upgrading an existing site**  [Reinstall Claude Code hooks](docs/cli.md#install-hooks), [select the proxy](docs/cli.md#authz) for Traefik or Envoy, and use the terminal code to access the [dashboard](docs/cli.md#dashboard). Upgrade the Fleet hub before its nodes for authenticated replies.
+
 Start in a fresh directory with a private data store. The default mode is `enforce`. The following commands select observation mode and disable model calls.
 
 ```sh

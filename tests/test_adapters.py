@@ -225,6 +225,7 @@ class AuthzCase(unittest.TestCase):
         self.assertEqual(len(self.engine.store.corpus("server")), 1)
         status, _, headers = self.check("/x?file=../../etc/passwd")
         self.assertEqual((status, headers["X-Immunity-Action"]), (403, "deny"))
+        self.engine.config["server"]["authz_proxy"] = "traefik"
         status, _, headers = self.check("/items?id=1+union+select+1", ip="203.0.113.51", style="traefik")
         self.assertEqual(status, 403)
         self.assertEqual(self.engine.store.principal("ip:203.0.113.51")["hits"], 1)
@@ -279,7 +280,10 @@ class InProcessCase(unittest.TestCase):
 
     def test_wsgi_does_not_pull_an_unframed_input_stream(self):
         stream = mock.Mock()
-        for value in ("", "invalid", "0"):
+        for value in ("invalid", "-1"):
+            with self.assertRaises(ValueError):
+                wsgi._inspect({"wsgi.input": stream, "CONTENT_LENGTH": value}, 1024)
+        for value in ("", "0"):
             self.assertEqual(wsgi._inspect({"wsgi.input": stream, "CONTENT_LENGTH": value}, 1024), b"")
         stream.read.assert_not_called()
 
@@ -404,7 +408,7 @@ class HookCase(unittest.TestCase):
         if response is not None:
             payload["tool_response"] = response
         out = io.StringIO()
-        code = claude_code.main(stdin=io.StringIO(json.dumps(payload)), stdout=out)
+        code = claude_code.main(home=self.home, stdin=io.StringIO(json.dumps(payload)), stdout=out)
         self.assertEqual(code, 0)
         return json.loads(out.getvalue()) if out.getvalue() else None
 
@@ -448,7 +452,7 @@ class HookCase(unittest.TestCase):
         call = json.dumps({"hook_event_name": "PreToolUse", "session_id": "s", "cwd": str(self.project),
                            "tool_name": "Bash", "tool_input": {"command": "ls"}})
         with mock.patch.object(claude_code.Engine, "open", side_effect=OSError("database is unreadable")):
-            self.assertEqual(claude_code.main(stdin=io.StringIO(call), stdout=out), 0)
+            self.assertEqual(claude_code.main(home=self.home, stdin=io.StringIO(call), stdout=out), 0)
         decision = json.loads(out.getvalue())["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "ask")
         self.assertIn("could not check this call (OSError)", decision["permissionDecisionReason"])
@@ -456,11 +460,11 @@ class HookCase(unittest.TestCase):
         post = json.dumps({"hook_event_name": "PostToolUse", "session_id": "s", "cwd": str(self.project),
                            "tool_name": "Bash", "tool_input": {"command": "ls"}})
         with mock.patch.object(claude_code.Engine, "open", side_effect=OSError("database is unreadable")):
-            self.assertEqual(claude_code.main(stdin=io.StringIO(post), stdout=out), 0)
+            self.assertEqual(claude_code.main(home=self.home, stdin=io.StringIO(post), stdout=out), 0)
         self.assertEqual(out.getvalue(), "")
         out = io.StringIO()
-        self.assertEqual(claude_code.main(stdin=io.StringIO("not json"), stdout=out), 0)
-        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(claude_code.main(home=self.home, stdin=io.StringIO("not json"), stdout=out), 0)
+        self.assertEqual(json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecision"], "ask")
 
     def test_install_merges_and_keeps_a_backup(self):
         settings = self.project / ".claude" / "settings.json"

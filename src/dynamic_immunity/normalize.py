@@ -16,7 +16,8 @@ from urllib.parse import unquote
 MAX_FIELD = 16 * 1024
 
 _WS = re.compile(r"\s+")
-_SQL_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_COMMENT_BOUNDARY = re.compile(r'([&;"\r\n])')
+_EXECUTABLE = re.compile(r"(?:[Mm])?!([0-9]{5,6}(?![0-9]))?")
 _TOKEN = re.compile(r"[a-z0-9_]{3,}")
 _HEXISH = re.compile(r"^(?:[0-9a-f]{8,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 # Zero-width and Unicode "tag" characters are used to hide instructions from a human reader.
@@ -97,6 +98,27 @@ def decode_layers(text: str, rounds: int = 3) -> str:
     return current
 
 
+def _fold_comments(text: str) -> str:
+    """Fold within a value only. MySQL/MariaDB conditional comments contain executable text."""
+    if "/*" not in text:
+        return text
+    out = []
+    for part in _COMMENT_BOUNDARY.split(text):
+        start = 0
+        while (at := part.find("/*", start)) >= 0:
+            end = part.find("*/", at + 2)
+            if end < 0:
+                break
+            out.append(part[start:at])
+            out.append(" ")
+            marker = _EXECUTABLE.match(part, at + 2, end)
+            if marker:
+                out.extend((part[marker.end():end], " "))
+            start = end + 2
+        out.append(part[start:])
+    return "".join(out)
+
+
 def norm_text(text: str, limit: int = MAX_FIELD, plus: bool = False) -> str:
     """Decoded, NFKC-folded, lower-cased text with collapsed whitespace.
 
@@ -111,7 +133,7 @@ def norm_text(text: str, limit: int = MAX_FIELD, plus: bool = False) -> str:
     text = unicodedata.normalize("NFKC", cap_marks(text))
     text = _INVISIBLE.sub("", text)
     text = text.replace("\x00", " ")
-    text = _SQL_COMMENT.sub(" ", text)
+    text = _fold_comments(text)
     return _WS.sub(" ", text).strip().lower()
 
 

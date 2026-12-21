@@ -1,8 +1,7 @@
 """Local dashboard: incidents, clients, antibodies, the AI defender's verdicts and pending approvals.
 
-It listens on 127.0.0.1 only. Reading needs no login because only someone on
-the machine can reach it. Deciding an approval needs a token that is embedded
-in the page, so another site open in the same browser cannot press the button.
+The loopback operator exchanges a terminal-only code for a short session. A browser
+must present both its HttpOnly cookie and a port-specific per-tab token.
 """
 
 from __future__ import annotations
@@ -10,7 +9,9 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import sys
 import threading
+from http.cookies import CookieError, SimpleCookie
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -173,6 +174,34 @@ class Api:
         return {"ok": bool(self.outbox.decide(approval_id, decision, by="dashboard", via="dashboard"))}
 
 
+class Access:
+    """One short-lived operator session per dashboard process."""
+    def __init__(self, deliver):
+        self.lock = threading.Lock()
+        self.expires = time.monotonic() + 300
+        self.code = secrets.token_urlsafe(32)
+        self.session = self.token = ""
+        deliver(self.code)
+
+    def exchange(self, code):
+        with self.lock:
+            if not (self.code and isinstance(code, str) and code.isascii()
+                    and time.monotonic() < self.expires and secrets.compare_digest(self.code, code)):
+                return None
+            self.code = ""
+            self.expires = time.monotonic() + 3600
+            self.session = secrets.token_urlsafe(32)
+            self.token = secrets.token_urlsafe(32)
+            return self.session, self.token
+
+    def allows(self, session, token):
+        with self.lock:
+            return bool(self.session and time.monotonic() < self.expires
+                        and session.isascii() and token.isascii()
+                        and secrets.compare_digest(session, self.session)
+                        and secrets.compare_digest(token, self.token))
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "immunity-dashboard"
@@ -183,11 +212,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def _local(self) -> bool:
         """Refuse requests that arrived under another host name (DNS rebinding)."""
-        host = (self.headers.get("Host") or "").split(":")[0]
-        return host in ("127.0.0.1", "localhost", "[::1]")
+        hosts = self.headers.get_all("Host") or []
+        port = self.server.server_port
+        if len(hosts) != 1 or hosts[0] not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return False
+        origins = self.headers.get_all("Origin") or []
+        return not origins or origins == ["http://" + hosts[0]]
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _authorized(self):
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            return False
+        item = cookie.get(self.server.cookie_name)
+        tokens = self.headers.get_all("X-Immunity-Token") or []
+        return item is not None and len(tokens) == 1 and self.server.access.allows(item.value, tokens[0])
+
+    def _send(self, status: int, body: bytes, content_type: str, *, cookie=None) -> None:
         self.send_response(status)
+        if cookie:
+            self.send_header("Set-Cookie", f"{self.server.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -202,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(data, default=str).encode("utf-8"), "application/json")
 
     def do_GET(self) -> None:
-        if not self._local():
+        if not self._local() or (self.path != "/" and not self._authorized()):
             self._json({"error": "forbidden"}, 403)
             return
         api: Api = self.server.api  # type: ignore[attr-defined]
@@ -212,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
                   "/api/antibodies": api.antibodies, "/api/approvals": api.approvals}
         try:
             if url.path == "/":
-                page = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", self.server.token)  # type: ignore[attr-defined]
+                page = PAGE.read_text(encoding="utf-8")
                 self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
             elif url.path == "/metrics":
                 self._send(200, api.metrics().encode("utf-8"), "text/plain; version=0.0.4; charset=utf-8")
@@ -227,16 +272,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         api: Api = self.server.api  # type: ignore[attr-defined]
-        token_ok = secrets.compare_digest(self.headers.get("X-Immunity-Token", ""), self.server.token)  # type: ignore[attr-defined]
-        path = urlsplit(self.path).path
-        if not self._local() or not token_ok or path not in ("/api/approvals/decide", "/api/approvals/ask",
-                                                           "/api/incidents/label"):
+        path = self.path
+        login = path == "/api/session"
+        if (not self._local() or (not login and not self._authorized())
+                or path not in ("/api/session", "/api/approvals/decide", "/api/approvals/ask", "/api/incidents/label")):
+            self.close_connection = True
             self._json({"error": "forbidden"}, 403)
             return
         try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)) or b"{}")
+            from ..control.model import parse
+            size = int(self.headers.get("Content-Length", "0"))
+            if ("Transfer-Encoding" in self.headers or not 0 < size <= 4096
+                    or len(self.headers.get_all("Content-Length")) != 1
+                    or self.headers.get_content_type() != "application/json"):
+                raise ValueError
+            body = parse(self.rfile.read(size), 4096)
             if not isinstance(body, dict):
                 raise ValueError
+            if login:
+                grant = self.server.access.exchange(body.get("code"))
+                if not grant:
+                    self._json({"error": "forbidden"}, 403)
+                    return
+                session, token = grant
+                self._send(200, json.dumps({"token": token}).encode(), "application/json", cookie=session)
+                return
             if path == "/api/incidents/label":
                 self._json(label_review.decide(api.engine, body.get("id"), body.get("proof"), body.get("label")))
                 return
@@ -252,6 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(api.decide(str(body.get("id", "")), str(body.get("decision", ""))))
         except (ValueError, TypeError):
+            self.close_connection = True
             self._json({"ok": False}, 400)
 
 
@@ -269,7 +330,16 @@ def start(engine: Engine, outbox: Any = None, port: int = 9190, block: bool = Fa
     """Start the dashboard on 127.0.0.1. Returns the port actually bound."""
     server = DashboardServer(("127.0.0.1", port), Handler)
     server.api = Api(engine, outbox)  # type: ignore[attr-defined]
-    server.token = secrets.token_urlsafe(24)  # type: ignore[attr-defined]
+    server.cookie_name = f"di_{server.server_port}"
+
+    def terminal(code):
+        if sys.stderr.isatty():
+            print(f"Dashboard {server.server_port} | one-time operator code (5 minutes)  {code}",
+                  file=sys.stderr, flush=True)
+        else:
+            print("Dashboard locked. Start immunity dashboard in an operator terminal to sign in.", file=sys.stderr)
+
+    server.access = Access(terminal)
     if block:
         server.serve_forever(poll_interval=0.5)
     else:

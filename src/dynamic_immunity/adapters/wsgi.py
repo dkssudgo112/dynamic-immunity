@@ -51,14 +51,26 @@ def _inspect(environ: dict[str, Any], limit: int) -> bytes:
         try:
             length = int(value)
         except (ValueError, TypeError):
-            pass
+            raise ValueError("invalid content length") from None
+        if length < 0:
+            raise ValueError("invalid content length")
     if length is None and not environ.get("wsgi.input_terminated"):
         return b""
     size = limit if length is None else min(length, limit)
     if size <= 0:
         return b""
     stream = environ["wsgi.input"]
-    prefix = stream.read(size)
+    chunks = bytearray()
+    while len(chunks) < size:
+        chunk = stream.read(size - len(chunks))
+        if not isinstance(chunk, bytes) or len(chunk) > size - len(chunks):
+            raise ValueError("invalid body stream")
+        if not chunk:
+            if length is not None:
+                raise ValueError("truncated body")
+            break
+        chunks.extend(chunk)
+    prefix = bytes(chunks)
     remaining = None if length is None else length - len(prefix)
     if prefix:
         environ["wsgi.input"] = (io.BytesIO(prefix) if remaining == 0 else
@@ -83,16 +95,19 @@ class ImmunityMiddleware:
         try:
             limit = min(INSPECTED_BYTES, int(engine.config["server"]["max_inspect_bytes"]))
             body = _inspect(environ, limit)
+        except Exception:
+            start_response("400 Bad Request", [("Content-Length", "0")])
+            return []
+        try:
             headers = {key[5:].replace("_", "-").title(): value for key, value in environ.items()
                        if key.startswith("HTTP_")}
             if environ.get("CONTENT_TYPE"):
                 headers["Content-Type"] = environ["CONTENT_TYPE"]
             target = environ.get("PATH_INFO", "/")
-            if environ.get("QUERY_STRING"):
-                target += "?" + environ["QUERY_STRING"]
             ip = client_address(environ.get("REMOTE_ADDR", "0.0.0.0"), environ.get("HTTP_X_FORWARDED_FOR", ""),
                                 engine.config["server"])
-            event = http_event(environ.get("REQUEST_METHOD", "GET"), target, headers, body, ip)
+            event = http_event(environ.get("REQUEST_METHOD", "GET"), target, headers, body, ip,
+                               query_string=environ.get("QUERY_STRING", ""))
             decision = engine.evaluate(event)
         except Exception as exc:  # fail open
             notify.emit(engine.home, "guard-failure", {"where": "wsgi", "error": type(exc).__name__})

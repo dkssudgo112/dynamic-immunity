@@ -949,6 +949,23 @@ impl Engine {
         }
     }
 
+    /// Normal and overloaded evaluation use the same limit policy. A failed observation cannot veto.
+    fn matches_rule(&self, rule: &Rule, view: &Value, reasons: &mut Vec<Reason>) -> bool {
+        if rule.not_portable.is_some() {
+            return false;
+        }
+        match rule.matcher.checked(view) {
+            (Ok(hit), _) => hit,
+            (Err(fault), limited) => {
+                self.not_portable(rule, &fault.0);
+                if limited && !rule.observing && rule.action != "tag" {
+                    reasons.push(Reason::stage("guard.rule_limit", "A protective rule could not finish"));
+                }
+                false
+            }
+        }
+    }
+
     /// A rule this engine cannot evaluate: say so once for each rule and version of the rules.
     fn not_portable(&self, rule: &Rule, why: &str) {
         if locked(&self.not_portable).1.insert(rule.id.clone()) {
@@ -1598,7 +1615,7 @@ impl Engine {
     fn reflexes_of_the_request(published: &Published, view: &Value, reasons: &mut Vec<Reason>) -> Outcome<Option<Value>> {
         let config = &published.config;
         let mut decoy = None;
-        if pyjson::truthy(view.get("unreadable")) {
+        if pyjson::truthy(view.get("unreadable")) || pyjson::truthy(view.get("query_over_limit")) {
             reasons.push(Reason::reflex("reflex.unreadable", "A request the guard could not read", "deny", 30.0, "CWE-20"));
         }
 
@@ -1655,7 +1672,7 @@ impl Engine {
         let mut decoy = Engine::reflexes_of_the_request(published, view, &mut reasons)?;
         for position in published.index.candidates(view) {
             let Some(rule) = published.rules.get(position) else { continue };
-            if rule.not_portable.is_some() || !matches!(rule.matcher.matches(view), Ok(true)) {
+            if !self.matches_rule(rule, view, &mut reasons) {
                 continue;
             }
             if rule.observing && !(rule.proven && config.contain_while_observing) {
@@ -1985,16 +2002,8 @@ impl<'e> Work<'e> {
             decoy = self.reflexes(event, &states[0], stage_before, &mut reasons)?;
             for position in published.index.candidates(view) {
                 let Some(rule) = published.rules.get(position) else { continue };
-                if rule.not_portable.is_some() {
+                if !engine.matches_rule(rule, view, &mut reasons) {
                     continue;
-                }
-                match rule.matcher.matches(view) {
-                    Ok(true) => {}
-                    Ok(false) => continue,
-                    Err(unportable) => {
-                        engine.not_portable(rule, &unportable.0);
-                        continue;
-                    }
                 }
                 if rule.observing {
                     observed.push(rule.id.clone());

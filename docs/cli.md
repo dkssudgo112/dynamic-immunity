@@ -70,7 +70,7 @@ Inspect the engine, worker and model connection state.
 
 ### `dashboard`
 
-Serve the operator dashboard on loopback. The owning process also exposes its Prometheus metrics.
+Start the loopback dashboard in an operator terminal. Enter the single-use code within five minutes. The tab session lasts one hour. All APIs and metrics require authentication. Non-interactive processes never log a code. Use the designated channel for requests with named approvers.
 
 `immunity dashboard [OPTIONS]`
 
@@ -147,6 +147,7 @@ Serve authorization decisions to an existing proxy. The endpoint receives metada
 | Option | Behavior and values |
 |---|---|
 | `--prepare SECONDS` | Wait this many seconds for header-only startup checks |
+| `--proxy PROXY` | Pin the proxy type for this listener. Defaults to `server.authz_proxy` or `nginx`. Set `traefik` or `envoy` explicitly. |
 | `--listen LISTEN` | Local bind address · Default `127.0.0.1:9191` |
 | `--edge` | Maintain policy and event files for a separate front-end Edge |
 | `--engine ENGINE` | Select the HTTP engine. Automatic selection uses Edge when supported and available · `auto` (default), `edge`, `python` |
@@ -226,7 +227,7 @@ Print the Claude Code settings. Writing merges them into the selected scope and 
 
 ### `hook`
 
-Read the Claude Code event from standard input. The hook resolves its home from the environment or project.
+Installation pins the interpreter and absolute guard home. Update existing installations from a trusted directory with `immunity --home GUARD_HOME install-hooks --write`. Add `--scope user` for a user installation. A manual invocation without a pin uses `IMMUNITY_HOME` or the user home. A shadow directory or broken policy prompts the operator before execution. Identified agent sessions cannot run operator changes.
 
 `immunity hook`
 

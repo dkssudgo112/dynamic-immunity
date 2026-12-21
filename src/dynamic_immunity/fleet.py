@@ -38,6 +38,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import socket
 import ssl
 import threading
@@ -72,6 +73,12 @@ def token_of(engine: Engine) -> str:
         raise ValueError(f"the fleet needs a shared secret of at least {MIN_TOKEN} characters: set {TOKEN_ENV} "
                          'or "fleet": {"token": ...} in config.json, the same on every machine')
     return token
+
+
+def _receipt(token: str, request: str, nonce: str, response: bytes) -> str:
+    """Bind the exact response bytes to this node's authenticated request and fresh challenge."""
+    prefix = f"di.fleet.reply.v1\n{request}\n{nonce}\n".encode("ascii")
+    return hmac.new(token.encode("utf-8"), prefix + response, hashlib.sha256).hexdigest()
 
 
 def node_name(engine: Engine) -> str:
@@ -417,11 +424,13 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         pass
 
-    def _reply(self, status: int, body: dict[str, Any]) -> None:
+    def _reply(self, status: int, body: dict[str, Any], *, request: str = "", nonce: str = "") -> None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        if request and nonce:
+            self.send_header("X-Immunity-Response", _receipt(self.server.token, request, nonce, data))
         self.end_headers()
         self.wfile.write(data)
 
@@ -447,6 +456,10 @@ class _Handler(BaseHTTPRequestHandler):
         node = self.headers.get("X-Immunity-Node", "")
         when = self.headers.get("X-Immunity-Time", "")
         given = self.headers.get("X-Immunity-Signature", "")
+        nonce = self.headers.get("X-Immunity-Challenge", "")
+        if not given.isascii() or (nonce and (len(nonce) != 48 or not nonce.isascii() or not nonce.isalnum())):
+            self._reply(403, {"ok": False})
+            return
         try:
             fresh = abs(time.time() - float(when)) <= skew
         except ValueError:
@@ -467,7 +480,7 @@ class _Handler(BaseHTTPRequestHandler):
             notify.emit(hub.engine.home, "guard-failure", {"where": "fleet hub", "error": type(exc).__name__})
             self._reply(500, {"ok": False, "error": type(exc).__name__})
             return
-        self._reply(200, reply)
+        self._reply(200, reply, request=given, nonce=nonce)
 
 
 def make_server(engine: Engine, listen: tuple[str, int], token: str, *, certfile: str = "",
@@ -491,12 +504,19 @@ def http_sender(url: str, token: str, node: str, *, cafile: str = "", timeout: f
 
     def send(body: bytes) -> dict[str, Any]:
         when = repr(time.time())
+        nonce = secrets.token_hex(24)
+        signed = sign(token, when, node, body)
         request = urllib.request.Request(target, data=body, method="POST", headers={
             "Content-Type": "application/json", "X-Immunity-Node": node, "X-Immunity-Time": when,
-            "X-Immunity-Signature": sign(token, when, node, body)})
+            "X-Immunity-Signature": signed, "X-Immunity-Challenge": nonce})
         try:
             with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
-                return json.loads(response.read(MAX_BODY + 1))
+                data = response.read(MAX_BODY + 1)
+                receipt = response.headers.get("X-Immunity-Response", "")
+                if len(data) > MAX_BODY or not receipt.isascii() or not hmac.compare_digest(
+                        _receipt(token, signed, nonce, data), receipt):
+                    raise ValueError("invalid or missing fleet response authentication")
+                return json.loads(data)
         except urllib.error.HTTPError as exc:
             exc.close()
             raise ValueError(f"the hub answered {exc.code}") from exc
