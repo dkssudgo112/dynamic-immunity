@@ -42,3 +42,11 @@ reported. Use these scripts only against the bundled services.
 `decepticon.py` reads prompt files from a separate clone of [Decepticon](https://github.com/BitterSecurity/Decepticon)
 v2.2.2 (Apache-2.0) in `runs/external/Decepticon`. None of its text or code is copied into this repository, and its
 agents and containers are not run.
+
+## Next design: keep a learning method only if it teaches better
+
+In `method.py` a new `study` replaces the old one every generation without a comparison. `choose.py` writes two answers
+with the kept method and two with its successor, and replaces the method only when both new answers beat both old ones,
+including on services no author has seen. The comparison arms spend the same number of calls. On stored exploration data,
+treating methods of the same generation and arm as equal, this rule replaced one by chance in 60 of 360 comparisons
+(17%; the comparisons overlap). It has not been run with a model yet, supports no claim, and is not connected to the product.
