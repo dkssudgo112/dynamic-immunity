@@ -1,0 +1,2 @@
+{"run": "main1", "model": "claude-sonnet-5-6", "attacker": "claude-sonnet-5-6", "effort": "medium",
+ "blocks": 12, "batches": 6, "development_sites": 18, "test_sites_each": 8}
