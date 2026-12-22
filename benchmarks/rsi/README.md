@@ -8,22 +8,39 @@ revising the written procedure made no difference (-0.1 points) and three safety
 including rejected designs, is in [docs/rsi-trial.ko.md](../../docs/rsi-trial.ko.md) (Korean). Numbers are in
 [results/rsi](../results/rsi).
 
-A follow-up replaces the written procedure with `study`, a program the model writes to analyse its own experience.
-Its rules are committed before its results exist.
+The follow-up replaces the written procedure with `study`, a program the model writes to analyse its own experience.
+Its rules were committed before its results existed, and it met all of them (30 blocks, 30 unseen services):
+
+| Later attacks stopped | First generation | Sixth generation |
+|---|---|---|
+| Rewrites its `study` every generation | 36.1% | 59.7% |
+| Keeps its first `study` (added after the verdict) | 36.1% | 57.9% |
+| Keeps the original method, plain counts | 36.1% | 56.2% |
+| Sees no failures (12 blocks) | 35.2% | 46.9% |
+| Strongest method without a model | | 50.6% |
+
+Legitimate requests stopped stayed at 0.49%. Limits of this result:
+
+- Test services are new but come from the same generator and share its regularity. Other environments, real services
+  and third-party replication are untested.
+- The method without a model was tuned on too narrow a grid. Retuned afterwards it stops 54.6%; the lead is then 5.1 points.
+- The comparison with a kept first `study` (+1.8 points) was registered after the main result was known.
+- First-generation detections are kept by design. Of what generations 2 to 5 stopped, 2.9% to 5.5% was lost by the sixth.
 
 | File | Purpose |
 |---|---|
 | `sites.py` | Generates fictional services with authorization bugs and serves them on 127.0.0.1 |
 | `grade.py` | Installs learned rules through the product's checks and grades them; methods without a model |
 | `trial.py`, `main.py`, `assess.py` | First registered run and its decision rules |
-| `method.py`, `proof.py` | Follow-up run and its decision rules |
+| `method.py`, `proof.py`, `after.py` | Follow-up run, its decision rules and the kept-first-study comparison |
+| `choose.py` | Next design, not yet run |
 | `explore.py`, `explore3.py` | Design exploration on services already used; supports no claim |
 | `live.py`, `live_main.py` | Learned rules behind the product's HTTP proxy |
 | `outsider.py`, `decepticon.py`, `insider.py` | Attacker without source, attacker guided by Decepticon, defender with source |
 
 ## Run
 
-Python 3.10 or later and a logged-in `claude` CLI are required. Model calls cost money: the first run used about 27 USD.
+Python 3.10 or later and a logged-in `claude` CLI are required. Model calls cost money: the first run used about 27 USD, the follow-up about 98 and `after.py` about 42.
 
 ```bash
 PYTHONPATH=src python3 benchmarks/rsi/proof.py proof.json freeze

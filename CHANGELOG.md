@@ -6,8 +6,8 @@
 - Add request blocking to the Python and Rust proxies after labelled validation, operator approval and restart. Scope approvals to the worker, upstream and protected workflows. Track missing decisions and allow independent WAF rollback.
 - Preserve DI denials and decoys. Review disagreements separately and use only human-confirmed counts in research. See the [local measurement](benchmarks/results/waf/approved-loopback.json) and [한국어 운영 안내](docs/waf.ko.md).
 - Add [defense knowledge](docs/knowledge.md), [reviewed exercise memory](docs/arena-memory.ko.md) and [object access and credential revocation](docs/object-access.md).
-- Accept `x[i] += v` in learned programs and add a bounded `study` program that returns measurements only. No runtime path uses `study` yet.
-- Publish a [registered generation comparison](benchmarks/rsi/README.md) on generated services. The core hypothesis was not supported.
+- Accept `x[i] += v` in learned programs and add a bounded `study` program that returns measurements only. The research loop can now carry a model-written `study` with its research method. It runs on synthetic practice only and is replaced only by winning the existing matched audit. Its effect inside the product has not been measured.
+- Publish a [registered generation comparison](benchmarks/rsi/README.md) on generated services. The first run did not support the core hypothesis. A follow-up with a model-written `study` met every registered criterion on unseen generated services (36.1% to 59.7% of later attacks stopped, +3.5 points over the unchanged method). Real services and third-party replication remain unproven.
 - Upgrade both the proxy and the worker and rebuild Rust Edge. The previous release and its preview videos remain available.
 
 - Read model replies that use XML `<invoke>`/`<parameter>` tool-call markup through the same defender toolbox gates as JSON calls, and keep the defender prompt on JSON.
