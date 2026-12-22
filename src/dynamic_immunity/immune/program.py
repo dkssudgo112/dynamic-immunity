@@ -15,7 +15,7 @@ FUEL = 200_000
 LIMIT = 192
 NAMES = {"learn": ["denied", "normal"], "revise": ["history"], "adapt": ["fields"], "project": ["fields"],
          "encode": ["steps", "gaps"], "observe": ["counts"], "sample": ["row"], "allocate": ["state"],
-         "rank": ["counts"]}
+         "rank": ["counts"], "study": ["denied", "normal", "missed", "stopped"]}
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.FloorDiv: operator.floordiv,
        ast.Mod: operator.mod, ast.BitAnd: operator.and_, ast.BitOr: operator.or_, ast.BitXor: operator.xor,
        ast.LShift: operator.lshift, ast.RShift: operator.rshift, ast.Pow: operator.pow}
@@ -96,7 +96,7 @@ class Program:
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 check(len(targets) == 1)
                 target = targets[0]
-                if isinstance(node, ast.Assign) and isinstance(target, ast.Subscript):
+                if isinstance(node, (ast.Assign, ast.AugAssign)) and isinstance(target, ast.Subscript):
                     check(isinstance(target.value, ast.Name) and not isinstance(target.slice, ast.Slice))
                 else:
                     check(isinstance(target, ast.Name) and target.id not in BUILTINS)
@@ -128,6 +128,10 @@ class Program:
                 check(0<=value[0]<=1000000 and 1<=value[1]<=4)
             elif self.name == "project":
                 check(1 <= len(value) <= 12 and all(type(v) is int and 0 <= v < 24 for v in value))
+            elif self.name == "study":
+                check(1 <= len(value) <= 96)
+                value = [integer(v) for v in value]
+                check(all(abs(v) <= 1_000_000 for v in value))
             elif self.name == "learn":
                 check(len(value) <= 6)
                 value = [integer(v) for v in value]
@@ -168,6 +172,11 @@ class _Machine:
                     dest[integer(self.expr(target.slice))] = integer(value)
                 else:
                     self.env[target.id] = value
+            elif isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Subscript):
+                dest = self.env[stmt.target.value.id]
+                check(type(dest) is list)
+                index = integer(self.expr(stmt.target.slice))
+                dest[index] = self.binary(stmt.op, integer(dest[index]), self.expr(stmt.value))
             elif isinstance(stmt, ast.AugAssign):
                 key = stmt.target.id
                 self.env[key] = self.binary(stmt.op, self.env[key], self.expr(stmt.value))

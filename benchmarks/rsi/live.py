@@ -123,3 +123,11 @@ def battle(cfg, name, learner, site, rounds=2):
         ordinary = [s.encode(r, a) for r in made["routes"] for a in s.normal(r, rng, 100)]
         out["ordinary"] = {"sent": len(ordinary), "refused": sum(guard.send(w) == "refused" for w in ordinary)}
     return out
+
+
+if __name__ == "__main__":
+    # Wiring check on pilot services. No model calls.
+    cfg = {"run": "pilot1", "attacker": "claude-sonnet-5-6", "effort": "medium", "adapt": False}
+    for site in (("near", "pilot-test-0"), ("far", "pilot-test-0")):
+        for name, learner in (("built-in guard", None), ("single", g.single), ("cover", g.cover())):
+            print(json.dumps(battle(cfg, name, learner, site)))

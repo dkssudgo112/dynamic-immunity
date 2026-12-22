@@ -1,7 +1,7 @@
 """Same-meaning rewriting and exact diagnostics for model-written learners. Applied to every arm alike."""
 import ast
 
-from dynamic_immunity.immune.program import ALLOWED, BUILTINS, FUEL, Invalid, Program, _Machine
+from dynamic_immunity.immune.program import ALLOWED, BUILTINS, FUEL, NAMES, Invalid, Program, _Machine
 
 
 class _Plain(ast.NodeTransformer):
@@ -61,16 +61,16 @@ class _Traced(_Machine):
             raise
 
 
-def failure(code, denied, normal):
+def failure(code, *rows, name="learn"):
     """None when the learner finishes on this evidence, otherwise what stopped it."""
     try:
-        Program(code, "learn").run(denied, normal)
+        Program(code, name).run(*rows)
         return None
     except Invalid:
         pass
-    vm = _Traced({"denied": tuple(denied), "normal": tuple(normal)}, FUEL)
+    vm = _Traced(dict(zip(NAMES[name], map(tuple, rows))), FUEL)
     try:
-        action, value = vm.block(Program(code, "learn").body)
+        action, value = vm.block(Program(code, name).body)
     except Exception as exc:
         if vm.remaining < 0:
             return "more than %d interpreter steps" % FUEL
@@ -78,4 +78,4 @@ def failure(code, denied, normal):
         return "stopped at `%s` (%s)" % (text, "operation or size not allowed" if isinstance(exc, Invalid) else type(exc).__name__)
     if action != "return" or type(value) is not list:
         return "did not return a list"
-    return "returned %d items; the limit is 6 integers" % len(value)
+    return "returned %d items; learn may return 6 integers, study 96 of at most 1000000" % len(value)

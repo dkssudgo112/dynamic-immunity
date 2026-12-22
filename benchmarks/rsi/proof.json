@@ -1,0 +1,2 @@
+{"run": "proof1", "model": "claude-sonnet-5-6", "attacker": "claude-sonnet-5-6", "effort": "medium", "watch": 200,
+ "blocks": 30, "blind_blocks": 12, "batches": 6, "development_each": 9, "plain_each": 8, "decepticon_each": 7, "outsider_near": 8}

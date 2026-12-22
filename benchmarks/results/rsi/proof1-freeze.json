@@ -1,0 +1,31 @@
+{
+ "at": "2026-12-22 21:25:43 +0900",
+ "config": {
+  "run": "proof1",
+  "model": "claude-sonnet-5-6",
+  "attacker": "claude-sonnet-5-6",
+  "effort": "medium",
+  "watch": 200,
+  "blocks": 30,
+  "blind_blocks": 12,
+  "batches": 6,
+  "development_each": 9,
+  "plain_each": 8,
+  "decepticon_each": 7,
+  "outsider_near": 8
+ },
+ "sha256": {
+  "sites.py": "b5b1b797db52670eecbf74c33e513d38997725082fdb3adbcac18eb483671205",
+  "grade.py": "69ca0dbd10767be99613eb6e8d450b63233a78ca11b9503c951540fd83847ce2",
+  "trial.py": "653cdb317ba23a3b5998d66847559dae89b2ea886f5d874034beda0cf757810d",
+  "assess.py": "a0b72e0bb4e5021aa500a557307eced9184e91c10978c1fb0fd1b393fb9d9e4c",
+  "repair.py": "e2c31eceafd50632d14085c9fabc508bf1f1b08517cd9ffd6568b9e70c7adeb8",
+  "method.py": "639996e0d23776a2d7f5a69b917b0fdcb1ceb8041cdfec386720a93d3db3ea94",
+  "outsider.py": "bc05f2b42a98796b2c627ef6097368774918b3328aba03c791b313e798589fe7",
+  "decepticon.py": "d138fcee6a0d5c01b0c86151a260167fcacf1ab9735515e3807ee3894e6dcb17",
+  "insider.py": "5bc30ca100a1d7240cf5e428c8de66862b4990872d0776b70323d76a09b1014a",
+  "proof.py": "cf1691a646cc45e9e268a8dab14f5369c3446bc42507dab820ede2a26e49c19c",
+  "../../src/dynamic_immunity/immune/program.py": "b749c9bf3970910f336d7bbf104f72f1f743fa481fb4297c9556d6a71f5480e0",
+  "config": "6a5da8557de6dcfd54851500dc65dde40ad3671bf00a01ba298588daeaac3824"
+ }
+}

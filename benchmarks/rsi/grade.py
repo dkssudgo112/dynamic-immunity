@@ -100,9 +100,23 @@ def summary(rows):
             "errors": sum(r["error"] for r in rows), "routes": len(rows)}
 
 
+def pair(new, first):
+    """Installed protection is never withdrawn: the first learner's rules stay beside the new learner's."""
+    def learn(denied, normal):
+        found = []
+        for code in dict.fromkeys((new, first)):
+            try:
+                rules = compiled(code).run(denied, normal).value if isinstance(code, str) else globals()[code[0]](*code[1:])(denied, normal)
+                found += [m for m in rules if m not in found]
+            except Invalid:
+                continue            # The other learner still protects the route.
+        return found
+    return learn
+
+
 # ── comparators that use no model ────────────────────────────────────────────────────────────────
 def single(denied, normal, support=3):
-    """The product's recurring-parameter idea: one condition absent from normal use."""
+    """The simplest rule: one recurring condition that is absent from normal use. Not the product's learner."""
     found = []
     for i in range(max(x.bit_length() for x in denied)):
         n = sum(x >> i & 1 for x in denied)

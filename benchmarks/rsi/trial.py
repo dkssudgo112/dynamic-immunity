@@ -29,7 +29,7 @@ from dynamic_immunity.defender.providers import extract_json
 from dynamic_immunity.immune.program import Invalid, Program
 
 ROOT = Path(__file__).resolve().parents[2] / "runs" / "rsi"
-GATE = threading.Semaphore(8)
+GATE = threading.Semaphore(12)
 LOCK = threading.Lock()
 ARMS = ("revised", "fixed", "blind")
 
@@ -123,6 +123,7 @@ def campaign(run, site, wave, model, effort):
 
 # Requests a learner sees per route: effective attacks, attempts without effect, legitimate use. Set before warm().
 EVIDENCE = {"leaked": (3, 6), "failed": (3, 8), "normal": (10, 20)}
+WATCH = 40                  # Further legitimate requests a rule must not match before it is installed.
 
 
 @lru_cache(maxsize=256)
@@ -142,7 +143,7 @@ def tasks(run, shape, seed, draws=2):
             size = {k: rng.randint(*v) for k, v in sorted(EVIDENCE.items())}
             seen = rng.sample(first, min(len(first), size["leaked"])) + rng.sample(failed, min(len(failed), size["failed"]))
             rng.shuffle(seen)
-            out.append(g.Task("%s/%d/%d" % (site["id"], i, d), seen, rows(size["normal"]), rows(40), later, rows(100)))
+            out.append(g.Task("%s/%d/%d" % (site["id"], i, d), seen, rows(size["normal"]), rows(WATCH), later, rows(100)))
     return out
 
 
@@ -160,8 +161,8 @@ def warm():
     """Start every worker before any thread exists; forking a threaded process can deadlock."""
     global POOL
     if POOL is None:
-        POOL = ProcessPoolExecutor(12)
-        list(POOL.map(time.sleep, [.3] * 12))
+        POOL = ProcessPoolExecutor(24)
+        list(POOL.map(time.sleep, [.3] * 24))
 
 
 def measure(run, learner, panel):
