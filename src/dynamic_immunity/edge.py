@@ -61,8 +61,12 @@ ENGINE_CONFIG = ("mode", "stages", "fever", "server", "learning", "notify", "hon
 
 
 def needs_virtual_guard(engine):
-    return any(isinstance(plan, dict) and plan.get("target") == "web.request"
-               for plan in (engine.config.get("virtual_patches") or {}).values())
+    # Standalone snapshots cannot enforce an Arena approval's deadline or limited cohort.
+    return (any(isinstance(plan, dict) and plan.get("target") == "web.request"
+                for plan in (engine.config.get("virtual_patches") or {}).values())
+            or any(getattr(rule, "_arena_managed", False) for rule in engine.rules)
+            or any(isinstance(c, dict) and "arena_response" in c
+                   for c in engine.config.get("learning", {}).get("contracts", [])))
 
 
 def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:

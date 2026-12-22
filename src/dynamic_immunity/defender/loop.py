@@ -28,7 +28,7 @@ from ..immune import lifecycle, synthesize
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from . import authors, prompts
 from .inbox import Inbox
-from .providers import ProviderError, Roster, extract_json
+from .providers import ProviderError, Roster, extract_json, extract_tool_call
 from .tools import Toolbox, describe_event, wrap
 
 DEFAULTS = {
@@ -357,10 +357,11 @@ class Defender:
                 self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
             return result
         if kind == "cycle":
-            review = (bool(self.roster.gateway.policy["routes"].get("review")) if self.roster.gateway.managed
-                      else len(self.roster.providers) >= 2)
-            reviewer = self.review_promotion if review else None
-            changed = lifecycle.cycle(self.engine, reviewer=reviewer)
+            if any(isinstance(c, dict) and c.get("arena_response")
+                   for c in self.engine.config["learning"].get("contracts", [])):
+                from ..immune import arena_memory
+                arena_memory.request_reviews(self.engine, self.outbox, urgent_only=True)
+            changed = lifecycle.cycle(self.engine, reviewer=self._promotion_reviewer())
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
@@ -562,7 +563,7 @@ class Defender:
         Save results for status and the dashboard. The league replays the installed policy and
         retains training progress without publishing rules.
         """
-        from ..immune import arena, evolution
+        from ..immune import arena, arena_memory, evolution
 
         now = self.engine.clock()
         learning = self.engine.config["learning"]
@@ -579,6 +580,9 @@ class Defender:
                    "extra_proposals": writer.proposed if writer else None,
                    "open_at_end": [result["open_at_end"], result["archive"]], "exam": result["exam"],
                    "open_examples": result["open_examples"][:5]}
+        if "defenses" in result:
+            summary["defenses"] = dict(result["defenses"],
+                                       approvals=arena_memory.request_reviews(self.engine, self.outbox))
         if writer is not None and learning.get("authored", True):
             league = self.league(int(now // 86400), 6, learning.get("arena_red_models", 0),
                                  remember=True, scheduled=True)
@@ -640,7 +644,7 @@ class Defender:
             if reply.provider not in providers:
                 providers.append(reply.provider)
             try:
-                action = extract_json(reply.text)
+                action = extract_tool_call(reply.text)
                 name, args = str(action.get("tool", "")), action.get("args") or {}
                 if not name:
                     raise ProviderError("no tool named")
@@ -733,6 +737,11 @@ class Defender:
             return False, f"{reply.provider} gave an unreadable answer"
         return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
 
+    def _promotion_reviewer(self):
+        review = (bool(self.roster.gateway.policy["routes"].get("review")) if self.roster.gateway.managed
+                  else len(self.roster.providers) >= 2)
+        return self.review_promotion if review else None
+
     def review_promotion(self, record: dict[str, Any]) -> tuple[bool, str]:
         """Second model's view before an observing antibody starts blocking."""
         samples = []
@@ -740,9 +749,10 @@ class Defender:
             row = self.engine.store.event(event_id)
             if row:
                 samples.append(describe_event(row))
+        review_rule = {k: v for k, v in record["rule"].items() if not k.startswith("_arena_")}
         description = (
             "Promote this learned rule from observing to blocking.\n"
-            f"Rule: {json.dumps(record['rule'], ensure_ascii=False)}\n"
+            f"Rule: {json.dumps(review_rule, ensure_ascii=False)}\n"
             f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
             f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
         )
@@ -912,6 +922,9 @@ class Defender:
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
         """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if resolved.get("kind") == "arena-defense":
+            from ..immune import arena_memory
+            return arena_memory.resolve(self.engine, self.outbox, resolved, reviewer=self._promotion_reviewer())
         if isinstance(resolved.get("payload"), dict) and resolved["payload"].get("action") == "virtual-patch":
             from ..ops import virtual_patch
             return virtual_patch.resolve(self.engine, self.outbox, resolved)

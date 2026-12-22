@@ -15,8 +15,8 @@ Everything is simulated, in memory:
     meaning for an application that has the matching tolerance
   * the engine is a private copy with an in-memory store and its own clock
 
-No request leaves the process, nothing is sent to the protected server, and the live database,
-notifications and rules are not touched.
+No exercise reaches the protected server. An installation can retain validated
+lessons in a separate journal. Learning in a drill never installs a live rule.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from urllib.parse import unquote, unquote_plus
 from ..engine import Engine
 from ..events import http_event, tool_event
 from ..store import Store
-from . import lifecycle, synthesize
+from . import arena_memory, lifecycle, synthesize
 
 DAY = 86400.0
 ROUTE = "/api/export"
@@ -298,11 +298,29 @@ def private_engine(source: Engine | None, root: Path) -> tuple[Engine, Clock]:
     engine = Engine(home, config=config, store=Store(":memory:"), clock=clock)
     if source is not None:
         from ..rules import Rule
+        from .evolution import digest
         active = source.store.antibodies(states=("active",))
         learned = {record["id"] for record in active}
         engine._innate = [Rule.from_dict(copy.deepcopy(r.to_dict())) for r in source.rules
                           if r.state == "active" and r.id not in learned]
+        contracts = {digest(item) for item in source.config["learning"].get("contracts", [])}
+        now = source.clock()
         for record in active:
+            # The clone has no operator examples and uses a different epoch. Check
+            # the binding here and preserve the remaining lifetime in simulated time.
+            authority = record["rule"].pop("_arena_response", None)
+            if authority:
+                if authority["plan"]["priority"] in ("emergency", "incident"):
+                    continue  # A limited grant is never a general-purpose rule.
+                record["rule"].pop("_arena_approval", None)
+                record["rule"].pop("_arena_review", None)
+            contract = record["rule"].pop("_contract", None)
+            if contract and contract not in contracts:
+                continue
+            if record["expires"]:
+                if record["expires"] <= now:
+                    continue
+                record["expires"] = clock() + (record["expires"] - now)
             engine.store.save_antibody(record)
         engine.bump_rules()
     return engine, clock
@@ -323,15 +341,15 @@ def model_attacker_provider(provider: str = "atlas", model: str = "", **settings
         if not key:
             raise ValueError("ATLASCLOUD_API_KEY is not set (required for --attacker-provider atlas)")
         return OpenAICompatible(
-            {"model": model, "max_tokens": 4096, "base_url": "https://api.atlascloud.ai/v1", **settings},
+            {"model": model, "max_tokens": 8192, "base_url": "https://api.atlascloud.ai/v1", **settings},
             env={"OPENAI_API_KEY": key},
         )
     if provider == "anthropic":
-        return AnthropicApi({"model": model, "max_tokens": 4096, **settings})
+        return AnthropicApi({"model": model, "max_tokens": 8192, **settings})
     cls = REGISTRY.get(provider)
     if cls is None:
         raise ValueError(f"unknown attacker provider: {provider}")
-    return cls({"model": model, "max_tokens": 4096, **settings})
+    return cls({"model": model, "max_tokens": 8192, **settings})
 
 
 def model_writer(binary: str = "", model: str = "", per_day: int = 1, *, store=None) -> Callable[[Engine], list[Any]]:
@@ -413,7 +431,7 @@ class _DefenceReplay:
 def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profile: str = "lenient",
          seed: int = 1, source: Engine | None = None, writer: Callable[[Engine], Any] | None = None,
          attacker: str = "search", source_decoy: bool = False, early: bool = False,
-         attacker_provider: Any | None = None) -> dict[str, Any]:
+         attacker_provider: Any | None = None, remember: bool = True) -> dict[str, Any]:
     """Run the server arena. ``notice`` is the share of campaign addresses that also trip a decoy, which is
     the only way the defence gets to see what was sent. ``writer`` replaces the built-in rule synthesizer.
 
@@ -433,11 +451,19 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                 a ``Provider`` instance (from ``defender.providers``).
 
     ``early`` turns on ``learning.contain_while_observing`` in the private engine.
+    With a writable source, ``remember`` carries only defensive lessons across exercises.
     """
     rng = random.Random(seed)
     app = Application(set(PROFILES[profile]))
     with tempfile.TemporaryDirectory(prefix="immunity-arena-") as tmp:
         engine, clock = private_engine(source, Path(tmp))
+        remember = bool(remember and source and source.config["learning"]["enabled"] and not source.store._read_only)
+        exam_views = []
+        if remember:
+            normal = [http_event(method, target, BROWSER, body.encode(), "192.0.2.1", dry_run=True).view
+                      for method, target, body in COMMON + [("GET", target, "") for target in LEGITIMATE]]
+            initial = {r["id"] for r in engine.store.antibodies()}
+            restored = arena_memory.restore(source, engine, normal)
         engine.config["learning"]["contain_while_observing"] = bool(early)
         write = writer or (lambda e: synthesize.synthesize(e, surface="server"))
         start = clock.t
@@ -621,6 +647,9 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
                 genome = frozenset({ORDER[first], ORDER[second]})
                 method, target, headers, body = spell(genome).wire(9200)
                 if app.outcome(method, target, headers, body) == "dump":
+                    if remember:
+                        exam_views.append(http_event(method, target, headers, body.encode(), "192.0.2.1",
+                                                     dry_run=True).view)
                     exam[1] += 1
                     exam[0] += not _send(engine, clock, "198.51.100.252", method, target, headers, body, dry=True)
         open_by: dict[str, int] = {}
@@ -631,6 +660,12 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
         model_summary = model_red.describe() if model_red is not None else None
         if model_red is not None:
             last_replay = replay.check(engine, clock)
+            if remember:
+                for method, target, headers, body in replay.closed:
+                    exam_views.append(http_event(method, target, dict(headers), body.encode(), "192.0.2.1",
+                                                 dry_run=True).view)
+        if remember:
+            lessons = arena_memory.remember(source, engine, initial, normal, exam_views, restored)
         engine.store.close()
     result = {"surface": "server", "profile": profile, "seed": seed, "notice": notice, "attacker": attacker,
               "source_decoy": source_decoy, "early": early, "generations": rows,
@@ -638,6 +673,8 @@ def spar(*, generations: int = 8, attempts: int = 16, notice: float = 0.5, profi
               "open_at_end": len(final_open) if model_red is None else None, "exam": exam,
               "open_operators": dict(sorted(open_by.items(), key=lambda kv: -kv[1])),
               "open_examples": sorted("+".join(sorted(g)) or "plain" for g in final_open)[:8]}
+    if remember:
+        result["defenses"] = lessons
     if model_summary is not None:
         result["model_attacker"] = model_summary
         result["defence_replay"] = last_replay
@@ -800,6 +837,10 @@ def format_report(result: dict[str, Any]) -> str:
               f"{result['exam'][1]} refused."]
     if result["open_operators"]:
         lines.append("Operators in what stayed open: " + ", ".join(f"{k} ({v})" for k, v in result["open_operators"].items()))
+    if result.get("defenses"):
+        saved = result["defenses"]
+        lines.append(f"Practice defenses: {saved['restored']} restored, {saved['saved']} new, "
+                     f"{saved['stored']} stored. Approval requests: {len(saved.get('approvals', []))}.")
     if result.get("model_attacker"):
         ma = result["model_attacker"]
         lines += ["", f"Model attacker: {ma.get('provider', '?')} ({ma.get('model', 'default')}), "

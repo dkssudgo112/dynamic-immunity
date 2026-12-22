@@ -20,6 +20,7 @@ from .model import (
     secret,
     subject,
 )
+from .object_access import FIELDS, SLOT, Access
 from .policy import assess, samples
 
 
@@ -86,7 +87,7 @@ def restrictions(policy, signals, targets, now):
 
 
 class Node:
-    def __init__(self, store, settings, clock):
+    def __init__(self, store, settings, clock, *, authority=None):
         self.store, self.cfg, self.clock = store, settings, clock
         require("registration" not in settings, "registered adapters require a product guard")
         release.pins(settings)
@@ -97,6 +98,10 @@ class Node:
         require(type(settings.get("max_subjects", 512)) is int and 1 <= settings.get("max_subjects", 512) <= 10000,
                 "invalid local containment budget")
         stream.bind(store, settings)
+        self.objects = Access(self, authority) if "object_access" in settings else None
+        require(self.objects or authority is None, "missing object configuration")
+        if self.objects:
+            self.objects.active()   # Reject a changed scope before it could omit a previously protected target.
         store._run("""CREATE TABLE IF NOT EXISTS control_leases(
             id TEXT PRIMARY KEY, revision INTEGER, target TEXT, kind TEXT, subject TEXT,
             until_ts INTEGER, status TEXT, receipt TEXT)""")
@@ -119,6 +124,12 @@ class Node:
     def sync(self):
         """Verify on startup and changes, including when another process committed the rollout."""
         with self.store.batch():
+            # Another process can enroll this home after this node was constructed.
+            # Never dispatch via an earlier scope that omits the newly protected operation.
+            installed = self.store.get(SLOT)
+            if installed:
+                require(self.objects and installed["packet"]["body"]["binding"] == self.objects.binding,
+                        "reload approved object configuration")
             slot = self.store.get("control_slot", {})
             version = digest(slot.get("current"))
             if version != self._version:
@@ -231,10 +242,13 @@ class Node:
     def _check_operation(self, request, ticket):
         self.sync()
         target = request.get("target")
+        if self.objects and target in self.objects.actions:
+            ids = claims(self.cfg, {k: v for k, v in request.items() if k not in FIELDS})
+            return self._decide(target, ids, ticket, context=request)
         ids = claims(self.cfg, request)
         return self._decide(target, ids, ticket)
 
-    def _decide(self, target, ids, ticket):
+    def _decide(self, target, ids, ticket, *, context=None):
         """Caller holds the transaction and has derived identities from authenticated local context."""
         require(target in self.cfg["targets"], "unregistered local target")
         require(ids[scope(target)], "missing trusted subject for this operation")
@@ -265,6 +279,8 @@ class Node:
                 if ids.get(row["kind"]) == row["subject"]:
                     return {"decision": "deny", "reason": "containment", "lease": row["id"],
                             "until": row["until_ts"]}
+        if self.objects and target in self.objects.actions:
+            return self.objects.decide(context)
         return {"decision": "pass", "reason": "continue native authorization"}
 
     def pending(self):

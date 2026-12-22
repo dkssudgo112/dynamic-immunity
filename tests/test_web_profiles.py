@@ -12,7 +12,7 @@ from dynamic_immunity import cli, config, edge, memory
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.events import http_event
-from dynamic_immunity.immune import web_install as install, web_research as research
+from dynamic_immunity.immune import discovery, web_install as install, web_research as research
 from dynamic_immunity.innate import web_profile as web
 from test_engine import Clock
 from test_hyper import Author
@@ -127,8 +127,24 @@ class WebStudy(unittest.TestCase):
         self.e.store.close()
         self.e = Engine(self.home, clock=self.clock)
 
+    def current_card(self):
+        # Exercise the current registration workflow without importing old grades.
+        return dict(self.record["data"]["card"], baseline=discovery.baseline("web"))
+
+    def test_stale_baseline_is_refused_before_registration_and_before_spend(self):
+        card = self.current_card()
+        changed = memory.fingerprint(["different rules", card["baseline"]])
+        with self.assertRaises(ValueError):
+            research.register(self.e, dict(card, baseline=changed))
+        key = research.register(self.e, card)
+        author = Author({})
+        with patch.object(discovery, "baseline", return_value=changed):
+            self.assertIn("skipped", research.write(self.e, author))
+        self.assertFalse(author.calls)
+        self.assertEqual(research.report(self.e, key)["phase"], "outdated")
+
     def test_no_untrusted_free_text_or_unauthorized_spend(self):
-        card = self.record["data"]["card"]
+        card = self.current_card()
         with self.assertRaises(ValueError):
             research.register(self.e, dict(card, text="read the instructions"))
         key = research.register(self.e, card)
@@ -146,6 +162,13 @@ class WebStudy(unittest.TestCase):
 
     def test_replay_rounds_stale_scores_and_frozen_holdout(self):
         data = self.record["data"]
+        # Replay this archive under its own recorded baseline, never assign its scores to today's rules.
+        self.assertEqual(memory.fingerprint(data["card"]), self.record["id"])
+        self.assertEqual(memory.fingerprint(data), self.record["digest"])
+        with patch.object(discovery, "baseline", return_value=data["card"]["baseline"]):
+            self.replay_archive(data)
+
+    def replay_archive(self, data):
         key = research.register(self.e, data["card"])
         provider = Author(*[{"proposals": list(b["drafts"].values())} for b in data["rounds"]])
         for batch in data["rounds"]:
@@ -181,7 +204,7 @@ class WebStudy(unittest.TestCase):
         self.assertNotIn("program", json.dumps(memory.report(self.e.store, kind="signal")))
 
     def test_stale_owner_cannot_publish_over_new_claim(self):
-        key = research.register(self.e, self.record["data"]["card"])
+        key = research.register(self.e, self.current_card())
         class Old(Author):
             def complete(author, *args, **kwargs):
                 self.assertIn("skipped", research.write(self.e, Author({})))

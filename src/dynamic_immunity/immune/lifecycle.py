@@ -45,7 +45,7 @@ def expire(engine: Engine, record: dict) -> bool:
     with engine.store.atomic():
         updated = engine.store._run(
             "UPDATE antibodies SET state='retired', retirement='ttl', note=?, rule=?, updated=? "
-            "WHERE id=? AND state IN ('active','observing') AND expires>0 AND expires<? AND updated=?",
+            "WHERE id=? AND state IN ('active','observing') AND expires>0 AND expires<=? AND updated=?",
             ("expired without further matches", json.dumps(dict(record["rule"], state="retired")), now,
              record["id"], now, record["updated"]))
         if not updated.rowcount:
@@ -78,7 +78,7 @@ def fresh_evidence(engine: Engine, prior: dict, evidence: list[str]) -> list[str
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
             contract: str = "", operators: tuple[str, ...] = (), method: str = "",
-            author_code: str = "") -> dict[str, Any]:
+            author_code: str = "", arena_grant: dict | None = None, arena_review: bool = False) -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
@@ -92,6 +92,14 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     data.pop("_operators", None)
     data.pop("_method", None)
     data.pop("_author_code", None)
+    data.pop("_arena_approval", None)
+    data.pop("_arena_response", None)
+    data.pop("_arena_review", None)
+    if arena_grant:
+        from .arena_response import lease
+        data["_arena_approval"] = arena_grant["id"]
+        data["_arena_response"] = lease(arena_grant)
+        data["_arena_review"] = arena_review
     if author_code:
         data["_author_code"] = author_code
     if method in ("pair", "cover"):
@@ -123,11 +131,14 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
 
     sig = signature(data)
     existing = engine.store.antibody_by_signature(sig)
+    replacement = (existing and arena_grant and existing["state"] == "retired"
+                   and existing["retirement"] == "arena-replaced"
+                   and existing["id"] == data["_arena_response"]["plan"].get("replaces"))
     if existing and not preventive and not contract and origin in ("learned", "defender"):
         fresh = fresh_evidence(engine, existing, evidence)
     else:
         fresh = []
-    if existing and not fresh:
+    if existing and not fresh and not replacement:
         return {"accepted": existing["state"] in ("observing", "active"), "id": existing["id"],
                 "state": existing["state"], "reason": f"same rule already {existing['state']}", "replay": None}
     if existing:
@@ -188,6 +199,8 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         "created": now, "evidence": evidence[:50], "note": note or reason,
         "expires": now + engine.config["learning"]["antibody_ttl_seconds"],
     }
+    if arena_grant:
+        record["expires"] = data["_arena_response"]["expires"]
     if passed:
         record["state"] = "observing"
         record["observe_started"] = now
@@ -202,8 +215,8 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         if existing:
             # Do not race a second proposal, withdrawal or operator veto.
             claimed = engine.store._run(
-                "UPDATE antibodies SET retirement='superseded' WHERE id=? AND state='retired' AND retirement='ttl'",
-                (existing["id"],))
+                "UPDATE antibodies SET retirement='superseded' WHERE id=? AND state='retired' AND retirement=?",
+                (existing["id"], "arena-replaced" if replacement else "ttl"))
             if not claimed.rowcount:
                 return _refused(data, "expired rule was already revisited or withdrawn")
         engine.store.save_antibody(record)
@@ -250,15 +263,17 @@ def _refused(data: dict[str, Any], reason: str) -> dict[str, Any]:
 
 
 def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface: str | None = None,
-          hold_promotions: bool = False) -> dict[str, list[str]]:
+          hold_promotions: bool = False, only: str | None = None) -> dict[str, list[str]]:
     """Advance every antibody one step. ``reviewer`` is an optional second opinion before promotion."""
     now = engine.clock()
-    wait = engine.config["learning"]["observe_seconds"]
     changed: dict[str, list[str]] = {"promoted": [], "rejected": [], "expired": [], "held": []}
     learning = engine.config["learning"]
     from .evolution import conflict, digest
     current = {digest(item) for item in learning.get("contracts", [])}
     for record in engine.store.antibodies(states=("observing", "active")):
+        if only is not None and record["id"] != only:
+            continue
+        wait = learning["observe_seconds"]
         contract = record["rule"].get("_contract")
         if contract_surface and (not contract or record["surface"] != contract_surface or record["evidence"]):
             continue
@@ -266,6 +281,20 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             _set(engine, record, "retired", "operator contract changed or was removed", retirement="contract")
             changed["expired"].append(record["id"])
             continue
+        managed = "_arena_response" in record["rule"]
+        if managed:
+            from . import arena_response
+            if now >= record["expires"]:
+                if expire(engine, record):
+                    changed["expired"].append(record["id"])
+                continue
+            problem = arena_response.check(engine, record, now)
+            if problem:
+                _set(engine, record, "rejected", "Arena defense withdrawn: " + problem,
+                     retirement="arena-" + problem)
+                changed["rejected"].append(record["id"])
+                continue
+            wait = record["rule"]["_arena_response"]["plan"]["observe_seconds"]
         if record["origin"] == "cve" and record["state"] == "active":
             _set(engine, record, "observing", "advisory draft requires independent virtual patch approval")
         doubters = len(record["rule"].get("disputed_by", []))
@@ -279,14 +308,23 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             if expire(engine, record):
                 changed["expired"].append(record["id"])
         elif record["state"] == "observing" and now - record["observe_started"] >= wait:
-            problem = conflict(engine, Rule.from_dict(record["rule"]))
+            candidate = Rule.from_dict(record["rule"])
+            problem = "" if managed else conflict(engine, candidate)
+            if record["rule"].get("_arena_approval") and not managed:
+                from .arena_memory import normal_conflict
+                if not learning["enabled"]:
+                    changed["held"].append(record["id"])
+                    continue
+                if normal_conflict(engine, candidate):
+                    problem = "Arena defense overlaps local normal traffic during observation"
             if problem:
                 _set(engine, record, "rejected", problem)
                 changed["rejected"].append(record["id"])
                 continue
             # Advisory drafts are never production grants. Only the separate, scoped
             # virtual patch gate can enforce a qualification with a human decision.
-            if hold_promotions or record["origin"] == "cve":
+            if (hold_promotions or record["origin"] == "cve"
+                    or (managed and record["rule"].get("_arena_review") and reviewer is None)):
                 changed["held"].append(record["id"])
                 continue
             if reviewer is not None:
@@ -294,7 +332,15 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                 if not agreed:
                     record["note"] = f"held by review: {why}"[:300]
                     record["observe_started"] = now  # look again after another observation period
-                    engine.store.save_antibody(record)
+                    with engine.store.atomic():
+                        engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (record["id"],))
+                        latest = engine.store.antibody(record["id"])
+                        if not latest or latest["state"] != "observing":
+                            continue
+                        latest.update(note=record["note"], observe_started=now)
+                        if managed:
+                            latest["rule"]["_arena_review"] = True
+                        engine.store.save_antibody(latest)
                     changed["held"].append(record["id"])
                     continue
             if proven:
@@ -317,7 +363,22 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             if doubters >= int(learning["clean_quorum"]) and record["rule"].get("scope", "all") == "all":
                 record["rule"]["scope"] = "untrusted"
                 note += f"; {doubters} clients in good standing matched it, so it applies to other clients only"
-            _set(engine, record, "active", note)
+            if managed:
+                # The reviewer may have taken time. A concurrent veto must win.
+                with engine._lock, engine.store.atomic():
+                    engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (record["id"],))
+                    current_record = engine.store.antibody(record["id"])
+                    if not current_record or current_record["state"] != "observing":
+                        continue
+                    problem = arena_response.check(engine, current_record, engine.clock())
+                    if problem:
+                        _set(engine, current_record, "rejected", "Arena defense withdrawn: " + problem,
+                             retirement="arena-" + problem)
+                        changed["rejected"].append(record["id"])
+                        continue
+                    _set(engine, current_record, "active", note)
+            else:
+                _set(engine, record, "active", note)
             changed["promoted"].append(record["id"])
     if any(changed.values()):
         engine.bump_rules()

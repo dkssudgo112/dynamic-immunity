@@ -2,7 +2,7 @@
 
 A drill replays what the guard already stopped. The arena lets both sides change. A simulated attacker rewrites one attack in ways an application might still accept, keeps what gets through and builds on it. The defence sees the part of the campaign that was noticed, writes rules through the same lifecycle as in production, and the next day starts. It is a way to watch the learning loop lose or win an arms race before a real one starts, and it has already changed this engine ([evaluation.md](evaluation.md), fourth round).
 
-The server sparring run works in memory. No request leaves the process, nothing is sent to the protected server, and the live database, notifications and rules are not touched. With a model on either side, what that model is asked goes to its provider: for the attacker that is what it tried and what came back.
+Server exercises run in memory and send no requests to the protected server. With learning enabled, eligible defensive rules carry over to the next exercise in the same installation. Use `--isolated` for a run that neither reads nor writes practice memory. When you choose a model, its provider receives the prompt and usage accounting still applies.
 
 ```bash
 immunity arena                                   # server side, a typical application, 8 simulated days
@@ -50,7 +50,7 @@ These four are scripted: they search a set of rewrites that is given, and a run 
 - **Cheap rewrites first, then its own, then everything that ever worked** (promptfoo's layers and its regression runs). The static rewrites need no model call. The model's own are asked for by kind of trick (encoding, case, parameters, the body, the path, Unicode, protocol quirks, combinations, and anything that is none of these), with what each kind has achieved so far.
 - **A change of approach when it is stuck** (PentAGI's reflector). If nothing new has got through for two days the model is told to drop what it was doing; a kind of trick that is refused every time is given up.
 - **A plan that is revised when the ground changes** (ARTEX's planner and exploration graph). Which kinds have been tried, how far, and which are exhausted is kept, and a kind that closes or opens leads to a new plan.
-- **Only what the application confirms counts** (Shannon's rule that there is no report without an exploit). That the model says a spelling should work is not enough: the model application has to return the data.
+- **Only what the application confirms counts** (Shannon's rule that there is no report without an exploit). That the model says a spelling should work is not enough: the model application has to return the data. A variant the application does not read as the request is reported as broken, not blocked, and the accepted spelling profile is restated in every generation's prompt.
 
 ```bash
 ANTHROPIC_API_KEY=... immunity arena --attacker model --attacker-provider anthropic --attacker-model MODEL_ID
@@ -88,15 +88,47 @@ A problem is a set of anonymous approval conditions. The simulator creates its o
 
 The replica copies loaded Python rules and selected decision state into an isolated store. It compares dry decisions with blank client histories. The report separates built-in checks, labeled operator examples, parity on recent redacted records and seven-day runtime outcomes. In observe mode it measures what the policy would do. A mismatch or local regression prevents saving the training checkpoint. A missing site database leaves site effectiveness unknown. The loopback option goes further for the bundled reporting service. It runs a second copy of the app with a SQLite backup and separate baseline and candidate proxies. It does not clone a production OS, credentials, identities or external services.
 
+## From practice to a site review
+
+[한국어 운영 가이드](arena-memory.ko.md)
+
+The server arena keeps up to 32 defensive candidates per installation for 30 days. A candidate must be an active, route-specific denial, match a simulated test case and leave the normal examples alone. The journal holds the bounded conditions and counts. It does not store exercise traffic, model replies or simulated incident IDs. A later exercise can start with those rules even after a restart. Reusing a rule does not extend its lifetime.
+
+To qualify for site use, a candidate must catch a previously allowed restricted case from the operator's independent `learning.contracts`. The exercise engine never receives those labels. A match on a protected example or a local normal sample blocks the transfer. Without independent evidence the candidate remains available for practice only.
+
+| Operator command | Result |
+| --- | --- |
+| `immunity arena --defenses` | Inspect the saved conditions, counts, approval ID and current rule state locally. |
+| `immunity arena --review-defenses` | Recheck site evidence and queue eligible requests without running another exercise. |
+| `immunity approvals show ID` | Read the request before deciding through the existing approval channel. |
+| `immunity antibody retire RULE_ID` | Retire the approved rule. Practice cannot reinstate a retired rule. |
+
+The worker verifies the saved human decision and repeats the checks against current site policy. Simulated events never count as local incidents for early containment. Normal conflicts can stop promotion or withdraw the affected rule after activation. Removing the supporting contract retires the rule on the next lifecycle check.
+
+### Time-limited Arena approvals
+
+The operator may attach an `arena_response` object to a server entry in `learning.contracts`. The model cannot set this policy. The limits below run from the vote and include observation. Hits never extend the deadline.
+
+| Priority | Observation after approval | Scope | Maximum lifetime |
+| --- | --- | --- | --- |
+| `standard` (default) | At least 24 hours | Qualified site rule | 30 days |
+| `high` | 30 minutes | Qualified site rule | 24 hours |
+| `emergency` | No added delay | Fixed client cohort, 10% by default, 1–25% allowed, no expansion | 1 hour |
+| `incident` | No added delay | Matching requests from one confirmed incident subject | 15 minutes from the incident update |
+
+For example, add `"arena_response": {"priority": "emergency", "reference": "OPS-234", "pilot_percent": 10, "ttl_seconds": 1800}` to a contract. High and emergency declarations need an operator reference. Alternatively, use `{"virtual_patch": "orders"}` to re-evaluate a configured web deployment's risk. The linked plan never grants permission to deploy the Arena rule. For incident isolation, specify `{"priority": "incident", "incident": "CASE_ID"}` with a recent human-confirmed server incident matching the predicate. Exposure changes require fresh checks and a new vote. The additional reviewer, if configured, must still agree.
+
+The worker checks trusted normal traffic and protected examples on each lifecycle tick. To connect an independent monitor, set `health` to an absolute report path and `health_env` to its signing key's environment variable. Use the [virtual patch health format](virtual-patching.md) with the Arena approval ID and its `payload.proof`. Supply fresh nonempty reports within 300 seconds of eligibility and thereafter. A false positive, failing health, invalid signature or missing heartbeat stops the temporary restriction. Inspect `phase`, `expires` and `note` with `immunity arena --defenses`. Operator reports through `immunity antibody false-positive RULE_ID` immediately withdraw the affected rule. Temporary denials do not add lasting client penalties. Use the Python engine or a referral edge for this live authorization check.
+
 ## Practice on a timer
 
-The defender loop runs the arena once a day against a private copy of the current rules (`defender.timers.arena`, in seconds; `0` turns it off). The result is kept (`arena_last`) and, when spellings stay open, reported through the configured channels. Nothing live changes because of it: rules for your real routes still come from real evidence, from advisories and from the drill, which replays recorded attacks against the guard every six hours. The daily run says where the rules you have would be thin.
+The defender loop runs the arena once a day against a private copy of the current rules. Set `defender.timers.arena` to `0` to turn off the timer. The worker saves the result in `arena_last`, reports remaining gaps and requests approval for qualified candidates if an outbox is available. The six-hour drill independently replays recorded incidents.
 
 When learning, strategy search, the authored learner and evolution timer are enabled, daily practice also runs six league rounds. Set `learning.arena_red_models` to 1, 2 or 3 to opt in to scheduled research calls. The default is zero. Missing profiles or budget leave scheduled practice offline. Training never activates a site rule or authorizes deployment.
 
 ## Not waiting for the observation period
 
-A rule observes for a day before it refuses anyone. An attacker that re-plans within the hour is done by then. `learning.contain_while_observing` (off by default; `--early` in the arena) lets a rule that was written from an attack recorded here refuse clients without standing at once, while clients in good standing are still only observed. It trades a day of exposure for a day in which a wrong rule can refuse a newcomer; try it in the arena against your own rules before turning it on.
+For rules derived from recorded local incidents, `learning.contain_while_observing` is off by default. It lets those rules refuse clients without standing during observation, while clients in good standing are still only observed. Exercise the behaviour with `--early` before enabling it. This option cannot accelerate an Arena grant.
 
 ## Reading the output
 

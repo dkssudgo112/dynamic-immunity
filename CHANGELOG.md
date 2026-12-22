@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Read model replies that use XML `<invoke>`/`<parameter>` tool-call markup through the same defender toolbox gates as JSON calls, and keep the defender prompt on JSON.
+- Expand built-in server probes: client-supplied path rewrite headers are refused; alternate loopback/internal address spellings, identifier template expressions and absolute file paths in file-like routes are flagged or refused.
+- Add the opt-in bounded recent request log (`server.recent_context_seconds`, default off) so an incident can show the same client's earlier unflagged requests as untrusted context.
+- Update the model-backed arena attacker: restate the application's accepted spelling profile every generation, separate broken variants from blocked ones, add parser-differential and percent-encoded parameter-name hints, and give reasoning models 8,192 output tokens.
+- Extend model-attacker guidance with administrator-only field values, credential/id chaining across responses, and checking every documented operation.
+- Add identity/service-role and duplicate-header variants to the model attacker's protocol guidance.
+- Show concrete winning request spellings in the model attacker's later feedback and mention delayed/asynchronous effects to re-check.
+- Treat client-supplied `X-Service-Role`/`X-Internal-Role`/`X-Admin-Role` headers as internal-header abuse and extend privileged-field tagging to `access_level`/`privilege_level`.
+- Match decoded parameter arguments (`args`) for internal-URL and privileged-field rules, covering JSON Unicode-escaped bodies.
+- Add JSON Unicode-escape and fresh-client-address guidance to the model arena attacker.
+- Remind the model attacker that an earlier issued credential can stay valid after new issuance is blocked.
+- Refuse internal-address URL parameters in query or body (including alternate loopback spellings); flag privileged role/scope assignments through client-writable fields for investigation.
+
 ## 0.1.0 (pre-release)
 
 Connect the local guard and its authorized worker in one command. This release adds advisory monitoring, supervised virtual patches, staged software updates and long-term incident review. See the [operator guide](docs/README.md) or [한국어 사용 설명서](docs/README.ko.md) for setup and upgrade steps.

@@ -97,6 +97,8 @@ Three details keep the check from being turned around:
 
 `get_incident` returns the incident's events and, next to them, requests that clients in good standing made on the same routes or tools. A writer who sees only the attack draws conclusions about the whole route. `list_antibodies` marks the titles and notes of imported rules as untrusted text: they were written by whoever published the pack.
 
+With `server.recent_context_seconds` set above zero (default `0`, off), the engine also keeps a bounded recent request log (`server.recent_context_keep`, default 2,000 rows) for server traffic. `get_incident` then adds `earlier_client_requests`: the same client's unflagged requests from the configured window before the incident, wrapped like other client text. This lets a defender notice a quiet change that preceded a later alarm without recording every request as an event.
+
 The prompt asks for rules that are tied to the route or tool, that key on what the request needs in order to do harm and not on incidental constants, and that carry no exceptions.
 
 ## Why it can only tighten
@@ -108,7 +110,7 @@ So:
 - loosening is not in its tool set at all;
 - client-written text is wrapped in markers with a random id, stripped of look-alike markers and invisible characters, and described to the model as evidence;
 - every action it takes is validated by ordinary code: principals must look like principals, rules are linted and replayed, decoys are refused on paths normal traffic uses, blocks have a maximum length;
-- a model's reply that is not a single JSON tool call is not acted on.
+- a model's reply that contains neither a JSON tool call nor an XML `<invoke>` tool-call block is not acted on. Some models occasionally fall back to XML tool-call markup; it is parsed into the same `tool`/`args` shape and still passes every permission check and validator above.
 
 A defender that is fooled can therefore block something it should not have. Blocks expire, learned rules must survive observation, and `immunity release` and `immunity antibody false-positive` undo the rest.
 

@@ -719,10 +719,10 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertEqual((decision.action, decision.stage, decision.delay_ms), ("allow", "quarantine", 1500))
         _, decision = pair.request("/login", ip=who)
         self.assertEqual([reason.rule for reason in decision.reasons], ["stage.quarantine-sensitive"])
-        _, decision = pair.request("/fetch?url=http://127.0.0.1:6379/", ip=who)     # a rule that only tags
-        self.assertEqual([reason.rule for reason in decision.reasons], ["innate.srv.ssrf-internal", "stage.quarantine"])
-        _, decision = pair.request(SQLI, ip=who)                                    # one that refuses anyway
-        self.assertEqual([reason.rule for reason in decision.reasons], ["innate.srv.sqli"])
+        _, decision = pair.request("/fetch?url=http://127.0.0.1:6379/", ip=who)     # a built-in refusal
+        self.assertEqual([reason.rule for reason in decision.reasons], ["innate.srv.ssrf-internal"])
+        _, decision = pair.request(SQLI, ip=who)                                    # the refusal already blocks it
+        self.assertEqual([reason.rule for reason in decision.reasons], ["stage.blocked"])
         self.assertEqual(decision.stage, "blocked")
         dumped = pair.finish()
         self.assertEqual(len(rows(dumped, "events")), 4)
@@ -770,8 +770,8 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertNotIn("fever", pair.seen)                    # the request that starts it is judged without it
         _, decision = pair.request(SQLI, ip="198.51.100.20")
         self.assertEqual((decision.fever, decision.danger, decision.stage), (True, 60.0, "quarantine"))
-        _, decision = pair.request("/fetch?url=http://10.0.0.8/", ip="198.51.100.21")   # 20 becomes 30: under watch
-        self.assertEqual((decision.danger, decision.stage), (30.0, "watch"))
+        _, decision = pair.request("/fetch?url=http://10.0.0.8/", ip="198.51.100.21")   # 40 becomes 60: quarantine
+        self.assertEqual((decision.danger, decision.stage), (60.0, "quarantine"))
         _, decision = pair.request(f"/x?k={TOKENS[0]}", ip="198.51.100.23")             # no more than 100 all the same
         self.assertEqual(decision.danger, 100.0)
         for _ in range(2):                                      # learned rules alone stay below the lowered threshold

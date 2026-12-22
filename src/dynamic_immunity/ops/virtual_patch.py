@@ -105,6 +105,14 @@ def _scope(engine, plan, entry):
     return digest(scope)
 
 
+def arena_risk(engine, key):
+    """Resolve only the risk of an operator-linked web deployment, never its grant."""
+    plan, entry = _plan(engine, key)
+    require(plan["target"] == "web.request", "a server defense needs a web deployment")
+    context = _binding(engine, key, plan, entry)
+    return context["priority"], digest(context)
+
+
 def _ticket(record):
     identity, binding = record["context"], record["context"]["binding"]
     grade = record["checks"]["validation"]
@@ -329,7 +337,8 @@ def attest(key_env, report):
     return dict(report=report, mac=mac(secret(key_env), ["di.virtual.health.v1", report]))
 
 
-def _observe(plan, row, now):
+def health_report(plan, approval, proof, activated, now, last_probe=0):
+    """Read one authenticated observation for a specific local approval."""
     import hmac
     path = Path(plan["health"])
     if not path.exists():
@@ -339,10 +348,18 @@ def _observe(plan, row, now):
     report = packet["report"]
     require(hmac.compare_digest(packet["mac"], attest(plan["health_env"], report)["mac"]),
             "untrusted health observation")
-    if report["approval"] != row["approval"] or report["proof"] != row["proof"]:
+    if report["approval"] != approval or report["proof"] != proof:
         return  # A prior grant's file cannot authorize an expansion or renew the lease.
     at = report["observed"]
-    require(row["activated"] <= at <= now and now - at < HEARTBEAT and at >= row.get("last_probe", 0))
+    require(activated <= at <= now and now - at < HEARTBEAT and at >= last_probe)
+    return report
+
+
+def _observe(plan, row, now):
+    report = health_report(plan, row["approval"], row["proof"], row["activated"], now, row.get("last_probe", 0))
+    if not report:
+        return
+    at = report["observed"]
     if report["false_positives"]:
         return "false_positive"
     if not report["healthy"]:

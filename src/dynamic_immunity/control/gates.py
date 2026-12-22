@@ -165,6 +165,9 @@ def server(site, port, *, signed_only=False):
                     require(any(hmac.compare_digest(credential, key) and target in allowed
                                 for key, allowed in clients.items()))
                     request = dict({k: self.header(k) for k in SUBJECTS}, target=target)
+                objects = getattr(site, "objects", None)
+                if objects and request["target"] in objects.actions:
+                    require(proof and objects.mode == "gateway", "signed gateway context required")
                 result = site.check(request)
                 if proof and "event" in request and "contract" in request and not result.get("schema_drift"):
                     command_revision = result.get("revision")
@@ -217,7 +220,8 @@ def snapshot(site):
         require(len(rows) <= 10000, "export capacity exceeded")
         targets = site.cfg["targets"]
         return {"tenant": site.cfg["tenant"], "node": site.cfg["node"], "revision": revision,
-                "scopes": {target: scope(target) for target in targets if target not in IMMUTABLE + RECOVERY},
+                "scopes": {target: scope(target) for target in targets if target not in IMMUTABLE + RECOVERY
+                           and not (getattr(site, "objects", None) and target in site.objects.actions)},
                 "leases": [dict(r) for r in rows if r["target"] in targets]}
 
 

@@ -16,6 +16,15 @@ def permits(config, target, **identities):
     return _ask(config, {"target": target, **identities})
 
 
+def permits_object(config, *, target, actor, resource, action, credential, **context):
+    """Called by an authenticating gateway, with the issuer's reference, never a bearer secret."""
+    if not set(context) <= {"asset", "session"}:
+        return False
+    return _ask(config, {"tenant": config.get("tenant"), "system": config.get("system"),
+                         "target": target, "actor": actor, "resource": resource, "action": action,
+                         "credential": credential, **context})
+
+
 def permits_record(config, event, *, actor, target):
     """Bind a product's authenticated pre-operation context to the site's signed verdict."""
     return _ask(config, {"target": target, "actor": actor, "event": event,

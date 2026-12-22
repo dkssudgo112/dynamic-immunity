@@ -28,6 +28,7 @@ SCHEMA = (
 
 TITLES = {"info": "상세 정보", "analyze": "추가 분석", "research": "추가 연구", "ask": "질문 답변"}
 ACTION = {
+    "arena-defense": "독립 검증과 승인 후 요청서에 명시된 범위와 기한만 적용합니다. 오차단이 확인되면 해당 규칙을 철회합니다.",
     "virtual-patch": "해당 서비스의 임시 제한과 상태 검사 후 확대만 승인합니다. 정식 업데이트 승인은 별도입니다.",
     "observer-review": "중앙 검토 목록의 참고 점수만 바뀝니다. 기존 차단 정책은 유지됩니다.",
     "control": "검토 승인 뒤 별도 서명과 검증이 필요합니다. 승인만으로 배포되지 않습니다.",
@@ -224,6 +225,13 @@ def overview(box, a):
         return "승인 내용의 무결성을 확인하지 못했습니다. 요청을 다시 발급하세요."
     action = p.get("action")
     lines = [ACTION.get(action, "실행 범위는 원래 요청과 로컬 기록에서 확인하세요.")]
+    if action == "arena-defense" and isinstance(p.get("response"), dict):
+        plan = p["response"]
+        lines.append(f"관찰 {plan.get('observe_seconds')}초 · 승인 후 최대 {plan.get('ttl_seconds')}초")
+        if plan.get("priority") == "emergency":
+            lines.append(f"승인 직후 고정된 시범 집단 {plan.get('pilot_percent')}%에만 적용합니다.")
+        elif plan.get("priority") == "incident":
+            lines.append("승인 직후 확인된 사건의 대상과 조건이 모두 일치하는 요청만 임시 격리합니다.")
     if action == "release":
         lines.append(
             "해제 대상 참조 "

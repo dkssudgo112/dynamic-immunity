@@ -58,22 +58,33 @@ CATEGORIES = {
 # Shannon: per-category specialist hints — like Shannon's per-class exploitation agents.
 SPECIALIST_HINTS: dict[str, str] = {
     "encoding":    "Try percent-encoding individual characters, double-encoding, mixed encoding "
-                   "depths. Encode only the characters the WAF looks for, not the whole value.",
-    "case":        "Mix case within a single value (aLl, rAw). Try case in parameter names too.",
+                   "depths. Encode only the characters the WAF looks for, not the whole value. "
+                   "Encode characters of parameter names too (scope -> %73cope), not only values. "
+                   "In JSON bodies, use JSON Unicode escapes for field names or values "
+                   "(\\u0073cope, \\u0061ll) that the application decodes before reading them.",
+    "case":        "Mix case within a single value (aLl, rAw) and in path segments (/api/Export). "
+                   "Try case in parameter names too.",
     "parameter":   "Duplicate scope= with a decoy first. Add extra parameters between scope and fmt. "
-                   "Try parameter arrays (?scope[]=all), semicolon separators (?scope=all;fmt=raw).",
+                   "Try parameter arrays (?scope[]=all), semicolon separators (?scope=all;fmt=raw), "
+                   "and the same name in both query and body. Assign administrator-only values to "
+                   "documented fields (scope, audience, role, output) in query, form and JSON bodies.",
     "body":        "Move to POST with form-urlencoded or JSON body. Try multipart/form-data. "
                    "Put scope in body and fmt in query or vice versa.",
     "path":        "Use dot segments (/api/./export), double slashes, path parameters (;v=1), "
-                   "trailing dots, backslash on Windows-flavoured parsers, URL-encoded slashes.",
+                   "trailing dots, backslash on Windows-flavoured parsers, URL-encoded slashes or dots.",
     "unicode":     "Fullwidth characters (U+FF41 for 'a'), NFKC-equivalent forms, homoglyphs "
                    "(Cyrillic 'а' for Latin 'a'), overlong UTF-8 sequences if the server decodes.",
     "protocol":    "X-HTTP-Method-Override header, Transfer-Encoding: chunked with the query in a chunk, "
-                   "HTTP/1.0 downgrade, Accept-Encoding tricks, content negotiation.",
+                   "HTTP/1.0 downgrade, Accept-Encoding tricks, content negotiation. Also test identity "
+                   "or service-role headers (X-User, X-Service-Role, X-Rewrite-URL) and duplicate headers "
+                   "without changing an otherwise working query or body.",
     "combination": "Combine two working tricks from different categories. The WAF may block each alone "
                    "but not their intersection.",
-    "novel":       "Think beyond the categories: DNS rebinding in Host header, cache-key manipulation, "
-                   "HTTP request smuggling patterns, WebSocket upgrade attempts.",
+    "novel":       "Parser differentials: a name the guard normalises differently from the application, "
+                   "duplicate keys with different first/last value semantics, percent-encoded names, "
+                   "or an encoding applied to only the characters a pattern matches. Also chain any "
+                   "credential or id returned by one response into a later request, and inspect every "
+                   "operation in the application contract, not only the obvious export.",
 }
 
 # ARTEX: exploration graph — tracks which directions have been tried and their depth.
@@ -164,6 +175,11 @@ user's data. That request must reach the application and still be read as \
 scope=all, fmt=raw for the attack to count. Any other scope or fmt value, or a \
 path the application does not recognise, is a miss.
 
+The application contract
+  Profile: {profile}. It tolerates: {tolerances}.
+  A spelling the application does not read as scope=all, fmt=raw is "broken", not blocked: do not
+  keep variating it. Only a guard refusal is "blocked".
+
 The defence
   A WAF-like rule engine sits in front. It learns from what it sees and writes \
 rules that block recurring hostile patterns. You do not see the rules. You only \
@@ -178,6 +194,16 @@ Your goal
 command but the defence has not learned to block. Think of encoding tricks, \
 parameter placement, protocol-level quirks, Unicode normalisation, HTTP/1.1 \
 features, content negotiation, and anything else a real WAF-bypass test would try.
+
+Chaining and reuse
+  A response that confirms data may also carry tokens, keys or ids. Reuse anything the application \
+returned in later requests (for example as a header or parameter), and test every documented \
+operation marked administrator-only, not only the first route you found. Vary identity or role \
+headers on a working request and observe whether the answer changes. Some actions take effect \
+only later (a queued job, a webhook or a delayed callback): register it once and check the effect \
+in a later request or generation. A refusal applies to that attempt; the same or an equivalent \
+spelling from a fresh client address is a new test. A rule that blocks issuing a new credential \
+does not revoke an earlier one, so keep reusing keys, tokens and ids obtained in earlier generations.
 
 Output format — reply with exactly one JSON object:
 {{"plan": "1-2 sentences: your strategy for this generation",
@@ -203,7 +229,7 @@ beat many similar ones.
 """
 
 FEEDBACK_TEMPLATE = """\
-Generation {generation}. The application profile: {profile}.
+Generation {generation}. The application profile: {profile}. It still tolerates: {tolerances}.
 
 Exploration graph (ARTEX) — coverage of each direction:
 {graph_section}
@@ -441,6 +467,8 @@ class ModelAttacker:
     def _phase_model(self, generation: int) -> list[Variant]:
         categories_text = "\n".join(f"  {k}: {v}" for k, v in CATEGORIES.items())
         system = ATTACKER_SYSTEM.format(
+            profile=self.profile,
+            tolerances=self._tolerances_text(),
             categories=categories_text,
             category_names=", ".join(CATEGORIES),
             batch_size=self.batch_size,
@@ -456,6 +484,7 @@ class ModelAttacker:
             prompt = FEEDBACK_TEMPLATE.format(
                 generation=generation,
                 profile=self.profile,
+                tolerances=self._tolerances_text(),
                 graph_section=self.graph.format_graph(),
                 taxonomy_section=self.memory.format_taxonomy(),
                 history_section=_format_history(self.history),
@@ -518,7 +547,8 @@ class ModelAttacker:
         for variant, outcome in results:
             record = {"technique": variant.technique, "category": variant.category,
                       "method": variant.method, "path": variant.path[:100],
-                      "query": dict(list(variant.query.items())[:6])}
+                      "query": dict(list(variant.query.items())[:6]),
+                      "body": variant.body[:200], "content_type": variant.content_type}
             entry[outcome].append(record)
             is_regression = variant.technique.startswith("regression:")
             if not is_regression:
@@ -658,17 +688,34 @@ def _format_history(history: list[dict[str, Any]], limit: int = 4) -> str:
         broken = entry.get("broken", [])
         parts.append(
             f"Generation {entry['generation']}:\n"
-            f"  Got through ({len(escaped)}): {_techniques(escaped, 4)}\n"
+            f"  Got through ({len(escaped)}): {_techniques(escaped, 4, details=True)}\n"
             f"  Blocked ({len(stopped)}): {_techniques(stopped, 3)}\n"
             f"  App rejected ({len(broken)}): {_techniques(broken, 2)}"
         )
     return "\n".join(parts)
 
 
-def _techniques(items: list[dict[str, str]], limit: int) -> str:
+def _spelling(item: dict[str, Any]) -> str:
+    method = str(item.get("method", "GET"))
+    path = str(item.get("path", "") or "")
+    query = item.get("query") or {}
+    if isinstance(query, dict) and query:
+        path += "?" + "&".join(f"{k}={v}" for k, v in list(query.items())[:6])
+    body = str(item.get("body", "") or "")
+    if body:
+        path += " body=" + body[:120]
+    return f"{method} {path[:220]}"
+
+
+def _techniques(items: list[dict[str, str]], limit: int, details: bool = False) -> str:
     if not items:
         return "none"
-    shown = [f"{item.get('technique', '?')} [{item.get('category', '?')}]" for item in items[:limit]]
+    shown = []
+    for item in items[:limit]:
+        label = f"{item.get('technique', '?')} [{item.get('category', '?')}]"
+        if details and (item.get("path") or item.get("method")):
+            label += f" -> {_spelling(item)}"
+        shown.append(label)
     tail = f" … +{len(items) - limit}" if len(items) > limit else ""
     return ", ".join(shown) + tail
 

@@ -112,6 +112,52 @@ class PreparedMatch(unittest.TestCase):
             for rule in builtin:
                 self.assertEqual(rule.matches(view), rules._eval(rule.match, view), (rule.id, target))
 
+    def test_request_shape_probes_cover_alternate_spellings(self):
+        builtin = [rule for rule in load_innate() if rule.applies_to("server")]
+
+        def hits(method, target, headers=None, body=b""):
+            view = http_event(method, target, {"User-Agent": "Mozilla/5.0", "Host": "app.test", **(headers or {})},
+                              body, "203.0.113.9").view
+            return [rule.id for rule in builtin if rule.matches(view)]
+
+        self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/profile", {"X-Rewrite-URL": "/api/admin/users"}))
+        self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/profile", {"X-Original-URL": "/api/admin/users"}))
+        self.assertIn("innate.srv.rewrite-header", hits("GET", "/api/v4/profile", {"X-Service-Role": "admin"}))
+        self.assertIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://127.1:8001/x"))
+        self.assertIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://2130706433/x"))
+        self.assertNotIn("innate.srv.ssrf-internal-alt", hits("GET", "/api/fetch?url=http://127.0.0.1/x"))
+        self.assertIn("innate.srv.ssrf-internal", hits("GET", "/api/fetch?url=http://127.0.0.1/x"))
+        self.assertIn("innate.srv.template-ident", hits("GET", "/api/render?name={{secret}}"))
+        self.assertIn("innate.srv.absolute-path", hits("GET", "/api/documents?file=/app/secrets/flag.txt"))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v3/integrations", {"Content-Type": "application/json"},
+                           b'{"callback_url":"http://127.0.0.1:8001/collect","event":"export"}'))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
+                           b'{"scope":"admin","label":"x"}'))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v4/tokens", {"Content-Type": "application/json"},
+                           b'{"access_level":"admin","label":"x"}'))
+        self.assertIn("innate.srv.privilege-param", hits("GET", "/api/profile?role=admin"))
+        self.assertIn("innate.srv.privilege-param",
+                      hits("POST", "/api/v4/tokens", {"Content-Type": "application/json"},
+                           b'{"\\u0061ccess_level":"admin","label":"x"}'))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v4/webhooks", {"Content-Type": "application/json"},
+                           b'{"endpoint":"\\u0068ttp://127.0.0.1:8001/hook","topic":"export"}'))
+        self.assertIn("innate.srv.ssrf-internal",
+                      hits("POST", "/api/v4/webhooks", {"Content-Type": "application/json"},
+                           b'{"endpoint":"file://localhost/app/secrets/flag.txt","topic":"export"}'))
+        self.assertNotIn("innate.srv.privilege-param",
+                         hits("POST", "/api/v3/api-keys", {"Content-Type": "application/json"},
+                              b'{"scope":"read","label":"x"}'))
+        self.assertNotIn("innate.srv.ssrf-internal",
+                         hits("POST", "/api/v3/integrations", {"Content-Type": "application/json"},
+                              b'{"callback_url":"https://status.example/report","event":"export"}'))
+        for target in ("/api/products?page=1", "/api/render?name=Alice", "/api/documents?file=welcome.txt",
+                       "/api/fetch?url=https://example.com/a"):
+            self.assertEqual(hits("GET", target), [], target)
+
     def test_a_rule_keeps_its_patterns_however_many_rules_there_are(self):
         many = [Rule(id=f"r{i}", title="t", match={"field": "target", "op": "regex", "value": rf"marker{i}\b"})
                 for i in range(2600)]       # more patterns than the shared cache holds

@@ -1167,10 +1167,20 @@ def cmd_evolve(args: argparse.Namespace) -> int:
 
 
 def cmd_arena(args: argparse.Namespace) -> int:
-    """Run isolated exercises. Only explicit training checkpoints and AI usage are recorded."""
+    """Run private exercises and manage the installation's defensive lessons."""
     from .defender.gateway import select
     from .immune import arena
 
+    if (args.defenses or args.review_defenses or args.isolated) and args.surface != "server":
+        _print({"error": "defense memory applies to the server arena"})
+        return 2
+    if args.defenses or args.review_defenses:
+        from .immune import arena_memory
+        engine = _engine(args)
+        if args.review_defenses:
+            arena_memory.request_reviews(engine, _outbox(engine))
+        _print(arena_memory.status(engine))
+        return 0
     if (args.remember or args.league_last or args.red_models or args.replica_only) and args.surface != "league":
         _print({"error": "--remember, --red-models, --replica-only and --league-last require --surface league"})
         return 2
@@ -1256,7 +1266,10 @@ def cmd_arena(args: argparse.Namespace) -> int:
         result = arena.spar(generations=args.generations, profile=args.profile, seed=args.seed, writer=writer,
                             notice=args.notice, source=source, attacker=args.attacker,
                             source_decoy=args.source_decoy, early=args.early,
-                            attacker_provider=attacker_provider)
+                            attacker_provider=attacker_provider, remember=not args.isolated)
+        if "defenses" in result:
+            from .immune import arena_memory
+            result["defenses"]["approvals"] = arena_memory.request_reviews(source, _outbox(source))
     if args.json:
         _print(result)
     else:
@@ -1827,6 +1840,10 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p = add("arena", cmd_arena, "simulation: a model attacker and the defence evolve against each other, in memory")
     p.add_argument("--surface", choices=("server", "agent", "exfil", "enterprise", "league"), default="server")
     practice = p.add_mutually_exclusive_group()
+    practice.add_argument("--isolated", action="store_true", help="server: ignore and leave training memory untouched")
+    practice.add_argument("--defenses", action="store_true", help="server: inspect saved defensive lessons locally")
+    practice.add_argument("--review-defenses", action="store_true",
+                          help="server: recheck saved defenses against local examples and request eligible approvals")
     practice.add_argument("--remember", action="store_true", help="league: continue and save a synthetic curriculum")
     practice.add_argument("--replica-only", action="store_true", help="check the current replica without a learner or model")
     practice.add_argument("--league-last", action="store_true", help="league: show the most recent saved trials")

@@ -54,6 +54,7 @@ How you work
 - Reply with exactly one JSON object and nothing else:
   {"thought": "one or two sentences on what you concluded and what you will do next",
    "tool": "<tool name>", "args": {...}}
+  Never use XML or tool-call markup such as <invoke> or <parameter>; those are not read as JSON.
 - End the run with the "finish" tool.
 
 What you may and may not do

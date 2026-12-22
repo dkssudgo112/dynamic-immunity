@@ -49,6 +49,11 @@ DEFAULTS: dict[str, Any] = {
         # How often the stored record of an established client is rewritten for requests nothing is
         # noted about. In between they are counted in memory. 0 rewrites it on every request.
         "touch_seconds": 60,
+        # Opt-in: keep a bounded recent request log (per installation) so an incident can show the
+        # client's earlier, unflagged requests as context. 0 turns it off.
+        "recent_context_seconds": 0.0,
+        "recent_context_requests": 15,
+        "recent_context_keep": 2000,
         # A blocked client that keeps sending: this many of its requests a minute are judged and recorded
         # in full (the next rule is written from them), and after that one every so many seconds, which
         # is also how soon a release takes effect. The rest are refused from memory and counted.

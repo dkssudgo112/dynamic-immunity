@@ -1,5 +1,7 @@
 # Enterprise policy learning and local enforcement
 
+[Object checks and credential revocation](object-access.md) covers in-process and gateway checks, independent validation and administrator approval.
+
 See [long-term intrusion signals and site protection](persistence.md) for 30–365 day windows and inventory checks.
 
 For backup services see [Restic file verification, signed quarantine restores and Velero job monitoring](recovery.md). Storage immutability and routing traffic to a recovered service remain independent operator controls.

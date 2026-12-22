@@ -226,6 +226,9 @@ class Engine:
             if not lint(data, allow_regex=record["origin"] in REGEX_ORIGINS):
                 rule = Rule.from_dict(data)
                 rule.proven = bool(record["evidence"]) and record["origin"] in ("learned", "defender")
+                if "_arena_response" in data:
+                    # Runtime-only marker. Model/operator rule dictionaries cannot confer a grant.
+                    rule._arena_managed = True
                 rules.append(rule)
         server = self.config["server"]
         decoy_paths = {decoys.normalize_path(p) for p in server.get("decoys", {}).get("paths", [])}
@@ -643,6 +646,7 @@ class Engine:
         primary = states[0]
         stage_before = self._combined_stage(states, now)
         reasons: list[Reason] = []
+        temporary = None
         observed: list[str] = []
         spared: list[str] = []
         doubted: list[str] = []
@@ -674,6 +678,11 @@ class Engine:
                         if not (rule.proven and standing != "clean" and event.surface == "server"
                                 and self.config["learning"].get("contain_while_observing")):
                             continue
+                    if getattr(rule, "_arena_managed", False):
+                        from .immune import arena_response
+                        if arena_response.permits(self, rule, primary["key"], now, standing=standing, dry=dry):
+                            temporary = rule
+                        continue
                     if rule.origin in LEARNED_ORIGINS and standing == "clean":
                         if rule.scope != "untrusted":
                             doubted.append(rule.id)
@@ -726,6 +735,14 @@ class Engine:
             decoy = None
 
         enforced = self.config.get("mode", "enforce") != "observe"
+        if temporary is not None and enforced and action == "allow":
+            # This temporary veto cannot create lasting client penalties or renew its own expiry.
+            # Existing denials and decoys always retain their original behaviour.
+            if not dry:
+                self.store.bump_antibody(temporary.id, hostile=None)
+            reasons.append(Reason(temporary.id, temporary.title, "deny", origin="arena"))
+            return Decision("deny", stage_before, primary["key"], event.id, reasons=reasons,
+                            total=primary["danger"], observed=observed, enforced=True)
         decision = Decision(action=action, stage=stage_before, principal=primary["key"], event_id=event.id,
                             reasons=reasons, danger=danger, total=primary["danger"], delay_ms=delay, decoy=decoy,
                             observed=observed, spared=spared, disputed=doubted, fever=self.fever(now),
@@ -983,6 +1000,17 @@ class Engine:
                                  principal=primary["key"], action=decision.action, danger=decision.danger,
                                  rules=rule_ids, stage=stage_after, payload=payload, flagged=flagged,
                                  drill=False, incident=decision.incident)
+        recent_seconds = float((self.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
+        if recent_seconds > 0 and event.surface == "server":
+            try:
+                self.store.add_recent(
+                    ts=now, principal=primary["key"], surface=event.surface, action=decision.action,
+                    danger=decision.danger, rules=rule_ids,
+                    payload=payload if payload is not None else self._payload(parts),
+                    ref=event.id if stored else "",
+                    keep=int((self.config.get("server") or {}).get("recent_context_keep", 2000)))
+            except Exception as exc:
+                notify.emit(self.home, "guard-failure", {"where": "recent-requests", "error": type(exc).__name__})
         if flagged and decision.incident:
             self.store.touch_incident(id=decision.incident, principal=primary["key"], surface=event.surface, ts=now,
                                       danger=primary["danger"], stage=stage_after,

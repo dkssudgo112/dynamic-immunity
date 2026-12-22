@@ -26,6 +26,8 @@ def register(parent):
             parser.add_argument(arg)
         return parser
 
+    from . import object_cli
+    object_cli.register(command)
     command("collect", "normalize and sign local JSON lines from stdin", "source")
     command("baseline-state", "project a reviewed inventory from stdin for offline pinning")
     command("attest-state", "authenticate a fresh complete inventory from stdin")
@@ -257,6 +259,9 @@ def _execute(args):
         return result
 
     site = node.Node(store, config, engine.clock)
+    if op.startswith(("object-", "credential-")):
+        from . import object_cli
+        return object_cli.run(args, site, _outbox(engine))
     if op == "command-samples":
         from . import command_guard
         return command_guard.samples(site, args.channel, args.limit)
@@ -361,9 +366,11 @@ def run(args):
         result = _execute(args)
         if result is not None and args.operation not in ("gerrit", "fleet-hook"):
             _emit(result)
+        if args.operation in ("credential-reconcile", "object-apply"):
+            return 0 if result["state"] in ("active", "revoked") else 1
         if args.operation == "session-reconcile":
             return 0 if result.get("state") == "reconciled" else 1
-        if args.operation in ("check", "gerrit", "fleet-check", "fleet-hook"):
+        if args.operation in ("check", "object-check", "gerrit", "fleet-check", "fleet-hook"):
             if args.operation == "fleet-hook" and result["decision"] != "pass":
                 print("Operation refused by the managed site.", file=sys.stderr)
             return 0 if result.get("decision") == "pass" else 1
