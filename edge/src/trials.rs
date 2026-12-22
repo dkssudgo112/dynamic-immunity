@@ -448,7 +448,8 @@ fn records_many_requests_rewrite_stay_what_the_store_holds() {
                     let ip = format!("10.{thread}.{}.{}", number / 250, number % 250);
                     let which = (thread + number) % 3;
                     // A rule that only tags: the address comes under watch, the fingerprint collects danger.
-                    let request = event(format!("h{thread}n{number}"), &ip, &format!("{which:012x}"), view("GET", "/fetch", "url=http://127.0.0.1:6379/", &ip, BROWSER));
+                    let request = event(format!("h{thread}n{number}"), &ip, &format!("{which:012x}"),
+                                        view("GET", "/api/v4/storage/read", "file=/app/secrets/flag.txt", &ip, BROWSER));
                     let decision = engine.evaluate(&request);
                     assert_eq!((decision.action.as_str(), decision.shed, decision.danger), ("allow", false, 20.0));
                     judged[which] += 1;
