@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/corazawaf/coraza/v3"
@@ -16,6 +17,7 @@ type sample struct {
 	Target, Method, Version string
 	Headers                 [][2]string
 	Body                    []byte
+	Evidence                bool
 }
 
 type result struct {
@@ -32,7 +34,7 @@ func check(waf coraza.WAF, s sample) (result, error) {
 	tx.ProcessURI(s.Target, s.Method, s.Version)
 	for _, h := range s.Headers {
 		tx.AddRequestHeader(h[0], h[1])
-		if h[0] == "host" {
+		if strings.EqualFold(h[0], "host") {
 			tx.SetServerName(h[1])
 		}
 	}

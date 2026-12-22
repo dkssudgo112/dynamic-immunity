@@ -192,6 +192,10 @@ def init_home(home: Path, overrides: dict[str, Any] | None = None) -> dict[str, 
     (home / "vaccines").mkdir(exist_ok=True)
     path = home / "config.json"
     stored: dict[str, Any] = {}
+    if not path.exists() and Path(__file__).with_name("_web").is_dir():
+        # Applied only to HTTP proxy listeners. Installing a web wheel over a
+        # previous installation must never opt its existing sites into inspection.
+        stored["waf"] = {"mode": "observe"}
     if path.is_file():
         stored = json.loads(path.read_text(encoding="utf-8"))
     if overrides:

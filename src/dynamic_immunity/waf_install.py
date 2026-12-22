@@ -1,4 +1,4 @@
-"""Explicit installation only. Build a fixed local Coraza worker with verified, embedded CRS."""
+"""Install a verified local Coraza worker from a web wheel or an explicit source build."""
 from __future__ import annotations
 
 import hashlib
@@ -15,6 +15,7 @@ import zipfile
 from .control.model import HEX, parse, require
 
 MODULE = Path(__file__).with_name("waf_worker")
+BUNDLE = Path(__file__).with_name("_web")
 REVISION = "af4996c059bb1bdfc269f685b5c816d33027f242"
 RULES = "aa1eec89b05712d2c329f00004a393cd10bfc1512c7fe1d6cb8e0576a62e3917"
 CONFIG = "372f7fde584115d9192d46023e9debd4cd59b62c30e9ca0eddc59bc1d1e63891"
@@ -107,7 +108,8 @@ def installed(home):
     return target, key
 
 
-def install(home, checkout=None):
+def install(home, checkout=None, *, bundled_only=False):
+    """The default web path has no downloads or compiler. Never overwrite an existing release on startup."""
     from .waf import Worker
     directory = home / "waf"
     require(not directory.is_symlink())
@@ -115,7 +117,16 @@ def install(home, checkout=None):
     if os.name == "posix":
         require(not directory.stat().st_mode & 0o022, "worker directory must not be group or world writable")
     with TemporaryDirectory(prefix="waf-build-", dir=directory) as scratch:
-        target = build(Path(scratch), checkout)
+        if checkout is None and (bundled_only or BUNDLE.is_dir()):
+            receipt = parse((BUNDLE / "manifest.json").read_bytes(), 4096)
+            target = Path(scratch) / ("worker" + EXE)
+            shutil.copyfile(BUNDLE / target.name, target)
+            require(receipt == {"version": VERSION, "rules": RULES,
+                                "sha256": hashlib.sha256(target.read_bytes()).hexdigest()},
+                    "invalid web bundle")
+            target.chmod(0o700)
+        else:
+            target = build(Path(scratch), checkout)
         key = hashlib.sha256(target.read_bytes()).hexdigest()
         with Worker(target) as process:
             require(type(process.judge("GET", "/", "HTTP/1.1", {"host": "example.org"}, b"")) is bool)

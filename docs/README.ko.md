@@ -8,14 +8,14 @@
 
 ## 설치
 
-Python 3.10 이상 가상 환경에 사전 릴리스 0.1.0을 설치합니다. 다음 명령은 패키지 설치 위치와 정책·사건 기록을 보관하는 서비스 홈을 구분합니다. 소스가 있다면 설치 단계에서 압축 파일 URL 대신 이 버전의 저장소 루트에서 `python -m pip install .`을 실행하세요.
+Python 3.10 이상 가상 환경에 사전 릴리스 0.2.0을 설치합니다. 다음 명령은 패키지 설치 위치와 정책·사건 기록을 보관하는 서비스 홈을 구분합니다. 소스가 있다면 설치 단계에서 압축 파일 URL 대신 이 버전의 저장소 루트에서 `python -m pip install .`을 실행하세요.
 
 **Linux와 macOS**
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity --version
 ```
 
@@ -24,7 +24,7 @@ immunity --version
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity --version
 ```
 
@@ -44,13 +44,15 @@ immunity --version
 | `mesh` | Envoy용 gRPC, Protobuf, 인증서 처리 |
 | `windows` | Windows 클라이언트와 서비스 연동 |
 
-[Rust Edge](edge.md)는 Cargo로 따로 빌드합니다. 선택형 [Coraza 관찰기](waf.ko.md)에는 Go와 검증된 CRS 배포본이 필요합니다. 서명된 정책을 배포하기 전에 [기업 정책 준비 사항](enterprise.ko.md)을 확인하세요.
+[Rust Edge](edge.md)는 Cargo로 따로 빌드합니다. [웹 배포판](waf.ko.md)에는 Coraza와 CRS가 포함됩니다. 새 홈은 WAF 관찰로 시작하고, 승인 후 재시작하면 차단합니다. Go는 직접 빌드할 때 필요합니다. 서명된 정책을 배포하기 전에 [기업 정책 준비 사항](enterprise.ko.md)을 확인하세요.
 
 ## 첫 배포
 
 ### 기존 설치 전환
 
-0.1.0으로 업그레이드할 때는 [Claude Code 훅](cli.ko.md#install-hooks)에 신뢰할 홈을 지정해 다시 설치하고 Traefik과 Envoy는 [프록시 종류](cli.ko.md#authz)를 지정합니다. [대시보드](cli.ko.md#dashboard)는 터미널의 일회용 코드로 로그인합니다. Fleet은 허브부터 업데이트하세요. 기존 CVE 초안은 관찰 전용이므로 [임시 보호 범위](virtual-patching.ko.md)를 확인하세요.
+0.2.0으로 전환할 때는 기존 홈을 백업하고 같은 버전으로 프록시와 작업자를 함께 갱신하세요. Rust Edge를 사용하면 다시 빌드하세요. [릴리스](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0)의 경량판과 웹판은 같은 Python 패키지입니다. 같은 버전에서 배포판을 바꾸려면 선택한 휠에 `python -m pip install --force-reinstall --no-deps`를 사용하세요. 기존 홈의 WAF 설정은 유지됩니다.
+
+0.1.0 이전 버전에서 업그레이드할 때는 [Claude Code 훅](cli.ko.md#install-hooks)에 신뢰할 홈을 지정해 다시 설치하고 Traefik과 Envoy는 [프록시 종류](cli.ko.md#authz)를 지정합니다. [대시보드](cli.ko.md#dashboard)는 터미널의 일회용 코드로 로그인합니다. Fleet은 허브부터 업데이트하세요. 기존 CVE 초안은 관찰 전용이므로 [임시 보호 범위](virtual-patching.ko.md)를 확인하세요.
 
 ### 설치 홈 만들기
 

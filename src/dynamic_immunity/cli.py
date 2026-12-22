@@ -454,17 +454,27 @@ def cmd_access_review(args: argparse.Namespace) -> int:
 
 
 def cmd_waf(args: argparse.Namespace) -> int:
+    import sqlite3
     import subprocess
     import zipfile
-    from . import waf, waf_install
+    from . import waf, waf_install, waf_policy
+    from .control.model import Refused
     home = Path(args.home) if args.home else cfg.find_home()
     try:
         if not (home / "config.json").is_file():
             raise ValueError("initialize this home first")
         if args.task == "install":
             result = waf_install.install(home, args.crs_directory)
-        elif args.task == "status":
-            result = waf.status(home)
+        elif args.task in ("validate", "mode", "review"):
+            engine = _engine(args)
+            if args.task == "review":
+                result = waf_policy.review(engine, args.reference, args.label)
+            elif args.task == "mode":
+                result = waf_policy.set_mode(engine, _outbox(engine), args.mode)
+            else:
+                waf_policy.prepare_worker(home)
+                result = waf_policy.validate(engine, _outbox(engine), args.input, args.upstream,
+                                             args.on_error, args.timeout_ms)
         else:
             from contextlib import closing, nullcontext
             from .store import Store
@@ -472,11 +482,17 @@ def cmd_waf(args: argparse.Namespace) -> int:
             store = Store(database, read_only=True) if database.is_file() else Store(":memory:")
             with closing(store):
                 engine = Engine(home, store=store)
+                if args.task == "status":
+                    _print(waf_policy.status(engine))
+                    return 0
                 with (nullcontext() if args.recorded else waf.Worker(waf_install.installed(home)[0])) as worker:
                     result = waf.replay(engine, args.input, worker)
         _print(result)
         return 0
-    except (OSError, TypeError, ValueError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile):
+    except Refused as exc:
+        print(f"WAF: {exc}", file=sys.stderr)
+        return 2
+    except (OSError, TypeError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError, zipfile.BadZipFile):
         print("WAF task failed. Check the initialized home, Go toolchain, pinned files and input format.",
               file=sys.stderr)
         return 2
@@ -484,15 +500,25 @@ def cmd_waf(args: argparse.Namespace) -> int:
 
 def cmd_proxy(args: argparse.Namespace) -> int:
     from .adapters import http_proxy
-    pin = None
-    if getattr(args, "waf_shadow", False):
-        from .waf_install import installed
-        try:
-            _, pin = installed(Path(args.home) if args.home else cfg.find_home())
-        except (ValueError, OSError, TypeError):
-            print("No verified local worker. Run immunity waf install first.", file=sys.stderr)
-            return 2
+    from . import waf_policy
+    from .control.model import Refused
     engine = _engine(args)
+    try:
+        policy = waf_policy.select(engine, args.upstream, args.waf_mode)
+        # A project-local home found by walking up the directory tree cannot
+        # implicitly choose an executable. The bundled worker is pinned by the wheel.
+        if (policy and not args.home and not os.environ.get(cfg.HOME_ENV)
+                and engine.home != Path.home() / cfg.DIR_NAME and args.waf_mode is None):
+            from .waf_install import BUNDLE
+            manifest = BUNDLE / "manifest.json"
+            if not manifest.is_file() or json.loads(manifest.read_bytes())["sha256"] != policy["pin"]:
+                raise Refused("Choose the trusted WAF installation explicitly with --home.")
+    except (OSError, TypeError, ValueError, KeyError) as exc:
+        print(str(exc) if isinstance(exc, Refused) else "No verified local worker. Run immunity waf install first.",
+              file=sys.stderr)
+        return 2
+    if policy:
+        print("Coraza request inspection: " + policy["mode"], file=sys.stderr)
     if getattr(args, "prepare", None) is not None and _prepare(engine, args.prepare):
         return 2
     served = http_proxy.learn_self(engine, args.upstream)
@@ -514,19 +540,20 @@ def cmd_proxy(args: argparse.Namespace) -> int:
                   f"with the edge as the proxy ({edge.binary(engine)}). --engine python has this process do it.", flush=True)
             try:
                 return edge.judge(engine, listen, upstream=args.upstream, alone=bool(args.no_defender),
-                                  **({"waf_pin": pin} if pin else {}))
+                                  **({"waf_pin": policy["pin"], "waf_approval": policy.get("approval")}
+                                     if policy else {}))
             except FileNotFoundError as exc:
                 print(f"immunity: {exc}", file=sys.stderr)
                 return 2
             except KeyboardInterrupt:
                 return 0
     shadow = None
-    if pin:
+    if policy:
         from .waf import Shadow
         try:
-            shadow = Shadow(engine.home)
+            shadow = Shadow(engine.home, policy)
         except (ValueError, OSError, TypeError):
-            print("Unable to start the local WAF observer.", file=sys.stderr)
+            print("Unable to start the local WAF worker.", file=sys.stderr)
             return 2
     print(f"Guarding {args.upstream} on {listen[0]}:{listen[1]}  (mode: {engine.config.get('mode', 'enforce')})", flush=True)
     try:
@@ -1426,6 +1453,13 @@ def cmd_approvals(args: argparse.Namespace) -> int:
         ok = outbox.decide(args.id, "approved" if args.action == "approve" else "denied", by=args.by, via="cli")
         print("Recorded." if ok else "No such pending request.")
         if ok:
+            item = outbox.get(args.id)
+            if item and item["kind"] == "waf-enforcement":
+                from . import waf_policy
+                result = waf_policy.resolve(engine, outbox, item)
+                _print(result)
+                return int(args.action == "approve" and not result["done"]
+                           and (engine.store.get(waf_policy.KEY) or {}).get("approval") != args.id)
             defender = _defender(engine)
             defender.outbox = outbox
             try:
@@ -1622,17 +1656,26 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("--markers", type=Path, help="separate exercise marks for comparison only, requires --compare-budget")
     p.add_argument("input", type=Path)
     p.add_argument("--show-references", action="store_true", help="include the local account aliases in each queue")
-    p = add("waf", cmd_waf, "install or compare an optional local Coraza observer")
+    p = add("waf", cmd_waf, "manage Coraza observation, validation and approved HTTP blocking")
     tasks = p.add_subparsers(dest="task", required=True)
-    install = tasks.add_parser("install", help="verify and build the optional local worker with Go")
+    install = tasks.add_parser("install", help="install the web bundle or build a pinned worker with Go")
     install.add_argument("--crs-directory", type=Path, help="use an existing pinned CRS 4.31.0 checkout")
-    tasks.add_parser("status", help="check the installed worker and latest shadow counts")
+    tasks.add_parser("status", help="show policy, worker health, enforcement and recent disagreements")
     compare = tasks.add_parser("compare", help="replay an operator's JSONL locally, no network or enforcement")
     compare.add_argument("input", type=Path)
     compare.add_argument("--recorded", action="store_true", help="read existing WAF verdicts instead of running Coraza")
+    validate = tasks.add_parser("validate", help="check labelled JSONL and request a site-bound approval")
+    validate.add_argument("input", type=Path)
+    validate.add_argument("--upstream", required=True)
+    validate.add_argument("--on-error", choices=("di", "deny"), default="di")
+    validate.add_argument("--timeout-ms", type=int, default=100)
+    tasks.add_parser("mode", help="persistently suspend WAF enforcement on restart").add_argument(
+        "mode", choices=("observe", "off"))
+    review = tasks.add_parser("review", help="record an independent human verdict for a disagreement")
+    review.add_argument("reference")
+    review.add_argument("label", choices=("normal", "restricted", "unknown"))
     p = add("proxy", cmd_proxy, "guard a server by standing in front of it")
-    p.add_argument("--waf-shadow", action="store_true",
-                   help="copy requests to the local observation worker without enforcing its verdicts")
+    protect.waf_arguments(p)
     p.add_argument("--prepare", type=int, metavar="SECONDS", help="require contract checks before listening")
     p.add_argument("--upstream", required=True, help="for example http://127.0.0.1:8000")
     p.add_argument("--listen", default="0.0.0.0:8080")

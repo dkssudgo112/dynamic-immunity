@@ -46,3 +46,13 @@ edge/Cargo.toml` lists what a build actually uses.
 The optional files under drivers/linux are separately licensed under
 GPL-2.0-only. Their license text is provided in drivers/linux/COPYING.
 The Python distribution does not include kernel module source or binaries.
+
+Web wheels (build tag 1web)
+---------------------------
+The web distribution includes a local worker built with OWASP Coraza
+(https://github.com/corazawaf/coraza, v3.8.1) and OWASP Core Rule Set
+(https://github.com/coreruleset/coreruleset, v4.31.0). The original
+license texts for these components, the Go runtime and linked Go modules
+are supplied in dynamic_immunity/_web/NOTICES.txt in the web wheel.
+The source and build recipe are in src/dynamic_immunity/waf_worker,
+src/dynamic_immunity/waf_install.py and scripts/build_web.py.

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (pre-release)
+
+- The [web wheel](docs/waf.md) bundles Coraza 3.8.1 and OWASP CRS 4.31.0. New web sites start in WAF observation. Existing homes retain their settings. The lean distribution remains available without Go.
+- Add request blocking to the Python and Rust proxies after labelled validation, operator approval and restart. Scope approvals to the worker, upstream and protected workflows. Track missing decisions and allow independent WAF rollback.
+- Preserve DI denials and decoys. Review disagreements separately and use only human-confirmed counts in research. See the [local measurement](benchmarks/results/waf/approved-loopback.json) and [한국어 운영 안내](docs/waf.ko.md).
+- Add [defense knowledge](docs/knowledge.md), [reviewed exercise memory](docs/arena-memory.ko.md) and [object access and credential revocation](docs/object-access.md).
+- Upgrade both the proxy and the worker and rebuild Rust Edge. The previous release and its preview videos remain available.
 
 - Read model replies that use XML `<invoke>`/`<parameter>` tool-call markup through the same defender toolbox gates as JSON calls, and keep the defender prompt on JSON.
 - Expand built-in server probes: client-supplied path rewrite headers are refused; alternate loopback/internal address spellings, identifier template expressions and absolute file paths in file-like routes are flagged or refused.

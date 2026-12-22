@@ -922,6 +922,9 @@ class Defender:
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
         """Carry out what a person approved. Only actions registered here can be approved into running."""
+        if resolved.get("kind") == "waf-enforcement":
+            from .. import waf_policy
+            return waf_policy.resolve(self.engine, self.outbox, resolved)
         if resolved.get("kind") == "arena-defense":
             from ..immune import arena_memory
             return arena_memory.resolve(self.engine, self.outbox, resolved, reviewer=self._promotion_reviewer())

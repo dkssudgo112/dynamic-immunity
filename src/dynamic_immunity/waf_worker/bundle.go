@@ -40,7 +40,7 @@ func serve() {
 		if json.Unmarshal(lines.Bytes(), &batch) != nil || len(batch) < 1 || len(batch) > 8 {
 			os.Exit(2)
 		}
-		answers := make([]bool, len(batch))
+		answers := make([]any, len(batch))
 		errors := make([]error, len(batch))
 		var group sync.WaitGroup
 		for i, item := range batch {
@@ -52,6 +52,17 @@ func serve() {
 				defer group.Done()
 				decision, err := check(policy, item)
 				answers[i], errors[i] = decision.Denied, err
+				// Old observers still receive a boolean. Never return matched data.
+				if item.Evidence {
+					ids := decision.Matched
+					if len(ids) > 16 {
+						ids = ids[len(ids)-16:]
+					}
+					answers[i] = struct {
+						Denied bool  `json:"denied"`
+						Rules  []int `json:"rules,omitempty"`
+					}{decision.Denied, ids}
+				}
 			}()
 		}
 		group.Wait()

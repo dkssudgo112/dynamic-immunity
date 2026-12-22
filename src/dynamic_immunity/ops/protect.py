@@ -21,7 +21,16 @@ from ..outbox import Outbox
 CHANNELS = ("proxy", "authz", "mcp")
 
 
+def waf_arguments(parser):
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--waf", dest="waf_mode", choices=("off", "observe", "enforce"),
+                         help="HTTP proxy only. Enforcement requires an approved release")
+    options.add_argument("--waf-shadow", dest="waf_mode", action="store_const", const="observe",
+                         help="alias for --waf observe")
+
+
 def register(parser):
+    waf_arguments(parser)
     select = parser.add_mutually_exclusive_group(required=True)
     select.add_argument("--upstream", help="HTTP(S) origin behind a loopback proxy")
     select.add_argument("--authz", choices=("nginx", "traefik", "envoy"), help="loopback authorization endpoint")
@@ -37,6 +46,7 @@ def _note(message):
 
 
 def _target(args):
+    require(not getattr(args, "waf_mode", None) or args.upstream, "WAF requires --upstream")
     if args.mcp is not None:
         require(args.mcp.strip() and args.mcp.isprintable() and args.server[:1] == ["--"]
                 and len(args.server) > 1 and args.port is None, "use --mcp NAME -- COMMAND [ARGS ...]")
@@ -190,12 +200,19 @@ def _listen(engine, channel, args):
         with _background(engine, channel, args):
             return mcp_proxy.run_proxy(engine, args.mcp, args.server[1:], clean_env=True)
     listen = ("127.0.0.1", args.port)
-    if channel == "authz":
-        engine.config["server"]["authz_proxy"] = args.authz
-        server = authz.make_server(engine, listen)
-    else:
-        server = http_proxy.make_server(engine, listen, args.upstream)
-    with server:
+    with ExitStack() as resources:
+        if channel == "authz":
+            engine.config["server"]["authz_proxy"] = args.authz
+            server = authz.make_server(engine, listen)
+        else:
+            from .. import waf, waf_policy
+            policy = waf_policy.select(engine, args.upstream, args.waf_mode)
+            observer = None
+            if policy:
+                observer = resources.enter_context(closing(waf.Shadow(engine.home, policy)))
+                _note("Coraza request inspection: " + policy["mode"])
+            server = http_proxy.make_server(engine, listen, args.upstream, waf_shadow=observer)
+        resources.enter_context(server)
         if channel == "proxy":
             http_proxy.learn_self(engine, args.upstream)
         with _background(engine, channel, args):

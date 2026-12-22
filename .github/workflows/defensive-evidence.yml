@@ -87,3 +87,11 @@ jobs:
           git clone --quiet --depth 1 --branch v4.31.0 https://github.com/coreruleset/coreruleset.git "$RUNNER_TEMP/crs"
           cargo build --locked --release --manifest-path edge/Cargo.toml
           GOPROXY=off python benchmarks/waf_loopback.py "$RUNNER_TEMP/crs" --rounds 4 --size 50
+      - name: Verify the web wheel with the real worker and both HTTP engines
+        run: |
+          set -euo pipefail
+          GOPROXY=off python scripts/build_web.py --crs-directory "$RUNNER_TEMP/crs" --output "$RUNNER_TEMP/web"
+          python -m pip install --force-reinstall --no-index --no-deps "$RUNNER_TEMP"/web/*.whl
+          export DI_TEST_EDGE="$PWD/edge/target/release/immunity-edge"
+          python -c "from dynamic_immunity.waf_install import BUNDLE; assert BUNDLE.is_dir()"
+          python -m unittest discover -s tests -p 'test_waf_web.py' -v

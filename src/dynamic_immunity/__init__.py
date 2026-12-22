@@ -1,3 +1,3 @@
 """Dynamic Immunity: runtime defense for servers and AI agents that learns while it runs."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

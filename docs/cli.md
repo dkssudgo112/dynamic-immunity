@@ -16,7 +16,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 | Task | Jump to command |
 |---|---|
 | [Start and inspect](#start-and-inspect) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`knowledge`](#knowledge) · [`outcomes`](#outcomes) |
-| [Web services](#web-services) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
+| [Web services](#web-services) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) · [`waf validate`](#waf-validate) · [`waf mode`](#waf-mode) · [`waf review`](#waf-review) |
 | [Agent protection](#agent-protection) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI profiles](#ai-profiles) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [Incident response](#incident-response) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
@@ -30,6 +30,8 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 [Guide](README.md) · [Back to commands](#cli-reference)
 
 ### `protect`
+
+For HTTP upstreams only, select `--waf off|observe|enforce`. See [approval and rollback](waf.md).
 
 Replace `SITE` with a dedicated private directory. Choose one of the first four commands in an operator terminal. Use the last in a second terminal.
 
@@ -167,6 +169,7 @@ Inspect HTTP requests before forwarding. Set a loopback listener for local use. 
 
 | Option | Behavior and values |
 |---|---|
+| `--waf MODE` | Set the mode for this run. Enforcement requires validation and approval |
 | `--waf-shadow` | Copy requests to the local observer without enforcing its verdicts |
 | `--prepare SECONDS` | Require successful startup checks before listening. Value in seconds |
 | `--upstream UPSTREAM` | Upstream URL. Startup checks for existing decoy routes · **Required** |
@@ -225,7 +228,7 @@ Compare decisions using a local observer or a recorded WAF export.
 
 ### `waf install`
 
-Build the optional Go worker and verify the pinned CRS rules.
+Install the bundled worker or build it from pinned inputs with Go.
 
 `immunity waf install [OPTIONS]`
 
@@ -248,6 +251,24 @@ Replay a local JSONL file without forwarding the requests.
 Inspect installation state, queue counts and observation failures.
 
 `immunity waf status`
+
+### `waf validate`
+
+Use independent labels to request approval for the exact origin and build. Restart after approval.
+
+`immunity waf validate INPUT --upstream URL [--on-error di|deny] [--timeout-ms 100]`
+
+### `waf mode`
+
+Withdraw pending requests and the active grant for the next startup.
+
+`immunity waf mode off|observe`
+
+### `waf review`
+
+Label a recent disagreement from independent evidence. Unknown cases stay out of research.
+
+`immunity waf review EVENT_ID normal|restricted|unknown`
 
 ## Agent protection
 

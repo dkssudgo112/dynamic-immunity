@@ -16,7 +16,7 @@ immunity proxy --help
 | 작업&nbsp;분류 | 명령 바로가기 |
 |---|---|
 | [시작과 상태 확인](#시작과-상태-확인) | [`protect`](#protect) · [`init`](#init) · [`demo`](#demo) · [`status`](#status) · [`dashboard`](#dashboard) · [`incidents`](#incidents) · [`memory`](#memory) · [`knowledge`](#knowledge) · [`outcomes`](#outcomes) |
-| [웹 서비스](#웹-서비스) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) |
+| [웹 서비스](#웹-서비스) | [`proxy`](#proxy) · [`authz`](#authz) · [`edge`](#edge) · [`prepare`](#prepare) · [`waf`](#waf) · [`waf install`](#waf-install) · [`waf compare`](#waf-compare) · [`waf status`](#waf-status) · [`waf validate`](#waf-validate) · [`waf mode`](#waf-mode) · [`waf review`](#waf-review) |
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
@@ -30,6 +30,8 @@ immunity proxy --help
 [관련 안내](README.ko.md) · [명령 목록으로](#cli-레퍼런스)
 
 ### `protect`
+
+웹 프록시에만 `--waf off|observe|enforce`를 지정할 수 있습니다. [승인된 차단과 원복](waf.ko.md)을 참고하세요.
 
 `SITE`를 운영자만 관리하는 전용 경로로 바꾸고 앞의 네 가지 실행 방식 중 하나를 선택한다. 기존 승인 권한이 있는 운영자 터미널에서 시작한다. 마지막 명령은 별도 터미널에서 같은 홈의 상태를 읽는다.
 
@@ -167,6 +169,7 @@ immunity --home "$HOME/.immunity-site" knowledge reconcile
 
 | 옵션 | 동작과 값 |
 |---|---|
+| `--waf MODE` | 이번 실행에 적용할 모드. 차단에는 검증과 승인 필요 |
 | `--waf-shadow` | 요청 사본을 로컬 관찰기에 전달하고 판정은 비교에만 사용 |
 | `--prepare SECONDS` | 포트를 열기 전에 검증 통과 요구. 대기 시간은 초 단위 |
 | `--upstream UPSTREAM` | 원본 서버 URL. 시작 시 유인용 경로와 충돌 여부 확인 · **필수** |
@@ -225,7 +228,7 @@ immunity --home "$HOME/.immunity-site" knowledge reconcile
 
 ### `waf install`
 
-선택 사항인 Go 작업자를 빌드하고 지정된 CRS 규칙을 검증합니다.
+웹 휠의 실행 파일을 설치하거나 Go로 검증된 작업자를 빌드합니다.
 
 `immunity waf install [OPTIONS]`
 
@@ -248,6 +251,24 @@ immunity --home "$HOME/.immunity-site" knowledge reconcile
 설치 상태와 대기열, 관찰 실패 내역을 확인합니다.
 
 `immunity waf status`
+
+### `waf validate`
+
+별도 라벨로 검증한 뒤 원본 주소와 빌드에 묶인 승인을 요청합니다. 승인 후 같은 주소로 재시작합니다.
+
+`immunity waf validate INPUT --upstream URL [--on-error di|deny] [--timeout-ms 100]`
+
+### `waf mode`
+
+대기 중인 요청과 기존 승인을 철회합니다. 재시작 후 적용됩니다.
+
+`immunity waf mode off|observe`
+
+### `waf review`
+
+최근 판정 차이를 담당자 근거로 분류합니다. 미확인은 연구에 반영하지 않습니다.
+
+`immunity waf review EVENT_ID normal|restricted|unknown`
 
 ## 에이전트 보호
 

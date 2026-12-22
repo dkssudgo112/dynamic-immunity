@@ -321,14 +321,17 @@ class GuardHandler(BaseHTTPRequestHandler):
             if server.failures.once():  # type: ignore[attr-defined]
                 notify.emit(engine.home, "guard-failure", {"where": "http_proxy", "error": type(exc).__name__})
 
+        waf_status = None
         observer = getattr(server, "waf_shadow", None)
         if observer is not None:
             verdict = None if decision is None or decision.shed else decision.action in ("deny", "decoy")
             try:
-                observer.submit(self.command, self.path, self.request_version, self.sent, body, verdict, limit=limit)
+                waf_status = observer.submit(self.command, self.path, self.request_version, self.sent, body,
+                                             verdict, limit=limit, reference=event.id if event else "")
             except Exception:
-                # Observation cannot change or bypass the primary decision.
-                pass
+                # A failed observer never grants permission over a DI denial.
+                if getattr(observer, "enforcing", False) is True:
+                    waf_status = observer.fallback
         if decision is not None and decision.enforced:
             if decision.delay_ms and server.tarpits.acquire(blocking=False):  # type: ignore[attr-defined]
                 try:
@@ -342,6 +345,15 @@ class GuardHandler(BaseHTTPRequestHandler):
             if decision.blocked:
                 self._reply(403, {"Content-Type": "application/json"}, BLOCK_BODY % event.id[:12].encode())
                 return
+
+        if waf_status in (403, 503) and engine.config["mode"] != "observe":
+            if event is not None:
+                engine.not_forwarded(event.id)
+            ref = event.id[:12] if event is not None else ""
+            error = "request blocked" if waf_status == 403 else "inspection unavailable"
+            self._reply(waf_status, {"Content-Type": "application/json"},
+                        json.dumps({"error": error, "reference": ref}).encode())
+            return
 
         # Only a WebSocket is passed through as bytes. After any other upgrade (h2c, for one) the
         # connection would carry requests nobody judges, so such a request is sent on as an

@@ -128,6 +128,7 @@ pub struct Options {
     /// Idle connections to the application that are kept for the next request; 0 opens one for every request.
     pub idle_upstream: usize,
     pub waf_pin: Option<String>,
+    pub waf_approval: Option<String>,
 }
 
 // ── the application ───────────────────────────────────────
@@ -1181,8 +1182,15 @@ pub fn proxy(options: Options) -> io::Result<()> {
     }
     let engine = Engine::open(&options.home, Arc::clone(&world) as Arc<dyn World>).map_err(io::Error::other)?;
     let listener = TcpListener::bind(&options.listen)?;
-    let waf = options.waf_pin.map(|pin| crate::waf::Observer::start(&options.home, pin)).transpose()?;
     let published = engine.published();
+    let enforcement = match (&options.waf_approval, &options.waf_pin) {
+        (Some(id), Some(pin)) if !published.config.observe => {
+            Some(crate::waf::Enforcement::load(&options.home, id, pin, &options.upstream)?)
+        }
+        (Some(_), _) => return Err(io::Error::other("WAF enforcement requires a verified worker and enforcing site")),
+        (None, _) => None,
+    };
+    let waf = options.waf_pin.map(|pin| crate::waf::Observer::start(&options.home, pin, enforcement)).transpose()?;
     eprintln!(
         "immunity-edge: guarding http://{} on {}, home {}, {} rules ({} of them cannot be evaluated here)",
         target.netloc,
@@ -1326,11 +1334,12 @@ impl Proxy {
             self.counts.faults.fetch_add(1, Ordering::Relaxed);
         }
         let judged = judged.ok();
-        if let Some(observer) = &self.waf {
+        let reference = judged.as_ref().map(|(_, e)| e.id.as_str()).unwrap_or_default();
+        let waf_status = self.waf.as_ref().and_then(|observer| {
             let verdict = judged.as_ref().filter(|(d, _)| !d.shed)
                 .map(|(d, _)| matches!(d.action.as_str(), "deny" | "decoy"));
-            observer.note(&request, &body, head.version, verdict, limit);
-        }
+            observer.note(&request, &body, head.version, verdict, limit, reference)
+        });
         if let Some((decision, event)) = judged.as_ref().filter(|(decision, _)| decision.enforced) {
             if decision.delay_ms > 0 && self.tarpits.fetch_update(Ordering::AcqRel, Ordering::Acquire, |held| (held < MAX_TARPITS).then_some(held + 1)).is_ok() {
                 std::thread::sleep(Duration::from_millis(decision.delay_ms.clamp(0, 5000) as u64));
@@ -1350,6 +1359,13 @@ impl Proxy {
                 let body = format!(r#"{{"error": "request blocked", "reference": "{reference}"}}"#);
                 return client.write_all(&reply(403, &JSON, connection, body.as_bytes(), head_only)).is_ok() && lasting;
             }
+        }
+
+        if let Some(status) = waf_status.filter(|_| !self.engine.published().config.observe) {
+            self.engine.not_forwarded(reference);
+            let error = if status == 403 { "request blocked" } else { "inspection unavailable" };
+            let body = serde_json::json!({"error":error,"reference":reference.chars().take(12).collect::<String>()}).to_string();
+            return client.write_all(&reply(status, &JSON, connection, body.as_bytes(), head_only)).is_ok() && lasting;
         }
 
         let sent = Sent { head: &head, fields: &fields, body: &body, peer, trusted };

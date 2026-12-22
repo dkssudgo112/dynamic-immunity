@@ -535,6 +535,9 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     references = []
     if registry is not None:
         feedback["experience"] = hypotheses.experience(registry, references)
+        from .. import waf_policy
+        if reviewed := waf_policy.experience(registry):
+            feedback["operator_reviewed_http_disagreements"] = reviewed
         if diagnostic:
             feedback["arena"] = diagnostic
     # In arena trials alternate who nominates the common parent. The two

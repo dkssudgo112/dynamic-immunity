@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml"><img src="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0%20pre--release-d29922" alt="v0.1.0 pre-release"></a>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0%20pre--release-d29922" alt="v0.2.0 pre-release"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-39c5cf" alt="Python 3.10+"></a>
   <a href="docs/README.ko.md#설치"><img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-64748b" alt="Linux, macOS, Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3fb950" alt="Apache 2.0"></a>
@@ -40,15 +40,19 @@ AI는 놓친 공격과 잘못 차단한 요청을 살펴보고 새 규칙을 제
 Python 3.10 이상 가상 환경에서 다음 두 명령을 실행하세요. 이미 설치했다면 두 번째 명령만 실행합니다.
 
 ```sh
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity demo dashboard
 ```
+
+위 명령은 경량판을 설치합니다. Coraza를 포함한 웹판은 [0.2.0 배포 파일](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0)에서 운영체제와 CPU에 맞는 `1web` 휠을 선택하세요. [설치와 검증](docs/waf.ko.md)
 
 [로컬 대시보드](http://127.0.0.1:9190)를 열고 터미널에 표시된 일회용 코드를 5분 안에 입력하세요. Ctrl+C로 종료하면 임시 데이터가 정리됩니다.
 
 [Linux·macOS·Windows 설치](docs/README.ko.md#설치) · [선택 패키지](docs/README.ko.md#선택-패키지) · [Rust Edge 빌드](docs/edge.md) · [모델 연결](docs/ai-gateway.ko.md)
 
 ## 배포와 연동
+
+[웹 배포판](docs/waf.ko.md)은 Coraza와 OWASP CRS를 포함합니다. 새 홈에서는 WAF가 관찰하고, 검증과 담당자 승인 후 재시작하면 차단합니다. 기존 설치는 설정을 유지합니다. `--waf off`는 해당 실행에서 WAF만 끕니다.
 
 웹 서비스에는 앞단에 프록시를 두고, AI 에이전트에는 도구 호출 전에 실행되는 훅을 연결합니다. 데이터베이스나 사내 시스템에서도 위험한 작업을 막으려면 실행 전에 검사할 수 있어야 합니다. 감사 로그만 연결한 경우에는 이미 끝난 작업을 조사할 수 있습니다.
 

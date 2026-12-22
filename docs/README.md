@@ -8,14 +8,14 @@
 
 ## Installation
 
-Use Python 3.10 or later and install pre-release 0.1.0 in a virtual environment. Keep the site home for policies and events separate from the Python environment. For a checkout, use `python -m pip install .` from the root of this version in place of the archive URL.
+Use Python 3.10 or later and install pre-release 0.2.0 in a virtual environment. Keep the site home for policies and events separate from the Python environment. For a checkout, use `python -m pip install .` from the root of this version in place of the archive URL.
 
 **Linux and macOS**
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity --version
 ```
 
@@ -24,7 +24,7 @@ immunity --version
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity --version
 ```
 
@@ -44,13 +44,15 @@ From a checkout, install only the extras your integration needs. Combine names i
 | `mesh` | gRPC, Protobuf and certificate support for Envoy. |
 | `windows` | Windows-specific client and service integrations. |
 
-[Rust Edge](edge.md) builds separately with Cargo. The optional [Coraza observer](waf.md) needs Go and a verified CRS distribution. Review the [enterprise prerequisites](enterprise.md#try-it-locally) before working with signed policies.
+[Rust Edge](edge.md) builds separately with Cargo. The [web wheel](waf.md) bundles Coraza and CRS. A new home observes until approval and restart. Go is needed for source builds. Review the [enterprise prerequisites](enterprise.md#try-it-locally) before working with signed policies.
 
 ## First deployment
 
 ### Upgrading an existing site
 
-When upgrading to 0.1.0, [reinstall Claude Code hooks](cli.md#install-hooks) with a trusted home and [select the proxy type](cli.md#authz) for Traefik or Envoy. Use the terminal’s one-time code to access the [dashboard](cli.md#dashboard). Upgrade the Fleet hub before its nodes. Existing CVE drafts are observation-only, so review [temporary protection](virtual-patching.md) before switching.
+For 0.2.0, back up the site home, upgrade the proxy and worker together and rebuild Rust Edge if used. Both editions on the [release page](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0) install the same package. To switch editions at the same version, use `python -m pip install --force-reinstall --no-deps` with the chosen wheel. Existing homes retain their WAF settings.
+
+When upgrading from before 0.1.0, [reinstall Claude Code hooks](cli.md#install-hooks) with a trusted home and [select the proxy type](cli.md#authz) for Traefik or Envoy. Use the terminal’s one-time code to access the [dashboard](cli.md#dashboard). Upgrade the Fleet hub before its nodes. Existing CVE drafts are observation-only, so review [temporary protection](virtual-patching.md) before switching.
 
 ### Create a private home
 

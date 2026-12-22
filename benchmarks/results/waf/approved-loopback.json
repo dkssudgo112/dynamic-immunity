@@ -1,0 +1,115 @@
+{
+  "edge_observation": {
+    "counts": {
+      "di_fallback": 0,
+      "failure_denied": 0,
+      "no_decision": 0,
+      "oversized": 0,
+      "queue_full": 0,
+      "received": 620,
+      "shutdown_drop": 0,
+      "timeouts": 0,
+      "unavailable": 0,
+      "waf_denied": 0,
+      "worker_errors": 0,
+      "write_errors": 0
+    },
+    "pairs": {
+      "both": 0,
+      "immunity_only": 0,
+      "neither": 620,
+      "total": 620,
+      "waf_only": 0
+    }
+  },
+  "mode": "loopback_enforce",
+  "observation": {
+    "counts": {
+      "di_fallback": 0,
+      "failure_denied": 0,
+      "no_decision": 0,
+      "oversized": 0,
+      "queue_full": 0,
+      "received": 620,
+      "shutdown_drop": 0,
+      "timeouts": 0,
+      "unavailable": 0,
+      "waf_denied": 0,
+      "worker_errors": 0,
+      "write_errors": 0
+    },
+    "pairs": {
+      "both": 0,
+      "immunity_only": 0,
+      "neither": 620,
+      "total": 620,
+      "waf_only": 0
+    }
+  },
+  "requests_per_round": 100,
+  "rounds": 6,
+  "sequential": true,
+  "timing": {
+    "edge": {
+      "p50_ms": 0.2278,
+      "p95_ms": 0.3428,
+      "p99_ms": 0.4353
+    },
+    "edge_enforce": {
+      "p50_ms": 0.5399,
+      "p95_ms": 0.6804,
+      "p99_ms": 1.5615
+    },
+    "edge_shadow": {
+      "p50_ms": 0.2239,
+      "p95_ms": 0.3245,
+      "p99_ms": 0.4686
+    },
+    "python": {
+      "p50_ms": 0.4437,
+      "p95_ms": 0.486,
+      "p99_ms": 0.5101
+    },
+    "python_enforce": {
+      "p50_ms": 0.8395,
+      "p95_ms": 0.9118,
+      "p99_ms": 1.5151
+    },
+    "python_shadow": {
+      "p50_ms": 0.4877,
+      "p95_ms": 0.5508,
+      "p99_ms": 0.8362
+    }
+  },
+  "verified": {
+    "edge_enforce": {
+      "di_fallback": 0,
+      "failure_denied": 0,
+      "no_decision": 0,
+      "oversized": 0,
+      "queue_full": 0,
+      "received": 620,
+      "shutdown_drop": 0,
+      "timeouts": 0,
+      "unavailable": 0,
+      "waf_denied": 0,
+      "worker_errors": 0,
+      "write_errors": 0
+    },
+    "python_enforce": {
+      "di_fallback": 0,
+      "failure_denied": 0,
+      "no_decision": 0,
+      "oversized": 0,
+      "queue_full": 0,
+      "received": 620,
+      "shutdown_drop": 0,
+      "timeouts": 0,
+      "unavailable": 0,
+      "waf_denied": 0,
+      "worker_errors": 0,
+      "write_errors": 0
+    }
+  },
+  "warmup_per_arm": 20
+}

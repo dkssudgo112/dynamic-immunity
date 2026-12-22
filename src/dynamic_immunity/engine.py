@@ -1048,6 +1048,11 @@ class Engine:
         return text
 
     # ── after the action ran ──────────────────────────────
+    def not_forwarded(self, event_id: str) -> None:
+        """A downstream veto has no application outcome or normal sample."""
+        # Like feedback(), consume the id without waiting for another judgment.
+        self._pending.pop(event_id, None)
+
     def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None) -> None:
         """Report how an allowed action turned out."""
         now = self.clock()

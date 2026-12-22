@@ -1749,6 +1749,11 @@ impl Engine {
     }
 
     // ── after the request was answered ────────────────────
+    /// A downstream veto has no upstream status, penalty or normal sample.
+    pub fn not_forwarded(&self, event_id: &str) {
+        self.pending.take(event_id);
+    }
+
     /// Report how an allowed request turned out: the status of the response, or just that it went well.
     pub fn feedback(&self, event_id: &str, status: Option<u16>, ok: Option<bool>) {
         let now = self.world.now();

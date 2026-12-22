@@ -1,0 +1,49 @@
+name: Web release wheels
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.6'
+          cache: false
+      - name: Build the native worker from the pinned rule set
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -c core.autocrlf=false clone --depth 1 --branch v4.31.0 https://github.com/coreruleset/coreruleset.git build-crs
+          test "$(git -C build-crs rev-parse HEAD)" = af4996c059bb1bdfc269f685b5c816d33027f242
+          python scripts/build_web.py --crs-directory build-crs
+          cargo build --locked --release --manifest-path edge/Cargo.toml
+      - name: Install the wheel and exercise both proxy engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --no-index --no-deps dist/*-1web-*.whl
+          python -c "from dynamic_immunity.waf_install import BUNDLE; assert BUNDLE.is_dir()"
+          export DI_TEST_EDGE="$(python -c 'from pathlib import Path; import sys; print(Path("edge/target/release/immunity-edge" + (".exe" if sys.platform == "win32" else "")).resolve())')"
+          python -m unittest discover -s tests -p 'test_waf_web.py' -v
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-${{ matrix.os }}
+          path: dist/*-1web-*.whl
+          if-no-files-found: error
+          retention-days: 7

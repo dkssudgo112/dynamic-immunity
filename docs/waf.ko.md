@@ -1,24 +1,28 @@
-# 웹 방화벽을 어디에 둘 것인가
+# 웹 방화벽 관찰과 승인된 차단
 
-**Dynamic Immunity는 자체 판정 엔진을 기본으로 제공하고, 웹 방화벽은 선택해서 설치한다.** 고객이 이미 쓰는 WAF가 있으면 그 집행 지점을 먼저 유지한다. 두 엔진이 각각 추가로 잡은 사례와 정상 업무 손실을 같은 요청 단위에서 확인한 다음, 각 정책의 집행 주체를 정한다.
+**웹 배포판에는 Coraza 3.8.1과 OWASP CRS 4.31.0이 들어 있습니다.** 새 설치 홈에서 HTTP 프록시를 시작하면 WAF는 관찰합니다. 담당자가 별도 검증 결과를 승인하고 같은 원본 서버로 다시 시작하면 차단합니다. 기존 설치 홈은 자동 전환하지 않습니다. 경량 배포판과 소스 설치는 기존대로 DI만 사용할 수 있습니다. 이 절차는 현재 소스 기준입니다.
 
-[설치](#선택-설치) · [같은 요청으로 비교한 결과](#같은-요청으로-비교한-결과) · [응답 시간](#응답-시간과-누락) · [논문과 검증 기준](adaptive-evidence.ko.md) · [English quick start](waf.md)
+[설치](#선택-설치) · [승인과 원복](#승인과-원복) · [판정 차이 검토](#판정-차이-검토) · [기존 비교](#같은-요청으로-비교한-결과) · [English](waf.md)
 
 ```mermaid
-flowchart TB
-    U["클라이언트"] --> P{"HTTP 요청 해석<br/>Rust Edge 또는 Python"}
-    P --> D["Dynamic Immunity<br/>기본 규칙 · 승인된 서비스 모델"]
-    D --> A{"설치본의 운영 모드"}
-    A -->|허용 또는 관찰| S["애플리케이션"]
-    A -->|집행| B["차단 · 기록"]
-    D -.->|"선택 기능 · 응답을 기다리지 않음"| Q["메모리 대기열 32건"]
-    Q --> W["로컬 Coraza + CRS<br/>최대 8건 병렬 관찰"]
-    W --> M["두 판정의 교집합 · 차이<br/>대기열 누락 · 작업자 오류"]
-    E["기존 WAF의 판정이 있는<br/>운영자 제공 요청 기록"] --> R["원본과 동일한 입력으로<br/>설치본 복제 후 재생"]
-    R --> C["별도 라벨로<br/>추가 탐지 · 정상 업무 손실 확인"]
-    M -.-> H["담당자 검토"]
-    C --> H
-    H --> T["연구 후보 · 독립 검증<br/>배포 승인과 원복은 별도"]
+flowchart TD
+    P["HTTP 프록시"] --> D["DI 자체 검사와 사건 기록"]
+    D --> C{"DI의 차단 또는 유인 응답"}
+    D --> W["동일한 요청을 로컬 Coraza로 전달"]
+    C -->|예| B["기존 DI 응답 유지"]
+    C -->|아니요| G{"WAF 차단이 승인됐는가"}
+    G -->|아니요| S["원본 서버"]
+    G -->|예| V{"WAF 결과"}
+    W --> V
+    V -->|허용| S
+    V -->|거절| F["403"]
+    V -->|미확인| E["승인한 장애 정책"]
+    E -->|di| S
+    E -->|deny| U["503"]
+    S --> A["실제 응답만 DI에 피드백"]
+    W --> R["두 판정의 차이"]
+    R --> H["담당자가 독립 근거로 검토"]
+    H --> L["확인한 차이의 집계를 다음 연구에 제공"]
 ```
 
 실시간 관찰은 Dynamic Immunity가 프록시로 받은 요청만 볼 수 있다. 앞단의 WAF가 먼저 거절한 요청은 포함되지 않는다. 프로토콜 검사에서 거절된 입력도 두 판정의 공통 분모에 포함되지 않는다. 전체 비교에는 두 엔진보다 앞에서 확보한 기록이 필요하다.
@@ -33,10 +37,10 @@ flowchart TB
 
 | 선택 | 적합한 상황 | 결정과 근거 |
 |---|---|---|
-| 단독 운영 | 새 설치, 에이전트·업무 정책과 함께 보호할 때 | 기본 경로다. 요청 처리와 AI 연구를 분리해 모델 장애가 웹 판정에 직접 영향을 주지 않게 한다. 범용 HTTP 탐지는 더 개선해야 한다. |
+| 단독 운영 | 새 설치, 에이전트·업무 정책과 함께 보호할 때 | 경량판의 기본 경로다. 요청 처리와 AI 연구를 분리해 모델 장애가 웹 판정에 직접 영향을 주지 않게 한다. 범용 HTTP 탐지는 더 개선해야 한다. |
 | 비교군으로 사용 | 엔진 개선과 배포 전 시험 | 항상 유지한다. 같은 입력과 라벨을 양쪽에 적용해 놓친 건수와 정상 업무 중단을 각각 센다. |
-| 한쪽만 집행하고 다른 쪽은 관찰 | 기존 WAF가 있거나 새 WAF를 검토할 때 | 권장 도입 방식이다. 기존 WAF 판정 기록을 재생하거나, DI 프록시에서 선택 설치한 Coraza를 관찰용으로 쓴다. |
-| 두 겹으로 차단 | 각자 지키는 업무가 명확하게 다를 때 | 기본 설정에서 제공하지 않는다. 합집합은 어느 한쪽의 오차단도 모두 포함한다. 장애·지연 예산, 판정 추적과 독립적인 원복이 먼저다. |
+| 한쪽만 집행하고 다른 쪽은 관찰 | 기존 WAF가 있거나 새 WAF를 검토할 때 | 권장 도입 방식이다. 기존 WAF 판정 기록을 재생하거나, DI 프록시에서 Coraza의 관찰 결과를 비교한다. |
+| 두 겹으로 차단 | 각자 지키는 업무가 명확하게 다를 때 | 검증 후 승인한 홈에서만 시작한다. 합집합은 어느 한쪽의 오차단도 모두 포함한다. 장애·지연 예산, 판정 추적과 독립적인 원복이 먼저다. |
 | 필요한 기능만 재사용 | 여러 자료에서 동일한 격차가 확인될 때 | 요청 해석과 입력 제한이 다른 만큼 양쪽의 판정을 비교하는 회귀 자료를 먼저 만든다. 원본 규칙을 그대로 옮기지 않는다. |
 | 기존 WAF를 정책 집행기로 사용 | 기업이 HTTP 집행 지점을 하나로 고정할 때 | 향후 선택지다. 변환 가능한 부분만 명시하고 버전별 의미 검증, 서명, 단계적 적용과 원복이 필요하다. 현재 내보내기 기능은 없다. |
 
@@ -44,51 +48,68 @@ flowchart TB
 
 ## 선택 설치
 
-아래 예시는 이 변경을 포함한 소스에서 시작한다. 초기 설치 외에 Go 1.25.6 이상이 필요하다. WAF를 사용하지 않으면 Go가 필요 없다. 아래 명령은 새 관찰용 홈에 적용한다. 이미 초기화한 홈은 `init`을 생략한다.
+### 배포 파일에서 설치
+
+[GitHub Releases](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0)에서 플랫폼에 맞는 `1web` 휠과 `SHA256SUMS`를 받으세요. 해시를 대조한 뒤 새 가상 환경에서 `python -m pip install ./파일명.whl`을 실행하면 아래의 빌드와 설치 두 단계를 건너뛸 수 있습니다. `py3-none-any`는 경량판입니다.
+
+### 소스에서 빌드
+
+웹 휠은 배포할 운영체제와 CPU에서 만듭니다. 빌드 시 Go 1.25.6 이상과 고정한 [CRS 소스](https://github.com/coreruleset/coreruleset/tree/af4996c059bb1bdfc269f685b5c816d33027f242)가 필요합니다. 설치 대상에는 Go나 추가 규칙 다운로드가 필요 없습니다. 아래 예시는 새 가상 환경과 새 설치 홈을 사용합니다. 기존 설치는 초기화를 생략하고 기존 홈을 지정하세요.
 
 ```sh
-python3 -m pip install .
-immunity init --mode observe --no-ai
-immunity waf install
+python3 scripts/build_web.py --crs-directory /path/to/crs-4.31.0
+python3 -m pip install dist/*-1web-*.whl
+export IMMUNITY_HOME="$HOME/.immunity-web"
+immunity --home "$IMMUNITY_HOME" init --mode enforce --no-ai
+immunity protect --upstream http://127.0.0.1:8000
+```
+
+여기서 `enforce`는 DI 자체 설정입니다. 웹 휠은 새 홈에서만 WAF를 `observe`로 초기화합니다. 첫 프록시 실행이나 검증 시 번들에서 실행 파일을 꺼내 해시와 기동을 확인합니다. 외부 AI 호출은 필요 없습니다. HTTP 이외의 연동은 WAF를 기동하지 않습니다. 기존 WAF를 함께 쓰는 경우 두 제품의 추가 탐지와 정상 업무 영향을 먼저 비교하세요.
+
+경량판에서는 `immunity waf install`로 Go 작업자를 빌드합니다. `immunity waf mode observe`를 실행하고 프록시를 다시 시작하면 관찰이 지속됩니다. 준비한 Go 캐시와 CRS 소스가 있으면 `GOPROXY=off immunity waf install --crs-directory /path/to/crs-4.31.0`도 가능합니다. 웹 휠에서 `waf install`은 기본적으로 포함된 워커를 설치합니다.
+
+### 적용 범위
+
+- `immunity protect --upstream`과 `immunity proxy`에 적용합니다. Rust Edge는 현재 버전으로 다시 빌드해야 합니다. 웹 가상 패치나 아레나의 한시적 승인이 필요한 현장은 Python 경로를 유지합니다.
+- DI 자체가 관찰 모드이면 WAF도 차단하지 않습니다. 이때는 `proxy`를 사용하세요. `protect`는 기존과 같이 DI 차단 모드를 요구합니다. 외부 인가 요청, ASGI·WSGI, MCP, DB와 기업 정책 노드는 이 WAF 경로를 사용하지 않습니다.
+- 로컬 프로세스가 결합된 헤더와 쿠키, 본문을 처리합니다. 처리가 허용된 홈에서만 사용하고 홈의 쓰기 권한을 제한하세요. 로컬 주소는 대체값을 쓰며 HTTP 요청 단계만 검사합니다. 응답 본문과 업그레이드 이후의 메시지는 검사하지 않습니다.
+
+## 승인과 원복
+
+프록시가 실행 중이어도 별도 터미널에서 같은 설치 홈을 지정해 검증할 수 있습니다. 정상 업무와 제한 업무를 독립적으로 판정한 JSONL을 사용합니다. 아래는 일정 변경을 허용하지 않는 가상 조회 서비스의 형식 예시입니다. 실제 업무의 대표 표본을 준비하고 헤더와 본문도 포함하세요.
+
+```jsonl
+{"method":"GET","target":"/calendar","headers":{"Host":"calendar.example.org","Accept":"text/html","User-Agent":"Calendar/1"},"label":"normal"}
+{"method":"PATCH","target":"/calendar","headers":{"Host":"calendar.example.org","Accept":"text/html","User-Agent":"Calendar/1"},"label":"restricted"}
+```
+
+```sh
+export IMMUNITY_HOME="$HOME/.immunity-web"
+immunity waf status
+immunity waf validate validation.jsonl --upstream http://127.0.0.1:8000 --on-error di --timeout-ms 100
+immunity approvals show ID
+immunity approvals approve ID
 immunity waf status
 ```
 
-설치 시 고정한 [Coraza 3.8.1](https://github.com/corazawaf/coraza/tree/v3.8.1)과 [CRS 4.31.0](https://github.com/coreruleset/coreruleset/tree/af4996c059bb1bdfc269f685b5c816d33027f242)을 사용한다. Go 모듈과 기본 구성, 규칙·데이터 파일의 해시를 확인한 뒤 실행 파일에 묶는다. 기동과 로컬 표본 판정이 성공한 경우에만 새 빌드를 가리키도록 변경한다. 공급자에게는 운영 요청을 전송하지 않는다. 설치 자체에는 규칙과 모듈 다운로드가 필요하다. 이미 준비한 CRS 파일과 Go 캐시가 있다면 아래처럼 사용할 수 있다.
+1. 검증은 로컬 복제본을 사용합니다. 두 종류의 라벨이 모두 필요합니다. 미확인 라벨이 있거나 WAF가 정상 사례를 하나라도 거절하거나 제한 사례를 하나도 탐지하지 못하면 승인 요청을 만들지 않습니다. 운영자 `keep`과 서버 업무의 허용 예제도 WAF로 대조합니다. 이 검사는 입력 자료의 대표성까지 보증하지 않습니다.
+2. `ID`를 반환된 승인 번호로 바꿉니다. 담당자는 대상, 규칙 버전, `immunity_only`와 `waf_only`, 주요 업무와 최대 부하에서의 지연, 장애 정책을 확인합니다. 거절하려면 `approvals deny ID`를 사용합니다. 채널 승인자가 등록돼 있으면 그 채널에서 처리합니다. 메신저·대시보드 승인은 작업자가 처리합니다.
+3. 승인 후 `mode_on_restart`를 확인하고 같은 원본 서버 주소로 프록시를 다시 시작합니다. 한 홈은 한 원본에 사용합니다. 실행 파일, 검사 한도, 보호 예제 또는 원본 주소가 달라지면 다시 검증하세요. 승인 없이 `--waf enforce`만 지정하면 시작을 거절합니다.
+4. 영구 원복은 `immunity waf mode observe` 또는 `immunity waf mode off` 후 재시작합니다. 대기 중 요청과 기존 승인을 철회합니다. 이번 실행만 바꾸려면 `--waf observe` 또는 `--waf off`를 사용하세요. `--waf-shadow`도 계속 지원합니다. 실행 중인 프로세스의 정책은 자동으로 바뀌지 않습니다.
 
-```sh
-GOPROXY=off immunity waf install --crs-directory /path/to/pinned-crs
-```
+### 장애 정책
 
-설치는 실행 중인 프록시를 바꾸지 않는다. 설치 영수증과 실행 파일을 보관하는 홈은 관리자만 쓸 수 있게 보호한다. 해시 확인은 홈과 실행 파일을 모두 변경할 수 있는 관리자까지 방어하지는 못한다. 빌드 업데이트 후에는 프록시를 다시 시작한다.
+DI가 허용한 요청만 WAF 판정을 기다립니다. WAF 거절은 HTTP 403으로 처리합니다. DI의 기존 차단과 유인 응답은 그대로 유지합니다. 원본 서버로 보내지 않은 요청은 서버 오류, 정상 학습 표본, 접속자의 추가 위험으로 기록하지 않습니다.
 
-### 기존 WAF가 있는 경우
+대기열은 32건, 묶음은 최대 8건입니다. 요청 대상이 8,192바이트를 넘거나 본문이 64 KiB와 설치 검사 한도 중 더 작은 값을 넘을 때 WAF 판정은 미확인입니다. 검사 포화·워커 오류·기한 초과에도 같은 정책을 적용합니다. 기본 `--on-error di`는 기존 DI 결정을 유지합니다. `--on-error deny`는 추가로 HTTP 503을 반환하므로 정상 업로드에도 영향을 줄 수 있습니다. 기본 대기는 100ms이며 1~3,000ms 범위에서 승인받습니다. 기동 시 검증 실패는 서버 시작을 중단합니다. 워커가 종료되면 원인을 확인하고 프록시를 다시 시작하세요.
 
-```sh
-immunity waf compare review.jsonl --recorded
-```
+## 판정 차이 검토
 
-`--recorded`는 Go 설치 없이 기존 WAF 판정을 사용한다. 다음 두 줄은 입력 형식 예시다. 요청은 전송하지 않는다. 확인 가능한 라벨이 없는 경우 생략한다.
+`immunity waf status`에서 `configured_mode`는 저장한 모드이고 `mode_on_restart`는 재시작 시 적용할 설정입니다. 실제 기동은 `last_session.mode`, 갱신 시각과 워커 상태로 확인합니다. 상태 갱신만으로 서비스 가용성을 증명하지는 못합니다. `waf_denied`와 `failure_denied`, `di_fallback`, `timeouts`, `oversized`, `queue_full`을 구분하세요. 뒤늦게 완료된 비교도 실제 차단 건수와 다를 수 있습니다.
 
-```jsonl
-{"method":"GET","target":"/calendar","headers":{"Host":"calendar.example.org"},"waf_blocked":false,"label":"normal"}
-{"method":"GET","target":"/reports?format=monthly","waf_blocked":true}
-```
-
-### Coraza를 선택한 경우
-
-```sh
-immunity waf compare requests.jsonl
-immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --waf-shadow
-```
-
-`requests.jsonl`에서는 `waf_blocked`를 제거한다. 입력 파일은 한 줄에 요청 하나로, `method`, `target`과 선택 항목 `headers`, UTF-8 문자열 `body`, `label`을 지원한다. 줄당 256 KiB, 최대 100만 건이다. 중복 헤더, 잘못된 라벨, 한도 초과와 읽기 실패는 결과에서 조용히 제외하지 않고 비교를 중단한다. 재생은 현재 설치본의 정책을 복제해 새 세션으로 시작한다. 운영 세션 이력과 원본 패킷 전체를 복제하지 않는다.
-
-프록시는 평소처럼 Rust Edge 또는 Python이 집행한다. 기존의 형식 검사와 `observe`·`enforce` 정책은 유지한다. `--waf-shadow`를 제거하고 재시작하면 WAF 관찰을 멈춘다. Rust 실행 파일은 이 버전으로 다시 빌드해야 한다. 관찰 시작 전에는 설치와 기동을 확인한다. 실행 중 관찰기 장애나 포화는 요청을 차단하는 근거가 되지 않는다.
-
-- **입력의 경계** — HTTP/1 요청의 메서드, 경로, 결합된 헤더, 본문을 같은 컴퓨터의 별도 프로세스에 보낸다. 쿠키나 인증 정보가 포함될 수 있어 해당 처리가 허용된 환경에서만 켠다. 클라이언트 주소는 대체값을 쓴다. WAF 추가 상태 파일에는 원문이 저장되지 않는다. 기존 DI의 사건 보관 설정은 별도다.
-- **표본의 경계** — 대상 문자열 8,192자 이내, 본문은 64 KiB와 사이트 검사 한도 중 더 작은 값 이내여야 한다. Rust의 대상 한도는 문자열 바이트 기준이다. 응답 본문은 검사하지 않는다. 외부 WAF의 모든 설정과 같은 결과를 보장하지 않는다.
-- **결과 해석** — `both`, `immunity_only`, `waf_only`, `neither`는 각 판정의 조합이다. `restricted`에서는 탐지 범위, `normal`에서는 정상 업무 개입을 비교한다. `unknown`은 판정 차이만 나타낸다. WAF의 판정 자체를 정답으로 사용하지 않는다.
-- **운영 확인** — 별도 터미널에서 `immunity waf status`를 실행한다. 마지막 관찰 세션의 시각, 현재 빌드와 일치 여부, 대기열 누락과 처리 오류를 보여 준다. 수신 수와 판정 완료 수의 차이는 미처리 건을 포함한다. 관찰 상태는 홈당 한 프록시 기준이며 최근 갱신은 생존 보장이 아니다.
+- `unlabelled`는 `both`, `immunity_only`, `waf_only`, `neither`의 비교 건수입니다. `last_session.disagreements`는 최근 64건의 사건 ID, 시각, 판정 주체와 규칙 번호를 보여 줍니다. 이전 워커에서는 규칙 번호가 비어 있을 수 있습니다. WAF 상태에는 원문이나 주소를 쓰지 않습니다. 기존 DI의 별도 사건 보관 정책은 유지합니다.
+- 별도 업무 기록으로 확인한 후 24시간 안에 `immunity waf review EVENT_ID normal` 또는 `restricted`를 지정합니다. 미확인은 `unknown`으로 보류하고 추후 확정할 수 있습니다. 최근 검토 1,000건 중 90일 이내의 확정 건수만 종류별 최대 100으로 제한해 다음 허가된 연구의 피드백에 제공합니다. 요청 원문과 ID는 모델에 전달하지 않습니다. 검토가 자동으로 규칙을 만들거나 운영 성과로 집계되지는 않습니다.
+- 기존 외부 WAF 결과를 비교할 때는 `waf_blocked` 불리언을 각 행에 포함하고 `immunity waf compare review.jsonl --recorded`를 사용합니다. 내장 WAF 비교에는 이 필드를 빼고 `immunity waf compare review.jsonl`을 사용합니다. 비교는 승인을 요청하지 않으며 원본 서버로 요청을 보내지 않습니다. 줄당 256 KiB, 최대 100만 건입니다.
 
 ## 같은 요청으로 비교한 결과
 
@@ -117,6 +138,26 @@ immunity proxy --upstream http://127.0.0.1:8000 --listen 127.0.0.1:8080 --waf-sh
 ECML은 이 설정에서 Coraza가 전부 거절했다. 정상 10,502건 중 10,370건에서 같은 헤더 정책이 다른 판정과 함께 기록됐다. 이는 여러 규칙의 영향이 겹친 결과다. 원본의 일부 HTTP 메타데이터가 불완전해 두 엔진 모두 같은 보정을 받았고, 애플리케이션별 튜닝은 하지 않았다. [CRS의 점수 집계 방식](https://coreruleset.org/docs/2-how-crs-works/2-1-anomaly_scoring/)과 서비스별 정상 입력을 함께 확인해야 한다.
 
 ## 응답 시간과 누락
+
+### 승인 후 실제 차단을 켠 시험
+
+[같은 일정 조회의 로컬 측정치](../benchmarks/results/waf/approved-loopback.json)입니다. DI를 차단 모드로 고정하고 Python 3.14와 Rust 릴리스 빌드에 각각 세 가지 설정을 적용했습니다. 단일 클라이언트로 각 설정을 20번 예열하고 100건씩 6회 순서를 바꿔 순차 요청했습니다. 아래 값은 예열을 제외한 응답 시간입니다.
+
+| 프록시 | DI 단독 p95 | WAF 관찰 p95 | WAF 차단 p95 | WAF 차단 p99 |
+|---|---:|---:|---:|---:|
+| Rust Edge | 0.3428 ms | 0.3245 ms | 0.6804 ms | 1.5615 ms |
+| Python | 0.4860 ms | 0.5508 ms | 0.9118 ms | 1.5151 ms |
+
+WAF 차단을 켠 두 경로에서 예열 포함 각각 620건을 검사했습니다. 정상 요청 거절과 DI 단독 처리로의 전환, 시간 초과는 없었습니다. 한 번의 로컬 측정으로 동시 연결, 대용량 업로드, 실서비스 오차단률을 판단할 수 없습니다. 재현 명령은 아래와 같습니다.
+
+```sh
+cargo build --locked --release --manifest-path edge/Cargo.toml
+PYTHONPATH=src python3 benchmarks/waf_loopback.py /path/to/crs-4.31.0 --enforce --size 100 --rounds 6
+```
+
+[설치본 검사](../tests/test_waf_web.py)는 별도로 정상 조회, 제한한 일정 변경의 403, 한도 초과 시 승인된 503, DI 독자 차단과 원복을 확인합니다.
+
+### 이전 관찰 모드 시험
 
 [루프백 실험](../benchmarks/waf_loopback.py)은 정상 일정 조회, 클라이언트 1개, 같은 작은 HTTP 앱, 순차 요청, 관찰 모드, 업스트림 연결 재사용 해제 조건이다. 각 방식에서 200건씩 8회 순서를 바꿔 돌렸다. 이를 세 번 반복해 p95 세 값의 중앙값을 구했다. 예열은 방식별 매 실행 20건이다.
 

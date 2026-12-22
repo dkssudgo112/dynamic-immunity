@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml"><img src="https://github.com/dkssudgo112/dynamic-immunity/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
-  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0%20pre--release-d29922" alt="v0.1.0 pre-release"></a>
+  <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0%20pre--release-d29922" alt="v0.2.0 pre-release"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-39c5cf" alt="Python 3.10+"></a>
   <a href="docs/README.md#installation"><img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-64748b" alt="Linux, macOS, Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3fb950" alt="Apache 2.0"></a>
@@ -40,15 +40,19 @@ Open the dashboard to see which requests were blocked, why, and what rule the AI
 Run these commands in a Python 3.10+ virtual environment. If Dynamic Immunity is already installed, run just the second command.
 
 ```sh
-python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.1.0.zip
+python -m pip install https://github.com/dkssudgo112/dynamic-immunity/archive/refs/tags/v0.2.0.zip
 immunity demo dashboard
 ```
+
+The command above installs the lean edition. For bundled Coraza, choose the `1web` wheel for your platform from the [0.2.0 release](https://github.com/dkssudgo112/dynamic-immunity/releases/tag/v0.2.0). See [installation and validation](docs/waf.md).
 
 Open the [local dashboard](http://127.0.0.1:9190) and enter the terminal’s one-time code within five minutes. Press Ctrl+C to stop and remove the temporary data.
 
 [Linux, macOS and Windows installation](docs/README.md#installation) · [Optional packages](docs/README.md#optional-packages) · [Build Rust Edge](docs/edge.md) · [Connect a model](docs/ai-gateway.md)
 
 ## Deployment
+
+The [web wheel](docs/waf.md) includes Coraza and OWASP CRS. New homes start with WAF observation. After validation and approval, restart to enforce. Existing installations keep their settings. Use `--waf off` to disable the WAF for one run.
 
 Connect a proxy in front of a web service or a hook that runs before an agent calls a tool. For databases and enterprise systems, choose an integration that can check the operation before it runs. Audit logs let you investigate completed operations.
 
