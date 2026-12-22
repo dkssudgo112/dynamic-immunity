@@ -234,6 +234,39 @@ class SelfImprovement(unittest.TestCase):
         hyper.generation(state, again)
         self.assertEqual(again.calls[0]["researcher"], current["researcher"])
 
+    def test_a_study_is_measured_on_practice_only_and_competes_with_its_research_method(self):
+        good = hyper.bootstrap()["champion"]
+        count = "def study(denied, normal, missed, stopped):\n    return [1, len(missed), len(stopped)]\n"
+        author = Author(dict(good, study=count), dict(good, study=count))
+        state, _ = hyper.generation(hyper.bootstrap(), author)
+        self.assertNotIn("study", author.calls[0])
+        self.assertNotIn("researcher_study", state)
+        self.assertEqual(state["challenger_study"], count)
+        # The next author that inherits this method sees totals; the incumbent method's author does not.
+        again = Author(good, good)
+        after, report = hyper.generation(state, again)
+        self.assertNotIn("study", again.calls[0])
+        self.assertEqual(again.calls[1]["study"]["source"], count)
+        workflows, missed, stopped = again.calls[1]["study"]["totals"]
+        self.assertEqual(workflows, len(hyper.FAMILIES))
+        self.assertEqual(missed, 0)
+        self.assertGreater(stopped, 0)
+        self.assertEqual(len({c["researcher"] for c in report["children"]}), 2)
+        # An equal child does not replace the method that taught it.
+        self.assertFalse(report["researcher_promoted"])
+        self.assertNotIn("researcher_study", after)
+        self.assertTrue(hyper.valid(after))
+        self.assertGreater(hyper._measure(count, hyper.SEED_LEARN, 1)[1], 0)
+
+    def test_a_study_that_cannot_run_is_dropped_without_losing_the_learner(self):
+        good = hyper.bootstrap()["champion"]
+        header = "def study(denied, normal, missed, stopped):\n"
+        for bad in ("import os", header + "    return []\n", header + "    return denied\n",
+                    header + "    while 1:\n        x = 1\n    return [1]\n", 7):
+            state, report = hyper.generation(hyper.bootstrap(), Author(dict(good, study=bad), dict(good, study=bad)))
+            self.assertEqual(report["children"][0]["result"], "valid")
+            self.assertNotIn("challenger_study", state)
+
     def cli_lineage(self):
         path = Path(__file__).parents[1] / "benchmarks/results/agent-cli-lineage.json"
         return json.loads(path.read_bytes())

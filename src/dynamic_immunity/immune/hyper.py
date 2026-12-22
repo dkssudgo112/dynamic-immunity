@@ -43,7 +43,12 @@ Each row is [correct_hits, normal_errors, invalid, misses_easy, misses_context, 
 misses_transfer, steps, age]. Invent an adaptive parent selector and feedback-guided improvement
 algorithm. Your instruction will direct the next author, and your child will compete against
 a child of the incumbent research policy. Choose only indices in range. English text up to 700 characters.
-Both functions are written in a pure subset of Python. Use ONLY simple variable assignments, if/elif/else,
+Optional string field study: def study(denied, normal, missed, stopped):
+your instrument for learning from experience. It runs on separate practice workflows: denied and normal are what learn
+sees, missed and stopped are later denied rows the parent failed to cover and covered. Return 1..96 integers of at most
+1000000 in size, always the same number. Element-wise totals over the workflows are shown to the author that inherits
+your revise, so measure what repeats across workflows and explain each element in the revise instruction.
+All functions are written in a pure subset of Python. Use ONLY simple variable assignments, if/elif/else,
 for x in sequence, bounded while, break, continue, return, integer arithmetic (+ - * // % **), bitwise (& | ^ ~ << >>),
 comparisons including in, not in, and, or, not, list literals, integer indexing, and list.append(integer).
 Available functions: len(list), sorted(list), range(n) or range(a,b), min(a,b), max(a,b), abs(n), bits(n)
@@ -290,7 +295,44 @@ def identifier(agent):
     return evolution.digest(agent)[:16]
 
 
-def _author(provider, archive, guide, history, feedback, stalled, *, matched_parent=None):
+def _method(agent):
+    """What the next author inherits: how to choose and brief, and optionally how to measure experience."""
+    return agent["revise"], agent.get("study")
+
+
+def _method_id(guide, study):
+    return evolution.digest([guide, study] if study else guide)[:16]
+
+
+def _measure(study, learner, generation):
+    """Totals of a model-written study over practice workflows. None if it does not finish on every one.
+
+    The practice deck is separate from selection and audit, and no site row takes part.
+    """
+    try:
+        program, learned, totals = Program(study, "study"), Program(learner, "learn"), None
+        for family, case, exam in deck("study", generation):
+            if family == "conflict":
+                continue
+            atoms, _, _, positive, negative = _encode(case)
+            proposed, _ = propose(case, learned)
+            rule = Rule.from_dict(dict(proposed[0], id="practice")) if proposed else None
+            missed, stopped = [], []
+            for view, expected in exam:
+                if expected:
+                    row = evolution._features(view, "server") | {("method", view["method"])}
+                    (stopped if rule and rule.matches(view) else missed).append(
+                        sum(1 << i for i, atom in enumerate(atoms) if atom in row))
+            result = program.run(positive, negative, missed, stopped).value
+            if totals is not None and len(totals) != len(result):
+                return None
+            totals = [a + b for a, b in zip(totals or [0] * len(result), result)]
+        return totals
+    except Invalid:
+        return None
+
+
+def _author(provider, archive, guide, history, feedback, stalled, *, matched_parent=None, study=None, generation=0):
     """The prior meta-program chooses both a parent and an unconstrained research brief."""
     parent, brief = Program(guide, "revise").run(history).value
     if matched_parent is not None:
@@ -323,6 +365,8 @@ def _author(provider, archive, guide, history, feedback, stalled, *, matched_par
                        "When stuck, reason about alternate ways of recovering necessary features instead of "
                        "copying the parent. Avoid expensive loops over unused bits. Minimize operations. "
                        "The task is to learn concise positive rules, not to memorize task IDs."}
+    if study:
+        user["study"] = {"source": study, "totals": _measure(study, archive[parent]["learn"], generation)}
     if stalled >= 2:
         user["restart"] = ("Start from a blank implementation. The last several rounds have not advanced. "
                            "A pairwise intersection is often contaminated by a third, irrelevant fact and "
@@ -355,6 +399,10 @@ def _author(provider, archive, guide, history, feedback, stalled, *, matched_par
     candidate = {k: parsed.get(k) for k in NAMES}
     Program(candidate["learn"], "learn")
     Program(candidate["revise"], "revise").run(history)
+    # A study is optional: one that does not run is dropped without costing the author its other two programs.
+    probe = parsed.get("study")
+    if isinstance(probe, str) and _measure(probe, candidate["learn"], generation) is not None:
+        candidate["study"] = probe
     return candidate, parent, parsed.get("hypothesis")
 
 
@@ -486,7 +534,9 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     rollback = bool(previous and not last) or evolution.digest(inherited["learn"])[:16] in blocked
     champion = SEED if rollback else inherited
     guide = SEED_REVISE if rollback else last.get("researcher", SEED_REVISE)
+    study = None if rollback else last.get("researcher_study")
     pending = None if rollback else last.get("challenger")
+    pending_study = None if rollback else last.get("challenger_study")
     diagnostic = practice = None
     if registry is not None:
         from . import arena_league, hypotheses
@@ -507,6 +557,7 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     if baseline_failed:
         rollback = True
         champion, guide, pending = SEED, SEED_REVISE, None
+        study = pending_study = None
         before, control = grade(SEED_LEARN, selection), grade(SEED_LEARN, audit)
         if practice:
             diagnostic = arena_league.feedback(practice, SEED_LEARN)
@@ -523,9 +574,9 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
             if not fresh.invalid and not fresh.harm:
                 archive.append(entry["agent"])
                 history.append(fresh.row(n - entry["generation"]))
-    researchers = [guide]
-    if pending and pending != guide:
-        researchers.append(pending)
+    researchers = [(guide, study)]
+    if pending and (pending, pending_study) != (guide, study):
+        researchers.append((pending, pending_study))
     # Synthetic performance only. Site inputs, asset names and incident
     # narratives never enter the prompt. Coarse feedback has a fixed schema.
     feedback = {k: min(100, int((pressure or {}).get(k, 0))) for k in
@@ -545,20 +596,20 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     matched_parent = None
     if practice and len(researchers) == 2:
         try:
-            matched_parent = Program(researchers[n % 2], "revise").run(history).value[0]
+            matched_parent = Program(researchers[n % 2][0], "revise").run(history).value[0]
         except Invalid:
             pass  # The invalid researcher gets an explicit failed receipt below.
     records, proposals = [], []
     stalled = next((i for i, old in enumerate(last.get("history", [])) if old["learner_promoted"]),
                    len(last.get("history", [])))
-    for i, source in enumerate(researchers):
-        receipt = {"role": "current" if i == 0 else "challenger", "researcher": evolution.digest(source)[:16]}
+    for i, (source, probe) in enumerate(researchers):
+        receipt = {"role": "current" if i == 0 else "challenger", "researcher": _method_id(source, probe)}
         records.append(receipt)
         try:
             attempts = getattr(provider, "attempts", None)
             start = len(attempts) if isinstance(attempts, list) else None
             candidate, index, prediction = _author(provider, archive, source, history, feedback, stalled,
-                                                   matched_parent=matched_parent)
+                                                   matched_parent=matched_parent, study=probe, generation=n)
             if start is not None:
                 receipt["attempts"] = len(attempts) - start
             if hasattr(provider, "name"):
@@ -620,20 +671,23 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
     promoted = best is not None
     evolved = best == 1 and comparison["status"] == "matched" and tested[1][1].beats(tested[0][1])
     if evolved:
-        guide = researchers[1]
+        guide, study = researchers[1]
     if promoted:
         champion = tested[best][0]["agent"]
     # A new guide must write a child on a later round before it can replace
     # the current procedure. Keep useful non-winning programs as parents.
     pool = [e for e, _ in tested.values()]
     pool.sort(key=lambda e: (-e["score"][0], e["score"][7]))
-    challenger = next((e["agent"]["revise"] for e in pool if e["agent"]["revise"] != guide), None)
+    challenger, rival_study = next((_method(e["agent"]) for e in pool if _method(e["agent"]) != (guide, study)),
+                                   (None, None))
+    if not challenger and not tested:
+        challenger, rival_study = pending, pending_study
     saved = {}
     for entry in pool + ([] if rollback else last.get("archive", [])):
         saved.setdefault(identifier(entry["agent"]), entry)
     record = {"generation": n, "before": control.row(), "old": identifier(archive[0]),
               "active": identifier(champion), "learner_promoted": promoted, "researcher_promoted": evolved,
-              "researcher": evolution.digest(guide)[:16], "rollback": rollback, "children": records,
+              "researcher": _method_id(guide, study), "rollback": rollback, "children": records,
               "selection_panel": evolution.digest([t[1].anchor for t in selection]),
               "audit_panel": evolution.digest([t[1].anchor for t in audit])}
     if practice:
@@ -643,8 +697,10 @@ def generation(previous, provider, *, pressure=None, blocked=(), contracts=(), f
                            "solved_contracts": len(solved), "contract_gaps": _contract_gaps(contracts, contrasts),
                            "rejected": sum(child["result"] == "regression" for child in records)}
     state = {"generation": n, "version": VERSION, "champion": champion, "researcher": guide,
-             "challenger": challenger or (pending if not tested else None), "archive": list(saved.values())[:MAX_ARCHIVE],
+             "challenger": challenger, "archive": list(saved.values())[:MAX_ARCHIVE],
              "history": ([record] + last.get("history", []))[:16]}
+    # Written only when present, so a state without a study stays identical to earlier releases.
+    state.update({k: v for k, v in (("researcher_study", study), ("challenger_study", rival_study)) if v})
     state["stamp"] = _seal(state)
     return state, record
 
