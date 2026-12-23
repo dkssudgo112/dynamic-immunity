@@ -4,10 +4,13 @@
 
 - Accept `x[i] += v` in learned programs and add a bounded `study` program that returns measurements only. The research loop can now carry a model-written `study` with its research method. It runs on synthetic practice only and is replaced only by winning the existing matched audit. Its effect inside the product has not been measured.
 - Publish a [registered generation comparison](benchmarks/rsi/README.md) on generated services. The first run did not support the core hypothesis. A follow-up with a model-written `study` met every registered criterion on unseen generated services (36.1% to 59.7% of later attacks stopped, +3.5 points over the unchanged method). Real services and third-party replication remain unproven.
-- Add approved [input contracts](docs/cli.md#contract): a model declares what each page accepts, a second model and recorded ordinary requests check it, and everything else on the page is refused after approval.
+- Add approved [input contracts](docs/cli.md#contract): a model declares what each page accepts, a second model and recorded ordinary requests check it, and everything else on the page is refused after approval. A request that only breaks a contract is not held against its sender.
 - Patch drafts return to their author when tests fail or a second model objects. `patch draft --all` fixes a whole survey in one change.
 - Qualify Python updates with pip older than 22.2, which has no `--dry-run`. Ubuntu 22.04 ships such a version and every qualification failed there.
 - Publish a [registered comparison](benchmarks/siege/README.md) with Coraza and CRS, CrowdSec and Semgrep on eight generated services. The whole response let none of 6,413 pooled attacks through and refused no ordinary request; the open-source combination let 1,473 through. The built-in rules alone were weaker than Coraza with CRS. Real services and third-party replication remain unproven.
+- Show the promotion reviewer the requests that a rule written ahead of any attack has matched. Before, such rules were always held for lack of evidence. Now they wait for their first match and are then reviewed. A survey rule that the reviewer holds is rewritten from the objection and observes again, and one refused for its form gets one repair.
+- Tell rule writers that a regex on `args` tests one parameter wherever it was sent.
+- Publish a [registered learning study](docs/learning.ko.md) on eight generated services. After one attack, 112 instead of 329 unseen attacks got through, and 193 instead of 528 that adapted to the guard, with no ordinary request refused. A second attack brought no further improvement. Nearly all of the gain came from rules written from the source before the attack, which the attack moved to blocking. With only the rules written from the attack, 276 got through.
 
 ## 0.2.0 (pre-release)
 

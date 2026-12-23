@@ -650,6 +650,12 @@ class Store:
         data["rules"] = json.loads(data["rules"])
         return data
 
+    def sightings(self, antibody_id: str, since: float = 0.0, limit: int = 200) -> list[dict[str, Any]]:
+        """Recorded requests that a rule matched while it only observed, newest first."""
+        return [self._event_row(r) for r in self._all(
+            "SELECT * FROM events WHERE ts >= ? AND drill = 0 AND instr(rules, ?) > 0 ORDER BY ts DESC LIMIT ?",
+            (since, json.dumps("observe:" + antibody_id), limit))]
+
     def trim_events(self, keep: int) -> None:
         self._run("DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY ts DESC LIMIT ?)", (keep,))
 

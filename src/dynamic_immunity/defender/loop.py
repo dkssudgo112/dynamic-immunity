@@ -25,6 +25,7 @@ from typing import Any
 from .. import dreaming, knowledge, notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
+from ..immune.verify import capability
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from . import authors, prompts
 from .inbox import Inbox
@@ -43,6 +44,7 @@ DEFAULTS = {
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
 }
+UNREADABLE = "gave an unreadable answer"
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
             "nginx", "route", "url", "view", "controller", "handler", "auth", "login", "admin", "upload", "config",
@@ -116,6 +118,7 @@ class Defender:
             self.settings["timers"]["dream"] = 0
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
+        self._objections: dict[str, str] = {}
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
@@ -361,7 +364,9 @@ class Defender:
                    for c in self.engine.config["learning"].get("contracts", [])):
                 from ..immune import arena_memory
                 arena_memory.request_reviews(self.engine, self.outbox, urgent_only=True)
+            self._objections = {}
             changed = lifecycle.cycle(self.engine, reviewer=self._promotion_reviewer())
+            changed["refined"] = [new for old, why in self._objections.items() if (new := self.refine(old, why))]
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
@@ -734,7 +739,7 @@ class Defender:
         try:
             answer = extract_json(reply.text)
         except ProviderError:
-            return False, f"{reply.provider} gave an unreadable answer"
+            return False, f"{reply.provider} {UNREADABLE}"
         return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
 
     def _promotion_reviewer(self):
@@ -744,11 +749,8 @@ class Defender:
 
     def review_promotion(self, record: dict[str, Any]) -> tuple[bool, str]:
         """Second model's view before an observing antibody starts blocking."""
-        samples = []
-        for event_id in record["evidence"][:5]:
-            row = self.engine.store.event(event_id)
-            if row:
-                samples.append(describe_event(row))
+        store = self.engine.store
+        samples = [describe_event(row) for row in map(store.event, record["evidence"][:5]) if row]
         review_rule = {k: v for k, v in record["rule"].items() if not k.startswith("_arena_")}
         description = (
             "Promote this learned rule from observing to blocking.\n"
@@ -756,9 +758,102 @@ class Defender:
             f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
             f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
         )
+        if not (record["evidence"] or record["rule"].get("_contract") or "_arena_response" in record["rule"]):
+            description += self._sightings(record)
         self._author = record["rule"].get("_author", "")
         agreed, why = self._cross_check(description)
-        return (False, "review unavailable") if agreed is None else (agreed, why)
+        if agreed is None:
+            return False, "review unavailable"
+        if not agreed and not why.endswith(UNREADABLE):
+            self._objections[record["id"]] = why
+        return agreed, why
+
+    def refine(self, antibody_id: str, objection: str) -> str:
+        """Rewrite a rule the reviewer held back, from the objection and the requests it has met.
+
+        A rule written before any attack has to guess what one looks like and is often too wide. The rewrite is a
+        new rule from recorded requests: it passes every check again, observes again and is reviewed again. The
+        first version is withdrawn only when the rewrite is accepted. Returns the new rule's id, or "".
+
+        It keeps the origin. It is still about a weakness of this application, which is not for a vaccine pack,
+        and it refuses nobody before the second model has agreed (``learning.contain_while_observing``).
+        """
+        store = self.engine.store
+        record = store.antibody(antibody_id)
+        if (not record or record["state"] != "observing" or record["origin"] != "survey" or record["evidence"]
+                or not self.engine.config["learning"]["enabled"] or not self.roster.usable("investigate")):
+            return ""
+        rows = store.sightings(antibody_id, record["created"], 40)
+        if not rows or not self._spend():
+            return ""
+        rule = {k: v for k, v in record["rule"].items() if k in ("title", "surface", "match", "action", "danger")}
+        try:
+            reply = self.roster.ask("investigate", prompts.REFINE_SYSTEM, json.dumps(
+                {"rule": rule, "guards": self._weakness(record), "objection": objection, "requests_it_matched": [describe_event(r) for r in rows],
+                 "ordinary_requests": [wrap(json.dumps(k["example"], ensure_ascii=False), 300)
+                                       for k in store.keeps(record["surface"])][:40]}, ensure_ascii=False, indent=1),
+                                    timeout=int(self.settings["step_timeout_seconds"]))
+            answer = extract_json(reply.text)
+        except ProviderError:
+            return ""
+        known = {row["id"] for row in rows}
+        attacks = [e for e in answer.get("attacks") or [] if isinstance(e, str) and e in known] \
+            if isinstance(answer.get("attacks"), list) else []
+        if not attacks or not isinstance(answer.get("rule"), dict) or not self.roster.gateway.grant(reply.provider, "propose"):
+            return ""
+        better = {**answer["rule"], "title": rule["title"], "surface": record["surface"]}
+        outcome = lifecycle.propose(self.engine, better, origin="survey", evidence=attacks, author=reply.provider,
+                                    note=f"rewritten from {antibody_id} after review: {objection}"[:300])
+        if outcome["accepted"] and outcome["id"] != antibody_id and lifecycle.supersede(self.engine, antibody_id, outcome["id"]):
+            return outcome["id"]
+        return ""
+
+    def _weakness(self, record: dict[str, Any]) -> dict[str, str]:
+        """What the survey said about the weakness that a rule guards."""
+        for weak in (self.engine.store.get("self_profile") or {}).get("weaknesses", []):
+            if record["rule"].get("title") == f"[survey] {str(weak.get('title', 'weak spot'))[:100]}":
+                return {k: str(weak[k])[:400] for k in ("title", "file", "line", "why") if k in weak}
+        return {}
+
+    def _sightings(self, record: dict[str, Any]) -> str:
+        """What a rule that was written ahead of any attack has met since, for the reviewer.
+
+        Nothing else may have objected to these requests: such a rule exists because the built-in ones do not
+        know this weakness. So the counts alone say "0 hostile", and the requests themselves have to be read.
+        """
+        rows = self.engine.store.sightings(record["id"], record["created"])
+        first: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            first.setdefault(row["principal"], row)
+        shown = list(first.values())[:8]
+        shown += [row for row in rows if row not in shown][:8 - len(shown)]
+        if record["origin"] == "survey":
+            about, aim = (
+                "This rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
+                "attack sample, and a match counts as hostile only when another rule objected too; the built-in rules "
+                "often do not know such a weakness.\n"
+                f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"), "reach for the weakness"
+        else:
+            about, aim = ("This rule came with a pack from another site, so there is no attack sample from here, and a match "
+                          "counts as hostile only when another rule objected too.\n"), "are attacks"
+        capable = {capability(json.loads(row["payload"]).get("view", {})) for row in shown} - {""}
+        usual: list[str] = []
+        for payload, _, vouched in self.engine.store.corpus_rows("agent" if record["surface"] == "agent" else "server",
+                                                                 limit=2000):
+            view = json.loads(payload).get("view", {})
+            text = f"{view.get('method', '')} {view.get('target') or view.get('tool', '')} {view.get('body') or ''}"[:200]
+            if vouched and capability(view) in capable and text not in usual:
+                usual.append(text)
+            if len(usual) >= 6:
+                break
+        return (
+            f"\n{about}"
+            f"It matched {len(rows)} recorded request(s) from {len(first)} client(s) without a clean history. Judge from "
+            f"them whether they {aim}: {json.dumps([describe_event(r) for r in shown], ensure_ascii=False)}\n"
+            "Ordinary requests to the same routes, which it does not match: "
+            f"{json.dumps([wrap(u, 200) for u in usual], ensure_ascii=False)}\n"
+            "Agree if the requests do and the rule would leave ordinary use alone. The scope \"untrusted\" keeps it "
+            "away from clients in good standing.")
 
     # ── patrol ────────────────────────────────────────────
     def patrol(self) -> dict[str, Any]:
@@ -913,11 +1008,43 @@ class Defender:
             rule["title"] = f"[survey] {str(weakness.get('title', 'weak spot'))[:100]}"
             outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True, author=by,
                                         note=f"guards {weakness.get('file', '?')}: {str(weakness.get('why', ''))[:200]}")
-            rules.append({"title": rule["title"], "accepted": outcome["accepted"], "reason": outcome["reason"]})
+            rules.append({"title": rule["title"], "accepted": outcome["accepted"], "reason": outcome["reason"],
+                          "weakness": weakness, "rule": rule, "note": f"guards {weakness.get('file', '?')}: "
+                                                                      f"{str(weakness.get('why', ''))[:200]}"})
+        self._mend(rules, by)
+        rules = [{k: r[k] for k in ("title", "accepted", "reason")} for r in rules]
         self.engine.bump_rules()
         return {"by": by, "stack": stored["stack"], "routes": len(stored["routes"]),
                 "sensitive_prefixes": sensitive, "decoys_excluded": excluded, "weaknesses": len(weaknesses),
                 "must_keep": kept, "rules": rules}
+
+    def _mend(self, rules: list[dict[str, Any]], by: str) -> None:
+        """Give the writer one chance to repair rules that the format or the normal sample refused."""
+        broken = [r for r in rules if not r["accepted"]]
+        if not broken or not self.roster.usable("survey") or not self._spend():
+            return
+        listed = [{"number": n, "rule": {k: v for k, v in r["rule"].items() if not k.startswith("_")},
+                   "guards": str(r["weakness"].get("why", ""))[:400], "refused_because": r["reason"]}
+                  for n, r in enumerate(broken)]
+        try:
+            reply = self.roster.ask("survey", prompts.MEND_SYSTEM, json.dumps(listed, ensure_ascii=False, indent=1),
+                                    timeout=int(self.settings["step_timeout_seconds"]))
+            answer = extract_json(reply.text).get("rules")
+        except ProviderError:
+            return
+        if not self.roster.gateway.grant(reply.provider, "propose"):
+            return
+        for item in (answer if isinstance(answer, list) else [])[:len(broken)]:
+            number, rule = (item.get("number"), item.get("rule")) if isinstance(item, dict) else (None, None)
+            if type(number) is not int or not 0 <= number < len(broken) or not isinstance(rule, dict):
+                continue
+            entry = broken[number]
+            if entry["accepted"]:
+                continue
+            rule["title"] = entry["title"]
+            outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True,
+                                        author=reply.provider, note=entry["note"])
+            entry.update(accepted=outcome["accepted"], reason=outcome["reason"])
 
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:

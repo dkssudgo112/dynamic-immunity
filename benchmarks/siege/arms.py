@@ -155,14 +155,14 @@ class Bundle(Open):
 class Immunity(Open):
     """The product's proxy. ``home`` holds everything its operator approved; ``waf`` loads the approved Coraza release."""
 
-    def __init__(self, service, home, name="immunity", waf=False):
+    def __init__(self, service, home, name="immunity", waf=False, clock=time.time):
         super().__init__(service)
         from dynamic_immunity import waf as shadow
         from dynamic_immunity import waf_policy
         from dynamic_immunity.adapters.http_proxy import make_server
         from dynamic_immunity.engine import Engine
         self.name, self.before = name, set(threading.enumerate())
-        self.engine = Engine.open(Path(home))
+        self.engine = Engine.open(Path(home), clock=clock)
         upstream = "http://127.0.0.1:%d" % service.port
         self.gate = None
         if waf:

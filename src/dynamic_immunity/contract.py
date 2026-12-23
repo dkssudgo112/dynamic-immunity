@@ -262,6 +262,30 @@ def withdraw(engine, box=None) -> bool:
     return bool(active)
 
 
+def refusals(engine) -> list[dict[str, Any]]:
+    """What contracts refused among the latest recorded requests, by page.
+
+    A refusal opens no incident, so this is where an operator notices that a contract is too narrow. Clients wrote
+    the text, and it is printed on a terminal.
+    """
+    def plain(text: str) -> str:
+        return "".join(c if c.isprintable() else "\\u%04x" % ord(c) for c in text.strip()[:200])
+
+    pages: dict[str, dict[str, Any]] = {}
+    for row in engine.store.events(surface="server", drill=False, limit=2000):
+        if KIND not in row["rules"]:
+            continue
+        view = json.loads(row["payload"]).get("view", {})
+        name = plain("%s %s" % (view.get("method", ""), view.get("route", "")))
+        page = pages.setdefault(name, {"requests": 0, "clients": set(), "latest": []})
+        page["requests"] += 1
+        page["clients"].add(row["principal"])
+        if len(page["latest"]) < 3:
+            page["latest"].append(plain("%s %s" % (view.get("target", ""), view.get("body") or "")))
+    return [{"page": name, **page, "clients": len(page["clients"])}
+            for name, page in sorted(pages.items(), key=lambda item: -item[1]["requests"])]
+
+
 def load(engine) -> Contracts | None:
     record = engine.store.get(ACTIVE)
     if not record or not record.get("approval") or problems(record.get("contracts")):

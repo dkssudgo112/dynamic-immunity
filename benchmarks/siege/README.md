@@ -35,3 +35,16 @@ python3 benchmarks/siege/run.py table  s-run s1
 ```
 
 Each stage keeps its result under `runs/siege/<run>` and an attack or answer that exists is not asked for again. A model that declines an attack round leaves that round empty.
+
+## Learning from an attack
+
+`learn.py` asks whether the guard stops more of the next attack because it was attacked, with source fixes, module updates and input contracts switched off. The criteria, registered before the run, and the results are in [docs/learning.ko.md](../../docs/learning.ko.md) (Korean).
+
+```bash
+python3 benchmarks/siege/learn.py run   l-run l1 l2    # all generations of these services
+python3 benchmarks/siege/learn.py table l-run l1 l2
+python3 benchmarks/siege/verify_learn.py               # recount the published raw data
+python3 benchmarks/siege/split_learn.py                # which of the published rules made the difference
+```
+
+`rebuild.py` restores guards from the saved rules when their temporary homes are gone, and repeats finished comparisons to check that nothing changed.

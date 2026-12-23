@@ -106,7 +106,7 @@ flowchart LR
 
 | 역할 | 전송 범위 | 사용 지점 |
 |---|---|---|
-| `triage`, `investigate`, `review` | `events` | 관측한 사용자·요청·이벤트 표본과 규칙, 조사 도구 결과, 승격 검토 |
+| `triage`, `investigate`, `review` | `events` | 관측한 사용자·요청·이벤트 표본과 규칙, 조사 도구 결과, 승격 검토, 소스 분석이 찾은 약점의 위치와 설명 |
 | `advisory` | `advisories` | 권고문, 패키지·버전, 시스템 구성과 경로 일부 |
 | `research` | `research` | 이전 프로그램, 합성 진단 문제, 점수와 제한된 집계 정보 |
 | `adapter`, `adapter_review` | `examples` | 검토된 업무 사례를 변환한 수치와 필드 대응 관계 |
