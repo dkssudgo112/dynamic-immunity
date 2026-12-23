@@ -1,0 +1,2 @@
+{"run": "pilot3", "rehearsal": true, "model": "claude-sonnet-5-6", "attacker": "claude-sonnet-5-6", "effort": "medium",
+ "blocks": 4, "batches": 3, "development_sites": 6, "test_sites_each": 2}

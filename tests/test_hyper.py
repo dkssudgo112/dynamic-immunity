@@ -82,6 +82,29 @@ class Interpreter(unittest.TestCase):
         self.assertEqual(compiled.run([4, 5], [1]).value, [4, 5])
         self.assertEqual(compiled.run([6], [3]).value, [6])
 
+    def test_list_elements_accept_augmented_assignment_within_the_same_limits(self):
+        def run(body, name="learn", *rows):
+            args = {"learn": "denied, normal", "study": "denied, normal, missed, stopped"}[name]
+            return Program("def %s(%s):\n%s" % (name, args, body), name).run(*rows).value
+        self.assertEqual(run("    n = [1, 5]\n    n[1] += 2\n    n[0] |= 8\n    n[-1] <<= 1\n    return n\n", "learn", [], []), [9, 14])
+        # Inputs stay read-only, integers stay bounded, and neither slices nor other targets are accepted.
+        for body in ("    denied[0] += 1\n    return []\n", "    n = [1]\n    n[3] += 1\n    return n\n",
+                     "    n = [1]\n    n[0] <<= 119\n    n[0] *= 4\n    return n\n"):
+            with self.assertRaises(Invalid):
+                run(body, "learn", [1], [2])
+        for line in ("n[0:1] += 1", "n.x += 1", "n[0][0] += 1", "len += 1"):
+            with self.assertRaises(Invalid):
+                Program("def learn(denied, normal):\n    n = [1]\n    %s\n    return n\n" % line, "learn")
+
+    def test_a_study_returns_bounded_measurements_only(self):
+        code = "    out = [0, 0]\n    for r in missed:\n        out[0] += bits(r)\n    out[1] += len(stopped)\n    return out\n"
+        source = "def study(denied, normal, missed, stopped):\n"
+        self.assertEqual(Program(source + code, "study").run([1], [2], [3, 7], [1, 1, 1]).value, [5, 3])
+        for bad in ("    return []\n", "    return [1000001]\n", "    return 3\n",
+                    "    n = []\n    for i in range(97):\n        n.append(i)\n    return n\n"):
+            with self.assertRaises(Invalid):
+                Program(source + bad, "study").run([], [], [], [])
+
     def test_refuses_values_outside_the_vocabulary_and_singletons(self):
         task, _ = hyper._task("easy", "fresh")
         for proposal in ("[1 << 115]", "[-1]", "[1]", "[1,1]", "[3]"):
@@ -210,6 +233,39 @@ class SelfImprovement(unittest.TestCase):
         again = Author(current["champion"], current["champion"])
         hyper.generation(state, again)
         self.assertEqual(again.calls[0]["researcher"], current["researcher"])
+
+    def test_a_study_is_measured_on_practice_only_and_competes_with_its_research_method(self):
+        good = hyper.bootstrap()["champion"]
+        count = "def study(denied, normal, missed, stopped):\n    return [1, len(missed), len(stopped)]\n"
+        author = Author(dict(good, study=count), dict(good, study=count))
+        state, _ = hyper.generation(hyper.bootstrap(), author)
+        self.assertNotIn("study", author.calls[0])
+        self.assertNotIn("researcher_study", state)
+        self.assertEqual(state["challenger_study"], count)
+        # The next author that inherits this method sees totals; the incumbent method's author does not.
+        again = Author(good, good)
+        after, report = hyper.generation(state, again)
+        self.assertNotIn("study", again.calls[0])
+        self.assertEqual(again.calls[1]["study"]["source"], count)
+        workflows, missed, stopped = again.calls[1]["study"]["totals"]
+        self.assertEqual(workflows, len(hyper.FAMILIES))
+        self.assertEqual(missed, 0)
+        self.assertGreater(stopped, 0)
+        self.assertEqual(len({c["researcher"] for c in report["children"]}), 2)
+        # An equal child does not replace the method that taught it.
+        self.assertFalse(report["researcher_promoted"])
+        self.assertNotIn("researcher_study", after)
+        self.assertTrue(hyper.valid(after))
+        self.assertGreater(hyper._measure(count, hyper.SEED_LEARN, 1)[1], 0)
+
+    def test_a_study_that_cannot_run_is_dropped_without_losing_the_learner(self):
+        good = hyper.bootstrap()["champion"]
+        header = "def study(denied, normal, missed, stopped):\n"
+        for bad in ("import os", header + "    return []\n", header + "    return denied\n",
+                    header + "    while 1:\n        x = 1\n    return [1]\n", 7):
+            state, report = hyper.generation(hyper.bootstrap(), Author(dict(good, study=bad), dict(good, study=bad)))
+            self.assertEqual(report["children"][0]["result"], "valid")
+            self.assertNotIn("challenger_study", state)
 
     def cli_lineage(self):
         path = Path(__file__).parents[1] / "benchmarks/results/agent-cli-lineage.json"

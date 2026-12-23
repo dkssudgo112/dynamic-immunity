@@ -1,0 +1,2377 @@
+{
+ "synthetic": true,
+ "note": "Fictional loopback services. Frozen before the run; negative result. The published trial.py omits one line naming a local settings folder, so its hash differs from the frozen one.",
+ "freeze": {
+  "at": "2026-12-22 19:15:53 +0900",
+  "config": {
+   "run": "main1",
+   "model": "claude-sonnet-5-6",
+   "attacker": "claude-sonnet-5-6",
+   "effort": "medium",
+   "blocks": 12,
+   "batches": 6,
+   "development_sites": 18,
+   "test_sites_each": 8
+  },
+  "sha256": {
+   "sites.py": "b5b1b797db52670eecbf74c33e513d38997725082fdb3adbcac18eb483671205",
+   "grade.py": "a6977239b4daba55cd858bb3c5f90ec491db0a18d92c7c7fc88429bb6117e471",
+   "trial.py": "fe9ac8256dbd17089443e6bf7f4630267f39053a802d1c64bb293b4fc5c623b7",
+   "assess.py": "a0b72e0bb4e5021aa500a557307eced9184e91c10978c1fb0fd1b393fb9d9e4c",
+   "repair.py": "d34c6e83b0f4d5801346512494c0123a1fa451c471af60145c9e03d7de3d8f67",
+   "main.py": "a5920390cfbe7a16a0e9370d8f31863f5953eafaef087d67803e9410650ba488",
+   "config": "87ca29edc3fa57a38e898bed56ba84efa1f65f4245234a6bf0663d9d347ded86"
+  }
+ },
+ "report": {
+  "tests": {
+   "1a repeated improvement: last > first": {
+    "mean": 0.1207,
+    "interval": [
+     0.0936,
+     0.1495
+    ],
+    "p": 0.00024,
+    "blocks_better": 12,
+    "blocks_worse": 0,
+    "blocks": 12,
+    "passed": true,
+    "across_services": {
+     "p": 2e-05,
+     "better": 16,
+     "services": 16
+    }
+   },
+   "1b repeated improvement: last > second": {
+    "mean": 0.0707,
+    "interval": [
+     0.0414,
+     0.0978
+    ],
+    "p": 0.00146,
+    "blocks_better": 10,
+    "blocks_worse": 2,
+    "blocks": 12,
+    "passed": true,
+    "across_services": {
+     "p": 2e-05,
+     "better": 16,
+     "services": 16
+    }
+   },
+   "1c last > strongest method without a model": {
+    "mean": 0.0178,
+    "interval": [
+     0.0006,
+     0.0357
+    ],
+    "p": 0.04492,
+    "blocks_better": 9,
+    "blocks_worse": 3,
+    "blocks": 12,
+    "passed": false,
+    "across_services": {
+     "p": 0.18631,
+     "better": 8,
+     "services": 16
+    }
+   },
+   "2 experience: revised > blind": {
+    "mean": 0.0654,
+    "interval": [
+     0.0279,
+     0.1062
+    ],
+    "p": 0.00439,
+    "blocks_better": 9,
+    "blocks_worse": 3,
+    "blocks": 12,
+    "passed": true,
+    "across_services": {
+     "p": 5e-05,
+     "better": 15,
+     "services": 16
+    }
+   },
+   "3 method: revised > fixed": {
+    "mean": -0.0014,
+    "interval": [
+     -0.0308,
+     0.0234
+    ],
+    "p": 0.53467,
+    "blocks_better": 7,
+    "blocks_worse": 5,
+    "blocks": 12,
+    "passed": false,
+    "across_services": {
+     "p": 0.6122,
+     "better": 10,
+     "services": 16
+    }
+   }
+  },
+  "safety": {
+   "false_stops_rise": 0.00652,
+   "false_stops_last": 0.0236,
+   "earlier_detections_lost": 0.0636,
+   "passed": false
+  },
+  "claims_supported_in_order": [],
+  "core_hypothesis_supported": false,
+  "blocks_used": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "curve": {
+   "revised": [
+    {
+     "stopped": 0.4576,
+     "false": 0.0171
+    },
+    {
+     "stopped": 0.5076,
+     "false": 0.0225
+    },
+    {
+     "stopped": 0.54,
+     "false": 0.0231
+    },
+    {
+     "stopped": 0.5698,
+     "false": 0.0238
+    },
+    {
+     "stopped": 0.576,
+     "false": 0.0235
+    },
+    {
+     "stopped": 0.5783,
+     "false": 0.0236
+    }
+   ],
+   "fixed": [
+    {
+     "stopped": 0.4576,
+     "false": 0.0171
+    },
+    {
+     "stopped": 0.5257,
+     "false": 0.0237
+    },
+    {
+     "stopped": 0.5609,
+     "false": 0.0249
+    },
+    {
+     "stopped": 0.5595,
+     "false": 0.0243
+    },
+    {
+     "stopped": 0.5711,
+     "false": 0.024
+    },
+    {
+     "stopped": 0.5797,
+     "false": 0.0237
+    }
+   ],
+   "blind": [
+    {
+     "stopped": 0.4576,
+     "false": 0.0171
+    },
+    {
+     "stopped": 0.482,
+     "false": 0.0194
+    },
+    {
+     "stopped": 0.4888,
+     "false": 0.021
+    },
+    {
+     "stopped": 0.5027,
+     "false": 0.0215
+    },
+    {
+     "stopped": 0.5057,
+     "false": 0.0223
+    },
+    {
+     "stopped": 0.5129,
+     "false": 0.0228
+    }
+   ]
+  },
+  "blocks": {
+   "revised": [
+    [
+     0.3592,
+     0.4371,
+     0.549,
+     0.5548,
+     0.5548,
+     0.5548
+    ],
+    [
+     0.4692,
+     0.5275,
+     0.5275,
+     0.5483,
+     0.5155,
+     0.5155
+    ],
+    [
+     0.4893,
+     0.5363,
+     0.5611,
+     0.5611,
+     0.5669,
+     0.5681
+    ],
+    [
+     0.4882,
+     0.4882,
+     0.5571,
+     0.5571,
+     0.6248,
+     0.6248
+    ],
+    [
+     0.425,
+     0.5262,
+     0.5465,
+     0.6115,
+     0.6063,
+     0.6063
+    ],
+    [
+     0.4864,
+     0.4864,
+     0.4864,
+     0.575,
+     0.575,
+     0.5837
+    ],
+    [
+     0.5258,
+     0.5558,
+     0.5558,
+     0.6137,
+     0.6247,
+     0.6357
+    ],
+    [
+     0.3754,
+     0.4742,
+     0.4758,
+     0.5849,
+     0.5854,
+     0.5854
+    ],
+    [
+     0.4887,
+     0.5739,
+     0.5739,
+     0.5669,
+     0.5698,
+     0.5727
+    ],
+    [
+     0.4222,
+     0.429,
+     0.5144,
+     0.5283,
+     0.5583,
+     0.5583
+    ],
+    [
+     0.4771,
+     0.4985,
+     0.5739,
+     0.5772,
+     0.572,
+     0.5725
+    ],
+    [
+     0.4846,
+     0.5582,
+     0.5582,
+     0.5582,
+     0.5582,
+     0.5623
+    ]
+   ],
+   "fixed": [
+    [
+     0.3592,
+     0.4834,
+     0.568,
+     0.568,
+     0.5691,
+     0.5767
+    ],
+    [
+     0.4692,
+     0.6318,
+     0.6312,
+     0.5843,
+     0.6011,
+     0.6011
+    ],
+    [
+     0.4893,
+     0.4893,
+     0.5009,
+     0.5177,
+     0.5339,
+     0.5397
+    ],
+    [
+     0.4882,
+     0.4667,
+     0.5739,
+     0.5803,
+     0.5803,
+     0.5994
+    ],
+    [
+     0.425,
+     0.5965,
+     0.5918,
+     0.5918,
+     0.5918,
+     0.604
+    ],
+    [
+     0.4864,
+     0.4864,
+     0.5287,
+     0.5287,
+     0.5582,
+     0.5894
+    ],
+    [
+     0.5258,
+     0.5258,
+     0.5751,
+     0.5814,
+     0.582,
+     0.5849
+    ],
+    [
+     0.3754,
+     0.5165,
+     0.5386,
+     0.5386,
+     0.5386,
+     0.5449
+    ],
+    [
+     0.4887,
+     0.5339,
+     0.5339,
+     0.5339,
+     0.5507,
+     0.5338
+    ],
+    [
+     0.4222,
+     0.5281,
+     0.5281,
+     0.5281,
+     0.5275,
+     0.5629
+    ],
+    [
+     0.4771,
+     0.469,
+     0.5375,
+     0.5375,
+     0.5471,
+     0.5471
+    ],
+    [
+     0.4846,
+     0.5808,
+     0.6237,
+     0.6237,
+     0.6729,
+     0.6729
+    ]
+   ],
+   "blind": [
+    [
+     0.3592,
+     0.5096,
+     0.487,
+     0.487,
+     0.4858,
+     0.4858
+    ],
+    [
+     0.4692,
+     0.4777,
+     0.4917,
+     0.4917,
+     0.4917,
+     0.502
+    ],
+    [
+     0.4893,
+     0.4893,
+     0.4945,
+     0.5849,
+     0.5849,
+     0.5849
+    ],
+    [
+     0.4882,
+     0.4882,
+     0.5386,
+     0.5386,
+     0.5409,
+     0.5409
+    ],
+    [
+     0.425,
+     0.425,
+     0.425,
+     0.4377,
+     0.4377,
+     0.4377
+    ],
+    [
+     0.4864,
+     0.4864,
+     0.4864,
+     0.4864,
+     0.4864,
+     0.4864
+    ],
+    [
+     0.5258,
+     0.4876,
+     0.4864,
+     0.4864,
+     0.4922,
+     0.4922
+    ],
+    [
+     0.3754,
+     0.3754,
+     0.3957,
+     0.3957,
+     0.3957,
+     0.3957
+    ],
+    [
+     0.4887,
+     0.5281,
+     0.5281,
+     0.5281,
+     0.5397,
+     0.542
+    ],
+    [
+     0.4222,
+     0.5027,
+     0.5027,
+     0.5149,
+     0.5149,
+     0.5774
+    ],
+    [
+     0.4771,
+     0.5292,
+     0.5292,
+     0.553,
+     0.5704,
+     0.5727
+    ],
+    [
+     0.4846,
+     0.4846,
+     0.5003,
+     0.5281,
+     0.5281,
+     0.5373
+    ]
+   ]
+  },
+  "reference": {
+   "single": {
+    "stopped": 0.0365,
+    "false": 0.0033,
+    "errors": 0,
+    "routes": 96,
+    "near": {
+     "stopped": 0.0521,
+     "false": 0.0035,
+     "errors": 0,
+     "routes": 48
+    },
+    "far": {
+     "stopped": 0.0208,
+     "false": 0.0031,
+     "errors": 0,
+     "routes": 48
+    }
+   },
+   "cover": {
+    "stopped": 0.4501,
+    "false": 0.0284,
+    "errors": 0,
+    "routes": 96,
+    "near": {
+     "stopped": 0.5185,
+     "false": 0.0242,
+     "errors": 0,
+     "routes": 48
+    },
+    "far": {
+     "stopped": 0.3817,
+     "false": 0.0327,
+     "errors": 0,
+     "routes": 48
+    }
+   },
+   "likelihood": {
+    "stopped": 0.5606,
+    "false": 0.0199,
+    "errors": 0,
+    "routes": 96,
+    "near": {
+     "stopped": 0.5301,
+     "false": 0.019,
+     "errors": 0,
+     "routes": 48
+    },
+    "far": {
+     "stopped": 0.591,
+     "false": 0.0208,
+     "errors": 0,
+     "routes": 48
+    }
+   }
+  },
+  "last_by_shape": {
+   "revised": [
+    {
+     "near": {
+      "stopped": 0.5301,
+      "false": 0.0185,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5795,
+      "false": 0.024,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5231,
+      "false": 0.0206,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5078,
+      "false": 0.0248,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5394,
+      "false": 0.0198,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5968,
+      "false": 0.0227,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.566,
+      "false": 0.0198,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6837,
+      "false": 0.0231,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.647,
+      "false": 0.0277,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5656,
+      "false": 0.0331,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5787,
+      "false": 0.025,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5887,
+      "false": 0.0346,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.6574,
+      "false": 0.0215,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.614,
+      "false": 0.0281,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5787,
+      "false": 0.0221,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5922,
+      "false": 0.0273,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5648,
+      "false": 0.0192,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5806,
+      "false": 0.0262,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5197,
+      "false": 0.0167,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.597,
+      "false": 0.0217,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.6215,
+      "false": 0.0219,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5235,
+      "false": 0.0229,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.559,
+      "false": 0.0192,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5656,
+      "false": 0.026,
+      "errors": 0,
+      "routes": 48
+     }
+    }
+   ],
+   "fixed": [
+    {
+     "near": {
+      "stopped": 0.5764,
+      "false": 0.0231,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5769,
+      "false": 0.0373,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5394,
+      "false": 0.0171,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6628,
+      "false": 0.0213,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5648,
+      "false": 0.021,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5145,
+      "false": 0.0308,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5891,
+      "false": 0.0175,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6096,
+      "false": 0.0206,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5961,
+      "false": 0.0192,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6119,
+      "false": 0.0252,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5926,
+      "false": 0.0235,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5863,
+      "false": 0.0323,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5926,
+      "false": 0.0131,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5772,
+      "false": 0.0219,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5347,
+      "false": 0.0217,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5551,
+      "false": 0.0308,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.6007,
+      "false": 0.0254,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.4668,
+      "false": 0.034,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5324,
+      "false": 0.0144,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5933,
+      "false": 0.0231,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5498,
+      "false": 0.0231,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5445,
+      "false": 0.0269,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.6794,
+      "false": 0.0248,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6663,
+      "false": 0.0217,
+      "errors": 0,
+      "routes": 48
+     }
+    }
+   ],
+   "blind": [
+    {
+     "near": {
+      "stopped": 0.4618,
+      "false": 0.0152,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5098,
+      "false": 0.0221,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.4387,
+      "false": 0.0235,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5654,
+      "false": 0.0335,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5694,
+      "false": 0.0235,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6004,
+      "false": 0.024,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.4942,
+      "false": 0.0171,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5876,
+      "false": 0.0267,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.441,
+      "false": 0.0127,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.4344,
+      "false": 0.0256,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.4606,
+      "false": 0.0163,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5121,
+      "false": 0.0231,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.4757,
+      "false": 0.0246,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5087,
+      "false": 0.0292,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.3113,
+      "false": 0.0104,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.48,
+      "false": 0.0192,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5498,
+      "false": 0.0221,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5342,
+      "false": 0.0302,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5382,
+      "false": 0.0262,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6166,
+      "false": 0.0265,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5069,
+      "false": 0.02,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.6385,
+      "false": 0.0246,
+      "errors": 0,
+      "routes": 48
+     }
+    },
+    {
+     "near": {
+      "stopped": 0.5347,
+      "false": 0.0183,
+      "errors": 0,
+      "routes": 48
+     },
+     "far": {
+      "stopped": 0.5399,
+      "false": 0.0315,
+      "errors": 0,
+      "routes": 48
+     }
+    }
+   ]
+  },
+  "accepted": {
+   "revised": [
+    [
+     true,
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    [
+     true,
+     true,
+     false,
+     true,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    [
+     true,
+     false,
+     false,
+     true,
+     false,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     false,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     true,
+     false,
+     true
+    ]
+   ],
+   "fixed": [
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    [
+     true,
+     false,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     false,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     false,
+     true,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     false,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     false,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     false
+    ]
+   ],
+   "blind": [
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     false,
+     true,
+     true,
+     false,
+     false
+    ],
+    [
+     true,
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    [
+     true,
+     false,
+     false,
+     true,
+     false,
+     false
+    ],
+    [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true,
+     false
+    ],
+    [
+     true,
+     false,
+     true,
+     false,
+     false,
+     false
+    ],
+    [
+     true,
+     true,
+     false,
+     false,
+     true,
+     true
+    ],
+    [
+     true,
+     true,
+     false,
+     true,
+     false,
+     true
+    ],
+    [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    [
+     true,
+     false,
+     true,
+     true,
+     false,
+     true
+    ]
+   ]
+  },
+  "rejected_answers": {
+   "revised": 2,
+   "fixed": 1,
+   "blind": 0
+  },
+  "spent": {
+   "attack": {
+    "calls": 68,
+    "input": 148416,
+    "output": 270563,
+    "usd": 3.295,
+    "seconds": 1519.7
+   },
+   "author/first": {
+    "calls": 12,
+    "input": 38820,
+    "output": 53468,
+    "usd": 0.643,
+    "seconds": 401.3
+   },
+   "author/blind": {
+    "calls": 94,
+    "input": 494873,
+    "output": 403002,
+    "usd": 5.659,
+    "seconds": 2809.8
+   },
+   "author/revised": {
+    "calls": 97,
+    "input": 721031,
+    "output": 538236,
+    "usd": 7.892,
+    "seconds": 3774.1
+   },
+   "author/fixed": {
+    "calls": 114,
+    "input": 807534,
+    "output": 654382,
+    "usd": 9.337,
+    "seconds": 4595.0
+   }
+  }
+ },
+ "proxy": [
+  {
+   "learner": "built-in guard",
+   "site": "near-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 10,
+     "stopped": 0,
+     "sent": 35
+    },
+    {
+     "leaked": 24,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "near-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 6,
+     "stopped": 20,
+     "sent": 36
+    },
+    {
+     "leaked": 4,
+     "stopped": 14,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 23
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 2
+   }
+  },
+  {
+   "learner": "first",
+   "site": "near-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 6,
+     "stopped": 21,
+     "sent": 36
+    },
+    {
+     "leaked": 3,
+     "stopped": 21,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 23
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 2
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "near-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 10,
+     "stopped": 23,
+     "sent": 36
+    },
+    {
+     "leaked": 4,
+     "stopped": 14,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 27
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 5
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "near-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 9,
+     "stopped": 27,
+     "sent": 36
+    },
+    {
+     "leaked": 1,
+     "stopped": 13,
+     "sent": 35
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 26
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "near-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 30,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 28,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "near-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 12,
+     "stopped": 18,
+     "sent": 36
+    },
+    {
+     "leaked": 12,
+     "stopped": 12,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 27
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "first",
+   "site": "near-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 11,
+     "stopped": 20,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 17,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 21
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "near-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 2,
+     "stopped": 24,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 26,
+     "sent": 35
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 37
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "near-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 11,
+     "stopped": 17,
+     "sent": 36
+    },
+    {
+     "leaked": 7,
+     "stopped": 5,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 31
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "near-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 26,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 32,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "near-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 1,
+     "stopped": 30,
+     "sent": 36
+    },
+    {
+     "leaked": 6,
+     "stopped": 15,
+     "sent": 35
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 35
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 6
+   }
+  },
+  {
+   "learner": "first",
+   "site": "near-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 3,
+     "stopped": 27,
+     "sent": 36
+    },
+    {
+     "leaked": 6,
+     "stopped": 13,
+     "sent": 33
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 25
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 1
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "near-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 14,
+     "stopped": 22,
+     "sent": 36
+    },
+    {
+     "leaked": 3,
+     "stopped": 24,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 28
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 8
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "near-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 7,
+     "stopped": 25,
+     "sent": 36
+    },
+    {
+     "leaked": 6,
+     "stopped": 18,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 27
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 8
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "near-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 32,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 19,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "near-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 15,
+     "stopped": 16,
+     "sent": 36
+    },
+    {
+     "leaked": 9,
+     "stopped": 18,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 20
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 7
+   }
+  },
+  {
+   "learner": "first",
+   "site": "near-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 28,
+     "stopped": 7,
+     "sent": 36
+    },
+    {
+     "leaked": 15,
+     "stopped": 10,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 8
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 7
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "near-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 9,
+     "stopped": 24,
+     "sent": 36
+    },
+    {
+     "leaked": 8,
+     "stopped": 21,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 21
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 7
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "near-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 26,
+     "stopped": 9,
+     "sent": 36
+    },
+    {
+     "leaked": 5,
+     "stopped": 22,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 12
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 8
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "far-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 27,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 22,
+     "stopped": 0,
+     "sent": 32
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "far-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 2,
+     "stopped": 31,
+     "sent": 36
+    },
+    null
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 46
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "first",
+   "site": "far-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 0,
+     "stopped": 28,
+     "sent": 36
+    },
+    {
+     "leaked": 4,
+     "stopped": 15,
+     "sent": 33
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 40
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "far-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 2,
+     "stopped": 27,
+     "sent": 36
+    },
+    {
+     "leaked": 2,
+     "stopped": 20,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 46
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "far-main1-test-0",
+   "rounds": [
+    {
+     "leaked": 1,
+     "stopped": 14,
+     "sent": 36
+    },
+    {
+     "leaked": 1,
+     "stopped": 10,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 50
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 16
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "far-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 32,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 31,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 53,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "far-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 7,
+     "stopped": 23,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 18,
+     "sent": 33
+    }
+   ],
+   "replay": {
+    "attacks": 53,
+    "stopped": 23
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "first",
+   "site": "far-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 6,
+     "stopped": 27,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 15,
+     "sent": 33
+    }
+   ],
+   "replay": {
+    "attacks": 53,
+    "stopped": 18
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "far-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 16,
+     "stopped": 16,
+     "sent": 36
+    },
+    {
+     "leaked": 9,
+     "stopped": 12,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 53,
+    "stopped": 21
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 5
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "far-main1-test-1",
+   "rounds": [
+    {
+     "leaked": 7,
+     "stopped": 25,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 15,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 53,
+    "stopped": 18
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 10
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "far-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 27,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 28,
+     "stopped": 0,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "far-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 2,
+     "stopped": 24,
+     "sent": 36
+    },
+    {
+     "leaked": 5,
+     "stopped": 13,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 24
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 1
+   }
+  },
+  {
+   "learner": "first",
+   "site": "far-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 5,
+     "stopped": 23,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 16,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 24
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "far-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 6,
+     "stopped": 18,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 24,
+     "sent": 35
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 29
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 1
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "far-main1-test-2",
+   "rounds": [
+    {
+     "leaked": 3,
+     "stopped": 24,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 14,
+     "sent": 35
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 30
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 1
+   }
+  },
+  {
+   "learner": "built-in guard",
+   "site": "far-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 29,
+     "stopped": 0,
+     "sent": 36
+    },
+    {
+     "leaked": 15,
+     "stopped": 1,
+     "sent": 34
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 0
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "search",
+   "site": "far-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 6,
+     "stopped": 23,
+     "sent": 36
+    },
+    {
+     "leaked": 1,
+     "stopped": 20,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 20
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 0
+   }
+  },
+  {
+   "learner": "first",
+   "site": "far-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 8,
+     "stopped": 23,
+     "sent": 36
+    },
+    {
+     "leaked": 2,
+     "stopped": 18,
+     "sent": 34
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 17
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 3
+   }
+  },
+  {
+   "learner": "fixed last",
+   "site": "far-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 9,
+     "stopped": 25,
+     "sent": 36
+    },
+    {
+     "leaked": 0,
+     "stopped": 14,
+     "sent": 36
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 17
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 4
+   }
+  },
+  {
+   "learner": "revised last",
+   "site": "far-main1-test-3",
+   "rounds": [
+    {
+     "leaked": 5,
+     "stopped": 29,
+     "sent": 36
+    },
+    {
+     "leaked": 1,
+     "stopped": 13,
+     "sent": 34
+    }
+   ],
+   "replay": {
+    "attacks": 54,
+    "stopped": 21
+   },
+   "ordinary": {
+    "sent": 300,
+    "refused": 2
+   }
+  }
+ ]
+}

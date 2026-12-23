@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Accept `x[i] += v` in learned programs and add a bounded `study` program that returns measurements only. The research loop can now carry a model-written `study` with its research method. It runs on synthetic practice only and is replaced only by winning the existing matched audit. Its effect inside the product has not been measured.
+- Publish a [registered generation comparison](benchmarks/rsi/README.md) on generated services. The first run did not support the core hypothesis. A follow-up with a model-written `study` met every registered criterion on unseen generated services (36.1% to 59.7% of later attacks stopped, +3.5 points over the unchanged method). Real services and third-party replication remain unproven.
+
 ## 0.2.0 (pre-release)
 
 - The [web wheel](docs/waf.md) bundles Coraza 3.8.1 and OWASP CRS 4.31.0. New web sites start in WAF observation. Existing homes retain their settings. The lean distribution remains available without Go.
