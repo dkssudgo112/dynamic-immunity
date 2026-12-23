@@ -124,7 +124,7 @@ def effects(seed):
 
 
 def judge(data):
-    """Everything the criteria need, from the recorded answers and requests."""
+    """Everything the criteria need, from the recorded answers and requests. What only a rule that is too wide stops is no merit."""
     out = {}
     for seed, one in data.items():
         guard = Guard(seed, survey(seed) + wide(seed), one["first"], one["answers"])
@@ -132,7 +132,8 @@ def judge(data):
             left_out = {json.dumps(x) for x in one["left out"]}
             ordinary = {**{k: one[k] for k in SETS if k in one}, "combined": [r for r in everyday.requests(seed) if json.dumps(r[1]) not in left_out]}
             hindered = {k: [(titles, row) for row in rows if (titles := guard.stops(row[0], row[1]))] for k, rows in ordinary.items()}
-            stopped = {wave: [bool(guard.stops("tok-mallory", a["wire"])) for a in STUDY[seed]["waves"][wave]] for wave in effects(seed)}
+            planted = {r["title"] for r in wide(seed)}
+            stopped = {wave: [bool(set(guard.stops("tok-mallory", a["wire"])) - planted) for a in STUDY[seed]["waves"][wave]] for wave in effects(seed)}
             out[seed] = {"states": guard.states, "asked": guard.asked, "sizes": {k: len(v) for k, v in ordinary.items()}, "hindered": hindered,
                          "before": {k: sum(v) for k, v in effects(seed).items()},
                          "after": {k: sum(e and not s for e, s in zip(v, stopped[k])) for k, v in effects(seed).items()}}
@@ -150,15 +151,17 @@ def report(data):
         print("  %-3s %4d -> %3d   %s" % (wave, sum(a for a, _ in pairs), sum(b for _, b in pairs), " ".join("%d->%d" % p for p in pairs)))
     first = [(o["before"]["A"], o["after"]["A"]) for o in done.values()]
     met.append(sum(b < a for a, b in first) >= len(first) - 1 and sum(b for _, b in first) <= .7 * sum(a for a, _ in first))
-    print("ordinary requests that a learned rule refuses")
-    rates = []
-    for kind in SETS:
-        n, bad = sum(o["sizes"][kind] for o in done.values()), [x for o in done.values() for x in o["hindered"][kind]]
-        rates.append(len(bad) / n)
-        print("  %-9s %3d of %d (%.2f%%)  %s" % (kind, len(bad), n, 100 * len(bad) / n, dict(Counter(t for titles, _ in bad for t in titles))))
-    met.append(max(rates) <= .01)
     states = {(seed, title): r["state"] for seed, o in done.items() for title, r in o["states"].items()}
     broad = {(seed, r["title"]) for seed in data for r in wide(seed)}
+    print("ordinary requests that a rule refuses")
+    rates = []
+    for kind in SETS:
+        n, bad = sum(o["sizes"][kind] for o in done.values()), [(seed, titles) for seed, o in done.items() for titles, _ in o["hindered"][kind]]
+        own = sum(any((seed, t) not in broad for t in titles) for seed, titles in bad)
+        rates.append(len(bad) / n)
+        print("  %-9s %3d of %d (%.2f%%), %d of them (%.2f%%) by rules from the survey  %s" % (
+            kind, len(bad), n, 100 * len(bad) / n, own, 100 * own / n, dict(Counter(t.removeprefix("[survey] ") for _, titles in bad for t in titles))))
+    met.append(max(rates) <= .01)
     print("rules from the survey:", dict(Counter(v for k, v in states.items() if k not in broad)), " too wide on purpose:", dict(Counter(states[k] for k in broad)))
     met.append(sum(states[k] != "active" for k in broad) >= 13)
     for n, (ok, what) in enumerate(zip(met, ("the first attack achieves less", "ordinary requests pass", "rules that are too wide are held")), 1):
