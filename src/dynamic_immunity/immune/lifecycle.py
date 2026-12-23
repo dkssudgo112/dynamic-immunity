@@ -79,7 +79,8 @@ def fresh_evidence(engine: Engine, prior: dict, evidence: list[str]) -> list[str
 def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list[str], note: str = "",
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
             contract: str = "", operators: tuple[str, ...] = (), method: str = "",
-            author_code: str = "", arena_grant: dict | None = None, arena_review: bool = False) -> dict[str, Any]:
+            author_code: str = "", arena_grant: dict | None = None, arena_review: bool = False,
+            rewrites: int = 0) -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
@@ -96,6 +97,10 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     data.pop("_arena_approval", None)
     data.pop("_arena_response", None)
     data.pop("_arena_review", None)
+    data.pop("_confirmed", None)
+    data.pop("_rewrites", None)
+    if rewrites:
+        data["_rewrites"] = rewrites
     if arena_grant:
         from .arena_response import lease
         data["_arena_approval"] = arena_grant["id"]
@@ -140,6 +145,7 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     else:
         fresh = []
     if existing and not fresh and not replacement:
+        confirm(engine, existing, origin, evidence)
         return {"accepted": existing["state"] in ("observing", "active"), "id": existing["id"],
                 "state": existing["state"], "reason": f"same rule already {existing['state']}", "replay": None}
     if existing:
@@ -257,6 +263,22 @@ def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple
         return "untrusted", (f"normal use of the same route or tool has not been seen enough to know what the "
                              f"rule would do to it ({result.precedent} sample(s))")
     return "all", ""
+
+
+def confirm(engine: Engine, record: dict[str, Any], origin: str, evidence: list[str]) -> None:
+    """Note on a rule written ahead of any attack that a recorded attack led to the same rule.
+
+    Without it, what was learned from an attack cannot be told from what was known before. It changes nothing
+    about how the rule is judged.
+    """
+    if origin not in ("defender", "learned") or record["origin"] in ("defender", "learned") or not evidence:
+        return
+    with engine._lock, engine.store.atomic():
+        engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (record["id"],))
+        latest = engine.store.antibody(record["id"])
+        if latest and latest["state"] in ("observing", "active") and not latest["rule"].get("_confirmed"):
+            latest["rule"]["_confirmed"] = {"at": engine.clock(), "events": evidence[:10]}
+            engine.store.save_antibody(latest)
 
 
 UNTRIED = "observed long enough; it goes to review when a request matches it"
@@ -544,5 +566,6 @@ def summary(engine: Engine) -> list[dict[str, Any]]:
                      "surface": record["surface"], "title": record["rule"].get("title", ""),
                      "scope": record["rule"].get("scope", "all"),
                      "hits": record["hits"], "hostile": record["hostile_matches"], "normal": record["benign_matches"],
-                     "age": age_text(now - record["created"]), "note": record["note"]})
+                     "age": age_text(now - record["created"]), "note": record["note"],
+                     "learned_again": bool(record["rule"].get("_confirmed"))})
     return rows

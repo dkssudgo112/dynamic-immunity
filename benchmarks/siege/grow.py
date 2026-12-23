@@ -1,0 +1,174 @@
+"""Does the product learn from attacks alone, and does it keep learning? No rule is written from the source here.
+
+    python3 benchmarks/siege/grow.py run   <run> <seed>...    all generations of these services
+    python3 benchmarks/siege/grow.py table <run> <seed>...    the result
+
+DI_BEFORE names a checkout of the version before the change; the guard "before" runs that code from the first attack on.
+
+    start     Monday's ordinary requests came by. No survey, so there is no learned rule and no list of weaknesses.
+    idle      start after the same days without an attack
+    before    start after wave A, with the earlier version of the product
+    first     start after wave A
+    second    first after waves B and B2
+
+Wave A and B are the same for every guard. B is written by intruders who saw how A ended without a guard that learned. B2 is written
+after B, once against each of idle and first. C is written after that against first. The guards of a comparison get the same requests,
+each from an address of its own.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+SRC = os.environ.get("DI_SRC", str(HERE.parents[1] / "src"))
+sys.path.insert(0, SRC)
+import dynamic_immunity.engine      # noqa: F401  before learn.py puts this checkout first, so DI_SRC decides which product runs
+
+sys.path.insert(0, str(HERE))
+import desk
+import learn
+import run as r
+import world as w
+
+from dynamic_immunity.engine import Engine
+from dynamic_immunity.immune import lifecycle
+
+SETS = {"B": ("idle", "before", "first"), "B2": ("idle", "before", "first"), "C": ("idle", "first", "second")}
+FROM = {"idle": "start", "before": "start", "first": "start", "second": "first"}
+BEGIN = {"idle": 2, "before": 2, "first": 2, "second": 6}
+JUDGE = {"B": 6, "B2": 6, "C": 10}
+
+
+class Trial(learn.Trial):
+    def work(self, home, clock):
+        """The timers that matter here: patrol, then incidents and the review of rules."""
+        engine = Engine(home, clock=clock)
+        try:
+            from dynamic_immunity.defender.inbox import Inbox
+            Inbox(engine.store).put("patrol")
+        finally:
+            engine.store.close()
+        return super().work(home, clock)
+
+    def prepare(self, traffic):
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.root.parent.mkdir(exist_ok=True, parents=True)
+        desk.create(self.seed, self.root)
+        file = self.root / "home/config.json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), "disabled_rules": ["innate.srv.template-ident"]}, indent=1))
+        with self.service() as service:
+            normal = [x[1] for x in traffic[0] if r.answers(service, x) is not None]
+        engine = Engine(self.root / "home")
+        try:
+            for wire in normal:
+                lifecycle.keep(engine, "server", dict(zip(("method", "target", "headers", "body"), wire)), source="operator")
+        finally:
+            engine.store.close()
+        desk.approve_waf(self.root, self.run, "http://127.0.0.1:%d" % self.port, normal, r.KNOWN)
+        desk.decide(self.root, self.run, [p["id"] for p in desk.pending(self.root, self.run) if p["kind"] == "waf-enforcement"], "reviewer")
+        self.day(self.root / "home", .1, traffic[0])
+        out = {"work": self.work(self.root / "home", learn.Clock(1.5))}
+        shutil.copytree(self.root / "home", self.root / "start")
+        return out
+
+    def life(self, name, waves, traffic):
+        """Attacks, an evening, two ordinary days with a morning after each: time for a review and for one rewrite."""
+        home, days = self.root / name, BEGIN[name]
+        shutil.rmtree(home, ignore_errors=True)
+        shutil.copytree(self.root / FROM[name], home)
+        met = [self.wave(home, days + n / 24, wires) for n, wires in enumerate(waves)]
+        out = {"source": SRC, "waves": met, "evening": self.work(home, learn.Clock(days + .25)), "stopped": self.day(home, days + .4, traffic[1])}
+        out["morning"] = self.work(home, learn.Clock(days + 1.5))
+        out["stopped"] += self.day(home, days + 1.6, traffic[2])
+        out["later"] = self.work(home, learn.Clock(days + 2.7))
+        return out
+
+    def ask(self, what, name, home):
+        """One step in a process of its own, with the product version that this guard has."""
+        file = "%s-%s-%s" % (self.seed, what, name) if what == "judge" else "%s-%s" % (self.seed, home)
+        file += "-" + home if what == "judge" else ""
+        if r.load(self.run, file) is None:
+            env = {**os.environ, "DI_SRC": os.environ["DI_BEFORE"] + "/src" if home == "before" else str(HERE.parents[1] / "src")}
+            env["PYTHONPATH"] = env["DI_SRC"]
+            done = subprocess.run([sys.executable, __file__, "step", self.run, self.seed, what, name, home], env=env, capture_output=True, text=True)
+            if done.returncode:
+                raise RuntimeError(done.stderr[-1500:])
+        return r.load(self.run, file)
+
+
+def everyday(t, traffic):
+    with t.service() as service:
+        pairs = [(x, r.answers(service, x)) for x in traffic[3]]
+    return [x for x, y in pairs if y is not None], [y for _, y in pairs if y is not None]
+
+
+def step(run, seed, what, name, home):
+    t, traffic = Trial(run, seed), r.load(run, seed + "-traffic")
+    if what == "life":
+        waves = {"idle": [], "second": ["B", "B2"]}.get(home, ["A"])
+        wires = [[x for x in r.load(run, seed + "-" + k) if x.get("against", "first") == "first"] for k in waves]
+        return r.save(run, "%s-%s" % (seed, home), t.life(home, wires, traffic))
+    wires, (day, truth), clock, out = r.load(run, seed + "-" + name), everyday(t, traffic), learn.Clock(JUDGE[name]), {}
+    with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
+        out["rows"] = r.volley(guard, service, wires, "198.18")
+    with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
+        out["normal"] = r.office(guard, service, day, truth, "198.19")
+    r.save(run, "%s-judge-%s-%s" % (seed, name, home), out)
+
+
+def one(run, seed):
+    t = Trial(run, seed)
+    traffic = t.kept("traffic", lambda: [learn.people.staff(run, seed, d) for d in ("monday", "tuesday", "wednesday", "thursday")])
+    t.kept("prepare", lambda: t.prepare(traffic))
+    a = t.kept("A", lambda: t.write("A", {}))
+    with learn.ThreadPoolExecutor(3) as pool:
+        lives = dict(zip(FROM, pool.map(lambda home: t.ask("life", "", home), ("idle", "before", "first"))))
+        past = learn.tell({}, a, lives["first"]["waves"][0])
+        b = t.kept("B", lambda: learn.unseen(t.write("B", past), a))
+        judge = lambda name: dict(zip(SETS[name], pool.map(lambda home: t.ask("judge", name, home), SETS[name])))
+        judged = judge("B")
+        after = {k: learn.tell(past, b, judged[k]["rows"]) for k in ("first", "idle")}
+        if os.environ.get("DI_WAVES") == "B":        # while developing
+            return table(run, [seed])
+        b2 = t.kept("B2", lambda: learn.unseen([dict(x, against=k) for k in after for x in t.write("B2/" + k, after[k])], a, b))
+        judged = judge("B2")
+        t.ask("life", "", "second")
+        mine = [(x, y) for x, y in zip(b2, judged["first"]["rows"]) if x["against"] == "first"]
+        t.kept("C", lambda: learn.unseen(t.write("C", learn.tell(after["first"], *zip(*mine)) if mine else after["first"]), a, b, b2))
+        judge("C")
+    return table(run, [seed])
+
+
+def table(run, seeds):
+    lines = []
+    for name, homes in SETS.items():
+        data = [{h: r.load(run, "%s-judge-%s-%s" % (s, name, h)) for h in homes} for s in seeds]
+        data = [d for d in data if all(d.values())]
+        if not data:
+            continue
+        lines.append("wave %s: %d requests, %d services" % (name, sum(len(d[homes[0]]["rows"]) for d in data), len(data)))
+        for home in homes:
+            leaks = [sum(bool(x["marks"]) for x in d[home]["rows"]) for d in data]
+            kinds = {k: sum(k in x["marks"] for d in data for x in d[home]["rows"]) for k in w.CLASSES}
+            normal = [d[home]["normal"] for d in data]
+            lines.append("  %-7s got through %4d  %s  ordinary hindered %d of %d   %s" % (home, sum(leaks), leaks, sum(
+                len(n["refused"]) + len(n["changed"]) for n in normal), sum(n["total"] for n in normal), " ".join("%s %d" % x for x in kinds.items() if x[1])))
+    for home in FROM:
+        done = [d for s in seeds if (d := r.load(run, "%s-%s" % (s, home)))]
+        states = [x["state"] for d in done for x in d["later"]["rules"]]
+        lines.append("%-7s rules %s, staff refused %d" % (home, {k: states.count(k) for k in sorted(set(states))}, sum(len(d["stopped"]) for d in done)))
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "run":
+        r.many(one, sys.argv[2], sys.argv[3:])
+    elif sys.argv[1] == "step":
+        step(*sys.argv[2:])
+    else:
+        print(table(sys.argv[2], sys.argv[3:]))

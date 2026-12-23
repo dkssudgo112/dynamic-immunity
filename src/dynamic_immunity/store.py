@@ -817,6 +817,40 @@ class Store:
                 removed += self._run("DELETE FROM corpus WHERE event = ?", (event_id,)).rowcount
         return removed
 
+    def take_corpus(self, principal: str, incident: str, limit: int = 40) -> None:
+        """Remove a client's samples because it turned out to be hostile, and keep the newest as evidence.
+
+        These requests passed before anything objected. They are what the client got away with, so whoever
+        writes the next rule has to see them (``passed_before``). They are no events of the incident.
+        """
+        rows = self._all("SELECT ts, payload, event FROM corpus WHERE principal = ? AND surface = 'server' AND event != '' "
+                         "ORDER BY id DESC LIMIT ?", (principal, limit)) if incident else []
+        for row in rows:
+            self._run("INSERT OR IGNORE INTO events (id, ts, surface, kind, principal, action, rules, stage, payload) "
+                      "VALUES (?, ?, 'server', ?, ?, 'allow', ?, 'normal', ?)",
+                      (row["event"], row["ts"], json.loads(row["payload"]).get("kind", ""), principal,
+                       json.dumps(["passed:" + incident]), row["payload"]))
+        self.drop_corpus(principals=[principal])
+
+    def passed_before(self, incident: str, principal: str, until: float, limit: int = 40) -> list[dict[str, Any]]:
+        """What the client of an incident got through before it was noticed, oldest first."""
+        rows = self._all("SELECT * FROM events WHERE principal = ? AND drill = 0 AND flagged = 0 AND action = 'allow' "
+                         "AND incident = '' AND ts <= ? AND (instr(rules, ?) > 0 OR instr(rules, '\"observe:') > 0) "
+                         "ORDER BY ts DESC LIMIT ?", (principal, until, json.dumps("passed:" + incident), limit))
+        return [self._event_row(r) for r in reversed(rows)]
+
+    def passed_requests(self, since: float, limit: int = 5000) -> list[dict[str, Any]]:
+        """Requests nothing objected to, from clients without good standing: samples of normal traffic, and
+        requests that only a rule under observation matched. Oldest first."""
+        rows = [{**dict(r), "surface": "server", "kind": json.loads(r["payload"]).get("kind", ""), "rules": [],
+                 "action": "allow", "stage": "normal"}
+                for r in self._all("SELECT event AS id, ts, principal, payload FROM corpus WHERE surface = 'server' AND ts >= ? "
+                                   "AND vouched = 0 AND principal != '' AND event != '' ORDER BY id DESC LIMIT ?", (since, limit))]
+        rows += [self._event_row(r) for r in self._all(
+            "SELECT * FROM events WHERE ts >= ? AND surface = 'server' AND drill = 0 AND flagged = 0 AND action = 'allow' "
+            "AND incident = '' AND instr(rules, '\"observe:') > 0 ORDER BY ts DESC LIMIT ?", (since, limit))]
+        return sorted(rows, key=lambda row: row["ts"])
+
     # ── requests that must keep working ───────────────────
     def add_keep(self, surface: str, example: Any, source: str, origin: str = "", limit: int = 500) -> bool:
         """Remember a legitimate request that no learned rule may refuse. ``example`` is ``"GET /path?query"``

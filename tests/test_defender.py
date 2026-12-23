@@ -351,6 +351,43 @@ class LargeActions(unittest.TestCase):
             a.replies = [answer(event)]
         return engine, clock, antibody, defender._handle("cycle", {})["refined"], a
 
+    def test_the_reviewer_of_a_rule_from_an_attack_is_told_how_to_read_it_and_not_to_wait_for_a_match(self):
+        engine, clock, defender, incident, ids, (a, b) = setup([], [{"agree": True, "why": "an attack"}])
+        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids)["id"]
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(defender._handle("cycle", {})["promoted"], [antibody])
+        shown = b.calls[0]["prompt"]
+        for text in ("one parameter at a time", "Do not ask for a match", "of its %d requests" % len(ids), "name an ordinary request"):
+            self.assertIn(text, shown)
+
+    def test_a_held_rule_from_an_attack_is_rewritten_and_not_without_end(self):
+        engine, clock, defender, incident, ids, (a, b) = setup([], [])
+        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids)["id"]
+        from dynamic_immunity.defender.loop import MAX_REWRITES
+        hit = [event for event in ids if "zxqdump" in engine.store.event(event)["payload"]]
+        for n in range(MAX_REWRITES + 1):
+            clock.now += engine.config["learning"]["observe_seconds"] + 1
+            b.replies.append({"agree": False, "why": "it refuses /help?q=zxqdump"})
+            better = {**RULE, "match": {"all": [*RULE["match"]["all"], {"field": "length", "op": "lt", "value": 1000 + n}]}}
+            a.replies.append({"attacks": hit, "rule": better})
+            new = defender._handle("cycle", {})["refined"]
+            self.assertEqual(len(new), int(n < MAX_REWRITES))
+            if new:
+                record = engine.store.antibody(new[0])
+                self.assertEqual((record["state"], record["origin"]), ("observing", "defender"))
+                self.assertEqual(engine.store.antibody(antibody)["state"], "retired")
+                antibody = new[0]
+        self.assertEqual(engine.store.antibody(antibody)["state"], "observing")
+
+    def test_a_rule_that_an_attack_led_to_again_says_so(self):
+        engine, clock, defender, incident, ids, _ = setup([], [])
+        antibody = lifecycle.propose(engine, RULE, origin="survey", evidence=[], preventive=True)["id"]
+        again = lifecycle.propose(engine, RULE, origin="defender", evidence=ids)
+        self.assertEqual((again["id"], again["accepted"]), (antibody, True))
+        record = engine.store.antibody(antibody)
+        self.assertEqual((record["rule"]["_confirmed"]["events"], record["origin"], record["evidence"]), (ids[:10], "survey", []))
+        self.assertTrue(lifecycle.summary(engine)[0]["learned_again"])
+
     BETTER = {"title": "ignored", "surface": "server", "action": "deny", "match": {"all": [
         {"field": "route", "op": "eq", "value": "/profile/save"}, {"field": "args", "op": "regex", "value": "^page=cons"},
         {"field": "args", "op": "has", "value": "role=admin"}]}}
@@ -436,6 +473,56 @@ class Worker(unittest.TestCase):
         result = defender.patrol()
         self.assertEqual(result["queued"], ["ip:203.0.113.7"])
         self.assertEqual(model.calls[0]["role"], "triage")
+
+    def exports(self, replies):
+        """Colleagues export their own range; one stranger combines what nobody combines."""
+        engine, clock = make_engine()
+        warm(engine)
+        for target in ("reach=own&stage=open", "reach=own&stage=closed", "reach=every&stage=open", "reach=own&stage=open&view=brief"):
+            lifecycle.keep(engine, "server", "GET /loans/export?" + target, source="operator")
+        model = Scripted("model-a", replies)
+        defender = Defender(engine, Roster(engine.config, providers=[model]))
+        defender.patrol()
+        clock.now += 60
+        for target in ("reach=every&stage=closed", "reach=every&stage=", "reach=own&stage=open&reach=every", "reach=own&stage=open"):
+            clock.now += 5
+            _, decision = get(engine, "/loans/export?" + target, ip="198.51.100.77")
+            engine.feedback(decision.event_id, status=200)
+        _, decision = get(engine, "/loans/export?reach=team&stage=open", ip="198.51.100.78")
+        engine.feedback(decision.event_id, status=200)
+        return engine, clock, defender, model
+
+    def test_patrol_shows_unusual_requests_that_nothing_objected_to(self):
+        engine, clock, defender, model = self.exports([{"quiet": False, "investigate": ["ip:198.51.100.77"], "note": ""}])
+        self.assertEqual(defender.patrol()["queued"], ["ip:198.51.100.77"])
+        shown = model.calls[0]["prompt"]
+        for text in ("reach=every is never used together with stage=closed", "stage= is a value nobody uses", "reach is sent more than once"):
+            self.assertIn(text, shown)
+        self.assertNotIn("198.51.100.78", shown)            # one new choice is no campaign
+        incident = engine.store.principal("ip:198.51.100.77")["incident"]
+        rows = engine.store.incident_events(incident)
+        self.assertEqual((len(rows), {r["action"] for r in rows}), (3, {"allow"}))
+        self.assertEqual(engine.stage_of(engine.store.principal("ip:198.51.100.77")), "watch")
+        clock.now += 10
+        defender.tick()
+        self.assertIn("patrol.unusual", model.calls[1]["prompt"])
+        self.assertEqual(defender.patrol()["quiet"], True)
+
+    def test_unusual_requests_alone_change_nothing(self):
+        engine, clock, defender, model = self.exports([{"quiet": True, "investigate": [], "note": ""}])
+        self.assertEqual(defender.patrol()["queued"], [])
+        self.assertEqual((engine.store.incidents(), engine.stage_of(engine.store.principal("ip:198.51.100.77"))), ([], "normal"))
+
+    def test_what_a_client_got_through_before_it_was_caught_is_kept_for_the_defender(self):
+        engine, clock, defender, model = self.exports([])
+        get(engine, "/.env", ip="198.51.100.77")
+        state = engine.store.principal("ip:198.51.100.77")
+        self.assertFalse(any(p == "ip:198.51.100.77" for _, p, _ in engine.store.corpus_rows("server")))
+        from dynamic_immunity.defender.tools import Toolbox
+        seen = Toolbox(engine).call("get_incident", {"incident": state["incident"]})
+        self.assertEqual(len(seen["passed_before_anything_objected"]), 4)
+        self.assertEqual(len(seen["events"]), seen["events_total"])
+        self.assertTrue(any("reach=every&stage=open" in text for text in seen["normal_use_of_the_same_routes"]))
 
     def test_daily_budget_stops_model_runs(self):
         engine, _, defender, incident, _, (model,) = setup(

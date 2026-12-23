@@ -973,7 +973,7 @@ class Engine:
                     if strong:
                         # Whatever this client sent before no longer counts as a sample of normal traffic.
                         state["labels"]["_strong"] = now
-                        self.store.drop_corpus(principals=[state["key"]])
+                        self.store.take_corpus(state["key"], state["incident"])
                     state["incident_ts"] = now
                     decision.incident = state["incident"]
             key = state["key"]
@@ -1249,7 +1249,7 @@ class Engine:
             state["incident_ts"] = max(state.get("incident_ts", 0.0), now)
             self._hold(state, stage, now)
             self.store.save_principal(state)
-            self.store.drop_corpus(principals=[principal])
+            self.store.take_corpus(principal, state.get("incident", ""))
             after = self.stage_of(state, now)
             if after == "blocked":
                 self._remember_blocked([state], now)
@@ -1257,6 +1257,22 @@ class Engine:
             self._note_escalation(now)
         notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason})
         return {"principal": principal, "before": before, "after": after}
+
+    def open_case(self, principal: str, rows: list[dict[str, Any]], *, reason: str, source: str) -> str:
+        """Open an incident from requests that nothing objected to when they were judged. Returns its id."""
+        with self._lock, self.store.atomic():
+            now = self.clock()
+            state = self._load(principal, now)
+            incident = state["incident"] = "inc_" + uuid.uuid4().hex[:10]
+            state["incident_ts"] = state["updated"] = now
+            self.store.save_principal(state)
+            for row in rows:
+                self.store.add_event(**{k: row[k] for k in ("id", "ts", "surface", "kind", "principal", "payload")}, action="allow", danger=0.0,
+                                     rules=[*row["rules"], "patrol.unusual"], stage="watch", flagged=True, drill=False, incident=incident)
+                self.store.touch_incident(id=incident, principal=principal, surface=row["surface"], ts=row["ts"], danger=0.0,
+                                          stage="watch", rules=["patrol.unusual"])
+        self.escalate(principal, stage="watch", reason=reason, source=source)
+        return incident
 
     def release(self, principal: str, *, source: str = "operator") -> bool:
         """Clear a principal's state. Loosening is an operator action, never the defender's."""
