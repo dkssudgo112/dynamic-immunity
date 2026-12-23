@@ -64,6 +64,14 @@ def _run(argv, root, timeout, phase, payload=None):
         raise ValueError(phase + " failed")
 
 
+def _pip_version(python, root, timeout):
+    text = subprocess.run([str(python), "-I", "-m", "pip", "--version"], cwd=root, capture_output=True, text=True,
+                          timeout=timeout).stdout
+    found = re.match(r"pip (\d+)\.(\d+)", text)
+    require(found, "pip unavailable")
+    return tuple(map(int, found.groups()))
+
+
 def _check_version(env, name, version):
     if os.name == "nt":
         site = env / "Lib/site-packages"
@@ -89,7 +97,9 @@ def _wheel_test(root, spec, case, target, timeout):
     install = [*pip, "install", "--no-index", "--only-binary=:all:", "--no-deps"]
     _run([*install, original, *wheels], root, timeout, "baseline_install")
     _check_version(env, case["package"], case["version"])
-    _run([*install, "--dry-run", "--upgrade", target], root, timeout, "compatibility")
+    # --dry-run needs pip 22.2. A separate throwaway directory answers the same question on older ones.
+    trial = ["--dry-run", "--upgrade"] if _pip_version(python, root, timeout) >= (22, 2) else ["--target", root / "trial"]
+    _run([*install, *trial, target], root, timeout, "compatibility")
     _run([*install, "--upgrade", target], root, timeout, "isolated_upgrade")
     _check_version(env, case["package"], case["target"])
     _run([*pip, "check"], root, timeout, "dependency_check")

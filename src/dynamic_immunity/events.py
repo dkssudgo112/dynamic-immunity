@@ -604,6 +604,8 @@ def _http_event(
         "ip": client_ip,
         # Raw secrets are matched against honeytokens, then dropped before storage.
         "_secrets": " ".join(lowered.get(h, "") for h in SECRET_HEADERS) + " " + raw_query,
+        # For an approved input contract, which reads the parameters itself and never keeps them.
+        "_sent": (raw_query, body_text, content_type),
     }
     if len(raw_query) > MAX_FIELD or len(query_sent) > MAX_FIELD:
         view["query_over_limit"] = True

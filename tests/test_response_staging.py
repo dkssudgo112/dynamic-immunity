@@ -50,6 +50,17 @@ class Staging(Home, unittest.TestCase):
         self.spec["test"] = demo.pin(f)
         self.save()
 
+    def test_old_pip_checks_compatibility_without_dry_run(self):
+        """Ubuntu 22.04 ships pip 22.0, which has no --dry-run."""
+        case = dict(ecosystem="PyPI", package="demo", version="1.0.0", target="1.0.1", runtime_sha256="x")
+        for version, wanted, other in (((22, 0), "--target", "--dry-run"), ((26, 1), "--dry-run", "--target")):
+            seen = []
+            with patch.object(staging, "_run", lambda argv, *a, **k: seen.append([str(x) for x in argv])), \
+                    patch.object(staging, "_check_version"), patch.object(staging, "_copy", return_value=self.home / "old.whl"), \
+                    patch.object(staging, "_pip_version", return_value=version):
+                staging._wheel_test(self.home, {"baseline": {"sha256": "x"}}, case, self.home / "new.whl", 30)
+            self.assertEqual((sum(wanted in argv for argv in seen), sum(other in argv for argv in seen)), (1, 0))
+
     def prepare(self):
         result = self.scan(prepare=True)
         self.assertEqual(result["state"], "awaiting_approval", result)

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import config as cfg
-from . import decoys, notify
+from . import contract, decoys, notify
 from .events import Event, stored_view
 from .innate import load_innate
 from .innate.shell import same_file
@@ -238,6 +238,7 @@ class Engine:
             if not (profile and getattr(self, "_web_profile", None) and self._web_profile.model == profile.model):
                 self._web_profile = profile
             self._rules = rules
+            self._contracts = contract.load(self)
             self._faulted_rules: set[int] = set()
             self._ruleset = (rules, {})
             self._version = self.store.get("rules_version", 0)
@@ -664,8 +665,12 @@ class Engine:
                 decoy = self._server_reflexes(event, primary, stage_before, now, reasons, dry)
             elif event.surface == "agent":
                 self._agent_reflexes(event, primary, stage_before, reasons)
+            outside, exempt = self._contracts.judge(view) if event.surface == "server" and self._contracts else ("", ())
+            if outside:
+                # Often a mistake and not an attack, so it is refused without weighing much against the client.
+                reasons.append(Reason(contract.KIND, "Outside this page's approved input: " + outside, "deny", 5.0, "operator"))
             for rule in self._candidates(event.surface, view):
-                if id(rule) in self._faulted_rules:
+                if id(rule) in self._faulted_rules or rule.id in exempt:
                     continue
                 try:
                     if not rule.matches(view):
