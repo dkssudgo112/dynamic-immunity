@@ -50,18 +50,34 @@ def artifact(spec, root):
                  wheel="driver" not in spec)
 
 
-def _run(argv, root, timeout, phase, payload=None):
+def _env(root):
+    """Packages under test can run code whenever their interpreter starts, so it never sees the operator's environment."""
     env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "COMSPEC", "LANG") if k in os.environ}
     env.update(HOME=str(root), USERPROFILE=str(root), PATH=os.defpath,
                TMPDIR=str(root), TEMP=str(root), TMP=str(root), PIP_CONFIG_FILE=os.devnull)
+    return env
+
+
+def _run(argv, root, timeout, phase, payload=None):
     try:
         result = subprocess.run(list(map(str, argv)), input=canonical(payload) if payload else b"",
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                cwd=root, env=env, timeout=timeout)
+                                cwd=root, env=_env(root), timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(phase + " unavailable") from exc
     if result.returncode != 0:
         raise ValueError(phase + " failed")
+
+
+def _pip_version(python, root, timeout):
+    try:
+        text = subprocess.run([str(python), "-I", "-m", "pip", "--version"], cwd=root, env=_env(root), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("pip unavailable") from exc
+    found = re.match(r"pip (\d+)\.(\d+)", text)
+    require(found, "pip unavailable")
+    return tuple(map(int, found.groups()))
 
 
 def _check_version(env, name, version):
@@ -89,7 +105,9 @@ def _wheel_test(root, spec, case, target, timeout):
     install = [*pip, "install", "--no-index", "--only-binary=:all:", "--no-deps"]
     _run([*install, original, *wheels], root, timeout, "baseline_install")
     _check_version(env, case["package"], case["version"])
-    _run([*install, "--dry-run", "--upgrade", target], root, timeout, "compatibility")
+    # --dry-run needs pip 22.2. A separate throwaway directory answers the same question on older ones.
+    trial = ["--dry-run", "--upgrade"] if _pip_version(python, root, timeout) >= (22, 2) else ["--target", root / "trial"]
+    _run([*install, *trial, target], root, timeout, "compatibility")
     _run([*install, "--upgrade", target], root, timeout, "isolated_upgrade")
     _check_version(env, case["package"], case["target"])
     _run([*pip, "check"], root, timeout, "dependency_check")

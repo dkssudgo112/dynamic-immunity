@@ -37,6 +37,9 @@ class Event:
     ts: float = field(default_factory=time.time)
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     dry_run: bool = False
+    # Query, body, content type and content encoding as they were sent, for an approved input contract. Not in the view:
+    # rules do not see them, the edge does not build them and nothing keeps them. None if the event was rebuilt from a view.
+    sent: tuple[str, str, str, str] | None = field(default=None, repr=False)
 
     def to_json(self) -> str:
         return json.dumps(
@@ -613,7 +616,8 @@ def _http_event(
         kept = norm_text(query_kept, plus=True)
         view["_kept"] = {"query": kept, "target": path + ("?" + kept if kept else ""), "args": args_kept}
     principals = [f"ip:{client_ip}", f"fp:{fingerprint(lowered)}"]
-    return Event("server", "http.request", principals, view, ts=ts or time.time(), dry_run=dry_run)
+    return Event("server", "http.request", principals, view, ts=ts or time.time(), dry_run=dry_run,
+                 sent=(raw_query, body_text, lowered.get("content-type", ""), lowered.get("content-encoding", "")))
 
 
 def tool_event(

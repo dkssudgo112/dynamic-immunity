@@ -560,12 +560,15 @@ class Roster:
             return Reply(text, provider.name, time.time() - started)
         raise ProviderError("; ".join(errors) or "no model is connected")
 
-    def second_opinion(self, system: str, prompt: str, *, exclude: str, timeout: int = 180) -> Reply | None:
-        """A reply from a different provider than ``exclude``, or None when only one is connected."""
-        if not any(self.gateway.identity(p.name) != self.gateway.identity(exclude) for p in self.usable("review")):
+    def second_opinion(self, system: str, prompt: str, *, exclude: str, timeout: int = 180,
+                       role: str = "review") -> Reply | None:
+        """A reply from a different provider than ``exclude``, or None when only one is connected.
+
+        ``role`` decides which data the provider must be allowed to see: ``review`` covers events, ``survey`` source code."""
+        if not any(self.gateway.identity(p.name) != self.gateway.identity(exclude) for p in self.usable(role)):
             return None
         try:
-            return self.ask("review", system, prompt, timeout=timeout, exclude=exclude)
+            return self.ask(role, system, prompt, timeout=timeout, exclude=exclude)
         except ProviderError:
             return None
 

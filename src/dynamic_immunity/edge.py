@@ -62,7 +62,8 @@ ENGINE_CONFIG = ("mode", "stages", "fever", "server", "learning", "notify", "hon
 
 def needs_virtual_guard(engine):
     # Standalone snapshots cannot enforce an Arena approval's deadline or limited cohort.
-    return (any(isinstance(plan, dict) and plan.get("target") == "web.request"
+    return (bool(getattr(engine, "_contracts", None))
+            or any(isinstance(plan, dict) and plan.get("target") == "web.request"
                 for plan in (engine.config.get("virtual_patches") or {}).values())
             or any(getattr(rule, "_arena_managed", False) for rule in engine.rules)
             or any(isinstance(c, dict) and "arena_response" in c
@@ -82,6 +83,9 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
     if virtual:
         refer_all.append("temporary protection requires the local approval and health store")
     profile = getattr(engine, "_web_profile", None)
+    contracts = getattr(engine, "_contracts", None)
+    if contracts:
+        refer_all.append("the approved input contract is judged by the engine")
     if profile:
         refer_all.append("the approved web profile needs the full request stream")
     if config.get("mode", "enforce") == "observe":
@@ -133,7 +137,7 @@ def snapshot(engine: Engine, now: float | None = None) -> dict[str, Any]:
             "token_forms": engine._token_forms(),
         },
     }
-    if virtual:
+    if virtual or contracts:
         # A standalone reader cannot recheck the live grant. Only referral is supported.
         del result["engine"]
     return result

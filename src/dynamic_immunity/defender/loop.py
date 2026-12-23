@@ -925,6 +925,9 @@ class Defender:
         if resolved.get("kind") == "waf-enforcement":
             from .. import waf_policy
             return waf_policy.resolve(self.engine, self.outbox, resolved)
+        if resolved.get("kind") == "input-contract":
+            from .. import contract
+            return contract.resolve(self.engine, self.outbox, resolved)
         if resolved.get("kind") == "arena-defense":
             from ..immune import arena_memory
             return arena_memory.resolve(self.engine, self.outbox, resolved, reviewer=self._promotion_reviewer())

@@ -770,6 +770,30 @@ def cmd_survey(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_contract(args: argparse.Namespace) -> int:
+    from . import contract
+    engine = _engine(args)
+    active, waiting = engine.store.get(contract.ACTIVE), engine.store.get(contract.PENDING)
+    if args.action == "show":
+        _print({"active": active, "waiting": waiting})
+        return 0
+    if args.action == "withdraw":
+        _print({"withdrawn": contract.withdraw(engine, _outbox(engine))})
+        return 0
+    if args.file:
+        try:
+            data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"Contract: {exc}", file=sys.stderr)
+            return 2
+        pages = data.get("contracts") if isinstance(data, dict) else data
+        result = contract.request(engine, _outbox(engine), pages, "written by the operator", "operator")
+    else:
+        result = contract.draft(_defender(engine), Path(args.path))
+    _print(result)
+    return 0 if result.get("ok") else 1
+
+
 def cmd_learn(args: argparse.Namespace) -> int:
     from .immune import synthesize
     engine = _engine(args)
@@ -1520,7 +1544,8 @@ def cmd_patch(args: argparse.Namespace) -> int:
         _print(patch.listing(engine))
         return 0
     defender = _defender(engine)
-    result = patch.draft(engine, defender.roster, _outbox(engine), Path(args.repo), weakness=args.weakness)
+    result = patch.draft(engine, defender.roster, _outbox(engine), Path(args.repo),
+                         weakness=None if args.all else args.weakness)
     _print(result)
     return 0 if result.get("ok") else 1
 
@@ -1752,6 +1777,10 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p = add("survey", cmd_survey, "let the AI defender review your own code and configuration")
     p.add_argument("path")
     p.add_argument("--json", action="store_true")
+    p = add("contract", cmd_contract, "declare what each page accepts; enforced only after approval")
+    p.add_argument("action", choices=["draft", "show", "withdraw"])
+    p.add_argument("path", nargs="?", default=".", help="project the AI defender reads for a draft")
+    p.add_argument("--file", help="use a contract you wrote instead of a model's draft")
     add("learn", cmd_learn, "propose rules from recent hostile events without a model")
     add("cycle", cmd_cycle, "advance antibodies: promote, reject, expire")
     from .memory import KINDS
@@ -1951,6 +1980,7 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("action", choices=["list", "draft"])
     p.add_argument("--repo", default=".")
     p.add_argument("--weakness", type=int, default=0, help="index of the weak spot from the last survey")
+    p.add_argument("--all", action="store_true", help="fix every weak spot from the last survey in one change")
     p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
     p.add_argument("name", nargs="?", default="server", choices=["server", "agent", "cve", "dashboard", "all"])
     p.add_argument("--slow", action="store_true", help="pause between steps, for presenting")

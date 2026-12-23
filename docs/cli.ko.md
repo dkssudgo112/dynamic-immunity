@@ -20,7 +20,7 @@ immunity proxy --help
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
+| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`contract`](#contract) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
@@ -683,6 +683,26 @@ immunity respond status NAME [--case ID] [--html FILE]
 |---|---|
 | `--repo REPO` | 패치용 작업 사본을 만들 저장소 · 기본값 `.` |
 | `--weakness WEAKNESS` | 최근 코드 점검 결과의 항목 번호 · 기본값 `0` |
+| `--all` | 최근 점검에서 나온 결함을 변경 하나로 모두 수정 |
+
+테스트가 실패하거나 다른 AI가 반대하면 패치를 작성한 AI에 그 내용을 돌려보내 최대 세 번까지 고칩니다. 승인 요청에는 마지막 테스트 결과와 검토 의견이 나옵니다. 검토하는 AI도 소스 코드를 읽으므로, [AI 게이트웨이](ai-gateway.ko.md)를 쓴다면 `survey` 역할에 배정된 프로필에만 검토를 맡깁니다.
+
+### `contract`
+
+페이지마다 받을 입력을 정해 두고 그 밖의 요청을 거부합니다. AI가 소스를 읽고 메서드, 매개변수, 값의 형식, 함께 쓰면 안 되는 값을 초안으로 작성합니다. 초안은 [`keep`](#keep)으로 등록한 정상 요청을 모두 받아들여야 하고, 다른 AI가 빠진 곳을 검토합니다. 사람이 승인하면 적용됩니다.
+
+`immunity contract [OPTIONS] {draft,show,withdraw} [PATH]`
+
+| 옵션 | 동작과 값 |
+|---|---|
+| `--file FILE` | AI 초안 대신 직접 쓴 JSON 약속 제출 |
+
+`show`는 적용 중인 약속과 승인을 기다리는 약속을 모두 출력합니다. `withdraw`를 실행하면 바로 이전 판정으로 돌아갑니다. 내장 규칙이 등록된 정상 요청을 막으면, 약속을 지킨 요청에 한해 그 페이지에서만 규칙을 적용하지 않습니다. 다른 사용자의 기록을 요청하는 공격은 정상 요청과 모양이 같으므로 애플리케이션이나 [객체 접근 검사](object-access.ko.md)에서 소유자를 확인해야 합니다.
+
+- 본문은 64KiB 미만이어야 합니다. `server.max_inspect_bytes`를 더 작게 설정했다면 그 값이 기준입니다. 기준 이상이면 뒷부분을 검사할 수 없어 거부합니다.
+- 경로에 번호나 UUID가 들어가는 페이지는 `/orders/7`처럼 실제 경로 하나로 적습니다. 다른 번호에도 같은 약속이 적용되고, 번호 자체는 검사하지 않습니다. 이름처럼 그 밖의 값이 경로에 들어가는 페이지에는 약속을 정할 수 없습니다.
+- `immunity authz`는 본문을 받지 않으므로 메서드와 쿼리만 검사합니다.
+- Rust Edge는 이 판정을 Python 엔진에 맡깁니다. `immunity proxy`나 `immunity authz`를 이미 Rust Edge로 실행 중이라면 약속을 승인한 뒤 다시 시작해야 적용됩니다.
 
 ### `canary`
 

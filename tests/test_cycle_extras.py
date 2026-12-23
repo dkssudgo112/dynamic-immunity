@@ -280,6 +280,48 @@ class ApprovedPatch(unittest.TestCase):
         self.assertEqual((result["done"], result["reverted"]), (False, True))
         self.assertIn("open(name)", (self.repo / "app.py").read_text())
 
+    def test_failed_tests_go_back_to_the_author(self):
+        class Careless(Editing):
+            def patch(self, system, prompt, cwd, *, timeout=1800):
+                said = super().patch(system, prompt, cwd, timeout=timeout)
+                if len(self.calls) == 1:
+                    (Path(cwd) / "app.py").write_text("def read(name:\n")
+                else:
+                    (Path(cwd) / "app.py").write_text("def read(name):\n    return open(safe(name)).read()\n")
+                return said
+        agent = Careless("coder", [])
+        self.engine.config["patch"]["test_command"] = [sys.executable, "-c", "open('report.db', 'w').close(); import app"]
+        result = patch.draft(self.engine, Roster(self.engine.config, providers=[agent]), self.outbox, self.repo)
+        self.assertEqual((result["tests"], result["rounds"], len(self.outbox.requests)), ("passed", 2, 1))
+        self.assertIn("SyntaxError", agent.calls[1]["prompt"])
+        # What the first test run wrote is not part of the change a person decides on.
+        self.assertEqual(git(self.repo, "diff", "--name-only", "main", result["commit"]), "app.py")
+
+    def test_second_model_objects_once_and_the_person_reads_what_it_said(self):
+        class Two(Editing):
+            def patch(self, system, prompt, cwd, *, timeout=1800):
+                if self.calls:
+                    self.calls.append({"cwd": str(cwd), "prompt": prompt})
+                    (Path(cwd) / "app.py").write_text("def read(name):\n    return open(safer(name)).read()\n")
+                    return "Used safer()."
+                return super().patch(system, prompt, cwd, timeout=timeout)
+        agent = Two("coder", [])
+        other = Scripted("other", ['{"agree": false, "why": "..%2f still passes"}', '{"agree": true, "why": "closed"}'])
+        result = patch.draft(self.engine, Roster(self.engine.config, providers=[agent, other]), self.outbox, self.repo)
+        self.assertEqual(result["rounds"], 2)
+        self.assertIn("..%2f still passes", agent.calls[1]["prompt"])
+        self.assertIn("other agrees: closed", self.outbox.requests[0]["body"])
+        self.assertEqual(self.outbox.requests[0]["payload"]["commit"], result["commit"])
+
+    def test_all_weak_spots_can_be_fixed_in_one_change(self):
+        profile = self.engine.store.get("self_profile")
+        profile["weaknesses"].append(dict(profile["weaknesses"][0], title="Second spot"))
+        self.engine.store.put("self_profile", profile)
+        result = patch.draft(self.engine, self.roster, self.outbox, self.repo, weakness=None)
+        self.assertTrue(result["ok"], result)
+        self.assertIn("Second spot", self.agent.calls[0]["prompt"])
+        self.assertEqual(len(self.outbox.requests), 1)
+
     def test_needs_a_coding_agent_and_a_surveyed_weak_spot(self):
         plain = Roster(self.engine.config, providers=[Scripted("chat-only", [])])
         self.assertIn("coding-agent", patch.draft(self.engine, plain, self.outbox, self.repo)["error"])

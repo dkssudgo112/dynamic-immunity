@@ -23,6 +23,7 @@ from dynamic_immunity.defender.tools import Toolbox
 from dynamic_immunity.demo.onboarding import SPEC, panel
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.onboarding import adapter
+from dynamic_immunity.ops import patch as fixes
 
 
 @contextmanager
@@ -78,6 +79,22 @@ def profile(provider="custom", url="http://127.0.0.1:8000/v1", auth=None, **extr
 def settings(**profiles):
     return {"mode": "routed", "profiles": profiles, "limits": {},
             "routes": {role: list(profiles) for role in catalog.ROLES if role != "patch"}}
+
+
+class PatchReview(unittest.TestCase):
+    def test_drafted_fix_goes_only_to_a_profile_that_may_see_source(self):
+        with endpoint() as (base, seen), tempfile.TemporaryDirectory() as tmp:
+            for allow, routes, asked in ((["events"], {"review": ["auditor"]}, 0),
+                                         (["events", "source"], {"review": ["auditor"], "survey": ["auditor"]}, 1)):
+                home = Path(tmp) / str(asked)
+                gateway = dict(settings(auditor=profile(url=base + "/v1", allow=allow)), routes=routes)
+                config.init_home(home, {"defender": {"gateway": gateway}})
+                engine = Engine.open(home)
+                try:
+                    fixes._second_look(Roster(engine.config, store=engine.store), "coder", "private source", Path(tmp), "base", "commit")
+                finally:
+                    engine.store.close()  # Windows cannot remove an open database
+                self.assertEqual(sum("private source" in text for _, text in seen), asked)
 
 
 class Installer(unittest.TestCase):
