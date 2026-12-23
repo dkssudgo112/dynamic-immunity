@@ -8,9 +8,9 @@
 - Patch drafts return to their author when tests fail or a second model objects. `patch draft --all` fixes a whole survey in one change.
 - Qualify Python updates with pip older than 22.2, which has no `--dry-run`. Ubuntu 22.04 ships such a version and every qualification failed there.
 - Publish a [registered comparison](benchmarks/siege/README.md) with Coraza and CRS, CrowdSec and Semgrep on eight generated services. The whole response let none of 6,413 pooled attacks through and refused no ordinary request; the open-source combination let 1,473 through. The built-in rules alone were weaker than Coraza with CRS. Real services and third-party replication remain unproven.
-- Show the promotion reviewer the requests an observing survey rule has matched. Before, such rules were always held for lack of evidence. A rule held by the reviewer is rewritten from the objection and observes again, and a survey rule refused for its form gets one repair.
+- Show the promotion reviewer the requests that a rule written ahead of any attack has matched. Before, such rules were always held for lack of evidence. Now they wait for their first match and are then reviewed. A survey rule that the reviewer holds is rewritten from the objection and observes again, and one refused for its form gets one repair.
 - Tell rule writers that a regex on `args` tests one parameter wherever it was sent.
-- Publish a [registered learning study](docs/learning.ko.md) on eight generated services. After one attack, 112 instead of 329 unseen attacks got through, and 193 instead of 528 that adapted to the guard, with no ordinary request refused. A second attack brought no further improvement.
+- Publish a [registered learning study](docs/learning.ko.md) on eight generated services. After one attack, 112 instead of 329 unseen attacks got through, and 193 instead of 528 that adapted to the guard, with no ordinary request refused. A second attack brought no further improvement. Nearly all of the gain came from rules written from the source before the attack, which the attack moved to blocking. With only the rules written from the attack, 276 got through.
 
 ## 0.2.0 (pre-release)
 

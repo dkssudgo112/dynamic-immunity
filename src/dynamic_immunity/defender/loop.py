@@ -44,6 +44,7 @@ DEFAULTS = {
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
 }
+UNREADABLE = "gave an unreadable answer"
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
             "nginx", "route", "url", "view", "controller", "handler", "auth", "login", "admin", "upload", "config",
@@ -738,7 +739,7 @@ class Defender:
         try:
             answer = extract_json(reply.text)
         except ProviderError:
-            return False, f"{reply.provider} gave an unreadable answer"
+            return False, f"{reply.provider} {UNREADABLE}"
         return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
 
     def _promotion_reviewer(self):
@@ -757,13 +758,13 @@ class Defender:
             f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
             f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
         )
-        if not record["evidence"] and "_arena_response" not in record["rule"]:
+        if not (record["evidence"] or record["rule"].get("_contract") or "_arena_response" in record["rule"]):
             description += self._sightings(record)
         self._author = record["rule"].get("_author", "")
         agreed, why = self._cross_check(description)
         if agreed is None:
             return False, "review unavailable"
-        if not agreed:
+        if not agreed and not why.endswith(UNREADABLE):
             self._objections[record["id"]] = why
         return agreed, why
 
@@ -773,6 +774,9 @@ class Defender:
         A rule written before any attack has to guess what one looks like and is often too wide. The rewrite is a
         new rule from recorded requests: it passes every check again, observes again and is reviewed again. The
         first version is withdrawn only when the rewrite is accepted. Returns the new rule's id, or "".
+
+        It keeps the origin. It is still about a weakness of this application, which is not for a vaccine pack,
+        and it refuses nobody before the second model has agreed (``learning.contain_while_observing``).
         """
         store = self.engine.store
         record = store.antibody(antibody_id)
@@ -798,7 +802,7 @@ class Defender:
         if not attacks or not isinstance(answer.get("rule"), dict) or not self.roster.gateway.grant(reply.provider, "propose"):
             return ""
         better = {**answer["rule"], "title": rule["title"], "surface": record["surface"]}
-        outcome = lifecycle.propose(self.engine, better, origin="defender", evidence=attacks, author=reply.provider,
+        outcome = lifecycle.propose(self.engine, better, origin="survey", evidence=attacks, author=reply.provider,
                                     note=f"rewritten from {antibody_id} after review: {objection}"[:300])
         if outcome["accepted"] and outcome["id"] != antibody_id and lifecycle.supersede(self.engine, antibody_id, outcome["id"]):
             return outcome["id"]
@@ -823,7 +827,15 @@ class Defender:
             first.setdefault(row["principal"], row)
         shown = list(first.values())[:8]
         shown += [row for row in rows if row not in shown][:8 - len(shown)]
-        weak = self._weakness(record)
+        if record["origin"] == "survey":
+            about, aim = (
+                "This rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
+                "attack sample, and a match counts as hostile only when another rule objected too; the built-in rules "
+                "often do not know such a weakness.\n"
+                f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"), "reach for the weakness"
+        else:
+            about, aim = ("This rule came with a pack from another site, so there is no attack sample from here, and a match "
+                          "counts as hostile only when another rule objected too.\n"), "are attacks"
         capable = {capability(json.loads(row["payload"]).get("view", {})) for row in shown} - {""}
         usual: list[str] = []
         for payload, _, vouched in self.engine.store.corpus_rows("agent" if record["surface"] == "agent" else "server",
@@ -835,12 +847,9 @@ class Defender:
             if len(usual) >= 6:
                 break
         return (
-            "\nThis rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
-            "attack sample, and a match counts as hostile only when another rule objected too; the built-in rules "
-            "often do not know such a weakness.\n"
-            f"Weakness: {json.dumps(weak, ensure_ascii=False)}\n"
+            f"\n{about}"
             f"It matched {len(rows)} recorded request(s) from {len(first)} client(s) without a clean history. Judge from "
-            f"them whether they reach for the weakness: {json.dumps([describe_event(r) for r in shown], ensure_ascii=False)}\n"
+            f"them whether they {aim}: {json.dumps([describe_event(r) for r in shown], ensure_ascii=False)}\n"
             "Ordinary requests to the same routes, which it does not match: "
             f"{json.dumps([wrap(u, 200) for u in usual], ensure_ascii=False)}\n"
             "Agree if the requests do and the rule would leave ordinary use alone. The scope \"untrusted\" keeps it "

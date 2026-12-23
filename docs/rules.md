@@ -160,7 +160,7 @@ It writes up to three such rules per route. It does not collect everything the a
 
 Defaults: observation lasts 24 hours (`learning.observe_seconds`), an unused rule expires after 30 days (`learning.antibody_ttl_seconds`), the sample of normal traffic holds 5,000 requests.
 
-Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`.
+Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`. With a second model connected, a rule from a survey or a pack keeps observing until a request matches it, and the reviewer then judges the rule by that request. Until then it stops nothing. Without a second model it starts to refuse after the observation period.
 
 ## The drill
 

@@ -44,6 +44,7 @@ Each stage keeps its result under `runs/siege/<run>` and an attack or answer tha
 python3 benchmarks/siege/learn.py run   l-run l1 l2    # all generations of these services
 python3 benchmarks/siege/learn.py table l-run l1 l2
 python3 benchmarks/siege/verify_learn.py               # recount the published raw data
+python3 benchmarks/siege/split_learn.py                # which of the published rules made the difference
 ```
 
 `rebuild.py` restores guards from the saved rules when their temporary homes are gone, and repeats finished comparisons to check that nothing changed.

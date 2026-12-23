@@ -280,7 +280,7 @@ def _refused(data: dict[str, Any], reason: str) -> dict[str, Any]:
 def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface: str | None = None,
           hold_promotions: bool = False, only: str | None = None) -> dict[str, list[str]]:
     """Advance every antibody one step. ``reviewer`` is an optional second opinion before promotion."""
-    now = engine.clock()
+    now, waiting = engine.clock(), 0
     changed: dict[str, list[str]] = {"promoted": [], "rejected": [], "expired": [], "held": []}
     learning = engine.config["learning"]
     from .evolution import conflict, digest
@@ -352,6 +352,7 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                         engine.store._run("UPDATE antibodies SET note=? WHERE id=? AND state='observing'",
                                           (UNTRIED, record["id"]))
                 changed["held"].append(record["id"])
+                waiting += 1
                 continue
             if reviewer is not None:
                 agreed, why = reviewer(record)
@@ -406,7 +407,8 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             else:
                 _set(engine, record, "active", note)
             changed["promoted"].append(record["id"])
-    if any(changed.values()):
+    # Rules may wait for weeks. That alone is no reason for every process to load all rules again each minute.
+    if sum(map(len, changed.values())) > waiting:
         engine.bump_rules()
     return changed
 

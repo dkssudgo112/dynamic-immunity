@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from dynamic_immunity import vaccine
 from dynamic_immunity.defender.inbox import Inbox
 from dynamic_immunity.defender.loop import Defender, pack_files
 from dynamic_immunity.defender.providers import Provider, ProviderError, Roster, extract_json, extract_tool_call
@@ -285,6 +286,33 @@ class LargeActions(unittest.TestCase):
         lifecycle.cycle(engine, reviewer=defender.review_promotion)
         self.assertEqual(len(b.calls), 1)
 
+    def test_a_waiting_rule_does_not_make_every_process_load_its_rules_again(self):
+        engine, clock, defender, _, _, _ = setup([], [])
+        antibody = self.survey_rule(engine)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        loaded = engine.store.get("rules_version")
+        for _ in range(3):
+            clock.now += 60
+            self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["held"], [antibody])
+        self.assertEqual(engine.store.get("rules_version"), loaded)
+
+    def test_a_review_that_cannot_be_read_is_not_an_objection(self):
+        engine, clock, defender, _, _, (a, b) = setup([], ["Sorry, something went wrong"])
+        antibody = self.survey_rule(engine)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        get(engine, "/profile/save?role=admin", ip="198.51.100.77")
+        changed = defender._handle("cycle", {})
+        self.assertEqual((changed["held"], changed["refined"], a.calls, len(b.calls)), ([antibody], [], [], 1))
+
+    def test_a_rule_from_a_pack_is_not_presented_as_one_from_the_source(self):
+        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": True, "why": "an attack"}])
+        lifecycle.propose(engine, RULE, origin="vaccine", evidence=[], preventive=True)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        get(engine, "/?q=zxqdump", ip="198.51.100.77")
+        self.assertEqual(len(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"]), 1)
+        self.assertIn("came with a pack from another site", b.calls[0]["prompt"])
+        self.assertNotIn("Weakness", b.calls[0]["prompt"])
+
     def refined(self, answer):
         engine, clock, defender, _, _, (a, b) = setup([answer], [{"agree": False, "why": "any page parameter would be refused"}])
         antibody = self.survey_rule(engine)
@@ -296,18 +324,31 @@ class LargeActions(unittest.TestCase):
             a.replies = [answer(event)]
         return engine, clock, antibody, defender._handle("cycle", {})["refined"], a
 
+    BETTER = {"title": "ignored", "surface": "server", "action": "deny", "match": {"all": [
+        {"field": "route", "op": "eq", "value": "/profile/save"}, {"field": "args", "op": "regex", "value": "^page=cons"},
+        {"field": "args", "op": "has", "value": "role=admin"}]}}
+
     def test_a_held_rule_is_rewritten_from_what_it_met_and_starts_over(self):
-        better = {"title": "ignored", "surface": "server", "action": "deny", "match": {"all": [
-            {"field": "route", "op": "eq", "value": "/profile/save"}, {"field": "args", "op": "regex", "value": "^page=cons"},
-            {"field": "args", "op": "has", "value": "role=admin"}]}}
-        engine, clock, old, new, a = self.refined(lambda event: {"attacks": [event, "invented"], "rule": better})
+        engine, clock, old, new, a = self.refined(lambda event: {"attacks": [event, "invented"], "rule": self.BETTER})
         self.assertEqual(len(new), 1)
         self.assertIn("any page parameter would be refused", a.calls[0]["prompt"])
         self.assertEqual(engine.store.antibody(old)["state"], "retired")
         record = engine.store.antibody(new[0])
-        self.assertEqual((record["state"], record["origin"], len(record["evidence"])), ("observing", "defender", 1))
+        self.assertEqual((record["state"], record["origin"], len(record["evidence"])), ("observing", "survey", 1))
         self.assertEqual(record["observe_started"], clock.now)
         self.assertEqual(get(engine, "/profile/save?role=admin&page=console", ip="198.51.100.90")[1].action, "allow")
+
+    def test_a_rewritten_rule_waits_for_the_second_model_and_is_not_passed_on(self):
+        engine, clock, old, new, a = self.refined(lambda event: {"attacks": [event], "rule": self.BETTER})
+        engine.config["learning"]["contain_while_observing"] = True     # for rules written from an attack somebody judged
+        engine.reload()
+        attack = "/profile/save?role=admin&page=console"
+        self.assertEqual(get(engine, attack, ip="198.51.100.90")[1].action, "allow")
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(lifecycle.cycle(engine, reviewer=lambda record: (True, ""))["promoted"], new)
+        self.assertEqual(get(engine, attack, ip="198.51.100.91")[1].action, "deny")
+        # Its title says where this application is weak.
+        self.assertEqual(vaccine.export_pack(engine, engine.home / "pack.json")["antibodies"], 0)
 
     def test_a_rewrite_that_names_no_recorded_request_or_misses_it_changes_nothing(self):
         other = {"surface": "server", "action": "deny", "match": {"all": [{"field": "route", "op": "eq", "value": "/elsewhere"},

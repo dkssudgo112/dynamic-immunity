@@ -120,7 +120,7 @@ These stages apply to web and agent rules. [Enterprise releases](#enterprise-con
 | verify | refuse exceptions and client addresses in a learned rule; replay against the recorded attack events and the sample of normal traffic (must stop the first and leave alone what clients in good standing did); check against the requests on record that must keep working, to which the AI defender adds with every rule | automatic |
 | scope | decide whom the rule may refuse: everyone, or only clients without good standing | automatic |
 | observe | match live traffic without blocking; count matches from hostile clients, from clients in good standing (disputes), and from unknown ones | automatic |
-| promote | after the observation period; two disputes narrow the scope | automatic, subject to an independent review when configured. An unavailable reviewer holds promotion. A rule written ahead of any attack waits for its first match, without starting its observation period again |
+| promote | after the observation period; two disputes narrow the scope | automatic, subject to an independent review when configured. An unavailable reviewer holds promotion. With a review configured, a rule written ahead of any attack stops nothing until a request has matched it and the reviewer has agreed |
 | reject | five clients in good standing matched while it observed, or an operator reports a false positive | automatic or operator |
 | expire | no match for 30 days | automatic |
 | share | export, as a vaccine pack, the rules that were learned here, stopped something here and were not disputed; an imported rule is not passed on | operator |
