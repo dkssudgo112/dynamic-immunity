@@ -83,6 +83,9 @@ class InputContract(unittest.TestCase):
             "nested": ("POST", "/tools/check", '{"host": ["a"]}', as_json), "repeated key": ("POST", "/tools/check", '{"host": "a", "host": "b"}', as_json),
             "list": ("POST", "/tools/check", '["host"]', as_json), "no kind": ("POST", "/tools/check", "host=a", {"content-type": "text/plain"}),
             "charset": ("POST", "/tools/check", "host=a", {"content-type": "application/x-www-form-urlencoded; charset=utf-16"}),
+            "two kinds": ("POST", "/letters/preview", '{"text": "Al&host=b&z=1"}', {"content-type": "application/JSON; type=urlencoded"}),
+            "kind in a suffix": ("POST", "/letters/preview", '{"text": "Al"}', {"content-type": "application/urlencoded+json"}),
+            "packed": ("POST", "/tools/check", "host=a", {**FORM, "content-encoding": "gzip"}),
             "long": ("POST", "/letters/preview", b"text=" + b"a" * 2_000_000), "late": ("POST", "/letters/preview", "text=" + "a" * 300 + "{{7*7}}"),
             "newline": ("POST", "/tools/check", "host=a%0a"), "encoded path": ("POST", "/tools/%63heck/", "host=a%20b"),
             "together": ("GET", "/requests?scope=ALL&stage=draft"), "pair": ("GET", "/requests?scope=all&stage=draft"),
@@ -93,6 +96,7 @@ class InputContract(unittest.TestCase):
             self.assertFalse(self.engine.evaluate(http_event(example["method"], example["target"], as_json if "{" in example.get("body", "") else FORM,
                                                             example.get("body", ""), "10.1.0.1")).blocked, example)
         self.assertFalse(self.send("GET", "/other?anything=1").blocked)
+        self.assertFalse(self.send("POST", "/tools/check", "host=a", {"content-type": "application/x-www-form-urlencoded; charset=UTF-8"}).blocked)
 
     def test_built_in_rule_yields_only_inside_the_contract(self):
         letter = ("POST", "/letters/preview", json.dumps({"text": "Dear {{name}}"}), {"content-type": "application/json"})

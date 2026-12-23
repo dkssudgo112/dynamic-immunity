@@ -25,6 +25,7 @@ from .rules import regex_problem
 ACTIVE, PENDING, KIND = "contract:active", "contract:pending", "input-contract"
 MAX_ROUTES, MAX_PARAMS, MAX_NEVER = 200, 40, 12
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+PLAIN_KIND = re.compile(r"application/(json|x-www-form-urlencoded)(?:; ?charset=(?:utf-8|UTF-8))?")
 NAME = re.compile(r"[^\x00-\x20\x7f=&]{1,80}")
 
 
@@ -72,19 +73,20 @@ def sent(view: dict[str, Any]) -> list[tuple[str, str]] | str:
     Two readers can disagree about repeated names, nested values, long bodies and bodies of an unnamed kind. A page with
     a contract does not have to guess which reading the application takes.
     """
-    query, body, kind = view.get("_sent") or ("", "", "")
+    query, body, kind, packed = view.get("_sent") or ("", "", "", "")
     try:
         pairs = parse_qsl(query, keep_blank_values=True, max_num_fields=200)
         if body:
             if view.get("length", 0) > INSPECTED_BYTES:
                 return "the body is too long to read whole"
-            media, _, extra = kind.partition(";")
-            media = media.strip()
-            if "charset" in extra and "utf-8" not in extra:
-                return "the body is in another character set"
-            if media == "application/x-www-form-urlencoded":
+            # Applications look for "json" or "urlencoded" anywhere in this header, with or without regard to case. Only
+            # spellings that every reader takes for the same kind are read.
+            named = PLAIN_KIND.fullmatch(kind)
+            if named is None or packed not in ("", "identity"):
+                return "the kind of body is not plainly named"
+            if named[1] == "x-www-form-urlencoded":
                 pairs += parse_qsl(body, keep_blank_values=True, max_num_fields=200)
-            elif media == "application/json" or media.endswith("+json"):
+            else:
                 data = json.loads(body, object_pairs_hook=lambda items: items)
                 if not isinstance(data, list) or body.lstrip()[:1] != "{":
                     return "the body is not an object"
@@ -92,8 +94,6 @@ def sent(view: dict[str, Any]) -> list[tuple[str, str]] | str:
                     if value is not None and not isinstance(value, (str, int, float, bool)):
                         return "a value is not plain"
                     pairs.append((name, value if isinstance(value, str) else json.dumps(value)))
-            else:
-                return "the body is of an undeclared kind"
     except (ValueError, RecursionError):
         return "the parameters cannot be read"
     names = [name for name, _ in pairs]

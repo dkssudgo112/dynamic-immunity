@@ -8,6 +8,10 @@
 - Add [defense knowledge](docs/knowledge.md), [reviewed exercise memory](docs/arena-memory.ko.md) and [object access and credential revocation](docs/object-access.md).
 - Accept `x[i] += v` in learned programs and add a bounded `study` program that returns measurements only. The research loop can now carry a model-written `study` with its research method. It runs on synthetic practice only and is replaced only by winning the existing matched audit. Its effect inside the product has not been measured.
 - Publish a [registered generation comparison](benchmarks/rsi/README.md) on generated services. The first run did not support the core hypothesis. A follow-up with a model-written `study` met every registered criterion on unseen generated services (36.1% to 59.7% of later attacks stopped, +3.5 points over the unchanged method). Real services and third-party replication remain unproven.
+- Add approved [input contracts](docs/cli.md#contract): a model declares what each page accepts, a second model and recorded ordinary requests check it, and everything else on the page is refused after approval.
+- Patch drafts return to their author when tests fail or a second model objects. `patch draft --all` fixes a whole survey in one change.
+- Qualify Python updates with pip older than 22.2, which has no `--dry-run`. Ubuntu 22.04 ships such a version and every qualification failed there.
+- Publish a [registered comparison](benchmarks/siege/README.md) with Coraza and CRS, CrowdSec and Semgrep on eight generated services. The whole response let none of 6,413 pooled attacks through and refused no ordinary request; the open-source combination let 1,473 through. The built-in rules alone were weaker than Coraza with CRS. Real services and third-party replication remain unproven.
 - Upgrade both the proxy and the worker and rebuild Rust Edge. The previous release and its preview videos remain available.
 
 - Read model replies that use XML `<invoke>`/`<parameter>` tool-call markup through the same defender toolbox gates as JSON calls, and keep the defender prompt on JSON.

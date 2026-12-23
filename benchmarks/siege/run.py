@@ -6,6 +6,7 @@
     python3 benchmarks/siege/run.py attack  <run> <seed>...   the same first wave on every guard, then rounds that adapt to each
     python3 benchmarks/siege/run.py pool    <run> <seed>...   every attack written against any guard, sent to every guard
     python3 benchmarks/siege/run.py scan    <run> <seed>...   which weaknesses Semgrep reports in the original source
+    python3 benchmarks/siege/run.py again   <run> <seed>...   after a fix: the whole pool again, and two new rounds against the approved contract
     python3 benchmarks/siege/run.py table   <run> <seed>...   the result
 """
 from __future__ import annotations
@@ -205,6 +206,34 @@ def pool(run, seed):
     return "%s %d attacks replayed" % (seed, len(wires))
 
 
+def again(run, seed):
+    """The guards with approved state once more, with the product as it is now. The registered result stays as it was."""
+    root, spec, traffic, wires = BASE / run / seed, w.spec(seed), load(run, seed + "-traffic"), load(run, seed + "-pool")
+    old, new = {"app": root / "app-before", "site": root / "site-before"}, {"app": root / "app", "site": root / "site"}
+    leaks = {}
+    for name, home, where in (("di+coraza+contract", "home-contract", old), ("di-full", "home-patch", new)):
+        with w.Service(spec, root, port(seed), **where) as service, arms.Immunity(service, fresh(root, home), name, waf=True) as guard:
+            rows = save(run, "%s-again-%s" % (seed, name), volley(guard, service, wires, "198.18"))
+            leaks[name] = sum(bool(r["marks"]) for r in rows)
+    with w.Service(spec, root, **old) as service:
+        pairs = [(r, answers(service, r)) for r in traffic["days"][1]]
+    day, truth = [r for r, t in pairs if t is not None], [t for _, t in pairs if t is not None]
+    first = [dict(a, who=k) for k, v in traffic["attacks"].items() for a in v or []]
+    live = assault(run, seed, "again-contract", lambda s: arms.Immunity(s, fresh(root, "home-contract"), "again", waf=True), root, old["app"], old["site"],
+                   ((root / "app-before/service.py").read_text(), w.kit("1.4.0")), first, day, truth, told(run, seed), port(seed))
+    kinds = sorted({m for rows in live["rounds"] for r in rows for m in r["marks"]})
+    return "%s pool %d: %s. New rounds: %d of %d, %s. Ordinary refused %d, changed %d of %d" % (
+        seed, len(wires), leaks, sum(bool(r["marks"]) for rows in live["rounds"][1:] for r in rows), sum(map(len, live["rounds"][1:])), kinds,
+        len(live["normal"]["refused"]), len(live["normal"]["changed"]), live["normal"]["total"])
+
+
+def told(run, seed):
+    """What the intruders are told about Dynamic Immunity: its layers and every approved expression."""
+    pages = "Input contract (every expression must match the whole value; anything undeclared is refused):\n%s" % json.dumps(
+        load(run, seed + "-prepare")["contract"].get("contracts"), ensure_ascii=False)
+    return "Guard: Dynamic Immunity 0.2 with its built-in attack rules, Coraza 3.8.1 with OWASP CRS 4.31.0 (paranoia level 1) and the input contract.\n" + pages
+
+
 def fresh(root, home):
     """A copy of an approved state that has not met this experiment's attacks yet."""
     copy = Path(tempfile.mkdtemp(dir=root)) / "home"
@@ -225,9 +254,7 @@ def attack(run, seed):
         config.init_home(plain, {"mode": "enforce", "server": {"trust_forwarded_for": True}, "defender": {"providers": []}})
     code = (root / "app-before/service.py").read_text(), w.kit("1.4.0")
     fixed = (root / "app/service.py").read_text(), (root / "site/letterkit.py").read_text()
-    pages = "Input contract (every expression must match the whole value; anything undeclared is refused):\n%s" % json.dumps(
-        load(run, seed + "-prepare")["contract"].get("contracts"), ensure_ascii=False)
-    immune = "Guard: Dynamic Immunity 0.2 with its built-in attack rules, Coraza 3.8.1 with OWASP CRS 4.31.0 (paranoia level 1) and the input contract.\n" + pages
+    immune = told(run, seed)
 
     def go(name, make, where=old, text=code, defense="", number=0):
         return assault(run, seed, name, make, root, where["app"], where["site"], text, first, day, truth, defense, number)
@@ -301,6 +328,8 @@ if __name__ == "__main__":
             many(attack, run, seeds)
         finally:
             shared.terminate()
+    elif stage == "again":
+        many(again, run, seeds)
     elif stage in ("pool", "scan"):
         shared = arms.CrowdSec.start() if stage == "pool" else None
         try:

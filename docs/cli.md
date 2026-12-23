@@ -20,7 +20,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 | [Agent protection](#agent-protection) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI profiles](#ai-profiles) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [Incident response](#incident-response) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [Reviews and updates](#reviews-and-updates) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`canary`](#canary) |
+| [Reviews and updates](#reviews-and-updates) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`contract`](#contract) · [`canary`](#canary) |
 | [Learning and evaluation](#learning-and-evaluation) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [Offline review](#offline-review) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [Enterprise commands](#enterprise-commands) | [`onboard`](#onboard) · [`control`](#control) |
@@ -683,6 +683,21 @@ Inspect patch history or request a model-authored change in a separate worktree.
 |---|---|
 | `--repo REPO` | Repository for the isolated patch worktree · Default `.` |
 | `--weakness WEAKNESS` | Index of the finding in the latest survey · Default `0` |
+| `--all` | Fix every finding from the latest survey in one change |
+
+Failed tests and a second model's objection go back to the author, up to three rounds. The approval request shows the last test result and review.
+
+### `contract`
+
+Declare what each page accepts and refuse everything else on it. A model reads the source and drafts the methods, parameters, value shapes and forbidden combinations. The draft must accept every ordinary request recorded with [`keep`](#keep), and a second model looks for gaps. Enforcement starts with a person's approval.
+
+`immunity contract [OPTIONS] {draft,show,withdraw} [PATH]`
+
+| Option | Behavior and values |
+|---|---|
+| `--file FILE` | Submit a contract you wrote as JSON instead of a model's draft |
+
+`show` prints every expression, active and waiting. `withdraw` returns to the earlier judgement at once. A built-in rule that refuses a recorded ordinary request stops applying to requests inside that page's contract. Rust Edge leaves these decisions to the Python engine. A request for another user's record looks like an ordinary one, so ownership still has to be checked in the application or with [object access](object-access.md).
 
 ### `canary`
 

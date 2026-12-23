@@ -10,6 +10,7 @@ Generated company services with eight weaknesses each, attacked by four model in
 | `arms.py` | Coraza with OWASP CRS, CrowdSec AppSec and Dynamic Immunity in front of the same service |
 | `desk.py` | The product's response up to a person's decision, and what follows the decision |
 | `run.py` | The stages below |
+| `verify.py` | Recounts the [published rows](../results/siege/main.json) without `run.py` |
 
 ## Run it
 
