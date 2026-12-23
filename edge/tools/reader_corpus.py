@@ -333,9 +333,7 @@ def rust_input(request):
 def python_line(request, http_event):
     """What the engine reads in a request, as ``immunity-edge view`` prints it."""
     event = http_event(request["method"], request["target"], dict(map(tuple, request["headers"])), request["body"], request["ip"])
-    # The request as it was sent is kept for the operator's input contract. An edge has no contract: it asks the engine.
-    view = {name: value for name, value in event.view.items() if name != "_sent"}
-    return json.dumps({"principals": event.principals, "view": view}, ensure_ascii=False)
+    return json.dumps({"principals": event.principals, "view": event.view}, ensure_ascii=False)
 
 
 # ----------------------------------------------------------------------------------------------

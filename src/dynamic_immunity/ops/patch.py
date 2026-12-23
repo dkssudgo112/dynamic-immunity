@@ -68,7 +68,7 @@ def _second_look(roster: Roster, author: str, task: str, repo: Path, base: str, 
     _, names = _git(repo, "diff", "--name-only", "--diff-filter=AM", f"{base}..{commit}")
     files = "".join(f"\n--- {n} after the change\n{_git(repo, 'show', f'{commit}:{n}')[1]}" for n in names.splitlines()[:6])
     reply = roster.second_opinion(prompts.PATCH_REVIEW_SYSTEM, f"{task}\nThe change:\n{diff[:40000]}\n{files[:60000]}",
-                                  exclude=author, timeout=600)
+                                  exclude=author, timeout=600, role="survey")
     if reply is None:
         return None, "no second model answered"
     try:
@@ -137,6 +137,9 @@ def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path,
             _, stat = _git(repo, "diff", "--stat", f"{base}..{commit}")
             if settings.get("test_command"):
                 test_code, tail = _run(settings["test_command"], worktree, float(limit))
+                # What the tests wrote is not part of the fix. Left there, the next round would commit it.
+                _git(worktree, "reset", "-q", "--hard")
+                _git(worktree, "clean", "-fdq")
                 tests = "passed" if test_code == 0 else f"FAILED (exit {test_code}): {tail[-300:]}"
                 if test_code != 0:
                     review = "not reviewed because the tests failed"

@@ -290,9 +290,12 @@ class ApprovedPatch(unittest.TestCase):
                     (Path(cwd) / "app.py").write_text("def read(name):\n    return open(safe(name)).read()\n")
                 return said
         agent = Careless("coder", [])
+        self.engine.config["patch"]["test_command"] = [sys.executable, "-c", "open('report.db', 'w').close(); import app"]
         result = patch.draft(self.engine, Roster(self.engine.config, providers=[agent]), self.outbox, self.repo)
         self.assertEqual((result["tests"], result["rounds"], len(self.outbox.requests)), ("passed", 2, 1))
         self.assertIn("SyntaxError", agent.calls[1]["prompt"])
+        # What the first test run wrote is not part of the change a person decides on.
+        self.assertEqual(git(self.repo, "diff", "--name-only", "main", result["commit"]), "app.py")
 
     def test_second_model_objects_once_and_the_person_reads_what_it_said(self):
         class Two(Editing):

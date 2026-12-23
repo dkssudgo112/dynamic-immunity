@@ -685,7 +685,7 @@ Inspect patch history or request a model-authored change in a separate worktree.
 | `--weakness WEAKNESS` | Index of the finding in the latest survey · Default `0` |
 | `--all` | Fix every finding from the latest survey in one change |
 
-Failed tests and a second model's objection go back to the author, up to three rounds. The approval request shows the last test result and review.
+Failed tests and a second model's objection go back to the author, up to three rounds. The approval request shows the last test result and review. The second model reads source code, so a managed [AI gateway](ai-gateway.md) asks only profiles on the `survey` route.
 
 ### `contract`
 
@@ -697,7 +697,12 @@ Declare what each page accepts and refuse everything else on it. A model reads t
 |---|---|
 | `--file FILE` | Submit a contract you wrote as JSON instead of a model's draft |
 
-`show` prints every expression, active and waiting. `withdraw` returns to the earlier judgement at once. A built-in rule that refuses a recorded ordinary request stops applying to requests inside that page's contract. Rust Edge leaves these decisions to the Python engine. A request for another user's record looks like an ordinary one, so ownership still has to be checked in the application or with [object access](object-access.md).
+`show` prints every expression, active and waiting. `withdraw` returns to the earlier judgement at once. A built-in rule that refuses a recorded ordinary request stops applying to requests inside that page's contract. A request for another user's record looks like an ordinary one, so ownership still has to be checked in the application or with [object access](object-access.md).
+
+- A body has to be shorter than 64 KiB, or than `server.max_inspect_bytes` if that is lower. The guard cannot check the rest of a longer one and refuses it.
+- Write a page with a number or a UUID in its path as one real path, such as `/orders/7`. The contract covers every other number as well, and the number itself is not checked. A page with any other value in its path cannot have a contract.
+- `immunity authz` receives no bodies, so it checks only the method and the query.
+- Rust Edge leaves these decisions to the Python engine. If `immunity proxy` or `immunity authz` already runs on Rust Edge, restart it after the approval.
 
 ### `canary`
 
