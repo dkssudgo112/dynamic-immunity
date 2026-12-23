@@ -258,6 +258,21 @@ def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple
     return "all", ""
 
 
+UNTRIED = "observed long enough; it goes to review when a request matches it"
+
+
+def supersede(engine: Engine, antibody_id: str, successor: str) -> bool:
+    """Withdraw an observing rule whose narrower rewrite has been accepted. A rule in force is never touched."""
+    with engine._lock, engine.store.atomic():
+        engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (antibody_id,))
+        record = engine.store.antibody(antibody_id)
+        if not record or record["state"] != "observing":
+            return False
+        _set(engine, record, "retired", f"rewritten after review as {successor}", retirement="refined")
+    engine.bump_rules()
+    return True
+
+
 def _refused(data: dict[str, Any], reason: str) -> dict[str, Any]:
     return {"accepted": False, "id": data.get("id", ""), "state": "refused", "reason": reason, "replay": None}
 
@@ -325,6 +340,17 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             # virtual patch gate can enforce a qualification with a human decision.
             if (hold_promotions or record["origin"] == "cve"
                     or (managed and record["rule"].get("_arena_review") and reviewer is None)):
+                changed["held"].append(record["id"])
+                continue
+            if reviewer is not None and not (
+                    proven or managed or contract or record["hits"]
+                    or engine.store.sightings(record["id"], record["created"], 1)):
+                # Written ahead of any attack, and nothing has matched it yet: a reviewer would have nothing to
+                # judge. The observation period is not started again, so the first match brings the review.
+                if record["note"] != UNTRIED:
+                    with engine.store.atomic():
+                        engine.store._run("UPDATE antibodies SET note=? WHERE id=? AND state='observing'",
+                                          (UNTRIED, record["id"]))
                 changed["held"].append(record["id"])
                 continue
             if reviewer is not None:

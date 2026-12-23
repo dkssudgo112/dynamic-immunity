@@ -246,6 +246,78 @@ class LargeActions(unittest.TestCase):
         self.assertEqual(engine.store.antibody(antibody)["state"], "observing")
         self.assertIn("held by review", engine.store.antibody(antibody)["note"])
 
+    def survey_rule(self, engine):
+        rule = {"title": "[survey] role from the client", "surface": "server", "action": "deny", "danger": 30, "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/profile/save"}, {"field": "args", "op": "has", "value": "role=admin"}]}}
+        engine.store.put("self_profile", {"weaknesses": [{"title": "role from the client", "file": "app.py", "line": 7,
+                                                          "why": "the role is read from the request"}]})
+        return lifecycle.propose(engine, rule, origin="survey", evidence=[], preventive=True, author="model-a")["id"]
+
+    def test_a_rule_written_ahead_of_attacks_waits_for_its_first_match_and_is_then_judged_by_it(self):
+        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": True, "why": "they claim to be administrators"}])
+        antibody = self.survey_rule(engine)
+        started = engine.store.antibody(antibody)["observe_started"]
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        changed = lifecycle.cycle(engine, reviewer=defender.review_promotion)
+        self.assertIn(antibody, changed["held"])
+        self.assertEqual(b.calls, [])                       # nothing to judge, so no model is asked
+        waiting = engine.store.antibody(antibody)
+        self.assertEqual((waiting["note"], waiting["observe_started"]), (lifecycle.UNTRIED, started))
+
+        _, first = get(engine, "/profile/save?role=admin&page=console", ip="198.51.100.77")
+        self.assertEqual(first.action, "allow")
+        self.assertEqual([r["principal"] for r in engine.store.sightings(antibody)], ["ip:198.51.100.77"])
+        self.assertIn(antibody, lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"])
+        shown = b.calls[0]["prompt"]
+        for text in ("role=admin&page=console", "<<UNTRUSTED", "the role is read from the request", "1 recorded request(s) from 1 client(s)"):
+            self.assertIn(text, shown)
+        engine.reload()
+        self.assertEqual(get(engine, "/profile/save?role=admin&page=mine", ip="198.51.100.78")[1].action, "deny")
+        self.assertEqual(get(engine, "/profile/save?role=user", ip="198.51.100.79")[1].action, "allow")
+
+    def test_a_reviewer_who_is_not_convinced_by_the_matches_keeps_the_rule_observing(self):
+        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": False, "why": "ordinary use"}])
+        antibody = self.survey_rule(engine)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        get(engine, "/profile/save?role=admin", ip="198.51.100.77")
+        self.assertIn(antibody, lifecycle.cycle(engine, reviewer=defender.review_promotion)["held"])
+        self.assertEqual(engine.store.antibody(antibody)["observe_started"], clock.now)
+        lifecycle.cycle(engine, reviewer=defender.review_promotion)
+        self.assertEqual(len(b.calls), 1)
+
+    def refined(self, answer):
+        engine, clock, defender, _, _, (a, b) = setup([answer], [{"agree": False, "why": "any page parameter would be refused"}])
+        antibody = self.survey_rule(engine)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        for n, page in enumerate(("console", "users")):
+            get(engine, "/profile/save?role=admin&page=" + page, ip=f"198.51.100.{77 + n}")
+        event = next(r["id"] for r in engine.store.sightings(antibody) if "console" in r["payload"])
+        if callable(answer):
+            a.replies = [answer(event)]
+        return engine, clock, antibody, defender._handle("cycle", {})["refined"], a
+
+    def test_a_held_rule_is_rewritten_from_what_it_met_and_starts_over(self):
+        better = {"title": "ignored", "surface": "server", "action": "deny", "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/profile/save"}, {"field": "args", "op": "regex", "value": "^page=cons"},
+            {"field": "args", "op": "has", "value": "role=admin"}]}}
+        engine, clock, old, new, a = self.refined(lambda event: {"attacks": [event, "invented"], "rule": better})
+        self.assertEqual(len(new), 1)
+        self.assertIn("any page parameter would be refused", a.calls[0]["prompt"])
+        self.assertEqual(engine.store.antibody(old)["state"], "retired")
+        record = engine.store.antibody(new[0])
+        self.assertEqual((record["state"], record["origin"], len(record["evidence"])), ("observing", "defender", 1))
+        self.assertEqual(record["observe_started"], clock.now)
+        self.assertEqual(get(engine, "/profile/save?role=admin&page=console", ip="198.51.100.90")[1].action, "allow")
+
+    def test_a_rewrite_that_names_no_recorded_request_or_misses_it_changes_nothing(self):
+        other = {"surface": "server", "action": "deny", "match": {"all": [{"field": "route", "op": "eq", "value": "/elsewhere"},
+                                                                       {"field": "args", "op": "has", "value": "role=admin"}]}}
+        for answer in (lambda event: {"attacks": ["invented"], "rule": other}, lambda event: {"attacks": [event], "rule": other},
+                       lambda event: {"attacks": [event], "rule": None}, lambda event: "no JSON"):
+            engine, _, old, new, _ = self.refined(answer)
+            self.assertEqual(new, [])
+            self.assertEqual(engine.store.antibody(old)["state"], "observing")
+
     def test_decoy_is_refused_where_normal_traffic_goes(self):
         engine, _, defender, _, _, _ = setup()
         toolbox = Toolbox(engine)
@@ -403,6 +475,22 @@ class AdvisoriesAndSurvey(unittest.TestCase):
         _, guarded = get(engine, "/internal/reports?name=q3", ip="192.0.2.78")
         self.assertEqual(guarded.action, "deny")
         self.assertIn("app.py", model.calls[0]["prompt"])
+
+
+    def test_a_refused_survey_rule_gets_one_repair(self):
+        route = {"field": "route", "op": "eq", "value": "/files"}
+        bad = {"title": "x", "surface": "server", "match": {"all": [route, {"not": {"field": "args", "op": "has", "value": "name=a"}}]}}
+        good = {"title": "ignored", "surface": "server", "match": {"all": [route, {"field": "args", "op": "has", "value": "name=/etc/passwd"}]}}
+        weak = [{"title": t, "file": "app.py", "why": "name reaches open()", "rule": bad} for t in ("first", "second")]
+        engine, _, defender, _, _, (model,) = setup([{"weaknesses": weak}, {"rules": [
+            {"number": 0, "rule": good}, {"number": 1, "rule": bad}, {"number": 9, "rule": good}, {"number": True, "rule": good}, "x"]}])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text("print(1)\n")
+            result = defender.survey(Path(tmp))
+        self.assertEqual([r["accepted"] for r in result["rules"]], [True, False])
+        self.assertEqual(result["rules"][0]["title"], "[survey] first")
+        self.assertIn("satisfied by the sender", model.calls[1]["prompt"])
+        self.assertEqual(len(model.calls), 2)
 
 
 class InboxAndHelpers(unittest.TestCase):

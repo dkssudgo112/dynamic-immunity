@@ -58,7 +58,7 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
-| Cycle timer (1 min), two providers connected | review each rule before promotion | promote or hold |
+| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote ahead of any attack is reviewed once a request has matched it, and the reviewer is shown those requests | promote, hold, or rewrite a survey rule from the objection and observe again |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
 ## Its tools
