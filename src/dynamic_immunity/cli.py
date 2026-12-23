@@ -775,7 +775,7 @@ def cmd_contract(args: argparse.Namespace) -> int:
     engine = _engine(args)
     active, waiting = engine.store.get(contract.ACTIVE), engine.store.get(contract.PENDING)
     if args.action == "show":
-        _print({"active": active, "waiting": waiting})
+        _print({"active": active, "waiting": waiting, "refused": contract.refusals(engine)})
         return 0
     if args.action == "withdraw":
         _print({"withdrawn": contract.withdraw(engine, _outbox(engine))})

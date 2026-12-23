@@ -49,6 +49,11 @@ class Reason:
     origin: str = "innate"
     taxonomy: list[str] = field(default_factory=list)
 
+    @property
+    def against_client(self) -> bool:
+        """False for a page's input contract, which refuses a request without judging who sent it."""
+        return self.origin != "contract" and (self.danger > 0 or RANK[self.action] > 0)
+
 
 @dataclass
 class Decision:
@@ -667,8 +672,9 @@ class Engine:
                 self._agent_reflexes(event, primary, stage_before, reasons)
             outside, exempt = self._contracts.judge(event) if event.surface == "server" and self._contracts else ("", ())
             if outside:
-                # Often a mistake and not an attack, so it is refused without weighing much against the client.
-                reasons.append(Reason(contract.KIND, "Outside this page's approved input: " + outside, "deny", 5.0, "operator"))
+                # A link with one parameter too many looks the same as an attack here. The request is refused, and that
+                # says nothing about its sender.
+                reasons.append(Reason(contract.KIND, "Outside this page's approved input: " + outside, "deny", 0.0, "contract"))
             for rule in self._candidates(event.surface, view):
                 if id(rule) in self._faulted_rules or rule.id in exempt:
                     continue
@@ -712,7 +718,7 @@ class Engine:
                 if self._web_profile.matches(view, primary["key"], now, dry=dry) and not any(
                         r.action in ("deny", "decoy") for r in reasons):
                     reasons.append(Reason(RULE_ID, TITLE, "deny", 0.0, "operator"))
-            if doubted and any(r.rule not in doubted and (r.danger > 0 or RANK[r.action] > 0) for r in reasons):
+            if doubted and any(r.rule not in doubted and r.against_client for r in reasons):
                 doubted = []    # something else objects as well, so this says nothing about the learned rule
             for rule_id in list(doubted):
                 if self.dispute(rule_id, primary["key"]) == "untrusted" and self._take_pass(primary, rule_id, now):
@@ -892,12 +898,14 @@ class Engine:
                stage_before: str) -> None:
         stages = self.config["stages"]
         primary = states[0]
+        weighty = [r for r in decision.reasons if r.against_client]
         # A refusal that only a learned rule asked for, of a client in good standing, is a dispute about
-        # the rule. It is recorded, and it is not held against the client.
-        hostile = not decision.disputed and bool(decision.danger or decision.action != "allow")
+        # the rule. It is recorded, and it is not held against the client. Neither is one that only the
+        # page's input contract asked for.
+        hostile = bool(weighty) and not decision.disputed
+        outside = any(r.origin == "contract" for r in decision.reasons)
         # Learned rules are the least proven rules there are. They can refuse a request and put a client
         # under watch; on their own they cannot quarantine or block it.
-        weighty = [r for r in decision.reasons if r.danger > 0 or RANK[r.action] > 0]
         learned_only = bool(weighty) and all(r.origin in LEARNED_ORIGINS for r in weighty)
         # Evidence that does not depend on a guess: a decoy, a decoy credential, or a refusal by a rule
         # that shipped with the system or that an operator wrote. A rate or a stage is not that.
@@ -909,7 +917,8 @@ class Engine:
         flagged = hostile or suspect
         stage_after = stage_before
 
-        matched_learned = bool(decision.observed or decision.spared or decision.disputed
+        # Requests that matched a learned rule, or that a contract refused, do not earn standing.
+        matched_learned = bool(decision.observed or decision.spared or decision.disputed or outside
                                or any(r.origin in LEARNED_ORIGINS for r in decision.reasons))
         # A request nothing is noted about changes two things in a client's record: the count and the
         # time. Once the client has its history, neither decides anything (danger decays from the time
@@ -993,8 +1002,9 @@ class Engine:
 
         rule_ids = [r.rule for r in decision.reasons] + [f"observe:{rid}" for rid in decision.observed] + \
             [f"spared:{rid}" for rid in decision.spared] + [f"dispute:{rid}" for rid in decision.disputed]
-        benign = not flagged
-        stored = bool(flagged or decision.observed or decision.spared or decision.disputed or event.surface != "server")
+        benign = not flagged and not outside
+        stored = bool(flagged or outside or decision.observed or decision.spared or decision.disputed
+                      or event.surface != "server")
         # Most requests are neither recorded nor drawn for the sample of normal traffic, so the text
         # that would be kept is written when one of the two happens. Until then the parts are kept,
         # already without the fields that are never stored.
@@ -1038,7 +1048,7 @@ class Engine:
             self.store.bump_antibody(rule_id, hostile=False)
         if decision.observed and decision.action in ("deny", "decoy"):
             for rule_id in decision.observed:
-                self.store.bump_antibody(rule_id, hostile=True)
+                self.store.bump_antibody(rule_id, hostile=True if weighty or suspect else None)
 
     @staticmethod
     def _payload(parts: tuple[str, str, list[str], dict[str, Any]]) -> str:

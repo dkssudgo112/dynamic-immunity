@@ -11,7 +11,7 @@ from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import Provider, Roster
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event
-from dynamic_immunity.immune import lifecycle
+from dynamic_immunity.immune import lifecycle, synthesize
 from dynamic_immunity.outbox import Outbox
 
 FORM = {"content-type": "application/x-www-form-urlencoded"}
@@ -172,6 +172,69 @@ class InputContract(unittest.TestCase):
         rows = self.engine.store.events()
         self.assertIn("private-value x", json.dumps(rows, default=str))
         self.assertNotIn("private-value%20x", json.dumps(rows, default=str))
+
+    def test_a_refusal_by_the_contract_alone_is_not_held_against_the_client(self):
+        """A link with a tracking parameter is not an attack, and its reader is not an attacker."""
+        clock = [1_800_000_000.0]
+        self.engine.clock = self.box.clock = lambda: clock[0]
+        self.assertTrue(self.approve()["done"])
+        store, reader = self.engine.store, "10.4.0.1"
+
+        def visit(target, ip=reader):
+            clock[0] += 30
+            event = http_event("GET", target, {}, "", ip)
+            decision = self.engine.evaluate(event)
+            if not decision.blocked:
+                self.engine.feedback(event.id, status=200)
+            return decision
+        for _ in range(30):
+            self.assertFalse(visit("/requests?scope=mine").blocked)
+        kept = len(store.corpus_rows("server"))
+        for _ in range(40):
+            self.assertEqual(visit("/requests?scope=mine&utm_source=mail").action, "deny")
+        self.assertFalse(visit("/other").blocked)
+        state = store.principal("ip:" + reader)
+        self.assertEqual((self.engine.standing(state, clock[0], "server"), state["danger"]), ("clean", 0.0))
+        self.assertGreater(len(store.corpus_rows("server")), kept)
+        for n in range(6):
+            visit("/requests?scope=mine&utm_source=mail", "10.4.1.%d" % n)
+        self.assertEqual((store.incidents(), store.events(flagged=True), synthesize.synthesize(self.engine)), ([], [], []))
+        self.assertEqual([(r["page"], r["requests"], r["clients"]) for r in contract.refusals(self.engine)], [("GET /requests", 46, 7)])
+        visit("/requests?utm_source=%C2%9B31m%1B[31m%E2%80%AE", "10.4.1.0")
+        latest = contract.refusals(self.engine)[0]["latest"]
+        self.assertIn("utm_source=mail", latest[1])
+        self.assertTrue(latest[0].isprintable(), latest[0])
+        # Nor is it a sample of normal use, or a way to earn standing.
+        self.assertNotIn("utm_source", json.dumps(store.corpus_rows("server")))
+        for _ in range(30):
+            visit("/requests?scope=other", "10.4.2.1")
+        self.assertEqual(self.engine.standing(store.principal("ip:10.4.2.1"), clock[0], "server"), "untrusted")
+        self.engine.config["mode"] = "observe"
+        self.assertFalse(visit("/requests?scope=mine&utm_source=letter").blocked)
+        self.assertNotIn("utm_source", json.dumps(store.corpus_rows("server")))
+
+    def test_what_else_objects_counts_as_it_would_without_a_contract(self):
+        injected = ("POST", "/tools/check", "host=a'%20or%201=1--%20&debug=%3Cscript%3Ealert(1)%3C/script%3E")
+        self.send(*injected)
+        self.assertTrue(self.approve()["done"])
+        refused = self.send(*injected)
+        self.assertIn(contract.KIND, [r.rule for r in refused.reasons])
+        before, after = (self.engine.store.principal("ip:10.0.0.%d" % n) for n in (1, 2))
+        self.assertAlmostEqual(before["danger"], after["danger"], places=3)
+        self.assertGreater(after["danger"], 0)
+        self.assertIn("_strong", after["labels"])
+        self.assertEqual(len(self.engine.store.incidents()), 2)
+
+    def test_a_refusal_by_the_contract_says_nothing_about_a_learned_rule(self):
+        rule = {"title": "x", "surface": "server", "action": "deny", "danger": 30, "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/requests"}, {"field": "args", "op": "has", "value": "debug=1"}]}}
+        watching = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True)["id"]
+        self.assertTrue(self.approve()["done"])
+        self.assertTrue(self.send("GET", "/requests?scope=mine&debug=1").blocked)
+        record = self.engine.store.antibody(watching)
+        self.assertEqual((record["hits"], record["hostile_matches"], record["benign_matches"]), (1, 0, 0))
+        self.send("GET", "/requests?scope=mine&debug=1&stage=%3Cscript%3Ealert(1)%3C/script%3E")
+        self.assertEqual(self.engine.store.antibody(watching)["hostile_matches"], 1)
 
     def test_refused_proposals(self):
         self.assertIn("ordinary request", contract.request(self.engine, self.box, [dict(PAGES[0], params={"host": "[0-9]+"})], "", "t")["problems"][0])
