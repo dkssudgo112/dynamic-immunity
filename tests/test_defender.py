@@ -353,7 +353,7 @@ class LargeActions(unittest.TestCase):
 
     def test_the_reviewer_of_a_rule_from_an_attack_is_told_how_to_read_it_and_not_to_wait_for_a_match(self):
         engine, clock, defender, incident, ids, (a, b) = setup([], [{"agree": True, "why": "an attack"}])
-        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids)["id"]
+        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids, author="model-a")["id"]
         clock.now += engine.config["learning"]["observe_seconds"] + 1
         self.assertEqual(defender._handle("cycle", {})["promoted"], [antibody])
         shown = b.calls[0]["prompt"]
@@ -362,7 +362,7 @@ class LargeActions(unittest.TestCase):
 
     def test_a_held_rule_from_an_attack_is_rewritten_and_not_without_end(self):
         engine, clock, defender, incident, ids, (a, b) = setup([], [])
-        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids)["id"]
+        antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids, author="model-a")["id"]
         from dynamic_immunity.defender.loop import MAX_REWRITES
         hit = [event for event in ids if "zxqdump" in engine.store.event(event)["payload"]]
         for n in range(MAX_REWRITES + 1):
