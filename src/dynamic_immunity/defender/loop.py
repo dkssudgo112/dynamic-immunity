@@ -25,8 +25,9 @@ from typing import Any
 from .. import dreaming, knowledge, notify, project
 from ..engine import Engine
 from ..immune import lifecycle, synthesize
-from ..immune.verify import capability
+from ..immune.verify import capability, example_view
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
+from ..rules import CAPABILITY_FIELDS, Rule
 from . import authors, prompts
 from .inbox import Inbox
 from .providers import ProviderError, Roster, extract_json, extract_tool_call
@@ -747,8 +748,8 @@ class Defender:
                   else len(self.roster.providers) >= 2)
         return self.review_promotion if review else None
 
-    def review_promotion(self, record: dict[str, Any]) -> tuple[bool, str]:
-        """Second model's view before an observing antibody starts blocking."""
+    def review_promotion(self, record: dict[str, Any]) -> tuple[bool | None, str]:
+        """Second model's view before an observing antibody starts blocking. None when there was no answer."""
         store = self.engine.store
         samples = [describe_event(row) for row in map(store.event, record["evidence"][:5]) if row]
         review_rule = {k: v for k, v in record["rule"].items() if not k.startswith("_arena_")}
@@ -763,8 +764,10 @@ class Defender:
         self._author = record["rule"].get("_author", "")
         agreed, why = self._cross_check(description)
         if agreed is None:
-            return False, "review unavailable"
-        if not agreed and not why.endswith(UNREADABLE):
+            return None, "review unavailable"
+        if not agreed and why.endswith(UNREADABLE):
+            return None, why
+        if not agreed:
             self._objections[record["id"]] = why
         return agreed, why
 
@@ -822,6 +825,8 @@ class Defender:
         know this weakness. So the counts alone say "0 hostile", and the requests themselves have to be read.
         """
         rows = self.engine.store.sightings(record["id"], record["created"])
+        if not rows and not record["hits"] and record["origin"] == "survey":
+            return self._ahead(record)
         first: dict[str, dict[str, Any]] = {}
         for row in rows:
             first.setdefault(row["principal"], row)
@@ -854,6 +859,43 @@ class Defender:
             f"{json.dumps([wrap(u, 200) for u in usual], ensure_ascii=False)}\n"
             "Agree if the requests do and the rule would leave ordinary use alone. The scope \"untrusted\" keeps it "
             "away from clients in good standing.")
+
+    def _ahead(self, record: dict[str, Any]) -> str:
+        """What the reviewer reads about a survey rule that nothing has matched yet: only the rule can be judged."""
+        return (
+            "\nThis rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
+            "attack sample.\n"
+            f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"
+            "Nothing has matched it while it observed. That is what to expect before the first attack, and waiting for a "
+            "match would let that attack through. So do not ask for one, and judge what the rule says.\n"
+            "Ordinary requests to the same page, none of which it matches: "
+            f"{json.dumps([wrap(u, 200) for u in self._ordinary(record)], ensure_ascii=False)}\n"
+            "Agree if what it matches reaches for the weakness and it would leave alone whatever a person can ordinarily "
+            "send to this page: unusual names, punctuation, long text, other languages and every choice the page offers. "
+            "You do not see the page's documentation. So take a plain word as a value, such as a range, a stage or a column "
+            "name, for one of its choices: a rule that refuses it on its own is too wide, unless the weakness says that this "
+            "choice alone is the attack. Refusing what the page could not use anyway, such as letters in a number, does no "
+            "harm. The guard compares decoded text in lower case, so capitals make no difference. The rule does not have to "
+            "stop every attempt. If you object, name an ordinary request that it would refuse. The scope \"untrusted\" keeps "
+            "it away from clients in good standing.")
+
+    def _ordinary(self, record: dict[str, Any], limit: int = 12) -> list[str]:
+        """Legitimate requests to the page a rule names: on record as such, or sent by clients in good standing."""
+        match, surface = record["rule"].get("match") or {}, "agent" if record["surface"] == "agent" else "server"
+        tests = match["all"] if isinstance(match.get("all"), list) else [match]
+        page = Rule.from_dict({"id": "page", "title": "page", "surface": record["surface"], "match": {"all": [
+            t for t in tests if isinstance(t, dict) and t.get("field") in CAPABILITY_FIELDS]}})
+        kept = (example_view(surface, k["example"], self.engine.config["agent"]) for k in self.engine.store.keeps(surface))
+        sent = (json.loads(payload).get("view", {}) for payload, _, vouched
+                in self.engine.store.corpus_rows(surface, limit=2000) if vouched)
+        out: list[str] = []
+        for view in (*(built[1] for built in kept if built), *sent):
+            text = f"{view.get('method', '')} {view.get('target') or view.get('tool', '')} {view.get('body') or ''}"[:200]
+            if text not in out and page.matches(view):
+                out.append(text)
+            if len(out) >= limit:
+                break
+        return out
 
     # ── patrol ────────────────────────────────────────────
     def patrol(self) -> dict[str, Any]:
