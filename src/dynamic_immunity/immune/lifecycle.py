@@ -36,7 +36,8 @@ from ..engine import Engine
 from ..rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, anchored, capability_only, learned_rule_problems, lint, signature
 from .verify import _view, also_refuses, replay_from_store
 
-Reviewer = Callable[[dict[str, Any]], tuple[bool, str]]
+# Says whether a rule may start to block, and why. None in place of a yes or no: nobody answered.
+Reviewer = Callable[[dict[str, Any]], tuple[bool | None, str]]
 
 
 def expire(engine: Engine, record: dict) -> bool:
@@ -259,6 +260,8 @@ def _scope(data: dict[str, Any], result: Any, learning: dict[str, Any]) -> tuple
 
 
 UNTRIED = "observed long enough; it goes to review when a request matches it"
+HELD = "held by review: "
+ASK_AGAIN = 3600.0      # when no reviewer answered
 
 
 def supersede(engine: Engine, antibody_id: str, successor: str) -> bool:
@@ -342,12 +345,14 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                     or (managed and record["rule"].get("_arena_review") and reviewer is None)):
                 changed["held"].append(record["id"])
                 continue
-            if reviewer is not None and not (
-                    proven or managed or contract or record["hits"]
-                    or engine.store.sightings(record["id"], record["created"], 1)):
-                # Written ahead of any attack, and nothing has matched it yet: a reviewer would have nothing to
-                # judge. The observation period is not started again, so the first match brings the review.
-                if record["note"] != UNTRIED:
+            # Written ahead of any attack, and nothing has matched it yet.
+            untried = reviewer is not None and not (proven or managed or contract or record["hits"]
+                                                    or engine.store.sightings(record["id"], record["created"], 1))
+            if untried and (record["origin"] != "survey" or now < record["rule"].get("_review_after", 0)):
+                # A rule about this application's own source can be judged by what it says, once. Any other waits
+                # for a match to be judged by. Its observation period is not started again, so the first match
+                # brings the review at once.
+                if record["note"] != UNTRIED and not record["note"].startswith(HELD):
                     with engine.store.atomic():
                         engine.store._run("UPDATE antibodies SET note=? WHERE id=? AND state='observing'",
                                           (UNTRIED, record["id"]))
@@ -357,14 +362,19 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             if reviewer is not None:
                 agreed, why = reviewer(record)
                 if not agreed:
-                    record["note"] = f"held by review: {why}"[:300]
-                    record["observe_started"] = now  # look again after another observation period
+                    record["note"] = f"{HELD}{why}"[:300]
+                    if not untried:
+                        record["observe_started"] = now  # look again after another observation period
                     with engine.store.atomic():
                         engine.store._run("UPDATE antibodies SET updated=updated WHERE id=?", (record["id"],))
                         latest = engine.store.antibody(record["id"])
                         if not latest or latest["state"] != "observing":
                             continue
-                        latest.update(note=record["note"], observe_started=now)
+                        latest.update(note=record["note"], observe_started=record["observe_started"])
+                        if untried:
+                            # The same question would only be repeated until somebody says yes. So after an
+                            # objection it takes a match to ask again. If nobody answered, a while is enough.
+                            latest["rule"]["_review_after"] = now + min(wait, ASK_AGAIN) if agreed is None else record["expires"]
                         if managed:
                             latest["rule"]["_arena_review"] = True
                         engine.store.save_antibody(latest)

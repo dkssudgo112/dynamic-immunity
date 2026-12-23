@@ -143,7 +143,7 @@ immunity keep remove 3
 A candidate rule that would refuse a request on this list is not accepted, whoever wrote it: the defender, the built-in synthesizer, an advisory, a pack. The list is filled from three sides:
 
 - an operator, with the commands above. Adding an entry also withdraws any rule already in force that would refuse it;
-- the survey of the application's code (`immunity survey`), which lists typical requests for the routes an attacker would also want;
+- the survey of the application's code (`immunity survey`), which lists typical requests for the routes an attacker would also want, and every choice offered by a page that one of its rules names;
 - the defender, whose `must_allow` examples are kept when its rule is accepted. These apply to later rules only.
 
 A sample of traffic can be planted, and it cannot contain what has not happened yet. This list is neither: a client cannot add to it, and an operator can put a feature on it before it ships. On the agent surface a rule that matches an entry is not refused; it is kept for sessions that read outside content.
@@ -160,7 +160,7 @@ It writes up to three such rules per route. It does not collect everything the a
 
 Defaults: observation lasts 24 hours (`learning.observe_seconds`), an unused rule expires after 30 days (`learning.antibody_ttl_seconds`), the sample of normal traffic holds 5,000 requests.
 
-Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`. With a second model connected, a rule from a survey or a pack keeps observing until a request matches it, and the reviewer then judges the rule by that request. Until then it stops nothing. Without a second model it starts to refuse after the observation period.
+Rules written before any attack was seen (from an advisory, a code survey or a pack) have nothing to replay against. They are accepted for observation if they match none of the normal sample, from anyone, and they start with scope `untrusted`. With a second model connected, a rule from a survey goes to review after its observation period, also when nothing has matched it. The reviewer judges it by the weakness it guards and by ordinary requests to that page. A rule that the reviewer objects to, and a rule from a pack, keeps observing until a request matches it, and is then judged by that request. Until then it stops nothing. Without a second model both start to refuse after the observation period.
 
 ## The drill
 

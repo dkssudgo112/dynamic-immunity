@@ -254,27 +254,53 @@ class LargeActions(unittest.TestCase):
                                                           "why": "the role is read from the request"}]})
         return lifecycle.propose(engine, rule, origin="survey", evidence=[], preventive=True, author="model-a")["id"]
 
-    def test_a_rule_written_ahead_of_attacks_waits_for_its_first_match_and_is_then_judged_by_it(self):
-        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": True, "why": "they claim to be administrators"}])
+    def test_a_survey_rule_is_judged_by_what_it_says_before_the_first_attack(self):
+        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": True, "why": "nobody chooses a role there"}])
+        antibody = self.survey_rule(engine)
+        lifecycle.keep(engine, "server", "GET /profile/save?display=O%27Neil", source="operator")
+        lifecycle.keep(engine, "server", "GET /search?q=desk", source="operator")
+        self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"], [])
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"], [antibody])
+        shown = b.calls[0]["prompt"]
+        for text in ("the role is read from the request", "Nothing has matched it", "/profile/save?display=o'neil"):
+            self.assertIn(text, shown)
+        self.assertNotIn("/search", shown)                  # not the page the rule is about
+        engine.reload()
+        self.assertEqual(get(engine, "/profile/save?role=admin&page=mine", ip="198.51.100.78")[1].action, "deny")
+        self.assertEqual(get(engine, "/profile/save?role=user", ip="198.51.100.79")[1].action, "allow")
+
+    def test_after_an_objection_only_a_match_asks_the_reviewer_again(self):
+        engine, clock, defender, _, _, (a, b) = setup([], [{"agree": False, "why": "it refuses a job title"},
+                                                           {"agree": True, "why": "they claim to be administrators"}])
         antibody = self.survey_rule(engine)
         started = engine.store.antibody(antibody)["observe_started"]
         clock.now += engine.config["learning"]["observe_seconds"] + 1
-        changed = lifecycle.cycle(engine, reviewer=defender.review_promotion)
-        self.assertIn(antibody, changed["held"])
-        self.assertEqual(b.calls, [])                       # nothing to judge, so no model is asked
-        waiting = engine.store.antibody(antibody)
-        self.assertEqual((waiting["note"], waiting["observe_started"]), (lifecycle.UNTRIED, started))
+        for _ in range(3):
+            self.assertEqual(defender._handle("cycle", {})["held"], [antibody])
+            clock.now += engine.config["learning"]["observe_seconds"]
+        self.assertEqual((len(b.calls), a.calls), (1, []))  # not asked again until it says yes, and nothing to rewrite from
+        held = engine.store.antibody(antibody)
+        self.assertEqual((held["note"], held["observe_started"]), ("held by review: model-b: it refuses a job title", started))
 
         _, first = get(engine, "/profile/save?role=admin&page=console", ip="198.51.100.77")
         self.assertEqual(first.action, "allow")
         self.assertEqual([r["principal"] for r in engine.store.sightings(antibody)], ["ip:198.51.100.77"])
-        self.assertIn(antibody, lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"])
-        shown = b.calls[0]["prompt"]
+        self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"], [antibody])
         for text in ("role=admin&page=console", "<<UNTRUSTED", "the role is read from the request", "1 recorded request(s) from 1 client(s)"):
-            self.assertIn(text, shown)
-        engine.reload()
-        self.assertEqual(get(engine, "/profile/save?role=admin&page=mine", ip="198.51.100.78")[1].action, "deny")
-        self.assertEqual(get(engine, "/profile/save?role=user", ip="198.51.100.79")[1].action, "allow")
+            self.assertIn(text, b.calls[1]["prompt"])
+        self.assertNotIn("_review_after", b.calls[1]["prompt"])
+
+    def test_a_review_that_nobody_answered_is_repeated_soon(self):
+        engine, clock, defender, _, _, (a, b) = setup([], ["Sorry, something went wrong", {"agree": True, "why": "fine"}])
+        antibody = self.survey_rule(engine)
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        for calls in (1, 1):
+            self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["held"], [antibody])
+            self.assertEqual(len(b.calls), calls)
+            clock.now += 60
+        clock.now += lifecycle.ASK_AGAIN
+        self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"], [antibody])
 
     def test_a_reviewer_who_is_not_convinced_by_the_matches_keeps_the_rule_observing(self):
         engine, clock, defender, _, _, (a, b) = setup([], [{"agree": False, "why": "ordinary use"}])
@@ -287,14 +313,15 @@ class LargeActions(unittest.TestCase):
         self.assertEqual(len(b.calls), 1)
 
     def test_a_waiting_rule_does_not_make_every_process_load_its_rules_again(self):
-        engine, clock, defender, _, _, _ = setup([], [])
-        antibody = self.survey_rule(engine)
+        engine, clock, defender, _, _, (a, b) = setup([], [])
+        antibody = lifecycle.propose(engine, RULE, origin="vaccine", evidence=[], preventive=True)["id"]
         clock.now += engine.config["learning"]["observe_seconds"] + 1
         loaded = engine.store.get("rules_version")
         for _ in range(3):
             clock.now += 60
             self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["held"], [antibody])
-        self.assertEqual(engine.store.get("rules_version"), loaded)
+        self.assertEqual((engine.store.get("rules_version"), b.calls), (loaded, []))
+        self.assertEqual(engine.store.antibody(antibody)["note"], lifecycle.UNTRIED)
 
     def test_a_review_that_cannot_be_read_is_not_an_objection(self):
         engine, clock, defender, _, _, (a, b) = setup([], ["Sorry, something went wrong"])
@@ -517,6 +544,19 @@ class AdvisoriesAndSurvey(unittest.TestCase):
         self.assertEqual(guarded.action, "deny")
         self.assertIn("app.py", model.calls[0]["prompt"])
 
+
+    def test_a_rule_that_refuses_a_choice_the_page_offers_never_reaches_the_reviewer(self):
+        page = {"field": "route", "op": "eq", "value": "/loans/export"}
+        wide = {"surface": "server", "match": {"all": [page, {"field": "args", "op": "has", "value": "scope=all"}]}}
+        uses = ["GET /loans/export?scope=%s&form=%s" % (scope, form) for scope in ("own", "team", "all") for form in ("brief", "csv")]
+        engine, _, defender, _, _, (model,) = setup([{"weaknesses": [{"title": "export", "file": "app.py", "why": "scope", "rule": wide}],
+                                                      "must_keep": uses + ["GET /loans/show?id=%d" % n for n in range(90)]}, {"rules": []}])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text("print(1)\n")
+            result = defender.survey(Path(tmp))
+        self.assertEqual((result["must_keep"], result["rules"][0]["accepted"]), (80, False))
+        self.assertIn("scope=all&form=brief", result["rules"][0]["reason"])
+        self.assertIn("each choice that the code or its documentation offers", " ".join(model.calls[0]["system"].split()))
 
     def test_a_refused_survey_rule_gets_one_repair(self):
         route = {"field": "route", "op": "eq", "value": "/files"}
