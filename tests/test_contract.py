@@ -1,9 +1,12 @@
+import asyncio
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from dynamic_immunity import config, contract, edge
+from dynamic_immunity.adapters import asgi, wsgi
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import Provider, Roster
 from dynamic_immunity.engine import Engine
@@ -36,6 +39,36 @@ class Reader(Provider):
     def explore(self, system, prompt, cwd, *, timeout=900):
         self.asked.append(prompt)
         return json.dumps(self.answers.pop(0))
+
+
+def through_wsgi(engine, body, ip):
+    status = []
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/tools/check", "QUERY_STRING": "", "REMOTE_ADDR": ip, "CONTENT_TYPE": FORM["content-type"],
+               "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body)}
+
+    def app(environ, start_response):
+        start_response("200 OK", [])
+        return [environ["wsgi.input"].read()]
+    list(wsgi.ImmunityMiddleware(app, engine=engine)(environ, lambda line, headers, exc=None: status.append(int(line[:3]))))
+    return status[0]
+
+
+def through_asgi(engine, body, ip):
+    status, parts = [], [body[i:i + 50_000] for i in range(0, len(body), 50_000)]
+    messages = [{"type": "http.request", "body": part, "more_body": part is not parts[-1]} for part in parts]
+
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    async def receive():
+        return messages.pop(0)
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            status.append(message["status"])
+    asyncio.run(asgi.ImmunityMiddleware(app, engine=engine)({"type": "http", "method": "POST", "path": "/tools/check", "query_string": b"",
+                                                             "client": (ip, 1), "headers": [(b"content-type", FORM["content-type"].encode())]}, receive, send))
+    return status[0]
 
 
 class InputContract(unittest.TestCase):
@@ -98,6 +131,30 @@ class InputContract(unittest.TestCase):
         self.assertFalse(self.send("GET", "/other?anything=1").blocked)
         self.assertFalse(self.send("POST", "/tools/check", "host=a", {"content-type": "application/x-www-form-urlencoded; charset=UTF-8"}).blocked)
 
+    def test_body_the_middleware_did_not_read_whole_is_refused(self):
+        """An application reads on where the middleware stopped. A long allowed value must not hide what follows it."""
+        self.assertTrue(self.approve([dict(PAGES[0], params={"host": "[^<>]+"})])["done"])
+        for limit in (1 << 20, 4096):
+            self.engine.config["server"]["max_inspect_bytes"] = limit
+            self.engine.reload()
+            for send in (through_wsgi, through_asgi):
+                for size, wanted in ((1000, 200), (70_000, 403)):
+                    self.count += 1
+                    with self.subTest(limit=limit, adapter=send.__name__, size=size):
+                        self.assertEqual(send(self.engine, b"host=" + b"a" * size, "10.2.0.%d" % self.count), wanted)
+                self.count += 1
+                self.assertEqual(send(self.engine, b"host=" + b"a" * 70_000 + b"&role=admin", "10.2.0.%d" % self.count), 403)
+
+    def test_number_in_a_route_stands_for_any_other(self):
+        lifecycle.keep(self.engine, "server", "GET /orders/42?view=brief", source="operator")
+        page = {"route": "/orders/7", "methods": ["GET"], "params": {"view": "brief"}}
+        for written in ("/orders/<int:id>", "/orders/{id}", "/orders/:id", "/orders/*"):
+            with self.subTest(written):
+                self.assertIn("such as /orders/7", contract.request(self.engine, self.box, [dict(page, route=written)], "", "t")["problems"][0])
+        self.assertTrue(self.approve([page])["done"])
+        self.assertFalse(self.send("GET", "/orders/42?view=brief").blocked)
+        self.assertTrue(self.send("GET", "/orders/43?view=brief&all=1").blocked)
+
     def test_built_in_rule_yields_only_inside_the_contract(self):
         letter = ("POST", "/letters/preview", json.dumps({"text": "Dear {{name}}"}), {"content-type": "application/json"})
         self.assertTrue(self.send(*letter).blocked)
@@ -105,13 +162,16 @@ class InputContract(unittest.TestCase):
         self.assertFalse(self.send(*letter).blocked)
         self.assertTrue(self.send("POST", "/letters/preview", json.dumps({"text": "Dear {{name.__class__}}"}), letter[3]).blocked)
         self.assertTrue(self.send("GET", "/other?text={{name}}").blocked)
+        replay = http_event(letter[0], letter[1], letter[3], letter[2], "10.3.0.1")
+        replay.sent = None  # as when an event is rebuilt from a view
+        self.assertTrue(self.engine.evaluate(replay).blocked)
 
     def test_raw_request_is_not_stored(self):
         self.assertTrue(self.approve()["done"])
         self.send("POST", "/tools/check", "host=private-value%20x")
         rows = self.engine.store.events()
-        self.assertTrue(rows)
-        self.assertNotIn("_sent", json.dumps(rows, default=str))
+        self.assertIn("private-value x", json.dumps(rows, default=str))
+        self.assertNotIn("private-value%20x", json.dumps(rows, default=str))
 
     def test_refused_proposals(self):
         self.assertIn("ordinary request", contract.request(self.engine, self.box, [dict(PAGES[0], params={"host": "[0-9]+"})], "", "t")["problems"][0])

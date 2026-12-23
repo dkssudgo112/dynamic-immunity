@@ -171,7 +171,8 @@ Read how each page uses its input and reply with exactly one JSON object and not
                 "never": [{"scope": ["all"], "stage": ["draft", "closed"]}]}],
  "notes": "what a contract cannot protect here, for example a missing ownership check"}
 
-- List every page the application serves, each once, with the methods it serves.
+- List every page the application serves, each once, with the methods it serves. Write a page with a number or a UUID in
+  its path as one such path, for example /orders/7. Leave out pages with any other value in the path and name them in notes.
 - params names every parameter an ordinary client sends. An undeclared one is refused. Leave out a parameter the code
   happens to read but no ordinary client should send, such as a role, an owner or an internal page.
 - Each expression is a Python regular expression that the whole decoded value must match, case-sensitively. Say what the

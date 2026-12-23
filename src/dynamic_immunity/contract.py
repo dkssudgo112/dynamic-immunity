@@ -9,7 +9,8 @@ that must keep working, reviewed by a second model and enforced only with a pers
      "never": [{"scope": ["all"], "stage": ["draft", "closed"]}]}
 
 ``params`` maps every accepted name to an expression the whole raw value must match. ``never`` lists combinations of
-values that are refused although each value is fine. Pages without a contract are judged as before.
+values that are refused although each value is fine. Pages without a contract are judged as before. A number or a UUID
+in a route stands for any other one.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from typing import Any
 from urllib.parse import parse_qsl
 
 from .control.model import digest
-from .events import INSPECTED_BYTES, http_event, route_of
+from .events import INSPECTED_BYTES, Event, http_event, route_of
 from .rules import regex_problem
 
 ACTIVE, PENDING, KIND = "contract:active", "contract:pending", "input-contract"
@@ -27,6 +28,7 @@ MAX_ROUTES, MAX_PARAMS, MAX_NEVER = 200, 40, 12
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 PLAIN_KIND = re.compile(r"application/(json|x-www-form-urlencoded)(?:; ?charset=(?:utf-8|UTF-8))?")
 NAME = re.compile(r"[^\x00-\x20\x7f=&]{1,80}")
+PLACEHOLDER = re.compile(r"[<>{}*]|/:")
 
 
 def problems(contracts: Any) -> list[str]:
@@ -41,6 +43,10 @@ def problems(contracts: Any) -> list[str]:
         route, params, never = item["route"], item.get("params"), item.get("never", [])
         if set(item) - {"route", "methods", "params", "never"}:
             found.append(route + ": unknown keys")
+        if PLACEHOLDER.search(route):
+            # It would be approved and never match a request.
+            found.append(route + ": placeholders are not read. Write a number or a UUID in a path as one, such as /orders/7, "
+                                 "and leave out pages with any other value in their path")
         key = route_of(route.lower())
         if key in seen:
             found.append(route + ": listed twice. Use one entry with all its methods")
@@ -67,17 +73,20 @@ def problems(contracts: Any) -> list[str]:
     return found
 
 
-def sent(view: dict[str, Any]) -> list[tuple[str, str]] | str:
+def sent(event: Event, limit: int = INSPECTED_BYTES) -> list[tuple[str, str]] | str:
     """Every parameter exactly as it was sent, or why the request cannot be read without doubt.
 
     Two readers can disagree about repeated names, nested values, long bodies and bodies of an unnamed kind. A page with
     a contract does not have to guess which reading the application takes.
     """
-    query, body, kind, packed = view.get("_sent") or ("", "", "", "")
+    if event.sent is None:
+        return "the request cannot be read"
+    query, body, kind, packed = event.sent
     try:
         pairs = parse_qsl(query, keep_blank_values=True, max_num_fields=200)
         if body:
-            if view.get("length", 0) > INSPECTED_BYTES:
+            # Adapters hand over ``limit`` bytes at most. A body that fills them may go on, and only the application reads on.
+            if event.view.get("length", 0) >= limit:
                 return "the body is too long to read whole"
             # Applications look for "json" or "urlencoded" anywhere in this header, with or without regard to case. Only
             # spellings that every reader takes for the same kind are read.
@@ -102,11 +111,11 @@ def sent(view: dict[str, Any]) -> list[tuple[str, str]] | str:
     return pairs
 
 
-def breach(item: dict[str, Any], view: dict[str, Any]) -> str:
+def breach(item: dict[str, Any], event: Event, limit: int = INSPECTED_BYTES) -> str:
     """What about a request is outside its page's contract, or an empty string."""
-    if view.get("method") not in item["methods"]:
+    if event.view.get("method") not in item["methods"]:
         return "method not used here"
-    pairs = sent(view)
+    pairs = sent(event, limit)
     if isinstance(pairs, str):
         return pairs
     for name, value in pairs:
@@ -125,22 +134,23 @@ def breach(item: dict[str, Any], view: dict[str, Any]) -> str:
 class Contracts:
     """The approved contract of one home, by route."""
 
-    def __init__(self, record: dict[str, Any]) -> None:
-        self.approval = record["approval"]
+    def __init__(self, record: dict[str, Any], limit: int = INSPECTED_BYTES) -> None:
+        self.approval, self.limit = record["approval"], limit
         self.routes = {route_of(c["route"].lower()): c for c in record["contracts"]}
         self.exempt = {route_of(k.lower()): frozenset(v) for k, v in record.get("exempt", {}).items()}
 
-    def judge(self, view: dict[str, Any]) -> tuple[str, frozenset[str]]:
+    def judge(self, event: Event) -> tuple[str, frozenset[str]]:
         """(breach or "", built-in rules a request inside the contract is not judged by)"""
-        route = view.get("route", "")
+        route = event.view.get("route", "")
         item = self.routes.get(route)
-        if item is None:
+        if item is None or event.sent is None:
+            # Without the raw request there is nothing to judge here, and no reason to set a built-in rule aside.
             return "", frozenset()
-        why = breach(item, view)
+        why = breach(item, event, self.limit)
         return why, frozenset() if why else self.exempt.get(route, frozenset())
 
 
-def example_view(example: Any) -> dict[str, Any] | None:
+def example_event(example: Any) -> Event | None:
     """An ordinary request on record, with the content type a client would have sent."""
     if isinstance(example, str):
         method, _, target = example.strip().partition(" ")
@@ -152,7 +162,7 @@ def example_view(example: Any) -> dict[str, Any] | None:
     headers = {str(k).lower(): str(v) for k, v in (example.get("headers") or {}).items()}
     if body and "content-type" not in headers:
         headers["content-type"] = "application/json" if body.lstrip()[:1] == "{" else "application/x-www-form-urlencoded"
-    return http_event(str(example.get("method", "GET")), example["target"], headers, body, "0.0.0.0", dry_run=True).view
+    return http_event(str(example.get("method", "GET")), example["target"], headers, body, "0.0.0.0", dry_run=True)
 
 
 def examples(engine) -> list[Any]:
@@ -160,25 +170,31 @@ def examples(engine) -> list[Any]:
     return [k["example"] for k in engine.store.keeps("server") if k["source"] == "operator"]
 
 
+def body_limit(engine) -> int:
+    """From this length on, a body may have been cut before the engine saw it."""
+    return min(INSPECTED_BYTES, int(engine.config["server"]["max_inspect_bytes"]))
+
+
 def trial(engine, contracts: list[dict[str, Any]]) -> dict[str, Any]:
     """Replay the operator's ordinary requests. Nothing is sent."""
-    loaded = Contracts({"approval": "", "contracts": contracts})
+    loaded = Contracts({"approval": "", "contracts": contracts}, body_limit(engine))
     refused, exempt, covered, total = [], {}, set(), 0
     innate = [r for r in engine.rules if r.origin == "innate" and r.applies_to("server") and r.action == "deny"]
     for example in examples(engine):
-        view = example_view(example)
-        if view is None:
+        event = example_event(example)
+        if event is None:
             continue
         total += 1
-        item = loaded.routes.get(view["route"])
+        route = event.view["route"]
+        item = loaded.routes.get(route)
         if item is None:
             continue
-        covered.add(view["route"])
-        if why := breach(item, view):
+        covered.add(route)
+        if why := breach(item, event, loaded.limit):
             refused.append({"request": example, "why": why})
             continue
         for rule in innate:
-            if rule.matches(view):
+            if rule.matches(event.view):
                 exempt.setdefault(item["route"], set()).add(rule.id)
     return {"checked": total, "refused": refused, "exempt": {k: sorted(v) for k, v in sorted(exempt.items())},
             "without_example": sorted(set(loaded.routes) - covered)}
@@ -248,7 +264,9 @@ def withdraw(engine, box=None) -> bool:
 
 def load(engine) -> Contracts | None:
     record = engine.store.get(ACTIVE)
-    return Contracts(record) if record and record.get("approval") and not problems(record.get("contracts")) else None
+    if not record or not record.get("approval") or problems(record.get("contracts")):
+        return None
+    return Contracts(record, body_limit(engine))
 
 
 def draft(defender, root) -> dict[str, Any]:

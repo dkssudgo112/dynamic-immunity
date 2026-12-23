@@ -1,8 +1,9 @@
 """No network or external messages. Approval tests use a temporary service."""
 import json
+import os
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from dynamic_immunity.demo import response as demo
 from dynamic_immunity.defender.loop import Defender
@@ -60,6 +61,13 @@ class Staging(Home, unittest.TestCase):
                     patch.object(staging, "_pip_version", return_value=version):
                 staging._wheel_test(self.home, {"baseline": {"sha256": "x"}}, case, self.home / "new.whl", 30)
             self.assertEqual((sum(wanted in argv for argv in seen), sum(other in argv for argv in seen)), (1, 0))
+
+    def test_pip_version_is_read_without_the_operators_environment(self):
+        """A package under test runs code as soon as this interpreter starts."""
+        with patch.dict(os.environ, DI_TEST_PRIVATE="x"), \
+                patch.object(staging.subprocess, "run", return_value=Mock(stdout="pip 22.0.2 from /x (python 3.10)")) as run:
+            self.assertEqual(staging._pip_version("python", self.home, 30), (22, 0))
+        self.assertNotIn("DI_TEST_PRIVATE", run.call_args.kwargs["env"])
 
     def prepare(self):
         result = self.scan(prepare=True)

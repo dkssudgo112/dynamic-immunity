@@ -665,7 +665,7 @@ class Engine:
                 decoy = self._server_reflexes(event, primary, stage_before, now, reasons, dry)
             elif event.surface == "agent":
                 self._agent_reflexes(event, primary, stage_before, reasons)
-            outside, exempt = self._contracts.judge(view) if event.surface == "server" and self._contracts else ("", ())
+            outside, exempt = self._contracts.judge(event) if event.surface == "server" and self._contracts else ("", ())
             if outside:
                 # Often a mistake and not an attack, so it is refused without weighing much against the client.
                 reasons.append(Reason(contract.KIND, "Outside this page's approved input: " + outside, "deny", 5.0, "operator"))
