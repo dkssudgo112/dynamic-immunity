@@ -752,7 +752,7 @@ class Defender:
         """Second model's view before an observing antibody starts blocking. None when there was no answer."""
         store = self.engine.store
         samples = [describe_event(row) for row in map(store.event, record["evidence"][:5]) if row]
-        review_rule = {k: v for k, v in record["rule"].items() if not k.startswith("_arena_")}
+        review_rule = {k: v for k, v in record["rule"].items() if not k.startswith(("_arena_", "_review_"))}
         description = (
             "Promote this learned rule from observing to blocking.\n"
             f"Rule: {json.dumps(review_rule, ensure_ascii=False)}\n"
@@ -1039,7 +1039,7 @@ class Defender:
                           {p.lower().rstrip("/") for p in clean(profile.get("decoy_conflicts")) if p.startswith("/")})
         store.put("decoy_excluded", excluded[:200])
         kept = 0
-        for example in clean(profile.get("must_keep"))[:40]:
+        for example in clean(profile.get("must_keep"))[:80]:
             # Read from the operator's code, not from traffic: nothing a client sends can add to this list.
             kept += bool(lifecycle.keep(self.engine, "server", example, source="survey").get("added"))
         rules = []

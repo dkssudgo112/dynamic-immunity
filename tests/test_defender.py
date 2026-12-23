@@ -289,6 +289,7 @@ class LargeActions(unittest.TestCase):
         self.assertEqual(lifecycle.cycle(engine, reviewer=defender.review_promotion)["promoted"], [antibody])
         for text in ("role=admin&page=console", "<<UNTRUSTED", "the role is read from the request", "1 recorded request(s) from 1 client(s)"):
             self.assertIn(text, b.calls[1]["prompt"])
+        self.assertNotIn("_review_after", b.calls[1]["prompt"])
 
     def test_a_review_that_nobody_answered_is_repeated_soon(self):
         engine, clock, defender, _, _, (a, b) = setup([], ["Sorry, something went wrong", {"agree": True, "why": "fine"}])
@@ -543,6 +544,19 @@ class AdvisoriesAndSurvey(unittest.TestCase):
         self.assertEqual(guarded.action, "deny")
         self.assertIn("app.py", model.calls[0]["prompt"])
 
+
+    def test_a_rule_that_refuses_a_choice_the_page_offers_never_reaches_the_reviewer(self):
+        page = {"field": "route", "op": "eq", "value": "/loans/export"}
+        wide = {"surface": "server", "match": {"all": [page, {"field": "args", "op": "has", "value": "scope=all"}]}}
+        uses = ["GET /loans/export?scope=%s&form=%s" % (scope, form) for scope in ("own", "team", "all") for form in ("brief", "csv")]
+        engine, _, defender, _, _, (model,) = setup([{"weaknesses": [{"title": "export", "file": "app.py", "why": "scope", "rule": wide}],
+                                                      "must_keep": uses + ["GET /loans/show?id=%d" % n for n in range(90)]}, {"rules": []}])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "app.py").write_text("print(1)\n")
+            result = defender.survey(Path(tmp))
+        self.assertEqual((result["must_keep"], result["rules"][0]["accepted"]), (80, False))
+        self.assertIn("scope=all&form=brief", result["rules"][0]["reason"])
+        self.assertIn("each choice that the code or its documentation offers", " ".join(model.calls[0]["system"].split()))
 
     def test_a_refused_survey_rule_gets_one_repair(self):
         route = {"field": "route", "op": "eq", "value": "/files"}

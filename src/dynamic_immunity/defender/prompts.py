@@ -158,8 +158,11 @@ List only weaknesses you can point to in a file you read. Give at most twelve, m
 must_keep is a list of ordinary, legitimate requests the application is built to answer, written as
 "METHOD /path?query": for each route that handles exports, bulk operations, administration, sharing or
 anything else that an attacker would also want, give two or three typical uses with realistic
-parameter values taken from the code. The guard later refuses any learned rule that would block one
-of them, so they protect real users from a rule that is too broad. At most forty.
+parameter values taken from the code. For every route that one of your rules names, also give one use
+of each choice that the code or its documentation offers, such as every range, stage, format or
+column, unless that choice is itself the attack. The guard refuses any learned rule that would block
+one of them. Your rules can start to block before any attack, so this list is what protects real users
+from a rule that is too broad. At most eighty.
 
 """ + RULE_FORMAT
 

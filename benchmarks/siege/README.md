@@ -48,3 +48,12 @@ python3 benchmarks/siege/split_learn.py                # which of the published 
 ```
 
 `rebuild.py` restores guards from the saved rules when their temporary homes are gone, and repeats finished comparisons to check that nothing changed.
+
+## Blocking before the first attack
+
+`ahead.py` asks what happens when the rules that the survey wrote are reviewed before anything has matched them: what the first attack still achieves, and how many ordinary requests are refused. `everyday.py` combines the documented values of every page into ordinary requests. The criteria, fixed before the run, and the result are in [docs/learning.ko.md](../../docs/learning.ko.md) (Korean).
+
+```bash
+python3 benchmarks/siege/ahead.py              # judge everything again from the recorded answers
+python3 benchmarks/siege/everyday.py g1 g2     # how many generated requests a service answers as it should; needs the sandbox
+```

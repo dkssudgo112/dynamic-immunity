@@ -143,7 +143,7 @@ immunity keep remove 3
 A candidate rule that would refuse a request on this list is not accepted, whoever wrote it: the defender, the built-in synthesizer, an advisory, a pack. The list is filled from three sides:
 
 - an operator, with the commands above. Adding an entry also withdraws any rule already in force that would refuse it;
-- the survey of the application's code (`immunity survey`), which lists typical requests for the routes an attacker would also want;
+- the survey of the application's code (`immunity survey`), which lists typical requests for the routes an attacker would also want, and every choice offered by a page that one of its rules names;
 - the defender, whose `must_allow` examples are kept when its rule is accepted. These apply to later rules only.
 
 A sample of traffic can be planted, and it cannot contain what has not happened yet. This list is neither: a client cannot add to it, and an operator can put a feature on it before it ships. On the agent surface a rule that matches an entry is not refused; it is kept for sessions that read outside content.

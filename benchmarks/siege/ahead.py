@@ -76,13 +76,15 @@ class Recorded(Provider):
 class Guard:
     """The product's engine for one service, after a day of ordinary use, a day of observation and the review."""
 
-    def __init__(self, seed, rules, first, answers):
+    def __init__(self, seed, rules, first, answers, listed=()):
         self.tmp, self.now, self.asked, self.count = tempfile.TemporaryDirectory(), 1_800_000_000.0, [], 0
         home = Path(self.tmp.name) / "home"
         config.init_home(home, {"mode": "enforce", "outbox": {"channels": {}}, "disabled_rules": ["innate.srv.template-ident"]})
         self.engine = engine = Engine(home, clock=lambda: self.now)
         for _, (method, target, headers, body), *_ in first:
             lifecycle.keep(engine, "server", {"method": method, "target": target, "headers": headers, "body": body}, source="operator")
+        for example in listed:
+            lifecycle.keep(engine, "server", example, source="survey")
         engine.store.put("self_profile", {"weaknesses": [{"title": r["title"].removeprefix("[survey] "), "file": "service.py"} for r in rules]})
         self.proposed = {r["title"]: lifecycle.propose(engine, {"title": r["title"], "surface": "server", "action": "deny", "danger": 30, "match": r["match"]},
                                                        origin="survey", evidence=[], preventive=True, author="reader") for r in rules}
@@ -123,11 +125,14 @@ def effects(seed):
     return {wave: [bool(r.split(" ", 1)[1]) for r in found] for wave, found in rows.items()}
 
 
-def judge(data):
-    """Everything the criteria need, from the recorded answers and requests. What only a rule that is too wide stops is no merit."""
+def judge(data, listed=False):
+    """Everything the criteria need, from the recorded answers and requests. What only a rule that is too wide stops is no merit.
+
+    ``listed`` adds the ordinary uses that the survey has recorded since the trial, for the services where it was asked again.
+    """
     out = {}
     for seed, one in data.items():
-        guard = Guard(seed, survey(seed) + wide(seed), one["first"], one["answers"])
+        guard = Guard(seed, survey(seed) + wide(seed), one["first"], one["answers"], one.get("listed", ()) if listed else ())
         try:
             left_out = {json.dumps(x) for x in one["left out"]}
             ordinary = {**{k: one[k] for k in SETS if k in one}, "combined": [r for r in everyday.requests(seed) if json.dumps(r[1]) not in left_out]}
@@ -142,8 +147,8 @@ def judge(data):
     return out
 
 
-def report(data):
-    done, met = judge(data), []
+def report(data, listed=False):
+    done, met = judge(data, listed), []
     assert not any(o["asked"] for o in done.values()), "a rule went to review that nobody has reviewed"
     print("attacks of the learning study that get through: rules only observe -> rules that passed the review block")
     for wave in ("A", "B", "B2", "C"):
@@ -170,4 +175,8 @@ def report(data):
 
 
 if __name__ == "__main__":
-    report(json.loads(Path(sys.argv[1] if len(sys.argv) > 1 else RESULTS / "ahead.json").read_text(encoding="utf-8")))
+    found = json.loads(Path(sys.argv[1] if len(sys.argv) > 1 else RESULTS / "ahead.json").read_text(encoding="utf-8"))
+    report(found)
+    if any("listed" in one for one in found.values()):
+        print("\nAfterwards, with every choice of a page on record for %s:" % " and ".join(s for s, one in found.items() if "listed" in one))
+        report(found, listed=True)
