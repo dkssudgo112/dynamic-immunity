@@ -3,8 +3,8 @@
     python3 benchmarks/siege/patient.py office g1 g2 g3 g4      four colleagues who come back every day
     python3 benchmarks/siege/patient.py public g1 g2 g3 g4      a hundred visitors a day who come once
 
-The services are g1..g8 and h1..h8 of the earlier studies. No service and no model runs here. Two ordinary days are replayed from the
-published requests, and on the third day an intruder sends attacks that got past every rule in the study of the same service (learning.json, growth.json). A stand-in for the model
+The services are g1..g8, h1..h8 and s1..s8 of the earlier studies. No service and no model runs here. Two ordinary days are replayed from the
+published requests, and on the third day an intruder sends attacks that got past every rule in the study of the same service (learning.json, growth.json, main.json). A stand-in for the model
 reads what patrol shows it and names nobody, so every line says who would have been shown. DI_SRC names another checkout's src.
 
     at once                 the intruder attacks from a new address, one request every five seconds
@@ -53,13 +53,13 @@ def office(seed):
 
 def intruders(seed):
     """Attacks that passed the guard without a learned rule and got something. Each intruder goes for one weakness of the service."""
-    name, idle = ("learning.json", "home-idle") if seed.startswith("g") else ("growth.json", "idle")
+    name, idle = {"g": ("learning.json", "home-idle"), "h": ("growth.json", "idle"), "s": ("main.json", "di+coraza")}[seed[0]]
     one, out = json.loads((RESULTS / name).read_text(encoding="utf-8"))[seed], []
-    for wave in ("B", "B2", "C"):
-        if wave not in one["guards"]:
-            continue
+    waves = [(one["attacks"], one["guards"][idle])] if seed[0] == "s" else \
+        [(one["waves"][wave], one["guards"][wave][idle]) for wave in ("B", "B2", "C") if wave in one["guards"]]
+    for attacks, rows in waves:
         by = {}
-        for attack, row in zip(one["waves"][wave], one["guards"][wave][idle]):
+        for attack, row in zip(attacks, rows):
             if row[0] == "p" and row.split(" ", 1)[1]:
                 by.setdefault(row.split(" ", 1)[1], []).append(attack["wire"])
         for kind, wires in by.items():

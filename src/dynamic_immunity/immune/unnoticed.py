@@ -18,8 +18,10 @@ from typing import Any, Iterable
 
 from .verify import capability, example_view
 
-RARE = 0.1      # nothing is unusual where one request in ten brings something new anyway
-KNOWN = 9       # so many ordinary requests by others it takes to say that: after n of a kind the next is new with 1/(n+1)
+# Nothing is unusual where one request in so many brings something new anyway. After n requests of one kind the next is of another
+# with 1/(n+1), so it also takes as many of them to say that. Somebody new on a page that regulars know gets less benefit of the
+# doubt than a regular, who does something for the first time now and then, or than a visitor among visitors.
+MANY, FEW = 10, 4
 ON_RECORD = 3   # somebody put a request on record on purpose, so it counts for more than one that came by
 CHOICES = 8     # a parameter with more different values than this is free text or a number
 COMBINED = 16   # a request with more choices than this is a long form: which of them go together says little
@@ -93,8 +95,8 @@ class Page:
     come once, it is what anybody else in good standing did a while ago: then patrol has already had a look at it.
     """
 
-    def __init__(self, many: int, spread: int) -> None:
-        self.many, self.spread = many, spread
+    def __init__(self, many: int, spread: int, regulars: Iterable[str] = ()) -> None:
+        self.many, self.spread, self.regulars = many, spread, frozenset(regulars)
         self.requests = Seen()
         self.names: dict[str, Seen] = defaultdict(Seen)
         self.numbers: dict[str, Seen] = defaultdict(Seen)              # parameters that held a whole number and nothing else
@@ -174,14 +176,21 @@ class Page:
         mine = seen.clients.get(who)
         return seen.others(who) >= self.many and len(seen.windows) - bool(mine and seen.windows[mine[2]] == 1) >= self.spread
 
+    def enough(self, who: str) -> int:
+        """How many ordinary requests of one kind it takes before another is unusual for this client."""
+        return (MANY if who in self.regulars or not self._steady(who) else FEW) - 1
+
     def _steady(self, who: str) -> bool:
         """Whether settled clients alone show how the page is used."""
-        others = len(self.settled) - (who in self.settled)
-        return "" in self.settled or others > 1 and sum(self.settled.values()) - self.settled.get(who, 0) >= KNOWN
+        if who not in self.steady:
+            others = len(self.settled) - (who in self.settled)
+            requests = sum(self.settled.values()) - self.settled.get(who, 0)
+            self.steady[who] = "" in self.settled or others > 1 and requests >= (MANY if who in self.regulars else FEW) - 1
+        return self.steady[who]
 
     def known(self, who: str) -> bool:
         """Whether there is enough of what others do here to compare with."""
-        return self.times(self.requests, who) >= KNOWN
+        return self.times(self.requests, who) >= self.enough(who)
 
     def complete(self, seen: Iterable[Seen], who: str) -> bool:
         """Whether what others did so far is about all there is to do.
@@ -190,18 +199,16 @@ class Page:
         (Good-Turing). Few requests, or many different ones, and something new is what to expect.
         """
         times = [self.times(one, who) for one in seen]
-        return (times.count(1) + 1) / (sum(times) + 1) <= RARE
+        return (times.count(1) + 1) * (self.enough(who) + 1) <= sum(times) + 1
 
     def times(self, seen: Seen, who: str) -> int:
         """How often others did this. Those who are not settled count only where the settled ones are too few to say."""
-        if who not in self.steady:
-            self.steady[who] = self._steady(who)
-        return seen.times(who, self.steady[who], who in self.settled)
+        return seen.times(who, self._steady(who), who in self.settled)
 
     def number(self, name: str, who: str) -> bool:
         """Whether others only ever send a whole number here."""
         times = self.times(self.names[name], who)
-        return times == self.times(self.numbers[name], who) and times >= KNOWN
+        return times == self.times(self.numbers[name], who) and times >= self.enough(who)
 
     def choice(self, name: str, who: str) -> bool:
         """Whether people pick this value from a few, as opposed to writing it."""
@@ -229,11 +236,11 @@ class Page:
     def _largest(self, who: str) -> int | None:
         others = {one: seen for one, seen in self.answers.items() if one != who or not who}
         settled = [seen for one, seen in others.items() if one in self.settled]
-        if sum(times for times, _ in settled) >= KNOWN:
+        if sum(times for times, _ in settled) >= MANY - 1:
             return max(most for _, most in settled)
         # Among newcomers a few may have got what they should not, so theirs do not say what is ordinary.
         sizes = sorted((most for _, most in others.values()), reverse=True)
-        return sizes[self.many - 1] if self.many / (len(sizes) + 1) <= RARE else None
+        return sizes[self.many - 1] if self.many * MANY <= len(sizes) + 1 else None
 
     def use(self, who: str) -> list[str]:
         """Examples of what others do here, first of those who have been around for long."""
@@ -285,7 +292,7 @@ def pages(engine: Any) -> dict[str, Page]:
     for who, ts, one in (*(("", 0.0, {"view": built[1]}) for built in kept if built), *sent):
         name = capability(one.get("view", {}))
         if name:
-            page = out.setdefault(name, Page(int(learning["reject_quorum"]), spread))
+            page = out.setdefault(name, Page(int(learning["reject_quorum"]), spread, settled))
             for _ in range(1 if who else ON_RECORD):
                 page.learn((who, who in settled, int(ts // width), not who or now - ts > 2 * width), one["view"], one.get("answer"),
                            one.get("respelled") or ())
