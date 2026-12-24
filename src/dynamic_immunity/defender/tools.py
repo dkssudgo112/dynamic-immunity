@@ -82,6 +82,7 @@ class Toolbox:
         self.author = ""
         self.actions: list[dict[str, Any]] = []
         self.finished: dict[str, Any] | None = None
+        self.concluded: dict[str, Any] | None = None    # the verdict of a finish that has a detail to correct
         self._blocked: set[str] = set()
         self._corrected = False
         self._tools: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
@@ -476,16 +477,13 @@ class Toolbox:
                 found.append((item, rows))
             else:
                 unknown.append(str(item.get("title", ""))[:80])
-        if unknown and not self._corrected:
-            return "a weakness needs the ids of recorded requests to a server page as evidence: " + "; ".join(unknown)
-        if self.grants and not self.grants(self.author, "propose"):
-            return ""
-        for item, rows in found:
+        for item, rows in found if not self.grants or self.grants(self.author, "propose") else ():
             for spot in weak_spots.report(self.engine, rows, kind=str(item.get("kind", "")), title=str(item.get("title", "")),
                                           why=str(item.get("why", "")), by=self.author):
-                self.actions.append({"tool": "report_weakness", "id": spot["id"], "page": spot["page"], "kind": spot["kind"],
-                                     "title": spot["title"][:120], "state": spot["state"]})
-        return ""
+                if spot["id"] not in {a.get("id") for a in self.actions}:
+                    self.actions.append({"tool": "report_weakness", "id": spot["id"], "page": spot["page"], "kind": spot["kind"],
+                                         "title": spot["title"][:120], "state": spot["state"]})
+        return "a weakness needs the ids of recorded requests to a server page as evidence: " + "; ".join(unknown) if unknown else ""
 
     def _finish(self, args: dict[str, Any]) -> dict[str, Any]:
         verdict = str(args.get("verdict", "suspicious"))
@@ -498,9 +496,10 @@ class Toolbox:
                 confidence = 0.5
         except (OverflowError, TypeError, ValueError):
             confidence = 0.5
+        self.concluded = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
         problem = self._weaknesses(args.get("weaknesses"))
         if problem and not self._corrected:
             self._corrected = True
             return {"error": problem + ". Correct it and call finish again."}
-        self.finished = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
+        self.finished = self.concluded
         return {"finished": True}

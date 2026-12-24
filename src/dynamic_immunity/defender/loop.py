@@ -714,6 +714,8 @@ class Defender:
                 ended = "ran out of time"
                 break
 
+        # A run that ends while the model corrects a detail of its conclusion has a conclusion.
+        toolbox.finished = toolbox.finished or toolbox.concluded
         verdict = toolbox.finished or {
             "verdict": "suspicious", "confidence": 0.3,
             "summary": f"The run ended before a conclusion ({ended}). Actions already taken stay in place.",

@@ -177,6 +177,18 @@ class Record(Case):
         self.defender(again).investigate(incident)
         self.assertIn('"known_weak_spots_here"', again.calls[0]["prompt"])
 
+    def test_a_verdict_survives_a_run_that_ends_before_its_correction(self):
+        warm(self.engine)
+        ids = self.attack()
+        incident = self.engine.store.principal("ip:203.0.113.7")["incident"]
+        listed = [{**PATH, "evidence": ids}, {"kind": "query", "title": "Something else", "why": "a guess", "evidence": ["made-up"]}]
+        model = Scripted("m", [call("finish", verdict="attack", confidence=.9, summary="read a private file", weaknesses=listed),
+                               ProviderError("gone")])
+        result = self.defender(model).investigate(incident)
+        self.assertEqual((result["verdict"], [a["tool"] for a in result["actions"]]), ("attack", ["report_weakness"]))
+        self.assertEqual([(s["kind"], s["state"]) for s in weak_spots.listing(self.engine)], [("file", "open")])
+        self.assertEqual(self.engine.store.incident(incident)["verdict"], "attack")
+
     def test_what_was_refused_or_turned_down_did_not_get_through(self):
         first, decision = self.send("/files/download?name=../../etc/passwd")
         self.assertTrue(decision.blocked)
