@@ -15,7 +15,10 @@ FUEL = 200_000
 LIMIT = 192
 NAMES = {"learn": ["denied", "normal"], "revise": ["history"], "adapt": ["fields"], "project": ["fields"],
          "encode": ["steps", "gaps"], "observe": ["counts"], "sample": ["row"], "allocate": ["state"],
-         "rank": ["counts"], "study": ["denied", "normal", "missed", "stopped"]}
+         "rank": ["counts"], "study": ["denied", "normal", "missed", "stopped"],
+         "reflect": ["denied", "normal", "missed", "stopped"], "recall": ["denied", "normal", "lessons"]}
+WIDE = ("reflect", "recall")    # work on real cases, in the worker: more steps, and count() for the one test they repeat
+WIDE_FUEL = 1_000_000
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.FloorDiv: operator.floordiv,
        ast.Mod: operator.mod, ast.BitAnd: operator.and_, ast.BitOr: operator.or_, ast.BitXor: operator.xor,
        ast.LShift: operator.lshift, ast.RShift: operator.rshift, ast.Pow: operator.pow}
@@ -68,6 +71,7 @@ class Program:
         check(len(body) == 1 and isinstance(body[0], ast.FunctionDef))
         function = body[0]
         args = function.args
+        known = (*BUILTINS, "count") if name in WIDE else BUILTINS
         check(function.name == name and [a.arg for a in args.args] == NAMES[name]
               and not (args.posonlyargs or args.defaults or args.kwonlyargs or args.vararg or args.kwarg
                        or function.decorator_list or function.returns or getattr(function, "type_params", []))
@@ -91,7 +95,7 @@ class Program:
                 check(node.attr == "append" and isinstance(node.value, ast.Name))
             if isinstance(node, ast.Call):
                 check(not node.keywords and (isinstance(node.func, ast.Attribute) or
-                      isinstance(node.func, ast.Name) and node.func.id in BUILTINS))
+                      isinstance(node.func, ast.Name) and node.func.id in known))
             if isinstance(node, (ast.Assign, ast.AugAssign, ast.For)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 check(len(targets) == 1)
@@ -99,11 +103,13 @@ class Program:
                 if isinstance(node, (ast.Assign, ast.AugAssign)) and isinstance(target, ast.Subscript):
                     check(isinstance(target.value, ast.Name) and not isinstance(target.slice, ast.Slice))
                 else:
-                    check(isinstance(target, ast.Name) and target.id not in BUILTINS)
+                    check(isinstance(target, ast.Name) and target.id not in known)
             pending.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
 
-    def run(self, *values, fuel=FUEL):
-        check(len(values) == len(NAMES[self.name]) and 0 < fuel <= FUEL)
+    def run(self, *values, fuel=None):
+        most = WIDE_FUEL if self.name in WIDE else FUEL
+        fuel = most if fuel is None else fuel
+        check(len(values) == len(NAMES[self.name]) and 0 < fuel <= most)
         def vector(row):
             return tuple(integer(x) for x in _sequence(row))
         inputs = ([tuple(vector(row) for row in _sequence(values[0]))] if self.name == "revise"
@@ -128,11 +134,11 @@ class Program:
                 check(0<=value[0]<=1000000 and 1<=value[1]<=4)
             elif self.name == "project":
                 check(1 <= len(value) <= 12 and all(type(v) is int and 0 <= v < 24 for v in value))
-            elif self.name == "study":
-                check(1 <= len(value) <= 96)
+            elif self.name in ("study", "reflect"):
+                check(1 <= len(value) <= (LIMIT if self.name == "reflect" else 96))
                 value = [integer(v) for v in value]
                 check(all(abs(v) <= 1_000_000 for v in value))
-            elif self.name == "learn":
+            elif self.name in ("learn", "recall"):
                 check(len(value) <= 6)
                 value = [integer(v) for v in value]
             else:
@@ -283,6 +289,11 @@ class _Machine:
                 check(len(seq) <= LIMIT)
                 self.spend(len(seq))
                 return tuple(seq)
+            if name == "count":
+                check(len(args) == 2)
+                rows, mask = _sequence(args[0]), integer(args[1])
+                self.spend(len(rows) // 4)
+                return sum(1 for row in rows if integer(row) & mask == mask)
             if name in ("min", "max"):
                 check(len(args) == 2)
                 return (min if name == "min" else max)(*map(integer, args))
