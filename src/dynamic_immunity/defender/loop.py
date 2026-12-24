@@ -837,13 +837,14 @@ class Defender:
             "A request marked deny was refused by a rule about its text or because its sender was already blocked. Either way it shows what the "
             "sender tried. answer_bytes is the length of the application's answer. "
             f"The largest answer to an ordinary request there: {json.dumps(unnoticed.largest(self.engine, hit)) if record['surface'] != 'agent' else 'unknown'}. "
-            "A much larger one shows that the request got records which ordinary use does not get. That is harm, however plain its values look. Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
+            "A much larger one shows that the request got records which ordinary use does not get. That is harm, however plain its values look. " + prompts.RESPELLED +
+            "Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
             "Do not ask for a match; judge what the rule says and what it was written from.\n"
             "Ordinary requests to the same page or tool, on record or from clients in good standing: "
             f"{json.dumps([wrap(u, 200) for u in self._ordinary(record)], ensure_ascii=False)}\n"
             f"Of the ordinary requests, the rule matches {json.dumps([wrap(u, 200) for u in wrong], ensure_ascii=False) if wrong else 'none'}.\n"
             "Agree if those requests are attempts to do harm, and the rule would leave alone whatever a person can ordinarily send there: unusual names, "
-            "punctuation, long text, other languages and any choice the page may offer. Nobody has used a choice yet does not mean that it is not offered: "
+            "two words with a space between them, punctuation, long text, other languages and any choice the page may offer. Nobody has used a choice yet does not mean that it is not offered: "
             "a rule that refuses one plain word, such as a range, on its own is too wide when the attempts combined it with something else. "
             "The rule does not have to stop every attempt, and other rules may overlap. If you object, "
             "name an ordinary request that it would refuse. The scope \"untrusted\" keeps it away from clients in good standing.")

@@ -52,6 +52,8 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         size = unnoticed.answer_size(row)
         if size is not None:
             extra["answer_bytes"] = size
+        if unnoticed.respelled(row):
+            extra["respelled"] = unnoticed.respelled(row)
     elif row["surface"] == "agent":
         what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
         extra = {"labels": view.get("labels", [])}

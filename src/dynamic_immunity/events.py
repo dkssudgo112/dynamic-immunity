@@ -40,6 +40,8 @@ class Event:
     # Query, body, content type and content encoding as they were sent, for an approved input contract. Not in the view:
     # rules do not see them, the edge does not build them and nothing keeps them. None if the event was rebuilt from a view.
     sent: tuple[str, str, str, str] | None = field(default=None, repr=False)
+    # Names of parameters whose value was sent in another spelling than rules see. The application may have read another value.
+    respelled: list[str] = field(default_factory=list, repr=False)
 
     def to_json(self) -> str:
         return json.dumps(
@@ -421,7 +423,7 @@ def request_args(raw_query: str, body_text: str, content_type: str, fields: list
 
 
 def _request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None,
-                  any_json: bool) -> tuple[list[str], list[str]]:
+                  any_json: bool) -> tuple[list[str], list[str], list[str]]:
     """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
 
     Applications differ in where they look: many read a form body or a JSON body the same way as the
@@ -431,7 +433,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
     as JSON whatever its content type says.
 
-    Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
+    Returned twice, and then the names of those that were spelled differently: whole, for rules, and for keeping. An attack is sent in whichever parameter is
     weak, and that may well be one called ``token`` or ``password``. Rules that saw ``<redacted>``
     there saw nothing; what is written down still has it.
     """
@@ -450,14 +452,18 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
                       if isinstance(v, (str, int, float, bool))]
     seen: set[str] = set()
     kept: set[str] = set()
+    respelled: set[str] = set()
     for name, value in pairs[:200]:
         key = _INDEX.sub("", norm_text(str(name), limit=128))
         if not key:
             continue
-        said = f"{key}={norm_text(str(value), limit=200)}"
+        text = norm_text(str(value), limit=200)
+        if isinstance(value, str) and value[:200] != text:
+            respelled.add(key)
+        said = f"{key}={text}"
         seen.add(said)
         kept.add(f"{key}=<redacted>" if _names_secret(key) or _credential(str(name)) else said)
-    return sorted(seen), (sorted(kept) if kept != seen else sorted(seen))
+    return sorted(seen), (sorted(kept) if kept != seen else sorted(seen)), sorted(respelled)
 
 
 def route_of(path_clean: str) -> str:
@@ -582,7 +588,7 @@ def _http_event(
     inspected = said or body_text
     body_norm = norm_text(inspected, plus="urlencoded" in content_type) if inspected else ""
     safe_headers = {k: (_digest(v) if k in SECRET_HEADERS else v) for k, v in lowered.items()}
-    args, args_kept = _request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected))
+    args, args_kept, respelled = _request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected))
     view: dict[str, Any] = {
         "method": method.upper(),
         "path": path,
@@ -617,7 +623,7 @@ def _http_event(
         view["_kept"] = {"query": kept, "target": path + ("?" + kept if kept else ""), "args": args_kept}
     principals = [f"ip:{client_ip}", f"fp:{fingerprint(lowered)}"]
     return Event("server", "http.request", principals, view, ts=ts or time.time(), dry_run=dry_run,
-                 sent=(raw_query, body_text, lowered.get("content-type", ""), lowered.get("content-encoding", "")))
+                 sent=(raw_query, body_text, lowered.get("content-type", ""), lowered.get("content-encoding", "")), respelled=respelled[:20])
 
 
 def tool_event(

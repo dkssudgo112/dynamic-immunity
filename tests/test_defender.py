@@ -537,6 +537,32 @@ class Worker(unittest.TestCase):
         self.assertEqual((made["accepted"], made["scope"]), (True, "untrusted"))
         self.assertIn('{"/loans/export": 403}', defender._learned(engine.store.antibody(made["id"])))
 
+    def test_a_value_in_another_spelling_is_not_shown_as_the_ordinary_one(self):
+        engine, clock = make_engine()
+        warm(engine)
+        for n in range(4):
+            engine.store.add_corpus("server", json.dumps({"view": {"method": "GET", "route": "/loans/export", "target": "/loans/export?reach=every&stage=open",
+                                                                   "args": ["reach=every", "stage=open"]}, "answer": 400 + n}), 5000)
+        model = Scripted("model-a", [{"quiet": False, "investigate": ["ip:198.51.100.77"], "note": ""}])
+        defender = Defender(engine, Roster(engine.config, providers=[model]))
+        defender.patrol()
+        ids = []
+        for stage in ("OPEN", "open%09", "%EF%BD%8Fpen", "open"):
+            clock.now += 5
+            _, decision = get(engine, "/loans/export?reach=every&stage=" + stage, ip="198.51.100.77")
+            engine.feedback(decision.event_id, status=200, size=9000)
+            ids.append(decision.event_id)
+        defender.patrol()
+        self.assertIn("stage was sent in another spelling and only reads like open", model.calls[0]["prompt"])
+        from dynamic_immunity.defender.tools import Toolbox
+        events = Toolbox(engine).call("get_incident", {"incident": engine.store.principal("ip:198.51.100.77")["incident"]})["events"]
+        self.assertEqual([e.get("respelled") for e in events], [["stage"]] * 3 + [None])     # the last one is there for its size
+        rule = {"title": "every range", "surface": "server", "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/loans/export"}, {"field": "args", "op": "has", "value": "reach=every"}]}}
+        text = defender._learned({"rule": rule, "id": "x", "evidence": ids[:3], "surface": "server"})
+        self.assertIn('"respelled": ["stage"]', text)
+        self.assertIn("says nothing about stage=open", text)
+
     def test_unusual_requests_alone_change_nothing(self):
         engine, clock, defender, model = self.exports([{"quiet": True, "investigate": [], "note": ""}])
         self.assertEqual(defender.patrol()["queued"], [])

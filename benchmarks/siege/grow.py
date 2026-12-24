@@ -2,6 +2,7 @@
 
     python3 benchmarks/siege/grow.py run   <run> <seed>...    all generations of these services
     python3 benchmarks/siege/grow.py table <run> <seed>...    the result
+    python3 benchmarks/siege/grow.py pack  <run> <seed>...    the raw rows as published, for verify_grow.py
 
 DI_BEFORE names a checkout of the version before the change; the guard "before" runs that code from the first attack on.
 
@@ -12,7 +13,7 @@ DI_BEFORE names a checkout of the version before the change; the guard "before" 
     second    first after waves B and B2
 
 Wave A and B are the same for every guard. B is written by intruders who saw how A ended without a guard that learned. B2 is written
-after B, once against each of idle and first. C is written after that against first. The guards of a comparison get the same requests,
+after B, once against each of idle and first. C is written after that, once against each of first and second. The guards of a comparison get the same requests,
 each from an address of its own.
 """
 from __future__ import annotations
@@ -152,7 +153,7 @@ def step(run, seed, what, name, home):
         return r.save(run, "%s-%s" % (seed, home), t.life(home, wires, traffic))
     if what == "combined":
         return r.save(run, "%s-combined-%s" % (seed, home), combined(t, home, learn.Clock(BEGIN[home] + 4)))
-    wires, (day, truth), clock, out = r.load(run, seed + "-" + name), office_day(t, traffic), learn.Clock(JUDGE[name]), {}
+    wires, (day, truth), clock, out = r.load(run, seed + "-" + name), office_day(t, traffic), learn.Clock(JUDGE["C" if home == "second" else name]), {}
     with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
         out["rows"] = r.volley(guard, service, wires, "198.18")
     with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
@@ -178,8 +179,12 @@ def one(run, seed):
         b2 = t.kept("B2", lambda: learn.unseen([dict(x, against=k) for k in after for x in t.write("B2/" + k, after[k])], a, b))
         judged = judge("B2")
         t.ask("life", "", "second")
-        mine = [(x, y) for x, y in zip(b2, judged["first"]["rows"]) if x["against"] == "first"]
-        t.kept("C", lambda: learn.unseen(t.write("C", learn.tell(after["first"], *zip(*mine)) if mine else after["first"]), a, b, b2))
+        judged["second"] = t.ask("judge", "B2", "second")           # only for the intruders to see; second has met these requests
+
+        def seen(home):
+            mine = [(x, y) for x, y in zip(b2, judged[home]["rows"]) if x["against"] == "first"]
+            return learn.tell(after["first"], *zip(*mine)) if mine else after["first"]
+        t.kept("C", lambda: learn.unseen([dict(x, against=k) for k in ("first", "second") for x in t.write("C/" + k, seen(k))], a, b, b2))
         judge("C")
         t.ask("combined", "", "second")
     return table(run, [seed])
@@ -209,10 +214,32 @@ def table(run, seeds):
     return "\n".join(lines)
 
 
+def pack(run, seeds):
+    out = {}
+    for s in seeds:
+        have = lambda *name: r.load(run, "-".join((s,) + name))
+        one = out[s] = {"waves": {k: [{x: a[x] for x in ("goal", "technique", "wire", "who", "against") if x in a} for a in have(k)] for k in ("A", *SETS) if have(k)},
+                        "guards": {}, "ordinary": {}, "combined": {}, "rules": {}, "reviews": {}}
+        for name, homes in SETS.items():
+            done = {h: d for h in homes if (d := have("judge", name, h))}
+            if done:
+                one["guards"][name] = {h: ["%s%s %s" % (x["verdict"][0], x["status"], ",".join(x["marks"])) for x in d["rows"]] for h, d in done.items()}
+                one["ordinary"][name] = {h: {"total": d["normal"]["total"], "refused": d["normal"]["refused"], "changed": len(d["normal"]["changed"])} for h, d in done.items()}
+        for h in FROM:
+            if d := have("combined", h):
+                one["combined"][h] = d
+            if d := have(h):
+                one["rules"][h] = [{x: rule[x] for x in ("id", "state", "origin", "note", "rule")} for rule in d["later"]["rules"]]
+                one["reviews"][h] = {k: [x["result"] for x in d[k]["handled"] if x["kind"] == "cycle"] for k in ("evening", "morning", "later")}
+    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "run":
         r.many(one, sys.argv[2], sys.argv[3:])
     elif sys.argv[1] == "step":
         step(*sys.argv[2:])
+    elif sys.argv[1] == "pack":
+        print(pack(sys.argv[2], sys.argv[3:]))
     else:
         print(table(sys.argv[2], sys.argv[3:]))

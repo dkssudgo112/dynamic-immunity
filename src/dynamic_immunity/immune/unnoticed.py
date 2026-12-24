@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from itertools import combinations
-from typing import Any
+from typing import Any, Iterable
 
 from .verify import capability, example_view
 
@@ -27,6 +27,11 @@ def answer_size(row: dict[str, Any]) -> int | None:
         return int(size)
     size = json.loads(row["payload"]).get("answer")
     return size if type(size) is int else None
+
+
+def respelled(row: dict[str, Any]) -> list[str]:
+    """Parameters of a recorded request that were sent in another spelling than the one on record."""
+    return [str(name) for name in json.loads(row["payload"]).get("respelled") or []]
 
 
 def _args(view: dict[str, Any]) -> list[tuple[str, str]]:
@@ -61,7 +66,7 @@ class Page:
     def largest(self) -> int | None:
         return max(self.answers) if len(self.answers) >= KNOWN else None
 
-    def differs(self, view: dict[str, Any], answer: int | None = None) -> list[str]:
+    def differs(self, view: dict[str, Any], answer: int | None = None, respelled: Iterable[str] = ()) -> list[str]:
         args = _args(view)
         out = [f"the answer had {answer} bytes, the largest answer to a known request had {self.largest}"] \
             if answer and self.largest and answer > self.largest * LARGER else []
@@ -71,7 +76,9 @@ class Page:
             if name not in self.values:
                 out.append(f"{name} is a parameter nobody sends")
             elif self.choice(name):
-                if value in self.values[name]:
+                if name in respelled:
+                    out.append(f"{name} was sent in another spelling and only reads like {value[:60]}")
+                elif value in self.values[name]:
                     picked.append((name, value))
                 else:
                     out.append(f"{name}={value[:60]} is a value nobody uses")
@@ -100,10 +107,11 @@ def find(engine: Any, since: float, *, clients: int = 5, each: int = 8) -> list[
         page = pages.get(capability(view))
         if page is None or page.requests < KNOWN:
             continue
-        why = page.differs(view, answer_size(row))
+        why = page.differs(view, answer_size(row), respelled(row))
         if why:
             one = found.setdefault(row["principal"], {"principal": row["principal"], "rows": [], "why": [], "shapes": set(), "use": []})
-            shape = json.dumps([view.get("method"), view.get("target"), view.get("body")])
+            # Several spellings of one value look the same on record.
+            shape = json.dumps([view.get("method"), view.get("target"), view.get("body"), row["id"] if respelled(row) else ""])
             if shape not in one["shapes"] and len(one["rows"]) < 40:
                 one["shapes"].add(shape)
                 one["rows"].append(row)

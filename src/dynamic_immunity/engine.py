@@ -1032,7 +1032,7 @@ class Engine:
                                       rules=[r.rule for r in decision.reasons])
         self._pending[event.id] = {"payload": payload, "parts": parts, "observed": list(decision.observed),
                                    "benign": benign, "surface": event.surface, "principal": primary["key"],
-                                   "path": event.view.get("path_clean", ""), "stored": stored}
+                                   "path": event.view.get("path_clean", ""), "stored": stored, "respelled": event.respelled}
         if decision.observed and flagged and decision.action not in ("deny", "decoy"):
             for rule_id in decision.observed:
                 self.store.bump_antibody(rule_id, hostile=True)
@@ -1138,6 +1138,8 @@ class Engine:
         payload = pending["payload"] or self._payload(pending["parts"])
         if size is not None:
             payload = '%s, "answer": %d}' % (payload[:-1], size)
+            if pending.get("respelled"):
+                payload = '%s, "respelled": %s}' % (payload[:-1], json.dumps(pending["respelled"]))
         seen, full = self.store.add_corpus(
             pending["surface"], payload, learning["corpus_size"],
             principal=pending["principal"], event=event_id,
