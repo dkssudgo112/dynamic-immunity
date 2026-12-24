@@ -1564,6 +1564,9 @@ def cmd_spots(args: argparse.Namespace) -> int:
             print("No weak spot to repair.")
             return 1
         result = weak_spots.repair(_defender(engine), chosen)
+        if "in_hand" in result:
+            print("A repair of this is being drafted already.")
+            return 1
         _print(result)
         return 0 if any(result.get(means, {}).get("ok") for means in weak_spots.MEANS) else 1
     if args.action == "show" or args.json:
@@ -1573,6 +1576,9 @@ def cmd_spots(args: argparse.Namespace) -> int:
              ui.plain(", ".join("%s %s" % (t["means"], t["result"]) for t in s["tried"][-2:]) or "-", 50), ui.plain(s["title"], 60)] for s in spots]
     print(ui.table(rows, ["id", "state", "page", "kind", "got through", "tried", "weakness"]) if rows else
           "Nothing on record. A survey, or a client that shows a weakness, puts one here.")
+    limit = weak_spots.daily(engine)
+    print("\nUp to %d repairs a day start by themselves (patch.daily)." % limit if limit else
+          "\nRepairs start by hand: immunity spots repair [ID]. Set patch.daily to have them start after an attack.")
     return 0
 
 

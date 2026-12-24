@@ -16,7 +16,7 @@ import time
 import weakref
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS principals (
@@ -496,6 +496,12 @@ class Store:
         self._run("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                   (key, json.dumps(value)))
 
+    def update(self, key: str, change: Callable[[Any], Any], default: Any = None) -> None:
+        """Change a value that others write as well. Nobody does between reading it and writing it back."""
+        with self.atomic():
+            self._run("UPDATE kv SET value = value WHERE key = ?", (key,))
+            self.put(key, change(self.get(key, default)))
+
     # ── principals ────────────────────────────────────────
     def principal(self, key: str) -> dict[str, Any]:
         rows = self._all("SELECT * FROM principals WHERE key = ?", (key,))
@@ -899,7 +905,10 @@ class Store:
         return self._run("DELETE FROM keeps WHERE id = ?", (keep_id,)).rowcount > 0
 
     # ── weaknesses of the application (see weak_spots.py) ─
-    def weak_spots(self) -> list[dict[str, Any]]:
+    def weak_spots(self, changing: bool = False) -> list[dict[str, Any]]:
+        """``changing``: within ``atomic``, for spots that are written back. Nobody else writes until then."""
+        if changing:
+            self._run("UPDATE weak_spots SET updated = updated WHERE id = ''")
         rows = self._all("SELECT * FROM weak_spots ORDER BY rowid")
         return [{**json.loads(r["record"]), **{k: r[k] for k in ("id", "page", "kind", "state", "created", "updated")}} for r in rows]
 

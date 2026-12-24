@@ -121,6 +121,9 @@ class Defender:
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
         self._objections: dict[str, str] = {}
+        self._repair_due = False
+        self._mending: threading.Thread | None = None
+        self._counting = threading.Lock()
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
@@ -161,7 +164,22 @@ class Defender:
         if not self.inbox.acquire(self.owner):
             return {"skipped": "another worker holds the inbox"}
         with self.inbox.heartbeat(self.owner):
-            return self._drain(max_items)
+            summary = self._drain(max_items)
+        if self._repair_due:
+            self.inbox.release(self.owner)      # so that another worker sees to what comes in meanwhile
+            result = self.mend()
+            for handled in (h for h in summary["handled"] if h["kind"] == "repair"):
+                handled["result"] = result
+        return summary
+
+    def mend(self) -> dict[str, Any]:
+        """Draft the repairs that are due. That takes minutes to hours, so it runs beside the inbox and not in it."""
+        self._repair_due = False
+        try:
+            return weak_spots.repair(self)
+        except Exception as exc:
+            notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
+            return {"error": f"{type(exc).__name__}: {exc}"}
 
     def _drain(self, max_items: int) -> dict[str, Any]:
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
@@ -243,6 +261,9 @@ class Defender:
                                 configured = True
                             if configured:
                                 self._drain(3)
+                                if self._repair_due and not (self._mending and self._mending.is_alive()):
+                                    self._mending = threading.Thread(target=self.mend, name="immunity-repair", daemon=True)
+                                    self._mending.start()
                         delay = interval
                     except (sqlite3.OperationalError, OSError) as exc:
                         # Do not spin on an unavailable database or lose the worker.
@@ -399,7 +420,8 @@ class Defender:
         if kind == "patrol":
             return self.patrol()
         if kind == "repair":
-            return weak_spots.repair(self)
+            self._repair_due = True
+            return {"started": True}
         if kind == "advisory":
             from ..feeds.news import coordinates
             advisory = coordinates(payload)
@@ -462,10 +484,12 @@ class Defender:
 
     def _queue_repair(self) -> None:
         """A client showed a weakness and nobody has a repair in hand. Without a model there is nobody to draft one."""
-        if self.engine.config["learning"]["enabled"] and self.roster and int((self.engine.config.get("patch") or {}).get("daily", 4)) > 0:
-            job = weak_spots.job(self.engine)
-            if job:
-                self.inbox.put("repair", source=job)
+        if not (self.engine.config["learning"]["enabled"] and self.roster):
+            return
+        if not weak_spots.daily(self.engine):
+            weak_spots.announce(self)
+        elif job := weak_spots.job(self.engine):
+            self.inbox.put("repair", source=job)
 
     def _research_provider(self, manual=False):
         options = self.engine.config["learning"]
@@ -565,13 +589,14 @@ class Defender:
     # ── budget ────────────────────────────────────────────
     def _spend(self) -> bool:
         day = time.strftime("%Y-%m-%d")
-        used = self.engine.store.get("defender_runs", {})
-        if used.get("day") != day:
-            used = {"day": day, "runs": 0}
-        if used["runs"] >= int(self.settings["daily_runs"]):
-            return False
-        used["runs"] += 1
-        self.engine.store.put("defender_runs", used)
+        with self._counting:        # a repair spends beside the inbox
+            used = self.engine.store.get("defender_runs", {})
+            if used.get("day") != day:
+                used = {"day": day, "runs": 0}
+            if used["runs"] >= int(self.settings["daily_runs"]):
+                return False
+            used["runs"] += 1
+            self.engine.store.put("defender_runs", used)
         return True
 
     # ── investigating an incident ─────────────────────────
@@ -693,7 +718,8 @@ class Defender:
             "verdict": "suspicious", "confidence": 0.3,
             "summary": f"The run ended before a conclusion ({ended}). Actions already taken stay in place.",
         }
-        self._unreported(toolbox.actions)
+        if verdict["verdict"] != "benign":
+            self._unreported(toolbox.actions)
         store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
                               actions=toolbox.actions, reviewed_events=incident["events"])
         if toolbox.finished and verdict["verdict"] == "benign":

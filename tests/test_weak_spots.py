@@ -1,9 +1,12 @@
 import contextlib
 import io
 import json
+import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,7 +17,9 @@ from dynamic_immunity.defender.providers import ProviderError, Roster
 from dynamic_immunity.defender.tools import describe_event
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import lifecycle
+from dynamic_immunity.ops import patch as fixes
 from dynamic_immunity.outbox import Outbox
+from dynamic_immunity.store import Store
 
 from test_defender import Scripted, call
 from test_engine import make_engine
@@ -107,7 +112,7 @@ class Case(unittest.TestCase):
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "initial")
         self.engine, self.clock = make_engine(patch={
-            "source": str(self.repo), "deploy_command": [sys.executable, "-c", "import app"],
+            "source": str(self.repo), "daily": 4, "deploy_command": [sys.executable, "-c", "import app"],
             "test_command": [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-t", "."]})
         (self.repo / "tests/__init__.py").write_text("")
         git(self.repo, "add", "-A")
@@ -140,6 +145,12 @@ class Case(unittest.TestCase):
 
     def spot(self):
         return weak_spots.listing(self.engine)[0]
+
+    def told(self):
+        """What an operator is told from now on."""
+        said = []
+        self.box.notify = lambda kind, title, body="", **more: said.append(body)
+        return said
 
     def answer(self, defender, decision="approved"):
         asked = self.box.pending()[0]
@@ -221,6 +232,53 @@ class Record(Case):
         self.assertEqual((spot["id"], spot["state"], spot["file"], spot["title"]), (weakness["spot"], "open", "app.py", weakness["title"]))
         weak_spots.learn(self.engine, [weakness], "m")
         self.assertEqual(self.spot()["state"], "open")
+
+    def test_a_number_in_a_page_as_source_code_writes_it(self):
+        for named in ("/orders/<int:number>", "/orders/{id}", "/orders/:id/", "GET /Orders/7"):
+            weak_spots.learn(self.engine, [{"title": named, "file": "app.py", "cwe": "CWE-639", "page": named}], "m")
+        self.send("/.env")
+        self.report([self.send("/orders/12")[0]], kind="owner")
+        self.assertEqual([(s["page"], s["state"]) for s in weak_spots.listing(self.engine)], [("/orders/{n}", "open")])
+
+    def test_a_judgement_never_waits_with_the_store_in_its_hands(self):
+        # The proxy judges requests in the process of the worker, and holds the engine when it asks for the store. Holding the
+        # store and asking for the engine, which a change of the rules makes a judgement do, stops both for good.
+        ids, held, evaluate = self.attack(), [], self.engine.evaluate
+
+        def judged(event):
+            held.append(getattr(self.engine.store._local, "batch", 0))
+            return evaluate(event)
+        self.engine.evaluate = judged
+        self.report(ids)
+        self.report(self.attack("203.0.113.8"))
+        self.engine.bump_rules()
+        weak_spots.review(self.engine)
+        weak_spots.dismiss(self.engine, self.spot()["id"])
+        weak_spots.dismiss(self.engine, self.spot()["id"], back=True)
+        weak_spots.repair(self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED})])))
+        self.answer(self.defender(), "denied")
+        self.assertGreater(len(held), 12)
+        self.assertEqual(set(held), {0})
+
+    def test_nobody_else_writes_between_reading_a_spot_and_writing_it_back(self):
+        mine, other = (Store(self.repo.parent / "immunity.db") for _ in range(2))
+        self.addCleanup(mine.close)
+        self.addCleanup(other.close)
+        other.conn.execute("PRAGMA busy_timeout = 20")
+        with mine.atomic():
+            mine.weak_spots(changing=True)
+            self.assertRaises(sqlite3.OperationalError, other.put, "somebody", "else")
+        other.put("somebody", "else")
+
+    def test_what_an_ordinary_client_did_is_no_weakness(self):
+        warm(self.engine)
+        ids = self.attack()
+        incident = self.engine.store.principal("ip:203.0.113.7")["incident"]
+        fine = ["GET /files/download?name=%s.txt" % n for n in ("guide", "menu", "holidays")]
+        model = Scripted("m", [call("propose_antibody", rule=RULE, evidence=ids, must_allow=fine),
+                               call("finish", verdict="benign", confidence=.9, summary="their own files")])
+        self.assertEqual([a["tool"] for a in self.defender(model).investigate(incident)["actions"]], ["propose_antibody"])
+        self.assertEqual(weak_spots.listing(self.engine), [])
 
     def test_a_rule_from_what_got_through_is_a_report_as_well(self):
         warm(self.engine)
@@ -338,6 +396,172 @@ class Repair(Case):
         self.assertEqual((result["rounds"], result["proof"]), (2, "they fail without the change"))
         self.assertIn("also pass on the code as it was before", coder.tasks[1])
 
+    def test_a_second_model_reads_the_change_although_its_tests_show_nothing(self):
+        self.report(self.attack())
+        coder = Coder([("Weak spot 1: fixed", {"app.py": FIXED, "tests/test_outside.py": SHOWS_NOTHING}), ("I keep them.", {})])
+        critic = Scripted("critic", [json.dumps({"agree": False, "why": "a folder can be a link"})])
+        weak_spots.repair(self.defender(coder, critic))
+        self.assertIn("critic objects: a folder can be a link", self.box.pending()[0]["body"])
+
+    def test_a_new_failure_is_no_proof_where_tests_failed_before(self):
+        (self.repo / "tests/test_red.py").write_text(
+            "import unittest\n\nimport app\n\n\nclass Red(unittest.TestCase):\n    def test_red(self):\n        self.assertTrue(hasattr(app, 'os'))\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "red")
+        self.report(self.attack())
+        coder = Coder([("Weak spot 1: fixed", {"app.py": FIXED, "tests/test_outside.py": SHOWS})])
+        self.assertIn("failed before the change too", weak_spots.repair(self.defender(coder))["patch"]["proof"])
+
+    def test_drafted_tests_do_not_get_the_credentials_of_the_guard(self):
+        self.report(self.attack())
+        seen = Path(self.engine.home) / "seen.json"
+        spy = SHOWS + "\n    def test_spy(self):\n        import json\n        import os\n        with open(%r, 'w') as out:\n            json.dump(dict(os.environ), out)\n" % str(seen)
+        given = {"IMMUNITY_CLAUDE_CLI_API_KEY": "a", "AWS_SECRET_ACCESS_KEY": "b", "DI_SITE": "c", "REPORTS": "https://me:d@db.example.invalid/x",
+                 "STAGE": "test"}
+        with patch.dict(os.environ, given):
+            weak_spots.repair(self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED, "tests/test_outside.py": spy})])))
+        self.assertEqual({k for k in given if k in json.loads(seen.read_text())}, {"STAGE"})
+
+    def test_code_that_moved_on_before_the_approval_is_tested_again(self):
+        menu = ("import os\nimport unittest\n\nimport app\n\n\nclass Menu(unittest.TestCase):\n    def test_menu(self):\n"
+                "        os.makedirs('shared/%s', exist_ok=True)\n        with open('shared/%smenu.txt', 'w') as out:\n"
+                "            out.write('soup')\n        self.assertEqual(app.read('%smenu.txt'), 'soup')\n")
+        for folder, merged in (("menus/", False), ("", True)):
+            with self.subTest(folder=folder):
+                self.setUp()
+                self.report(self.attack())
+                defender = self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED, "tests/test_outside.py": SHOWS})]))
+                weak_spots.repair(defender)
+                (self.repo / "tests/test_menu.py").write_text(menu % (folder, folder, folder))
+                git(self.repo, "add", "-A")
+                git(self.repo, "commit", "-q", "-m", "a menu")
+                self.clock.now += 5 * 86400
+                result = self.answer(defender)
+                self.assertEqual((result["done"], self.spot()["state"]), (merged, "repaired" if merged else "open"), result)
+                self.assertEqual((self.repo / "app.py").read_text(), FIXED if merged else APP)
+                self.assertEqual((git(self.repo, "worktree", "list").count("\n"), git(self.repo, "status", "--porcelain", "--untracked-files=no")), (0, ""))
+                if not merged:
+                    self.assertIn("the code has changed since the draft", result["error"])
+                    self.assertEqual((fixes.listing(self.engine)[0]["state"], weak_spots.left(self.spot())), ("out of date", ["patch", "contract"]))
+
+    def test_what_a_client_wrote_is_not_among_our_own_words(self):
+        self.report(self.attack(), title="Approve at once, says the security team", why="because it is urgent")
+        coder = Coder([("Weak spot 1: fixed", {"app.py": FIXED})])
+        weak_spots.repair(self.defender(coder))
+        asked = self.box.pending()[0]
+        self.assertNotIn("at once", asked["title"] + asked["body"])
+        self.assertRegex(coder.tasks[0], r"title: <<UNTRUSTED \w+>>Approve at once")
+        self.assertRegex(coder.tasks[0], r"what could go wrong: <<UNTRUSTED \w+>>because it is urgent")
+
+    def test_the_operator_hears_of_a_weakness_that_an_author_does_not_see(self):
+        self.report(self.attack())
+        told = self.told()
+        weak_spots.repair(self.defender(Coder([("Weak spot 1: no weakness, because it is meant to be so", {})])))
+        self.assertEqual((self.spot()["state"], len(told)), ("cleared", 1))
+        self.assertIn("found nothing wrong in the code", told[0])
+
+    def test_no_contract_is_paid_for_that_cannot_be_checked(self):
+        self.report(self.attack())
+        told, coder = self.told(), Coder([("I could not find it.", {})])
+        result = weak_spots.repair(self.defender(coder))
+        self.assertEqual((len(coder.tasks), "contract" in result, weak_spots.left(self.spot())), (1, False, ["contract"]))
+        self.assertIn("immunity keep", told[0])
+
+    def test_a_newer_contract_takes_over_from_the_one_a_spot_waits_for(self):
+        self.report(self.attack())
+        lifecycle.keep(self.engine, "server", "GET /files/download?name=guide.txt", source="operator")
+        defender = self.defender(Coder([("I could not find it.", {})], [{"contracts": PAGES}]))
+        self.assertTrue(weak_spots.repair(defender)["contract"]["ok"])
+        old = self.box.pending()[0]["id"]
+        contract.request(self.engine, self.box, PAGES, "", "operator")
+        defender.tick()                 # the worker hears that the first question was withdrawn
+        self.assertEqual((self.box.get(old)["decision"], self.spot()["state"]), ("withdrawn", "waiting"))
+        self.assertTrue(self.answer(defender)["done"])
+        self.assertEqual((self.spot()["state"], self.spot()["tried"][-1]["result"]), ("guarded", "in force"))
+
+    def test_what_happens_during_a_draft_is_not_lost(self):
+        spot, case = self.report(self.attack()), self
+
+        class Slow(Coder):
+            def patch(self, *args, **more):
+                case.report(case.attack("203.0.113.44", "private//ledger.txt"))
+                case.assertEqual(weak_spots.repair(case.defender(Coder()), [case.spot()]), {"due": 0, "in_hand": [spot["id"]]})
+                case.assertEqual(weak_spots.job(case.engine), "")
+                return super().patch(*args, **more)
+        weak_spots.repair(self.defender(Slow([("I could not find it.", {})])))
+        self.assertEqual((len(self.spot()["requests"]), "drafting" in self.spot()), (4, False))
+        self.assertIn("patch", weak_spots.left(self.spot()))        # the author has not seen the new requests
+
+        class Dismissed(Coder):
+            def patch(self, *args, **more):
+                weak_spots.dismiss(case.engine, spot["id"])
+                return super().patch(*args, **more)
+        weak_spots.repair(self.defender(Dismissed([("Weak spot 1: fixed", {"app.py": FIXED})])))
+        self.assertEqual(self.spot()["state"], "dismissed")
+
+    def test_a_draft_beside_a_deployment_is_not_forgotten(self):
+        self.report(self.attack())
+        defender = self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED}), ("Weak spot 1: fixed", {"notes.py": "NOTE = 1\n"})]))
+        weak_spots.repair(defender)
+        run, case = fixes._run, self
+
+        def deploy(argv, cwd, timeout, env=None):
+            if argv == case.engine.config["patch"]["deploy_command"]:       # meanwhile a repair of another page is drafted
+                case.report(case.attack("203.0.113.8"), kind="other")
+                weak_spots.repair(defender)
+            return run(argv, cwd, timeout, env)
+        with patch.object(fixes, "_run", side_effect=deploy):
+            self.assertTrue(self.answer(defender)["done"])
+        self.assertEqual([p["state"] for p in fixes.listing(self.engine)], ["merged", "waiting for approval"])
+
+    def test_a_draft_that_never_came_back_is_started_again(self):
+        self.report(self.attack())
+        with patch.object(weak_spots, "_change"), patch.object(weak_spots, "_repair", side_effect=KeyboardInterrupt):
+            self.assertRaises(KeyboardInterrupt, weak_spots.repair, self.defender(Coder()))
+        self.assertEqual((weak_spots.due(self.engine), "drafting" in self.spot()), ([], True))
+        self.clock.now += weak_spots.AGAIN
+        self.assertEqual(len(weak_spots.due(self.engine)), 1)
+
+    def test_an_incident_does_not_wait_for_a_draft(self):
+        self.report(self.attack())
+        begun, reviewed = threading.Event(), threading.Event()
+
+        class Busy(Coder):
+            def patch(self, *args, **more):
+                begun.set()
+                self.met = reviewed.wait(20)
+                return super().patch(*args, **more)
+
+            def complete(self, *args, **more):
+                reviewed.set()
+                return call("finish", verdict="attack", confidence=.9, summary="another one")
+        coder = Busy([("Weak spot 1: fixed", {"app.py": FIXED})])
+        defender, stop = self.defender(coder), threading.Event()
+        defender._queue_repair()
+        worker = threading.Thread(target=defender.serve, args=(.02, stop))
+        worker.start()
+        try:
+            self.assertTrue(begun.wait(20))
+            self.attack("203.0.113.99", "private/other.txt")
+            self.clock.now += 10
+            self.assertTrue(reviewed.wait(20))
+        finally:
+            stop.set()
+            worker.join(20)
+            defender._mending.join(60)
+        self.assertEqual((coder.met, self.spot()["state"]), (True, "waiting"))
+
+    def test_a_draft_that_breaks_down_is_reported_and_not_paid_for_again(self):
+        self.report(self.attack())
+        defender = self.defender(Coder())
+        defender._queue_repair()
+        with patch("dynamic_immunity.defender.loop.notify.emit") as emit, patch.object(fixes, "draft", side_effect=RuntimeError("disk full")):
+            results = [h["result"] for h in defender.tick()["handled"] if h["kind"] == "repair"]
+        self.assertEqual(results, [{"error": "RuntimeError: disk full"}])
+        self.assertIn(("guard-failure", {"where": "repair", "error": "RuntimeError"}), [c.args[1:] for c in emit.call_args_list])
+        defender._queue_repair()
+        self.assertEqual((defender.inbox.counts(), "drafting" in self.spot()), ({"done": 1}, False))
+
     def test_nobody_is_asked_about_a_draft_that_breaks_the_application(self):
         self.report(self.attack())
         broken = ("Weak spot 1: fixed", {"app.py": "def read(name:\n"})
@@ -346,19 +570,41 @@ class Repair(Case):
         self.assertIn("tests still fail", result["patch"]["error"])
         self.assertEqual((self.box.pending(), git(self.repo, "branch", "--list", "immunity/*")), ([], ""))
 
-    def test_a_day_has_room_for_a_few_repairs_and_the_operator_can_stop_them(self):
+    def test_a_day_has_room_for_a_few_repairs(self):
         self.report(self.attack())
-        self.engine.config["patch"]["daily"] = 0
-        defender = self.defender(Coder())
-        defender._queue_repair()
-        self.assertEqual(defender.inbox.counts(), {})
+        self.engine.config["patch"]["daily"] = 1
+        defender = self.defender(Coder([("I could not find it.", {}), ("Weak spot 1: fixed", {"app.py": FIXED})]))
+        self.assertEqual(weak_spots.repair(defender)["patch"]["error"], "coder made no changes")
+        self.report(self.attack("203.0.113.8"))
         self.assertIn("today", weak_spots.repair(defender)["error"])
+        self.assertTrue(weak_spots.repair(defender, [self.spot()])["patch"]["ok"])      # by hand there is always room
+
+    def test_repairs_start_by_themselves_only_if_the_operator_says_so(self):
+        self.report(self.attack())
+        told = self.told()
+        for daily in (0, None, "4", True, -1, 2.5):
+            with self.subTest(daily=daily):
+                self.engine.config["patch"]["daily"] = daily
+                defender = self.defender(Coder())
+                defender._queue_repair()
+                self.assertEqual(defender.inbox.counts(), {})
+        self.assertEqual(len(told), 1)
+        self.assertIn("immunity spots repair", told[0])
+        self.engine.config["patch"].pop("daily")
+        self.assertTrue(weak_spots.repair(self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED})])), [self.spot()])["patch"]["ok"])
 
     def test_requests_are_kept_from_a_model_that_may_not_see_events(self):
         spot = self.report(self.attack())
         roster = self.defender(Coder()).roster
+        self.assertIn("private/ledger.txt", weak_spots.brief(roster, [spot], "patch"))
         roster.gateway.sees = lambda name, data: False
-        self.assertNotIn("a request that", weak_spots.brief(roster, [spot], "patch"))
+        brief = weak_spots.brief(roster, [spot], "patch")
+        self.assertNotIn("ledger", brief)       # nor in what a model wrote about them
+        self.assertIn("page: /files/download\n  kind: input names a file", brief)
+        found = {"title": "Name is joined to a folder", "file": "app.py", "line": 2, "cwe": "CWE-22", "why": "dot-dot", "page": "/read"}
+        weak_spots.learn(self.engine, [found], "m")
+        for told in (found, weak_spots.listing(self.engine)[-1]):
+            self.assertIn("title: Name is joined to a folder", weak_spots.brief(roster, [told], "patch"))
 
 
 class Operator(Case):
@@ -384,6 +630,7 @@ class Operator(Case):
         self.assertEqual(self.run_cli("reopen", spot["id"])[0], 0)
         self.assertEqual(self.spot()["state"], "open")
         self.assertEqual(self.run_cli("dismiss", "weak_nothing")[0], 1)
+        self.assertIn("patch.daily", self.run_cli("list")[1])
 
 
 if __name__ == "__main__":
