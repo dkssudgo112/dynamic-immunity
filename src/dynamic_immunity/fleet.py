@@ -368,8 +368,9 @@ class Hub:
                 if event.get("outcome"):
                     store.set_outcome(str(event["id"])[:64], str(event["outcome"])[:16])
                 if event["flagged"] and strong.intersection(rules):
-                    # As on the machine that saw it: what this client sent before is no sample of normal traffic.
-                    store.drop_corpus(principals=[str(event["principal"])[:200]])
+                    # As on the machine that saw it: what this client sent before is no sample of normal traffic, but
+                    # evidence of what it got through, also on the other machines.
+                    store.take_corpus(str(event["principal"])[:200], str(event.get("incident", ""))[:40])
                 taken["events"] += 1
             for incident in _dicts(push.get("incidents"))[:EVENTS_AT_ONCE]:
                 try:

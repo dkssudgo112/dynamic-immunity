@@ -171,6 +171,18 @@ class Fleet(unittest.TestCase):
         samples = [json.loads(payload)["view"]["path"] for payload in store.corpus("server")]
         self.assertEqual(samples, ["/projects/7"])
 
+    def test_what_a_client_got_through_on_another_node_is_kept_when_it_is_caught(self):
+        self.request(self.b, "/export?reach=team&stage=closed", "203.0.113.5", status=200)      # nothing objected there
+        self.settle()
+        self.request(self.a, "/export?reach=team&stage=draft", "203.0.113.5", status=200)       # nor here
+        decision = self.request(self.a, ATTACK, "203.0.113.5")
+        self.settle()
+        store = self.hub_engine.store
+        self.assertEqual(store.corpus("server"), [])
+        passed = store.passed_before(decision.incident, "ip:203.0.113.5", self.now)
+        self.assertEqual([json.loads(row["payload"])["view"]["target"] for row in passed],
+                         ["/export?reach=team&stage=closed", "/export?reach=team&stage=draft"])
+
     def test_counts_and_disputes_arrive_once_when_an_answer_is_lost(self):
         self.hub_engine.store.save_antibody(self.rule())
         self.hub_engine.bump_rules()
