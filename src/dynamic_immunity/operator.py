@@ -17,7 +17,8 @@ def read_only(args):
     command = getattr(args, "command", None)
     if command in ("status", "incidents"):
         return True
-    actions = {"antibody": ("list", "show"), "keep": ("list",), "approvals": ("list", "show"), "mcp": ("pins",)}
+    actions = {"antibody": ("list", "show"), "keep": ("list",), "approvals": ("list", "show"), "mcp": ("pins",),
+               "spots": ("list",)}
     if isinstance(command, str) and command in actions:
         return args.action in actions[command]
     return (command in ("respond", "virtual", "watch") and getattr(args, "task", None) == "status"

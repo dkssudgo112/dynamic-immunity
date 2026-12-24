@@ -267,15 +267,26 @@ The cache refreshes after an hour. Upon refresh failure a cache younger than 24 
 ## Code fixes
 
 ```json
-"patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"]}
+"patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"],
+          "source": "/srv/my-app"}
 ```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `test_command` | none | runs the project's tests on a drafted fix. Without it a draft reaches you untested |
+| `deploy_command` | none | runs after the merge |
+| `timeout` | `1800` | seconds for one turn of the author, one run of the tests or one deployment |
+| `source` | the folder of the last survey | where the code is, for the repair of [weak spots](defender.md#weak-spots) |
+| `daily` | `0` | how many repairs may start by themselves in a day once a client has shown a weakness. Each costs calls to a model |
 
 ```bash
 immunity survey ./my-app
 immunity patch draft --repo ./my-app --weakness 0
 ```
 
-A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there. The approval request carries the summary, the diff statistics and the test result. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted.
+A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there. The approval request carries the summary, the diff statistics, the test result, and whether the tests that came with the fix fail without it. It stays open for seven days. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted. If the code has changed since the draft, the tests run once more on both together before the merge.
+
+`immunity spots repair` drafts a fix for what clients have shown. The author then reads their requests, marked as untrusted text. **The tests run what that model wrote, with the rights of the guard's account.** Variables that look like credentials are left out of their environment, but files that the account can read are not out of reach. Let `test_command` start a container where that matters. A test that needs a credential gets it from the command: `["env", "DB_PASSWORD=test", "pytest", "-q"]`.
 
 ## Running it as a service
 

@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, knowledge, notify, project
+from .. import dreaming, knowledge, notify, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import capability, example_view
@@ -121,6 +121,9 @@ class Defender:
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
         self._objections: dict[str, str] = {}
+        self._repair_due = False
+        self._mending: threading.Thread | None = None
+        self._counting = threading.Lock()
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
@@ -161,7 +164,22 @@ class Defender:
         if not self.inbox.acquire(self.owner):
             return {"skipped": "another worker holds the inbox"}
         with self.inbox.heartbeat(self.owner):
-            return self._drain(max_items)
+            summary = self._drain(max_items)
+        if self._repair_due:
+            self.inbox.release(self.owner)      # so that another worker sees to what comes in meanwhile
+            result = self.mend()
+            for handled in (h for h in summary["handled"] if h["kind"] == "repair"):
+                handled["result"] = result
+        return summary
+
+    def mend(self) -> dict[str, Any]:
+        """Draft the repairs that are due. That takes minutes to hours, so it runs beside the inbox and not in it."""
+        self._repair_due = False
+        try:
+            return weak_spots.repair(self)
+        except Exception as exc:
+            notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
+            return {"error": f"{type(exc).__name__}: {exc}"}
 
     def _drain(self, max_items: int) -> dict[str, Any]:
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
@@ -243,6 +261,9 @@ class Defender:
                                 configured = True
                             if configured:
                                 self._drain(3)
+                                if self._repair_due and not (self._mending and self._mending.is_alive()):
+                                    self._mending = threading.Thread(target=self.mend, name="immunity-repair", daemon=True)
+                                    self._mending.start()
                         delay = interval
                     except (sqlite3.OperationalError, OSError) as exc:
                         # Do not spin on an unavailable database or lose the worker.
@@ -360,6 +381,7 @@ class Defender:
                 # Coalesce bursts. A client cannot advance the classroom, choose
                 # its examples or force a model call by triggering this job.
                 self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
+            self._queue_repair()
             return result
         if kind == "cycle":
             if any(isinstance(c, dict) and c.get("arena_response")
@@ -369,6 +391,8 @@ class Defender:
             self._objections = {}
             changed = lifecycle.cycle(self.engine, reviewer=self._promotion_reviewer())
             changed["refined"] = [new for old, why in self._objections.items() if (new := self.refine(old, why))]
+            weak_spots.review(self.engine)
+            self._queue_repair()
             from .. import outcomes
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
@@ -395,6 +419,9 @@ class Defender:
             return changed
         if kind == "patrol":
             return self.patrol()
+        if kind == "repair":
+            self._repair_due = True
+            return {"started": True}
         if kind == "advisory":
             from ..feeds.news import coordinates
             advisory = coordinates(payload)
@@ -454,6 +481,15 @@ class Defender:
             from ..sensors.configured import run_configured
             return run_configured(self.engine)
         return {"ignored": kind}
+
+    def _queue_repair(self) -> None:
+        """A client showed a weakness and nobody has a repair in hand. Without a model there is nobody to draft one."""
+        if not (self.engine.config["learning"]["enabled"] and self.roster):
+            return
+        if not weak_spots.daily(self.engine):
+            weak_spots.announce(self)
+        elif job := weak_spots.job(self.engine):
+            self.inbox.put("repair", source=job)
 
     def _research_provider(self, manual=False):
         options = self.engine.config["learning"]
@@ -553,13 +589,14 @@ class Defender:
     # ── budget ────────────────────────────────────────────
     def _spend(self) -> bool:
         day = time.strftime("%Y-%m-%d")
-        used = self.engine.store.get("defender_runs", {})
-        if used.get("day") != day:
-            used = {"day": day, "runs": 0}
-        if used["runs"] >= int(self.settings["daily_runs"]):
-            return False
-        used["runs"] += 1
-        self.engine.store.put("defender_runs", used)
+        with self._counting:        # a repair spends beside the inbox
+            used = self.engine.store.get("defender_runs", {})
+            if used.get("day") != day:
+                used = {"day": day, "runs": 0}
+            if used["runs"] >= int(self.settings["daily_runs"]):
+                return False
+            used["runs"] += 1
+            self.engine.store.put("defender_runs", used)
         return True
 
     # ── investigating an incident ─────────────────────────
@@ -677,10 +714,14 @@ class Defender:
                 ended = "ran out of time"
                 break
 
+        # A run that ends while the model corrects a detail of its conclusion has a conclusion.
+        toolbox.finished = toolbox.finished or toolbox.concluded
         verdict = toolbox.finished or {
             "verdict": "suspicious", "confidence": 0.3,
             "summary": f"The run ended before a conclusion ({ended}). Actions already taken stay in place.",
         }
+        if verdict["verdict"] != "benign":
+            self._unreported(toolbox.actions)
         store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
                               actions=toolbox.actions, reviewed_events=incident["events"])
         if toolbox.finished and verdict["verdict"] == "benign":
@@ -708,6 +749,17 @@ class Defender:
                                fields={"confidence": verdict["confidence"], "model": ", ".join(providers)})
         return {"incident": incident_id, **verdict, "actions": toolbox.actions, "steps": len(steps),
                 "ended": ended, "models": providers}
+
+    def _unreported(self, actions: list[dict[str, Any]]) -> None:
+        """A rule written from requests that got through names a weakness, also when the run ended before it was reported."""
+        store = self.engine.store
+        known = {s["page"] for s in weak_spots.listing(self.engine)}
+        for record in [store.antibody(a["id"]) for a in actions if a["tool"] == "propose_antibody"]:
+            rows = [row for row in map(store.event, record["evidence"] if record else []) if row and unnoticed.arrived(row)
+                    and capability(json.loads(row["payload"]).get("view", {})) not in known]
+            if rows:
+                weak_spots.report(self.engine, rows, kind="other", title=str(record["rule"].get("title", "")), why=record["note"],
+                                  by=str(record["rule"].get("_author", "")))
 
     def _without_model(self, incident: dict[str, Any], why: str) -> dict[str, Any]:
         proposed = synthesize.synthesize(self.engine, incident["surface"])
@@ -1092,6 +1144,7 @@ class Defender:
         stored = {"stack": str(profile.get("stack", ""))[:300], "routes": clean(profile.get("routes")),
                   "weaknesses": weaknesses, "notes": str(profile.get("notes", ""))[:1500], "root": str(root),
                   "by": by, "ts": self.engine.clock()}
+        weak_spots.learn(self.engine, weaknesses, by)
         store.put("self_profile", stored)
         if not self.roster.gateway.grant(by, "propose"):
             return {"by": by, "stack": stored["stack"], "routes": len(stored["routes"]),
@@ -1154,7 +1207,13 @@ class Defender:
 
     # ── people's answers ──────────────────────────────────
     def execute_approval(self, resolved: dict[str, Any]) -> dict[str, Any]:
-        """Carry out what a person approved. Only actions registered here can be approved into running."""
+        """Carry out what a person decided, and tell the weak spots that waited for it."""
+        result = self._execute(resolved)
+        weak_spots.decided(self.engine, resolved, result)
+        return result
+
+    def _execute(self, resolved: dict[str, Any]) -> dict[str, Any]:
+        """Only actions registered here can be approved into running."""
         if resolved.get("kind") == "waf-enforcement":
             from .. import waf_policy
             return waf_policy.resolve(self.engine, self.outbox, resolved)
@@ -1174,6 +1233,9 @@ class Defender:
             from ..immune import observer
             return observer.resolve(self.engine,self.outbox,resolved)
         if resolved.get("decision") != "approved":
+            if isinstance(resolved.get("payload"), dict) and resolved["payload"].get("action") == "patch":
+                from ..ops import patch
+                patch.decline(self.engine, resolved["payload"])
             return {"approval": resolved.get("id"), "decision": resolved.get("decision"), "done": False}
         if self.outbox is not None and not self.outbox.verify(resolved):
             notify.emit(self.engine.home, "approval-tampered", {"id": resolved.get("id")})
@@ -1209,6 +1271,7 @@ class Defender:
                 "hypotheses": hypotheses.health(self.engine),
                 "control": self.engine.store.get("control_last"),
                 "practice": self.engine.store.get("arena_last"),
+                "weak_spots": weak_spots.counts(self.engine),
                 "dreaming": dreaming.health(self.engine), "worker": self.inbox.health(),
                 "inbox": self.inbox.counts(), "timers": self.inbox.timers(),
                 "runs_today": (self.engine.store.get("defender_runs", {}) or {}).get("runs", 0)}

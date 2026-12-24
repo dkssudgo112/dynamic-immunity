@@ -2,7 +2,7 @@
 
 [English](cli.md) · **한국어** · [Dynamic Immunity](../README.ko.md) · [사용 설명서](README.ko.md) · [onboard](cli-onboard.ko.md) · [control](cli-control.ko.md)
 
-현재 소스 트리에는 최상위 명령이 63개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
+현재 소스 트리에는 최상위 명령이 66개 있습니다. 이 문서에서는 기본 명령과 AI 프로필, WAF를 다룹니다. [제품 연동](cli-onboard.ko.md) 하위 명령 80개와 [현장 제어](cli-control.ko.md) 하위 명령 49개는 별도 문서에서 확인할 수 있습니다.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -20,7 +20,7 @@ immunity proxy --help
 | [에이전트 보호](#에이전트-보호) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI 프로필](#ai-프로필) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [사건 대응](#사건-대응) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`contract`](#contract) · [`canary`](#canary) |
+| [승인과 업데이트](#승인과-업데이트) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`spots`](#spots) · [`contract`](#contract) · [`canary`](#canary) |
 | [학습과 평가](#학습과-평가) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [오프라인 검토](#오프라인-검토) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [기업 시스템 연동](#기업-시스템-연동) | [`onboard`](#onboard) · [`control`](#control) |
@@ -686,6 +686,18 @@ immunity respond status NAME [--case ID] [--html FILE]
 | `--all` | 최근 점검에서 나온 결함을 변경 하나로 모두 수정 |
 
 테스트가 실패하거나 다른 AI가 반대하면 패치를 작성한 AI에 그 내용을 돌려보내 최대 세 번까지 고칩니다. 승인 요청에는 마지막 테스트 결과와 검토 의견이 나옵니다. 검토하는 AI도 소스 코드를 읽으므로, [AI 게이트웨이](ai-gateway.ko.md)를 쓴다면 `survey` 역할에 배정된 프로필에만 검토를 맡깁니다.
+
+### `spots`
+
+코드 점검에서 찾았거나 공격에서 드러난 약점을 확인하고, 코딩 AI에 수정안 작성을 맡기거나 목록에서 뺍니다.
+
+`immunity spots [OPTIONS] [{list,show,repair,dismiss,reopen}] [ID]`
+
+| 옵션 | 동작과 값 |
+|---|---|
+| `--json` | 기계 처리용 JSON 출력 |
+
+`list`는 약점마다 ID와 페이지, 상태, 지금까지 시도한 수정 내역을 보여 줍니다. `show`는 약점을 드러낸 요청까지 출력합니다. `repair`를 실행하면 코딩 AI가 소스 수정안을 작성합니다. AI가 수정안을 만들지 못하거나 사람이 거절하면 그 페이지에만 적용할 [입력 약속](#contract)을 대신 제안합니다. 어느 쪽이든 사람이 승인해야 적용됩니다. ID 없이 실행하면 실제로 뚫린 약점부터 한 번에 8개까지 처리합니다. 의도한 동작이라면 `dismiss`로 그 약점을 목록에서 빼고, 다시 넣으려면 `reopen`을 실행합니다. 상태별 뜻과 공격 뒤에 수정안을 자동으로 작성하게 하는 설정은 [약점 목록 설명](defender.md#weak-spots)(영문)에 있습니다.
 
 ### `contract`
 

@@ -53,7 +53,8 @@ class Inbox:
 
     def claim(self, owner: str | None = None) -> dict[str, Any] | None:
         rows = self.store._all("SELECT * FROM inbox WHERE state = 'pending' ORDER BY "
-                               "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 WHEN 'review-question' THEN 2 ELSE 3 END, "
+                               "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 WHEN 'review-question' THEN 2 "
+                               "WHEN 'repair' THEN 4 ELSE 3 END, "      # minutes of work; whoever attacks now comes first
                                "id LIMIT 1")
         if not rows:
             return None

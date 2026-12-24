@@ -14,7 +14,7 @@ import secrets
 import time
 from typing import Any, Callable
 
-from .. import decoys, notify
+from .. import decoys, notify, weak_spots
 from ..engine import STAGES, Engine
 from ..immune import lifecycle, unnoticed
 from ..immune.verify import also_refuses, capability, example_view, replay_from_store
@@ -61,8 +61,9 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
     else:
         what = json.dumps({k: v for k, v in view.items() if k != "signal"})[:200]
         extra = {"signal": view.get("signal", "")}
-    return {"id": row["id"], "t": round(row["ts"] - (base or row["ts"]), 1), "action": row["action"],
-            "stage": row["stage"], "rules": [r for r in row["rules"] if not r.startswith("observe:")][:6],
+    vetoed = row.get("outcome") == "refused"       # by the application firewall behind the engine
+    return {"id": row["id"], "t": round(row["ts"] - (base or row["ts"]), 1), "action": "deny" if vetoed else row["action"],
+            "stage": row["stage"], "rules": [r for r in row["rules"] if not r.startswith("observe:")][:6] + ["firewall"] * vetoed,
             "what": wrap(what, 400), **extra}
 
 
@@ -81,7 +82,9 @@ class Toolbox:
         self.author = ""
         self.actions: list[dict[str, Any]] = []
         self.finished: dict[str, Any] | None = None
+        self.concluded: dict[str, Any] | None = None    # the verdict of a finish that has a detail to correct
         self._blocked: set[str] = set()
+        self._corrected = False
         self._tools: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
             "get_incident": (self._get_incident, '{"incident": "inc_..."}  The incident and its events in order.'),
             "get_timeline": (self._get_timeline,
@@ -114,7 +117,9 @@ class Toolbox:
                                  '{"kind": "release", "principal": "...", "title": "...", "details": "..."}  Ask a person to '
                                  "decide something you are not allowed to do, such as releasing a client blocked by mistake."),
             "finish": (self._finish,
-                       '{"verdict": "attack|suspicious|benign", "confidence": 0.0-1.0, "summary": "two or three sentences for the operator"}  End the run.'),
+                       '{"verdict": "attack|suspicious|benign", "confidence": 0.0-1.0, "summary": "two or three sentences for the operator", '
+                       '"weaknesses": [{"kind": "' + "|".join(weak_spots.KINDS) + '", "title": "...", "why": "...", "evidence": ["event ids"]}]}  '
+                       "End the run. weaknesses is what has to be repaired in the application itself; [] when nothing has to."),
         }
 
     def spec(self) -> str:
@@ -158,6 +163,9 @@ class Toolbox:
         largest = largest_answers(self.engine, rows + passed) if incident["surface"] == "server" else {}
         if largest:
             result["largest_ordinary_answer_bytes"] = largest
+        spots = weak_spots.here(self.engine, rows + passed) if incident["surface"] == "server" else []
+        if spots:
+            result["known_weak_spots_here"] = spots
         recent_seconds = float((self.engine.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
         if recent_seconds > 0 and incident["surface"] == "server":
             seen = {r["id"] for r in rows}
@@ -266,7 +274,7 @@ class Toolbox:
 
     # ── tighten ───────────────────────────────────────────
     def _room(self) -> str | None:
-        if len(self.actions) >= MAX_TIGHTEN:
+        if sum(a["tool"] != "report_weakness" for a in self.actions) >= MAX_TIGHTEN:
             return f"this run has already taken {MAX_TIGHTEN} actions; finish and let the next run continue"
         return None
 
@@ -458,6 +466,25 @@ class Toolbox:
         self.actions.append({"tool": "request_approval", "id": approval, "kind": kind})
         return {"approval": approval, "state": "waiting for a person"}
 
+    def _weaknesses(self, given: Any) -> str:
+        """Put on record what the application gives away. What is wrong with the list, or an empty string."""
+        items = [w for w in given if isinstance(w, dict)][:8] if isinstance(given, list) else []
+        found, unknown = [], []
+        for item in items:
+            named = item["evidence"] if isinstance(item.get("evidence"), list) else []
+            rows = [row for row in map(self.engine.store.event, map(str, named[:40])) if row and row["surface"] == "server" and not row["drill"]]
+            if rows:
+                found.append((item, rows))
+            else:
+                unknown.append(str(item.get("title", ""))[:80])
+        for item, rows in found if not self.grants or self.grants(self.author, "propose") else ():
+            for spot in weak_spots.report(self.engine, rows, kind=str(item.get("kind", "")), title=str(item.get("title", "")),
+                                          why=str(item.get("why", "")), by=self.author):
+                if spot["id"] not in {a.get("id") for a in self.actions}:
+                    self.actions.append({"tool": "report_weakness", "id": spot["id"], "page": spot["page"], "kind": spot["kind"],
+                                         "title": spot["title"][:120], "state": spot["state"]})
+        return "a weakness needs the ids of recorded requests to a server page as evidence: " + "; ".join(unknown) if unknown else ""
+
     def _finish(self, args: dict[str, Any]) -> dict[str, Any]:
         verdict = str(args.get("verdict", "suspicious"))
         if verdict not in ("attack", "suspicious", "benign"):
@@ -469,5 +496,10 @@ class Toolbox:
                 confidence = 0.5
         except (OverflowError, TypeError, ValueError):
             confidence = 0.5
-        self.finished = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
+        self.concluded = {"verdict": verdict, "confidence": confidence, "summary": str(args.get("summary", ""))[:1200]}
+        problem = self._weaknesses(args.get("weaknesses"))
+        if problem and not self._corrected:
+            self._corrected = True
+            return {"error": problem + ". Correct it and call finish again."}
+        self.finished = self.concluded
         return {"finished": True}

@@ -348,7 +348,10 @@ class GuardHandler(BaseHTTPRequestHandler):
 
         if waf_status in (403, 503) and engine.config["mode"] != "observe":
             if event is not None:
-                engine.not_forwarded(event.id)
+                try:
+                    engine.not_forwarded(event.id)
+                except Exception:       # the refusal stands, whatever became of its record
+                    pass
             ref = event.id[:12] if event is not None else ""
             error = "request blocked" if waf_status == 403 else "inspection unavailable"
             self._reply(waf_status, {"Content-Type": "application/json"},

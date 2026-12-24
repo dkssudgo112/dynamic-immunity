@@ -59,6 +59,7 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
 | Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite the rule from the objection and observe again: a survey rule once it has met requests, a rule from an attack up to twice |
+| A client has shown a weakness, with `patch.daily` set | draft a fix of the code, else an input contract for that page | request for approval |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
 ### Attacks that nothing objected to
@@ -70,13 +71,38 @@ A built-in rule knows how an injection looks. It does not know that a wide expor
 - Each reason is shown once per client. What the model lets pass can become ordinary use later, like anything else that client does.
 - An investigation that finds a client harmless takes back what patrol did, if nothing else objected in the meantime. One that finds an attack takes the client's requests out of the sample of normal traffic.
 
+### Weak spots
+
+A learned rule knows the requests it was written from, and the flaw behind them stays in the code. So the guard keeps a list of weak spots: what the survey found in the source, and what an investigation reported, with the requests that showed it. `immunity spots` prints it.
+
+| State | Meaning |
+|---|---|
+| `known` | found by reading the source; nobody has tried it yet |
+| `suspected` | somebody tried it and was refused; whether the code would have held is not known |
+| `open` | requests got through, and at least one of them would get through again |
+| `guarded` | the guard refuses all of them now; the code is as it was |
+| `waiting` | a person has a repair in front of them |
+| `repaired` | the repair is merged |
+| `cleared` | the author of a fix read the code and found nothing wrong there |
+| `dismissed` | the operator says that this is what the page is for |
+
+`immunity spots repair` has a coding agent draft a [fix of the code](deployment.md#code-fixes). If none comes about, or a person declines it, the next attempt is an [input contract](cli.md#contract) for that page only. Each waits seven days for a person's approval. No contract can say whose record a number belongs to, so for such a weakness the operator gets a message instead.
+
+- By default a repair starts when the operator asks for it, and a message says so once for every weak spot that let requests through. With [`patch.daily`](deployment.md#code-fixes) above zero, up to that many drafts a day start by themselves. They run beside the investigations, so an attack in the meantime does not have to wait.
+- The tests that come with a fix have to fail without it. If they do not, they go back to the author, and the approval request says what they are worth.
+- What failed once is tried again only after something new got through. When a repaired page gives way again, its spot opens again, and the next author reads that the first fix did not hold.
+- An author may find that the code withstands the requests. If any of them got through, the operator is told: one model has said so, after it had read what the client wrote.
+- The author reads the recorded requests as untrusted text. A model that may not see events gets neither the requests nor what another model wrote about them ([AI gateway](ai-gateway.md)).
+
+Whether repairs stop more of the later attacks than learned rules do has not been measured yet.
+
 ## Its tools
 
 - Read: `get_incident`, `get_timeline`, `search_events`, `list_antibodies`, `get_profile`
 - Test: `replay_rule`
 - Tighten: `escalate`, `propose_antibody`, `add_decoy`, `raise_fever`
 - People: `notify_operator`, `request_approval`
-- End: `finish`
+- End: `finish`, with the weaknesses that have to be repaired in the application itself
 
 There is no tool that releases a client, retires a rule, changes configuration, runs a command or reads a file. Those are operator commands.
 

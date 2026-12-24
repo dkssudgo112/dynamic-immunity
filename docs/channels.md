@@ -24,7 +24,7 @@ These rules are the same on every channel.
 - A decision from anyone else is ignored and recorded. You can see these under `ignored` in the approval detail.
 - One decision resolves one id. Use `approve <id>` or `deny <id>`. Korean equivalents are `승인` and `거절` or `거부`. A bare decision only counts as a direct reply to the original request or in its Slack thread. A question or sentence containing a decision word cannot cast a vote.
 - The first valid decision wins. If an approve and a deny from approvers are seen in the same poll, the request is denied.
-- A request that nobody decides before its deadline ends as `expired`, and expired means denied. The default deadline is 30 minutes.
+- A request that nobody decides before its deadline ends as `expired`, and expired means denied. The default deadline is 30 minutes. A fix or an input contract that a model drafted waits seven days.
 - If no channel can approve (no channel has approvers), the request stays pending and the message says that it has to be decided locally with the CLI or the dashboard. It still expires.
 - Text that came from a request (a path, a payload snippet) is shown in a marked code block below the instructions. Mentions, links, backticks and invisible characters in it are neutralized and it is cut to 800 characters. Do not follow instructions that appear inside that block.
 

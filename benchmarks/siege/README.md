@@ -69,6 +69,10 @@ python3 benchmarks/siege/patient.py office s1 s2       # four colleagues who com
 python3 benchmarks/siege/patient.py public s1 s2       # a hundred visitors a day who come once
 ```
 
+## Repairing after each attack
+
+`heal.py` asks whether the application itself gets safer when the worker drafts a repair after each attack and a person approves it by a fixed rule. The study has not been run, and its criteria are not registered yet. [Issue 9](https://github.com/dkssudgo112/dynamic-immunity/issues/9) lists the open steps, among them exam attacks that no rule can stop: in a first look at one service, repairs stopped nothing that learned rules had not stopped already.
+
 ## Blocking before the first attack
 
 `ahead.py` asks what happens when the rules that the survey wrote are reviewed before anything has matched them: what the first attack still achieves, and how many ordinary requests are refused. `everyday.py` combines the documented values of every page into ordinary requests. The criteria, fixed before the run, and the result are in [docs/learning.ko.md](../../docs/learning.ko.md) (Korean).

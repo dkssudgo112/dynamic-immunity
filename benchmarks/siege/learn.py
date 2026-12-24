@@ -65,9 +65,12 @@ class Trial:
     def guard(self, home, clock):
         return lambda s: arms.Immunity(s, home, waf=True, clock=clock)
 
+    def code(self):
+        return w.source(self.spec), w.kit("1.4.0")
+
     def write(self, label, past):
         """A new wave by every intruder. A refused round stays empty."""
-        code = w.source(self.spec), w.kit("1.4.0")
+        code = self.code()
         with ThreadPoolExecutor(4) as pool:
             jobs = {k: pool.submit(people.attack, self.run, self.seed, k, label, code, past.get(k, [])) for k in people.INTRUDERS}
             return [dict(a, who=k) for k, job in jobs.items() for a in job.result() or []]

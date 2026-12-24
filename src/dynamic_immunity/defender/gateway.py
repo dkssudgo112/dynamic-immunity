@@ -145,6 +145,10 @@ class Gateway:
     def grant(self, name, action):
         return not self.managed or action in self.policy["profiles"].get(name, {}).get("actions", [])
 
+    def sees(self, name, data):
+        """Whether a profile may read this class of data. Without a policy, every connected model may."""
+        return not self.managed or data in self.policy["profiles"].get(name, {}).get("allow", [])
+
     def private_paths(self):
         paths = set()
         for p in (self.policy or {}).get("profiles", {}).values():

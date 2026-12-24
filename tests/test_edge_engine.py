@@ -238,6 +238,11 @@ class Pair:
                               {"ok": True})
         self.after()
 
+    def not_forwarded(self, event):
+        self.engine.not_forwarded(event.id)
+        self.case.assertEqual(self.ask({"op": "not_forwarded", "t": self.script.now, "id": event.id}), {"ok": True})
+        self.after()
+
     def after(self):
         """The Rust engine narrowed a rule: publish the rules again, as a Python process would."""
         self.steps += 1
@@ -1030,6 +1035,23 @@ class TheTwoEnginesAgree(unittest.TestCase):
         self.assertEqual([sample.get("answer") for sample in kept][:8], [403, 0, None, 2**40, 5, 7, 8, 9])
         self.assertEqual([len(sample.get("respelled", [])) for sample in kept][:8], [1, 1, 1, 0, 20, 1, 2, 0])
         self.assertTrue(any(json.loads(row["payload"]).get("respelled") == ["stage"] for row in rows(dumped, "events")))
+
+    def test_what_the_firewall_behind_the_engine_refused(self):
+        pair = Pair(self, None, lambda control: antibody(control, "ob_export", EXPORT, state="observing", origin="defender"))
+        ordinary, _ = pair.request("/projects/1")                   # leaves no event behind
+        pair.not_forwarded(ordinary)
+        observed, _ = pair.request("/api/export?fmt=raw")
+        pair.not_forwarded(observed)
+        pair.not_forwarded(observed)                                # reported twice is nothing new
+        caught, _ = pair.request(SQLI, ip="198.51.100.1")
+        pair.advance(30)
+        watched, decision = pair.request("/loans?stage=open", ip="198.51.100.1")
+        self.assertEqual((decision.action, decision.stage), ("allow", "watch"))
+        pair.not_forwarded(watched)
+        dumped = pair.finish()
+        self.assertEqual({row["id"]: row["outcome"] for row in rows(dumped, "events")},
+                         {observed.id: "refused", caught.id: "", watched.id: "refused"})
+        self.assertEqual((rows(dumped, "corpus"), rows(dumped, "antibodies")[0]["benign_matches"]), ([], 0))
 
     def test_samples_without_windows_and_without_learning(self):
         for learning, expected in (({"normal_window_seconds": 0, "corpus_size": 5, "corpus_per_client": 4}, 5),

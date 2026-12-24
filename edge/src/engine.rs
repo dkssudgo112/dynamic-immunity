@@ -1435,6 +1435,11 @@ impl Engine {
         }
     }
 
+    /// Until when a request may wait, if there is a limit.
+    fn deadline(wait: f64) -> Option<Instant> {
+        if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None }
+    }
+
     /// How long a statement may still wait for a lock on the store: what is left of the request's time.
     fn left(deadline: Option<Instant>) -> Option<Duration> {
         deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()))
@@ -1445,7 +1450,7 @@ impl Engine {
         // `server.max_wait_ms` in all: for a connection to the store, for its client's lock, for
         // its turn to write. One that would wait longer gets what stands without the store.
         let wait = self.in_force().config.max_wait;
-        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
+        let deadline = Engine::deadline(wait);
         let Some(_inside) = self.door.enter(deadline) else {
             return Ok(self.no_time(&self.in_force(), event, now));
         };
@@ -1763,21 +1768,44 @@ impl Engine {
     }
 
     // ── after the request was answered ────────────────────
-    /// A downstream veto has no upstream status, penalty or normal sample.
+    /// A downstream veto has no upstream status, penalty or normal sample. This engine let the request through, so
+    /// without a word on its record it would read as one that arrived.
     pub fn not_forwarded(&self, event_id: &str) {
-        self.pending.take(event_id);
+        if self.pending.take(event_id).is_none_or(|waiting| !waiting.stored) {
+            return;
+        }
+        let now = self.world.now();
+        self.noted(now, catch_unwind(AssertUnwindSafe(|| self.not_forwarded_at(event_id, now))));
+    }
+
+    fn not_forwarded_at(&self, event_id: &str, now: f64) -> Outcome<()> {
+        let mut seat = self.seat();
+        self.ready(&mut seat)?;
+        let published: &Published = &seat.published;
+        let Some(reader) = &seat.db else { return Err(Fault("no connection to the store".to_string())) };
+        let deadline = Engine::deadline(published.config.max_wait);
+        reader.wait_at_most(Engine::left(deadline));
+        let mut work = Work::new(self, published, reader, seat.watch.as_ref(), now, false, Vec::new(), deadline);
+        work.begin()?;
+        work.db()?.set_outcome(event_id, "refused")?;
+        work.commit()
+    }
+
+    /// What became of writing an outcome down. The request has been answered by now, so nobody waits for it.
+    fn noted(&self, now: f64, done: std::thread::Result<Outcome<()>>) {
+        match done {
+            Ok(Ok(())) => {}
+            Ok(Err(fault)) if store_busy(&fault) => self.unrecorded(&self.in_force(), now),
+            Ok(Err(fault)) => self.note_failure(now, &fault.0),
+            Err(_) => self.note_failure(now, "panic"),
+        }
     }
 
     /// Report how an allowed request turned out: the status of the response and its length in bytes, or
     /// just that it went well.
     pub fn feedback(&self, event_id: &str, status: Option<u16>, ok: Option<bool>, size: Option<u64>) {
         let now = self.world.now();
-        match catch_unwind(AssertUnwindSafe(|| self.feedback_at(event_id, status, ok, size, now))) {
-            Ok(Ok(())) => {}
-            Ok(Err(fault)) if store_busy(&fault) => self.unrecorded(&self.in_force(), now),
-            Ok(Err(fault)) => self.note_failure(now, &fault.0),
-            Err(_) => self.note_failure(now, "panic"),
-        }
+        self.noted(now, catch_unwind(AssertUnwindSafe(|| self.feedback_at(event_id, status, ok, size, now))));
     }
 
     fn feedback_at(&self, event_id: &str, status: Option<u16>, ok: Option<bool>, size: Option<u64>, now: f64) -> Outcome<()> {
@@ -1786,8 +1814,7 @@ impl Engine {
         let published: &Published = &seat.published;
         let config = &published.config;
         let Some(reader) = &seat.db else { return Err(Fault("no connection to the store".to_string())) };
-        let wait = config.max_wait;
-        let deadline = if wait > 0.0 { Duration::try_from_secs_f64(wait).ok().and_then(|wait| Instant::now().checked_add(wait)) } else { None };
+        let deadline = Engine::deadline(config.max_wait);
         reader.wait_at_most(Engine::left(deadline));
         let waiting = self.pending.take(event_id);
         let waiting = match waiting {

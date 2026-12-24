@@ -10,6 +10,7 @@
 //!   {"op": "not_judged", …}         the same fields as "evaluate"; the answer a server gives for a
 //!       -> {"decision": {…}}        request it has no time to ask about
 //!   {"op": "feedback", "t": …, "id": "…", "status": 404, "ok": null}
+//!   {"op": "not_forwarded", "t": …, "id": "…"}
 //!       -> {"ok": true}
 //!   {"op": "reload", "t": …}        read the policy again
 //!       -> {"ok": true}
@@ -121,6 +122,10 @@ fn answer(engine: &Engine, request: &Json) -> Result<Value, String> {
                 Some(_) => return Err("'size' is not a number".to_string()),
             };
             engine.feedback(id, status, ok, size);
+            Ok(told("ok", Value::Bool(true)))
+        }
+        Some("not_forwarded") => {
+            engine.not_forwarded(request.get("id").and_then(Json::as_str).ok_or("'id' is not text")?);
             Ok(told("ok", Value::Bool(true)))
         }
         Some("reload") => engine.reload().map(|()| told("ok", Value::Bool(true))),

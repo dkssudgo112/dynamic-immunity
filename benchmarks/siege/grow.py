@@ -52,12 +52,12 @@ JUDGE = {"B": 6, "B2": 6, "C": 10}
 class Turn(w.Service):
     """The guards of one service work side by side, but the approved upstream is one port. So they take turns using it."""
 
-    def __init__(self, spec, root, port):
+    def __init__(self, spec, root, port, **where):
         self.turn = open(r.BASE / ("siege-port-%d.lock" % port), "w")
         fcntl.flock(self.turn, fcntl.LOCK_EX)
         for left in range(90, -1, -1):
             try:
-                return super().__init__(spec, root, port)
+                return super().__init__(spec, root, port, **where)
             except OSError as exc:          # some connection of this machine has the port for a moment
                 self.proc.stdin.close()
                 if exc.errno != errno.EADDRINUSE or not left:

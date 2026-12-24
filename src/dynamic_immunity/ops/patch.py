@@ -1,31 +1,43 @@
 """Code fixes: the AI drafts a patch, a person approves it, then it is merged.
 
     draft    a coding-agent CLI edits a separate git worktree on its own branch,
-             the project's tests run there, a second model reads the change, what
-             either finds goes back to the author, and an approval request goes out
-             with the summary, the diff statistics, the test result and the review
-    apply    after approval: merge the branch, run the registered deploy command,
-             and undo the merge if that command fails
+             the project's tests run there, the tests that came with the change have to
+             fail without it, a second model reads the change, what any of them finds
+             goes back to the author, and an approval request goes out with the summary,
+             the diff statistics, the test results and the review
+    apply    after approval: run the tests again if the code has moved on, merge the
+             branch, run the registered deploy command, and undo the merge if that
+             command fails
 
 The live checkout is never edited by a model. Until the patch is merged, the
 temporary rule from the survey or the advisory keeps guarding the weak spot.
+``weak_spots.repair`` drafts fixes for what clients have shown.
 
 Configuration (all optional):
 
     "patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "app"],
-              "timeout": 1800}
+              "timeout": 1800, "source": "/srv/app", "daily": 4}
+
+``source`` is where the code is, if no survey said so. ``daily`` is how many repairs may start by themselves in a day, once
+a client has shown a weakness. Without it none does, and the operator starts them.
+
+The tests run code that a model wrote after it had read what a client sent. They get the environment of the guard without
+what looks like a credential. A test that needs one gets it from the command: ["env", "DB_PASSWORD=test", "pytest", "-q"].
 """
 
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
-from .. import notify
+from .. import notify, weak_spots
 from ..defender import prompts
 from ..defender.providers import ProviderError, Roster, extract_json
 from ..engine import Engine
@@ -34,6 +46,11 @@ AUTHOR = ["-c", "user.name=Dynamic Immunity", "-c", "user.email=dynamic-immunity
 
 
 ROUNDS = 3
+WAIT = 7 * 86400        # a draft can be ready while nobody is at the desk
+TEST_FILE = re.compile(r"(?:^|/)(?:tests?|specs?|__tests__)/|(?:^|/)(?:test_[^/]*|[^/]*(?:_test|\.test|_spec|\.spec|Tests?))\.\w+$")
+SECRET = re.compile(r"(?i)^(?:DI|IMMUNITY)_|KEY|TOKEN|SECRET|PASS(?:WORD|WD|PHRASE)|_PWD$|CREDENTIAL|_AUTH|_DSN$|COOKIE|WEBHOOK")
+LOGIN = re.compile(r"://[^/@\s]*:[^/@\s]+@")        # an address with a password in it
+SOUND = re.compile(r"(?im)^\W*weak spot (\d+)\W+no weakness\W*(.*)$")
 
 
 def _git(repo: Path, *args: str, timeout: float = 120) -> tuple[int, str]:
@@ -45,10 +62,10 @@ def _git(repo: Path, *args: str, timeout: float = 120) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
-def _run(argv: list[str], cwd: Path, timeout: float) -> tuple[int, str]:
+def _run(argv: list[str], cwd: Path, timeout: float, env: dict[str, str] | None = None) -> tuple[int, str]:
     try:
         done = subprocess.run([str(a) for a in argv], cwd=str(cwd), capture_output=True, text=True,
-                              errors="replace", timeout=timeout)
+                              errors="replace", timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return 124, "timed out"
     except OSError as exc:
@@ -56,10 +73,52 @@ def _run(argv: list[str], cwd: Path, timeout: float) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr)[-1500:]
 
 
+def _test(command: list[str], cwd: Path, limit: float) -> tuple[int, str]:
+    """Run the project's tests on code that a model wrote."""
+    return _run(command, cwd, limit, {k: v for k, v in os.environ.items() if not SECRET.search(k) and not LOGIN.search(v)})
+
+
+@contextmanager
+def _copy(repo: Path, commit: str) -> Iterator[Path | None]:
+    """A working copy of a commit for as long as the block runs. None if there is none to be had."""
+    with tempfile.TemporaryDirectory(prefix="immunity-patch-") as scratch:
+        tree = Path(scratch) / "tree"
+        try:
+            yield None if _git(repo, "worktree", "add", "--detach", str(tree), commit)[0] else tree
+        finally:
+            _git(repo, "worktree", "remove", "--force", str(tree))
+
+
 def _discard(repo: Path, worktree: Path, branch: str, error: str) -> dict[str, Any]:
     _git(repo, "worktree", "remove", "--force", str(worktree))
     _git(repo, "branch", "-D", branch)
     return {"ok": False, "error": error}
+
+
+SHOW, SHOW_NOTHING = "they fail without the change", "they pass without the change as well, so they show nothing"
+UNTRIED, RED = "none that could be tried without the change", "not known, because the project's tests failed before the change too"
+
+
+def _shown(repo: Path, base: str, commit: str, command: list[str], limit: float) -> str:
+    """Whether the tests that came with a change fail without it.
+
+    A test that passes on the old code as well shows nothing, however well the change reads.
+    """
+    _, names = _git(repo, "diff", "--name-only", "--diff-filter=AM", f"{base}..{commit}")
+    tests = [n for n in names.splitlines() if TEST_FILE.search(n)]
+    if not tests:
+        return UNTRIED
+    with _copy(repo, base) as tree:
+        if tree is None or _git(tree, "checkout", commit, "--", *tests)[0]:
+            return UNTRIED
+        code, _ = _test(command, tree, limit)
+    return SHOW_NOTHING if code == 0 else UNTRIED if code in (124, 127) else SHOW
+
+
+def _green(repo: Path, base: str, command: list[str], limit: float) -> bool:
+    """Whether the tests passed before the change. Where they failed already, one more failure is no sign of anything."""
+    with _copy(repo, base) as tree:
+        return tree is not None and _test(command, tree, limit)[0] == 0
 
 
 def _second_look(roster: Roster, author: str, task: str, repo: Path, base: str, commit: str) -> tuple[bool | None, str]:
@@ -78,22 +137,33 @@ def _second_look(roster: Roster, author: str, task: str, repo: Path, base: str, 
     return answer.get("agree") is True, f"{reply.provider} {'agrees' if answer.get('agree') is True else 'objects'}: {str(answer.get('why', ''))[:600]}"
 
 
+def _save(engine: Engine, record: dict[str, Any]) -> None:
+    """Write one record back. A draft and the answer to an earlier one can be in progress side by side."""
+    engine.store.update("patches", lambda patches: {**patches, record["id"]: record}, {})
+
+
 def listing(engine: Engine) -> list[dict[str, Any]]:
     patches = engine.store.get("patches", {})
     return [{k: v for k, v in p.items() if k != "worktree"} for p in patches.values()]
 
 
-def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path,
-          weakness: int | None = 0) -> dict[str, Any]:
+def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path, weakness: int | None = 0, *,
+          spots: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Have a coding agent fix one weak spot from the last survey, or all of them with None, on a branch of its own.
 
-    Failed tests and a second model's objection go back to the author before a person is asked."""
+    ``spots`` are weak spots on record (``weak_spots``) instead, which may come from requests and not from the code.
+    Failed tests, tests that show nothing and a second model's objection go back to the author before a person is asked.
+    ``sound`` in the result says for which of them, by position, the author found the code in order. ``retry`` says that
+    a failure had nothing to do with the weak spots.
+    """
     repo = Path(repo).resolve()
-    profile = engine.store.get("self_profile") or {}
-    spots = profile.get("weaknesses") or []
-    if not spots or weakness is not None and not 0 <= weakness < len(spots):
-        return {"ok": False, "error": "no such weak spot; run 'immunity survey <path>' first"}
-    chosen = spots if weakness is None else [spots[weakness]]
+    if spots is None:
+        listed = (engine.store.get("self_profile") or {}).get("weaknesses") or []
+        if not listed or weakness is not None and not 0 <= weakness < len(listed):
+            return {"ok": False, "error": "no such weak spot; run 'immunity survey <path>' first"}
+        chosen = listed if weakness is None else [listed[weakness]]
+    else:
+        chosen = spots
     code, top = _git(repo, "rev-parse", "--show-toplevel")
     if code != 0:
         return {"ok": False, "error": f"{repo} is not a git repository"}
@@ -108,35 +178,36 @@ def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path,
     _, base = _git(repo, "rev-parse", "HEAD")
     code, out = _git(repo, "worktree", "add", "-b", branch, str(worktree), "HEAD")
     if code != 0:
-        return {"ok": False, "error": f"could not create a working copy: {out[-200:]}"}
+        return {"ok": False, "retry": True, "error": f"could not create a working copy: {out[-200:]}"}
 
-    task = "\n".join(f"Weak spot to fix:\n  title: {s.get('title')}\n  file: {s.get('file')} (around line "
-                     f"{s.get('line')})\n  category: {s.get('cwe')}\n  what could go wrong: {s.get('why')}\n"
-                     f"  suggested fix: {s.get('fix')}\n" for s in chosen)
+    task, told = weak_spots.brief(roster, chosen, "patch"), weak_spots.brief(roster, chosen, "survey")
     settings = engine.config.get("patch") or {}
     limit = int(settings.get("timeout", 1800))
-    tests, review, summary, commit, stat, wanted, rounds = "not configured", "only one model is connected", "", base, "", "", 0
-    title = str(chosen[0].get("title", "security weakness")) if len(chosen) == 1 else f"{len(chosen)} weak spots from the survey"
+    tests, review, summary, commit, stat, wanted, rounds = "not configured", "", "", base, "", "", 0
+    title = str(chosen[0].get("title") or "security weakness") if len(chosen) == 1 else f"{len(chosen)} weak spots"
+    proof, sound, green = UNTRIED, {}, None
     try:
         for rounds in range(1, ROUNDS + 1):
             try:
                 said = patcher.patch(prompts.PATCH_SYSTEM, task + wanted, worktree, timeout=limit)
             except ProviderError as exc:
                 if commit == base:
-                    return _discard(repo, worktree, branch, f"{patcher.name} could not draft the patch: {exc}")
+                    return dict(_discard(repo, worktree, branch, f"{patcher.name} could not draft the patch: {exc}"), retry=True)
                 break  # The previous round stands, with its own test result and review.
             summary = said
+            sound = {int(n) - 1: why.strip()[:300] for n, why in SOUND.findall(said) if 0 < int(n) <= len(chosen)}
             _git(worktree, "add", "-A")
             code, _ = _git(worktree, *AUTHOR, "commit", "-m", f"Fix: {title[:60]}\n\nDrafted by Dynamic Immunity "
                            f"({patcher.name}); merge only after review.")
             if code != 0:
                 if commit == base:
-                    return dict(_discard(repo, worktree, branch, f"{patcher.name} made no changes"), summary=summary[:600])
+                    return dict(_discard(repo, worktree, branch, f"{patcher.name} made no changes"), summary=summary[:600], sound=sound)
                 break  # The author looked at the objection and kept the change. The person reads both.
             _, commit = _git(worktree, "rev-parse", "HEAD")
             _, stat = _git(repo, "diff", "--stat", f"{base}..{commit}")
+            review, proof = "", UNTRIED     # nobody has looked at this version yet
             if settings.get("test_command"):
-                test_code, tail = _run(settings["test_command"], worktree, float(limit))
+                test_code, tail = _test(settings["test_command"], worktree, float(limit))
                 # What the tests wrote is not part of the fix. Left there, the next round would commit it.
                 _git(worktree, "reset", "-q", "--hard")
                 _git(worktree, "clean", "-fdq")
@@ -145,37 +216,62 @@ def draft(engine: Engine, roster: Roster, outbox: Any, repo: Path,
                     review = "not reviewed because the tests failed"
                     wanted = f"\nYour change is in the working copy. The project's tests now fail:\n{tail}\nCorrect it.\n"
                     continue
-            agreed, review = _second_look(roster, patcher.name, task, repo, base, commit)
+                proof = _shown(repo, base, commit, settings["test_command"], float(limit))
+                if proof == SHOW:
+                    green = _green(repo, base, settings["test_command"], float(limit)) if green is None else green
+                    proof = SHOW if green else RED
+                if proof == SHOW_NOTHING and rounds < ROUNDS:
+                    wanted = ("\nYour change is in the working copy. The tests you added also pass on the code as it was before, "
+                              "so they do not show the weakness. Correct them.\n")
+                    continue
+            agreed, review = _second_look(roster, patcher.name, told, repo, base, commit)
             if agreed is not False:
                 break
             wanted = f"\nYour change is in the working copy. A reviewer objects:\n{review}\nCorrect it if the objection is right.\n"
+        if not review:      # the author was asked for better tests and kept the change as it was
+            _, review = _second_look(roster, patcher.name, told, repo, base, commit)
     except BaseException:
         _discard(repo, worktree, branch, "")
         raise
 
+    if spots is not None and tests.startswith("FAILED"):
+        # Nobody asked for this draft, so nobody is asked about one that breaks the application.
+        return dict(_discard(repo, worktree, branch, f"the project's tests still fail after {rounds} rounds"), summary=summary[:600])
     record = {"id": patch_id, "repo": str(repo), "branch": branch, "worktree": str(worktree), "base": base,
               "commit": commit, "weakness": title[:200], "by": patcher.name,
-              "tests": tests, "review": review, "rounds": rounds, "stat": stat[-800:], "state": "waiting for approval", "created": time.time()}
-    patches = engine.store.get("patches", {})
-    patches[patch_id] = record
-    engine.store.put("patches", patches)
+              "tests": tests, "proof": proof, "review": review, "rounds": rounds, "stat": stat[-800:], "state": "waiting for approval", "created": time.time()}
+    _save(engine, record)
     approval = None
     if outbox is not None:
-        body = (f"Branch {branch} in {repo.name}\nTests: {tests.split(':')[0]}\nReview: {review[:400]}\nChanged files:\n{stat[-600:]}\n"
+        body = (f"Branch {branch} in {repo.name}\nTests: {tests.split(':')[0]}\nTests that came with the change: {proof}\n"
+                f"Review: {review[:400]}\nChanged files:\n{stat[-600:]}\n"
                 f"Review with: git diff {base[:10]}..{commit[:10]}")
-        approval = outbox.request_approval("patch", f"Merge the drafted fix for: {record['weakness'][:80]}", body,
+        # What a model wrote after it had read a client's requests has no place among our own words.
+        asked = f"{len(spots)} weak spot(s)" if spots is not None else record["weakness"][:80]
+        listed = "".join(f"{s['id']} {s['page']}: {s['title']}"[:200] + "\n" for s in spots or ())
+        approval = outbox.request_approval("patch", f"Merge the drafted fix for: {asked}", body,
                                            {"action": "patch", "patch": patch_id, "commit": commit},
-                                           untrusted=summary[:1200])
+                                           untrusted=(listed + summary)[:1500], timeout_seconds=WAIT)
         record["approval"] = approval
-        engine.store.put("patches", patches)
-    return {"ok": True, "patch": patch_id, "branch": branch, "commit": commit, "tests": tests, "review": review, "rounds": rounds,
-            "stat": stat, "approval": approval, "summary": summary[:1200]}
+        _save(engine, record)
+        if spots is None:
+            weak_spots.asked(engine, [s.get("spot") for n, s in enumerate(chosen) if n not in sound], approval)
+    return {"ok": True, "patch": patch_id, "branch": branch, "commit": commit, "tests": tests, "proof": proof, "review": review,
+            "rounds": rounds, "stat": stat, "approval": approval, "sound": sound, "summary": summary[:1200]}
+
+
+def decline(engine: Engine, payload: dict[str, Any], state: str = "not approved") -> None:
+    """Remove the working copy of a draft that is not merged. Its branch stays."""
+    record = engine.store.get("patches", {}).get(str(payload.get("patch", "")))
+    if record and record["state"] == "waiting for approval":
+        _git(Path(record["repo"]), "worktree", "remove", "--force", record["worktree"])
+        record["state"] = state
+        _save(engine, record)
 
 
 def apply(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
     """Merge an approved patch. Called only from the approval path."""
-    patches = engine.store.get("patches", {})
-    record = patches.get(str(payload.get("patch", "")))
+    record = engine.store.get("patches", {}).get(str(payload.get("patch", "")))
     if not record:
         return {"done": False, "error": "no such patch"}
     repo = Path(record["repo"])
@@ -185,13 +281,23 @@ def apply(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
     code, dirty = _git(repo, "status", "--porcelain", "--untracked-files=no")
     if code != 0 or dirty:
         return {"done": False, "error": "the checkout has uncommitted changes; commit or stash them, then approve again"}
-    code, out = _git(repo, *AUTHOR, "merge", "--no-ff", "-m", f"Merge {record['branch']} (approved security fix)",
-                     record["branch"])
+    settings = engine.config.get("patch") or {}
+    merge = (*AUTHOR, "merge", "--no-ff", "-m", f"Merge {record['branch']} (approved security fix)", record["branch"])
+    if settings.get("test_command") and _git(repo, "rev-parse", "HEAD")[1] != record["base"]:
+        # An approval may come days later. The tests passed on the code as it was when the draft was written.
+        with _copy(repo, "HEAD") as tree:
+            if tree is not None and not _git(tree, *merge)[0]:
+                test_code, tail = _test(settings["test_command"], tree, float(settings.get("timeout", 1800)))
+                if test_code != 0:
+                    decline(engine, payload, "out of date")
+                    return {"done": False, "error": "the code has changed since the draft, and the project's tests fail on "
+                                                    f"both together: {tail[-300:]}"}
+    code, out = _git(repo, *merge)
     if code != 0:
         _git(repo, "merge", "--abort")
+        decline(engine, payload, "out of date")
         return {"done": False, "error": f"merge failed and was aborted: {out[-300:]}"}
     result: dict[str, Any] = {"done": True, "patch": record["id"], "merged": record["branch"]}
-    settings = engine.config.get("patch") or {}
     if settings.get("deploy_command"):
         deploy_code, tail = _run(settings["deploy_command"], repo, float(settings.get("timeout", 1800)))
         result["deploy"] = "ok" if deploy_code == 0 else f"failed (exit {deploy_code})"
@@ -200,7 +306,7 @@ def apply(engine: Engine, payload: dict[str, Any]) -> dict[str, Any]:
             _run(settings["deploy_command"], repo, float(settings.get("timeout", 1800)))
             result.update(done=False, reverted=True, output_tail=tail[-400:])
     record["state"] = "merged" if result["done"] else "reverted after failed deploy"
-    engine.store.put("patches", patches)
+    _save(engine, record)
     _git(repo, "worktree", "remove", "--force", record["worktree"])
     notify.emit(engine.home, "patch", {"id": record["id"], "state": record["state"]})
     return result
