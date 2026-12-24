@@ -276,7 +276,8 @@ class Harness(unittest.TestCase):
         self.assertEqual(saved["rule"]["_author"], a.name)
         clock.now += 86401
         self.assertEqual(defender._handle("cycle", {})["held"], [saved["id"]])
-        self.assertEqual([c["role"] for c in b.calls], ["review"])
+        # One review by the other model. The rewrite that follows an objection is no review.
+        self.assertEqual([c["role"] for c in b.calls if c["role"] != "investigate"], ["review"])
         self.assertNotIn("review", [c["role"] for c in a.calls])
 
     def test_archive_denominator_precedes_the_current_round_and_unknown_is_not_zero(self):

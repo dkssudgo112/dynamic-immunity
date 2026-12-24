@@ -337,7 +337,7 @@ class InProcessCase(unittest.TestCase):
 
         def app(environ, start_response):
             seen.append(environ["wsgi.input"].read())
-            start_response("200 OK", [("Content-Type", "text/plain")])
+            start_response("200 OK", [("Content-Type", "text/plain"), ("Content-Length", "5")])
             return [b"hello"]
 
         guarded = wsgi.ImmunityMiddleware(app, engine=engine)
@@ -352,7 +352,7 @@ class InProcessCase(unittest.TestCase):
 
         self.assertEqual(run("/notes", body=b"a=1", method="POST"), ("200 OK", b"hello"))
         self.assertEqual(seen, [b"a=1"])
-        self.assertEqual(len(engine.store.corpus("server")), 1)
+        self.assertEqual([json.loads(sample).get("answer") for sample in engine.store.corpus("server")], [5])
         status, out = run("/files", query="name=../../etc/passwd")
         self.assertTrue(status.startswith("403"))
         status, out = run("/.env")
@@ -392,6 +392,29 @@ class InProcessCase(unittest.TestCase):
         self.assertEqual(received, [b'{"a": 1}'])
         self.assertEqual(asyncio.run(run("/files", query=b"name=..%2f..%2fetc%2fpasswd"))[0], 403)
         self.assertEqual(len(received), 1)
+
+    def test_asgi_leaves_headers_that_can_be_read_once_to_the_client(self):
+        engine, _ = make_engine()
+        given = [(b"Set-Cookie", b"a=1"), (b"Content-Length", b"5"), (b"X-After", b"b")]
+
+        async def app(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": iter(given)})
+            await send({"type": "http.response.body", "body": b"hello"})
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "GET", "path": "/notes", "query_string": b"Stage=OPEN", "client": ("203.0.113.61", 5000),
+                 "headers": [(b"user-agent", BROWSER["User-Agent"].encode())]}
+        asyncio.run(asgi.ImmunityMiddleware(app, engine=engine)(scope, receive, send))
+        self.assertEqual(list(sent[0]["headers"]), given)
+        kept = [json.loads(sample) for sample in engine.store.corpus("server")]
+        self.assertEqual([(sample["answer"], sample["respelled"]) for sample in kept], [(5, ["stage"])])
 
 
 class HookCase(unittest.TestCase):

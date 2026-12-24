@@ -298,7 +298,7 @@ fn reference_every_code_point_normalized() {
         same("norm_path decoded", &decoded, &fields[3][0])?;
         same("norm_path cleaned", &cleaned, &fields[3][1])?;
         same("path_template", &reader::path_template(&format!("/{c}/{c}{c}")), &fields[4])?;
-        let (args, _) = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "", &[], false);
+        let (args, _, _) = reader::request_args(&urllib::parse_qsl(&format!("a[{c}]={c}")), "", "", &[], false);
         if Value::from(args.clone()) != fields[5] {
             return Err(format!("request_args: Rust {args:?}"));
         }

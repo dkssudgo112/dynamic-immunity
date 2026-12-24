@@ -107,8 +107,12 @@ class ImmunityMiddleware:
 
         async def recording_send(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start" and not decision.shed:
+                # The headers may be any iterable, also one that can be read only once.
+                headers = list(message.get("headers") or ())
+                message = {**message, "headers": headers}
                 try:
-                    await loop.run_in_executor(None, lambda: engine.feedback(event.id, status=int(message["status"])))
+                    size = next((int(v) for k, v in headers if k.lower() == b"content-length" and v.isdigit()), None)
+                    await loop.run_in_executor(None, lambda: engine.feedback(event.id, status=int(message["status"]), size=size))
                 except Exception:
                     pass
             await send(message)

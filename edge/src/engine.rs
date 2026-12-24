@@ -51,6 +51,7 @@
 //! decision had written is rolled back, a `guard-failure` alert is recorded at most once a
 //! minute, and `counters().failed` counts it.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -92,11 +93,13 @@ pub struct Event {
     /// What `http_event` read, with its fields in the order Python has them: the stored payload
     /// is written in that order.
     pub view: Value,
+    /// Parameters whose value was sent in another spelling than the view has.
+    pub respelled: Vec<String>,
 }
 
 impl Event {
     pub fn new(id: String, principals: Vec<String>, view: Value) -> Event {
-        Event { id, principals, view }
+        Event { id, principals, view, respelled: Vec::new() }
     }
 }
 
@@ -730,7 +733,7 @@ fn path_of(view: &Value) -> Outcome<Option<&str>> {
     }
 }
 
-/// `engine._payload((surface, kind, principals, stored_view(view)))`: the text an event is stored as.
+/// `engine._payload((surface, kind, principals, stored_view(view)), respelled)`: the text an event is stored as.
 ///
 /// The fields come in the order the view has them, which is the order `http_event` gave them:
 /// `serde_json` is built here with "preserve_order", and the stored text depends on it.
@@ -777,7 +780,18 @@ pub(crate) fn payload(event: &Event) -> String {
             }
         }
     }
-    out.push_str("}}");
+    out.push('}');
+    if !event.respelled.is_empty() {
+        out.push_str(", \"respelled\": [");
+        for (index, name) in event.respelled.iter().enumerate() {
+            if index > 0 {
+                out.push_str(", ");
+            }
+            pyjson::write_str(&mut out, name, false);
+        }
+        out.push(']');
+    }
+    out.push('}');
     out
 }
 
@@ -1754,10 +1768,11 @@ impl Engine {
         self.pending.take(event_id);
     }
 
-    /// Report how an allowed request turned out: the status of the response, or just that it went well.
-    pub fn feedback(&self, event_id: &str, status: Option<u16>, ok: Option<bool>) {
+    /// Report how an allowed request turned out: the status of the response and its length in bytes, or
+    /// just that it went well.
+    pub fn feedback(&self, event_id: &str, status: Option<u16>, ok: Option<bool>, size: Option<u64>) {
         let now = self.world.now();
-        match catch_unwind(AssertUnwindSafe(|| self.feedback_at(event_id, status, ok, now))) {
+        match catch_unwind(AssertUnwindSafe(|| self.feedback_at(event_id, status, ok, size, now))) {
             Ok(Ok(())) => {}
             Ok(Err(fault)) if store_busy(&fault) => self.unrecorded(&self.in_force(), now),
             Ok(Err(fault)) => self.note_failure(now, &fault.0),
@@ -1765,7 +1780,7 @@ impl Engine {
         }
     }
 
-    fn feedback_at(&self, event_id: &str, status: Option<u16>, ok: Option<bool>, now: f64) -> Outcome<()> {
+    fn feedback_at(&self, event_id: &str, status: Option<u16>, ok: Option<bool>, size: Option<u64>, now: f64) -> Outcome<()> {
         let mut seat = self.seat();
         self.ready(&mut seat)?;
         let published: &Published = &seat.published;
@@ -1794,7 +1809,11 @@ impl Engine {
             // Most requests leave no event behind to write the outcome to.
             if waiting.stored {
                 work.begin()?;
-                work.db()?.set_outcome(event_id, &status.to_string())?;
+                let outcome = match size {
+                    Some(size) => format!("{status} {size}"),
+                    None => status.to_string(),
+                };
+                work.db()?.set_outcome(event_id, &outcome)?;
             }
             if MISSES.contains(&status) {
                 self.behavior.miss(&waiting.principal, now, config.probe_seconds, keep_from(config.probe_misses));
@@ -1828,7 +1847,7 @@ impl Engine {
             }
         }
         if benign && !questioned {
-            work.keep_sample(&waiting, event_id, &mut state)?;
+            work.keep_sample(&waiting, event_id, &mut state, size)?;
         }
         work.commit()
     }
@@ -2266,7 +2285,7 @@ impl<'e> Work<'e> {
                         // Whatever this client sent before no longer counts as a sample of normal traffic.
                         pyjson::set(&mut state.labels, "_strong", Json::Float(now));
                         self.begin()?;
-                        self.db()?.drop_corpus(&state.key)?;
+                        self.db()?.take_corpus(&state.key, &state.incident)?;
                     }
                     state.incident_ts = now;
                     decision.incident = state.incident.clone();
@@ -2414,7 +2433,7 @@ impl<'e> Work<'e> {
     }
 
     /// `_keep_sample`: offer a request nothing was noted about to the sample of normal traffic.
-    fn keep_sample(&mut self, waiting: &Waiting, event_id: &str, state: &mut Option<State>) -> Outcome<()> {
+    fn keep_sample(&mut self, waiting: &Waiting, event_id: &str, state: &mut Option<State>, size: Option<u64>) -> Outcome<()> {
         let (engine, config, now) = (self.engine, &self.published.config, self.now);
         if !config.learning || engine.world.random() > config.corpus_sample {
             return Ok(());
@@ -2431,9 +2450,14 @@ impl<'e> Work<'e> {
         // A sample remembers who sent it. One from a client in good standing is strong evidence;
         // one from an unknown address counts for less.
         let vouched = engine.clean(config, state, now)?;
+        // How long the answer was is part of the sample. What it said is not.
+        let payload = match (size, waiting.payload.strip_suffix('}')) {
+            (Some(size), Some(open)) => Cow::Owned(format!("{open}, \"answer\": {size}}}")),
+            _ => Cow::Borrowed(waiting.payload.as_str()),
+        };
         self.begin()?;
         let sample = Sample {
-            payload: &waiting.payload,
+            payload: &payload,
             keep: config.corpus_size,
             principal: &waiting.principal,
             event: event_id,
@@ -2517,6 +2541,13 @@ mod tests {
         let stored = payload(&tool);
         assert!(stored.contains(r#""body": "password=x""#) && stored.contains("ip:é"));
         assert_eq!(stored.matches('é').count(), 1 + 4096 + 5000);
+        // Which values came in another spelling is written after the view, and only if there are any.
+        let mut spelled = Event::new("e3".to_string(), vec!["ip:a".to_string()], json!({"method": "GET", "args": ["stage=open"]}));
+        spelled.respelled = vec!["stage".to_string(), "say \"é\"".to_string()];
+        assert_eq!(
+            payload(&spelled),
+            r#"{"surface": "server", "kind": "http.request", "principals": ["ip:a"], "view": {"method": "GET", "args": ["stage=open"]}, "respelled": ["stage", "say \"é\""]}"#
+        );
     }
 
     #[test]

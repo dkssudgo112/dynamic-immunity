@@ -321,7 +321,7 @@ class GuardHandler(BaseHTTPRequestHandler):
             if server.failures.once():  # type: ignore[attr-defined]
                 notify.emit(engine.home, "guard-failure", {"where": "http_proxy", "error": type(exc).__name__})
 
-        waf_status = None
+        waf_status = self.answered = None
         observer = getattr(server, "waf_shadow", None)
         if observer is not None:
             verdict = None if decision is None or decision.shed else decision.action in ("deny", "decoy")
@@ -365,7 +365,7 @@ class GuardHandler(BaseHTTPRequestHandler):
             status = self._forward(body)
         if event is not None and decision is not None and status and not decision.shed:
             try:
-                engine.feedback(event.id, status=status)
+                engine.feedback(event.id, status=status, size=self.answered)
             except Exception:
                 pass
 
@@ -430,6 +430,7 @@ class GuardHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             return 0
         length = lengths.pop() if lengths and not response.chunked else None
+        self.answered = int(length) if length is not None else None
         try:
             # The answer is the application's: its own Server and Date, not a second pair from here.
             self.send_response_only(response.status, response.reason)

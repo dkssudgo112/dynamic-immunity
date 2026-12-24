@@ -257,9 +257,9 @@ fn many_threads_on_overlapping_clients() {
                     totals[5] += u64::from(decision.blocked());
                 }
                 match next() % 4 {
-                    0 => engine.feedback(&id, Some(200), None),
-                    1 => engine.feedback(&id, Some(404), None),
-                    2 => engine.feedback(&id, None, Some(true)),
+                    0 => engine.feedback(&id, Some(200), None, None),
+                    1 => engine.feedback(&id, Some(404), None, None),
+                    2 => engine.feedback(&id, None, Some(true), None),
                     _ => {}
                 }
                 if number % 1500 == 1499 {
@@ -543,7 +543,7 @@ fn a_store_with_no_time_does_not_change_what_is_decided() {
     // A request nothing objects to is let through, from an address nobody has seen as well.
     let passed = engine.evaluate(&ordinary("o1".to_string(), "198.51.100.22", "000000000001", 1));
     assert_eq!((passed.action.as_str(), passed.shed), ("allow", true));
-    engine.feedback("o1", Some(200), None); // and what would be written about it afterwards is left out
+    engine.feedback("o1", Some(200), None, None); // and what would be written about it afterwards is left out
     drop(writing);
 
     assert_eq!(count(&home.db(), "SELECT COUNT(*) FROM events"), events);
@@ -598,8 +598,8 @@ fn another_process_that_holds_the_store_does_not_hold_a_request() {
     assert!(!known.shed && waited < Duration::from_millis(500), "{known:?} {waited:?}");
     // The outcome of a request is left out as well, without a wait to speak of.
     let started = Instant::now();
-    engine.feedback("n1", Some(200), None);
-    engine.feedback("k9", Some(404), None);
+    engine.feedback("n1", Some(200), None, None);
+    engine.feedback("k9", Some(404), None, None);
     assert!(started.elapsed() < Duration::from_millis(1500), "{:?}", started.elapsed());
     other.execute_batch("ROLLBACK").unwrap();
 
@@ -665,7 +665,7 @@ fn an_error_becomes_a_decision_and_an_alert() {
     world.forward(3.0);
     let decision = engine.evaluate(&ordinary("e5".to_string(), "198.51.100.9", "000000000001", 1));
     assert!(decision.blocked() && !decision.shed);
-    engine.feedback("e5", Some(200), None);
+    engine.feedback("e5", Some(200), None, None);
 
     let counters = engine.counters();
     assert_eq!((counters.failed, counters.judged), (5, 1));
@@ -798,7 +798,7 @@ fn rate(engine: &Arc<Engine>, threads: usize, each: usize, clients: usize, make:
                     let decision = engine.evaluate(event);
                     shed += u64::from(decision.shed);
                     if feedback && decision.reasons.is_empty() && !decision.shed {
-                        engine.feedback(&event.id, None, Some(true));
+                        engine.feedback(&event.id, None, Some(true), None);
                     }
                 }
                 shed

@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .. import decoys, notify
 from ..engine import STAGES, Engine
-from ..immune import lifecycle
+from ..immune import lifecycle, unnoticed
 from ..immune.verify import also_refuses, capability, example_view, replay_from_store
 from ..normalize import path_template
 from ..rules import REGEX_ORIGINS, Rule, lint
@@ -49,6 +49,12 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         if view.get("body"):
             what += f" body={view['body'][:200]}"
         extra = {"ua": wrap(view.get("ua", ""), 120)}
+        size = unnoticed.answer_size(row)
+        if size is not None:
+            extra["answer_bytes"] = size
+        names = unnoticed.respelled(row)
+        if names:
+            extra["respelled"] = wrap(", ".join(names), 200)
     elif row["surface"] == "agent":
         what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
         extra = {"labels": view.get("labels", [])}
@@ -58,6 +64,11 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
     return {"id": row["id"], "t": round(row["ts"] - (base or row["ts"]), 1), "action": row["action"],
             "stage": row["stage"], "rules": [r for r in row["rules"] if not r.startswith("observe:")][:6],
             "what": wrap(what, 400), **extra}
+
+
+def largest_answers(engine: Engine, rows: list[dict[str, Any]]) -> dict[str, int]:
+    """The largest ordinary answer of the pages of some events, for a model. Clients also choose what a page is called."""
+    return {wrap(page, 160): size for page, size in unnoticed.largest(engine, rows).items()}
 
 
 class Toolbox:
@@ -136,7 +147,17 @@ class Toolbox:
                   "events_total": incident["events"], "stage_now": self.engine.stage_of(state),
                   "lasted_seconds": round(incident["updated"] - incident["opened"], 1),
                   "rules_hit": incident["rules"], "events": [describe_event(r, base) for r in rows],
-                  "normal_use_of_the_same_routes": self._contrast(rows, incident["surface"])}
+                  "normal_use_of_the_same_routes": []}
+        passed = self.engine.store.passed_before(incident["id"], incident["principal"], incident["updated"]) \
+            if incident["surface"] == "server" else []
+        if passed:
+            result["passed_before_anything_objected"] = [describe_event(r, base) for r in passed]
+            result["passed_note"] = ("The same client sent these and they reached the application. No rule here knows them, so whatever "
+                                     "is an attack among them would succeed again from another address. Cite their ids as evidence.")
+        result["normal_use_of_the_same_routes"] = self._contrast(rows + passed, incident["surface"])
+        largest = largest_answers(self.engine, rows + passed) if incident["surface"] == "server" else {}
+        if largest:
+            result["largest_ordinary_answer_bytes"] = largest
         recent_seconds = float((self.engine.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
         if recent_seconds > 0 and incident["surface"] == "server":
             seen = {r["id"] for r in rows}
@@ -164,20 +185,23 @@ class Toolbox:
             except (ValueError, KeyError):
                 continue
         used.discard("")
-        seen: list[str] = []
+        views = [built[1] for k in self.engine.store.keeps(surface) if (built := example_view(surface, k["example"], self.engine.config["agent"]))]
         for payload, _, vouched in self.engine.store.corpus_rows(surface, limit=2000):
-            if not vouched:
-                continue
             try:
-                view = json.loads(payload)["view"]
+                views += [json.loads(payload)["view"]] if vouched else []
             except (ValueError, KeyError):
                 continue
+        seen: list[str] = []
+        count: dict[str, int] = {}
+        for view in views:
+            page = capability(view)
             text = str(view.get("target") or f"{view.get('tool', '')} {view.get('input', '')}")[:160]
-            if capability(view) in used and text not in seen:
+            if view.get("target") and view.get("body"):
+                text = f"{text} body={view['body'][:120]}"
+            if page in used and text not in seen and count.get(page, 0) < 6 and len(seen) < 24:
                 seen.append(text)
-                if len(seen) >= 6:
-                    break
-        return seen or ["none recorded: nobody in good standing has used these routes or tools yet"]
+                count[page] = count.get(page, 0) + 1
+        return [wrap(text, 320) for text in seen] or ["none recorded: nobody in good standing has used these routes or tools yet"]
 
     def _get_timeline(self, args: dict[str, Any]) -> dict[str, Any]:
         principal = str(args["principal"])

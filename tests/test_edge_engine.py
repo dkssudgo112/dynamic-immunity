@@ -205,7 +205,8 @@ class Pair:
         event.id = "ev%07d" % self.count
         if rate is not None:
             event.view["_rate"] = rate
-        line = json.dumps({"op": op, "t": self.script.now, "id": event.id, "principals": event.principals, "view": event.view})
+        line = json.dumps({"op": op, "t": self.script.now, "id": event.id, "principals": event.principals, "view": event.view,
+                           "respelled": event.respelled})
         if op == "evaluate":
             decision = self.engine.evaluate(event)
         else:
@@ -230,10 +231,10 @@ class Pair:
         self.after()
         return event, decision
 
-    def feedback(self, event, status=None, ok=None):
+    def feedback(self, event, status=None, ok=None, size=None):
         event_id = event if isinstance(event, str) else event.id
-        self.engine.feedback(event_id, status=status, ok=ok)
-        self.case.assertEqual(self.ask({"op": "feedback", "t": self.script.now, "id": event_id, "status": status, "ok": ok}),
+        self.engine.feedback(event_id, status=status, ok=ok, size=size)
+        self.case.assertEqual(self.ask({"op": "feedback", "t": self.script.now, "id": event_id, "status": status, "ok": ok, "size": size}),
                               {"ok": True})
         self.after()
 
@@ -996,6 +997,39 @@ class TheTwoEnginesAgree(unittest.TestCase):
         pair.feedback(event, status=200)                        # nothing a suspect sends is sampled
         dumped = pair.finish()
         self.assertEqual({row["principal"] for row in rows(dumped, "corpus")}, {"ip:203.0.113.2"})
+        # What it got through before is kept for whoever writes the next rule.
+        passed = [row for row in rows(dumped, "events") if "passed:" in row["rules"]]
+        incident = pair.stored("ip:203.0.113.1")["incident"]
+        self.assertEqual([(row["principal"], row["kind"], row["action"], row["stage"], row["flagged"], row["incident"], row["rules"]) for row in passed],
+                         [("ip:203.0.113.1", "http.request", "allow", "normal", 0, "", json.dumps(["passed:" + incident]))] * 3)
+
+    def test_how_long_an_answer_was_and_how_a_value_was_spelled(self):
+        pair = Pair(self, {"learning": {"corpus_per_client": 100}})
+        form = {**BROWSER, "Content-Type": "application/x-www-form-urlencoded"}
+        typed = {**BROWSER, "Content-Type": "application/json"}
+        many = "&".join("p%02d=A" % n for n in range(30))
+        for index, (method, target, headers, body, size, names) in enumerate((
+                ("GET", "/loans?stage=OPEN&reach=own", BROWSER, b"", 403, ["stage"]),
+                ("GET", "/loans?stage=open%09&reach=own", BROWSER, b"", 0, ["stage"]),
+                ("GET", "/loans?stage=%EF%BD%8Fpen", BROWSER, b"", None, ["stage"]),
+                ("GET", "/loans?stage=open&note=two+words", BROWSER, b"", 2**40, []),
+                ("GET", "/loans?" + many, BROWSER, b"", 5, ["p%02d" % n for n in range(20)]),
+                ("POST", "/loans", form, b"stage=Open&stage=open&Reach[]=own", 7, ["stage"]),
+                ("POST", "/loans", typed, '{"n": 1.50, "yes": true, "b\u00e9": "\u00c9", "say \\"hi\\"": "A", "x": "a"}'.encode(), 8, ["b\u00e9", 'say "hi"']),
+                ("GET", "/loans?q=" + "a" * 200 + "B", BROWSER, b"", 9, []),
+        )):
+            event, _ = pair.request(target, ip="203.0.113.%d" % (index + 1), headers=headers, method=method, body=body)
+            self.assertEqual(event.respelled, names, target)
+            pair.feedback(event, status=200, size=size)
+        event, _ = pair.request(SQLI + "&Stage=OPEN", ip="198.51.100.1")
+        pair.advance(9000)                                      # let through again, but not forgotten
+        event, _ = pair.request("/loans?stage=OPEN", ip="198.51.100.1")
+        pair.feedback(event, status=200, size=9000)
+        dumped = pair.finish()
+        kept = [json.loads(row["payload"]) for row in rows(dumped, "corpus")]
+        self.assertEqual([sample.get("answer") for sample in kept][:8], [403, 0, None, 2**40, 5, 7, 8, 9])
+        self.assertEqual([len(sample.get("respelled", [])) for sample in kept][:8], [1, 1, 1, 0, 20, 1, 2, 0])
+        self.assertTrue(any(json.loads(row["payload"]).get("respelled") == ["stage"] for row in rows(dumped, "events")))
 
     def test_samples_without_windows_and_without_learning(self):
         for learning, expected in (({"normal_window_seconds": 0, "corpus_size": 5, "corpus_per_client": 4}, 5),
@@ -1252,6 +1286,7 @@ STATUSES = (200, 200, 200, 200, 204, 301, 404, 404, 403, 401, 500, None)
 def random_sequence(case, seed, steps):
     """Regular clients and a few hostile ones, outcomes, clock steps, and now and then an operator or the defender."""
     rng = random.Random(seed)
+    sizes = random.Random(seed + 1)     # apart, so that the rest of a sequence stays what it was
 
     def prepare(control):
         antibody(control, "ab_export", EXPORT)
@@ -1305,7 +1340,8 @@ def random_sequence(case, seed, steps):
             if recent:
                 event_id = recent.pop(rng.randrange(len(recent))) if rng.random() < 0.8 else rng.choice(recent)
                 status = rng.choice(STATUSES)
-                pair.feedback(event_id, status=status, ok=None if status is not None else rng.choice((True, False, None)))
+                pair.feedback(event_id, status=status, ok=None if status is not None else rng.choice((True, False, None)),
+                              size=sizes.choice((None, 0, sizes.randrange(10 ** 7))))
         elif roll < 0.98:
             pair.request(spell(rng.choice(ORDINARY)), ip=ip, headers=headers, op="not_judged")
         elif roll < 0.992:                                      # an operator, a sensor

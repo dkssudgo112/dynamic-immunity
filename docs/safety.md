@@ -33,7 +33,8 @@ What this project will and will not do, and what it stores.
 One directory, `.immunity/`, holding `config.json`, `immunity.db` (SQLite) and `alerts.jsonl`.
 
 - Events are stored only when something objected or the client was already under suspicion, plus all agent tool calls. At most 50,000 rows.
-- A sample of up to 5,000 normal requests is kept so that new rules can be checked against it.
+- A sample of up to 5,000 normal requests is kept so that new rules can be checked against it. When a client turns out to be hostile, its newest 40 requests in the sample become events: they show what it got through before.
+- Of the application's answer only the status and the length are kept. A request also lists which parameters were sent in another spelling, such as capitals or added spaces, without the original spelling.
 - `Authorization`, `Cookie` and similar headers are stored as short hashes. Parameters with credential-like names are replaced by `<redacted>` in the query and in `args` before anything is written down, and a body is kept up to the first such parameter's value and no further. Rules are matched against the request as it was sent: an attack in a parameter called `token` or `password` is an attack. The built-in rules do not look into the `Authorization` and `Cookie` headers.
 - A request body is kept with a flagged request and with a sample of normal traffic, cut to 4 KB. Rules see the [inspected prefix](deployment.md#what-is-read-of-a-body) before storage redaction. A credential under a name that does not look like one (`pin`, `otp`) can be kept as it was sent.
 - The fake credentials used by decoys are generated per installation and kept in `config.json`. They are not real secrets, but treat the file as private so attackers cannot learn which values are bait.
@@ -43,7 +44,7 @@ Do not commit `.immunity/` to a repository. The supplied `.gitignore` excludes i
 
 ## What the model sees
 
-When an incident is investigated, the model receives the normalized request lines of that incident (method, path, query, a body excerpt for flagged requests, user agent), the engine's decisions, and aggregate counts. For a code survey it reads the project you point it at. For an advisory it receives the advisory text and a short profile of your system. Choose a provider whose data handling you accept for that content.
+When an incident is investigated, the model receives the normalized request lines of that incident (method, path, query, a body excerpt for flagged requests, user agent), the engine's decisions, and aggregate counts. A patrol also shows it requests that nothing objected to: those of a newcomer who sent at least three that differ from known use of the same page, next to ordinary requests to that page. Set `defender.timers.patrol` to `0` to turn patrols off. For a code survey it reads the project you point it at. For an advisory it receives the advisory text and a short profile of your system. Choose a provider whose data handling you accept for that content.
 
 ## Reporting a problem
 

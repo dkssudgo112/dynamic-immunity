@@ -24,14 +24,14 @@ from typing import Any
 
 from .. import dreaming, knowledge, notify, project
 from ..engine import Engine
-from ..immune import lifecycle, synthesize
+from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import capability, example_view
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from ..rules import CAPABILITY_FIELDS, Rule
 from . import authors, prompts
 from .inbox import Inbox
 from .providers import ProviderError, Roster, extract_json, extract_tool_call
-from .tools import Toolbox, describe_event, wrap
+from .tools import Toolbox, describe_event, largest_answers, wrap
 
 DEFAULTS = {
     "enabled": True,
@@ -45,6 +45,7 @@ DEFAULTS = {
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
 }
+MAX_REWRITES = 2           # of one rule, after that it stays under observation
 UNREADABLE = "gave an unreadable answer"
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
@@ -741,7 +742,7 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError:
             return False, f"{reply.provider} {UNREADABLE}"
-        return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:200]}"
+        return answer.get("agree") is True, f"{reply.provider}: {str(answer.get('why', ''))[:500]}"
 
     def _promotion_reviewer(self):
         review = (bool(self.roster.gateway.policy["routes"].get("review")) if self.roster.gateway.managed
@@ -751,16 +752,18 @@ class Defender:
     def review_promotion(self, record: dict[str, Any]) -> tuple[bool | None, str]:
         """Second model's view before an observing antibody starts blocking. None when there was no answer."""
         store = self.engine.store
-        samples = [describe_event(row) for row in map(store.event, record["evidence"][:5]) if row]
         review_rule = {k: v for k, v in record["rule"].items() if not k.startswith(("_arena_", "_review_"))}
         description = (
             "Promote this learned rule from observing to blocking.\n"
-            f"Rule: {json.dumps(review_rule, ensure_ascii=False)}\n"
+            f"Rule: {json.dumps(review_rule, ensure_ascii=False)}\n{prompts.RULE_READING}"
             f"While observing it matched {record['hostile_matches']} hostile and {record['benign_matches']} normal "
-            f"requests.\nSample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
+            "requests.\n"
         )
-        if not (record["evidence"] or record["rule"].get("_contract") or "_arena_response" in record["rule"]):
-            description += self._sightings(record)
+        if record["rule"].get("_contract") or "_arena_response" in record["rule"]:
+            samples = [describe_event(row) for row in map(store.event, record["evidence"][:5]) if row]
+            description += f"Sample of the attack events it was written from: {json.dumps(samples, ensure_ascii=False)}"
+        else:
+            description += self._learned(record) if record["evidence"] else self._sightings(record)
         self._author = record["rule"].get("_author", "")
         agreed, why = self._cross_check(description)
         if agreed is None:
@@ -774,8 +777,8 @@ class Defender:
     def refine(self, antibody_id: str, objection: str) -> str:
         """Rewrite a rule the reviewer held back, from the objection and the requests it has met.
 
-        A rule written before any attack has to guess what one looks like and is often too wide. The rewrite is a
-        new rule from recorded requests: it passes every check again, observes again and is reviewed again. The
+        A rule written before any attack has to guess what one looks like, and one written from an attack can still
+        catch ordinary text. Both are often a little too wide. The rewrite is a new rule from recorded requests: it passes every check again, observes again and is reviewed again. The
         first version is withdrawn only when the rewrite is accepted. Returns the new rule's id, or "".
 
         It keeps the origin. It is still about a weakness of this application, which is not for a vaccine pack,
@@ -783,17 +786,18 @@ class Defender:
         """
         store = self.engine.store
         record = store.antibody(antibody_id)
-        if (not record or record["state"] != "observing" or record["origin"] != "survey" or record["evidence"]
-                or not self.engine.config["learning"]["enabled"] or not self.roster.usable("investigate")):
+        if (not record or record["state"] != "observing" or record["origin"] not in ("survey", "defender")
+                or record["rule"].get("_contract") or "_arena_response" in record["rule"]
+                or int(record["rule"].get("_rewrites", 0)) >= MAX_REWRITES or not self.engine.config["learning"]["enabled"] or not self.roster.usable("investigate")):
             return ""
-        rows = store.sightings(antibody_id, record["created"], 40)
+        rows = [row for row in map(store.event, record["evidence"][:40]) if row] or store.sightings(antibody_id, record["created"], 40)
         if not rows or not self._spend():
             return ""
         rule = {k: v for k, v in record["rule"].items() if k in ("title", "surface", "match", "action", "danger")}
         try:
             reply = self.roster.ask("investigate", prompts.REFINE_SYSTEM, json.dumps(
                 {"rule": rule, "guards": self._weakness(record), "objection": objection, "requests_it_matched": [describe_event(r) for r in rows],
-                 "ordinary_requests": [wrap(json.dumps(k["example"], ensure_ascii=False), 300)
+                 "ordinary_requests_to_this_page": [wrap(u, 200) for u in self._ordinary(record)], "ordinary_requests": [wrap(json.dumps(k["example"], ensure_ascii=False), 300)
                                        for k in store.keeps(record["surface"])][:40]}, ensure_ascii=False, indent=1),
                                     timeout=int(self.settings["step_timeout_seconds"]))
             answer = extract_json(reply.text)
@@ -805,11 +809,45 @@ class Defender:
         if not attacks or not isinstance(answer.get("rule"), dict) or not self.roster.gateway.grant(reply.provider, "propose"):
             return ""
         better = {**answer["rule"], "title": rule["title"], "surface": record["surface"]}
-        outcome = lifecycle.propose(self.engine, better, origin="survey", evidence=attacks, author=reply.provider,
+        outcome = lifecycle.propose(self.engine, better, origin=record["origin"], rewrites=int(record["rule"].get("_rewrites", 0)) + 1, evidence=attacks, author=reply.provider,
                                     note=f"rewritten from {antibody_id} after review: {objection}"[:300])
         if outcome["accepted"] and outcome["id"] != antibody_id and lifecycle.supersede(self.engine, antibody_id, outcome["id"]):
             return outcome["id"]
         return ""
+
+    def _learned(self, record: dict[str, Any]) -> str:
+        """What the reviewer reads about a rule written from a recorded attack.
+
+        The sender was blocked at once and other rules refuse much of the rest, so an honest rule has matched
+        nothing by the time it is reviewed. A reviewer who is not told takes that for a missing test.
+        """
+        store, shown = self.engine.store, {}
+        rows = [row for row in map(store.event, record["evidence"]) if row]
+        rule = Rule.from_dict({**record["rule"], "id": record["id"]})
+        hit = [row for row in rows if rule.matches(json.loads(row["payload"]).get("view", {}))]
+        for row in hit or rows:
+            view = json.loads(row["payload"]).get("view", {})
+            shown.setdefault(json.dumps([view.get("target") or view.get("input"), view.get("body")]), row)
+        # First what reached the application: those attempts were stopped by nothing else.
+        wrong = self._ordinary(record, 6, refused=True)
+        first = sorted(shown.values(), key=lambda row: row["action"] in ("deny", "decoy"))[:8]
+        return (
+            f"It was written from a recorded attack and matches {len(hit)} of its {len(rows)} requests. Some of them: "
+            f"{json.dumps([describe_event(r) for r in first], ensure_ascii=False)}\n"
+            "A request marked deny was refused by a rule about its text or because its sender was already blocked. Either way it shows what the "
+            "sender tried. answer_bytes is the length of the application's answer. "
+            f"The largest answer to an ordinary request there: {json.dumps(largest_answers(self.engine, hit)) if record['surface'] != 'agent' else 'unknown'}. "
+            "A much larger one shows that the request got records which ordinary use does not get. That is harm, however plain its values look. " + prompts.RESPELLED +
+            "Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
+            "Do not ask for a match; judge what the rule says and what it was written from.\n"
+            "Ordinary requests to the same page or tool, on record or from clients in good standing: "
+            f"{json.dumps([wrap(u, 200) for u in self._ordinary(record)], ensure_ascii=False)}\n"
+            f"Of the ordinary requests, the rule matches {json.dumps([wrap(u, 200) for u in wrong], ensure_ascii=False) if wrong else 'none'}.\n"
+            "Agree if those requests are attempts to do harm, and the rule would leave alone whatever a person can ordinarily send there: unusual names, "
+            "two words with a space between them, punctuation, long text, other languages and any choice the page may offer. Nobody has used a choice yet does not mean that it is not offered: "
+            "a rule that refuses one plain word, such as a range, on its own is too wide when the attempts combined it with something else. "
+            "The rule does not have to stop every attempt, and other rules may overlap. If you object, "
+            "name an ordinary request that it would refuse. The scope \"untrusted\" keeps it away from clients in good standing.")
 
     def _weakness(self, record: dict[str, Any]) -> dict[str, str]:
         """What the survey said about the weakness that a rule guards."""
@@ -879,8 +917,12 @@ class Defender:
             "stop every attempt. If you object, name an ordinary request that it would refuse. The scope \"untrusted\" keeps "
             "it away from clients in good standing.")
 
-    def _ordinary(self, record: dict[str, Any], limit: int = 12) -> list[str]:
-        """Legitimate requests to the page a rule names: on record as such, or sent by clients in good standing."""
+    def _ordinary(self, record: dict[str, Any], limit: int = 12, *, refused: bool = False) -> list[str]:
+        """Legitimate requests to the page a rule names: on record as such, or sent by clients in good standing.
+
+        With ``refused``, only those that the rule matches.
+        """
+        whole = Rule.from_dict({**record["rule"], "id": record["id"]})
         match, surface = record["rule"].get("match") or {}, "agent" if record["surface"] == "agent" else "server"
         tests = match["all"] if isinstance(match.get("all"), list) else [match]
         page = Rule.from_dict({"id": "page", "title": "page", "surface": record["surface"], "match": {"all": [
@@ -891,7 +933,7 @@ class Defender:
         out: list[str] = []
         for view in (*(built[1] for built in kept if built), *sent):
             text = f"{view.get('method', '')} {view.get('target') or view.get('tool', '')} {view.get('body') or ''}"[:200]
-            if text not in out and page.matches(view):
+            if text not in out and page.matches(view) and (not refused or whole.matches(view)):
                 out.append(text)
             if len(out) >= limit:
                 break
@@ -908,9 +950,15 @@ class Defender:
         busy = [p for p in store.principals(limit=200)
                 if p["updated"] >= last and p["hits"] >= 200 and not p["incident"]]
         observing = [r for r in lifecycle.summary(self.engine) if r["state"] == "observing"]
-        if not hostile and not busy:
+        # No incident brings an unusual request up again. So it stays due until a model has seen it.
+        due = float(store.get("patrol_seen", 0.0)) or last or now
+        able = bool(self.roster.usable("triage"))
+        odd = {one["principal"]: one for one in unnoticed.find(self.engine, due)} if able else {}
+        quiet = not hostile and not busy and not odd
+        store.put("patrol_seen", now if quiet and able else due)
+        if quiet:
             return {"quiet": True, "model": False}
-        if not self.roster.usable("triage") or not self._spend():
+        if not able or not self._spend():
             return {"quiet": False, "model": False, "hostile_events": len(hostile)}
         by_client = Counter(e["principal"] for e in hostile)
         digest = {
@@ -921,6 +969,11 @@ class Defender:
             "rules_under_observation": observing[:10],
             "engine": self.engine.status(),
             "samples": [describe_event(e) for e in hostile[:12]],
+            "unusual_requests_that_passed": [
+                {"principal": one["principal"], "different_requests": len(one["rows"]),
+                 "requests": [{"request": describe_event(row)["what"], "differs": wrap("; ".join(why), 400)}
+                              for row, why in zip(one["rows"], one["why"])],
+                 "ordinary_use_of_these_pages": [wrap(text, 200) for text in one["use"]]} for one in odd.values()],
         }
         try:
             reply = self.roster.ask("triage", prompts.PATROL_SYSTEM, json.dumps(digest, ensure_ascii=False, indent=1),
@@ -928,11 +981,17 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError as exc:
             return {"quiet": False, "model": False, "error": str(exc)}
+        store.put("patrol_seen", now)
         known = {p["key"] for p in store.principals(limit=500)}
         queued = []
         inspect = answer.get("investigate") if self.roster.gateway.grant(reply.provider, "contain") else []
         for principal in [str(p) for p in (inspect or [])][:3]:
             if principal not in known:
+                continue
+            if principal in odd and self.engine.open_case(
+                    principal, odd[principal]["rows"], reason="unusual requests, named by patrol", source="defender"):
+                # It had no incident, because nothing objected. The worker picks up the new one like any other.
+                queued.append(principal)
                 continue
             self.engine.escalate(principal, stage="watch", reason="named by patrol", source="defender")
             state = store.principal(principal)

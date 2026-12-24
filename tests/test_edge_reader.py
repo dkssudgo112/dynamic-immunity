@@ -106,6 +106,9 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         share = lambda test: sum(1 for request, seen in zip(self.requests, views) if test(request, seen)) / len(views)
         self.assertGreater(share(lambda request, seen: seen["args"]), 0.3)
         self.assertGreater(share(lambda request, seen: seen["body"]), 0.2)
+        spelled = [json.loads(line) for line in self.expected]
+        self.assertGreater(sum(1 for read in spelled if read["respelled"]) / len(spelled), 0.1)
+        self.assertGreater(sum(1 for read in spelled if read["view"]["args"] and not read["respelled"]) / len(spelled), 0.1)
         self.assertGreater(share(lambda request, seen: seen["has_null"]), 0.05)
         self.assertGreater(share(lambda request, seen: seen["path"] != seen["path_clean"]), 0.01)
         self.assertGreater(share(lambda request, seen: not seen["path"].isascii() or not seen["query"].isascii()), 0.15)
@@ -202,7 +205,7 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertEqual(len(answers), 8)
         for answer in answers[:7]:
             self.assertEqual(list(json.loads(answer)), ["error"], answer)
-        self.assertEqual(list(json.loads(answers[7])), ["principals", "view"])
+        self.assertEqual(list(json.loads(answers[7])), ["principals", "view", "respelled"])
 
 
 @unittest.skipUnless(REFERENCE, "the tables are generated from Python 3.14 with Unicode 16.0.0")

@@ -143,7 +143,7 @@ The pre-filter:
 
 ## The engine's reader (`view`)
 
-`src/reader.rs` is `http_event` of `src/dynamic_immunity/events.py`, with the normalization of `normalize.py`, and gives for every request the same principals and the same view as the Python code, character for character. `serve` does not use it yet; it still decides only about plain requests.
+`src/reader.rs` is `http_event` of `src/dynamic_immunity/events.py`, with the normalization of `normalize.py`, and gives for every request the same principals, the same view and the same list of parameters sent in another spelling as the Python code, character for character. `serve` does not use it yet; it still decides only about plain requests.
 
 `view` reads requests from standard input, one JSON object per line (as for `explain`, with `body_b64` for a body in standard base64), and prints for each what Python prints for `json.dumps({"principals": event.principals, "view": event.view}, ensure_ascii=False)`. A line it cannot use is answered with `{"error": "..."}`.
 

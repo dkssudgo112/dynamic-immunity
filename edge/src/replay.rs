@@ -115,7 +115,12 @@ fn answer(engine: &Engine, request: &Json) -> Result<Value, String> {
                 Some(Json::Bool(ok)) => Some(*ok),
                 Some(_) => return Err("'ok' is not true or false".to_string()),
             };
-            engine.feedback(id, status, ok);
+            let size = match request.get("size") {
+                None | Some(Json::Null) => None,
+                Some(Json::Int(size)) => Some(u64::try_from(*size).map_err(|_| "'size' is not a length")?),
+                Some(_) => return Err("'size' is not a number".to_string()),
+            };
+            engine.feedback(id, status, ok, size);
             Ok(told("ok", Value::Bool(true)))
         }
         Some("reload") => engine.reload().map(|()| told("ok", Value::Bool(true))),
@@ -144,10 +149,15 @@ fn answer(engine: &Engine, request: &Json) -> Result<Value, String> {
 fn event(request: &Json) -> Result<Event, String> {
     let id = request.get("id").and_then(Json::as_str).ok_or("'id' is not text")?;
     let principals = request.get("principals").and_then(Json::as_list).ok_or("'principals' is not a list")?;
-    let principals = principals.iter().map(|key| key.as_str().map(str::to_string).ok_or("'principals' has an entry that is not text")).collect::<Result<Vec<String>, &str>>()?;
+    let texts = |list: &[Json], wrong: &'static str| list.iter().map(|item| item.as_str().map(str::to_string).ok_or(wrong)).collect::<Result<Vec<String>, &str>>();
+    let principals = texts(principals, "'principals' has an entry that is not text")?;
     let view = request.get("view").ok_or("there is no 'view'")?;
     // The view keeps the order its fields have on the line: the stored payload is written in it.
-    Ok(Event::new(id.to_string(), principals, view.to_serde()))
+    let mut event = Event::new(id.to_string(), principals, view.to_serde());
+    if let Some(names) = request.get("respelled") {
+        event.respelled = texts(names.as_list().ok_or("'respelled' is not a list")?, "'respelled' has an entry that is not text")?;
+    }
+    Ok(event)
 }
 
 fn decision(decision: &Decision) -> Value {

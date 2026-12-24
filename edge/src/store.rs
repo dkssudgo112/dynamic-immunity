@@ -625,11 +625,34 @@ impl Db {
         Ok(total)
     }
 
-    /// Remove what a client contributed to the sample once it is under suspicion.
-    pub fn drop_corpus(&self, principal: &str) -> Outcome<()> {
-        if !principal.is_empty() {
-            self.conn.prepare_cached("DELETE FROM corpus WHERE principal = ?")?.execute(params![principal])?;
+    /// `Store.take_corpus`: remove what a client contributed to the sample once it is under suspicion, and
+    /// keep the newest of it as events. These requests passed before anything objected, so whoever writes
+    /// the next rule has to see them.
+    pub fn take_corpus(&self, principal: &str, incident: &str) -> Outcome<()> {
+        const KEPT: i64 = 40;
+        if principal.is_empty() {
+            return Ok(());
         }
+        if !incident.is_empty() {
+            let mut select = self.conn.prepare_cached(
+                "SELECT ts, payload, event FROM corpus WHERE principal = ? AND surface = 'server' AND event != '' \
+                 ORDER BY id DESC LIMIT ?",
+            )?;
+            let samples = select
+                .query_map(params![principal, KEPT], |row| Ok((real(row, 0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            let rules = pyjson::dumps(&Json::List(vec![Json::Str(format!("passed:{incident}"))]), true);
+            let mut insert = self.conn.prepare_cached(
+                "INSERT OR IGNORE INTO events (id, ts, surface, kind, principal, action, rules, stage, payload) \
+                 VALUES (?, ?, 'server', ?, ?, 'allow', ?, 'normal', ?)",
+            )?;
+            for (ts, payload, event) in samples {
+                let sample = parsed(&payload, "a sample of normal traffic")?;
+                let kind = sample.get("kind").and_then(Json::as_str).unwrap_or("");
+                insert.execute(params![event, ts, kind, principal, rules, payload])?;
+            }
+        }
+        self.conn.prepare_cached("DELETE FROM corpus WHERE principal = ?")?.execute(params![principal])?;
         Ok(())
     }
 }

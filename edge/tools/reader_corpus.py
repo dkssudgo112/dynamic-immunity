@@ -333,7 +333,7 @@ def rust_input(request):
 def python_line(request, http_event):
     """What the engine reads in a request, as ``immunity-edge view`` prints it."""
     event = http_event(request["method"], request["target"], dict(map(tuple, request["headers"])), request["body"], request["ip"])
-    return json.dumps({"principals": event.principals, "view": event.view}, ensure_ascii=False)
+    return json.dumps({"principals": event.principals, "view": event.view, "respelled": event.respelled}, ensure_ascii=False)
 
 
 # ----------------------------------------------------------------------------------------------
