@@ -192,6 +192,9 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     if preventive and result.attacks == 0 and result.benign_hits == 0:
         passed, reason = True, f"preventive rule: matches none of {result.benign} normal samples"
     scope, scope_reason = _scope(data, result, learning)
+    noted = [rule for e in evidence for rule in (engine.store.event(e) or {"rules": []})["rules"]] if local and scope == "all" else []
+    if noted and all(rule.startswith(("patrol.", "passed:", "observe:")) for rule in noted):
+        scope, scope_reason = "untrusted", "nothing objected to the requests it was written from"
     if hits:
         # On the agent surface the difference between the attack and the legitimate request is where the
         # instruction came from, which no rule can see. The rule is kept for sessions that read outside content.

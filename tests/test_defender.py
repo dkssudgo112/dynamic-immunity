@@ -508,6 +508,35 @@ class Worker(unittest.TestCase):
         self.assertIn("patrol.unusual", model.calls[1]["prompt"])
         self.assertEqual(defender.patrol()["quiet"], True)
 
+    def test_an_answer_larger_than_any_ordinary_one_is_shown_as_evidence(self):
+        engine, clock = make_engine()
+        warm(engine)
+        for n in range(4):
+            lifecycle.keep(engine, "server", "GET /loans/export?reach=own&stage=open", source="operator")
+            engine.store.add_corpus("server", json.dumps({"view": {"method": "GET", "route": "/loans/export", "target": "/loans/export?reach=own&stage=open",
+                                                                   "args": ["reach=own", "stage=open"]}, "answer": 400 + n}), 5000)
+        model = Scripted("model-a", [{"quiet": False, "investigate": ["ip:198.51.100.77"], "note": ""}])
+        defender = Defender(engine, Roster(engine.config, providers=[model]))
+        defender.patrol()
+        ids = []
+        for stage, size in (("closed", 9000), ("draft", 9001), ("", 9002)):
+            clock.now += 5
+            _, decision = get(engine, "/loans/export?reach=every&stage=" + stage, ip="198.51.100.77")
+            engine.feedback(decision.event_id, status=200, size=size)
+            ids.append(decision.event_id)
+        defender.patrol()
+        self.assertIn("the answer had 9000 bytes, the largest answer to a known request had 403", model.calls[0]["prompt"])
+        from dynamic_immunity.defender.tools import Toolbox
+        seen = Toolbox(engine).call("get_incident", {"incident": engine.store.principal("ip:198.51.100.77")["incident"]})
+        self.assertEqual([e["answer_bytes"] for e in seen["events"]], [9000, 9001, 9002])
+        self.assertEqual(seen["largest_ordinary_answer_bytes"], {"/loans/export": 403})
+        rule = {"title": "every range of another stage", "surface": "server", "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/loans/export"}, {"field": "args", "op": "has", "value": "reach=every"},
+            {"field": "args", "op": "regex", "value": "^stage=(?!open$)"}]}}
+        made = lifecycle.propose(engine, rule, origin="defender", evidence=ids)
+        self.assertEqual((made["accepted"], made["scope"]), (True, "untrusted"))
+        self.assertIn('{"/loans/export": 403}', defender._learned(engine.store.antibody(made["id"])))
+
     def test_unusual_requests_alone_change_nothing(self):
         engine, clock, defender, model = self.exports([{"quiet": True, "investigate": [], "note": ""}])
         self.assertEqual(defender.patrol()["queued"], [])

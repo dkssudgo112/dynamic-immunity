@@ -118,7 +118,14 @@ Writing rules
   those under passed_before_anything_objected. If such a request does harm, it matters most, so write its rule first. A
   rule under "patrol.unusual" means that nothing objected and that the request differs from known use. It is no proof.
   Compare it with normal_use_of_the_same_routes: a page may offer a wide range and offer other stages, and give away
-  what it should not only when both are asked for. Then the combination is the rule.
+  what it should not only when both are asked for. Known use is a sample, and a choice that nobody made yet may still be
+  on offer. So do not refuse one plain value, such as a range, by itself. Name it together with the other values that the
+  client kept changing with it ("in" or a regex for several), and list the same value with the usual other values under
+  must_allow. If the client combined it with nothing, propose no rule for it.
+- answer_bytes tells which attempts succeeded. An answer much larger than largest_ordinary_answer_bytes of that page gave
+  away more than ordinary use gets. Compare the client's own requests: what those with the large answers share, and those
+  with small answers lack, is the condition. The next attempt will use other values, so cover every value that is not
+  among the ordinary ones, for example "^stage=(?!open$)" where ordinary use only has stage=open.
 - If a client tried several things, each kind needs its own rule with its own evidence ids. Do not finish after the first.
 - If you cannot find a pattern that separates the attack from normal traffic, do not invent one.
   Blocking the client is enough.

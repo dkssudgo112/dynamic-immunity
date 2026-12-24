@@ -141,7 +141,8 @@ class ImmunityMiddleware:
         def recording_start(status: str, response_headers: list[tuple[str, str]], exc_info: Any = None) -> Any:
             try:
                 if not decision.shed:
-                    engine.feedback(event.id, status=int(status.split(" ", 1)[0]))
+                    engine.feedback(event.id, status=int(status.split(" ", 1)[0]), size=next(
+                        (int(v) for k, v in response_headers if k.lower() == "content-length" and v.isdigit()), None))
             except Exception:
                 pass
             return start_response(status, response_headers, exc_info) if exc_info else \

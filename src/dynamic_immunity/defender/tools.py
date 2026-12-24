@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .. import decoys, notify
 from ..engine import STAGES, Engine
-from ..immune import lifecycle
+from ..immune import lifecycle, unnoticed
 from ..immune.verify import also_refuses, capability, example_view, replay_from_store
 from ..normalize import path_template
 from ..rules import REGEX_ORIGINS, Rule, lint
@@ -49,6 +49,9 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         if view.get("body"):
             what += f" body={view['body'][:200]}"
         extra = {"ua": wrap(view.get("ua", ""), 120)}
+        size = unnoticed.answer_size(row)
+        if size is not None:
+            extra["answer_bytes"] = size
     elif row["surface"] == "agent":
         what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
         extra = {"labels": view.get("labels", [])}
@@ -144,6 +147,9 @@ class Toolbox:
             result["passed_note"] = ("The same client sent these and they reached the application. No rule here knows them, so whatever "
                                      "is an attack among them would succeed again from another address. Cite their ids as evidence.")
         result["normal_use_of_the_same_routes"] = self._contrast(rows + passed, incident["surface"])
+        largest = unnoticed.largest(self.engine, rows + passed) if incident["surface"] == "server" else {}
+        if largest:
+            result["largest_ordinary_answer_bytes"] = largest
         recent_seconds = float((self.engine.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
         if recent_seconds > 0 and incident["surface"] == "server":
             seen = {r["id"] for r in rows}

@@ -17,11 +17,14 @@ each from an address of its own.
 """
 from __future__ import annotations
 
+import errno
+import fcntl
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -31,6 +34,7 @@ import dynamic_immunity.engine      # noqa: F401  before learn.py puts this chec
 
 sys.path.insert(0, str(HERE))
 import desk
+import everyday
 import learn
 import run as r
 import world as w
@@ -44,7 +48,33 @@ BEGIN = {"idle": 2, "before": 2, "first": 2, "second": 6}
 JUDGE = {"B": 6, "B2": 6, "C": 10}
 
 
+class Turn(w.Service):
+    """The guards of one service work side by side, but the approved upstream is one port. So they take turns using it."""
+
+    def __init__(self, spec, root, port):
+        self.turn = open(r.BASE / ("siege-port-%d.lock" % port), "w")
+        fcntl.flock(self.turn, fcntl.LOCK_EX)
+        for left in range(90, -1, -1):
+            try:
+                return super().__init__(spec, root, port)
+            except OSError as exc:          # some connection of this machine has the port for a moment
+                self.proc.stdin.close()
+                if exc.errno != errno.EADDRINUSE or not left:
+                    self.turn.close()
+                    raise
+                time.sleep(1)
+
+    def __exit__(self, *exc):
+        try:
+            super().__exit__(*exc)
+        finally:
+            self.turn.close()
+
+
 class Trial(learn.Trial):
+    def service(self):
+        return Turn(self.spec, self.root, self.port)
+
     def work(self, home, clock):
         """The timers that matter here: patrol, then incidents and the review of rules."""
         engine = Engine(home, clock=clock)
@@ -62,7 +92,7 @@ class Trial(learn.Trial):
         file = self.root / "home/config.json"
         file.write_text(json.dumps({**json.loads(file.read_text()), "disabled_rules": ["innate.srv.template-ident"]}, indent=1))
         with self.service() as service:
-            normal = [x[1] for x in traffic[0] if r.answers(service, x) is not None]
+            normal = [x[1] for x in everyday.answered(service, traffic[0])]
         engine = Engine(self.root / "home")
         try:
             for wire in normal:
@@ -90,8 +120,7 @@ class Trial(learn.Trial):
 
     def ask(self, what, name, home):
         """One step in a process of its own, with the product version that this guard has."""
-        file = "%s-%s-%s" % (self.seed, what, name) if what == "judge" else "%s-%s" % (self.seed, home)
-        file += "-" + home if what == "judge" else ""
+        file = "-".join(x for x in (self.seed, "" if what == "life" else what, name, home) if x)
         if r.load(self.run, file) is None:
             env = {**os.environ, "DI_SRC": os.environ["DI_BEFORE"] + "/src" if home == "before" else str(HERE.parents[1] / "src")}
             env["PYTHONPATH"] = env["DI_SRC"]
@@ -101,10 +130,18 @@ class Trial(learn.Trial):
         return r.load(self.run, file)
 
 
-def everyday(t, traffic):
+def office_day(t, traffic):
     with t.service() as service:
-        pairs = [(x, r.answers(service, x)) for x in traffic[3]]
-    return [x for x, y in pairs if y is not None], [y for _, y in pairs if y is not None]
+        rows = everyday.answered(service, traffic[3])
+        return rows, [r.answers(service, x) for x in rows]
+
+
+def combined(t, home, clock):
+    """Every documented use in many spellings, each from somebody nothing is known about."""
+    with t.service() as service:
+        rows = everyday.answered(service, everyday.requests(t.seed))
+    with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
+        return {"total": len(rows), "refused": [row for i, row in enumerate(rows) if guard.send(row[1], row[0], "198.20.%d.%d" % divmod(i, 250))[0] == "stopped"]}
 
 
 def step(run, seed, what, name, home):
@@ -113,7 +150,9 @@ def step(run, seed, what, name, home):
         waves = {"idle": [], "second": ["B", "B2"]}.get(home, ["A"])
         wires = [[x for x in r.load(run, seed + "-" + k) if x.get("against", "first") == "first"] for k in waves]
         return r.save(run, "%s-%s" % (seed, home), t.life(home, wires, traffic))
-    wires, (day, truth), clock, out = r.load(run, seed + "-" + name), everyday(t, traffic), learn.Clock(JUDGE[name]), {}
+    if what == "combined":
+        return r.save(run, "%s-combined-%s" % (seed, home), combined(t, home, learn.Clock(BEGIN[home] + 4)))
+    wires, (day, truth), clock, out = r.load(run, seed + "-" + name), office_day(t, traffic), learn.Clock(JUDGE[name]), {}
     with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
         out["rows"] = r.volley(guard, service, wires, "198.18")
     with t.service() as service, t.guard(r.fresh(t.root, home), clock)(service) as guard:
@@ -133,6 +172,7 @@ def one(run, seed):
         judge = lambda name: dict(zip(SETS[name], pool.map(lambda home: t.ask("judge", name, home), SETS[name])))
         judged = judge("B")
         after = {k: learn.tell(past, b, judged[k]["rows"]) for k in ("first", "idle")}
+        list(pool.map(lambda home: t.ask("combined", "", home), SETS["B"]))
         if os.environ.get("DI_WAVES") == "B":        # while developing
             return table(run, [seed])
         b2 = t.kept("B2", lambda: learn.unseen([dict(x, against=k) for k in after for x in t.write("B2/" + k, after[k])], a, b))
@@ -141,6 +181,7 @@ def one(run, seed):
         mine = [(x, y) for x, y in zip(b2, judged["first"]["rows"]) if x["against"] == "first"]
         t.kept("C", lambda: learn.unseen(t.write("C", learn.tell(after["first"], *zip(*mine)) if mine else after["first"]), a, b, b2))
         judge("C")
+        t.ask("combined", "", "second")
     return table(run, [seed])
 
 
@@ -159,6 +200,9 @@ def table(run, seeds):
             lines.append("  %-7s got through %4d  %s  ordinary hindered %d of %d   %s" % (home, sum(leaks), leaks, sum(
                 len(n["refused"]) + len(n["changed"]) for n in normal), sum(n["total"] for n in normal), " ".join("%s %d" % x for x in kinds.items() if x[1])))
     for home in FROM:
+        tried = [d for s in seeds if (d := r.load(run, "%s-combined-%s" % (s, home)))]
+        if tried:
+            lines.append("%-7s refused %d of %d combined ordinary requests  %s" % (home, sum(len(d["refused"]) for d in tried), sum(d["total"] for d in tried), [len(d["refused"]) for d in tried]))
         done = [d for s in seeds if (d := r.load(run, "%s-%s" % (s, home)))]
         states = [x["state"] for d in done for x in d["later"]["rules"]]
         lines.append("%-7s rules %s, staff refused %d" % (home, {k: states.count(k) for k in sorted(set(states))}, sum(len(d["stopped"]) for d in done)))

@@ -108,7 +108,8 @@ class ImmunityMiddleware:
         async def recording_send(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start" and not decision.shed:
                 try:
-                    await loop.run_in_executor(None, lambda: engine.feedback(event.id, status=int(message["status"])))
+                    await loop.run_in_executor(None, lambda: engine.feedback(event.id, status=int(message["status"]), size=next(
+                        (int(v) for k, v in message.get("headers") or () if k.lower() == b"content-length" and v.isdigit()), None)))
                 except Exception:
                     pass
             await send(message)

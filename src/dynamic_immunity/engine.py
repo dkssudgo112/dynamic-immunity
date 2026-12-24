@@ -1068,8 +1068,9 @@ class Engine:
         # Like feedback(), consume the id without waiting for another judgment.
         self._pending.pop(event_id, None)
 
-    def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None) -> None:
-        """Report how an allowed action turned out."""
+    def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None,
+                 size: int | None = None) -> None:
+        """Report how an allowed action turned out. ``size`` is the length of the answer in bytes, never the answer."""
         now = self.clock()
         pending = self._pending.pop(event_id, None)
         if pending is None:
@@ -1094,7 +1095,7 @@ class Engine:
                 notify.emit(self.home, "guard-failure", {"where": "web-user-feedback", "error": type(exc).__name__})
         if pending["surface"] == "server" and status is not None:
             if pending.get("stored", True):     # most requests leave no event behind to write the outcome to
-                self.store.set_outcome(event_id, str(status))
+                self.store.set_outcome(event_id, str(status) if size is None else "%d %d" % (status, size))
             if status in (400, 401, 403, 404, 405, 410):
                 probe = self.config["server"]["probe"]
                 self.behavior.miss(pending["principal"], now, probe["seconds"])
@@ -1120,9 +1121,10 @@ class Engine:
         # evidence; one from an unknown address may be the first request of an attack that nothing
         # recognises yet, so it counts for less, and it is removed if that client is later suspected.
         if benign and not questioned:
-            self._keep_sample(pending, event_id, state, now)
+            self._keep_sample(pending, event_id, state, now, size)
 
-    def _keep_sample(self, pending: dict[str, Any], event_id: str, state: dict[str, Any] | None, now: float) -> None:
+    def _keep_sample(self, pending: dict[str, Any], event_id: str, state: dict[str, Any] | None, now: float,
+                     size: int | None = None) -> None:
         """Offer a request nothing was noted about to the sample of normal traffic."""
         learning = self.config["learning"]
         if not learning["enabled"] or random.random() > learning["corpus_sample"]:
@@ -1133,8 +1135,11 @@ class Engine:
             return
         if state is None:
             state = self._load(pending["principal"], now)
+        payload = pending["payload"] or self._payload(pending["parts"])
+        if size is not None:
+            payload = '%s, "answer": %d}' % (payload[:-1], size)
         seen, full = self.store.add_corpus(
-            pending["surface"], pending["payload"] or self._payload(pending["parts"]), learning["corpus_size"],
+            pending["surface"], payload, learning["corpus_size"],
             principal=pending["principal"], event=event_id,
             vouched=self.standing(state, now, pending["surface"]) == "clean",
             per_principal=int(learning["corpus_per_client"]), ts=now, window=window,

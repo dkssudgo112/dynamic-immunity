@@ -829,17 +829,23 @@ class Defender:
             view = json.loads(row["payload"]).get("view", {})
             shown.setdefault(json.dumps([view.get("target") or view.get("input"), view.get("body")]), row)
         # First what reached the application: those attempts were stopped by nothing else.
+        wrong = self._ordinary(record, 6, refused=True)
         first = sorted(shown.values(), key=lambda row: row["action"] in ("deny", "decoy"))[:8]
         return (
             f"It was written from a recorded attack and matches {len(hit)} of its {len(rows)} requests. Some of them: "
             f"{json.dumps([describe_event(r) for r in first], ensure_ascii=False)}\n"
             "A request marked deny was refused by a rule about its text or because its sender was already blocked. Either way it shows what the "
-            "sender tried. Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
+            "sender tried. answer_bytes is the length of the application's answer. "
+            f"The largest answer to an ordinary request there: {json.dumps(unnoticed.largest(self.engine, hit)) if record['surface'] != 'agent' else 'unknown'}. "
+            "A much larger one shows that the request got records which ordinary use does not get. That is harm, however plain its values look. Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
             "Do not ask for a match; judge what the rule says and what it was written from.\n"
-            "Ordinary requests to the same page or tool, on record or from clients in good standing. It matches none of those that must keep working: "
+            "Ordinary requests to the same page or tool, on record or from clients in good standing: "
             f"{json.dumps([wrap(u, 200) for u in self._ordinary(record)], ensure_ascii=False)}\n"
+            f"Of the ordinary requests, the rule matches {json.dumps([wrap(u, 200) for u in wrong], ensure_ascii=False) if wrong else 'none'}.\n"
             "Agree if those requests are attempts to do harm, and the rule would leave alone whatever a person can ordinarily send there: unusual names, "
-            "punctuation, long text and other languages. The rule does not have to stop every attempt, and other rules may overlap. If you object, "
+            "punctuation, long text, other languages and any choice the page may offer. Nobody has used a choice yet does not mean that it is not offered: "
+            "a rule that refuses one plain word, such as a range, on its own is too wide when the attempts combined it with something else. "
+            "The rule does not have to stop every attempt, and other rules may overlap. If you object, "
             "name an ordinary request that it would refuse. The scope \"untrusted\" keeps it away from clients in good standing.")
 
     def _weakness(self, record: dict[str, Any]) -> dict[str, str]:
@@ -910,8 +916,12 @@ class Defender:
             "stop every attempt. If you object, name an ordinary request that it would refuse. The scope \"untrusted\" keeps "
             "it away from clients in good standing.")
 
-    def _ordinary(self, record: dict[str, Any], limit: int = 12) -> list[str]:
-        """Legitimate requests to the page a rule names: on record as such, or sent by clients in good standing."""
+    def _ordinary(self, record: dict[str, Any], limit: int = 12, *, refused: bool = False) -> list[str]:
+        """Legitimate requests to the page a rule names: on record as such, or sent by clients in good standing.
+
+        With ``refused``, only those that the rule matches.
+        """
+        whole = Rule.from_dict({**record["rule"], "id": record["id"]})
         match, surface = record["rule"].get("match") or {}, "agent" if record["surface"] == "agent" else "server"
         tests = match["all"] if isinstance(match.get("all"), list) else [match]
         page = Rule.from_dict({"id": "page", "title": "page", "surface": record["surface"], "match": {"all": [
@@ -922,7 +932,7 @@ class Defender:
         out: list[str] = []
         for view in (*(built[1] for built in kept if built), *sent):
             text = f"{view.get('method', '')} {view.get('target') or view.get('tool', '')} {view.get('body') or ''}"[:200]
-            if text not in out and page.matches(view):
+            if text not in out and page.matches(view) and (not refused or whole.matches(view)):
                 out.append(text)
             if len(out) >= limit:
                 break
