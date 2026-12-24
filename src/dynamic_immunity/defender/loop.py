@@ -683,6 +683,10 @@ class Defender:
         }
         store.review_incident(incident_id, verdict=verdict["verdict"], summary=verdict["summary"],
                               actions=toolbox.actions, reviewed_events=incident["events"])
+        if toolbox.finished and verdict["verdict"] == "benign":
+            self.engine.close_case(incident["principal"], incident_id)
+        elif toolbox.finished and verdict["verdict"] == "attack":
+            store.drop_corpus(principals=[incident["principal"]])
         family = [self.roster.gateway.identity(name) for name in providers]
         if toolbox.finished:
             from ..immune import label_review
@@ -951,12 +955,9 @@ class Defender:
                 if p["updated"] >= last and p["hits"] >= 200 and not p["incident"]]
         observing = [r for r in lifecycle.summary(self.engine) if r["state"] == "observing"]
         # No incident brings an unusual request up again. So it stays due until a model has seen it.
-        due = float(store.get("patrol_seen", 0.0)) or last or now
-        able = bool(self.roster.usable("triage"))
-        odd = {one["principal"]: one for one in unnoticed.find(self.engine, due)} if able else {}
-        quiet = not hostile and not busy and not odd
-        store.put("patrol_seen", now if quiet and able else due)
-        if quiet:
+        able, shown = bool(self.roster.usable("triage")), store.get("patrol_shown", {})
+        odd = {one["principal"]: one for one in unnoticed.find(self.engine, shown)} if able else {}
+        if not hostile and not busy and not odd:
             return {"quiet": True, "model": False}
         if not able or not self._spend():
             return {"quiet": False, "model": False, "hostile_events": len(hostile)}
@@ -971,8 +972,9 @@ class Defender:
             "samples": [describe_event(e) for e in hostile[:12]],
             "unusual_requests_that_passed": [
                 {"principal": one["principal"], "different_requests": len(one["rows"]),
+                 "around_for_hours": one["hours"], "good_standing": one["standing"],
                  "requests": [{"request": describe_event(row)["what"], "differs": wrap("; ".join(why), 400)}
-                              for row, why in zip(one["rows"], one["why"])],
+                              for row, why in one["examples"]],
                  "ordinary_use_of_these_pages": [wrap(text, 200) for text in one["use"]]} for one in odd.values()],
         }
         try:
@@ -981,8 +983,11 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError as exc:
             return {"quiet": False, "model": False, "error": str(exc)}
-        store.put("patrol_seen", now)
-        known = {p["key"] for p in store.principals(limit=500)}
+        for who, one in odd.items():        # the latest clients last, so that the oldest are forgotten first
+            before = shown.pop(who, [])
+            shown[who] = (before + [sign for sign in one["signs"] if sign not in before])[-200:]
+        store.put("patrol_shown", dict(list(shown.items())[-500:]))
+        known = {p["key"] for p in store.principals(limit=500)} | set(odd)
         queued = []
         inspect = answer.get("investigate") if self.roster.gateway.grant(reply.provider, "contain") else []
         for principal in [str(p) for p in (inspect or [])][:3]:
