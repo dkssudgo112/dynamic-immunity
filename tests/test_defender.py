@@ -567,18 +567,27 @@ class Worker(unittest.TestCase):
         self.assertRegex(text, r'"respelled": "<<UNTRUSTED \w+>>stage<<END')
         self.assertIn("says nothing about stage=open", text)
 
-    def ordinary(self, *targets, size=400):
-        """A site whose visitors in good standing use a page."""
+    def ordinary(self, *targets, size=400, days=2, visitors=4):
+        """A site whose visitors use a page every day."""
         engine, clock = make_engine()
         warm(engine)
-        for n in range(4):
-            for target in targets:
-                clock.now += 1
-                _, decision = get(engine, target, ip="192.0.2.%d" % (n + 1))
-                engine.feedback(decision.event_id, status=200, size=size + n)
+        for day in range(days):
+            clock.now += 90000 if day else 0
+            for n in range(visitors):
+                for target in targets * 2:
+                    clock.now += 1
+                    _, decision = get(engine, target, ip="192.0.2.%d" % (n + 1))
+                    engine.feedback(decision.event_id, status=200, size=size and size + n)
         clock.now += 1
         engine.store.put("patrol_last", clock.now)
         return engine, clock
+
+    def patrol(self, engine, *replies):
+        """One patrol: the prompt the model got, if any, and the defender."""
+        model = Scripted("model-a", replies or [{"quiet": True, "investigate": [], "note": ""}])
+        defender = Defender(engine, Roster(engine.config, providers=[model]))
+        defender.patrol()
+        return json.loads(model.calls[0]["prompt"])["unusual_requests_that_passed"] if model.calls else [], defender
 
     def ask(self, engine, clock, *targets, ip="198.51.100.77", size=400):
         ids = []
@@ -624,9 +633,10 @@ class Worker(unittest.TestCase):
                 self.assertEqual(result["verdict"], "benign" if review else "unreviewed")
                 self.assertEqual((synthesize.synthesize(engine), evolution._observed(engine)), ([], []))
                 self.assertEqual(engine.store.antibodies(states=("observing", "active")), [])
-                # Once the defender finds the client hostile, its requests count as an attack like any other.
+                # Once the defender finds the client hostile, its requests count as an attack like any other. Those that an
+                # investigation found harmless do not.
                 engine.escalate("ip:198.51.100.77", stage="quarantine", source="defender")
-                self.assertTrue(synthesize.synthesize(engine))
+                self.assertEqual(bool(synthesize.synthesize(engine)), not review)
 
     def test_an_incident_that_opened_while_patrol_was_reading_keeps_what_passed_before(self):
         engine, clock = self.ordinary(*self.OWN)
@@ -655,6 +665,7 @@ class Worker(unittest.TestCase):
         defender.roster._resting.clear()
         clock.now += 900
         self.assertEqual(defender.patrol()["queued"], ["ip:198.51.100.77"])
+        self.assertEqual(engine.store.incidents()[0]["rules"], ["patrol.unusual"])
         clock.now += 900
         self.assertEqual((defender.patrol()["quiet"], len(model.calls)), (True, 2))
 
@@ -673,36 +684,143 @@ class Worker(unittest.TestCase):
         from dynamic_immunity.immune import unnoticed
         links = ["/orders?status=%s&dir=%s" % (a, b) for a in ("ACTIVE", "DONE") for b in ("ASC", "DESC")]
         engine, clock = self.ordinary(*links)
-        since = clock.now
         self.ask(engine, clock, *links)
-        self.assertEqual(unnoticed.find(engine, since), [])
+        self.assertEqual(unnoticed.find(engine), [])
         # The spelling says something where nobody else uses it, and only if that is known.
-        for known, found in ((dict(size=400), 1), (dict(size=None), 0)):
-            engine, clock = make_engine()
-            warm(engine)
-            for n in range(4):
-                for link in links:
-                    clock.now += 1
-                    _, decision = get(engine, link.lower(), ip="192.0.2.%d" % (n + 1))
-                    engine.feedback(decision.event_id, status=200, **known)
-            since = clock.now
+        for size, found in ((400, 1), (None, 0)):
+            engine, clock = self.ordinary(*(link.lower() for link in links), size=size)
             self.ask(engine, clock, *links)
-            self.assertEqual(len(unnoticed.find(engine, since)), found)
+            self.assertEqual(len(unnoticed.find(engine)), found)
 
     def test_a_long_form_is_compared_without_remembering_everything_people_wrote(self):
         from dynamic_immunity.immune.unnoticed import CHOICES, COMBINED, Page
-        page = Page()
+        page = Page(5, 3)
         for n in range(300):
-            page.learn({"args": ["text%d=%d" % (k, n * 7919 + k) for k in range(60)] + ["kind=%s" % "ab"[n % 2], "stage=%s" % "xy"[n % 2]]})
-        self.assertEqual((len(page.pairs), sum(map(len, page.values.values()))), (2, 4))
-        self.assertLessEqual(len(page.picked), 2 * CHOICES + 2)
-        self.assertEqual(page.differs({"args": ["text1=new", "kind=a", "stage=y"]}), ["kind=a is never used together with stage=y"])
-        self.assertEqual(page.differs({"args": ["other=1"]}), ["other is a parameter nobody sends"])
-        wide = Page()
+            page.learn(("ip:%d" % (n % 7), True, 0, True), {"args": ["text%d=w%d" % (k, n * 7919 + k) for k in range(60)] + ["kind=%s" % "ab"[n % 2], "stage=%s" % "xy"[n % 2]]})
+        self.assertEqual(sorted(page.values), ["kind", "stage"])
+        self.assertLess(sum(len(picked) for _, picked in page.picked), 300 * 2 + 60 * 7 * CHOICES)
+        self.assertEqual({names: len(made) for names, made in page.pairs[0].items()}, {("kind", "stage"): 2})
+        self.assertEqual(page.differs("ip:x", {"args": ["text1=new", "kind=a", "stage=y"]}), ["kind=a is never used together with stage=y"])
+        self.assertEqual(page.differs("ip:x", {"args": ["other=1"]}), ["other is a parameter nobody sends"])
+        wide = Page(5, 3)
+        for n in range(40):
+            wide.learn(("ip:%d" % (n % 7), True, 0, True), {"args": ["box%d=%d" % (k, (n >> k % 4) & 1) for k in range(COMBINED + 1)]})
+        self.assertEqual(wide.differs("ip:x", {"args": ["box%d=%d" % (k, k % 2) for k in range(COMBINED + 1)]}), [])
+
+    PATIENT: ClassVar[tuple] = ("/", "/help/exporter", "/projects/3/issues?state=opened&page=2", "/search?q=export+settings", "/", "/help/exporter")
+
+    def test_an_intruder_who_first_uses_the_site_like_everybody_else_is_shown(self):
+        engine, clock = self.ordinary(*self.OWN)
+        for target in self.PATIENT:
+            clock.now += 115
+            self.ask(engine, clock, target)
+        clock.now += 60
+        self.assertEqual(engine.standing(engine.store.principal("ip:198.51.100.77"), clock.now, "server"), "clean")
+        self.ask(engine, clock, *self.TEAM, *self.TEAM)
+        shown, _ = self.patrol(engine)
+        self.assertEqual([(one["principal"], one["different_requests"], one["good_standing"]) for one in shown], [("ip:198.51.100.77", 3, True)])
+        # The model said nothing about it. That does not make the attack ordinary use for the next address, not even the day after.
+        clock.now += 90000
+        self.ask(engine, clock, *self.TEAM, ip="198.51.100.78")
+        self.assertEqual([one["principal"] for one in self.patrol(engine)[0]], ["ip:198.51.100.78"])
+
+    def test_one_unusual_request_now_and_then_adds_up(self):
+        engine, clock = self.ordinary(*self.OWN)
+        for target in self.TEAM[:2]:
+            self.ask(engine, clock, target)
+            self.assertEqual(self.patrol(engine)[0], [])
+            clock.now += 1800
+        self.ask(engine, clock, self.TEAM[2])
+        self.assertEqual([one["different_requests"] for one in self.patrol(engine)[0]], [3])
+
+    def test_a_reason_is_shown_once_and_a_new_one_again(self):
+        engine, clock = self.ordinary(*self.OWN)
+        self.ask(engine, clock, *self.TEAM, ip="192.0.2.2")             # a colleague with a task of his own
+        self.assertEqual([one["principal"] for one in self.patrol(engine)[0]], ["ip:192.0.2.2"])
+        self.ask(engine, clock, *self.TEAM, ip="192.0.2.2")
+        self.assertEqual(self.patrol(engine)[0], [])
+        self.ask(engine, clock, *(target.replace("team", reach) for reach, target in zip(("every", "all", "none"), self.TEAM)), ip="192.0.2.2")
+        self.assertEqual([one["different_requests"] for one in self.patrol(engine)[0]], [3])
+
+    def test_a_client_with_an_old_incident_is_looked_at_again(self):
+        engine, clock = self.ordinary(*self.OWN)
+        get(engine, "/files?name=/var/log/app.log", ip="198.51.100.77")
+        self.assertTrue(engine.store.principal("ip:198.51.100.77")["incident"])
+        clock.now += 7200
+        self.ask(engine, clock, *self.TEAM)
+        self.assertEqual([one["principal"] for one in self.patrol(engine)[0]], ["ip:198.51.100.77"])
+
+    def test_nothing_is_unusual_where_something_new_is_what_to_expect(self):
+        engine, clock = self.ordinary("/", visitors=2)
+        for ip, amounts in (("192.0.2.1", (0, 0, 0, 50, 10, 100, 250, 20)), ("192.0.2.2", (0, 0, 30, 500, 10, 5, 0, 40))):
+            self.ask(engine, clock, *("/orders?min=%d" % n for n in amounts), ip=ip)
+        self.ask(engine, clock, "/orders?min=75", "/orders?min=300", "/orders?min=15")
+        self.assertEqual(self.patrol(engine)[0], [])
+        # But where everybody sends a number, something else stands out.
+        self.ask(engine, clock, "/orders?min=1e2", "/orders?min=%2B7", "/orders?min=.5")
+        shown, _ = self.patrol(engine)
+        self.assertEqual([one["different_requests"] for one in shown], [3])
+        self.assertIn("min=1e2 is no whole number, and nobody sends anything else there", shown[0]["requests"][0]["differs"])
+
+    def test_an_address_of_another_site_is_compared_by_the_site(self):
+        engine, clock = self.ordinary("/", visitors=2)
         for n in range(20):
-            wide.learn({"args": ["box%d=%d" % (k, (n >> k % 4) & 1) for k in range(COMBINED + 1)]})
-        self.assertIsNone(wide.pairs)
-        self.assertEqual(wide.differs({"args": ["box%d=%d" % (k, k % 2) for k in range(COMBINED + 1)]}), [])
+            self.ask(engine, clock, "/preview?url=http://news.example/story-%d" % n, ip="192.0.2.%d" % (n % 2 + 1))
+        self.ask(engine, clock, *("/preview?url=http://news.example/other-%d" % n for n in range(5)))
+        self.assertEqual(self.patrol(engine)[0], [])
+        self.ask(engine, clock, *("/preview?url=http://%s/admin" % host for host in ("0177.00.0.01:9100", "0x7f.00.0x0.01:9100", "0177.0x0.1:9100")))
+        self.assertEqual([one["different_requests"] for one in self.patrol(engine)[0]], [3])
+
+    def test_what_others_did_a_while_ago_counts_where_nobody_is_a_regular(self):
+        from dynamic_immunity.immune import unnoticed
+        engine, clock = make_engine()
+        warm(engine)
+        visitors = ["192.0.2.%d" % (n + 1) for n in range(30)]
+        for n, ip in enumerate(visitors[:20]):
+            self.ask(engine, clock, *self.OWN, ip=ip)
+        self.ask(engine, clock, *self.TEAM, ip=visitors[20])
+        self.assertEqual(unnoticed.find(engine), [])                    # too early to say what is ordinary
+        clock.now += 15000
+        self.assertEqual([one["principal"] for one in unnoticed.find(engine)], ["ip:" + visitors[20]])
+        self.ask(engine, clock, *self.TEAM, ip=visitors[21])            # another visitor did the same four hours ago
+        self.assertEqual([one["principal"] for one in unnoticed.find(engine)], ["ip:" + visitors[20]])
+        # Several who do something new at the same time do not vouch for each other.
+        every = [target.replace("team", "every") for target in self.TEAM]
+        for ip in visitors[22:28]:
+            self.ask(engine, clock, *every, ip=ip)
+        self.assertEqual(len(unnoticed.find(engine, clients=20)), 7)
+
+    def test_nonsense_from_two_clients_does_not_make_free_text_of_a_choice(self):
+        from dynamic_immunity.immune.unnoticed import Page
+        page = Page(5, 3)
+        for n in range(60):
+            page.learn(("ip:%d" % (n % 6), False, n % 4, True), {"args": ["stage=" + ("open", "closed", "draft")[n % 3], "q=word%d" % n]})
+        for n in range(40):
+            page.learn(("ip:x%d" % (n % 2), False, 5, False), {"args": ["stage=junk%d" % n, "q=junk%d" % n]})
+        self.assertTrue(page.choice("stage", "ip:y"))
+        self.assertFalse(page.choice("q", "ip:y"))
+        self.assertEqual(page.differs("ip:y", {"args": ["stage=archived", "q=anything"]}), ["stage=archived is a value nobody uses"])
+
+    def test_a_client_that_the_investigation_finds_harmless_is_where_it_was(self):
+        for verdict, objected, back in (("benign", False, True), ("benign", True, False), ("suspicious", False, False), ("attack", False, False)):
+            with self.subTest(verdict=verdict, objected=objected):
+                engine, clock = self.ordinary(*self.OWN)
+                self.ask(engine, clock, *self.TEAM, ip="192.0.2.2")
+                samples = lambda: sum(who == "ip:192.0.2.2" for _, who, _ in engine.store.corpus_rows("server"))
+                before = samples()
+                named = {**self.NAMED, "investigate": ["ip:192.0.2.2"]}
+                _, defender = self.patrol(engine, named, call("finish", verdict=verdict, confidence=0.9, summary="x"))
+                state = lambda: engine.store.principal("ip:192.0.2.2")
+                self.assertEqual((engine.stage_of(state()), samples()), ("watch", before))
+                if objected:
+                    get(engine, "/files?name=/var/log/app.log", ip="192.0.2.2")
+                clock.now += 10
+                defender.tick()
+                standing = engine.standing(state(), clock.now, "server")
+                self.assertEqual((engine.stage_of(state()), standing), ("normal", "clean") if back else ("watch", "untrusted"))
+                self.assertEqual(samples(), 0 if verdict == "attack" else before)
+                clock.now += 7200
+                self.assertEqual(engine.standing(state(), clock.now, "server"), "clean" if back else "untrusted")
 
     def test_unusual_requests_alone_change_nothing(self):
         engine, clock, defender, model = self.exports([{"quiet": True, "investigate": [], "note": ""}])

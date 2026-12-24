@@ -86,6 +86,19 @@ class Fleet(unittest.TestCase):
             self.assertEqual(self.settle(), 0)
         self.assertEqual(len(self.hub_engine.store.verdicts_after(0)), logged)
 
+    def test_a_question_of_patrol_is_no_verdict_for_the_others(self):
+        for engine in (self.a, self.b):
+            self.request(engine, "/projects/7", "198.51.100.4", status=200)
+        rows = [row for row in self.a.store.passed_requests(0) if row["principal"] == "ip:198.51.100.4"]
+        self.a.open_case("ip:198.51.100.4", rows, reason="unusual requests, named by patrol", source="defender")
+        self.settle()
+        for engine, stage in ((self.a, "watch"), (self.b, "normal"), (self.hub_engine, "normal")):
+            state = engine.store.principal("ip:198.51.100.4")
+            self.assertEqual((engine.stage_of(state), "_strong" in state["labels"]), (stage, False))
+        self.a.escalate("ip:198.51.100.4", stage="quarantine", source="defender")
+        self.settle()
+        self.assertEqual(self.b.stage_of(self.b.store.principal("ip:198.51.100.4")), "quarantine")
+
     def test_a_release_reaches_every_machine_and_does_not_come_back(self):
         self.attack_until_blocked(self.a, "203.0.113.5")
         self.settle()

@@ -129,6 +129,8 @@ def own_verdicts(engine: Engine, place: dict[str, Any], now: float) -> tuple[lis
         kind, principal = record.get("kind"), record.get("principal")
         if not isinstance(principal, str) or not principal or record.get("by") == "fleet":
             continue
+        if record.get("judged") is False:
+            continue        # patrol only has a question about this client
         if kind == "release":
             verdicts.append({"principal": principal, "stage": "released", "by": str(record.get("by", "operator"))})
         elif kind in ("stage", "escalate") and record.get("stage") in STAGES:

@@ -377,17 +377,25 @@ class Engine:
         the client. For an agent it is provenance: a session that has not read outside content is
         doing what its user asked.
         """
-        learning = self.config["learning"]
-        if state["blocked_until"] > now or self.stage_of(state, now) != "normal":
-            return "untrusted"
-        recent = state.get("incident_ts") and now - state["incident_ts"] < learning["standing_recovery_seconds"]
-        # An incident in which nothing but learned rules objected is not held against the client once its
-        # stage is back to normal: otherwise one over-broad rule would keep a newcomer out for good.
-        if recent and state["labels"].get("_soft") != state.get("incident"):
+        if self.held_against(state, now):
             return "untrusted"
         if surface == "agent":
             return "untrusted" if "untrusted_input" in state["labels"] else "clean"
         return "clean" if self._has_history(state, now) else "untrusted"
+
+    def held_against(self, state: dict[str, Any], now: float) -> bool:
+        """Whether something speaks against this client, however long it has been around."""
+        if state["blocked_until"] > now or self.stage_of(state, now) != "normal":
+            return True
+        recent = state.get("incident_ts") and now - state["incident_ts"] < self.config["learning"]["standing_recovery_seconds"]
+        # An incident in which nothing but learned rules objected is not held against the client once its
+        # stage is back to normal: otherwise one over-broad rule would keep a newcomer out for good.
+        return bool(recent) and state["labels"].get("_soft") != state.get("incident")
+
+    def under_investigation(self, state: dict[str, Any], now: float) -> bool:
+        """Whether what this client does goes to an incident already."""
+        return self.stage_of(state, now) != "normal" or \
+            bool(state.get("incident")) and now - state.get("incident_ts", 0.0) <= INCIDENT_GAP
 
     def _has_history(self, state: dict[str, Any], now: float) -> bool:
         learning = self.config["learning"]
@@ -1237,7 +1245,7 @@ class Engine:
         """Tighten a principal's stage. Used by the AI defender, sensors and operators.
 
         ``judged`` says that somebody found this client hostile. What learns without a model takes the
-        requests of such a client for attacks.
+        requests of such a client for attacks, and none of them is a sample of normal traffic any more.
         """
         if stage not in ("watch", "quarantine", "blocked"):
             raise ValueError(f"cannot escalate to {stage!r}")
@@ -1261,20 +1269,21 @@ class Engine:
             state["incident_ts"] = max(state.get("incident_ts", 0.0), now)
             self._hold(state, stage, now)
             self.store.save_principal(state)
-            self.store.take_corpus(principal, state.get("incident", ""))
+            self.store.take_corpus(principal, state.get("incident", ""), drop=judged)
             after = self.stage_of(state, now)
             if after == "blocked":
                 self._remember_blocked([state], now)
         if STAGES.index(after) > STAGES.index(before):
             self._note_escalation(now)
-        notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason})
+        notify.emit(self.home, "escalate", {"principal": principal, "stage": after, "by": source, "why": reason,
+                                            **({} if judged else {"judged": False})})
         return {"principal": principal, "before": before, "after": after}
 
     def open_case(self, principal: str, rows: list[dict[str, Any]], *, reason: str, source: str) -> str:
         """Open an incident from requests that nothing objected to when they were judged. Returns its id.
 
-        Returns "" for a client that has an incident by now: a rule may have caught it while the model was
-        reading. That incident already has what the client got through before (``Store.passed_before``).
+        Returns "" for a client whose requests go to an incident by now: a rule may have caught it while the
+        model was reading. That incident already has what the client got through before (``Store.passed_before``).
 
         Being unusual is no verdict. The requests are there for the investigation, and until it finds the
         client hostile nothing else may learn from them that they are an attack.
@@ -1282,10 +1291,11 @@ class Engine:
         with self._lock, self.store.atomic():
             now = self.clock()
             state = self._load(principal, now)
-            if state.get("incident"):
+            if self.under_investigation(state, now):
                 return ""
             incident = state["incident"] = "inc_" + uuid.uuid4().hex[:10]
             state["incident_ts"] = state["updated"] = now
+            state["labels"]["_case"] = [incident, state["danger"]]
             self.store.save_principal(state)
             for row in rows:
                 self.store.add_event(**{k: row[k] for k in ("id", "ts", "surface", "kind", "principal", "payload")}, action="allow", danger=0.0,
@@ -1296,6 +1306,28 @@ class Engine:
                                           stage="watch", rules=["patrol.unusual"])
         self.escalate(principal, stage="watch", reason=reason, source=source, judged=False)
         return incident
+
+    def close_case(self, principal: str, incident: str) -> bool:
+        """Take back what ``open_case`` did to a client, because the investigation found it harmless.
+
+        That is no way to talk the defender into loosening anything. It works only if nothing but patrol had a
+        question about the client, and it leaves the client where it was before patrol asked.
+        """
+        with self._lock, self.store.atomic():
+            now = self.clock()
+            state, record = self._load(principal, now), self.store.incident(incident)
+            opened, before = state["labels"].get("_case") or ("", 0.0)
+            if not record or opened != incident or state["incident"] != incident or set(record["rules"]) != {"patrol.unusual"} \
+                    or "_strong" in state["labels"]:
+                return False
+            for label in ("_case", "_hold_watch"):
+                state["labels"].pop(label, None)
+            state["labels"]["_soft"] = incident         # as for an incident that only a learned rule asked for
+            state["danger"] = min(state["danger"], float(before))
+            self.store.save_principal(state)
+            self.store.unflag(incident)
+        notify.emit(self.home, "case-closed", {"principal": principal, "incident": incident})
+        return True
 
     def release(self, principal: str, *, source: str = "operator") -> bool:
         """Clear a principal's state. Loosening is an operator action, never the defender's."""

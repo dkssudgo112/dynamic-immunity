@@ -44,7 +44,7 @@ Do not commit `.immunity/` to a repository. The supplied `.gitignore` excludes i
 
 ## What the model sees
 
-When an incident is investigated, the model receives the normalized request lines of that incident (method, path, query, a body excerpt for flagged requests, user agent), the engine's decisions, and aggregate counts. A patrol also shows it requests that nothing objected to: those of a newcomer who sent at least three that differ from known use of the same page, next to ordinary requests to that page. Set `defender.timers.patrol` to `0` to turn patrols off. For a code survey it reads the project you point it at. For an advisory it receives the advisory text and a short profile of your system. Choose a provider whose data handling you accept for that content.
+When an incident is investigated, the model receives the normalized request lines of that incident (method, path, query, a body excerpt for flagged requests, user agent), the engine's decisions, and aggregate counts. A patrol also shows it requests that nothing objected to: those of a client, in good standing or not, that sent at least three which differ from what others do on the same page, how long it has been around, and ordinary requests to that page. Set `defender.timers.patrol` to `0` to turn patrols off. For a code survey it reads the project you point it at. For an advisory it receives the advisory text and a short profile of your system. Choose a provider whose data handling you accept for that content.
 
 ## Reporting a problem
 

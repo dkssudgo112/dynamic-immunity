@@ -60,6 +60,15 @@ python3 benchmarks/siege/grow.py table h-run h1 h2
 python3 benchmarks/siege/verify_grow.py                # recount the published raw data
 ```
 
+## An intruder who first uses the site like everybody else
+
+`patient.py` replays two ordinary days and then attacks that got past every rule in the studies above, sent at once or by an intruder who waits, goes slowly or changes the address. It counts whom patrol would show to the model. No service, no sandbox and no model runs, so it also works on macOS. The criteria and the result, one of six missed, are in [docs/growth.ko.md](../../docs/growth.ko.md) (Korean).
+
+```bash
+python3 benchmarks/siege/patient.py office s1 s2       # four colleagues who come back every day
+python3 benchmarks/siege/patient.py public s1 s2       # a hundred visitors a day who come once
+```
+
 ## Blocking before the first attack
 
 `ahead.py` asks what happens when the rules that the survey wrote are reviewed before anything has matched them: what the first attack still achieves, and how many ordinary requests are refused. `everyday.py` combines the documented values of every page into ordinary requests. The criteria, fixed before the run, and the result are in [docs/learning.ko.md](../../docs/learning.ko.md) (Korean).
