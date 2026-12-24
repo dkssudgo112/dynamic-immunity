@@ -53,12 +53,12 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Trigger | Run | Result |
 |---|---|---|
 | An incident opens, or grows by ten events | investigate | verdict, summary, actions |
-| Patrol timer (15 min) | deterministic check first; a model is called only if something changed | names up to three clients for investigation |
+| Patrol timer (15 min) | deterministic check first, including requests that nothing objected to but that differ from known use of the page; a model is called only if something changed | names up to three clients for investigation |
 | A new advisory | read it against your system profile | temporary rules, upgrade note |
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
-| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite a survey rule that met requests from the objection and observe again |
+| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite the rule from the objection and observe again: a survey rule once it has met requests, a rule from an attack up to twice |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
 ## Its tools
