@@ -5,7 +5,8 @@
 
 The services are g1..g8, h1..h8 and s1..s8 of the earlier studies. No service and no model runs here. Two ordinary days are replayed from the
 published requests, and on the third day an intruder sends attacks that got past every rule in the study of the same service (learning.json, growth.json, main.json). A stand-in for the model
-reads what patrol shows it and names nobody, so every line says who would have been shown. DI_SRC names another checkout's src.
+reads what patrol shows it and names nobody, so every line says who would have been shown. Only what is shown after the attack has begun
+counts. DI_SRC names another checkout's src, WAYS some of the ways below (separated by commas), and OUT a file for the single results.
 
     at once                 the intruder attacks from a new address, one request every five seconds
     after eleven minutes    six ordinary requests first, two minutes apart
@@ -36,6 +37,7 @@ RESULTS = HERE.parent / "results/siege"
 DAY, HOUR = 86400.0, 3600.0
 HEADERS = {"host": "desk.example.org", "user-agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", "accept": "application/json"}
 WAYS = ("at once", "after eleven minutes", "slowly", "after a day", "six at a time", "the next address", "after a small alarm")
+WAYS = tuple(os.environ["WAYS"].split(",")) if os.environ.get("WAYS") else WAYS
 EACH = 12       # requests of one intruder, as in the studies
 MOST = 4        # intruders for each service of a public site, where a run takes longer
 
@@ -132,9 +134,9 @@ class Site:
             self.send(moment, address, wire)
         self.until(self.clock.now + HOUR)
 
-    def seen(self, address):
+    def seen(self, address, since=0.0):
         """The unusual requests of one address that the model was shown, all patrols together."""
-        return sum(one["different_requests"] for _, shown in self.shown for one in shown if one["principal"] == "ip:" + address)
+        return sum(one["different_requests"] for moment, shown in self.shown for one in shown if one["principal"] == "ip:" + address and moment >= since)
 
     def close(self):
         self.engine.store.close()
@@ -243,7 +245,7 @@ def one(job):
             shutil.rmtree(copy, ignore_errors=True)
             shutil.copytree(home, copy)
             script, address, begin = way(name, wires, ordinary, noon)
-            script += third
+            script += third if setting == "office" else [x for x in third if x[0] < begin + 3 * HOUR]
             early = [x for x in script if x[0] < site.clock.now]        # a day-old address shared the day with the colleagues
             if early:
                 shutil.rmtree(copy)
@@ -254,8 +256,8 @@ def one(job):
                 late = Site(copy, noon - 2 * HOUR)
                 late.play(script)
             caught = [row for row in late.engine.store.incidents(limit=1000) if row["principal"] == "ip:" + address and row["opened"] >= noon]
-            moments = [moment for moment, shown in late.shown for one in shown if one["principal"] == "ip:" + address]
-            out[name] = (late.seen(address), len(wires), bool(caught), (min(moments) - begin) / 60 if moments else None)
+            moments = [moment for moment, shown in late.shown for one in shown if one["principal"] == "ip:" + address and moment >= begin]
+            out[name] = (late.seen(address, begin), len(wires), bool(caught), (min(moments) - begin) / 60 if moments else None)
             late.close()
         return seed, kind, out
 
@@ -268,8 +270,10 @@ def main(setting, seeds):
         jobs += [(setting, seed, n) for n in (None, *some)]
     with ProcessPoolExecutor(int(os.environ.get("JOBS", "8"))) as pool:
         rows = list(pool.map(one, jobs))
+    if os.environ.get("OUT"):
+        Path(os.environ["OUT"]).write_text(json.dumps([[*job, kind, out] for job, (_, kind, out) in zip(jobs, rows)]), encoding="utf-8")
     attacks = [out for _, number, out in rows if number is not None]
-    print("%s: %d services, %d intruders with %d attacks" % (setting, len(seeds), len(attacks), sum(x["at once"][1] for x in attacks)))
+    print("%s: %d services, %d intruders with %d attacks" % (setting, len(seeds), len(attacks), sum(x[WAYS[0]][1] for x in attacks)))
     for name in WAYS:
         found = [x[name] for x in attacks]
         quiet = [x for x in found if not x[2]]
