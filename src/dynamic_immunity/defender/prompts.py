@@ -322,10 +322,12 @@ Reply with exactly one JSON object and nothing else:
  "investigate": ["principal keys worth a full investigation, at most three"],
  "note": "one or two sentences for the operator, or an empty string when everything is quiet"}
 
-unusual_requests_that_passed lists clients that nothing objected to, with what sets their requests apart from known use of
-the same page. A new colleague also picks a choice that nobody used before. Name the client when it looks like someone who
-tries what the page will give away: one value after another, the same parameter twice, several spellings of one value, or a
-range nobody asks for together with a state nobody asks for. A full investigation follows, not a block.
+unusual_requests_that_passed lists clients that nothing objected to, with what sets their requests apart from what others do
+on the same page. "Nobody" and "never" leave out the client itself and what only a few newcomers did. A new colleague, or one
+with a task of his own, also picks a choice that nobody else uses. Name the client when it looks like someone who tries what
+the page will give away: one value after another, the same parameter twice, several spellings of one value, or a range nobody
+asks for together with a state nobody asks for. An intruder may use the site like everybody else first, for minutes or for
+days, so good_standing and around_for_hours clear nobody. A full investigation follows, not a block.
 
 Most patrols should be quiet. Only name a client when the digest shows something concrete.
 """

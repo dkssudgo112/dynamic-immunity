@@ -53,7 +53,7 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Trigger | Run | Result |
 |---|---|---|
 | An incident opens, or grows by ten events | investigate | verdict, summary, actions |
-| Patrol timer (15 min) | deterministic check first, including requests that nothing objected to but that differ from known use of the page; a model is called only if something changed | names up to three clients for investigation |
+| Patrol timer (15 min) | deterministic check first, including requests that nothing objected to but that differ from what others do on the page; a model is called only if something changed | names up to three clients for investigation |
 | A new advisory | read it against your system profile | temporary rules, upgrade note |
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
@@ -63,10 +63,12 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 
 ### Attacks that nothing objected to
 
-A built-in rule knows how an injection looks. It does not know that a wide export was never meant for closed records. So patrol compares the requests of newcomers with known use of the same page: a value or a combination nobody uses, a parameter sent twice, another spelling, an answer much larger than any ordinary one. A client with at least three such requests is shown to the model, and the one it names is investigated like any other incident. Until somebody finds that client hostile, its requests teach no rule without a model.
+A built-in rule knows how an injection looks. It does not know that a wide export was never meant for closed records. So patrol compares every recorded request with what *other* clients do on the same page: a value or a combination nobody else uses, a parameter sent twice, another spelling, a number in an odd notation, an address at another site, an answer much larger than any ordinary one. A client with three such requests that no model has seen is shown to the model, and the one it names is investigated like any other incident. Until somebody finds that client hostile, its requests teach no rule without a model.
 
-- Known use is what clients in good standing did and what `immunity keep` has on record. A page needs three such requests before anything on it can be called unusual.
-- A client is in good standing after five requests over ten minutes. What it sends from then on counts as known use, also if it is an attack. An intruder who takes that long is not found this way, and the same requests from the next address look ordinary too. The [roadmap](roadmap.md) has standing that is harder to earn.
+- Good standing spares nobody, and nobody makes ordinary use for himself. An intruder may use the site like everybody else first, for minutes or for days. Ordinary is what `immunity keep` has on record, what a client does that has been around for a day, and what five clients do at different times. On a page without two such regulars it is also what anybody else in good standing did more than four hours ago.
+- Nothing is unusual where something new is what to expect. A parameter counts as a choice if at most one request in ten brings a new value, or one in four when somebody new comes to a page that regulars know. So patrol says nothing about a page that hardly anybody uses, nor about one record number in place of another.
+- Each reason is shown once per client. What the model lets pass can become ordinary use later, like anything else that client does.
+- An investigation that finds a client harmless takes back what patrol did, if nothing else objected in the meantime. One that finds an attack takes the client's requests out of the sample of normal traffic.
 
 ## Its tools
 

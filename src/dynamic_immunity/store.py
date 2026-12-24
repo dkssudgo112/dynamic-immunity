@@ -614,6 +614,10 @@ class Store:
         rows = self._all("SELECT * FROM incidents WHERE id = ?", (incident_id,))
         return self._incident_row(rows[0]) if rows else None
 
+    def unflag(self, incident_id: str) -> None:
+        """The events of an incident that turned out to be harmless are no attacks to learn from later."""
+        self._run("UPDATE events SET flagged = 0 WHERE incident = ?", (incident_id,))
+
     def review_incident(self, incident_id: str, *, verdict: str, summary: str, actions: list[Any],
                         reviewed_events: int) -> None:
         self._run("UPDATE incidents SET verdict = ?, summary = ?, actions = ?, reviewed = ?, reviewed_events = ? "
@@ -822,11 +826,12 @@ class Store:
                 removed += self._run("DELETE FROM corpus WHERE event = ?", (event_id,)).rowcount
         return removed
 
-    def take_corpus(self, principal: str, incident: str, limit: int = 40) -> None:
+    def take_corpus(self, principal: str, incident: str, limit: int = 40, *, drop: bool = True) -> None:
         """Remove a client's samples because it turned out to be hostile, and keep the newest as evidence.
 
         These requests passed before anything objected. They are what the client got away with, so whoever
         writes the next rule has to see them (``passed_before``). They are no events of the incident.
+        Without ``drop`` they also stay samples, because nobody has judged the client yet.
         """
         rows = self._all("SELECT ts, payload, event FROM corpus WHERE principal = ? AND surface = 'server' AND event != '' "
                          "ORDER BY id DESC LIMIT ?", (principal, limit)) if incident else []
@@ -835,7 +840,17 @@ class Store:
                       "VALUES (?, ?, 'server', ?, ?, 'allow', ?, 'normal', ?)",
                       (row["event"], row["ts"], json.loads(row["payload"]).get("kind", ""), principal,
                        json.dumps(["passed:" + incident]), row["payload"]))
-        self.drop_corpus(principals=[principal])
+        if drop:
+            self.drop_corpus(principals=[principal])
+
+    def seen_for(self, seconds: float) -> list[str]:
+        """Clients in the sample of normal traffic whose first and last request are at least this far apart."""
+        return [r["key"] for r in self._all(
+            "SELECT key FROM principals WHERE updated - first_seen >= ? AND first_seen > 0 AND key IN "
+            "(SELECT DISTINCT principal FROM corpus WHERE surface = 'server' AND vouched = 1) "
+            # The hub of a fleet has their samples and no record of them.
+            "UNION SELECT principal FROM corpus WHERE surface = 'server' AND vouched = 1 AND principal != '' "
+            "GROUP BY principal HAVING MAX(ts) - MIN(ts) >= ?", (seconds, seconds))]
 
     def passed_before(self, incident: str, principal: str, until: float, limit: int = 40) -> list[dict[str, Any]]:
         """What the client of an incident got through before it was noticed, oldest first."""
@@ -845,16 +860,16 @@ class Store:
         return [self._event_row(r) for r in reversed(rows)]
 
     def passed_requests(self, since: float, limit: int = 5000) -> list[dict[str, Any]]:
-        """Requests nothing objected to, from clients without good standing: samples of normal traffic, and
-        requests that only a rule under observation matched. Oldest first."""
-        rows = [{**dict(r), "surface": "server", "kind": json.loads(r["payload"]).get("kind", ""), "rules": [],
-                 "action": "allow", "stage": "normal"}
+        """Requests nothing objected to: samples of normal traffic, and requests that only a rule under
+        observation matched. Oldest first."""
+        rows = {r["id"]: {**dict(r), "surface": "server", "kind": json.loads(r["payload"]).get("kind", ""), "rules": [],
+                          "action": "allow", "stage": "normal"}
                 for r in self._all("SELECT event AS id, ts, principal, payload FROM corpus WHERE surface = 'server' AND ts >= ? "
-                                   "AND vouched = 0 AND principal != '' AND event != '' ORDER BY id DESC LIMIT ?", (since, limit))]
-        rows += [self._event_row(r) for r in self._all(
+                                   "AND principal != '' AND event != '' ORDER BY id DESC LIMIT ?", (since, limit))}
+        rows.update((r["id"], self._event_row(r)) for r in self._all(
             "SELECT * FROM events WHERE ts >= ? AND surface = 'server' AND drill = 0 AND flagged = 0 AND action = 'allow' "
-            "AND outcome != 'refused' AND incident = '' AND instr(rules, '\"observe:') > 0 ORDER BY ts DESC LIMIT ?", (since, limit))]
-        return sorted(rows, key=lambda row: row["ts"])
+            "AND outcome != 'refused' AND incident = '' AND instr(rules, '\"observe:') > 0 ORDER BY ts DESC LIMIT ?", (since, limit)))
+        return sorted(rows.values(), key=lambda row: row["ts"])
 
     # ── requests that must keep working ───────────────────
     def add_keep(self, surface: str, example: Any, source: str, origin: str = "", limit: int = 500) -> bool:
