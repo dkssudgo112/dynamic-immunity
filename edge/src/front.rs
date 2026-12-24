@@ -326,7 +326,7 @@ impl Front {
         }
         // The response status is not visible from here, so an allowed, unflagged request is taken as normal.
         if decision.reasons.is_empty() && decision.stage == "normal" && !decision.shed {
-            self.engine.feedback(&event.id, None, Some(true));
+            self.engine.feedback(&event.id, None, Some(true), None);
         }
         (answer(allowed, &[("X-Immunity-Action", "allow")], connection, b""), lasting)
     }
@@ -337,7 +337,8 @@ impl Front {
         if let (Some(rate), Some(members)) = (request.rate, view.as_object_mut()) {
             members.insert("_rate".to_string(), json!(rate));
         }
-        let event = Event::new(self.world.uuid_hex(), read.principals, view);
+        let mut event = Event::new(self.world.uuid_hex(), read.principals, view);
+        event.respelled = read.respelled;
         let decision = self.engine.evaluate(&event);
         if !decision.shed {
             self.shadow.note(&self.engine, self.world.now(), request, &event.view);

@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from itertools import combinations
+from functools import cached_property
+from itertools import chain, combinations, islice
 from typing import Any, Iterable
 
 from .verify import capability, example_view
 
 KNOWN = 3       # ordinary requests to a page before anything can be called unusual there
 CHOICES = 8     # a parameter with more different values than this is free text or a number
+COMBINED = 16   # a request with more choices than this is a long form: which of them go together says little
 LEAST = 3       # different unusual requests from one client
 LARGER = 1.5    # times the largest answer that a known request to the page got
 
@@ -44,15 +46,23 @@ class Page:
     def __init__(self) -> None:
         self.requests, self.examples, self.answers = 0, [], []
         self.values: dict[str, Counter[str]] = {}
-        self.pairs: set[frozenset[tuple[str, str]]] = set()
+        self.written: set[str] = set()      # parameters that people write: their values are not kept
+        self.respelled: set[str] = set()    # parameters that ordinary requests also send in another spelling
+        self.picked: set[tuple[tuple[str, str], ...]] = set()
 
-    def learn(self, view: dict[str, Any], answer: int | None = None) -> None:
+    def learn(self, view: dict[str, Any], answer: int | None = None, respelled: Iterable[str] = ()) -> None:
         args = _args(view)
         self.answers += [answer] if answer is not None else []
         self.requests += 1
+        self.respelled.update(respelled)
         for name, value in args:
-            self.values.setdefault(name, Counter())[value] += 1
-        self.pairs.update(frozenset(pair) for pair in combinations(sorted(set(args)), 2))
+            seen = self.values.setdefault(name, Counter())
+            if name not in self.written:
+                seen[value] += 1
+                if len(seen) > CHOICES:
+                    self.written.add(name)
+                    seen.clear()
+        self.picked.add(tuple(sorted({pair for pair in args if pair[0] not in self.written})))
         text = f"{view.get('method', '')} {view.get('target', '')} {view.get('body') or ''}".strip()[:200]
         if len(self.examples) < 8 and text not in self.examples:
             self.examples.append(text)
@@ -60,7 +70,16 @@ class Page:
     def choice(self, name: str) -> bool:
         """Whether people pick this value from a few, as opposed to writing it."""
         seen = self.values.get(name)
-        return bool(seen) and len(seen) <= CHOICES and len(seen) < sum(seen.values())
+        return bool(seen) and len(seen) < sum(seen.values())
+
+    @cached_property
+    def pairs(self) -> set[frozenset[tuple[str, str]]] | None:
+        """Choices that were made together, or None if one request makes too many of them."""
+        choices = {name for name in self.values if self.choice(name)}
+        made = {tuple(pair for pair in one if pair[0] in choices) for one in self.picked}
+        if max(map(len, made), default=0) > COMBINED:
+            return None
+        return {frozenset(two) for one in made for two in combinations(one, 2)}
 
     @property
     def largest(self) -> int | None:
@@ -72,18 +91,21 @@ class Page:
             if answer and self.largest and answer > self.largest * LARGER else []
         out += [f"{name} is sent more than once" for name, n in Counter(name for name, _ in args).items() if n > 1]
         picked = []
+        # Only requests that are on record with the length of their answer also say how they were spelled.
+        unlike = {name for name in respelled if name not in self.respelled} if len(self.answers) >= KNOWN else set()
         for name, value in dict.fromkeys(args):
             if name not in self.values:
                 out.append(f"{name} is a parameter nobody sends")
             elif self.choice(name):
-                if name in respelled:
+                if name in unlike:
                     out.append(f"{name} was sent in another spelling and only reads like {value[:60]}")
                 elif value in self.values[name]:
                     picked.append((name, value))
                 else:
                     out.append(f"{name}={value[:60]} is a value nobody uses")
-        out += [f"{a[0]}={a[1][:60]} is never used together with {b[0]}={b[1][:60]}"
-                for a, b in combinations(sorted(picked), 2) if a[0] != b[0] and frozenset((a, b)) not in self.pairs]
+        if self.pairs is not None:
+            out += islice((f"{a[0]}={a[1][:60]} is never used together with {b[0]}={b[1][:60]}"
+                           for a, b in combinations(sorted(picked), 2) if a[0] != b[0] and frozenset((a, b)) not in self.pairs), 6)
         return out[:6]
 
 
@@ -91,9 +113,10 @@ def known(engine: Any) -> dict[str, Page]:
     pages: dict[str, Page] = {}
     kept = (example_view("server", k["example"], engine.config["agent"]) for k in engine.store.keeps("server"))
     sent = (json.loads(payload) for payload, _, vouched in engine.store.corpus_rows("server") if vouched)
-    for view, answer in (*((built[1], None) for built in kept if built), *((x.get("view", {}), x.get("answer")) for x in sent)):
-        if capability(view):
-            pages.setdefault(capability(view), Page()).learn(view, answer)
+    for one in chain(({"view": built[1]} for built in kept if built), sent):
+        page = capability(one.get("view", {}))
+        if page:
+            pages.setdefault(page, Page()).learn(one["view"], one.get("answer"), one.get("respelled") or ())
     return pages
 
 

@@ -589,7 +589,8 @@ class Beside:
 
     # A record is waited for however slow the machine: this is about what the two decide and write
     # down, not about what either leaves out for want of time.
-    settings = {"server": {**SETTINGS["server"], "max_wait_ms": 5000}}
+    # And no sample of normal traffic gives way to another by chance: a client that is caught takes its samples along as events.
+    settings = {"server": {**SETTINGS["server"], "max_wait_ms": 5000}, "learning": {"corpus_size": 200000}}
     events_at_least = 20
 
     @classmethod
@@ -675,6 +676,10 @@ class Beside:
                 self.assertEqual((state["blocked_until"] > now, state["offenses"]), (other["blocked_until"] > now, other["offenses"]), key)
                 self.assertAlmostEqual(state["danger"], other["danger"], delta=0.5, msg=key)
             self.assertEqual(len(self.engine.store.corpus("server")), len(there.store.corpus("server")))
+            # The status and the length of every answer that is on record, and which values came in another spelling.
+            for told in (lambda store: sorted((json.loads(row["payload"])["view"]["target"], row["outcome"]) for row in store.events(limit=100000)),
+                         lambda store: sorted((x["view"]["target"], x.get("answer", -1), x.get("respelled", [])) for x in map(json.loads, store.corpus("server")))):
+                self.assertEqual(told(self.engine.store), told(there.store))
             self.told_by_the_stores(there)
         finally:
             there.store.close()
@@ -686,6 +691,12 @@ class Beside:
 @unittest.skipUnless(BINARY.exists(), "the edge is not built (cargo build --release in edge/)")
 class TheEdgeProxyDoesWhatThePythonProxyDoes(Beside, unittest.TestCase):
     traffic = staticmethod(requests)
+
+    def told_by_the_stores(self, there):
+        kept = [json.loads(sample) for sample in there.store.corpus("server")]
+        self.assertGreater(sum("answer" in sample for sample in kept), 20)
+        self.assertGreater(sum("answer" not in sample for sample in kept), 0)       # sent in chunks, or until the connection closed
+        self.assertGreater(sum("respelled" in sample for sample in kept), 0)
 
     def test_the_requests_were_of_every_kind(self):
         """What the edge answered and passed on, by itself: the comparison compares something."""

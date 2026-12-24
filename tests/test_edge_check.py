@@ -118,8 +118,10 @@ class TheEdgeAnswersAsTheEngineDoes(unittest.TestCase):
     # The HTTP runs are sequential and do not share a clock. A slower run
     # can cross more blocked-client recheck intervals than a faster run.
     # Compare all records here. test_edge_engine covers timed sampling
-    # with a shared, scripted clock.
-    settings: ClassVar[dict] = {"server": {**SETTINGS["server"], "blocked_recheck_seconds": 0}}
+    # with a shared, scripted clock. For the same reason no sample of normal
+    # traffic gives way to another by chance: a client that is caught takes
+    # its samples along as events.
+    settings: ClassVar[dict] = {"server": {**SETTINGS["server"], "blocked_recheck_seconds": 0}, "learning": {"corpus_size": 200000}}
     events_at_least, shadow_lines_at_least = 1000, 40
 
     @classmethod

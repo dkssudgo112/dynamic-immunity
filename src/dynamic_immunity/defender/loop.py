@@ -31,7 +31,7 @@ from ..rules import CAPABILITY_FIELDS, Rule
 from . import authors, prompts
 from .inbox import Inbox
 from .providers import ProviderError, Roster, extract_json, extract_tool_call
-from .tools import Toolbox, describe_event, wrap
+from .tools import Toolbox, describe_event, largest_answers, wrap
 
 DEFAULTS = {
     "enabled": True,
@@ -836,7 +836,7 @@ class Defender:
             f"{json.dumps([describe_event(r) for r in first], ensure_ascii=False)}\n"
             "A request marked deny was refused by a rule about its text or because its sender was already blocked. Either way it shows what the "
             "sender tried. answer_bytes is the length of the application's answer. "
-            f"The largest answer to an ordinary request there: {json.dumps(unnoticed.largest(self.engine, hit)) if record['surface'] != 'agent' else 'unknown'}. "
+            f"The largest answer to an ordinary request there: {json.dumps(largest_answers(self.engine, hit)) if record['surface'] != 'agent' else 'unknown'}. "
             "A much larger one shows that the request got records which ordinary use does not get. That is harm, however plain its values look. " + prompts.RESPELLED +
             "Afterwards the sender is blocked, so it is normal that the new rule matched nothing while it observed. "
             "Do not ask for a match; judge what the rule says and what it was written from.\n"
@@ -950,10 +950,15 @@ class Defender:
         busy = [p for p in store.principals(limit=200)
                 if p["updated"] >= last and p["hits"] >= 200 and not p["incident"]]
         observing = [r for r in lifecycle.summary(self.engine) if r["state"] == "observing"]
-        odd = {one["principal"]: one for one in unnoticed.find(self.engine, last)} if last else {}
-        if not hostile and not busy and not odd:
+        # No incident brings an unusual request up again. So it stays due until a model has seen it.
+        due = float(store.get("patrol_seen", 0.0)) or last or now
+        able = bool(self.roster.usable("triage"))
+        odd = {one["principal"]: one for one in unnoticed.find(self.engine, due)} if able else {}
+        quiet = not hostile and not busy and not odd
+        store.put("patrol_seen", now if quiet and able else due)
+        if quiet:
             return {"quiet": True, "model": False}
-        if not self.roster.usable("triage") or not self._spend():
+        if not able or not self._spend():
             return {"quiet": False, "model": False, "hostile_events": len(hostile)}
         by_client = Counter(e["principal"] for e in hostile)
         digest = {
@@ -976,15 +981,16 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError as exc:
             return {"quiet": False, "model": False, "error": str(exc)}
+        store.put("patrol_seen", now)
         known = {p["key"] for p in store.principals(limit=500)}
         queued = []
         inspect = answer.get("investigate") if self.roster.gateway.grant(reply.provider, "contain") else []
         for principal in [str(p) for p in (inspect or [])][:3]:
             if principal not in known:
                 continue
-            if principal in odd:
-                # It has no incident, because nothing objected. The worker picks up the new one like any other.
-                self.engine.open_case(principal, odd[principal]["rows"], reason="unusual requests, named by patrol", source="defender")
+            if principal in odd and self.engine.open_case(
+                    principal, odd[principal]["rows"], reason="unusual requests, named by patrol", source="defender"):
+                # It had no incident, because nothing objected. The worker picks up the new one like any other.
                 queued.append(principal)
                 continue
             self.engine.escalate(principal, stage="watch", reason="named by patrol", source="defender")

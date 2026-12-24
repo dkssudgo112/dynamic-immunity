@@ -1140,8 +1140,9 @@ struct Sent<'a> {
 
 /// What became of a request that was let through.
 struct Outcome {
-    /// The status the application answered with, if it answered.
+    /// The status the application answered with, if it answered, and the length it gave its answer.
     status: Option<u16>,
+    length: Option<u64>,
     /// The connection to the client may carry another request.
     lasting: bool,
 }
@@ -1372,7 +1373,7 @@ impl Proxy {
         let outcome = if switches(&head) { self.tunnel(client, buffer, &sent) } else { self.forward(client, &sent) };
         if let (Some(status), Some((decision, event))) = (outcome.status, &judged) {
             if !decision.shed {
-                self.engine.feedback(&event.id, Some(status), None);
+                self.engine.feedback(&event.id, Some(status), None, outcome.length);
             }
         }
         outcome.lasting
@@ -1380,7 +1381,8 @@ impl Proxy {
 
     fn judge(&self, request: &Original, inspected: &[u8], bodiless: bool) -> (Decision, Event) {
         let read = reader::http_view(&request.method, &request.target, &request.headers, inspected, &request.ip);
-        let event = Event::new(self.world.uuid_hex(), read.principals, read.view);
+        let mut event = Event::new(self.world.uuid_hex(), read.principals, read.view);
+        event.respelled = read.respelled;
         let decision = self.engine.evaluate(&event);
         // Only a request without a body is written down for the Python engine to read again
         // (`edge.verify`): a body is written nowhere but in the store.
@@ -1421,7 +1423,7 @@ impl Proxy {
     fn unavailable(&self, client: &mut TcpStream, head: &Head) -> Outcome {
         self.counts.upstream_failed.fetch_add(1, Ordering::Relaxed);
         let sent = client.write_all(&reply(502, &JSON, connection_line(head), br#"{"error": "upstream unavailable"}"#, head.method == b"HEAD"));
-        Outcome { status: None, lasting: sent.is_ok() && stays(head) }
+        Outcome { status: None, length: None, lasting: sent.is_ok() && stays(head) }
     }
 
     /// Pass the application's answer on to the client: the status, the headers without the
@@ -1484,7 +1486,8 @@ impl Proxy {
         if reusable && passed == Passed::Whole && !answer.closing && extent != Extent::UntilClose && answer.status != 101 && pending.is_empty() {
             self.kept.give(upstream);
         }
-        Outcome { status: Some(answer.status), lasting: lasting && passed == Passed::Whole }
+        let length = answer.length.filter(|_| !answer.chunked);
+        Outcome { status: Some(answer.status), length, lasting: lasting && passed == Passed::Whole }
     }
 
     /// `_tunnel`: a WebSocket handshake that was allowed is sent on, and once the application
@@ -1511,7 +1514,7 @@ impl Proxy {
             splice(client, &upstream);
         }
         // No outcome is reported for a handshake, as in Python.
-        Outcome { status: None, lasting: false }
+        Outcome { status: None, length: None, lasting: false }
     }
 
     /// The counters, for `GET immunity:edge`.

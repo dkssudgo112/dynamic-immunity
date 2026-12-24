@@ -61,6 +61,13 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite the rule from the objection and observe again: a survey rule once it has met requests, a rule from an attack up to twice |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
+### Attacks that nothing objected to
+
+A built-in rule knows how an injection looks. It does not know that a wide export was never meant for closed records. So patrol compares the requests of newcomers with known use of the same page: a value or a combination nobody uses, a parameter sent twice, another spelling, an answer much larger than any ordinary one. A client with at least three such requests is shown to the model, and the one it names is investigated like any other incident. Until somebody finds that client hostile, its requests teach no rule without a model.
+
+- Known use is what clients in good standing did and what `immunity keep` has on record. A page needs three such requests before anything on it can be called unusual.
+- A client is in good standing after five requests over ten minutes. What it sends from then on counts as known use, also if it is an attack. An intruder who takes that long is not found this way, and the same requests from the next address look ordinary too. The [roadmap](roadmap.md) has standing that is harder to earn.
+
 ## Its tools
 
 - Read: `get_incident`, `get_timeline`, `search_events`, `list_antibodies`, `get_profile`

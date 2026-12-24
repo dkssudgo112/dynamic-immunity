@@ -1009,7 +1009,7 @@ class Engine:
         # that would be kept is written when one of the two happens. Until then the parts are kept,
         # already without the fields that are never stored.
         parts = (event.surface, event.kind, event.principals, stored_view(event.view))
-        payload = self._payload(parts) if stored else None
+        payload = self._payload(parts, event.respelled) if stored else None
         if stored:
             self.store.add_event(id=event.id, ts=now, surface=event.surface, kind=event.kind,
                                  principal=primary["key"], action=decision.action, danger=decision.danger,
@@ -1021,7 +1021,7 @@ class Engine:
                 self.store.add_recent(
                     ts=now, principal=primary["key"], surface=event.surface, action=decision.action,
                     danger=decision.danger, rules=rule_ids,
-                    payload=payload if payload is not None else self._payload(parts),
+                    payload=payload if payload is not None else self._payload(parts, event.respelled),
                     ref=event.id if stored else "",
                     keep=int((self.config.get("server") or {}).get("recent_context_keep", 2000)))
             except Exception as exc:
@@ -1051,9 +1051,11 @@ class Engine:
                 self.store.bump_antibody(rule_id, hostile=True if weighty or suspect else None)
 
     @staticmethod
-    def _payload(parts: tuple[str, str, list[str], dict[str, Any]]) -> str:
+    def _payload(parts: tuple[str, str, list[str], dict[str, Any]], respelled: list[str] | tuple[()] = ()) -> str:
         surface, kind, principals, view = parts
         record = {"surface": surface, "kind": kind, "principals": principals, "view": view}
+        if respelled:
+            record["respelled"] = respelled
         text = json.dumps(record, ensure_ascii=False)
         try:
             text.encode("utf-8")
@@ -1135,11 +1137,9 @@ class Engine:
             return
         if state is None:
             state = self._load(pending["principal"], now)
-        payload = pending["payload"] or self._payload(pending["parts"])
+        payload = pending["payload"] or self._payload(pending["parts"], pending["respelled"])
         if size is not None:
             payload = '%s, "answer": %d}' % (payload[:-1], size)
-            if pending.get("respelled"):
-                payload = '%s, "respelled": %s}' % (payload[:-1], json.dumps(pending["respelled"]))
         seen, full = self.store.add_corpus(
             pending["surface"], payload, learning["corpus_size"],
             principal=pending["principal"], event=event_id,
@@ -1228,13 +1228,17 @@ class Engine:
             return False
         parts = (event.surface, event.kind, event.principals, stored_view(event.view))
         self._keep_sample({"surface": event.surface, "principal": event.principals[0], "payload": None,
-                           "parts": parts}, event.id, state, now)
+                           "parts": parts, "respelled": event.respelled}, event.id, state, now)
         return False
 
     # ── decisions made outside the request path ───────────
     def escalate(self, principal: str, *, stage: str, seconds: float | None = None, reason: str = "",
-                 source: str = "operator") -> dict[str, Any]:
-        """Tighten a principal's stage. Used by the AI defender, sensors and operators."""
+                 source: str = "operator", judged: bool = True) -> dict[str, Any]:
+        """Tighten a principal's stage. Used by the AI defender, sensors and operators.
+
+        ``judged`` says that somebody found this client hostile. What learns without a model takes the
+        requests of such a client for attacks.
+        """
         if stage not in ("watch", "quarantine", "blocked"):
             raise ValueError(f"cannot escalate to {stage!r}")
         now = self.clock()
@@ -1250,7 +1254,8 @@ class Engine:
             else:
                 state["danger"] = max(state["danger"], float(stages[stage]) + 1.0)
             state["labels"]["escalated"] = now
-            state["labels"]["_strong"] = now       # a person or the defender judged this client
+            if judged:
+                state["labels"]["_strong"] = now       # a person or the defender judged this client
             state["labels"].pop("_soft", None)
             state["updated"] = now
             state["incident_ts"] = max(state.get("incident_ts", 0.0), now)
@@ -1266,19 +1271,30 @@ class Engine:
         return {"principal": principal, "before": before, "after": after}
 
     def open_case(self, principal: str, rows: list[dict[str, Any]], *, reason: str, source: str) -> str:
-        """Open an incident from requests that nothing objected to when they were judged. Returns its id."""
+        """Open an incident from requests that nothing objected to when they were judged. Returns its id.
+
+        Returns "" for a client that has an incident by now: a rule may have caught it while the model was
+        reading. That incident already has what the client got through before (``Store.passed_before``).
+
+        Being unusual is no verdict. The requests are there for the investigation, and until it finds the
+        client hostile nothing else may learn from them that they are an attack.
+        """
         with self._lock, self.store.atomic():
             now = self.clock()
             state = self._load(principal, now)
+            if state.get("incident"):
+                return ""
             incident = state["incident"] = "inc_" + uuid.uuid4().hex[:10]
             state["incident_ts"] = state["updated"] = now
             self.store.save_principal(state)
             for row in rows:
                 self.store.add_event(**{k: row[k] for k in ("id", "ts", "surface", "kind", "principal", "payload")}, action="allow", danger=0.0,
                                      rules=[*row["rules"], "patrol.unusual"], stage="watch", flagged=True, drill=False, incident=incident)
+                if row.get("outcome"):      # the record is written anew
+                    self.store.set_outcome(row["id"], row["outcome"])
                 self.store.touch_incident(id=incident, principal=principal, surface=row["surface"], ts=row["ts"], danger=0.0,
                                           stage="watch", rules=["patrol.unusual"])
-        self.escalate(principal, stage="watch", reason=reason, source=source)
+        self.escalate(principal, stage="watch", reason=reason, source=source, judged=False)
         return incident
 
     def release(self, principal: str, *, source: str = "operator") -> bool:

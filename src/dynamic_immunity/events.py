@@ -433,9 +433,10 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
     as JSON whatever its content type says.
 
-    Returned twice, and then the names of those that were spelled differently: whole, for rules, and for keeping. An attack is sent in whichever parameter is
+    Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
     weak, and that may well be one called ``token`` or ``password``. Rules that saw ``<redacted>``
-    there saw nothing; what is written down still has it.
+    there saw nothing; what is written down still has it. The third list names the parameters whose
+    value was sent in another spelling than the one returned.
     """
     pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
     if fields:

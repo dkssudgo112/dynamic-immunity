@@ -45,6 +45,8 @@ pub struct Read {
     pub principals: Vec<String>,
     /// `event.view`: an object whose keys are in the order Python's dict has them.
     pub view: Value,
+    /// `event.respelled`: parameters whose value was sent in another spelling than the view has.
+    pub respelled: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -897,18 +899,31 @@ fn json_null(text: &str) -> bool {
 /// Twice: whole, for rules, and for keeping, with the value of a parameter whose name looks like a
 /// credential replaced. An attack is sent in whichever parameter is weak, and that may well be one
 /// called `token`; what is written down still has `<redacted>` there. The second is None when it
-/// is the first.
-pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &str, fields: &[(String, String)], any_json: bool) -> (Vec<String>, Option<Vec<String>>) {
+/// is the first. The third names the parameters whose value was sent in another spelling.
+pub fn request_args(
+    pairs: &[(String, String)],
+    body_text: &str,
+    content_type: &str,
+    fields: &[(String, String)],
+    any_json: bool,
+) -> (Vec<String>, Option<Vec<String>>, Vec<String>) {
     const MOST: usize = 200;
+    const LONGEST: usize = 200;
     let mut seen: Vec<String> = Vec::new();
     let mut kept: Option<Vec<String>> = None;
-    let mut add = |name: &str, value: &str| {
+    let mut respelled: Vec<String> = Vec::new();
+    // `text`: the value was sent as text. A number in JSON has no other spelling.
+    let mut add = |name: &str, value: &str, text: bool| {
         let cut = norm_text(name, 128, false);
         let key = without_index(&cut);
         if key.is_empty() {
             return;
         }
-        let said = [key, "=", &norm_text(value, 200, false)].concat();
+        let read = norm_text(value, LONGEST, false);
+        if text && text::prefix(value, LONGEST) != read {
+            respelled.push(key.to_string());
+        }
+        let said = [key, "=", &read].concat();
         if names_secret(key) || credential(name, Some(&cut)) {
             // From here on what is kept is another list than what is seen.
             kept.get_or_insert_with(|| seen.clone()).push([key, "=", REDACTED].concat());
@@ -918,22 +933,22 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
         seen.push(said);
     };
     for (name, value) in pairs.iter().take(MOST) {
-        add(name, value);
+        add(name, value, true);
     }
     // Only the first 200 pairs count, the query's first; a body is not read for pairs that would not.
     let left = MOST.saturating_sub(pairs.len());
     if !fields.is_empty() {
         for (name, value) in fields.iter().take(left) {
-            add(name, value);
+            add(name, value, true);
         }
     } else if left > 0 && content_type.contains("urlencoded") {
         for (name, value) in urllib::parse_qsl(text::prefix(body_text, MAX_FIELD)).iter().take(left) {
-            add(name, value);
+            add(name, value, true);
         }
     } else if left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
         let members = json::loads_object(text::prefix(body_text, MAX_FIELD)).unwrap_or_default();
-        for (name, value) in members.iter().filter_map(|(name, member)| Some((name, member.str()?))).take(left) {
-            add(name, &value);
+        for (name, value, text) in members.iter().filter_map(|(name, member)| Some((name, member.str()?, matches!(member, json::Member::Text(_))))).take(left) {
+            add(name, &value, text);
         }
     }
     let sorted = |mut args: Vec<String>| {
@@ -943,7 +958,7 @@ pub fn request_args(pairs: &[(String, String)], body_text: &str, content_type: &
     };
     let seen = sorted(seen);
     let kept = kept.map(sorted).filter(|kept| *kept != seen);
-    (seen, kept)
+    (seen, kept, sorted(respelled))
 }
 
 /// `events.route_of`: the route a path names, without path parameters (`;v=1`) and without a
@@ -1131,7 +1146,8 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let texts = |items: Vec<String>| Value::Array(items.into_iter().map(Value::String).collect());
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
-    let (args, args_kept) = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
+    let (args, args_kept, mut respelled) = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
+    respelled.truncate(20);
     // What `stored_view` puts in the place of the query, the target and the parameters: the same
     // without the values of parameters whose names look like credentials.
     let kept = (query_kept.is_some() || args_kept.is_some()).then(|| {
@@ -1193,7 +1209,7 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     if let Some(kept) = kept {
         view.insert("_kept".to_string(), kept);
     }
-    Read { principals, view: Value::Object(view) }
+    Read { principals, view: Value::Object(view), respelled }
 }
 
 /// The view `http_event` gives when its reader raises: nothing of the request but the method and the
@@ -1217,7 +1233,7 @@ fn unreadable(method: &str, client_ip: &str, kind: &str) -> Read {
     view.insert("ip".to_string(), text(client_ip));
     view.insert("unreadable".to_string(), text(kind));
     view.insert("_secrets".to_string(), text(""));
-    Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view) }
+    Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view), respelled: Vec::new() }
 }
 
 /// `_NAME_START`: what a name is made of around the word that makes it a credential's.
@@ -1341,8 +1357,8 @@ pub fn redact_body(text: &str) -> Cow<'_, str> {
 // ---------------------------------------------------------------------------------------------
 
 /// `immunity-edge view`: requests on standard input, one JSON object a line, and for each a line
-/// with `json.dumps({"principals": ..., "view": ...}, ensure_ascii=False)` as the Python engine would
-/// print it. A line that cannot be used is answered with `{"error": "..."}`.
+/// with `json.dumps({"principals": ..., "view": ..., "respelled": ...}, ensure_ascii=False)` as the
+/// Python engine would print it. A line that cannot be used is answered with `{"error": "..."}`.
 pub fn view_command(arguments: &[String]) -> Result<(), String> {
     if let Some(argument) = arguments.first() {
         return Err(format!("unknown argument {argument}"));
@@ -1361,9 +1377,10 @@ fn view_lines(input: impl io::Read, output: impl Write) -> io::Result<()> {
         }
         let answer = match view_line(&line) {
             Ok(read) => {
-                let mut answer = Map::with_capacity(2);
+                let mut answer = Map::with_capacity(3);
                 answer.insert("principals".to_string(), Value::from(read.principals));
                 answer.insert("view".to_string(), read.view);
+                answer.insert("respelled".to_string(), Value::from(read.respelled));
                 answer
             }
             Err(error) => {
@@ -2458,9 +2475,12 @@ mod tests {
         }
         // `request_args`, either way.
         let args = |query: &str| request_args(&urllib::parse_qsl(query), "", "", &[], false);
-        assert_eq!(args("token=abc123&q=1"), (vec!["q=1".to_string(), "token=abc123".to_string()], Some(vec!["q=1".to_string(), "token=<redacted>".to_string()])));
+        assert_eq!(args("token=abc123&q=1"), (vec!["q=1".to_string(), "token=abc123".to_string()], Some(vec!["q=1".to_string(), "token=<redacted>".to_string()]), Vec::new()));
         assert_eq!(args("TOKEN[]=%20Abc&csrf_token=1").1, Some(vec!["csrf_token=<redacted>".to_string(), "token=<redacted>".to_string()]));
         assert_eq!(args("q=1").1, None);
+        // The names of the values that were sent in another spelling. A number in JSON has no other.
+        assert_eq!(args("Stage=OPEN&stage=open&q=a+b&x[]=%20y&token=S3").2, ["stage", "token", "x"]);
+        assert_eq!(request_args(&[], r#"{"n": 1.50, "yes": true, "b": "B", "c": "c"}"#, "application/json", &[], false).2, ["b"]);
     }
 
     #[test]

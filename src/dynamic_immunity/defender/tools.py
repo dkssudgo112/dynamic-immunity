@@ -52,8 +52,9 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         size = unnoticed.answer_size(row)
         if size is not None:
             extra["answer_bytes"] = size
-        if unnoticed.respelled(row):
-            extra["respelled"] = unnoticed.respelled(row)
+        names = unnoticed.respelled(row)
+        if names:
+            extra["respelled"] = wrap(", ".join(names), 200)
     elif row["surface"] == "agent":
         what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
         extra = {"labels": view.get("labels", [])}
@@ -63,6 +64,11 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
     return {"id": row["id"], "t": round(row["ts"] - (base or row["ts"]), 1), "action": row["action"],
             "stage": row["stage"], "rules": [r for r in row["rules"] if not r.startswith("observe:")][:6],
             "what": wrap(what, 400), **extra}
+
+
+def largest_answers(engine: Engine, rows: list[dict[str, Any]]) -> dict[str, int]:
+    """The largest ordinary answer of the pages of some events, for a model. Clients also choose what a page is called."""
+    return {wrap(page, 160): size for page, size in unnoticed.largest(engine, rows).items()}
 
 
 class Toolbox:
@@ -149,7 +155,7 @@ class Toolbox:
             result["passed_note"] = ("The same client sent these and they reached the application. No rule here knows them, so whatever "
                                      "is an attack among them would succeed again from another address. Cite their ids as evidence.")
         result["normal_use_of_the_same_routes"] = self._contrast(rows + passed, incident["surface"])
-        largest = unnoticed.largest(self.engine, rows + passed) if incident["surface"] == "server" else {}
+        largest = largest_answers(self.engine, rows + passed) if incident["surface"] == "server" else {}
         if largest:
             result["largest_ordinary_answer_bytes"] = largest
         recent_seconds = float((self.engine.config.get("server") or {}).get("recent_context_seconds", 0) or 0)
@@ -195,7 +201,7 @@ class Toolbox:
             if page in used and text not in seen and count.get(page, 0) < 6 and len(seen) < 24:
                 seen.append(text)
                 count[page] = count.get(page, 0) + 1
-        return seen or ["none recorded: nobody in good standing has used these routes or tools yet"]
+        return [wrap(text, 320) for text in seen] or ["none recorded: nobody in good standing has used these routes or tools yet"]
 
     def _get_timeline(self, args: dict[str, Any]) -> dict[str, Any]:
         principal = str(args["principal"])

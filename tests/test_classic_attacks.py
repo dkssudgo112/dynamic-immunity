@@ -171,7 +171,7 @@ class MustKeepWorking(unittest.TestCase):
         export_campaign(engine)
         incident = engine.store.principal("ip:203.0.113.7")["incident"]
         seen = Toolbox(engine).call("get_incident", {"incident": incident})["normal_use_of_the_same_routes"]
-        self.assertIn(f"{EXPORT}?scope=mine&fmt=csv", seen)
+        self.assertTrue(any(f">>{EXPORT}?scope=mine&fmt=csv<<" in text for text in seen), seen)
         engine, _ = make_engine()
         export_campaign(engine)
         incident = engine.store.principal("ip:203.0.113.7")["incident"]
