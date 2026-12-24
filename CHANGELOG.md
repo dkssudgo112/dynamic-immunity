@@ -20,6 +20,11 @@
 - Show the reviewer of a rule the attack it was written from, similar ordinary requests and how to read the rule. A held rule from an attack is rewritten from the objection up to twice.
 - Publish a [registered study of learning from attacks alone](docs/growth.ko.md) on eight new generated services, without rules from the source. After one attack 108 instead of 332 unseen attacks got through, and 207 instead of 605 that adapted to the guard. The version before these changes let 215 and 402 through. No more ordinary requests were refused. A second attack helped in only four of eight services (113 to 94), so the registered criterion for continued improvement was not met.
 
+- Keep a list of [weak spots](docs/defender.md#weak-spots): what the survey found in the source and what clients showed, with the requests that got through. `immunity spots repair` drafts a fix of the code, else an input contract for that page only, and asks for approval. With `patch.daily` set, drafts start by themselves after an attack. That is off by default. Whether repairs stop more than learned rules do has not been measured.
+- Ask more of a drafted fix. The tests that come with it have to fail without it, and they no longer run with the credentials in the environment of the guard. Approval requests for drafted fixes and contracts stay open for seven days. If the code has changed by then, the tests run again on both together before the merge.
+- Record a request that the approved WAF release refused as refused. The Python proxy and the Rust edge kept it as one that had reached the application, so an investigation could take a stopped attack for a successful one. Rebuild the edge.
+- Add `reflect` and `recall` to the bounded programs, for a [study](benchmarks/rsi/README.md#learning-from-the-cases-of-other-services) of learning from the cases of other services. Nothing in the product calls them yet.
+
 ## 0.2.0 (pre-release)
 
 - The [web wheel](docs/waf.md) bundles Coraza 3.8.1 and OWASP CRS 4.31.0. New web sites start in WAF observation. Existing homes retain their settings. The lean distribution remains available without Go.

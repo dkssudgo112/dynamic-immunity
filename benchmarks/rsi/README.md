@@ -35,6 +35,7 @@ Legitimate requests stopped stayed at 0.49%. Limits of this result:
 | `method.py`, `proof.py`, `after.py` | Follow-up run, its decision rules and the kept-first-study comparison |
 | `choose.py` | Next design, not yet run |
 | `explore.py`, `explore3.py` | Design exploration on services already used; supports no claim |
+| `house.py`, `house_method.py`, `house_plain.py`, `house_room.py` | Learning from the cases of other services, without a model |
 | `live.py`, `live_main.py` | Learned rules behind the product's HTTP proxy |
 | `outsider.py`, `decepticon.py`, `insider.py` | Attacker without source, attacker guided by Decepticon, defender with source |
 
@@ -59,6 +60,33 @@ reported. Use these scripts only against the bundled services.
 `decepticon.py` reads prompt files from a separate clone of [Decepticon](https://github.com/BitterSecurity/Decepticon)
 v2.2.2 (Apache-2.0) in `runs/external/Decepticon`. None of its text or code is copied into this repository, and its
 agents and containers are not run.
+
+## Learning from the cases of other services
+
+A first measurement without a model and without registered criteria. Do the cases of earlier services help to write the first rules for a new one? `house.py` invents companies whose services forget the same check everywhere: which roles of parameters an unchecked path involves (scope, state, owner and so on) is the same in a whole company, while names and values differ. `reflect` looks back at a case and counts which roles set the attacks apart. `recall` explains a new attack and prefers what earlier cases had.
+
+| Cases | Later attacks stopped | Together with the rules made without cases |
+|---|---|---|
+| None | 60.4% | |
+| 1 service of the same company | 71.9% | 74.4% |
+| 2 | 73.2% | 75.3% |
+| 4 | 75.1% | 77.0% |
+| 7 | 75.8% | 77.2% |
+| 10 | 76.0% | 77.2% |
+| 10 services of another company | 48.0% | 63.4% |
+
+48 invented companies, four services each that the method had not met. Between 0.21% and 0.39% of the ordinary requests were refused.
+
+- The cases of another company make the rules worse. So the rules made without cases always have to be kept as well.
+- The premise is built into the generator. Whether the services of a real company forget the same checks is not known.
+- With the same idea in plain Python, ten services bring 52.7% to 75.9% at the best of three settings, and knowing the habits of the company beforehand brings 91.6%.
+
+```bash
+python3 benchmarks/rsi/house_plain.py        # about ten seconds
+python3 benchmarks/rsi/house_room.py         # the table above, about three minutes on 48 processes
+```
+
+`reflect` and `recall` run in the bounded language of the product (`immune/program.py`), but nothing in the product calls them yet.
 
 ## Next design: keep a learning method only if it teaches better
 

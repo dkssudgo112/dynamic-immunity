@@ -68,8 +68,10 @@ Managed routes are strict allowlists. API data follows the role. Program inputs 
 | `adapter`, `adapter_review` | `examples` | Numeric examples and field correspondences |
 | `normal_check` | `synthetic` | Catalog of normal client profiles |
 | `arena`, `demo` | `simulation` | Explicit sandbox and demo inputs |
-| `survey` | `source` | Selected source and configuration text, drafted code fixes under review |
-| `patch` | `workspace` | A separate writable Git worktree for Codex or Claude Code |
+| `survey` | `source` | Selected source and configuration text, drafted code fixes under review, and requests that showed a weak spot † |
+| `patch` | `workspace` | A separate writable Git worktree for Codex or Claude Code, and requests that showed a weak spot † |
+
+† Only if every profile on that route may also see `events`. Otherwise the model gets the page and the kind of weakness.
 
 `survey` plus `workspace` enables a CLI to read the project directly. The file packer's path exclusions do not apply to that access. Source files and incident samples may contain sensitive information. Use a limited service account and an approved workspace. Model action grants are `notify` for operator messages and approval requests, `propose` for defensive candidates, and `contain` for tightening client or engine state. A role can still perform its own job, such as reviewing a candidate. System alerts and independent human signatures retain their own controls.
 

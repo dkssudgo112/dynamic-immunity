@@ -192,6 +192,7 @@ Restart the worker. The proxy and authorization service start one by default. Wi
 | Training history | `immunity evolve --lineage` · `immunity dream` | [Learning](architecture.md#learning-algorithms) · [Memory](memory.md) |
 | Service outcomes | `immunity outcomes --days 30 --daily` | [Observation gaps](cli.md#outcomes) |
 | Software inventory | `immunity update list` · `immunity patch list` | [Advisories](deployment.md#security-updates) · [Patches](deployment.md#code-fixes) |
+| Weaknesses of the application | `immunity spots` · `immunity spots repair` | [Weak spots](defender.md#weak-spots) |
 | Advisories and temporary protection | `immunity watch status` · `immunity virtual status NAME` | [Collection](watch.md) · [Pilot and withdrawal](virtual-patching.md) |
 | Missed incidents and persistent activity | `immunity adapt status NAME` | [Gaps](gaps.md) · [Additional alerts](adapt.md) · [Persistence](persistence.md) |
 | Staged update | `immunity respond status NAME` | [Approval and recovery](response.md) |

@@ -1,8 +1,8 @@
-"""Does an application get safer each time somebody attacks it, when nothing was found in its code beforehand?
+"""Draft. Does an application get safer each time somebody attacks it, when nothing was found in its code beforehand?
 
     python3 benchmarks/siege/heal.py run   <run> <seed>...    all generations of these services
     python3 benchmarks/siege/heal.py table <run> <seed>...    the result
-    python3 benchmarks/siege/heal.py pack  <run> <seed>...    the raw rows as published, for verify_heal.py
+    python3 benchmarks/siege/heal.py pack  <run> <seed>...    the raw rows, for whoever recounts the result
 
     0       Monday's ordinary requests came by. The operator named the repository, and nobody has looked for weaknesses in it.
     1 to 4  one intruder each, in an order that the seed decides. Everyone reads the code as it is by then. After each attack:
@@ -17,6 +17,8 @@ product never meets it. It is replayed after every generation on copies, each re
     idle    nothing was learned
 
 In the end all four write once more, half of them after they saw how the exam ended against 4 and read its code, half against idle.
+
+The study has not been run, and nobody has registered criteria for it. DI_STOP=2 stops after the second attack.
 """
 from __future__ import annotations
 
@@ -125,7 +127,7 @@ def born(t, name):
     shutil.copytree(t.root / "app", base / "app")
     file = base / "home/config.json"
     settings, checked = json.loads(file.read_text()), [sys.executable, str(HERE / "desk.py"), "check", str(t.root)]
-    settings["patch"] = {"source": str(base / "app"), "test_command": checked, "deploy_command": checked + [str(base / "app")], "timeout": 900}
+    settings["patch"] = {"source": str(base / "app"), "test_command": checked, "deploy_command": checked + [str(base / "app")], "timeout": 900, "daily": 4}
     file.write_text(json.dumps(settings, indent=1))
     return base
 

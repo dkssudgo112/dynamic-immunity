@@ -216,6 +216,7 @@ flowchart TD
 | 학습 이력 | `immunity evolve --lineage` · `immunity dream` | [학습기](hyperagents.ko.md) · [메모리](memory.ko.md) |
 | 운영 결과 | `immunity outcomes --days 30 --daily` | [관측 누락](cli.ko.md#outcomes) |
 | 업데이트 및 패치 | `immunity update list` · `immunity patch list` | [보안 권고](deployment.md#security-updates) · [패치](deployment.md#code-fixes) |
+| 애플리케이션의 약점 | `immunity spots` · `immunity spots repair` | [약점 목록](cli.ko.md#spots) |
 | 권고·가상 패치 | `immunity watch status` · `immunity virtual status NAME` | [권고 수집](watch.ko.md) · [시범 적용과 회수](virtual-patching.ko.md) |
 | 미탐·장기 징후 | `immunity adapt status NAME` | [미탐 검증](gaps.ko.md) · [보완 경보](adapt.ko.md) · [잠복 징후](persistence.ko.md) |
 | 격리 업데이트 | `immunity respond status NAME` | [승인과 복구](response.ko.md) |

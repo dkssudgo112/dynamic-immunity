@@ -105,6 +105,24 @@ class Interpreter(unittest.TestCase):
             with self.assertRaises(Invalid):
                 Program(source + bad, "study").run([], [], [], [])
 
+    def test_programs_that_work_on_whole_cases_count_rows_and_have_more_steps(self):
+        reflect = "def reflect(denied, normal, missed, stopped):\n    return [count(denied, 5), count(normal, 0), count(missed, 1 << 119)]\n"
+        self.assertEqual(Program(reflect, "reflect").run([5, 7, 4], [1, 2], [], []).value, [2, 2, 0])
+        long = "def %s(%s):\n    n = 0\n    while n < 60000:\n        n += 1\n    return [n]\n"
+        self.assertEqual(Program(long % ("recall", "denied, normal, lessons"), "recall").run([], [], []).value, [60000])
+        with self.assertRaises(Invalid):
+            Program(long % ("learn", "denied, normal"), "learn").run([], [])
+        endless = "def recall(denied, normal, lessons):\n    while 1:\n        n = count(normal, 0)\n    return [n]\n"
+        for code, name in ((endless, "recall"), (endless.replace("while 1:", "for i in normal:").replace("normal, 0", "3, 0"), "recall")):
+            with self.assertRaises(Invalid):
+                Program(code, name).run([1], [1] * 192, [])
+        for code, name in (("def learn(denied, normal):\n    return [count(denied, 1)]\n", "learn"),
+                           ("def recall(denied, normal, lessons):\n    count = 1\n    return [count]\n", "recall")):
+            with self.assertRaises(Invalid):
+                Program(code, name)
+        named = Program("def learn(denied, normal):\n    count = 3\n    return [count]\n", "learn")     # only a name, as before
+        self.assertEqual(named.run([], []).value, [3])
+
     def test_refuses_values_outside_the_vocabulary_and_singletons(self):
         task, _ = hyper._task("easy", "fresh")
         for proposal in ("[1 << 115]", "[-1]", "[1]", "[1,1]", "[3]"):
