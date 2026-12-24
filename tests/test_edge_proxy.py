@@ -659,8 +659,11 @@ class Beside:
         there = Engine(self.homes["edge"])
         try:
             # What is recorded about a request may be written just after it was answered.
+            # The status and the length of every answer that is on record, and which values came in another spelling.
+            answers = lambda store: sorted((json.loads(row["payload"])["view"]["target"], row["outcome"]) for row in store.events(limit=100000))
+            samples = lambda store: sorted((x["view"]["target"], x.get("answer", -1), x.get("respelled", [])) for x in map(json.loads, store.corpus("server")))
             deadline = time.time() + 10
-            while time.time() < deadline and self.engine.store.count_events() != there.store.count_events():
+            while time.time() < deadline and any(told(self.engine.store) != told(there.store) for told in (answers, samples)):
                 time.sleep(0.05)
             now = time.time()
             for store in (self.engine.store, there.store):
@@ -676,10 +679,8 @@ class Beside:
                 self.assertEqual((state["blocked_until"] > now, state["offenses"]), (other["blocked_until"] > now, other["offenses"]), key)
                 self.assertAlmostEqual(state["danger"], other["danger"], delta=0.5, msg=key)
             self.assertEqual(len(self.engine.store.corpus("server")), len(there.store.corpus("server")))
-            # The status and the length of every answer that is on record, and which values came in another spelling.
-            for told in (lambda store: sorted((json.loads(row["payload"])["view"]["target"], row["outcome"]) for row in store.events(limit=100000)),
-                         lambda store: sorted((x["view"]["target"], x.get("answer", -1), x.get("respelled", [])) for x in map(json.loads, store.corpus("server")))):
-                self.assertEqual(told(self.engine.store), told(there.store))
+            self.assertEqual(answers(self.engine.store), answers(there.store))
+            self.assertEqual(samples(self.engine.store), samples(there.store))
             self.told_by_the_stores(there)
         finally:
             there.store.close()
