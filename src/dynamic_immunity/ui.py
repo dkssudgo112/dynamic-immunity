@@ -57,6 +57,11 @@ def ago(ts: float, now: float | None = None) -> str:
     return f"{seconds}s ago"
 
 
+def plain(text: Any, width: int = 200) -> str:
+    """Text that somebody else wrote, for a terminal."""
+    return "".join(c if c.isprintable() else "\\u%04x" % ord(c) for c in str(text).strip()[:width])
+
+
 def clip(text: Any, width: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= width else text[: width - 1] + "…"

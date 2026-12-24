@@ -1068,7 +1068,9 @@ class Engine:
     def not_forwarded(self, event_id: str) -> None:
         """A downstream veto has no application outcome or normal sample."""
         # Like feedback(), consume the id without waiting for another judgment.
-        self._pending.pop(event_id, None)
+        pending = self._pending.pop(event_id, None)
+        if pending and pending["stored"]:       # this engine let it through, so its record alone reads as if it had arrived
+            self.store.set_outcome(event_id, "refused")
 
     def feedback(self, event_id: str, *, status: int | None = None, ok: bool | None = None,
                  size: int | None = None) -> None:

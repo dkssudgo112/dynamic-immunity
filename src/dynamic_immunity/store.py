@@ -156,6 +156,11 @@ CREATE TABLE IF NOT EXISTS keeps (
     UNIQUE (surface, example)
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS weak_spots (
+    id TEXT PRIMARY KEY, page TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL,
+    created REAL NOT NULL, updated REAL NOT NULL, record TEXT NOT NULL,
+    UNIQUE (page, kind)
+);
 CREATE TABLE IF NOT EXISTS defense_outcomes (
     identity TEXT PRIMARY KEY,
     ts REAL NOT NULL,
@@ -835,7 +840,7 @@ class Store:
     def passed_before(self, incident: str, principal: str, until: float, limit: int = 40) -> list[dict[str, Any]]:
         """What the client of an incident got through before it was noticed, oldest first."""
         rows = self._all("SELECT * FROM events WHERE principal = ? AND drill = 0 AND flagged = 0 AND action = 'allow' "
-                         "AND incident = '' AND ts <= ? AND (instr(rules, ?) > 0 OR instr(rules, '\"observe:') > 0) "
+                         "AND outcome != 'refused' AND incident = '' AND ts <= ? AND (instr(rules, ?) > 0 OR instr(rules, '\"observe:') > 0) "
                          "ORDER BY ts DESC LIMIT ?", (principal, until, json.dumps("passed:" + incident), limit))
         return [self._event_row(r) for r in reversed(rows)]
 
@@ -848,7 +853,7 @@ class Store:
                                    "AND vouched = 0 AND principal != '' AND event != '' ORDER BY id DESC LIMIT ?", (since, limit))]
         rows += [self._event_row(r) for r in self._all(
             "SELECT * FROM events WHERE ts >= ? AND surface = 'server' AND drill = 0 AND flagged = 0 AND action = 'allow' "
-            "AND incident = '' AND instr(rules, '\"observe:') > 0 ORDER BY ts DESC LIMIT ?", (since, limit))]
+            "AND outcome != 'refused' AND incident = '' AND instr(rules, '\"observe:') > 0 ORDER BY ts DESC LIMIT ?", (since, limit))]
         return sorted(rows, key=lambda row: row["ts"])
 
     # ── requests that must keep working ───────────────────
@@ -877,6 +882,18 @@ class Store:
 
     def drop_keep(self, keep_id: int) -> bool:
         return self._run("DELETE FROM keeps WHERE id = ?", (keep_id,)).rowcount > 0
+
+    # ── weaknesses of the application (see weak_spots.py) ─
+    def weak_spots(self) -> list[dict[str, Any]]:
+        rows = self._all("SELECT * FROM weak_spots ORDER BY rowid")
+        return [{**json.loads(r["record"]), **{k: r[k] for k in ("id", "page", "kind", "state", "created", "updated")}} for r in rows]
+
+    def save_weak_spot(self, spot: dict[str, Any], now: float) -> None:
+        columns = [spot[k] for k in ("id", "page", "kind", "state", "created")]
+        rest = {k: v for k, v in spot.items() if k not in ("id", "page", "kind", "state", "created", "updated")}
+        self._run("INSERT INTO weak_spots (id, page, kind, state, created, updated, record) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                  "ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated = excluded.updated, record = excluded.record",
+                  (*columns, now, json.dumps(rest, ensure_ascii=False)))
 
     # ── pinned tool definitions ───────────────────────────
     def pin(self, server: str, tool: str) -> dict[str, Any] | None:

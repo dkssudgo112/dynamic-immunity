@@ -1550,6 +1550,32 @@ def cmd_patch(args: argparse.Namespace) -> int:
     return 0 if result.get("ok") else 1
 
 
+def cmd_spots(args: argparse.Namespace) -> int:
+    from . import weak_spots
+    engine = _engine(args)
+    if args.action in ("dismiss", "reopen"):
+        done = weak_spots.dismiss(engine, args.id, back=args.action == "reopen")
+        print("Noted." if done else "Give the id of a weak spot shown by 'immunity spots list'.")
+        return 0 if done else 1
+    spots = [s for s in weak_spots.listing(engine) if args.id in ("", s["id"])]
+    if args.action == "repair":
+        chosen = [s for s in spots if s["state"] in (*weak_spots.PENDING, "known")]
+        if not chosen:
+            print("No weak spot to repair.")
+            return 1
+        result = weak_spots.repair(_defender(engine), chosen)
+        _print(result)
+        return 0 if any(result.get(means, {}).get("ok") for means in weak_spots.MEANS) else 1
+    if args.action == "show" or args.json:
+        _print(spots)
+        return 0 if spots else 1
+    rows = [[s["id"], s["state"], ui.plain(s["page"], 40), s["kind"], sum(r["passed"] for r in s["requests"]),
+             ui.plain(", ".join("%s %s" % (t["means"], t["result"]) for t in s["tried"][-2:]) or "-", 50), ui.plain(s["title"], 60)] for s in spots]
+    print(ui.table(rows, ["id", "state", "page", "kind", "got through", "tried", "weakness"]) if rows else
+          "Nothing on record. A survey, or a client that shows a weakness, puts one here.")
+    return 0
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     from .demo import run as run_demo
     return run_demo(args.name, fast=not args.slow, live=args.live, owner=_engine(args) if args.live else None)
@@ -1981,6 +2007,10 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("--repo", default=".")
     p.add_argument("--weakness", type=int, default=0, help="index of the weak spot from the last survey")
     p.add_argument("--all", action="store_true", help="fix every weak spot from the last survey in one change")
+    p = add("spots", cmd_spots, "weak spots of the application: what got through, what was tried, what was repaired")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "show", "repair", "dismiss", "reopen"])
+    p.add_argument("id", nargs="?", default="", help="one weak spot; without it, all of them")
+    p.add_argument("--json", action="store_true")
     p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
     p.add_argument("name", nargs="?", default="server", choices=["server", "agent", "cve", "dashboard", "all"])
     p.add_argument("--slow", action="store_true", help="pause between steps, for presenting")

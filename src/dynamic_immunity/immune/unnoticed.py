@@ -31,6 +31,11 @@ def answer_size(row: dict[str, Any]) -> int | None:
     return size if type(size) is int else None
 
 
+def arrived(row: dict[str, Any]) -> bool:
+    """Whether a recorded request reached the application and was not turned down there."""
+    return row["action"] == "allow" and row.get("outcome") != "refused" and not str(row.get("outcome") or "").startswith("4")
+
+
 def respelled(row: dict[str, Any]) -> list[str]:
     """Parameters of a recorded request that were sent in another spelling than the one on record."""
     return [str(name) for name in json.loads(row["payload"]).get("respelled") or []]
