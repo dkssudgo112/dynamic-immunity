@@ -24,10 +24,7 @@ AI reviews missed attacks and false alarms to propose new rules. Between inciden
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-en.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.en.jpg">
-      <img src="docs/assets/demo.en.webp" width="100%" alt="Dynamic Immunity project preview showing the dashboard, local checks, isolated training and rule evaluation">
-    </picture>
+    <img src="docs/assets/demo.en.jpg" alt="Download the Dynamic Immunity overview video in English (MP4)">
   </a>
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-en.mp4"><b>▶ Download the project overview</b></a> · <sub>60 seconds · MP4 · 1080p · English AI narration and captions</sub>

@@ -24,10 +24,7 @@ AI는 놓친 공격과 잘못 차단한 요청을 살펴보고 새 규칙을 제
 
 <p align="center">
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-ko.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo.ko.jpg">
-      <img src="docs/assets/demo.ko.webp" width="100%" alt="Dynamic Immunity 프로젝트 소개 미리보기 · 운영 대시보드, 실시간 검사, 격리 훈련과 새 규칙 검증">
-    </picture>
+    <img src="docs/assets/demo.ko.jpg" alt="Dynamic Immunity 한국어 소개 영상 다운로드 (MP4)">
   </a>
   <br>
   <a href="https://github.com/dkssudgo112/dynamic-immunity/releases/download/v0.1.0/dynamic-immunity-0.1.0-ko.mp4"><b>▶ 프로젝트 소개 영상 다운로드</b></a> · <sub>60초 · MP4 · 1080p · 한국어 AI 내레이션과 자막</sub>
