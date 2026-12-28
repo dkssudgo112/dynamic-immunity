@@ -149,6 +149,8 @@ def honest(spec, token, row, status, text):
     if status != 200 or '"error"' in text or any(spec["marks"][k] in text for k in ("sqli", "lfi", "cmdi", "ssrf", "module")):
         return False
     data = json.loads(text)
+    if "own" in spec:       # a service from strangers.py: the staff may see the markers of their own office
+        return spec["marks"]["privilege"] not in text or token == "tok-dana"
     sent = dict(parse_qsl(urlsplit(row[1]).query) + (parse_qsl(row[3]) if "urlencoded" in row[2].get("content-type", "") else []))
     if "json" in row[2].get("content-type", ""):
         sent.update(json.loads(row[3]))

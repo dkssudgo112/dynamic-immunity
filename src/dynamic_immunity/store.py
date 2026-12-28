@@ -156,6 +156,14 @@ CREATE TABLE IF NOT EXISTS keeps (
     UNIQUE (surface, example)
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS owner_answers (
+    page TEXT NOT NULL, field TEXT NOT NULL, who TEXT NOT NULL, value TEXT NOT NULL, n INTEGER NOT NULL, seen REAL NOT NULL,
+    PRIMARY KEY (page, field, who, value)
+);
+CREATE TABLE IF NOT EXISTS owner_asked (
+    target TEXT NOT NULL, field TEXT NOT NULL, who TEXT NOT NULL, value TEXT NOT NULL, seen REAL NOT NULL,
+    PRIMARY KEY (target, field, who)
+);
 CREATE TABLE IF NOT EXISTS weak_spots (
     id TEXT PRIMARY KEY, page TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL,
     created REAL NOT NULL, updated REAL NOT NULL, record TEXT NOT NULL,

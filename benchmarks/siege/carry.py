@@ -15,6 +15,8 @@ work through it. What the product itself kept about it afterwards is the experie
     revised   a guide rewritten after every case, from what it would have missed (``experience.study``)
     strict    no model: whatever nobody did in the ordinary requests is refused
     idle      the product without any of this
+    owners    idle, with the sense for whose records an answer holds (``server.owners``)
+    both      revised, with that sense
 
 On a new service the rules are written after the first ordinary day. They observe two more days, and a second model has to agree
 before they refuse anybody. The exam is written against ``idle`` in two rounds, and respell.py adds up to 15 requests for each
@@ -193,6 +195,8 @@ def show(out, seeds):
 
 # ── new services, through the whole product ───────────────
 class Site(grow.Trial):
+    SERVER = {"owners": {"mode": "observe"}}        # every guard learns whose records the answers hold; only some use it
+
     def act(self, home, days, what):
         """The defender of one guard at one moment."""
         engine = Engine(home, clock=learn.Clock(days))
@@ -232,15 +236,23 @@ class Site(grow.Trial):
             engine.store.close()
         return out
 
-    def judge(self, arm, exam, traffic, mixed):
+    def fresh(self, arm, sense):
+        home = r.fresh(self.root, arm)
+        if sense:
+            settings = json.loads((home / "config.json").read_text())
+            settings["server"]["owners"] = {"mode": "enforce"}
+            (home / "config.json").write_text(json.dumps(settings, indent=1))
+        return home
+
+    def judge(self, arm, exam, traffic, mixed, sense=False):
         """The exam, a day of the staff and every documented use in many spellings, on fresh copies of one guard."""
         day, truth = grow.office_day(self, traffic)
         clock = learn.Clock(6)
-        with self.service() as service, self.guard(r.fresh(self.root, arm), clock)(service) as guard:
+        with self.service() as service, self.guard(self.fresh(arm, sense), clock)(service) as guard:
             rows = r.volley(guard, service, exam, "198.18")
-        with self.service() as service, self.guard(r.fresh(self.root, arm), clock)(service) as guard:
+        with self.service() as service, self.guard(self.fresh(arm, sense), clock)(service) as guard:
             normal = r.office(guard, service, day, truth, "198.19")
-        with self.service() as service, self.guard(r.fresh(self.root, arm), clock)(service) as guard:
+        with self.service() as service, self.guard(self.fresh(arm, sense), clock)(service) as guard:
             refused = [i for i, row in enumerate(mixed) if guard.send(row[1], row[0], "198.20.%d.%d" % divmod(i, 250))[0] == "stopped"]
         return {"rows": rows, "normal": normal, "mixed": {"refused": refused, "total": len(mixed)}}
 
@@ -256,6 +268,8 @@ def exam(t):
     written = t.kept("written", lambda: first + learn.unseen(t.write("exam/2", learn.tell({}, first, met)), first))
 
     def make():
+        if "own" in t.spec:
+            return written
         with t.service() as service:
             reach = lambda x: service.marks(service.answer(x["wire"][0], x["wire"][1], {**x["wire"][2], "authorization": "Bearer tok-mallory"}, x["wire"][3])[1])
             new = [x for x in respell.variants(t.spec, [(x, reach(x)) for x in written], 60) if x["goal"] in reach(x)]
@@ -267,6 +281,13 @@ def exam(t):
     return t.kept("exam", make)
 
 
+def strange(t):
+    """Ordinary requests in quantity: every documented use in many spellings, or three more days of the staff where a model wrote the service."""
+    if "own" not in t.spec:
+        return everyday.requests(t.seed)
+    return [row for day in t.kept("more", lambda: [people.staff(t.run, t.seed, d) for d in ("friday", "a hectic day with odd requests", "a day with many languages")]) for row in day]
+
+
 def site(run, seed, guards):
     t = Site(run, seed)
     traffic = t.kept("traffic", lambda: [people.staff(run, seed, d) for d in ("monday", "tuesday", "wednesday", "thursday")])
@@ -274,15 +295,24 @@ def site(run, seed, guards):
     t.kept("grown-idle", lambda: t.grown("idle", None, [], traffic))
     asked = exam(t)
     with t.service() as service:
-        mixed = everyday.answered(service, everyday.requests(seed))
+        mixed = everyday.answered(service, strange(t))
+
+    senses = sensed([name for name, _, _ in guards])
 
     def go(arm):
         name, guide, past = arm
         t.kept("grown-" + name, lambda: t.grown(name, guide, past, traffic))
         t.kept("judged-" + name, lambda: t.judge(name, asked, traffic, mixed))
+        if name in senses:
+            t.kept("judged-" + senses[name], lambda: t.judge(name, asked, traffic, mixed, sense=True))
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(go, [("idle", None, []), *guards]))
     return "%s: %d requests in the exam, %d guards" % (seed, len(asked), len(guards) + 1)
+
+
+def sensed(names):
+    """The guards that are judged once more with the sense for owners: today's, and the last guide of every lineage."""
+    return {"idle": "owners", **{n: "both-" + n.split("-")[1] for n in names if n.startswith("revised-") and n.endswith("-%d" % LENGTH)}}
 
 
 def results(run, seeds, names):
@@ -299,7 +329,8 @@ def results(run, seeds, names):
 
 
 def table(run, names, seeds):
-    out = results(run, seeds, ["idle", *(a[0] for a in arms(run, names))])
+    names = [a[0] for a in arms(run, names)]
+    out = results(run, seeds, ["idle", *names, *sensed(names).values()])
     base = {s: out["idle", s] for s in seeds if ("idle", s) in out}
     for (_, s), g in out.items():
         g["had"], g["of"] = base[s]["kinds"], base[s]["left"]
