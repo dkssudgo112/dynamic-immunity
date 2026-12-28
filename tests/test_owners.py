@@ -3,6 +3,7 @@ import http.client
 import io
 import json
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
@@ -122,6 +123,19 @@ class Crossing(unittest.TestCase):
         self.assertEqual([path for who, path, _ in App.seen if who == "newbie"], ["/show?id=3", "/list"])       # one question in the client's own name
         self.assertEqual(site.get("newbie", "/show?id=1")[0], 403)
         self.assertEqual(sum(path == "/list" for _, path, _ in App.seen), 1)
+
+    def test_a_slow_introduction_keeps_nobody_else_waiting(self):
+        site = self.site()
+        sense, seen, gate = site.proxy.owners, [], threading.Event()
+        view = lambda who: {"route": "/show", "headers": {"authorization": who}}
+        slow = threading.Thread(target=lambda: seen.append(sense.crossing(view("stranger"), {".office": {"north"}}, lambda target: gate.wait(5) and None)))
+        slow.start()
+        started = time.monotonic()
+        self.assertEqual(sense.crossing(view("another"), {".office": {"guest"}}, lambda target: None), "")
+        self.assertLess(time.monotonic() - started, 1)
+        gate.set()
+        slow.join()
+        self.assertEqual(seen, [""])                    # nobody could say where the stranger belongs
 
     def test_whoever_gets_the_records_of_several_offices_every_day_is_left_alone(self):
         site = self.site()
