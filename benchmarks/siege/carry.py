@@ -109,12 +109,19 @@ def order(lineage):
     return random.Random("carry-" + lineage).sample(POOL, LENGTH)
 
 
+def whole(book):
+    """A generation in which no model could be reached is not kept, the next run makes it again."""
+    if any("unavailable" in t.get("error", "") for t in book["history"][-1]["tried"]):
+        raise RuntimeError("no model could be reached")
+    return book
+
+
 def lineage(run, name):
     """Every generation of one lineage, for the guide that learns and for the one that is rewritten blindly."""
     team, met = roster(run), cases(SOURCE, order(name))
     book = blind = experience.blank()
     for number, one in enumerate(met, 1):
-        book = kept(run, "%s-revised-%d" % (name, number), lambda: experience.study(team, book, one))
+        book = kept(run, "%s-revised-%d" % (name, number), lambda: whole(experience.study(team, book, one)))
         blind = kept(run, "%s-blind-%d" % (name, number), lambda: {**blind, "guide": experience.revise(team, blind["guide"], [], [], BLIND)})
     return "%s: %s" % (name, " ".join("%s%.0f/%.1f" % ("+" if h["adopted"] else "=", 100 * h["after"]["left"], 100 * h["after"]["refused"]) for h in book["history"]))
 
