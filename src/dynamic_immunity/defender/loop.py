@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, knowledge, notify, project, weak_spots
+from .. import dreaming, experience, knowledge, notify, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import capability, example_view
@@ -910,7 +910,8 @@ class Defender:
         for weak in (self.engine.store.get("self_profile") or {}).get("weaknesses", []):
             if record["rule"].get("title") == f"[survey] {str(weak.get('title', 'weak spot'))[:100]}":
                 return {k: str(weak[k])[:400] for k in ("title", "file", "line", "why") if k in weak}
-        return {}
+        foreseen = self.engine.store.get(experience.FORESEEN, {}).get(record["rule"].get("title"))
+        return {"likely": foreseen} if foreseen else {}
 
     def _sightings(self, record: dict[str, Any]) -> str:
         """What a rule that was written ahead of any attack has met since, for the reviewer.
@@ -956,10 +957,12 @@ class Defender:
 
     def _ahead(self, record: dict[str, Any]) -> str:
         """What the reviewer reads about a survey rule that nothing has matched yet: only the rule can be judged."""
+        weakness = self._weakness(record)
+        basis = ("Nobody has read the code here. It guards against what such a page is likely to get wrong, going by its ordinary requests and by "
+                 "attacks on other services of the operator" if "likely" in weakness else "It guards a weakness found by reading the source")
         return (
-            "\nThis rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
-            "attack sample.\n"
-            f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"
+            f"\nThis rule was not written from an attack. {basis}, so there is no attack sample.\n"
+            f"Weakness: {json.dumps(weakness, ensure_ascii=False)}\n"
             "Nothing has matched it while it observed. That is what to expect before the first attack, and waiting for a "
             "match would let that attack through. So do not ask for one, and judge what the rule says.\n"
             "Ordinary requests to the same page, none of which it matches: "

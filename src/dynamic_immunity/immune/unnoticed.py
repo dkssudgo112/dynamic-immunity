@@ -292,7 +292,8 @@ def pages(engine: Any) -> dict[str, Page]:
     settled = {key for key in engine.store.seen_for(SETTLED) if not engine.held_against(engine._load(key, now), now)} | {""}
     spread = min(int(learning["normal_support_windows"]), len({row["ts"] // width for row in rows}))
     out: dict[str, Page] = {}
-    kept = (example_view("server", k["example"], engine.config["agent"]) for k in engine.store.keeps("server"))
+    kept = (example_view("server", k["example"], engine.config["agent"]) for k in engine.store.keeps("server")
+            if k["source"] != "foresight")      # a model thought of these, nobody sent them
     sent = ((row["principal"], row["ts"], json.loads(row["payload"])) for row in rows)
     for who, ts, one in (*(("", 0.0, {"view": built[1]}) for built in kept if built), *sent):
         name = capability(one.get("view", {}))
