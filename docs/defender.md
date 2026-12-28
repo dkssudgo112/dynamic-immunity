@@ -96,6 +96,29 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 
 Whether repairs stop more of the later attacks than learned rules do has not been measured yet.
 
+### Experience from other services
+
+A learned rule is tied to one page of one application, so it helps no other application. The people who build them often forget the same check again, though. `immunity experience` carries what one service went through over to the next one that the same operator runs, before anybody attacks it. The source is not needed.
+
+| Step | Command | What happens |
+|---|---|---|
+| Keep a case | `immunity experience case FILE` | Ordinary requests, the requests that got through and why, and the rules that proved right |
+| Learn | `immunity experience learn FILE...` | A model rewrites the guide for writing rules, from what the present guide would have missed on every case and what it would have refused wrongly. The new guide is used on all cases again and takes over only if it misses less and refuses at most one ordinary request in a hundred more |
+| Take it along | `immunity experience save FILE`, then `use FILE` on the other service | The guide travels as a file with its cases |
+| Prepare | `immunity experience foresee` | A model writes rules from the ordinary requests on record and the guide |
+
+- These rules pass the same checks as those of a survey: they observe for a day, must leave ordinary use alone, and a second model has to agree.
+- A writer checks a rule against the ordinary requests that come to its own mind. So a second model thinks of harmless requests that look strange, and a rule that refuses one of them goes back.
+- If the reviewer objects, the rule is rewritten at once instead of after the first match. If fewer than five clients in good standing did the same, the rule spares clients with a history and goes to the reviewer; five of them end it.
+- A guide is text from a model that has read what attackers wrote. It says only what to look for. No guide can switch a check off.
+- A case holds recorded requests. Keep it within your organization.
+
+What it adds is measured in [docs/experience.ko.md](experience.ko.md) (Korean).
+
+### Records of others
+
+Somebody else's record asked for by its number looks like ordinary use. The Python proxy can learn from the answers whose records a page hands out, and withhold those of others. It is off by default: [Whose records an answer holds](owners.md).
+
 ## Its tools
 
 - Read: `get_incident`, `get_timeline`, `search_events`, `list_antibodies`, `get_profile`

@@ -2,7 +2,7 @@
 
 **English** · [한국어](cli.ko.md) · [Dynamic Immunity](../README.md) · [Operator manual](README.md) · [onboard](cli-onboard.md) · [control](cli-control.md)
 
-The current source tree has 66 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 49 site operations.
+The current source tree has 68 top-level commands. This page covers the core commands, AI profiles and WAF tools. The [onboarding](cli-onboard.md) and [control](cli-control.md) references cover 80 product commands and 49 site operations.
 
 ```text
 immunity [--home HOME] COMMAND [ARGUMENTS] [OPTIONS]
@@ -20,7 +20,7 @@ Brackets mark optional arguments. Braces list alternatives. An ellipsis accepts 
 | [Agent protection](#agent-protection) | [`install-hooks`](#install-hooks) · [`hook`](#hook) · [`mcp-proxy`](#mcp-proxy) · [`mcp`](#mcp) |
 | [AI profiles](#ai-profiles) | [`ai`](#ai) · [`ai catalog`](#ai-catalog) · [`ai setup`](#ai-setup) · [`ai add`](#ai-add) · [`ai auth`](#ai-auth) · [`ai edit`](#ai-edit) · [`ai route`](#ai-route) · [`ai policy`](#ai-policy) · [`ai test`](#ai-test) · [`ai models`](#ai-models) · [`ai status`](#ai-status) · [`ai usage`](#ai-usage) · [`ai off`](#ai-off) · [`ai remove`](#ai-remove) |
 | [Incident response](#incident-response) | [`defender`](#defender) · [`escalate`](#escalate) · [`release`](#release) · [`antibody`](#antibody) · [`keep`](#keep) · [`check-normal`](#check-normal) · [`learn`](#learn) · [`cycle`](#cycle) · [`vaccine`](#vaccine) · [`fleet`](#fleet) |
-| [Reviews and updates](#reviews-and-updates) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`spots`](#spots) · [`contract`](#contract) · [`canary`](#canary) |
+| [Reviews and updates](#reviews-and-updates) | [`approvals`](#approvals) · [`review-buttons`](#review-buttons) · [`feed`](#feed) · [`adapt`](#adapt) · [`watch`](#watch) · [`virtual`](#virtual) · [`respond`](#respond) · [`update`](#update) · [`survey`](#survey) · [`patch`](#patch) · [`spots`](#spots) · [`experience`](#experience) · [`owners`](#owners) · [`contract`](#contract) · [`canary`](#canary) |
 | [Learning and evaluation](#learning-and-evaluation) | [`drill`](#drill) · [`arena`](#arena) · [`dream`](#dream) · [`evolve`](#evolve) · [`hypotheses`](#hypotheses) · [`research-library`](#research-library) · [`benchmarks`](#benchmarks) · [`observer`](#observer) · [`workflow`](#workflow) · [`signals`](#signals) · [`web-profile`](#web-profile) · [`web-users`](#web-users) |
 | [Offline review](#offline-review) | [`gaps`](#gaps) · [`flow-review`](#flow-review) · [`incident-review`](#incident-review) · [`review-cycle`](#review-cycle) · [`access-review`](#access-review) · [`workday-review`](#workday-review) |
 | [Enterprise commands](#enterprise-commands) | [`onboard`](#onboard) · [`control`](#control) |
@@ -698,6 +698,30 @@ List the weaknesses that a survey found or that clients showed, have them repair
 | `--json` | Emit machine-readable JSON |
 
 `list` shows each weakness with its ID, its page, its state and what was tried. `show` adds the requests that showed it. `repair` has a coding agent draft a fix of the code. If none comes about, or a person has declined it, `repair` proposes a [contract](#contract) for that page only. Both need a person's approval. Without an ID it takes up to eight weak spots, those that let requests through first. `dismiss` is for a page that is meant to do this, and `reopen` puts it back. [Weak spots](defender.md#weak-spots) explains the states and how to have repairs start after an attack.
+
+### `experience`
+
+Carry what other services went through over to this one, before its first attack. No source is needed.
+
+`immunity experience [OPTIONS] [{show,case,learn,save,use,foresee}] [FILE ...]`
+
+| Option | Behavior and values |
+|---|---|
+| `--name NAME` | What to call this service in its case |
+
+`show` prints the guide. `case FILE` writes what this guard kept about its service. `learn FILE...` rewrites the guide from such cases and keeps the better version. `save FILE` and `use FILE` move the guide between services. `foresee` writes rules for this service from its ordinary requests, which observe at first. A case holds recorded requests, so keep it within your organization. [How it works](defender.md#experience-from-other-services)
+
+### `owners`
+
+List the pages whose answers hold records of one owner, as learned from the answers.
+
+`immunity owners [OPTIONS]`
+
+| Option | Behavior and values |
+|---|---|
+| `--json` | Emit machine-readable JSON |
+
+The Python proxy learns this when `server.owners.mode` is `observe` or `enforce`. [Whose records an answer holds](owners.md)
 
 ### `contract`
 
