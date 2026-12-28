@@ -162,18 +162,23 @@ class Owners:
     @staticmethod
     def _fair(homes: dict[str, dict[str, str]], asked: dict[tuple[str, str], dict[str, str]]) -> dict[str, list[tuple[str, str]]]:
         """For each name the questions that several clients asked in the same words and that got each of them their own value,
-        the best known first. One that got people of different homes the same value speaks against the name."""
-        good: dict[str, list[tuple[int, int, str, str]]] = defaultdict(list)
-        against: Counter[str] = Counter()
+        the best known first. One that got people of different homes the same value speaks against that page, where the value
+        goes by the question."""
+        good: dict[tuple[str, str], list[tuple[int, int, str, str]]] = defaultdict(list)
+        against: Counter[tuple[str, str]] = Counter()
         for (target, field), found in asked.items():
             called = name(field)
             values = {who: value for who, value in found.items() if called in homes.get(who, {})}
             if len({homes[who][called] for who in values}) > 1:
                 if all(value == homes[who][called] for who, value in values.items()):
-                    good[called].append((-len(values), len(target), target, field))
+                    good[target.partition("?")[0], field].append((-len(values), len(target), target, field))
                 elif len(set(values.values())) == 1:
-                    against[called] += 1
-        return {called: [(target, field) for _, _, target, field in sorted(found)] for called, found in good.items() if len(found) >= against[called]}
+                    against[target.partition("?")[0], field] += 1
+        out: dict[str, list[tuple[int, int, str, str]]] = defaultdict(list)
+        for (page, field), rows in good.items():
+            if len(rows) >= against[page, field]:
+                out[name(field)] += rows
+        return {called: [(target, field) for _, _, target, field in sorted(rows)] for called, rows in out.items()}
 
     # ── judging ───────────────────────────────────────────
     def introduce(self, who: str, called: str, ask: Callable[[str], str | None]) -> None:
