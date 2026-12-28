@@ -219,9 +219,9 @@ class Site(grow.Trial):
         for _ in range(3):      # nobody else waits here, so a review that failed for a moment is asked for again
             changed = defender._handle("cycle", {})
             if not any(a["note"].endswith("review unavailable") for a in defender.engine.store.antibodies(states=("observing",))):
-                break
+                return changed
             time.sleep(25)
-        return changed
+        raise RuntimeError("no reviewer answered")      # such a guard is not kept, the next run makes it again
 
     def grown(self, arm, guide, past, traffic):
         """A guard that got its rules before the first attack, at the end of three ordinary days."""
@@ -231,8 +231,8 @@ class Site(grow.Trial):
         out = {"foresight": None}
         if guide is not None:
             out["foresight"] = self.act(home, 1.6, lambda d: experience.foresee(d, {**experience.blank(), "guide": guide}, past))
-            if "error" in out["foresight"]:
-                raise RuntimeError(out["foresight"]["error"])
+            if "error" in out["foresight"] or not out["foresight"]["strange"]:
+                raise RuntimeError(out["foresight"].get("error", "nobody spoke for the users"))
         out["stopped"] = self.day(home, 2.4, traffic[1])
         out["first"] = self.act(home, 3.5, self.advance)
         out["stopped"] += self.day(home, 3.6, traffic[2])
