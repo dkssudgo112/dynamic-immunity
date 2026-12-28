@@ -94,9 +94,10 @@ def cases(source, seeds):
     def one(seed):
         engine = Engine(HERE.parents[1] / "runs/carry" / source / seed)
         try:
-            return experience.case(engine, seed)
+            found = experience.case(engine, seed)
         finally:
             engine.store.close()
+        return {**found, "odd": experience.odd(roster(source), found["ordinary"])}      # once, so every lineage reads the same case
     return [kept(source, seed + "-case", lambda: one(seed)) for seed in seeds]
 
 
