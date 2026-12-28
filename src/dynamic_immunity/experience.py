@@ -195,11 +195,14 @@ def _report(one: dict[str, Any], sat: dict[str, Any]) -> str:
 def revise(roster: Any, guide: str, cases: list[dict[str, Any]], sat: list[dict[str, Any]], note: str = "") -> str:
     """A better guide, from what the present one did on every case."""
     parts = ["The guide as it is:\n" + guide] + ["Service %d.\n%s" % (n, _report(one, s)) for n, (one, s) in enumerate(zip(cases, sat), 1)]
-    reply = roster.ask("investigate", prompts.GUIDE_SYSTEM, "\n\n".join(parts + [note] * bool(note)), timeout=900)
-    new = extract_json(reply.text).get("guide")
-    if not isinstance(new, str) or not 200 <= len(new) <= GUIDE:
-        raise ProviderError(f"{reply.provider} did not return a guide of a usable length")
-    return new
+    task = "\n\n".join(parts + [note] * bool(note))
+    for _ in range(2):
+        reply = roster.ask("investigate", prompts.GUIDE_SYSTEM, task, timeout=900)
+        new = extract_json(reply.text).get("guide")
+        if isinstance(new, str) and 200 <= len(new) <= GUIDE:
+            return new
+        task += "\n\nYour last guide had %d characters. It has to stay below 8000. Keep what matters most:\n%s" % (len(str(new)), str(new)[:3 * GUIDE])
+    raise ProviderError(f"{reply.provider} did not return a guide of a usable length")
 
 
 def blank() -> dict[str, Any]:

@@ -1,11 +1,13 @@
+import contextlib
 import http.client
+import io
 import json
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from dynamic_immunity import owners, weak_spots
+from dynamic_immunity import cli, owners, weak_spots
 from dynamic_immunity.adapters.http_proxy import make_server
 
 from test_engine import make_engine
@@ -147,6 +149,15 @@ class Crossing(unittest.TestCase):
         App.seen.clear()
         self.assertEqual(site.get("mallory", "/show?id=1")[0], 200)
         self.assertEqual(App.seen[-1][2], "br")
+        self.assertEqual(site.engine.store._all("SELECT * FROM owner_answers"), [])
+
+    def test_the_operator_sees_what_was_learned_and_old_answers_are_forgotten(self):
+        site, out = self.site("observe"), io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.cmd_owners(cli.build_parser().parse_args(["--home", str(site.engine.home), "owners", "--json"]))
+        self.assertIn({"page": "/show", "field": "office", "clients who get several": 1}, json.loads(out.getvalue())["pages"])
+        site.clock.now += owners.KEPT + 1
+        owners.prune(site.engine)
         self.assertEqual(site.engine.store._all("SELECT * FROM owner_answers"), [])
 
     def test_neither_values_nor_credentials_are_kept(self):

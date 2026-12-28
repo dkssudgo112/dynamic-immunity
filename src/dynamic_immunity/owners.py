@@ -34,6 +34,7 @@ SEVERAL = 8             # a client that got more values than this in a field doe
 PEOPLE, ANSWERS, AGREE = 3, 8, .8   # what it takes to call a field an owner
 OFTEN, CROSSES = 3, .3  # answers that make a home, and the share of others' records from which a client is one who gets them
 FRESH, AGAIN = 60.0, 600.0          # seconds until the record is read again, and until a client is introduced again
+KEPT = 30 * 86400.0     # an answer counts this long
 MIXED, MANY = "*", "!"
 
 
@@ -231,10 +232,15 @@ class Owners:
         return why if self.mode == "enforce" else ""
 
 
+def prune(engine: Any) -> None:
+    """Forget what nobody was answered for a month."""
+    for table in ("owner_answers", "owner_asked"):
+        engine.store._run("DELETE FROM %s WHERE seen < ?" % table, (engine.clock() - KEPT,))
+
+
 def summary(engine: Any) -> list[dict[str, Any]]:
     """The pages that hand out owned records, for the operator."""
     owners = Owners(engine)
-    if owners.mode != "off":
-        owners.read()
+    owners.read()
     return [{"page": page, "field": field.lstrip("."), "clients who get several": len(several)} for page, found in sorted(owners.owned.items())
             for field, several in found.items()]

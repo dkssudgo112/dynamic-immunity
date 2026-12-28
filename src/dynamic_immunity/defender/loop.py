@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, experience, knowledge, notify, project, weak_spots
+from .. import dreaming, experience, knowledge, notify, owners, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import _view as stored, capability, example_view
@@ -397,6 +397,7 @@ class Defender:
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
+                owners.prune(self.engine)
                 knowledge.record(self.engine, knowledge.prune)
                 if self.engine.store.get("knowledge_indexed") is None:
                     knowledge.record(self.engine, knowledge.reconcile)

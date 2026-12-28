@@ -1624,6 +1624,21 @@ def cmd_experience(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_owners(args: argparse.Namespace) -> int:
+    from . import owners
+    engine = _engine(args)
+    mode, rows = owners.Owners(engine).mode, owners.summary(engine)
+    if args.json:
+        _print({"mode": mode, "pages": rows})
+        return 0
+    print(ui.table([[ui.plain(r["page"], 60), ui.plain(r["field"], 40), r["clients who get several"]] for r in rows], ["page", "field that names the owner", "clients who get several"])
+          if rows else "No page is known to hand out owned records yet.")
+    print({"off": "\nThe proxy reads no answers. Set server.owners.mode to observe to let it learn.",
+           "observe": "\nAn answer with somebody else's records is reported and passed on. Set server.owners.mode to enforce to withhold it.",
+           "enforce": "\nAn answer with somebody else's records is withheld."}.get(mode, "\nserver.owners.mode is not off, observe or enforce, so the proxy reads no answers."))
+    return 0
+
+
 def _one_file(args: argparse.Namespace) -> None:
     if len(args.files) != 1:
         raise ValueError("name exactly one file")
@@ -2068,6 +2083,8 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("action", nargs="?", default="show", choices=["show", "case", "learn", "save", "use", "foresee"])
     p.add_argument("files", nargs="*", metavar="FILE", help="a case or a playbook")
     p.add_argument("--name", default="", help="what to call this service in its case")
+    p = add("owners", cmd_owners, "pages whose answers hold records of one owner, learned from the answers")
+    p.add_argument("--json", action="store_true")
     p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
     p.add_argument("name", nargs="?", default="server", choices=["server", "agent", "cve", "dashboard", "all"])
     p.add_argument("--slow", action="store_true", help="pause between steps, for presenting")

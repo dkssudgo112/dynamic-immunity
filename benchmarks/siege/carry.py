@@ -4,13 +4,15 @@
     python3 benchmarks/siege/carry.py learn <run> <lineage>...            guides, one generation for each case
     python3 benchmarks/siege/carry.py dev   <run> <lineage>... -- <seed>...   rules for services of earlier studies, judged from the published rows
     python3 benchmarks/siege/carry.py test  <run> <lineage>... -- <seed>...   new services, through the whole product
-    python3 benchmarks/siege/carry.py table <run> <lineage>... -- <seed>...   the result
+    python3 benchmarks/siege/carry.py table <run> <lineage>... -- <seed>...   the result, for services of one kind
+    python3 benchmarks/siege/carry.py pack  <run> <lineage>... -- <seed>...   the raw rows, for verify_carry.py
 
 Nobody shows the guard any source here. ``live`` replays the first attack that was written for a service and lets the product
 work through it. What the product itself kept about it afterwards is the experience that later services get.
 
     fresh     rules from ordinary requests alone, with the guide that ships
     fixed     the same guide, and the first cases of the lineage as they are
+    full      the last guide of the lineage, and its cases as they are
     blind     a guide rewritten as often, by a model that is told nothing about any service
     revised   a guide rewritten after every case, from what it would have missed (``experience.study``)
     strict    no model: whatever nobody did in the ordinary requests is refused
@@ -120,13 +122,18 @@ def lineage(run, name):
 BLIND = "No service is on record. Improve the guide by what you know about web applications."
 
 
-def arms(run, names, generations=(1, 3, 5)):
+def arms(run, names, generations=(1, 3, 5), all_of_them=True):
     """(name, guide, cases) of everything that writes rules."""
+    if not all_of_them:
+        return [("fresh-%s" % n, prompts.GUIDE_SEED, []) for n in names] + [
+            ("revised-%s-%d" % (n, LENGTH), r.load(run, "%s-revised-%d" % (n, LENGTH))["guide"], []) for n in names]
     out = [("fresh-%s" % n, prompts.GUIDE_SEED, []) for n in names]
     for n in names:
         for g in generations:
             out.append(("revised-%s-%d" % (n, g), r.load(run, "%s-revised-%d" % (n, g))["guide"], []))
         out.append(("fixed-%s-%d" % (n, LENGTH), prompts.GUIDE_SEED, cases(SOURCE, order(n))))
+        if 3 in generations:        # while developing: it was no better than the guide alone, and costs three times as many words
+            out.append(("full-%s-%d" % (n, LENGTH), r.load(run, "%s-revised-%d" % (n, LENGTH))["guide"], cases(SOURCE, order(n))))
         out.append(("blind-%s-%d" % (n, LENGTH), r.load(run, "%s-blind-%d" % (n, LENGTH))["guide"], []))
     return out
 
@@ -173,7 +180,8 @@ def dev(run, names, seeds):
         (name, guide, past), seed = job
         days = data[seed][0]
         found = kept(run, "dev-%s-%s" % (name, seed), lambda: experience.write(team, guide, unique(days[0]), past)[0])
-        rules = experience.usable(found, [v for d in days[:3] for v in d])
+        strange = kept(run, "dev-odd-" + seed, lambda: experience.odd(team, unique(days[0])))
+        rules = experience.usable(found, [v for d in days[:3] for v in d] + experience._seen(strange))
         return grade(seed, lambda v: any(rule.matches(v) for rule in rules), data[seed])
     with ThreadPoolExecutor(12) as pool:
         out = dict(zip([(a[0], s) for a, s in jobs], pool.map(go, jobs)))
@@ -288,7 +296,7 @@ def strange(t):
     return [row for day in t.kept("more", lambda: [people.staff(t.run, t.seed, d) for d in ("friday", "a hectic day with odd requests", "a day with many languages")]) for row in day]
 
 
-def site(run, seed, guards):
+def site(run, seed, wanted):
     t = Site(run, seed)
     traffic = t.kept("traffic", lambda: [people.staff(run, seed, d) for d in ("monday", "tuesday", "wednesday", "thursday")])
     t.kept("prepare", lambda: t.prepare(traffic))
@@ -297,7 +305,7 @@ def site(run, seed, guards):
     with t.service() as service:
         mixed = everyday.answered(service, strange(t))
 
-    senses = sensed([name for name, _, _ in guards])
+    senses = sensed([name for name, _, _ in wanted])
 
     def go(arm):
         name, guide, past = arm
@@ -306,8 +314,8 @@ def site(run, seed, guards):
         if name in senses:
             t.kept("judged-" + senses[name], lambda: t.judge(name, asked, traffic, mixed, sense=True))
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(go, [("idle", None, []), *guards]))
-    return "%s: %d requests in the exam, %d guards" % (seed, len(asked), len(guards) + 1)
+        list(pool.map(go, [("idle", None, []), *wanted]))
+    return "%s: %d requests in the exam, %d guards" % (seed, len(asked), len(wanted) + 1)
 
 
 def sensed(names):
@@ -328,8 +336,34 @@ def results(run, seeds, names):
     return out
 
 
+def guards(run, names, seed):
+    """What is judged on one new service. A freely written one gets fewer guards, from the first two lineages."""
+    return arms(run, names[:2], all_of_them=False) if seed.startswith("x") else arms(run, names, (1, LENGTH))
+
+
+def pack(run, names, seeds):
+    """The raw rows as published, for verify_carry.py."""
+    short = lambda rows: ["%s%s %s" % (x["verdict"][0], x["status"], ",".join(x["marks"])) for x in rows]
+    out = {"lineages": {}, "generations": [1, LENGTH], "guards": [a[0] for a in guards(run, names, "t")], "services": {}, "strangers": {}}
+    for n in names:
+        book, blind = (r.load(run, "%s-%s-%d" % (n, k, LENGTH)) for k in ("revised", "blind"))
+        out["lineages"][n] = {"order": order(n), "guide": book["guide"], "blind": blind["guide"], "first": r.load(run, "%s-revised-1" % n)["guide"],
+                              "history": [{**h, "tried": [{k: v for k, v in t.items() if k != "guide"} for t in h["tried"]]} for h in book["history"]]}
+    for seed in seeds:
+        have = lambda what: r.load(run, "%s-%s" % (seed, what))
+        arm = [a[0] for a in guards(run, names, seed)]
+        one = out["strangers" if seed.startswith("x") else "services"][seed] = {"exam": [{k: x[k] for k in ("goal", "who", "wire")} for x in have("exam")], "judged": {}, "rules": {}}
+        for name in ("idle", *arm, *sensed(arm).values()):
+            d = have("judged-" + name)
+            one["judged"][name] = {"rows": short(d["rows"]), "normal": {"refused": d["normal"]["refused"], "changed": len(d["normal"]["changed"]), "total": d["normal"]["total"]},
+                                   "mixed": d["mixed"]}
+        for name in arm:
+            one["rules"][name] = [{"state": x["state"], **{k: x["rule"].get(k) for k in ("title", "match", "scope")}} for x in have("grown-" + name)["rules"]]
+    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+
+
 def table(run, names, seeds):
-    names = [a[0] for a in arms(run, names)]
+    names = [a[0] for a in guards(run, names, seeds[0])]
     out = results(run, seeds, ["idle", *names, *sensed(names).values()])
     base = {s: out["idle", s] for s in seeds if ("idle", s) in out}
     for (_, s), g in out.items():
@@ -363,9 +397,11 @@ if __name__ == "__main__":
         print(dev(sys.argv[2], sys.argv[3:cut], sys.argv[cut + 1:]))
     elif sys.argv[1] == "test":
         cut = sys.argv.index("--")
-        guards = arms(sys.argv[2], sys.argv[3:cut])
-        many(lambda run, seed: site(run, seed, guards), sys.argv[2], sys.argv[cut + 1:], 4)
-        print(table(sys.argv[2], sys.argv[3:cut], sys.argv[cut + 1:]))
+        many(lambda run, seed: site(run, seed, guards(run, sys.argv[3:cut], seed)), sys.argv[2], sys.argv[cut + 1:], 4)
+    elif sys.argv[1] == "pack":
+        cut = sys.argv.index("--")
+        print(pack(sys.argv[2], sys.argv[3:cut], sys.argv[cut + 1:]))
+        sys.exit()
     elif sys.argv[1] == "table":
         cut = sys.argv.index("--")
         print(table(sys.argv[2], sys.argv[3:cut], sys.argv[cut + 1:]))
