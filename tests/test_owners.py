@@ -5,6 +5,7 @@ import json
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from dynamic_immunity import cli, owners, weak_spots
@@ -153,7 +154,7 @@ class Crossing(unittest.TestCase):
 
     def test_the_operator_sees_what_was_learned_and_old_answers_are_forgotten(self):
         site, out = self.site("observe"), io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out), patch.object(cli, "_engine", lambda args: site.engine):
             cli.cmd_owners(cli.build_parser().parse_args(["--home", str(site.engine.home), "owners", "--json"]))
         self.assertIn({"page": "/show", "field": "office", "clients who get several": 1}, json.loads(out.getvalue())["pages"])
         site.clock.now += owners.KEPT + 1
