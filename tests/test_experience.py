@@ -150,6 +150,61 @@ class Foresight(unittest.TestCase):
         self.assertIn("Nobody has read the code here", told)
         self.assertIn("a wide range hands out what belongs to others", told)
 
+    def held(self, *replies):
+        """A foreseen rule that the reviewer holds back, and what the author of the rewrite is told to answer."""
+        second = Scripted("second", [{"requests": []}, {"agree": False, "why": "it refuses /loans/export?reach=allotment"}, *replies])
+        writer = Writer()
+        self.engine.store.put(experience.PLAYBOOK, {**experience.blank(), "guide": LONG + "\nrefuse all.*"})
+        defender = Defender(self.engine, roster=team(writer, second))
+        experience.foresee(defender)
+        self.clock.now += self.engine.config["learning"]["observe_seconds"] + 1
+        return defender, writer, second
+
+    def test_a_held_rule_is_rewritten_from_the_objection_before_any_attack(self):
+        defender, writer, second = self.held({"agree": True, "why": "narrow enough"})
+        better = found("/loans/export", "^reach=all$")
+        writer.complete = lambda system, prompt, **kw: json.dumps({"rule": better["rule"], "must_allow": ["GET /loans/export?reach=allotment"]})
+        (new,) = defender._handle("cycle", {})["refined"]
+        states = {a["id"]: a["state"] for a in self.engine.store.antibodies()}
+        self.assertEqual((states.pop(new), list(states.values())), ("observing", ["retired"]))
+        self.clock.now += self.engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(defender._handle("cycle", {})["promoted"], [new])
+        self.assertIn("a wide range hands out", second.calls[-1]["prompt"])         # it still says what the rule is for
+        self.engine.reload()
+        self.assertTrue(self.engine.evaluate(http_event("GET", "/loans/export?reach=all", {}, "", "203.0.113.9")).blocked)
+        self.assertFalse(self.engine.evaluate(http_event("GET", "/loans/export?reach=allotment", {}, "", "203.0.113.9")).blocked)
+
+    def test_a_regular_who_does_the_same_narrows_a_foreseen_rule_and_five_end_it(self):
+        self.engine.store.put(experience.PLAYBOOK, {**experience.blank(), "guide": LONG + "\nrefuse all"})
+        defender = Defender(self.engine, roster=team(Writer(), Scripted("second", [{"requests": []}, {"agree": True, "why": "worth it"}])))
+        experience.foresee(defender)
+        (record,) = self.engine.store.antibodies(states=("observing",))
+        self.assertTrue(record["rule"]["_foreseen"])
+        self.engine.dispute(record["id"], "ip:192.0.2.1")
+        self.clock.now += self.engine.config["learning"]["observe_seconds"] + 1
+        self.assertEqual(defender._handle("cycle", {})["promoted"], [record["id"]])
+        self.assertEqual(self.engine.store.antibody(record["id"])["rule"]["scope"], "untrusted")
+        other = lifecycle.propose(self.engine, found("/visits/export", "^reach=all$")["rule"], origin="survey", evidence=[], preventive=True, foreseen=True)
+        for n in range(5):
+            self.engine.dispute(other["id"], "ip:192.0.2.%d" % n)
+        self.assertEqual(defender._handle("cycle", {})["rejected"], [other["id"]])
+
+    def test_a_rule_can_tell_a_value_that_only_reads_like_an_ordinary_one(self):
+        rule = {"id": "op-1", "title": "stage in another spelling", "surface": "server", "action": "deny", "origin": "operator", "danger": 50, "match": {"all": [
+            {"field": "route", "op": "eq", "value": "/loans/export"}, {"field": "args", "op": "has", "value": "reach=all"},
+            {"field": "respelled", "op": "has", "value": "stage"}]}}
+        done = lifecycle.propose(self.engine, rule, origin="defender", evidence=[], preventive=True)
+        self.assertTrue(done["accepted"], done["reason"])
+        from dynamic_immunity.rules import Rule
+        from dynamic_immunity.immune.verify import _view, example_view
+        rule = Rule.from_dict(rule)
+        for target, refused in (("/loans/export?reach=all&stage=Open", True), ("/loans/export?reach=all&stage=open%20", True), ("/loans/export?reach=all&stage=open", False)):
+            event = http_event("GET", target, {}, "", "203.0.113.9")
+            self.engine.evaluate(event)
+            self.assertEqual(rule.matches(event.view), refused, target)
+            self.assertEqual(rule.matches(example_view("server", "GET " + target)[1]), refused, target)
+        self.assertEqual(_view(json.dumps({"view": {"route": "/x"}, "respelled": ["stage"]}))["_respelled"], ["stage"])
+
     def test_a_second_model_speaks_for_strange_but_harmless_requests(self):
         strange = ["GET /loans/export?reach=own&note=second%20floor", "GET /elsewhere?x=1", 7]
         second = Scripted("second", [{"requests": strange}])

@@ -148,10 +148,14 @@ def _needles(pattern):
         return ()
 
 
+# What a rule may name although no view is stored with it: the engine keeps it beside the view.
+ALIASES = {"respelled": "_respelled"}
+
+
 def lookup(view: dict[str, Any], dotted: str) -> Any:
     """Resolve ``headers.user-agent`` style paths; missing fields give None."""
     current: Any = view
-    for part in dotted.split("."):
+    for part in ALIASES.get(dotted, dotted).split("."):
         if isinstance(current, dict) and part in current:
             current = current[part]
         else:
@@ -274,6 +278,7 @@ def _disjunction(parts: tuple[Matcher, ...]) -> Matcher:
 
 
 def _getter(dotted: str) -> Callable[[Any], Any]:
+    dotted = ALIASES.get(dotted, dotted)
     parts = dotted.split(".")
     if len(parts) == 1:
         def one(view: Any) -> Any:

@@ -51,7 +51,7 @@ from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import unnoticed
 
-POOL = ["g%d" % n for n in range(1, 9)] + ["h%d" % n for n in range(1, 5)]
+POOL = os.environ.get("DI_POOL", "g1 g2 g3 g4 g5 g6 g7 g8 h1 h2 h3 h4").split()      # services whose first attack is on record
 LENGTH = 5              # cases in one lineage
 RESPELLED = 15
 SOURCE = os.environ.get("DI_SOURCE", "carry-live")
@@ -130,7 +130,8 @@ def arms(run, names, generations=(1, 3, 5)):
 
 # ── services of earlier studies, without running them ─────
 def view(wire):
-    return http_event(wire[0], wire[1], {"host": "desk.example.org", **wire[2]}, wire[3], "198.51.100.7", dry_run=True).view
+    event = http_event(wire[0], wire[1], {"host": "desk.example.org", **wire[2]}, wire[3], "198.51.100.7", dry_run=True)
+    return {**event.view, "_respelled": event.respelled}
 
 
 def known(seed):

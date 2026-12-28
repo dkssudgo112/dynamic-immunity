@@ -176,7 +176,7 @@ def dismiss(engine: Any, identifier: str, back: bool = False) -> bool:
 # ── does it still give way? ───────────────────────────────
 def refused(engine: Any, request: dict[str, Any]) -> bool:
     """Whether the guard would stop a recorded request today, from a client it knows nothing about. Nothing is sent."""
-    view = upgrade_view(dict(request["view"]))
+    view = {**upgrade_view(dict(request["view"])), "_respelled": request["respelled"]}
     if engine.evaluate(Event("server", "http.request", ["ip:0.0.0.0", "fp:replay"], view, dry_run=True)).blocked:
         return True
     pages = engine._contracts if engine.config.get("mode", "enforce") != "observe" else None

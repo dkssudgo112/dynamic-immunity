@@ -26,7 +26,7 @@ from . import weak_spots
 from .defender import prompts
 from .defender.providers import ProviderError, extract_json
 from .immune import lifecycle
-from .immune.verify import capability, example_view
+from .immune.verify import _view, capability, example_view
 from .rules import Rule, learned_rule_problems, lint
 
 FORMAT = "dynamic-immunity/experience@1"
@@ -36,7 +36,7 @@ RULES = 24              # rules written for one service
 ODD = 100               # strange but harmless requests for one service
 GUIDE = 9000            # characters
 WORSE = .01             # share of ordinary requests that a new guide may refuse more than the old one
-FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length")
+FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "_respelled")
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
 
 
@@ -48,7 +48,7 @@ def text(view: dict[str, Any]) -> str:
 def ordinary(engine: Any) -> list[dict[str, Any]]:
     """Requests that people ordinarily send: what is on record as such, and what clients in good standing did."""
     kept = (example_view("server", k["example"], engine.config["agent"]) for k in engine.store.keeps("server") if k["source"] != "foresight")
-    sent = (json.loads(row["payload"]).get("view", {}) for row in reversed(engine.store.corpus_samples("server")) if row["vouched"])
+    sent = (_view(row["payload"]) for row in reversed(engine.store.corpus_samples("server")) if row["vouched"])
     out: dict[str, dict[str, Any]] = {}
     pages: dict[str, int] = {}
     for view in (*(built[1] for built in kept if built), *sent):
@@ -63,7 +63,7 @@ def case(engine: Any, name: str) -> dict[str, Any]:
     """What this guard kept about its service. It holds recorded requests, so it stays with the operator."""
     harm = []
     for spot in weak_spots.listing(engine):
-        requests = [{"view": {k: r["view"][k] for k in FIELDS if k in r["view"]}, "respelled": r["respelled"], "answer": r["answer"]}
+        requests = [{"view": {**{k: r["view"][k] for k in FIELDS if k in r["view"]}, "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"]}
                     for r in spot["requests"] if r["passed"]]
         if requests and spot["state"] not in ("dismissed", "cleared"):
             harm.append({**{k: spot.get(k, "") for k in ("page", "kind", "title", "why")}, "requests": requests})
@@ -259,11 +259,12 @@ def foresee(defender: Any, playbook: dict[str, Any] | None = None, cases: list[d
         rule["title"], rule["surface"] = f"[foresight] {str(rule.get('title') or one.get('why', 'likely weakness'))[:100]}", "server"
         why[rule["title"]] = str(one.get("why", ""))[:400]
         allow = [x for x in one.get("must_allow") or [] if isinstance(x, (str, dict))][:12] if isinstance(one.get("must_allow"), list) else []
-        done = lifecycle.propose(engine, rule, origin="survey", evidence=[], preventive=True, must_allow=allow, author=by, note=str(one.get("why", ""))[:200])
+        done = lifecycle.propose(engine, rule, origin="survey", evidence=[], preventive=True, must_allow=allow, author=by, foreseen=True,
+                                 note=str(one.get("why", ""))[:200])
         out.append({"title": rule["title"], "accepted": done["accepted"], "reason": done["reason"], "rule": rule, "note": str(one.get("why", ""))[:200],
                     "weakness": {"why": str(one.get("why", ""))}})
     engine.store.put(FORESEEN, dict(list(why.items())[-400:]))
-    defender._mend(out, by)
+    defender._mend(out, by, foreseen=True)
     engine.bump_rules()
     return {"by": by, "generation": playbook["generation"], "strange": len(strange), "rules": [{k: r[k] for k in ("title", "accepted", "reason")} for r in out]}
 
