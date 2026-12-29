@@ -943,16 +943,20 @@ pub fn request_args(
         add(name, value, true);
     }
     // Only the first 200 pairs count, the query's first; a body is not read for pairs that would not.
-    let left = MOST.saturating_sub(pairs.len());
+    let mut left = MOST.saturating_sub(pairs.len());
     if !fields.is_empty() {
         for (name, value) in fields.iter().take(left) {
             add(name, value, true);
         }
     } else if left > 0 && content_type.contains("urlencoded") {
-        for (name, value) in urllib::parse_qsl(text::prefix(body_text, MAX_FIELD)).iter().take(left) {
+        let form = urllib::parse_qsl(text::prefix(body_text, MAX_FIELD));
+        for (name, value) in form.iter().take(left) {
             add(name, value, true);
         }
-    } else if left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
+        left = left.saturating_sub(form.len());
+    }
+    // Also after it was read as a form: what is called `x-www-form-urlencoded+json` is the one to some applications and the other to others.
+    if fields.is_empty() && left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
         let members = json::loads_object(text::prefix(body_text, MAX_FIELD)).unwrap_or_default();
         for (name, value, text) in members.iter().filter_map(|(name, member)| Some((name, member.str()?, matches!(member, json::Member::Text(_))))).take(left) {
             add(name, &value, text);
@@ -1754,7 +1758,7 @@ mod tests {
 
     #[test]
     fn every_body_is_read_as_text_whatever_it_is_called() {
-        for content_type in ["application/octet-stream", "application/x-ndjson", "x/y", "application/csp-report", ""] {
+        for content_type in ["application/octet-stream", "application/x-ndjson", "x/y", "application/csp-report", "application/x-www-form-urlencoded+json", ""] {
             let seen = seen(INJECTION, content_type);
             assert!(seen["body"].as_str().unwrap().contains("union select"), "{content_type}");
             assert!(json::dumps(&seen["args"]).contains("role=admin"), "{content_type}");

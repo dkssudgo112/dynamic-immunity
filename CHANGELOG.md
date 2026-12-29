@@ -28,6 +28,7 @@
 - Tell [administrators from others](docs/owners.md#pages-for-administrators) by what the application says about them. The proxies keep others out of pages for administrators, withhold answers that everybody like the client was refused, and refuse headers that claim an identity nobody here ordinarily claims. Part of `server.owners.mode`.
 - Show models the headers that somebody chose to send. A forged `X-Role: admin` was in the store, and no model that investigates or writes rules could see it.
 - Let rules see parameters that a JSON body wraps in a list or an object, or that follow an empty line. `{"role": ["admin"]}` got past every learned rule about `role`.
+- Read a body that is called a form and looks like JSON both ways. Under `application/x-www-form-urlencoded+json` a rule about `role` did not see `{"role": "admin"}`, and an application that looks for `json` in that header did. Rebuild the edge.
 - Learn owners from habit where an application never says who anybody is, introduce new clients by a question that the proxy tried with regulars first, and heed answers that say themselves that they are for administrators.
 - Judge a WebSocket handshake for owners and administrators like any other request. An application that knows no WebSocket answers it as one, so two headers were a way around the check.
 - Let rules see which parameters have [several lines](docs/rules.md#fields), and values without the quotes that a shell removes. Commands after a line end and words such as `c''at` got past learned rules.
