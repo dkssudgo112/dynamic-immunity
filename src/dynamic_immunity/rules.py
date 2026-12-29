@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable, Iterable
 
+from . import backtrack
+
 Matcher = Callable[[dict[str, Any]], bool]
 
 SURFACES = ("server", "agent", "host", "any")
@@ -480,7 +482,8 @@ def regex_problem(pattern: str) -> str | None:
         return "named characters (\\N{...}) are not allowed; write the character or \\uXXXX"
     try:
         re.compile(pattern)
-        found = _only_python_decides(_sre_parser.parse(pattern))
+        parsed = _sre_parser.parse(pattern)
+        found = _only_python_decides(parsed) or backtrack.problem(parsed)
     except (re.error, OverflowError, ValueError, RecursionError) as exc:
         return f"does not compile: {exc}"
     return found
