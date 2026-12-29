@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import weak_spots
-from .events import unusual_headers
+from .events import more_args, unusual_headers
 from .defender import prompts
 from .defender.providers import ProviderError, extract_json
 from .immune import lifecycle
@@ -38,7 +38,7 @@ ODD = 100               # strange but harmless requests for one service
 GUIDE = 9000            # characters
 TRIES = 2               # rewrites of the guide in one lesson
 WORSE = .01             # share of ordinary requests that a new guide may refuse more than the old one
-FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "_respelled")
+FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "_respelled", "_more")
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
 
 
@@ -52,6 +52,7 @@ def trimmed(view: dict[str, Any]) -> dict[str, Any]:
     """What of a request a case keeps: what rules look at, without the address and with the unusual headers only."""
     out = {k: view[k] for k in FIELDS if k in view}
     out["headers"] = unusual_headers(view)
+    out.setdefault("_more", more_args(str(view.get("body") or "")))
     return out
 
 

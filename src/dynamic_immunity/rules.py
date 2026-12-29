@@ -156,6 +156,8 @@ ALIASES = {"respelled": "_respelled"}
 
 def lookup(view: dict[str, Any], dotted: str) -> Any:
     """Resolve ``headers.user-agent`` style paths; missing fields give None."""
+    if dotted == "args" and isinstance(view, dict) and view.get("_more"):
+        return [*(view.get("args") or ()), *view["_more"]]
     current: Any = view
     for part in ALIASES.get(dotted, dotted).split("."):
         if isinstance(current, dict) and part in current:
@@ -282,6 +284,8 @@ def _disjunction(parts: tuple[Matcher, ...]) -> Matcher:
 def _getter(dotted: str) -> Callable[[Any], Any]:
     dotted = ALIASES.get(dotted, dotted)
     parts = dotted.split(".")
+    if dotted == "args":
+        return lambda view: lookup(view, dotted)
     if len(parts) == 1:
         def one(view: Any) -> Any:
             return view.get(dotted) if type(view) is dict else lookup(view, dotted)

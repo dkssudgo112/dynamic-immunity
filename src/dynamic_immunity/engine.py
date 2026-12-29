@@ -23,7 +23,7 @@ from typing import Any, Callable
 
 from . import config as cfg
 from . import contract, decoys, notify
-from .events import Event, stored_view
+from .events import Event, beside, stored_view
 from .innate import load_innate
 from .innate.shell import same_file
 from .rules import LEARNED_ORIGINS, REGEX_ORIGINS, Rule, RuleIndex, lint
@@ -509,7 +509,8 @@ class Engine:
     def evaluate(self, event: Event) -> Decision:
         now = self.clock()
         self._refresh(now)
-        event.view.setdefault("_respelled", event.respelled)
+        if "_respelled" not in event.view:
+            event.view.update(beside(event))
         if event.dry_run:
             return self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
         if event.surface == "agent" and self.config.get("mode", "enforce") != "observe" and \

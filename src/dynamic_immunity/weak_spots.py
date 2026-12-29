@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, urlencode
 
-from .events import Event, http_event, route_of, unusual_headers, upgrade_view
+from .events import Event, http_event, more_args, route_of, unusual_headers, upgrade_view
 from .immune.unnoticed import answer_size, arrived, respelled
 from .immune.verify import capability
 
@@ -201,7 +201,8 @@ def refused(engine: Any, request: dict[str, Any]) -> bool:
     """Whether the guard would stop a recorded request today, from a client it knows nothing about. Nothing is sent."""
     if request.get("withheld") and ((engine.config.get("server") or {}).get("owners") or {}).get("mode") == "enforce":
         return True         # the application answered, and the check for owners kept the answer back
-    view = {**upgrade_view(dict(request["view"])), "_respelled": request["respelled"]}
+    view = upgrade_view(dict(request["view"]))
+    view.update(_respelled=request["respelled"], _more=more_args(str(view.get("body") or "")))
     if engine.evaluate(Event("server", "http.request", ["ip:0.0.0.0", "fp:replay"], view, dry_run=True)).blocked:
         return True
     pages = engine._contracts if engine.config.get("mode", "enforce") != "observe" else None

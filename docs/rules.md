@@ -54,6 +54,7 @@ Agent `labels` are produced by the classifier and are what most agent rules matc
 Three server fields exist so that a rule does not depend on how a client chose to spell a request:
 
 - `args`: the parameters as a list of `name=value`, read from the query, a form body and the top level of a JSON body; decoded, lower-cased, trimmed, `name[]` as `name`. Match with `{"field": "args", "op": "has", "value": "scope=all"}`.
+  Rules also see values that a JSON body wraps in a list or an object (`{"scope": ["all"]}`) and a body that begins with blanks or an empty line. The Rust edge does not yet.
 - `route`: the path without path parameters (`;v=1`) and without a trailing slash, with identifiers replaced as in `path_template`.
 
 - `respelled`: the names of parameters whose value was sent in another spelling than `args` shows: in capitals, with blanks around it, or in encoded or foreign characters. `{"field": "respelled", "op": "has", "value": "stage"}` tells `stage=Open` from `stage=open`. Free text is respelled all the time, so use it only where people pick from a few choices. The Rust edge does not know this field yet, and such a rule never matches there.

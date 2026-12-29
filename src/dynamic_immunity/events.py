@@ -467,6 +467,40 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     return sorted(seen), (sorted(kept) if kept != seen else sorted(seen)), sorted(respelled)
 
 
+def more_args(body: str) -> list[str]:
+    """What a JSON body says beyond ``args``: values wrapped in a list or an object, and any value where something precedes the brace.
+
+    ``args`` holds the plain values of an object that begins with the first character, here and in the edge. An application reads
+    {"doc": ["x"]} or a body after an empty line just as well, so a rule about ``args`` has to see those too. They are kept beside
+    the view and are never stored.
+    """
+    text = body[:INSPECTED_BYTES].lstrip("\ufeff \t\r\n")
+    if text[:1] != "{":
+        return []
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return []
+    out: set[str] = set()
+
+    def leaves(node: Any, depth: int) -> Any:
+        if isinstance(node, (list, dict)) and depth < 6:
+            for one in list(node.values() if isinstance(node, dict) else node)[:50]:
+                yield from leaves(one, depth + 1)
+        elif isinstance(node, (str, int, float)):
+            yield node
+    for name, value in list(data.items())[:200]:
+        key = _INDEX.sub("", norm_text(str(name), limit=128))
+        if key and (isinstance(value, (list, dict)) or body[:1] != "{"):
+            out.update(f"{key}={norm_text(str(one), limit=200)}" for one, _ in zip(leaves(value, 0), range(100)))
+    return sorted(out)[:200]
+
+
+def beside(event: Event) -> dict[str, Any]:
+    """What rules see of a request that is not part of the view it is stored as."""
+    return {"_respelled": event.respelled, "_more": more_args(event.sent[1]) if event.sent and event.sent[1] else []}
+
+
 # Headers that browsers, clients and proxies send by themselves. Any other one was put there on purpose.
 _USUAL_HEADERS = frozenset((
     "host", "user-agent", "accept", "accept-language", "accept-encoding", "accept-charset", "content-type", "content-length", "content-encoding",

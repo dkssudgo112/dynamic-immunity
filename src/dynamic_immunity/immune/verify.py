@@ -109,11 +109,12 @@ class Replay:
 
 
 def _view(payload: str) -> dict[str, Any]:
-    from ..events import upgrade_view
+    from ..events import more_args, upgrade_view
 
     try:
         data = json.loads(payload)
-        return {**upgrade_view(data.get("view", {})), "_respelled": data.get("respelled") or []}
+        view = upgrade_view(data.get("view", {}))
+        return {**view, "_respelled": data.get("respelled") or [], "_more": more_args(str(view.get("body") or ""))}
     except (ValueError, AttributeError, TypeError):
         return {}
 
@@ -217,7 +218,7 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
     A server example is ``"GET /path?query"`` or ``{"method": ..., "target": ..., "body": ...}``; an agent
     example is ``{"tool": ..., "input": {...}}``.
     """
-    from ..events import http_event, tool_event
+    from ..events import beside, http_event, tool_event
 
     try:
         if surface == "agent":
@@ -241,7 +242,7 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
             return None
         event = http_event(method, target, headers, body if isinstance(body, (str, bytes)) else json.dumps(body),
                            "0.0.0.0", dry_run=True)
-        return f"{method.upper()} {target}"[:160], {**event.view, "_respelled": event.respelled}
+        return f"{method.upper()} {target}"[:160], {**event.view, **beside(event)}
     except (TypeError, ValueError):
         return None
 

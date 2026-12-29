@@ -54,7 +54,7 @@ from dynamic_immunity.defender import prompts
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import Roster
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.events import http_event
+from dynamic_immunity.events import beside, http_event
 from dynamic_immunity.immune import unnoticed
 from dynamic_immunity.rules import signature
 
@@ -151,7 +151,7 @@ def arms(run, names, generations=(1, 3, 5), all_of_them=True):
 # ── services of earlier studies, without running them ─────
 def view(wire):
     event = http_event(wire[0], wire[1], {"host": "desk.example.org", **wire[2]}, wire[3], "198.51.100.7", dry_run=True)
-    return {**event.view, "_respelled": event.respelled}
+    return {**event.view, **beside(event)}
 
 
 def known(seed):
