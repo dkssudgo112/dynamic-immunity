@@ -124,6 +124,22 @@ class Administrators(unittest.TestCase):
         (spot,) = weak_spots.listing(site.engine)
         self.assertEqual((spot["page"], spot["kind"], spot["state"]), ("/admin/memo", "role", "suspected"))      # nobody knows what it would have answered
 
+    def test_asking_for_a_websocket_is_no_way_around(self):
+        site = self.site(pages=("/closed",))
+        upgrade = {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version": "13"}
+        self.assertEqual([site.get("mallory", path, upgrade)[0] for path in ("/admin/memo", "/closed", "/notices")], [403] * 3)
+        self.assertEqual((site.get("mallory", "/news", upgrade)[0], site.get("erin", "/admin/memo", upgrade)[0]), (200, 200))
+
+    def test_one_request_is_not_judged_by_what_the_one_before_was(self):
+        site = self.site()
+        conn = http.client.HTTPConnection("127.0.0.1", site.proxy.server_port, timeout=10)
+        self.addCleanup(conn.close)
+        for who, path, upgrade in (("dana", "/admin/memo", False), ("mallory", "/admin/memo", True), ("mallory", "/news", True), ("dana", "/notices", True)):
+            conn.request("GET", path, headers={"Authorization": who, **({"Connection": "Upgrade", "Upgrade": "websocket"} if upgrade else {})})
+            answer = conn.getresponse()
+            answer.read()
+            self.assertEqual(answer.status, 403 if (who, path) == ("mallory", "/admin/memo") else 200, (who, path))
+
     def test_a_page_that_the_staff_ordinarily_uses_is_open_whatever_its_name(self):
         site = self.site()
         self.assertEqual(site.get("mallory", "/admin/news")[0], 403)

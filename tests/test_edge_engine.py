@@ -40,7 +40,7 @@ import dynamic_immunity.store as store_module
 from dynamic_immunity import config as cfg
 from dynamic_immunity import edge
 from dynamic_immunity.engine import Engine
-from dynamic_immunity.events import http_event
+from dynamic_immunity.events import beside, http_event
 from dynamic_immunity.rules import signature
 from dynamic_immunity.store import Store
 
@@ -206,7 +206,7 @@ class Pair:
         if rate is not None:
             event.view["_rate"] = rate
         line = json.dumps({"op": op, "t": self.script.now, "id": event.id, "principals": event.principals, "view": event.view,
-                           "respelled": event.respelled})
+                           "respelled": event.respelled, "more": beside(event)["_more"]})
         if op == "evaluate":
             decision = self.engine.evaluate(event)
         else:

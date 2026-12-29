@@ -101,6 +101,20 @@ impl Event {
     pub fn new(id: String, principals: Vec<String>, view: Value) -> Event {
         Event { id, principals, view, respelled: Vec::new() }
     }
+
+    /// `events.beside`: what rules see of a request that is not part of the view it is stored as.
+    pub fn beside(mut self, respelled: Vec<String>, more: Vec<String>) -> Event {
+        let list = |items: &[String]| Value::Array(items.iter().map(|item| Value::from(item.as_str())).collect());
+        if let Some(members) = self.view.as_object_mut() {
+            for (name, items) in [("_respelled", &respelled), ("_more", &more)] {
+                if !items.is_empty() {
+                    members.insert(name.to_string(), list(items));
+                }
+            }
+        }
+        self.respelled = respelled;
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

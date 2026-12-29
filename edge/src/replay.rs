@@ -158,11 +158,9 @@ fn event(request: &Json) -> Result<Event, String> {
     let principals = texts(principals, "'principals' has an entry that is not text")?;
     let view = request.get("view").ok_or("there is no 'view'")?;
     // The view keeps the order its fields have on the line: the stored payload is written in it.
-    let mut event = Event::new(id.to_string(), principals, view.to_serde());
-    if let Some(names) = request.get("respelled") {
-        event.respelled = texts(names.as_list().ok_or("'respelled' is not a list")?, "'respelled' has an entry that is not text")?;
-    }
-    Ok(event)
+    let named = |key: &str, wrong: &'static str| request.get(key).map_or(Ok(Vec::new()), |names| texts(names.as_list().ok_or(wrong)?, wrong));
+    let (respelled, more) = (named("respelled", "'respelled' is not a list of texts")?, named("more", "'more' is not a list of texts")?);
+    Ok(Event::new(id.to_string(), principals, view.to_serde()).beside(respelled, more))
 }
 
 fn decision(decision: &Decision) -> Value {

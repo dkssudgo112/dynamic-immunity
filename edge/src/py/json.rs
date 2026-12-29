@@ -210,6 +210,43 @@ impl Member {
     }
 }
 
+/// A JSON value with everything in it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Tree {
+    Text(String),
+    Integer(String),
+    Float(f64),
+    Bool(bool),
+    Null,
+    List(Vec<Tree>),
+    /// In the order of the `dict`: a name that comes twice keeps its first place and its last value.
+    Object(Vec<(String, Tree)>),
+    /// A list or an object below the levels that were asked for. It was only checked.
+    Deep,
+}
+
+impl Tree {
+    /// `str(value)`, for the values Python's `str`, `int`, `float` and `bool` stand for.
+    pub fn str(&self) -> Option<String> {
+        match self {
+            Tree::Text(text) | Tree::Integer(text) => Some(text.clone()),
+            Tree::Float(float) => Some(float_repr(*float)),
+            Tree::Bool(true) => Some("True".to_string()),
+            Tree::Bool(false) => Some("False".to_string()),
+            _ => None,
+        }
+    }
+}
+
+/// `json.loads(text)`, with lists and objects read `levels` deep. `None` where Python raises `ValueError`.
+pub fn loads(text: &str, levels: usize) -> Option<Tree> {
+    let mut parser = Parser { text, bytes: text.as_bytes(), at: 0 };
+    parser.blank();
+    let tree = parser.tree(levels)?;
+    parser.blank();
+    (parser.at == parser.bytes.len()).then_some(tree)
+}
+
 /// The most digits Python turns into an `int` (`sys.get_int_max_str_digits()`); one more is `ValueError`.
 const MAX_INT_DIGITS: usize = 4300;
 
@@ -317,6 +354,63 @@ impl Parser<'_> {
             b'-' if self.bytes[self.at..].starts_with(b"-Infinity") => self.word("-Infinity").map(|()| Member::Float(f64::NEG_INFINITY)),
             _ => self.number(),
         }
+    }
+
+    /// Any value with what is in it, `levels` lists and objects deep.
+    fn tree(&mut self, levels: usize) -> Option<Tree> {
+        let open = self.peek()?;
+        if !matches!(open, b'{' | b'[') {
+            return Some(match self.member()? {
+                Member::Text(text) => Tree::Text(text),
+                Member::Integer(text) => Tree::Integer(text),
+                Member::Float(float) => Tree::Float(float),
+                Member::Bool(is) => Tree::Bool(is),
+                Member::Other => Tree::Null,
+            });
+        }
+        if levels == 0 {
+            return self.nested().map(|()| Tree::Deep);
+        }
+        self.at += 1;
+        self.blank();
+        let (mut items, mut members, mut places): (Vec<Tree>, Vec<(String, Tree)>, HashMap<Name, usize>) = Default::default();
+        let end = if open == b'{' { b'}' } else { b']' };
+        if self.peek()? == end {
+            self.at += 1;
+        } else {
+            loop {
+                if open == b'[' {
+                    items.push(self.tree(levels - 1)?);
+                } else {
+                    if self.peek()? != b'"' {
+                        return None;
+                    }
+                    let name = self.string()?;
+                    self.colon()?;
+                    let value = self.tree(levels - 1)?;
+                    match places.get(&name) {
+                        Some(&place) => members[place].1 = value,
+                        None => {
+                            members.push((name.0.clone(), value));
+                            places.insert(name, members.len() - 1);
+                        }
+                    }
+                }
+                self.blank();
+                match self.peek()? {
+                    b',' => {
+                        self.at += 1;
+                        self.blank();
+                    }
+                    byte if byte == end => {
+                        self.at += 1;
+                        break;
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        Some(if open == b'{' { Tree::Object(members) } else { Tree::List(items) })
     }
 
     /// An array or an object and everything in it, with a list of what is open instead of recursion.

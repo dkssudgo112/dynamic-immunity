@@ -40,7 +40,7 @@ from .events import route_of, unusual_headers
 from .immune.web_users import _key, _mac
 
 MOST = 262144           # bytes of an answer that is read
-FIELDS, LONG, DEEP = 60, 64, 4      # fields of one answer, characters of a value, levels below the top
+FIELDS, LONG, DEEP, LISTS = 60, 64, 4, 8      # fields of one answer, characters of a value, objects below the top, lists around a value
 SEVERAL = 8             # a client that got more values than this in a field does not have one there
 PEOPLE, ANSWERS, AGREE = 3, 8, .8   # what it takes to call a field an owner
 OFTEN, CROSSES = 3, .3  # answers that make a home, and the share of others' records from which a client is one who gets them
@@ -53,21 +53,21 @@ SERVED, TURNED = "served", "turned away"
 SETTLED = 30            # ordinary answers after which a header that nobody sent is a strange one
 ROLE = frozenset(("role", "roles", "user_role", "userrole", "usertype", "user_type", "account_type", "accounttype", "access_level", "is_admin", "isadmin", "admin"))
 RANK = ("admin", "administrator", "administrators", "superadmin", "superuser", "root", "sysadmin", "true")
-_RESERVED = re.compile(r"(?:^|[/_.-])(?:admin|admins|administrator|administrators|administration|superadmin|superuser|sysadmin|backoffice)(?=$|[/_.-])")
-_CLAIM = re.compile(r"(?:^|[_-])(?:role|roles|admin|user|username|userid|uid|group|groups|identity|principal|permission|permissions|privilege|privileges|office|tenant|account|subject|impersonate|sudo)(?=$|[_-])")
+_RESERVED = re.compile(r"(?:^|[/_.-])(?:admin|admins|administrator|administrators|administration|superadmin|superuser|sysadmin|backoffice)(?=\Z|[/_.-])")
+_CLAIM = re.compile(r"(?:^|[_-])(?:role|roles|admin|user|username|userid|uid|group|groups|identity|principal|permission|permissions|privilege|privileges|office|tenant|account|subject|impersonate|sudo)(?=\Z|[_-])")
 
 
 def fields(text: str | bytes) -> dict[str, set[str]]:
-    """The short values in a JSON answer by where they stand. Places in a list do not count."""
+    """The short values in a JSON answer by where they stand. Places in a list do not count. The edge reads an answer the same way."""
     try:
-        data = json.loads(text)
+        data = json.loads((text.decode("utf-8") if isinstance(text, bytes) else text).removeprefix("\ufeff"))
     except (ValueError, RecursionError):
         return {}
     out: dict[str, set[str]] = {}
 
     def walk(node: Any, path: str, depth: int) -> None:
         if isinstance(node, list):
-            for one in node[:500]:
+            for one in node[:500] if path.count("[]") < LISTS else ():
                 walk(one, path + "[]", depth)
         elif isinstance(node, dict):
             if depth <= DEEP:

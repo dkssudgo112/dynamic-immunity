@@ -47,6 +47,8 @@ pub struct Read {
     pub view: Value,
     /// `event.respelled`: parameters whose value was sent in another spelling than the view has.
     pub respelled: Vec<String>,
+    /// `more_args(body)`: what a JSON body says beyond `args`.
+    pub more: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -961,6 +963,57 @@ pub fn request_args(
     (seen, kept, sorted(respelled))
 }
 
+/// `events.more_args`: what a JSON body says beyond `args`: values wrapped in a list or an object, and any
+/// value where something precedes the brace. An application reads `{"doc": ["x"]}` or a body after an
+/// empty line just as well, so a rule about `args` has to see those too.
+pub fn more_args(body: &str) -> Vec<String> {
+    const MEMBERS: usize = 200;
+    const LEAVES: usize = 100;
+    let text = text::prefix(body, INSPECTED_BYTES).trim_start_matches(['\u{feff}', ' ', '\t', '\r', '\n']);
+    if !text.starts_with('{') {
+        return Vec::new();
+    }
+    let plain = body.starts_with('{');
+    // Most bodies hold nothing of the kind, and say so without being read twice.
+    if plain && !text.as_bytes()[1..].iter().any(|byte| matches!(byte, b'{' | b'[')) {
+        return Vec::new();
+    }
+    let Some(json::Tree::Object(members)) = json::loads(text, LEVELS + 2) else { return Vec::new() };
+    let mut out = Vec::new();
+    for (name, value) in members.iter().take(MEMBERS) {
+        let wrapped = matches!(value, json::Tree::List(_) | json::Tree::Object(_));
+        if plain && !wrapped {
+            continue;
+        }
+        let cut = norm_text(name, 128, false);
+        let key = without_index(&cut);
+        if key.is_empty() {
+            continue;
+        }
+        let mut leaves = Vec::new();
+        leaves_of(value, 0, LEAVES, &mut leaves);
+        out.extend(leaves.iter().map(|leaf| [key, "=", &norm_text(leaf, 200, false)].concat()));
+    }
+    out.sort_unstable();
+    out.dedup();
+    out.truncate(200);
+    out
+}
+
+/// How many lists and objects around a value `more_args` looks through.
+const LEVELS: usize = 6;
+
+fn leaves_of(node: &json::Tree, depth: usize, most: usize, out: &mut Vec<String>) {
+    if out.len() >= most {
+        return;
+    }
+    match node {
+        json::Tree::List(items) if depth < LEVELS => items.iter().take(50).for_each(|one| leaves_of(one, depth + 1, most, out)),
+        json::Tree::Object(members) if depth < LEVELS => members.iter().take(50).for_each(|(_, one)| leaves_of(one, depth + 1, most, out)),
+        other => out.extend(other.str()),
+    }
+}
+
 /// `events.route_of`: the route a path names, without path parameters (`;v=1`) and without a
 /// trailing slash.
 pub fn route_of(path_clean: &str) -> String {
@@ -1209,7 +1262,8 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     if let Some(kept) = kept {
         view.insert("_kept".to_string(), kept);
     }
-    Read { principals, view: Value::Object(view), respelled }
+    let more = more_args(&body_text);
+    Read { principals, view: Value::Object(view), respelled, more }
 }
 
 /// The view `http_event` gives when its reader raises: nothing of the request but the method and the
@@ -1233,7 +1287,7 @@ fn unreadable(method: &str, client_ip: &str, kind: &str) -> Read {
     view.insert("ip".to_string(), text(client_ip));
     view.insert("unreadable".to_string(), text(kind));
     view.insert("_secrets".to_string(), text(""));
-    Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view), respelled: Vec::new() }
+    Read { principals: vec![format!("ip:{client_ip}"), "fp:unreadable".to_string()], view: Value::Object(view), respelled: Vec::new(), more: Vec::new() }
 }
 
 /// `_NAME_START`: what a name is made of around the word that makes it a credential's.
@@ -1357,7 +1411,7 @@ pub fn redact_body(text: &str) -> Cow<'_, str> {
 // ---------------------------------------------------------------------------------------------
 
 /// `immunity-edge view`: requests on standard input, one JSON object a line, and for each a line
-/// with `json.dumps({"principals": ..., "view": ..., "respelled": ...}, ensure_ascii=False)` as the
+/// with `json.dumps({"principals": ..., "view": ..., "respelled": ..., "more": ...}, ensure_ascii=False)` as the
 /// Python engine would print it. A line that cannot be used is answered with `{"error": "..."}`.
 pub fn view_command(arguments: &[String]) -> Result<(), String> {
     if let Some(argument) = arguments.first() {
@@ -1377,10 +1431,11 @@ fn view_lines(input: impl io::Read, output: impl Write) -> io::Result<()> {
         }
         let answer = match view_line(&line) {
             Ok(read) => {
-                let mut answer = Map::with_capacity(3);
+                let mut answer = Map::with_capacity(4);
                 answer.insert("principals".to_string(), Value::from(read.principals));
                 answer.insert("view".to_string(), read.view);
                 answer.insert("respelled".to_string(), Value::from(read.respelled));
+                answer.insert("more".to_string(), Value::from(read.more));
                 answer
             }
             Err(error) => {

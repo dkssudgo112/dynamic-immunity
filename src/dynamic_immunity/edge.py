@@ -42,7 +42,7 @@ from typing import Any
 
 from . import notify
 from .engine import Engine
-from .events import SECRET_HEADERS, SECRET_PARAMS, http_event, stored_view
+from .events import SECRET_HEADERS, SECRET_PARAMS, beside, http_event, stored_view
 
 FORMAT = 1
 DIR_NAME = "edge"
@@ -250,7 +250,8 @@ def verify(engine: Engine, path: Path) -> dict[str, int]:
             record = json.loads(raw)
             method, target = str(record["method"]), str(record["target"])
             headers = {str(name): str(value) for name, value in record["headers"]}
-            view = http_event(method, target, headers, b"", str(record["ip"])).view
+            event = http_event(method, target, headers, b"", str(record["ip"]))
+            view = {**event.view, **beside(event)}
             for name, digest in dict(record.get("digests") or {}).items():
                 if name in SECRET_HEADERS and name in view["headers"]:
                     view["headers"][name] = str(digest)

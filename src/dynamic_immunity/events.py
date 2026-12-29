@@ -490,9 +490,9 @@ def more_args(body: str) -> list[str]:
         elif isinstance(node, (str, int, float)):
             yield node
     for name, value in list(data.items())[:200]:
-        key = _INDEX.sub("", norm_text(str(name), limit=128))
+        key = _INDEX.sub("", norm_text(_whole(name), limit=128))
         if key and (isinstance(value, (list, dict)) or body[:1] != "{"):
-            out.update(f"{key}={norm_text(str(one), limit=200)}" for one, _ in zip(leaves(value, 0), range(100)))
+            out.update(f"{key}={norm_text(_whole(str(one)), limit=200)}" for one, _ in zip(leaves(value, 0), range(100)))
     return sorted(out)[:200]
 
 

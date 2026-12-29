@@ -1381,8 +1381,7 @@ impl Proxy {
 
     fn judge(&self, request: &Original, inspected: &[u8], bodiless: bool) -> (Decision, Event) {
         let read = reader::http_view(&request.method, &request.target, &request.headers, inspected, &request.ip);
-        let mut event = Event::new(self.world.uuid_hex(), read.principals, read.view);
-        event.respelled = read.respelled;
+        let event = Event::new(self.world.uuid_hex(), read.principals, read.view).beside(read.respelled, read.more);
         let decision = self.engine.evaluate(&event);
         // Only a request without a body is written down for the Python engine to read again
         // (`edge.verify`): a body is written nowhere but in the store.
