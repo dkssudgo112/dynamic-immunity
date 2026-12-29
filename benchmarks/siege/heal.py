@@ -142,13 +142,10 @@ def born(t, name):
     return base
 
 
-def live(run, seed, life, number, traffic):
+def live(run, seed, life, number, traffic, opening):
     """One generation of a guard that is attacked. A broken one starts again from the generation before."""
     here, before = ("%s/%s-%d" % (seed, life, n) for n in (number, number - 1))
     base = Path(r.BASE / run / here)
-    # Both lives begin with the same application, so they begin with the same attack.
-    label = "g1" if number == 1 else "%s/g%d" % (life, number)
-
     def go():
         shutil.rmtree(base, ignore_errors=True)
         shutil.copytree(r.BASE / run / before, base)
@@ -157,7 +154,8 @@ def live(run, seed, life, number, traffic):
         (base / "home/config.json").write_text(text.replace("/%s/" % before, "/%s/" % here).replace("/%s\"" % before, "/%s\"" % here))
         t = Life(run, seed, "%s-%d/app" % (life, number))
         who = t.order()[number - 1]
-        wires = [dict(a, who=who) for a in learn.people.attack(run, seed, who, label, t.code(), []) or []]
+        # Both lives begin with the same application, so they begin with the same attack.
+        wires = opening if number == 1 else [dict(a, who=who) for a in learn.people.attack(run, seed, who, "%s/g%d" % (life, number), t.code(), []) or []]
         out = {"who": who, "wires": wires, **t.generation(base / "home", number, wires, traffic)}
         store(run, seed, "%s-%d" % (life, number))
         return out
@@ -248,9 +246,11 @@ def one(run, seed):
     exam = t.kept("exam", lambda: written + learn.unseen(respelled(run, seed, written, 2), written))
     judge(run, seed, "start", "mend-0/home", "mend-0/app", exam, traffic, 2)
 
+    opening = t.kept("opening", lambda: [dict(a, who=t.order()[0]) for a in learn.people.attack(run, seed, t.order()[0], "g1", t.code(), []) or []])
+
     def lived(life):
         for number in range(1, GENERATIONS + 1):
-            live(run, seed, life, number, traffic)
+            live(run, seed, life, number, traffic, opening)
             here = "%s-%d" % (life, number)
             judge(run, seed, here, here + "/home", here + "/app", exam, traffic, 2 + DAYS * (number + 1))
             if number == int(os.environ.get("DI_STOP", 0)):       # while developing
