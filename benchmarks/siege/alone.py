@@ -258,6 +258,7 @@ def site(run, seed, chains):
                 made.proxy.owners.above = lambda view, found, ask: ""
                 made.proxy.owners.study = lambda event, ask: None
                 made.proxy.owners._habits = lambda homes, asked: set()
+                made.proxy.owners._foreign = lambda view, found, who, ask: ""
             return made
         with t.service() as service, guard(service) as g:
             out = {"rows": r.volley(g, service, asked if wires is None else wires, "198.18")}

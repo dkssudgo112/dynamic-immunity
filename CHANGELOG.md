@@ -29,6 +29,12 @@
 - Show models the headers that somebody chose to send. A forged `X-Role: admin` was in the store, and no model that investigates or writes rules could see it.
 - Let rules see parameters that a JSON body wraps in a list or an object, or that follow an empty line. `{"role": ["admin"]}` got past every learned rule about `role`.
 - Say in `immunity spots` when answers with somebody else's records are not looked for. With `server.owners.mode` off such a weakness is neither listed nor repaired.
+- Learn whose a record is that [only has a number](docs/owners.md#records-that-only-have-a-number). If the same question gets every office its own numbers, an answer with a number of another office is withheld on every page about that kind of record.
+- Keep [strangers](docs/owners.md#pages-for-administrators) out of a page for administrators that the staff uses, and believe a role that the application said once. The staff could be refused on such a page until it had been said three times.
+- Correct a rule in force that several people with a clean history keep running into. They were let through, and every newcomer who did the same was refused for good. A model now reads their requests and writes a narrower rule, which takes over once the reviewer agrees.
+- Review a rule again the same evening after an objection to it was dealt with, up to three times. An objection to one condition left a page without the whole rule for another day.
+- Let rules see a host that is written in numbers as four decimals. `http://0177.1/`, `http://0x7f000001/` and `http://[::ffff:7f00:1]/` got past the built-in rules and learned ones about `127.0.0.1`. Rebuild the edge.
+- Accept a regular expression with a count of 12 or 13, such as `.{12,}`. It was refused as a backreference, and a pattern with a dozen groups as well.
 - Read a body that is called a form and looks like JSON both ways. Under `application/x-www-form-urlencoded+json` a rule about `role` did not see `{"role": "admin"}`, and an application that looks for `json` in that header did. Rebuild the edge.
 - Learn owners from habit where an application never says who anybody is, introduce new clients by a question that the proxy tried with regulars first, and heed answers that say themselves that they are for administrators.
 - Judge a WebSocket handshake for owners and administrators like any other request. An application that knows no WebSocket answers it as one, so two headers were a way around the check.

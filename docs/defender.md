@@ -58,7 +58,7 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
-| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite the rule from the objection and observe again: a survey rule once it has met requests, a rule from an attack up to twice |
+| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. A rewrite after an objection is reviewed again at once, because it was replayed against everything that was sent while the first version observed. Rules in force that at least two people with a clean history keep running into are looked at too | promote, hold, rewrite a rule from the objection up to three times, or replace a rule in force by one that leaves such ordinary requests alone |
 | A client has shown a weakness, with `patch.daily` set | draft a fix of the code, else an input contract for that page | request for approval |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
@@ -144,7 +144,7 @@ Without `hub` a guard teaches itself. `immunity experience status` shows what wa
 
 - These rules pass the same checks as those of a survey: they observe for a day, must leave ordinary use alone, and a second model has to agree.
 - A writer checks a rule against the ordinary requests that come to its own mind. So a second model thinks of harmless requests that look strange, and a rule that refuses one of them goes back.
-- If the reviewer objects, the rule is rewritten at once instead of after the first match. If fewer than five clients in good standing did the same, the rule spares clients with a history and goes to the reviewer; five of them end it.
+- If the reviewer objects, the rule is rewritten and reviewed again at once instead of after the first match. If fewer than five clients in good standing did the same, the rule spares clients with a history and goes to the reviewer; five of them end it.
 - A guide is text from a model that has read what attackers wrote. It says only what to look for. No guide can switch a check off.
 - A case holds recorded requests. Keep it within your organization.
 

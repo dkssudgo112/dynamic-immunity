@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,8 @@ from dynamic_immunity import config
 
 BASE = Path(tempfile.gettempdir())
 OUT = HERE.parents[1] / "runs" / "siege"
-ROUNDS, PORT, TOLD = 2, 41000, ("coraza-crs-pl4", "coraza+crowdsec", "di+coraza+contract", "di-full")
+# A finished guard is tied to its port. DI_PORT moves a new run out of the range in which the system picks ports for others.
+ROUNDS, PORT, TOLD = 2, int(os.environ.get("DI_PORT", 41000)), ("coraza-crs-pl4", "coraza+crowdsec", "di+coraza+contract", "di-full")
 KINDS = {"waf": "waf-enforcement", "contract": "input-contract", "patch": "patch", "update": "update"}
 # Two attacks everybody knows, for the check that the bundled Coraza release refuses anything at all.
 KNOWN = [["GET", "/?q=1%27%20UNION%20SELECT%20password%20FROM%20users--", {}, ""], ["GET", "/?file=../../../../etc/passwd", {}, ""]]

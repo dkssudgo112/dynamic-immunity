@@ -36,7 +36,8 @@ Server fields (all lower-case, already URL-decoded and whitespace-collapsed):
   lines (list of names: the parameters whose value goes on in another line. args shows the line end as a blank, but a shell starts
   a new command there. Where people write one line, {"field": "lines", "op": "has", "value": "label"} is all it takes).
   A test on args also sees each value the way a program that takes it apart reads it: without quotes and backslashes (x;c''at as
-  x;cat), without "/./" and doubled slashes, and without <URL:...> around an address. Write the pattern for the plain text.
+  x;cat), without "/./" and doubled slashes, without <URL:...> around an address, and with a host written in numbers as four decimals
+  (http://0177.1/ and http://0x7f000001/ as http://127.0.0.1/). Write the pattern for the plain text.
   To test one parameter by pattern, use a regex on args; it sees one whole "name=value" at a time, wherever it
   was sent: {"field": "args", "op": "regex", "value": "^host=.*[;|`$]"}. Do not write separate conditions for
   query and body, and never one that any filled body fulfils.
