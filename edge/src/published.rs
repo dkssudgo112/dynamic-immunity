@@ -73,6 +73,8 @@ pub struct Config {
     /// `server.forwarded_hops`: how many proxies in front each add an address; the client's is that
     /// many from the end. One, unless the configuration names a number of one or more.
     pub forwarded_hops: usize,
+    /// `server.owners.mode`: whether the proxy reads answers (`observe`, `enforce`); anything else is off.
+    pub owners: String,
     pub burst_requests: f64,
     pub burst_seconds: f64,
     pub probe_misses: f64,
@@ -245,6 +247,7 @@ fn config(policy: &Json) -> Result<Config, String> {
             },
         },
         // `max(1, int(value or 1))`, and 1 where `int` raises.
+        owners: at.find("server.owners.mode").and_then(Json::as_str).unwrap_or("off").to_string(),
         forwarded_hops: match at.find("server.forwarded_hops") {
             Some(Json::Big(digits)) if !digits.starts_with('-') => usize::MAX,
             Some(value) if value.truthy() => value.int().map_or(1, |hops| usize::try_from(hops.max(1)).unwrap_or(usize::MAX)),

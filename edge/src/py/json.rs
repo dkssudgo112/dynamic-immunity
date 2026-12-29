@@ -373,7 +373,9 @@ impl Parser<'_> {
         }
         self.at += 1;
         self.blank();
-        let (mut items, mut members, mut places): (Vec<Tree>, Vec<(String, Tree)>, HashMap<Name, usize>) = Default::default();
+        let mut items: Vec<Tree> = Vec::new();
+        let mut members: Vec<(String, Tree)> = Vec::new();
+        let mut places: HashMap<Name, usize> = HashMap::new();
         let end = if open == b'{' { b'}' } else { b']' };
         if self.peek()? == end {
             self.at += 1;

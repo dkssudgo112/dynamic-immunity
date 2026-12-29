@@ -947,7 +947,7 @@ impl Engine {
     }
 
     // ── alerts: `notify.emit` ─────────────────────────────
-    fn alert(&self, kind: &str, payload: Vec<(&str, Json)>) {
+    pub(crate) fn alert(&self, kind: &str, payload: Vec<(&str, Json)>) {
         let mut record = vec![("ts".to_string(), Json::Float(self.world.now())), ("kind".to_string(), Json::text(kind))];
         for (name, value) in payload {
             pyjson::set(&mut record, name, value);

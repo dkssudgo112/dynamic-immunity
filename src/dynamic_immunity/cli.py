@@ -617,6 +617,7 @@ def cmd_edge(args: argparse.Namespace) -> int:
     out = args.out or (str(engine.home / edge.DIR_NAME / edge.POLICY_NAME) if args.write else "")
     if out:
         edge.write(policy, Path(out))
+        edge.owners_key(engine)
         print(f"Wrote {out}: {len(policy['rules'])} rules, {len(policy['blocked'])} blocked, "
               f"{len(policy['suspect'])} under suspicion")
     else:
