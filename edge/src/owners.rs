@@ -5,7 +5,7 @@
 //! (`owner_answers`, `owner_asked`) and with the same key, so that either proxy goes on where the other stopped. What it found is
 //! written to `edge/crossings.jsonl`, from which the Python side keeps the list of weak spots (`edge.crossings`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::engine::{payload, Event};
-use crate::py::{hashlib, json as pyjson_in, text};
+use crate::py::{hashlib, json as pyjson_in, text, urllib};
 use crate::pyjson;
 use crate::reader::{self, SECRET_HEADERS};
 use crate::store::{Db, Outcome};
@@ -37,18 +37,24 @@ const FRESH: Duration = Duration::from_secs(60);
 const AGAIN: f64 = 600.0;
 const ROWS: i64 = 100_000;
 const PLENTY: usize = 10_000;
+const PAIRS: usize = 10;
+const ALIKE: f64 = 0.95;
 const MIXED: &str = "*";
+const NOBODY: &str = "-";
 const MANY: &str = "!";
 const USE: &str = "#";
 const SENT: &str = "header:";
 const TOGETHER: &str = "~";
 const SERVED: &str = "served";
 const TURNED: &str = "turned away";
+const DAY: &str = "@day";
 const SETTLED: i64 = 30;
 const ROLE: [&str; 12] = [
     "role", "roles", "user_role", "userrole", "usertype", "user_type", "account_type", "accounttype", "access_level", "is_admin", "isadmin", "admin",
 ];
 const RANK: [&str; 8] = ["admin", "administrator", "administrators", "superadmin", "superuser", "root", "sysadmin", "true"];
+const OWNER: [&str; 40] = ["account", "account_id", "assigned_to", "assignee", "author", "belongs_to", "branch", "client", "client_id", "clinic", "company", "company_id", "created_by", "customer", "customer_id", "department", "dept", "group", "group_id", "location", "member", "member_id", "office", "org", "org_id", "organisation", "organization", "owner", "owner_id", "region", "school", "shop", "site", "store", "team", "tenant", "tenant_id", "user", "user_id", "username"];
+const AUDIENCE: [&str; 10] = ["access", "audience", "clearance", "for", "intended_for", "readers", "recipients", "restricted_to", "visibility", "visible_to"];
 const RESERVED: [&str; 9] = ["admin", "admins", "administrator", "administrators", "administration", "superadmin", "superuser", "sysadmin", "backoffice"];
 const CLAIM: [&str; 21] = [
     "role", "roles", "admin", "user", "username", "userid", "uid", "group", "groups", "identity", "principal", "permission", "permissions", "privilege",
@@ -162,12 +168,22 @@ struct State {
     headers: HashSet<String>,
     answers: i64,
     lofty: HashMap<(String, String), HashSet<String>>,
+    /// By page and field: who ordinarily gets what says that it is for administrators.
+    labelled: HashMap<(String, String), HashSet<String>>,
+    /// Clients who were here on more than one day.
+    regulars: HashSet<String>,
+    /// By name: questions that might get everybody their own, not tried yet, and whose answer is on record.
+    hints: BTreeMap<String, Vec<(String, String)>>,
+    tried: HashMap<(String, String), HashSet<String>>,
+    /// Hints that got a client nothing of its own.
+    vain: HashMap<(String, String), usize>,
 }
 
 pub struct Owners {
     pub enforces: bool,
     key: Vec<u8>,
     ranks: HashMap<&'static str, HashSet<String>>,
+    labels: HashMap<&'static str, HashSet<String>>,
     world: Arc<dyn World>,
     store: Mutex<Db>,
     state: Mutex<State>,
@@ -267,6 +283,7 @@ impl Owners {
             enforces,
             key,
             ranks: HashMap::new(),
+            labels: HashMap::new(),
             world,
             store: Mutex::new(store),
             state: Mutex::new(State::default()),
@@ -277,6 +294,11 @@ impl Owners {
             let spelled = RANK.iter().flat_map(|word| [word.to_string(), word.to_uppercase(), word[..1].to_uppercase() + &word[1..]]);
             let ranks = spelled.map(|word| owners.digest(called, &word)).collect();
             owners.ranks.insert(called, ranks);
+        }
+        for called in AUDIENCE {
+            let spelled = RANK[..RANK.len() - 1].iter().flat_map(|word| [word.to_string(), format!("{word}s"), word.to_uppercase(), word[..1].to_uppercase() + &word[1..]]);
+            let labels = spelled.map(|word| owners.digest(called, &word)).collect();
+            owners.labels.insert(called, labels);
         }
         Ok(owners)
     }
@@ -314,6 +336,7 @@ impl Owners {
         store.begin()?;
         let done = (|| {
             store.owner_answer(page, USE, &who, SERVED, now)?;
+            store.owner_answer("", DAY, &who, &format!("{}", (now / 86400.0).floor() as i64), now)?;
             for header in unusual(view) {
                 store.owner_answer("", &format!("{SENT}{}", text::prefix(header, LONG)), &who, SERVED, now)?;
             }
@@ -372,12 +395,15 @@ impl Owners {
         let mut by_name: Ordered<(String, String), Tally> = Ordered::default();
         let mut by_page: Ordered<(String, String), Ordered<String, Tally>> = Ordered::default();
         let (mut served, mut headers, mut answers): (HashMap<String, HashMap<String, HashSet<String>>>, _, _) = (HashMap::new(), HashSet::new(), 0);
+        let mut days: HashMap<String, HashSet<String>> = HashMap::new();
         for (page, field, who, value, n) in rows {
             if field == USE {
                 served.entry(page).or_default().entry(value).or_default().insert(who);
                 answers += n;
             } else if let Some(header) = field.strip_prefix(SENT) {
                 headers.insert(header.to_string());
+            } else if field == DAY {
+                days.entry(who).or_default().insert(value);
             } else {
                 by_name.at(&(who.clone(), name(&field))).add(&value, n);
                 by_page.at(&(page, field)).at(&who).add(&value, n);
@@ -417,7 +443,13 @@ impl Owners {
             }
         }
         state.fair = fair(&homes, &asked);
-        let personal: HashSet<String> = state.fair.values().flatten().map(|(_, field)| name(field)).collect();
+        state.regulars = days.into_iter().filter(|(_, seen)| seen.len() > 1).map(|(who, _)| who).collect();
+        let mut personal: HashSet<String> = state.fair.values().flatten().map(|(_, field)| name(field)).collect();
+        let mut named = Named { owners: self, spelled: HashMap::new() };
+        let habits: Vec<String> = named.habits(&homes, &asked).into_iter().filter(|called| !personal.contains(called)).collect();
+        state.hints = habits.iter().map(|called| (called.clone(), named.hints(called, &homes, &asked))).filter(|(_, found)| !found.is_empty()).collect();
+        state.tried = state.hints.values().flatten().map(|place| (place.clone(), asked.get(place).map_or_else(HashSet::new, |values| values.0.iter().map(|(who, _)| who.clone()).collect()))).collect();
+        personal.extend(habits);
         let mut roles: Vec<(i64, usize, &str, &str)> = asked.0.iter()
             .filter(|((_, field), values)| !field.contains("[]") && values.0.len() > 1 && is_role(&name(field)))
             .map(|((target, field), values)| (-(values.0.len() as i64), text::len(target), target.as_str(), field.as_str())).collect();
@@ -448,6 +480,23 @@ impl Owners {
             state.belong.entry(called.clone()).or_default().insert(value.clone());
         }
         (state.homes, state.served, state.headers, state.answers, state.read_at) = (homes, served, headers, answers, Some(Instant::now()));
+        state.labelled.clear();
+        for ((page, field), people) in &by_page.0 {
+            let known = self.labels.get(name(field).as_str());
+            let who: HashSet<String> = people.0.iter().filter(|(_, seen)| reserved(field) || known.is_some_and(|known| seen.0.iter().any(|(value, _)| known.contains(value)))).map(|(who, _)| who.clone()).collect();
+            if !who.is_empty() {
+                state.labelled.entry((page.clone(), field.clone())).or_default().extend(who);
+            }
+        }
+        for ((target, field), values) in &asked.0 {
+            let Some(field) = field.strip_suffix(TOGETHER) else { continue };
+            let Some(known) = self.labels.get(name(field).as_str()) else { continue };
+            let who: Vec<String> = values.0.iter().filter(|(_, value)| value.split(',').any(|one| known.contains(one))).map(|(who, _)| who.clone()).collect();
+            if !who.is_empty() {
+                let page = reader::route_of(&text::lower(target.split('?').next().unwrap_or("")));
+                state.labelled.entry((page, field.to_string())).or_default().extend(who);
+            }
+        }
         state.lofty.clear();
         for ((target, field), values) in &asked.0 {
             let Some(field) = field.strip_suffix(TOGETHER) else { continue };
@@ -523,27 +572,99 @@ impl Owners {
         if let Some(header) = strange {
             return Ok(Some(format!("the header {} says who the client is, and nobody here ordinarily sends it", text::prefix(header, 60))));
         }
-        Ok((reserved && self.ranked(&who, ask) == Some(false)).then(|| "the page is for administrators, and the application says that the client is none".to_string()))
+        if !reserved {
+            return Ok(None);
+        }
+        Ok(match self.ranked(&who, ask) {
+            Some(false) => Some("the page is for administrators, and the application says that the client is none".to_string()),
+            None if self.stranger(&who, ask) => Some("the page is for administrators, and the client belongs to nobody who was here before".to_string()),
+            _ => None,
+        })
+    }
+
+    /// Whether a client is new here and no colleague of those who are not. Where nothing shows who belongs together, new is enough.
+    fn stranger(&self, who: &str, ask: Ask) -> bool {
+        let shared: Vec<(String, HashSet<String>)> = {
+            let state = locked(&self.state);
+            if state.regulars.is_empty() || state.regulars.contains(who) {
+                return false;
+            }
+            state.fair.keys().filter(|called| !is_role(called)).map(|called| {
+                let mut count: HashMap<&String, usize> = HashMap::new();
+                for value in state.regulars.iter().filter_map(|one| state.homes.get(one)?.get(called)) {
+                    *count.entry(value).or_default() += 1;
+                }
+                (called.clone(), count.into_iter().filter(|(_, n)| *n > 1).map(|(value, _)| value.clone()).collect())
+            }).filter(|(_, values): &(String, HashSet<String>)| !values.is_empty()).collect()
+        };
+        !shared.iter().any(|(called, values)| {
+            let home = || locked(&self.state).homes.get(who).and_then(|known| known.get(called)).cloned();
+            if home().is_none() {
+                self.introduce(who, called, ask);
+            }
+            home().is_some_and(|home| values.contains(&home))
+        })
+    }
+
+    /// Try a hint in the name of a regular client, after its own request was answered. What it gets is learned like any answer, and
+    /// once it got several clients their own, new ones can be introduced by it.
+    pub fn study(&self, event: &Event, ask: Ask) -> Outcome<()> {
+        let (who, now) = (self.client(&event.view), self.world.now());
+        let due = {
+            let mut state = locked(&self.state);
+            let home = state.homes.get(&who);
+            let due = state.hints.iter().filter(|(called, _)| home.is_some_and(|known| known.contains_key(*called))).flat_map(|(called, found)| found.iter().map(move |place| (called, place)))
+                .find(|(_, place)| {
+                    state.vain.get(*place).is_none_or(|n| *n < PEOPLE) && !state.tried.get(*place).is_some_and(|known| known.contains(&who))
+                        && state.introduced.get(&(who.clone(), place.0.clone())).is_none_or(|at| now - at >= AGAIN)
+                }).map(|(called, place)| (called.clone(), place.clone()));
+            if let Some((_, place)) = &due {
+                state.introduced.insert((who.clone(), place.0.clone()), now);
+            }
+            due
+        };
+        let Some((called, place)) = due else { return Ok(()) };
+        let value = self.only(&place.0, &place.1, &called, ask);
+        {
+            let mut state = locked(&self.state);
+            state.tried.entry(place.clone()).or_default().insert(who.clone());
+            *state.vain.entry(place.clone()).or_default() += usize::from(value.is_none());
+        }
+        match value {
+            Some(value) => locked(&self.store).owner_asked(&place.0, &place.1, &who, &value, now),
+            None => Ok(()),
+        }
     }
 
     /// Why an answer is only for administrators, for a client who is none.
     fn above(&self, view: &Value, found: &Found, ask: Ask) -> Option<String> {
         let (page, who) = (route(view), self.client(view));
-        let (turned, lofty) = {
+        let (turned, lofty, labelled) = {
             let state = locked(&self.state);
             let turned = self.others_like(&state, page, TURNED) > 1 && self.others_like(&state, page, SERVED) == 0;
             let lofty = found.iter().find(|(field, values)| {
                 state.lofty.get(&(page.to_string(), field.clone())).is_some_and(|only| values.iter().any(|value| only.contains(&self.digest(&name(field), value))))
             });
-            (turned, lofty.map(|(field, _)| name(field)))
+            // What people like the client get every day is not for administrators only, whatever it is called.
+            let labelled = found.iter().find(|(field, values)| {
+                let known = self.labels.get(name(field).as_str());
+                (reserved(field) || known.is_some_and(|known| values.iter().any(|value| known.contains(&self.digest(&name(field), value)))))
+                    && state.labelled.get(&(page.to_string(), field.clone())).is_none_or(|people| people.iter().all(|other| self.rank(&state.homes, other) == Some(true)))
+            });
+            (turned, lofty.map(|(field, _)| name(field)), labelled.map(|(field, _)| name(field)))
         };
-        if (!turned && lofty.is_none()) || self.ranked(&who, ask) != Some(false) {
+        if !turned && lofty.is_none() && labelled.is_none() {
             return None;
         }
-        Some(match lofty {
-            Some(called) if !turned => format!("the answer holds a {called} that the same question gets administrators only"),
-            _ => "the application turned everybody like this client away here".to_string(),
-        })
+        let rank = self.ranked(&who, ask);
+        if rank == Some(false) && (turned || lofty.is_some()) {
+            return Some(match lofty {
+                Some(called) if !turned => format!("the answer holds a {called} that the same question gets administrators only"),
+                _ => "the application turned everybody like this client away here".to_string(),
+            });
+        }
+        let called = labelled?;
+        (rank == Some(false) || rank.is_none() && self.stranger(&who, ask)).then(|| format!("the answer says with its {called} that it is for administrators"))
     }
 
     // ── judging ───────────────────────────────────────────
@@ -563,7 +684,16 @@ impl Owners {
             state.fair.get(called).map_or_else(Vec::new, |known| known.iter().take(3).cloned().collect())
         };
         for (target, field) in questions {
-            if let Some(value) = self.only(&target, &field, called, ask) {
+            let Some(answer) = ask(&target) else { continue };
+            let found = fields(answer.as_bytes());
+            let values = found.iter().find(|(known, _)| *known == field).map(|(_, values)| values);
+            let value = match values {
+                Some(values) if values.len() == 1 => values.iter().next().map(|value| self.digest(called, value)),
+                Some(_) => None,
+                // An answer without any, where everybody else finds their own: the client belongs to none of them.
+                None => answer.trim_start_matches(['\u{feff}', ' ', '\t', '\r', '\n']).starts_with(['{', '[']).then(|| NOBODY.to_string()),
+            };
+            if let Some(value) = value {
                 tell(&mut locked(&self.state), who, called, value);
                 return;
             }
@@ -639,6 +769,98 @@ impl Owners {
             }
             let _ = file.write_all(line.as_bytes());
         }
+    }
+}
+
+/// `owners.words`: the words a field is called by. admin_note and adminNote are both admin and note.
+fn words(field: &str) -> Vec<String> {
+    let last = field.rsplit('.').next().unwrap_or("");
+    let last: Vec<char> = last.strip_suffix("[]").unwrap_or(last).chars().collect();
+    let mut apart = String::new();
+    for (at, c) in last.iter().enumerate() {
+        if at > 0 && c.is_ascii_uppercase() && (last[at - 1].is_ascii_lowercase() || last[at - 1].is_ascii_digit()) {
+            apart.push('_');
+        }
+        apart.push(*c);
+    }
+    text::lower(&apart).replace('-', "_").split('_').map(str::to_string).collect()
+}
+
+/// `Owners._reserved`.
+fn reserved(field: &str) -> bool {
+    !is_role(&name(field)) && words(field).iter().any(|word| ["admin", "admins", "administrator", "administrators"].contains(&word.as_str()))
+}
+
+/// What questions say themselves: `Owners._named`, `_habits` and `_hints`.
+struct Named<'a> {
+    owners: &'a Owners,
+    spelled: HashMap<(String, String), HashSet<String>>,
+}
+
+impl Named<'_> {
+    /// The parameters of a question that say the value the answer has: then the value goes by what was asked.
+    fn named(&mut self, target: &str, called: &str, value: &str) -> Vec<String> {
+        let query = target.split_once('?').map_or("", |(_, query)| query);
+        let mut out = Vec::new();
+        for (key, said) in urllib::parse_qsl(query) {
+            let owners = self.owners;
+            let known = self.spelled.entry((called.to_string(), said.clone())).or_insert_with(|| {
+                let lower = text::lower(&said).into_owned();
+                let mut first = lower.chars();
+                let capital = first.next().map_or_else(String::new, |c| text::upper(&c.to_string()).into_owned() + first.as_str());
+                [said.clone(), text::strip(&said).to_string(), lower.clone(), text::upper(&said).into_owned(), capital].iter().map(|one| owners.digest(called, one)).collect()
+            });
+            if known.contains(value) {
+                out.push(key);
+            }
+        }
+        out
+    }
+
+    /// Names whose value goes by who asks, although no question shows it in the same words.
+    fn habits(&mut self, homes: &Homes, asked: &Asked) -> Vec<String> {
+        let mut fits: HashMap<String, (usize, usize)> = HashMap::new();
+        let mut people: HashMap<String, HashMap<String, String>> = HashMap::new();
+        for ((target, field), values) in asked.0.iter().filter(|((_, field), _)| !field.ends_with(TOGETHER)) {
+            let called = name(field);
+            for (who, value) in &values.0 {
+                let Some(home) = homes.get(who).and_then(|known| known.get(&called)) else { continue };
+                if self.named(target, &called, value).is_empty() {
+                    let (all, own) = fits.entry(called.clone()).or_default();
+                    *all += 1;
+                    *own += usize::from(value == home);
+                    people.entry(called.clone()).or_default().insert(who.clone(), home.clone());
+                }
+            }
+        }
+        fits.into_iter().filter(|(called, (all, own))| {
+            let likely = OWNER.contains(&called.as_str());
+            let known = &people[called];
+            !is_role(called) && *all >= PAIRS * if likely { 1 } else { 2 } && *own as f64 >= ALIKE * *all as f64 && known.len() >= PEOPLE + usize::from(!likely)
+                && known.values().collect::<HashSet<_>>().len() > 1
+        }).map(|(called, _)| called).collect()
+    }
+
+    /// Questions in which people name the value themselves, without that part. Many applications then answer with the client's own.
+    fn hints(&mut self, called: &str, homes: &Homes, asked: &Asked) -> Vec<(String, String)> {
+        let mut found: HashMap<(String, String), HashSet<String>> = HashMap::new();
+        for ((target, field), values) in asked.0.iter().filter(|((_, field), _)| !field.ends_with(TOGETHER) && name(field) == called) {
+            for (who, value) in &values.0 {
+                let named = self.named(target, called, value);
+                if !named.is_empty() && homes.get(who).and_then(|known| known.get(called)) == Some(value) {
+                    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                    let rest: Vec<&str> = query.split('&').filter(|part| !named.contains(&urllib::unquote_plus(part.split('=').next().unwrap_or("")).into_owned())).collect();
+                    let rest = rest.join("&");
+                    let hint = if rest.is_empty() { path.to_string() } else { format!("{path}?{rest}") };
+                    found.entry((hint, field.clone())).or_default().insert(who.clone());
+                }
+            }
+        }
+        // One that several clients were asked for already and that got them nothing of their own is no use.
+        let mut good: Vec<(i64, usize, String, String)> = found.into_iter().filter(|(place, _)| asked.get(place).map_or(0, |values| values.0.len()) < PEOPLE)
+            .map(|((target, field), who)| (-(who.len() as i64), text::len(&target), target, field)).collect();
+        good.sort_unstable();
+        good.into_iter().take(2).map(|(_, _, target, field)| (target, field)).collect()
     }
 }
 

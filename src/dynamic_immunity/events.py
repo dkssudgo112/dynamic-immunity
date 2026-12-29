@@ -508,10 +508,15 @@ def more_args(body: str) -> list[str]:
     return sorted(out)[:200]
 
 
+_ODD = re.compile(r"""^<|^url:|['"\\$]|//|/\./""")
+
+
 def plainly(value: str) -> str:
     """What a value comes to for programs that take it apart: without the brackets and the ``URL:`` that some readers of addresses drop,
     without the quotes and backslashes that a shell removes, and without the steps of a path that lead nowhere. ``c''at /srv/./x`` is
     ``cat /srv/x``. The edge does the same, character by character."""
+    if not _ODD.search(value):
+        return value
     text = value
     if text[:1] == "<" and text[-1:] == ">" and len(text) > 1:
         text = text[1:-1].strip(" ")

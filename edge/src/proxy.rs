@@ -1464,6 +1464,10 @@ impl Proxy {
             self.engine.not_forwarded(reference);
             return outcome.lasting;
         }
+        if let (Some(watch), Some(200)) = (watch.as_ref().filter(|watch| watch.ordinary), outcome.status) {
+            // The client has its answer, and nobody waits for this.
+            let _ = catch_unwind(AssertUnwindSafe(|| watch.owners.study(watch.event, &|target| self.question(&sent, target))));
+        }
         if let (Some(status), Some((decision, event))) = (outcome.status, &judged) {
             if !decision.shed {
                 self.engine.feedback(&event.id, Some(status), None, outcome.length);

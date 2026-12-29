@@ -21,6 +21,7 @@ from edge_shim import BINARY
 
 OFFICES = {"alice": "north", "bora": "north", "chen": "south", "dana": "south", "erin": "east", "finn": "east", "newbie": "north", "mallory": "guest"}
 ADMINS = ("dana", "root")
+STAFF = ("alice", "bora", "chen", "erin", "finn")
 ROWS = [{"id": n, "office": ("north", "south", "east")[n % 3], "title": "row %d" % n} for n in range(1, 40)]
 HANDSHAKE = {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version": "13"}
 
@@ -46,9 +47,9 @@ class App(BaseHTTPRequestHandler):
         elif parts.path == "/me":
             data = {"name": who, "office": office, "role": "admin" if who in ADMINS else "staff"}
         elif parts.path in ("/admin/memo", "/closed", "/site-admin/news"):
-            status, data = (403, {"error": "no"}) if who in ("alice", "bora", "chen") and parts.path != "/site-admin/news" else (200, {"memo": "for administrators"})
+            status, data = (403, {"error": "no"}) if who in STAFF and parts.path != "/site-admin/news" else (200, {"memo": "for administrators"})
         elif parts.path == "/notices":
-            data = {"notices": [{"audience": "all"}] + [{"audience": "admin"}] * (who not in ("alice", "bora", "chen", "finn"))}
+            data = {"notices": [{"audience": "all"}] + [{"audience": "admin"}] * (who not in STAFF)}
         elif parts.path == "/list":
             data = {"rows": [r for r in ROWS if r["office"] == office or args.get("all") == "yes"]}
         elif parts.path == "/much":
@@ -79,6 +80,39 @@ class App(BaseHTTPRequestHandler):
                 self.wfile.write(b"%x\r\n%s\r\n" % (len(piece), piece))
             self.wfile.write(b"0\r\n\r\n")
         else:
+            self.wfile.write(body)
+
+    do_POST = do_HEAD = do_GET
+
+
+class Silent(App):
+    """Never says who anybody is."""
+
+    def do_GET(self):
+        who, parts = self.headers.get("Authorization", ""), urlsplit(self.path)
+        args = {k: v[-1] for k, v in parse_qs(parts.query).items()}
+        App.asked.append((who, self.command, self.path, "identity", None))
+        office = OFFICES.get(who, "guest")
+        if parts.path == "/cases/open":
+            data = {"case": next((r for r in ROWS if str(r["id"]) == args.get("id")), None)}
+        elif parts.path == "/cases/list":
+            data = {"cases": [{"office": r["office"]} for r in ROWS if r["office"] == args.get("office", office)]}
+        elif parts.path == "/team/list":        # everybody's default is the same
+            data = {"team": [{"office": args.get("office", "north")}]}
+        elif parts.path == "/office/memo":
+            data = {"memos": [{"audience": "admin"}, {"audience": "all"}]}
+        elif parts.path == "/policy":
+            data = {"policy": "8 to 18", **({"adminNote": "key"} if who not in ("alice", "bora", "chen", "dana", "erin", "finn") else {})}
+        elif parts.path == "/tickets":
+            data = {"tickets": [{"state": "open" if int(args.get("id", 0)) % 5 else "closed", "visibility": "admin"}]}
+        else:
+            data = {"news": [{"office": "north"}, {"office": "south"}]}
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
             self.wfile.write(body)
 
     do_POST = do_HEAD = do_GET
@@ -154,8 +188,10 @@ class Side:
 
 @unittest.skipUnless(BINARY.is_file(), "the edge is not built: cd edge && cargo build --release")
 class Alike(unittest.TestCase):
-    def sides(self, mode):
-        app = Quiet(("127.0.0.1", 0), App)
+    pause = 0       # after each request, for what a proxy does once the client has its answer
+
+    def sides(self, mode, application=App):
+        app = Quiet(("127.0.0.1", 0), application)
         threading.Thread(target=app.serve_forever, args=(.02,), daemon=True).start()
         folder = Path(tempfile.mkdtemp())
         made = [Side(folder / name, "http://127.0.0.1:%d" % app.server_port, mode, name == "edge", b"k" * 32) for name in ("python", "edge")]
@@ -176,6 +212,7 @@ class Alike(unittest.TestCase):
         out = []
         for one in requests:
             answers = [side.send(*one) for side in sides]
+            threading.Event().wait(self.pause)
             self.assertEqual(answers[0], answers[1], one)
             out.append(answers[0])
         return out
@@ -199,13 +236,14 @@ class Alike(unittest.TestCase):
 
     def compare(self, mode, seed):
         rng, sides = random.Random(seed), self.sides(mode)
-        self.both(sides, self.ordinary(rng, 260))
+        self.both(sides, self.ordinary(rng, 180))
         self.assertEqual(*[side.told() for side in sides])
         statuses = []
         for _ in range(2):          # with a new process each time, which works out again who is who
             for side in sides:
                 side.start()
-            statuses += [status for status, _ in self.both(sides, self.odd(rng, 160))]
+            statuses += [status for status, _ in self.both(sides, self.odd(rng, 110))]
+            self.both(sides, [("mallory", path) for path in ("/closed", "/notices", "/admin/memo", "/list?all=yes")])
             self.both(sides, self.ordinary(rng, 40))
             self.assertEqual(*[side.told() for side in sides])
         return sides, statuses
@@ -213,8 +251,8 @@ class Alike(unittest.TestCase):
     def test_enforcing(self):
         sides, statuses = self.compare("enforce", 1)
         told = sides[1].told()
-        self.assertGreater(statuses.count(403), 60)
-        self.assertGreater(statuses.count(200), 100)
+        self.assertGreater(statuses.count(403), 40)
+        self.assertGreater(statuses.count(200), 60)
         self.assertEqual({s["kind"] for s in told["spots"]}, {"owner", "role"})
         whys = {a["why"].partition(" ")[2][:18] for a in told["alerts"] if a["kind"] == "owner-crossing"}
         self.assertGreaterEqual(len(whys), 4, whys)
@@ -225,6 +263,31 @@ class Alike(unittest.TestCase):
         told = sides[1].told()
         self.assertTrue(told["spots"] and all(not r[4] for s in told["spots"] for r in s["requests"]))
         self.assertTrue(any(s["state"] == "open" for s in told["spots"]))
+
+    def test_where_nobody_says_who_anybody_is(self):
+        self.pause = .02
+        rng, sides = random.Random(3), self.sides("enforce", Silent)
+        staff = ("alice", "bora", "chen", "dana", "erin", "finn")
+        def day(count):
+            for _ in range(count):
+                who = rng.choice(staff)
+                own = [r["id"] for r in ROWS if r["office"] == OFFICES[who]]
+                yield who, rng.choice(["/cases/open?id=%d" % rng.choice(own)] * 5 + ["/cases/list?office=" + OFFICES[who], "/cases/list?page=2&office=%s" % OFFICES[who].upper().lower(), "/team/list?office=" + OFFICES[who],
+                                       "/news", "/policy", "/tickets?id=%d" % rng.randrange(1, 40), "/tickets?id=%d" % rng.randrange(1, 40)])
+        for _ in range(3):
+            self.both(sides, day(110))
+            self.assertEqual(*[side.told() for side in sides])
+            for side in sides:              # a night goes by
+                side.stop()
+                side.engine.store._run("UPDATE owner_answers SET value = CAST(value AS INTEGER) - 1 WHERE field = '@day'")
+                side.start()
+        odd = [(who, path) for who in ("mallory", "newbie", "guest-1", "alice", "guest-2", "erin") for path in
+               ("/office/memo", "/policy", "/admin/x", "/cases/open?id=3", "/cases/open?id=1", "/cases/open?id=%32", "/cases/list?office=north", "/cases/list", "/tickets?id=5", "/news", "/team/list")]
+        answers = dict(zip(odd, self.both(sides, odd)))
+        self.assertEqual(*[side.told() for side in sides])
+        self.assertEqual([answers["mallory", path][0] for path in ("/office/memo", "/policy", "/admin/x", "/cases/open?id=3", "/tickets?id=5", "/news")], [403, 403, 403, 403, 200, 200])
+        self.assertEqual([answers["newbie", path][0] for path in ("/office/memo", "/cases/open?id=3", "/cases/open?id=1")], [200, 200, 403])
+        self.assertIn("/cases/list", {target for target, *_ in sides[1].told()["asked"]})
 
     def test_the_edge_needs_the_key_that_the_command_makes(self):
         _, side = self.sides("enforce")

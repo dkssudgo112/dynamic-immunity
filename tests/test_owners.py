@@ -161,7 +161,8 @@ class NobodySaysWhoAnybodyIs(unittest.TestCase):
     def test_what_says_that_it_is_for_administrators_is_kept_from_strangers(self):
         site = self.site()
         self.assertEqual([site.get("mallory", path)[0] for path in ("/office/memo", "/policy", "/bulletin/admin", "/news")], [403, 403, 403, 200])
-        self.assertEqual([site.get("alice", path)[0] for path in ("/office/memo", "/policy", "/bulletin/admin")], [200] * 3)
+        for who in ("alice", "newbie"):         # a regular, and a new colleague, who may well be an administrator
+            self.assertEqual([site.get(who, path)[0] for path in ("/office/memo", "/policy", "/bulletin/admin")], [200] * 3, who)
         whys = {a["why"].rpartition(" with its ")[2] for a in map(json.loads, (site.engine.home / "alerts.jsonl").read_text().splitlines()) if a["kind"] == "owner-crossing"}
         self.assertLessEqual({"audience that it is for administrators", "adminnote that it is for administrators"}, whys)
 

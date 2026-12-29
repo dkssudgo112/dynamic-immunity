@@ -27,8 +27,8 @@ three more things show, none of which a rule about one request could know:
     rank        an answer to such a client where the application turned everybody else like it away, with a value that the same
                 question ordinarily gets administrators only, or that says itself whom it is for ("audience": "admin", "admin_note")
 
-An application may never say who is an administrator. Then somebody who was not here on an earlier day is kept out of what is for
-administrators by its name or by its own words, and nobody else is.
+An application may never say who is an administrator. Then a client that was not here on an earlier day and that belongs to no office
+of those who were is kept out of what is for administrators by its name or by its own words, and nobody else is.
 
 People who ordinarily get records of several owners, such as administrators, are left alone. ``server.owners.mode`` is "off" (the
 default), "observe" (a crossing is reported and passed on) or "enforce". Only the Python proxy reads answers, and only JSON up to
@@ -232,7 +232,7 @@ class Owners:
         plain = {k: v for k, v in asked.items() if not k[1].endswith(TOGETHER)}
         habits = self._habits(homes, plain) - personal
         personal |= habits
-        self.hints = {called: found for called in habits if (found := self._hints(called, homes, plain))}
+        self.hints = {called: found for called in sorted(habits) if (found := self._hints(called, homes, plain))}
         self.tried = {(target, field): set(asked.get((target, field), ())) for found in self.hints.values() for target, field in found}
         owned: dict[str, dict[str, set[str]]] = defaultdict(dict)
         for (page, field), people in by_page.items():
@@ -400,14 +400,23 @@ class Owners:
             rank = self.ranked(who, ask)
             if rank is False:
                 why = "the page is for administrators, and the application says that the client is none"
-            elif rank is None and self.stranger(who):
-                why = "the page is for administrators, and the client was never here before"
+            elif rank is None and self.stranger(who, ask):
+                why = "the page is for administrators, and the client belongs to nobody who was here before"
         return why
 
-    def stranger(self, who: str) -> bool:
-        """Whether nobody can say who a client is: it was not here on an earlier day, and others were."""
+    def stranger(self, who: str, ask: Callable[[str], str | None]) -> bool:
+        """Whether a client is new here and no colleague of those who are not. Where nothing shows who belongs together, new is enough."""
         with self.lock:
-            return bool(self.regulars) and who not in self.regulars
+            if not self.regulars or who in self.regulars:
+                return False
+            shared = {called: {value for value, n in Counter(self.homes.get(one, {}).get(called) for one in self.regulars).items() if value and n > 1} for called in self.fair}
+        for called in (called for called, values in shared.items() if values and called not in ROLE):
+            if called not in self.homes.get(who, {}):
+                self.introduce(who, called, ask)
+            with self.lock:
+                if self.homes.get(who, {}).get(called) in shared[called]:
+                    return False
+        return True
 
     def entered(self, event: Any, why: str, served: bool) -> None:
         """Report such a request: refused here, or served by the application. One that the application refused shows no weakness."""
@@ -435,7 +444,7 @@ class Owners:
         if rank is False and (turned or lofty):
             return "the application turned everybody like this client away here" if turned else \
                 "the answer holds a %s that the same question gets administrators only" % name(lofty[0])
-        if labelled and (rank is False or rank is None and self.stranger(who)):
+        if labelled and (rank is False or rank is None and self.stranger(who, ask)):
             return "the answer says with its %s that it is for administrators" % name(labelled[0])
         return ""
 

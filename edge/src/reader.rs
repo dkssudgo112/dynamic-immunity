@@ -47,7 +47,7 @@ pub struct Read {
     pub view: Value,
     /// `event.respelled`: parameters whose value was sent in another spelling than the view has.
     pub respelled: Vec<String>,
-    /// `more_args(body)`: what a JSON body says beyond `args`.
+    /// `events.more(args, body)`: what rules about `args` see besides.
     pub more: Vec<String>,
 }
 
@@ -901,19 +901,21 @@ fn json_null(text: &str) -> bool {
 /// Twice: whole, for rules, and for keeping, with the value of a parameter whose name looks like a
 /// credential replaced. An attack is sent in whichever parameter is weak, and that may well be one
 /// called `token`; what is written down still has `<redacted>` there. The second is None when it
-/// is the first. The third names the parameters whose value was sent in another spelling.
+/// is the first. The third names the parameters whose value was sent in another spelling, the fourth those whose value has
+/// several lines.
 pub fn request_args(
     pairs: &[(String, String)],
     body_text: &str,
     content_type: &str,
     fields: &[(String, String)],
     any_json: bool,
-) -> (Vec<String>, Option<Vec<String>>, Vec<String>) {
+) -> (Vec<String>, Option<Vec<String>>, Vec<String>, Vec<String>) {
     const MOST: usize = 200;
     const LONGEST: usize = 200;
     let mut seen: Vec<String> = Vec::new();
     let mut kept: Option<Vec<String>> = None;
     let mut respelled: Vec<String> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
     // `text`: the value was sent as text. A number in JSON has no other spelling.
     let mut add = |name: &str, value: &str, text: bool| {
         let cut = norm_text(name, 128, false);
@@ -924,6 +926,9 @@ pub fn request_args(
         let read = norm_text(value, LONGEST, false);
         if text && text::prefix(value, LONGEST) != read {
             respelled.push(key.to_string());
+        }
+        if text && several_lines(value) {
+            lines.push(key.to_string());
         }
         let said = [key, "=", &read].concat();
         if names_secret(key) || credential(name, Some(&cut)) {
@@ -960,7 +965,63 @@ pub fn request_args(
     };
     let seen = sorted(seen);
     let kept = kept.map(sorted).filter(|kept| *kept != seen);
-    (seen, kept, sorted(respelled))
+    (seen, kept, sorted(respelled), sorted(lines))
+}
+
+/// `events.plainly`: what a value comes to for programs that take it apart.
+pub fn plainly(value: &str) -> String {
+    if !(value.starts_with('<') || value.starts_with("url:") || value.contains(['\'', '"', '\\', '$']) || value.contains("//") || value.contains("/./")) {
+        return value.to_string();
+    }
+    let mut text = value;
+    if text.len() > 1 && text.starts_with('<') && text.ends_with('>') {
+        text = text[1..text.len() - 1].trim_matches(' ');
+    }
+    if let Some(rest) = text.strip_prefix("url:") {
+        text = rest.trim_matches(' ');
+    }
+    let mut plain = text.to_string();
+    for (empty, said) in [("${ifs}", " "), ("$ifs", " "), ("$@", ""), ("$*", ""), ("'", ""), ("\"", ""), ("\\", "")] {
+        if plain.contains(empty) {
+            plain = plain.replace(empty, said);
+        }
+    }
+    while plain.contains("/./") {
+        plain = plain.replace("/./", "/");
+    }
+    let mut out = String::with_capacity(plain.len());
+    for c in plain.chars() {
+        // file:///srv keeps its three.
+        if c != '/' || !out.ends_with('/') || out.ends_with(":/") || out.ends_with("://") {
+            out.push(c);
+        }
+    }
+    out.split(' ').filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// `events.more`: what rules about `args` see besides: what a JSON body wraps, and values the way a program reads them.
+pub fn more(args: &[String], body: &str) -> Vec<String> {
+    let mut out = more_args(body);
+    let plain: Vec<String> = args.iter().chain(&out).filter_map(|arg| {
+        let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+        let plain = plainly(value);
+        (plain != value).then(|| [name, "=", &plain].concat())
+    }).collect();
+    out.extend(plain);
+    out.sort_unstable();
+    out.dedup();
+    out.truncate(300);
+    out
+}
+
+/// `events._several_lines`: whether a value goes on in another line.
+fn several_lines(value: &str) -> bool {
+    let text = text::prefix(value, MAX_FIELD);
+    if !text.contains(['\n', '\r', '%', '&']) {
+        return false;
+    }
+    let text = decode_layers(text);
+    text.trim_matches([' ', '\t', '\r', '\n']).contains(['\n', '\r'])
 }
 
 /// `events.more_args`: what a JSON body says beyond `args`: values wrapped in a list or an object, and any
@@ -1199,8 +1260,10 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     let texts = |items: Vec<String>| Value::Array(items.into_iter().map(Value::String).collect());
     let template = path_template(&path_clean);
     let route = route_of(&path_clean);
-    let (args, args_kept, mut respelled) = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
+    let (args, args_kept, mut respelled, mut lines) = request_args(&pairs, &body_text, &content_type, &fields, !inspected.is_empty());
     respelled.truncate(20);
+    lines.truncate(20);
+    let more = more(&args, &body_text);
     // What `stored_view` puts in the place of the query, the target and the parameters: the same
     // without the values of parameters whose names look like credentials.
     let kept = (query_kept.is_some() || args_kept.is_some()).then(|| {
@@ -1259,10 +1322,12 @@ fn read(method: &str, target: &str, headers: &[(String, String)], body: &[u8], c
     if raw_query.chars().count() > MAX_FIELD || query_sent.chars().count() > MAX_FIELD {
         view.insert("query_over_limit".to_string(), Value::Bool(true));
     }
+    if !lines.is_empty() {
+        view.insert("lines".to_string(), texts(lines));
+    }
     if let Some(kept) = kept {
         view.insert("_kept".to_string(), kept);
     }
-    let more = more_args(&body_text);
     Read { principals, view: Value::Object(view), respelled, more }
 }
 
@@ -2530,11 +2595,13 @@ mod tests {
         }
         // `request_args`, either way.
         let args = |query: &str| request_args(&urllib::parse_qsl(query), "", "", &[], false);
-        assert_eq!(args("token=abc123&q=1"), (vec!["q=1".to_string(), "token=abc123".to_string()], Some(vec!["q=1".to_string(), "token=<redacted>".to_string()]), Vec::new()));
+        assert_eq!(args("token=abc123&q=1"), (vec!["q=1".to_string(), "token=abc123".to_string()], Some(vec!["q=1".to_string(), "token=<redacted>".to_string()]), Vec::new(), Vec::new()));
         assert_eq!(args("TOKEN[]=%20Abc&csrf_token=1").1, Some(vec!["csrf_token=<redacted>".to_string(), "token=<redacted>".to_string()]));
         assert_eq!(args("q=1").1, None);
         // The names of the values that were sent in another spelling. A number in JSON has no other.
         assert_eq!(args("Stage=OPEN&stage=open&q=a+b&x[]=%20y&token=S3").2, ["stage", "token", "x"]);
+        assert_eq!(args("a=x%0Ay&b=x%0A&c=x%250Dy&d=x").3, ["a", "c"]);
+        assert_eq!(more(&["slope=x;c''at /s''rv/./k".to_string(), "u=<url:file:///srv//x>".to_string(), "p=two words".to_string()], ""), ["slope=x;cat /srv/k", "u=file:///srv/x"]);
         assert_eq!(request_args(&[], r#"{"n": 1.50, "yes": true, "b": "B", "c": "c"}"#, "application/json", &[], false).2, ["b"]);
     }
 

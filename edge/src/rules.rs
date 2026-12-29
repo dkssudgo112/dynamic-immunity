@@ -120,7 +120,7 @@ impl Field {
                 Scalar::HasNull => "False",
             }),
             Field::ParamNames => Actual::List(&view.param_names),
-            Field::Args => Actual::List(&view.args),
+            Field::Args => Actual::List(&view.seen_args),
             Field::Header(name) => view.header(name).map_or(Actual::Absent, Actual::Text),
         }
     }
@@ -325,7 +325,7 @@ fn place(name: &str, secret_headers: &[String]) -> Place {
         "param_names" => return Place::Known(Field::ParamNames),
         "args" => return Place::Known(Field::Args),
         // Which parameters were sent in another spelling: the engine knows, and this reader does not say.
-        "respelled" => return Place::Hidden,
+        "respelled" | "lines" => return Place::Hidden,
         _ => return Place::Absent,
     };
     Place::Known(Field::Scalar(scalar))
