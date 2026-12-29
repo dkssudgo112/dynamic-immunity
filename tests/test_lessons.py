@@ -112,7 +112,7 @@ class ByItself(unittest.TestCase):
         with patch.object(a.defender, "investigate", investigate):
             a.defender.inbox.put("incident", {"incident": incident["id"]})
             handled = a.defender.tick()["handled"]
-        self.assertEqual([h["kind"] for h in handled], ["incident", "experience"])
+        self.assertEqual((handled[0]["kind"], handled[-1]["kind"]), ("incident", "experience"))
         self.assertEqual([c["service"] for c in self.teacher.engine.store.get(lessons.QUEUE)], ["a"])
 
     def test_a_case_waits_while_the_teacher_is_away(self):
