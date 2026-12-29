@@ -166,7 +166,7 @@ flowchart TD
     W -->|"observe, second model"| E
 ```
 
-[Experience](../src/dynamic_immunity/experience.py) holds the cases, the guide and its trial. [Lessons](../src/dynamic_immunity/lessons.py) moves them between guards without anybody's hand when `experience.auto` is on. [Owners](../src/dynamic_immunity/owners.py) learns from the answers of the application whose records a page hands out and who is an administrator, which no rule about requests can know.
+[Experience](../src/dynamic_immunity/experience.py) holds the cases, the guide and its trial. [Lessons](../src/dynamic_immunity/lessons.py) moves them between guards without anybody's hand when `experience.auto` is on. [Owners](../src/dynamic_immunity/owners.py) learns from the answers of the application whose records a page hands out and who is an administrator, which no rule about requests can know. The Rust proxy does the same on the same tables ([`owners.rs`](../edge/src/owners.rs)), and what it finds comes back to the worker through a file, so either one can stand in front of the application.
 
 ## Enterprise control plane
 
