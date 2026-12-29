@@ -39,6 +39,17 @@ class App(BaseHTTPRequestHandler):
             data = next((r for r in ROWS if str(r["id"]) == args.get("id")), {"error": "none"})
         elif parts.path == "/orders":       # by state, and everybody happens to look at one state only
             data = {"orders": [{"state": args.get("state")}]}
+        elif parts.path == "/me":
+            data = {"name": who, "role": "admin" if who in ("dana", "erin") else "staff"}
+        elif parts.path in ("/admin/memo", "/closed", "/admin/news") and who in ("alice", "bora", "chen") and parts.path != "/admin/news":
+            self.send_response(403)         # and forgets everybody else who is no administrator
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif parts.path in ("/admin/memo", "/closed", "/admin/news"):
+            data = {"memo": "for administrators"}
+        elif parts.path == "/notices":      # hides the notes for administrators from the staff of north and south only
+            data = {"notices": [{"audience": "all"}] + [{"audience": "admin"}] * (who not in ("alice", "bora", "chen"))}
         elif parts.path == "/list":
             data = {"rows": [r for r in ROWS if r["office"] == PEOPLE.get(who) or args.get("all") == "yes"]}
         else:
@@ -60,10 +71,10 @@ class Site:
         for server in (self.app, self.proxy):
             threading.Thread(target=server.serve_forever, args=(.02,), daemon=True).start()
 
-    def get(self, who, path):
+    def get(self, who, path, headers=()):
         conn = http.client.HTTPConnection("127.0.0.1", self.proxy.server_port, timeout=10)
         try:
-            conn.request("GET", path, headers={"Authorization": who, "Accept-Encoding": "br"} if who else {})
+            conn.request("GET", path, headers={"Authorization": who, "Accept-Encoding": "br", **dict(headers)} if who else {})
             answer = conn.getresponse()
             return answer.status, answer.read().decode()
         finally:
@@ -94,6 +105,70 @@ class Fields(unittest.TestCase):
         self.assertEqual(owners.name(".rows[].office"), "office")
         self.assertEqual(owners.fields(b"<html>"), {})
         self.assertEqual(owners.fields("[" * 100000), {})
+
+
+class Administrators(unittest.TestCase):
+    def site(self, mode="enforce", pages=()):
+        site = Site(mode)
+        self.addCleanup(site.close)
+        for who in ("alice", "bora", "chen", "dana"):
+            for path in ("/me", "/me", "/me", "/news", "/news", "/news", "/news", "/notices", *pages):
+                site.get(who, path)
+        site.proxy.owners.read_at = -owners.FRESH
+        return site
+
+    def test_a_page_for_administrators_by_its_name_is_closed_to_others_and_open_to_new_administrators(self):
+        site = self.site()
+        self.assertEqual([site.get("mallory", path)[0] for path in ("/admin/memo", "/admin/memo/", "/admin/memo;v=1", "/admin/memo?x=1")], [403] * 4)
+        self.assertEqual((site.get("erin", "/admin/memo")[0], site.get("dana", "/admin/memo")[0]), (200, 200))
+        (spot,) = weak_spots.listing(site.engine)
+        self.assertEqual((spot["page"], spot["kind"], spot["state"]), ("/admin/memo", "role", "suspected"))      # nobody knows what it would have answered
+
+    def test_a_page_that_the_staff_ordinarily_uses_is_open_whatever_its_name(self):
+        site = self.site()
+        self.assertEqual(site.get("mallory", "/admin/news")[0], 403)
+        site = Site("enforce")
+        self.addCleanup(site.close)
+        ordinary = ("/me", "/me", "/me", "/news")
+        for who in ("dana", "newbie", "boss"):
+            for path in ordinary + ("/admin/news",):
+                site.get(who, path)
+        site.proxy.owners.read_at = -owners.FRESH
+        self.assertEqual(site.get("mallory", "/admin/news")[0], 200)
+
+    def test_an_answer_is_withheld_where_everybody_like_the_client_was_turned_away(self):
+        site = self.site(pages=("/closed",))
+        status, text = site.get("mallory", "/closed")
+        self.assertEqual((status, "administrators" in text), (403, False))
+        self.assertEqual(site.get("erin", "/closed")[0], 200)
+        self.assertEqual([s["state"] for s in weak_spots.listing(site.engine) if s["page"] == "/closed"], ["open"])
+
+    def test_a_value_that_the_same_question_gets_administrators_only(self):
+        site = self.site()
+        self.assertEqual(site.get("mallory", "/notices")[0], 403)
+        self.assertEqual((site.get("alice", "/notices")[0], site.get("erin", "/notices")[0]), (200, 200))
+
+    def test_a_header_that_claims_an_identity_is_refused_unless_it_is_ordinary_here(self):
+        site = self.site()
+        for header in ("X-Role", "X-User-Id", "x-admin"):
+            self.assertEqual(site.get("mallory", "/news", {header: "admin"})[0], 403, header)
+        self.assertEqual(site.get("mallory", "/news", {"X-Request-Id": "1", "X-Theme": "dark"})[0], 200)
+        site.get("alice", "/news", {"X-Tenant": "a"})
+        self.assertEqual(site.get("alice", "/news", {"X-Tenant": "a"})[0], 403)         # a first time by one person makes nothing ordinary
+        fresh = Site("enforce")
+        self.addCleanup(fresh.close)
+        for who in ("alice", "bora", "chen", "dana") * 9:
+            fresh.get(who, "/news", {"X-Tenant": "a"})                                  # a gateway in front adds it to every request
+        fresh.proxy.owners.read_at = -owners.FRESH
+        self.assertEqual(fresh.get("mallory", "/news", {"X-Tenant": "a"})[0], 200)
+
+    def test_observing_reports_and_passes_on(self):
+        site = self.site("observe")
+        self.assertEqual((site.get("mallory", "/admin/memo")[0], site.get("mallory", "/news", {"X-Role": "admin"})[0]), (200, 200))
+        self.assertEqual(site.get("bora", "/admin/memo?again=1")[0], 403)               # by the application, so there is nothing to repair
+        spots = weak_spots.listing(site.engine)
+        self.assertEqual({(s["page"], s["kind"], s["state"]) for s in spots}, {("/admin/memo", "role", "open"), ("/news", "role", "open")})
+        self.assertEqual([len(s["requests"]) for s in spots], [1, 1])
 
 
 class Crossing(unittest.TestCase):

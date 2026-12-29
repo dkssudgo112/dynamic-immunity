@@ -226,6 +226,7 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
             tool_input = example.get("input") if isinstance(example.get("input"), dict) else {}
             event = tool_event("example", str(example["tool"]), tool_input, agent_config=agent_config, dry_run=True)
             return f"{example['tool']} {json.dumps(tool_input, ensure_ascii=False)[:120]}", event.view
+        headers: dict[str, str] = {}
         if isinstance(example, str):
             method, _, target = example.strip().partition(" ")
             if not target:
@@ -233,11 +234,12 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
             body = ""
         elif isinstance(example, dict):
             method, target, body = str(example.get("method", "GET")), str(example.get("target", "")), example.get("body", "")
+            headers = {str(k): str(v) for k, v in example["headers"].items()} if isinstance(example.get("headers"), dict) else {}
         else:
             return None
         if not target.startswith("/"):
             return None
-        event = http_event(method, target, {}, body if isinstance(body, (str, bytes)) else json.dumps(body),
+        event = http_event(method, target, headers, body if isinstance(body, (str, bytes)) else json.dumps(body),
                            "0.0.0.0", dry_run=True)
         return f"{method.upper()} {target}"[:160], {**event.view, "_respelled": event.respelled}
     except (TypeError, ValueError):

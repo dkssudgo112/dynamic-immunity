@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from .. import decoys, notify, weak_spots
 from ..engine import STAGES, Engine
+from ..events import unusual_headers
 from ..immune import lifecycle, unnoticed
 from ..immune.verify import also_refuses, capability, example_view, replay_from_store
 from ..normalize import path_template
@@ -49,6 +50,9 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         if view.get("body"):
             what += f" body={view['body'][:200]}"
         extra = {"ua": wrap(view.get("ua", ""), 120)}
+        chosen = unusual_headers(view)
+        if chosen:
+            extra["unusual_headers"] = wrap("; ".join("%s: %s" % pair for pair in list(chosen.items())[:8]), 400)
         size = unnoticed.answer_size(row)
         if size is not None:
             extra["answer_bytes"] = size

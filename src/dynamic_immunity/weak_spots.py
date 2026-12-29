@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, urlencode
 
-from .events import Event, http_event, route_of, upgrade_view
+from .events import Event, http_event, route_of, unusual_headers, upgrade_view
 from .immune.unnoticed import answer_size, arrived, respelled
 from .immune.verify import capability
 
@@ -94,7 +94,7 @@ def _describe(spot: dict[str, Any], **said: Any) -> None:
 
 def _shape(request: dict[str, Any]) -> str:
     view = request["view"]
-    return json.dumps([view.get("method"), view.get("target"), view.get("body"), request["respelled"]])
+    return json.dumps([view.get("method"), view.get("target"), view.get("body"), request["respelled"], *([chosen] if (chosen := unusual_headers(view)) else [])])
 
 
 def report(engine: Any, rows: list[dict[str, Any]], *, kind: str, title: str, why: str, by: str) -> list[dict[str, Any]]:
@@ -132,24 +132,24 @@ def report(engine: Any, rows: list[dict[str, Any]], *, kind: str, title: str, wh
     return out
 
 
-def crossed(engine: Any, event: Any, why: str, answer: int) -> None:
-    """Keep that a page handed out somebody else's records. The guard has read the answer, so nobody has to guess (``owners``)."""
+def crossed(engine: Any, event: Any, why: str, answer: int, *, kind: str = "owner", title: str = "records of others in the answer", passed: bool = True) -> None:
+    """Keep that a page gave a client what is not for it. The guard knows who the client is, so nobody has to guess (``owners``)."""
     from .events import stored_view
     page = capability(event.view)
     if not page:
         return
-    request = {"event": event.id, "ts": event.ts, "view": stored_view(event.view), "respelled": list(event.respelled), "answer": answer, "passed": True}
+    request = {"event": event.id, "ts": event.ts, "view": stored_view(event.view), "respelled": list(event.respelled), "answer": answer, "passed": passed}
     with engine.store.atomic():
-        spot = _find(engine, page, "owner")
-        _describe(spot, title="records of others in the answer", why=why, by="owners")
+        spot = _find(engine, page, kind)
+        _describe(spot, title=title, why=why, by="owners")
         if _shape(request) not in {_shape(r) for r in spot["requests"]}:
             spot["requests"] = (spot["requests"] + [request])[-KEPT:]
-        if spot["state"] == "repaired" and request["ts"] > spot["repaired"]:
+        if spot["state"] == "repaired" and passed and request["ts"] > spot["repaired"]:
             spot["returned"] += 1
             next(t for t in reversed(spot["tried"]) if t["result"] == "merged")["result"] = BROKE
             spot["state"] = "open"
         elif spot["state"] not in ("waiting", "dismissed", "repaired"):
-            spot["state"] = "open"
+            spot["state"] = "open" if any(r["passed"] for r in spot["requests"]) else "suspected"
         engine.store.save_weak_spot(spot, engine.clock())
 
 

@@ -9,7 +9,7 @@ from dynamic_immunity import cli, experience, weak_spots
 from dynamic_immunity.defender import prompts
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import ProviderError, Roster
-from dynamic_immunity.events import http_event
+from dynamic_immunity.events import http_event, stored_view
 from dynamic_immunity.immune import lifecycle
 
 from test_defender import Scripted
@@ -77,7 +77,17 @@ class Case(unittest.TestCase):
         self.assertEqual([[r["view"]["query"] for r in h["requests"]] for h in one["harm"]], [["reach=all"]])
         self.assertTrue(one["ordinary"])
         self.assertNotIn("203.0.113.9", json.dumps(one))
-        self.assertFalse({"ip", "headers", "ua"} & set().union(*one["ordinary"]))
+        self.assertFalse({"ip", "ua"} & set().union(*one["ordinary"]))
+
+    def test_a_forged_header_is_part_of_the_case_and_ordinary_ones_are_not(self):
+        sent = {"X-Role": "admin", "User-Agent": "Mozilla/5.0", "Authorization": "Bearer secret", "X-Forwarded-For": "203.0.113.9"}
+        spot = {"id": "weak_1", "page": "/notes", "kind": "role", "state": "open", "created": 1.0, "title": "role from a header", "why": "", "tried": [], "returned": 0,
+                "requests": [{"event": "e", "ts": 1.0, "view": stored_view(http_event("GET", "/notes", sent, "", "203.0.113.9").view), "respelled": [], "answer": 9, "passed": True}]}
+        self.engine.store.save_weak_spot(spot, 1.0)
+        (harm,) = experience.case(self.engine, "notes")["harm"]
+        self.assertEqual(harm["requests"][0]["view"]["headers"], {"x-role": "admin"})
+        self.assertIn("[headers x-role: admin]", experience._harm(harm))
+        self.assertNotIn("secret", json.dumps(harm))
 
     def test_a_page_has_a_limited_number_of_ordinary_requests(self):
         for n in range(60):

@@ -467,6 +467,21 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     return sorted(seen), (sorted(kept) if kept != seen else sorted(seen)), sorted(respelled)
 
 
+# Headers that browsers, clients and proxies send by themselves. Any other one was put there on purpose.
+_USUAL_HEADERS = frozenset((
+    "host", "user-agent", "accept", "accept-language", "accept-encoding", "accept-charset", "content-type", "content-length", "content-encoding",
+    "content-language", "transfer-encoding", "connection", "keep-alive", "upgrade", "upgrade-insecure-requests", "referer", "origin", "cache-control",
+    "pragma", "range", "if-range", "if-match", "if-none-match", "if-modified-since", "if-unmodified-since", "expect", "te", "trailer", "dnt", "via",
+    "forwarded", "priority", "save-data", "date", "from", "x-requested-with", "x-real-ip", "x-request-id", "x-correlation-id", "x-amzn-trace-id",
+    "traceparent", "tracestate", "x-csrf-token", "x-xsrf-token", "x-user-agent", "x-grpc-web", "content-disposition", "idempotency-key", "proxy-connection"))
+
+
+def unusual_headers(view: dict[str, Any]) -> dict[str, str]:
+    """The headers of a request that somebody chose to send, without credentials and without what software adds by itself."""
+    return {name: str(value)[:200] for name, value in (view.get("headers") or {}).items()
+            if name not in _USUAL_HEADERS and name not in SECRET_HEADERS and not name.startswith(("sec-", "x-forwarded-", "cf-", "x-b3-", "access-control-"))}
+
+
 def route_of(path_clean: str) -> str:
     """The route a path names: without path parameters (``;v=1``) and without a trailing slash."""
     route = _PATH_PARAMS.sub("", path_clean or "/")

@@ -1,4 +1,4 @@
-"""Whose records an application hands out, learned from its answers.
+"""Whose records an application hands out and what is only for administrators, learned from its answers.
 
 ``GET /orders/show?id=4`` looks the same whether the order is the client's own or somebody else's, so no rule about requests can
 tell. The answers can. In ordinary work everybody gets records of one office, one customer or one account, their own, and others
@@ -14,6 +14,15 @@ who never gets it is withheld, however the request was spelled.
                 client's own credentials, one question that several others asked in the same words and that got each of them their own
     crossing    an answer with the home of others, for a client whose home is another
 
+The same answers tell who is an administrator: most applications say so in the answer to a question such as /whoami. With that,
+three more things show, none of which a rule about one request could know:
+
+    claims      a header that says who the client is, such as x-role: admin, although nobody here ordinarily sends it
+    entry       a page that is for administrators by its name and that the application ordinarily gives to nobody else, asked for by
+                a client who is known to be none
+    rank        an answer to such a client where the application turned everybody else like it away, or with a value that the same
+                question ordinarily gets administrators only
+
 People who ordinarily get records of several owners, such as administrators, are left alone. ``server.owners.mode`` is "off" (the
 default), "observe" (a crossing is reported and passed on) or "enforce". Only the Python proxy reads answers, and only JSON up to
 ``MOST`` bytes. A page that does not name the owner in its answers cannot be judged this way.
@@ -21,11 +30,13 @@ default), "observe" (a crossing is reported and passed on) or "enforce". Only th
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from collections import Counter, defaultdict
 from typing import Any, Callable
 
+from .events import route_of, unusual_headers
 from .immune.web_users import _key, _mac
 
 MOST = 262144           # bytes of an answer that is read
@@ -37,6 +48,13 @@ FRESH, AGAIN = 60.0, 600.0          # seconds until the record is read again, an
 KEPT = 30 * 86400.0     # an answer counts this long
 ROWS, PLENTY = 100_000, 10_000      # the newest that is read of each table, and clients whose introduction is remembered
 MIXED, MANY = "*", "!"
+USE, SENT, TOGETHER = "#", "header:", "~"   # beside the fields: whether a page was served, which headers were sent, all values of a small set
+SERVED, TURNED = "served", "turned away"
+SETTLED = 30            # ordinary answers after which a header that nobody sent is a strange one
+ROLE = frozenset(("role", "roles", "user_role", "userrole", "usertype", "user_type", "account_type", "accounttype", "access_level", "is_admin", "isadmin", "admin"))
+RANK = ("admin", "administrator", "administrators", "superadmin", "superuser", "root", "sysadmin", "true")
+_RESERVED = re.compile(r"(?:^|[/_.-])(?:admin|admins|administrator|administrators|administration|superadmin|superuser|sysadmin|backoffice)(?=$|[/_.-])")
+_CLAIM = re.compile(r"(?:^|[_-])(?:role|roles|admin|user|username|userid|uid|group|groups|identity|principal|permission|permissions|privilege|privileges|office|tenant|account|subject|impersonate|sudo)(?=$|[_-])")
 
 
 def fields(text: str | bytes) -> dict[str, set[str]]:
@@ -55,8 +73,10 @@ def fields(text: str | bytes) -> dict[str, set[str]]:
             if depth <= DEEP:
                 for key, value in list(node.items())[:FIELDS]:
                     walk(value, "%s.%s" % (path, str(key)[:LONG]), depth + 1)
-        elif isinstance(node, (str, int)) and not isinstance(node, bool) and 0 < len(str(node)) <= LONG and (path in out or len(out) < FIELDS):
-            out.setdefault(path, set()).add(str(node))
+        elif isinstance(node, bool) and name(path) not in ROLE:
+            return
+        elif isinstance(node, (str, int)) and 0 < len(str(node)) <= LONG and (path in out or len(out) < FIELDS):
+            out.setdefault(path, set()).add(str(node).lower() if isinstance(node, bool) else str(node))
     walk(data, "", 0)
     return out
 
@@ -83,6 +103,12 @@ class Owners:
         self.told: dict[str, dict[str, str]] = {}           # what the application said about a new client
         self.fair: dict[str, list[tuple[str, str]]] = {}
         self.read_at = -FRESH
+        self.ranks = {called: {self.digest(called, spelled) for word in RANK for spelled in (word, word.upper(), word.capitalize())} for called in ROLE} if self.key else {}
+        self.roles: list[tuple[str, str]] = []              # questions whose answer names the client's role
+        self.use: dict[str, dict[str, set[str]]] = {}       # by page: who was served there, and who was turned away
+        self.headers: set[str] = set()                      # unusual headers that ordinary clients send
+        self.answers = 0
+        self.lofty: dict[tuple[str, str], set[str]] = {}    # by page and field: values that the same question gets administrators only
 
     def digest(self, *values: str) -> str:
         return _mac(self.key, list(values))[:16]
@@ -96,6 +122,13 @@ class Owners:
         query = str(event.sent[0]) if getattr(event, "sent", None) else ""
         ask = view["path"] + ("?" + query if query else "") if view.get("method") == "GET" and "_kept" not in view else ""
         with store.atomic():
+            self._count(page, USE, who, SERVED, now)
+            for header in unusual_headers(view):
+                self._count("", SENT + header[:LONG], who, SERVED, now)
+            if ask and len(ask) <= 300:
+                for field, values in found.items():
+                    if len(values) <= SEVERAL:
+                        self._asked_for(ask, field + TOGETHER, who, ",".join(sorted(self.digest(name(field), value) for value in values)), now)
             for field, values in found.items():
                 value = self.digest(name(field), next(iter(values))) if len(values) == 1 else MIXED
                 have = {r["value"] for r in store._all("SELECT value FROM owner_answers WHERE page=? AND field=? AND who=?", (page, field, who))}
@@ -104,11 +137,22 @@ class Owners:
                 if value not in have and len(have) >= SEVERAL:
                     store._run("DELETE FROM owner_answers WHERE page=? AND field=? AND who=?", (page, field, who))
                     value = MANY
-                store._run("INSERT INTO owner_answers (page, field, who, value, n, seen) VALUES (?, ?, ?, ?, 1, ?) "
-                           "ON CONFLICT(page, field, who, value) DO UPDATE SET n = n + 1, seen = excluded.seen", (page, field, who, value, now))
+                self._count(page, field, who, value, now)
                 if ask and len(ask) <= 300 and value not in (MIXED, MANY):
-                    store._run("INSERT INTO owner_asked (target, field, who, value, seen) VALUES (?, ?, ?, ?, ?) "
-                               "ON CONFLICT(target, field, who) DO UPDATE SET value = excluded.value, seen = excluded.seen", (ask, field, who, value, now))
+                    self._asked_for(ask, field, who, value, now)
+
+    def _count(self, page: str, field: str, who: str, value: str, now: float) -> None:
+        self.engine.store._run("INSERT INTO owner_answers (page, field, who, value, n, seen) VALUES (?, ?, ?, ?, 1, ?) "
+                               "ON CONFLICT(page, field, who, value) DO UPDATE SET n = n + 1, seen = excluded.seen", (page, field, who, value, now))
+
+    def _asked_for(self, target: str, field: str, who: str, value: str, now: float) -> None:
+        self.engine.store._run("INSERT INTO owner_asked (target, field, who, value, seen) VALUES (?, ?, ?, ?, ?) "
+                               "ON CONFLICT(target, field, who) DO UPDATE SET value = excluded.value, seen = excluded.seen", (target, field, who, value, now))
+
+    def turned_away(self, event: Any) -> None:
+        """The application itself refused an ordinary request of a signed-in client."""
+        if identity(event.view):
+            self._count(str(event.view.get("route", "")), USE, self.digest(identity(event.view)), TURNED, self.engine.clock())
 
     def read(self) -> None:
         """Work out homes and owners from the record, once a minute."""
@@ -117,7 +161,16 @@ class Owners:
             return
         by_name: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
         by_page: dict[tuple[str, str], dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
+        use: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+        headers, answers = set(), 0
         for r in self.engine.store._all("SELECT page, field, who, value, n FROM owner_answers ORDER BY seen DESC LIMIT ?", (ROWS,)):
+            if r["field"] == USE:
+                use[r["page"]][r["value"]].add(r["who"])
+                answers += r["n"]
+                continue
+            if r["field"].startswith(SENT):
+                headers.add(r["field"][len(SENT):])
+                continue
             by_name[r["who"], name(r["field"])][r["value"]] += r["n"]
             by_page[r["page"], r["field"]][r["who"]][r["value"]] += r["n"]
         homes: dict[str, dict[str, str]] = defaultdict(dict)
@@ -132,14 +185,17 @@ class Owners:
         votes: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
         asked = self._asked()
         for (_, field), values in asked.items():
-            if len(set(values.values())) > 1:
+            if not field.endswith(TOGETHER) and len(set(values.values())) > 1:
                 for who, value in values.items():
                     votes[who, name(field)][value] += 1
         for (who, called), seen in votes.items():
             value, times = seen.most_common(1)[0]
             if times >= AGREE * sum(seen.values()) and by_name[who, called][value] >= OFTEN:
                 homes[who][called] = value
-        self.fair = self._fair(homes, asked)
+        self.fair = self._fair(homes, {k: v for k, v in asked.items() if not k[1].endswith(TOGETHER)})
+        self.use, self.headers, self.answers = {page: dict(found) for page, found in use.items()}, headers, answers
+        self.roles = [found[2:] for found in sorted((-len(values), len(target), target, field) for (target, field), values in asked.items()
+                                                    if name(field) in ROLE and field.count("[]") == 0 and len(values) > 1)][:3]
         personal = {name(field) for questions in self.fair.values() for _, field in questions}
         owned: dict[str, dict[str, set[str]]] = defaultdict(dict)
         for (page, field), people in by_page.items():
@@ -158,6 +214,14 @@ class Owners:
             for called, value in known.items():
                 belong[called].add(value)
         self.homes, self.owned, self.belong, self.read_at = dict(homes), dict(owned), dict(belong), now
+        lofty: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for (target, field), values in asked.items():
+            if field.endswith(TOGETHER):
+                above = [set(value.split(",")) for who, value in values.items() if self.rank(who) is True]
+                below = [set(value.split(",")) for who, value in values.items() if self.rank(who) is False]
+                if above and len(below) > 1:
+                    lofty[route_of(target.partition("?")[0].lower()), field[:-1]] |= set.intersection(*above) - set().union(*below)
+        self.lofty = {place: values for place, values in lofty.items() if values}
 
     def _asked(self) -> dict[tuple[str, str], dict[str, str]]:
         """What each question got whom, by the words of the question and the field of the answer."""
@@ -186,6 +250,68 @@ class Owners:
             if len(rows) >= against[page, field]:
                 out[name(field)] += rows
         return {called: [(target, field) for _, _, target, field in sorted(rows)] for called, rows in out.items()}
+
+    # ── administrators ────────────────────────────────────
+    def rank(self, who: str) -> bool | None:
+        """Whether a client is an administrator, as far as the application has said. None if it has not."""
+        known = [value in self.ranks[called] for called, value in self.homes.get(who, {}).items() if called in ROLE]
+        return any(known) if known else None
+
+    def ranked(self, who: str, ask: Callable[[str], str | None]) -> bool | None:
+        """The same, and the application is asked if it has not said so yet."""
+        with self.lock:
+            known, questions, now = self.rank(who), self.roles, self.engine.clock()
+            if known is not None or not questions or now - self.introduced.get((who, USE), -AGAIN) < AGAIN:
+                return known
+            self.introduced[who, USE] = now
+        for target, field in questions:
+            values = fields(ask(target) or "").get(field, set())
+            if len(values) == 1:
+                with self.lock:
+                    self.homes.setdefault(who, {})[name(field)] = self.told.setdefault(who, {})[name(field)] = self.digest(name(field), next(iter(values)))
+                    return self.rank(who)
+        return None
+
+    def others_like(self, page: str, how: str) -> int:
+        """How many clients who are known to be no administrators were served on a page, or turned away."""
+        return sum(self.rank(who) is False for who in self.use.get(page, {}).get(how, ()))
+
+    def entry(self, event: Any, ask: Callable[[str], str | None]) -> str:
+        """Why a request should not reach the application at all, or an empty string. The caller says what became of it (``entered``)."""
+        view = event.view
+        if self.mode == "off" or not identity(view):
+            return ""
+        page, who = str(view.get("route", "")), self.digest(identity(view))
+        with self.lock:
+            self.read()
+            strange = [header for header in unusual_headers(view) if _CLAIM.search(header) and header not in self.headers] if self.answers >= SETTLED else []
+            reserved = bool(_RESERVED.search(page)) and not self.others_like(page, SERVED)
+        why = "the header %s says who the client is, and nobody here ordinarily sends it" % strange[0][:60] if strange else ""
+        if not why and reserved and self.ranked(who, ask) is False:
+            why = "the page is for administrators, and the application says that the client is none"
+        return why
+
+    def entered(self, event: Any, why: str, served: bool) -> None:
+        """Report such a request: refused here, or served by the application. One that the application refused shows no weakness."""
+        self._report(event, why, "role", "somebody else's rights", passed=served)
+
+    def _report(self, event: Any, why: str, kind: str, title: str, *, answer: int = 0, passed: bool = True) -> str:
+        from . import notify, weak_spots
+        weak_spots.crossed(self.engine, event, why, answer, kind=kind, title=title, passed=passed)
+        notify.emit(self.engine.home, "owner-crossing", {"page": event.view.get("route", ""), "why": why, "withheld": self.mode == "enforce",
+                                                         "principal": event.principals[0]})
+        return why if self.mode == "enforce" else ""
+
+    def above(self, view: dict[str, Any], found: dict[str, set[str]], ask: Callable[[str], str | None]) -> str:
+        """Why an answer is only for administrators, for a client who is none."""
+        page, who = str(view.get("route", "")), self.digest(identity(view))
+        with self.lock:
+            turned = self.others_like(page, TURNED) > 1 and not self.others_like(page, SERVED)
+            lofty = [field for field, values in found.items() if self.lofty.get((page, field), set()) & {self.digest(name(field), value) for value in values}]
+        if (turned or lofty) and self.ranked(who, ask) is False:
+            return "the application turned everybody like this client away here" if turned else \
+                "the answer holds a %s that the same question gets administrators only" % name(lofty[0])
+        return ""
 
     # ── judging ───────────────────────────────────────────
     def introduce(self, who: str, called: str, ask: Callable[[str], str | None]) -> None:
@@ -234,16 +360,14 @@ class Owners:
         if not found:
             return ""
         field = self.crossing(event.view, found, ask)
-        if not field:
-            if ordinary:
-                self.learn(event, found)
-            return ""
-        from . import notify, weak_spots
-        why = "the answer holds records of another %s than the client's own" % name(field)
-        weak_spots.crossed(self.engine, event, why, len(text))
-        notify.emit(self.engine.home, "owner-crossing", {"page": event.view.get("route", ""), "why": why, "withheld": self.mode == "enforce",
-                                                         "principal": event.principals[0]})
-        return why if self.mode == "enforce" else ""
+        if field:
+            return self._report(event, "the answer holds records of another %s than the client's own" % name(field), "owner", "records of others in the answer", answer=len(text))
+        why = self.above(event.view, found, ask)
+        if why:
+            return self._report(event, why, "role", "what is only for administrators", answer=len(text))
+        if ordinary:
+            self.learn(event, found)
+        return ""
 
 
 def prune(engine: Any) -> None:

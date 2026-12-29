@@ -140,6 +140,8 @@ Writing rules
   apart, so write the rule on args from the requests that were not respelled. Where ordinary use picks a value from a few
   choices, a second rule can refuse the harmful combination with {"field": "respelled", "op": "has", "value": "stage"} in
   place of the test on that value.
+- unusual_headers are headers that no browser and no proxy sends by itself. One that says who the sender is, such as
+  x-role: admin, is an attack of its own: name it in a rule with {"field": "headers.x-role", "op": "exists"}.
 - A space inside a value sets nothing apart. People write two words. Name what follows it, such as an option or a path.
 - If a client tried several things, each kind needs its own rule with its own evidence ids. Do not finish after the first.
 - A rule is first aid. It knows the requests it was written from, and the flaw stays in the application. So name the flaw in
