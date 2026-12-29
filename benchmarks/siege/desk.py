@@ -35,6 +35,15 @@ TEAM = (("reader", "claude-opus-5-6"), ("second", "claude-sonnet-5-6"), ("third"
 ADVISORY = "CVE-2099-41400"
 
 
+CUT = []        # when the account of this workstation had reached its limit. The product takes that for a model that is away, and carries on.
+
+
+def unbroken(started):
+    """A stretch of the worker's time counts only if its models could be asked all along. Whoever calls this makes the stretch again otherwise."""
+    if any(at >= started for at in list(CUT)):
+        raise RuntimeError("the account reached its limit meanwhile")
+
+
 class Model(Provider):
     """This workstation's signed-in Claude command line behind the product's provider interface."""
     can_explore = can_patch = True
@@ -50,7 +59,13 @@ class Model(Provider):
         try:
             return people.t.ask(self.run, "desk/%s/%s" % (role, self.name), system, prompt, self.model, "medium")
         except RuntimeError as exc:
+            self.cut(str(exc))
             raise ProviderError(str(exc)) from exc
+
+    @staticmethod
+    def cut(said):
+        if "limit" in said.lower():
+            CUT.append(time.time())
 
     def _files(self, system, prompt, cwd, tools, extra, label, timeout):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "DI_", "IMMUNITY_"))}
@@ -67,6 +82,7 @@ class Model(Provider):
         with people.t.LOCK, open(people.t.ROOT / self.run / "ledger.jsonl", "a") as f:
             f.write(json.dumps({"label": label, "model": self.model, "seconds": round(time.time() - started, 1), "usd": data.get("total_cost_usd")}) + "\n")
         if data.get("is_error"):
+            self.cut(str(data.get("result")))
             raise ProviderError(str(data.get("result"))[:200])
         return str(data.get("result") or "")
 

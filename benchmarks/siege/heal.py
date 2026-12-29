@@ -84,7 +84,7 @@ class Life(grow.Trial):
 
     def work(self, home, clock, first=("patrol", "cycle")):
         """The defender's own worker, until nothing is left to do."""
-        engine = Engine(home, clock=clock)
+        engine, started = Engine(home, clock=clock), time.time()
         box = Outbox(engine.home, engine.config, engine.store, clock=clock)
         defender = Defender(engine, roster=Roster(engine.config, providers=[desk.Model(n, m, self.run) for n, m in desk.TEAM], store=engine.store), outbox=box)
         defender.roster.COOLDOWN = 20.0      # hours pass in seconds here, a rest after a failed call should too
@@ -97,6 +97,7 @@ class Life(grow.Trial):
                 out += [h for h in handled if h["kind"] in ("incident", "cycle", "repair", "approval") or "error" in h]
                 if not handled:
                     break
+            desk.unbroken(started)
             return {"handled": out, "errors": getattr(defender.roster, "last_error", {}), "asked": box.pending(), "spots": weak_spots.listing(engine),
                     "rules": [{k: a[k] for k in ("id", "state", "origin", "hits", "evidence", "note", "rule")} for a in engine.store.antibodies()]}
         finally:

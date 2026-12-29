@@ -101,7 +101,7 @@ class Site(carry.Site):
 
 def tick(run, home, clock, kinds):
     """The worker of one guard at one moment, until nothing is left to do."""
-    engine = Engine(home, clock=clock)
+    engine, started = Engine(home, clock=clock), time.time()
     box = Outbox(engine.home, engine.config, engine.store, clock=clock)
     defender = Defender(engine, roster=Roster(engine.config, providers=[desk.Model(n, m, run) for n, m in desk.TEAM], store=engine.store), outbox=box)
     defender.roster.COOLDOWN = 20.0
@@ -123,6 +123,7 @@ def tick(run, home, clock, kinds):
                 raise RuntimeError("no reviewer answered")
             if not handled:
                 break
+        desk.unbroken(started)
         return {"handled": out, "state": {k: v for k, v in engine.store.get(lessons.STATE, {}).items() if k != "case"}, "status": lessons.status(engine),
                 "rules": [{k: a[k] for k in ("id", "state", "origin", "note", "rule")} for a in engine.store.antibodies()],
                 "spots": [{**{k: s[k] for k in ("page", "kind", "state")}, "passed": sum(q["passed"] for q in s["requests"])} for s in weak_spots.listing(engine)]}
