@@ -69,9 +69,31 @@ python3 benchmarks/siege/patient.py office s1 s2       # four colleagues who com
 python3 benchmarks/siege/patient.py public s1 s2       # a hundred visitors a day who come once
 ```
 
+## Experience from other services, before the first attack
+
+`carry.py` asks whether what one service went through protects the next one before anybody attacks it, without its source. Twelve services of the earlier studies go through their first attack again, and four lineages of guides learn from five of them each. The criteria, registered before any result, and the results are in [docs/experience.ko.md](../../docs/experience.ko.md) (Korean).
+
+```bash
+export CLAUDE_CONFIG_DIR=/path/to/settings DI_ACCOUNT=/path/to/settings   # the account that is approved for security research
+python3 benchmarks/siege/carry.py live  carry-live g1 g2 h1       # needs the requests of the two studies above under runs/siege
+python3 benchmarks/siege/carry.py learn e-run a b                 # one generation of a guide for each case
+python3 benchmarks/siege/carry.py test  e-run a b -- t1 t2        # new services, through the whole product
+python3 benchmarks/siege/carry.py table e-run a b -- t1 t2
+python3 benchmarks/siege/verify_carry.py                          # recount the published raw data
+```
+
+| File | Contents |
+|---|---|
+| `carry.py` | Cases, lineages, new services and the table |
+| `respell.py` | More exam requests from those that reached something: other spellings, carriers, records, commands and addresses |
+| `strangers.py` | Services that a model wrote freely. Only the frame is fixed, and every flaw has to work in the sandbox |
+| `verify_carry.py` | Recounts the published rows and applies the criteria without `carry.py` |
+
+A step that is finished is kept and not repeated. A generation or a guard that no model answered is not kept.
+
 ## Repairing after each attack
 
-`heal.py` asks whether the application itself gets safer when the worker drafts a repair after each attack and a person approves it by a fixed rule. The study has not been run, and its criteria are not registered yet. [Issue 9](https://github.com/dkssudgo112/dynamic-immunity/issues/9) lists the open steps, among them exam attacks that no rule can stop: in a first look at one service, repairs stopped nothing that learned rules had not stopped already.
+`heal.py` asks whether the application itself gets safer when the worker drafts a repair after each attack and a person approves it by a fixed rule. The study has not been run, and its criteria are not registered. In a first look at two services, repairs drafted from attacks alone left none of 258 and none of 264 exam requests, while the rules learned in the same time left 45 and 71. The comparison favors repairs: the rules were learned in front of an application that had been repaired already, so its later attacks taught less. A study would have to let a guard without repairs go through attacks of its own. The repairs also changed the answers to 28 and 12 of 746 ordinary requests, because one refused column names in capitals and one changed how a look-up answers. The author is told now to keep accepting harmless input that the code accepts today.
 
 ## Blocking before the first attack
 
