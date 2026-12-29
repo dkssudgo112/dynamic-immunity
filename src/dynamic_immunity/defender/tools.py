@@ -59,6 +59,8 @@ def describe_event(row: dict[str, Any], base: float | None = None) -> dict[str, 
         names = unnoticed.respelled(row)
         if names:
             extra["respelled"] = wrap(", ".join(names), 200)
+        if isinstance(view.get("lines"), list) and view["lines"]:
+            extra["line_breaks_in"] = wrap(", ".join(map(str, view["lines"])), 200)
     elif row["surface"] == "agent":
         what = f"{view.get('tool', '')}: {view.get('command') or view.get('file_path') or view.get('input', '')[:200]}"
         extra = {"labels": view.get("labels", [])}

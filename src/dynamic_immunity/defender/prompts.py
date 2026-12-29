@@ -33,6 +33,10 @@ Server fields (all lower-case, already URL-decoded and whitespace-collapsed):
   respelled (list of names: the parameters whose value was sent in another spelling than args shows, in capitals, with blanks
   around it, or in encoded or foreign characters. Free text is respelled all the time. A value picked from a few choices never
   is, so {"field": "respelled", "op": "has", "value": "stage"} says that stage=open was only made to read like open).
+  lines (list of names: the parameters whose value goes on in another line. args shows the line end as a blank, but a shell starts
+  a new command there. Where people write one line, {"field": "lines", "op": "has", "value": "label"} is all it takes).
+  A test on args also sees each value the way a program that takes it apart reads it: without quotes and backslashes (x;c''at as
+  x;cat), without "/./" and doubled slashes, and without <URL:...> around an address. Write the pattern for the plain text.
   To test one parameter by pattern, use a regex on args; it sees one whole "name=value" at a time, wherever it
   was sent: {"field": "args", "op": "regex", "value": "^host=.*[;|`$]"}. Do not write separate conditions for
   query and body, and never one that any filled body fulfils.

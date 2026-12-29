@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, urlencode
 
-from .events import Event, http_event, more_args, route_of, unusual_headers, upgrade_view
+from .events import Event, http_event, more, route_of, unusual_headers, upgrade_view
 from .immune.unnoticed import answer_size, arrived, respelled
 from .immune.verify import capability
 
@@ -94,7 +94,7 @@ def _describe(spot: dict[str, Any], **said: Any) -> None:
 
 def _shape(request: dict[str, Any]) -> str:
     view = request["view"]
-    return json.dumps([view.get("method"), view.get("target"), view.get("body"), request["respelled"], *([chosen] if (chosen := unusual_headers(view)) else [])])
+    return json.dumps([view.get("method"), view.get("target"), view.get("body"), request["respelled"], *([chosen] if (chosen := unusual_headers(view)) else []), *([view["lines"]] if view.get("lines") else [])])
 
 
 def report(engine: Any, rows: list[dict[str, Any]], *, kind: str, title: str, why: str, by: str) -> list[dict[str, Any]]:
@@ -202,7 +202,7 @@ def refused(engine: Any, request: dict[str, Any]) -> bool:
     if request.get("withheld") and ((engine.config.get("server") or {}).get("owners") or {}).get("mode") == "enforce":
         return True         # the application answered, and the check for owners kept the answer back
     view = upgrade_view(dict(request["view"]))
-    view.update(_respelled=request["respelled"], _more=more_args(str(view.get("body") or "")))
+    view.update(_respelled=request["respelled"], _more=more(view.get("args") or (), str(view.get("body") or "")))
     if engine.evaluate(Event("server", "http.request", ["ip:0.0.0.0", "fp:replay"], view, dry_run=True)).blocked:
         return True
     pages = engine._contracts if engine.config.get("mode", "enforce") != "observe" else None
@@ -461,7 +461,8 @@ def brief(roster: Any, spots: list[dict[str, Any]], role: str) -> str:
             text = "%s %s %s" % (view.get("method", ""), view.get("target", ""), view.get("body") or "")
             lines.append("  a request that %s: %s%s%s" % (
                 said, wrap(text.strip(), 400), ", answer of %d bytes" % request["answer"] if request["answer"] else "",
-                ", sent in another spelling: " + wrap(", ".join(request["respelled"]), 100) if request["respelled"] else ""))
+                (", sent in another spelling: " + wrap(", ".join(request["respelled"]), 100) if request["respelled"] else "") +
+                (", with line breaks in: " + wrap(", ".join(map(str, view["lines"])), 100) if view.get("lines") else "")))
         parts.append("\n".join(lines))
     return "\n\n".join(parts) + "\n"
 

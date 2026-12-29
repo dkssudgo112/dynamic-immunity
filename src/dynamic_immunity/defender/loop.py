@@ -398,6 +398,9 @@ class Defender:
                 # its examples or force a model call by triggering this job.
                 self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
             self._queue_repair()
+            # What the guard went through waits while something is being investigated. This was the last of it.
+            if lessons.settings(self.engine)["auto"] and lessons.settled(self.engine, self.engine.store.get(lessons.STATE, {})):
+                self.inbox.put("experience", source=f"experience:{payload['incident']}:{int(self.engine.clock())}")
             return result
         if kind == "cycle":
             if any(isinstance(c, dict) and c.get("arena_response")

@@ -98,6 +98,81 @@ class Site:
             server.server_close()
 
 
+class Quiet(App):
+    """Never says who anybody is, as many applications."""
+
+    def do_GET(self):
+        who, parts = self.headers.get("Authorization", ""), urlsplit(self.path)
+        args = {k: v[-1] for k, v in parse_qs(parts.query).items()}
+        App.seen.append((who, self.path, None))
+        office = PEOPLE.get(who, "guest")
+        if parts.path == "/cases/open":
+            data = {"case": next((r for r in ROWS if str(r["id"]) == args.get("id")), None)}
+        elif parts.path == "/cases/list":
+            data = {"cases": [{"office": r["office"]} for r in ROWS if r["office"] == args.get("office", office) and r["office"] != "guest"], "page": args.get("page")}
+        elif parts.path == "/office/memo":
+            data = {"memos": [{"audience": "admin", "body": "x"}, {"audience": "all", "body": "y"}]}
+        elif parts.path == "/policy":
+            data = {"policy": "8 to 18", **({"adminNote": "key"} if who not in ("alice", "bora", "chen", "dana") else {})}
+        elif parts.path == "/bulletin/admin":
+            data = {"notice": "z"}
+        elif parts.path == "/tickets":
+            data = {"tickets": [{"state": "open" if int(args.get("id", 0)) % 5 else "closed"}]}
+        else:
+            data = {"news": [{"office": "north"}, {"office": "south"}]}
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class NobodySaysWhoAnybodyIs(unittest.TestCase):
+    def site(self, mode="enforce", days=3):
+        site = Site(mode)
+        site.app.RequestHandlerClass = Quiet
+        self.addCleanup(site.close)
+        own = {"alice": ("north", (3, 6, 9)), "bora": ("north", (12, 6, 3)), "chen": ("south", (1, 4, 7)), "dana": ("south", (10, 4, 1))}
+        for _ in range(days):
+            for who, (office, ids) in own.items():
+                for path in [*("/cases/open?id=%d" % n for n in ids), "/cases/list?office=" + office, "/cases/list?office=%s&page=2" % office, "/news", "/policy", "/tickets?id=%d" % ids[0], "/tickets?id=%d" % ids[1]]:
+                    site.get(who, path)
+            site.proxy.owners.read_at = -owners.FRESH
+            site.clock.now += 86400
+        return site
+
+    def test_habit_shows_an_owner_and_a_tried_question_introduces_new_clients(self):
+        site = self.site()
+        site.get("alice", "/news")
+        sense = site.proxy.owners
+        self.assertEqual({page: list(found) for page, found in sense.owned.items()}, {"/cases/open": [".case.office"], "/cases/list": [".cases[].office"]})
+        self.assertEqual(sense.fair["office"][0], ("/cases/list", ".cases[].office"))
+        self.assertEqual([site.get("mallory", path)[0] for path in ("/cases/open?id=3", "/cases/open?id=1", "/cases/open?id=%31", "/cases/list?office=north")], [403] * 4)
+        self.assertEqual([site.get("newbie", path)[0] for path in ("/cases/open?id=3", "/cases/open?id=1", "/cases/list?office=north")], [200, 403, 200])
+        self.assertEqual([site.get("mallory", "/tickets?id=%d" % n)[0] for n in (3, 5)], [200, 200])
+
+    def test_the_question_is_tried_in_the_name_of_regulars_and_only_until_it_is_known(self):
+        App.seen.clear()
+        site = self.site(days=4)
+        tried = [who for who, path, _ in App.seen if path == "/cases/list"]
+        self.assertEqual(sorted(tried), ["alice", "bora", "chen", "dana"])
+
+    def test_what_says_that_it_is_for_administrators_is_kept_from_strangers(self):
+        site = self.site()
+        self.assertEqual([site.get("mallory", path)[0] for path in ("/office/memo", "/policy", "/bulletin/admin", "/news")], [403, 403, 403, 200])
+        self.assertEqual([site.get("alice", path)[0] for path in ("/office/memo", "/policy", "/bulletin/admin")], [200] * 3)
+        whys = {a["why"].rpartition(" with its ")[2] for a in map(json.loads, (site.engine.home / "alerts.jsonl").read_text().splitlines()) if a["kind"] == "owner-crossing"}
+        self.assertLessEqual({"audience that it is for administrators", "adminnote that it is for administrators"}, whys)
+
+    def test_on_the_first_day_nobody_is_a_stranger(self):
+        site = self.site(days=1)
+        self.assertEqual([site.get("mallory", path)[0] for path in ("/office/memo", "/bulletin/admin", "/cases/open?id=3")], [200] * 3)
+
+    def test_the_words_of_a_field(self):
+        self.assertEqual([owners.words(f) for f in (".policy.adminNote", ".admin_note", ".rows[].AdminOnly[]", ".administer")], [{"admin", "note"}, {"admin", "note"}, {"admin", "only"}, {"administer"}])
+
+
 class Fields(unittest.TestCase):
     def test_values_are_read_by_where_they_stand(self):
         found = owners.fields(json.dumps({"rows": [{"id": 1, "office": "north"}, {"id": 2, "office": "south"}], "ok": True, "long": "x" * 100}))

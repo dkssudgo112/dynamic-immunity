@@ -394,6 +394,11 @@ class GuardHandler(BaseHTTPRequestHandler):
         if self.withheld:
             engine.not_forwarded(event.id)
             return
+        if self.owners is not None and self.ordinary and status == 200:
+            try:        # the client has its answer, and nobody waits for this
+                self.owners.study(event, self._ask)
+            except Exception:
+                pass
         if event is not None and decision is not None and status and not decision.shed:
             try:
                 engine.feedback(event.id, status=status, size=self.answered)

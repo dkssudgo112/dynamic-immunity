@@ -109,12 +109,12 @@ class Replay:
 
 
 def _view(payload: str) -> dict[str, Any]:
-    from ..events import more_args, upgrade_view
+    from ..events import more, upgrade_view
 
     try:
         data = json.loads(payload)
         view = upgrade_view(data.get("view", {}))
-        return {**view, "_respelled": data.get("respelled") or [], "_more": more_args(str(view.get("body") or ""))}
+        return {**view, "_respelled": data.get("respelled") or [], "_more": more(view.get("args") or (), str(view.get("body") or ""))}
     except (ValueError, AttributeError, TypeError):
         return {}
 

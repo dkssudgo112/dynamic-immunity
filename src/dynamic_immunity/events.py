@@ -13,10 +13,10 @@ import json
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 from urllib.parse import parse_qsl, urlsplit
 
-from .normalize import MAX_FIELD, has_null, norm_text, path_details, path_template, truncate
+from .normalize import MAX_FIELD, decode_layers, has_null, norm_text, path_details, path_template, truncate
 
 # In this order: ``_secrets`` joins their values, and two processes should build the same text.
 SECRET_HEADERS = ("authorization", "cookie", "proxy-authorization", "x-api-key", "x-auth-token", "set-cookie")
@@ -423,7 +423,7 @@ def request_args(raw_query: str, body_text: str, content_type: str, fields: list
 
 
 def _request_args(raw_query: str, body_text: str, content_type: str, fields: list[tuple[str, str]] | None,
-                  any_json: bool) -> tuple[list[str], list[str], list[str]]:
+                  any_json: bool) -> tuple[list[str], list[str], list[str], list[str]]:
     """The request's parameters as ``name=value``, wherever they were sent and however they were spelled.
 
     Applications differ in where they look: many read a form body or a JSON body the same way as the
@@ -436,7 +436,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
     weak, and that may well be one called ``token`` or ``password``. Rules that saw ``<redacted>``
     there saw nothing; what is written down still has it. The third list names the parameters whose
-    value was sent in another spelling than the one returned.
+    value was sent in another spelling than the one returned, the fourth those whose value has several lines.
     """
     pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
     if fields:
@@ -454,6 +454,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     seen: set[str] = set()
     kept: set[str] = set()
     respelled: set[str] = set()
+    lines: set[str] = set()
     for name, value in pairs[:200]:
         key = _INDEX.sub("", norm_text(str(name), limit=128))
         if not key:
@@ -461,10 +462,21 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
         text = norm_text(str(value), limit=200)
         if isinstance(value, str) and value[:200] != text:
             respelled.add(key)
+        if isinstance(value, str) and _several_lines(value):
+            lines.add(key)
         said = f"{key}={text}"
         seen.add(said)
         kept.add(f"{key}=<redacted>" if _names_secret(key) or _credential(str(name)) else said)
-    return sorted(seen), (sorted(kept) if kept != seen else sorted(seen)), sorted(respelled)
+    return sorted(seen), (sorted(kept) if kept != seen else sorted(seen)), sorted(respelled), sorted(lines)
+
+
+def _several_lines(value: str) -> bool:
+    """Whether a value goes on in another line. In ``args`` a line end is a blank, but a shell starts a new command there."""
+    text = value[:MAX_FIELD]
+    if "\n" not in text and "\r" not in text and "%" not in text and "&" not in text:
+        return False
+    text = decode_layers(text).strip(" \t\r\n")
+    return "\n" in text or "\r" in text
 
 
 def more_args(body: str) -> list[str]:
@@ -496,9 +508,41 @@ def more_args(body: str) -> list[str]:
     return sorted(out)[:200]
 
 
+def plainly(value: str) -> str:
+    """What a value comes to for programs that take it apart: without the brackets and the ``URL:`` that some readers of addresses drop,
+    without the quotes and backslashes that a shell removes, and without the steps of a path that lead nowhere. ``c''at /srv/./x`` is
+    ``cat /srv/x``. The edge does the same, character by character."""
+    text = value
+    if text[:1] == "<" and text[-1:] == ">" and len(text) > 1:
+        text = text[1:-1].strip(" ")
+    if text[:4] == "url:":
+        text = text[4:].strip(" ")
+    for empty, plain in (("${ifs}", " "), ("$ifs", " "), ("$@", ""), ("$*", ""), ("\'", ""), ('"', ""), ("\\", "")):
+        text = text.replace(empty, plain)
+    while "/./" in text:
+        text = text.replace("/./", "/")
+    out = ""
+    for char in text:
+        if char != "/" or not out.endswith("/") or out.endswith((":/", "://")):     # file:///srv keeps its three
+            out += char
+    return " ".join(part for part in out.split(" ") if part)
+
+
+def more(args: Iterable[str], body: str = "") -> list[str]:
+    """What rules about ``args`` see besides: what a JSON body wraps (``more_args``), and values the way a program reads them (``plainly``)."""
+    wrapped = more_args(body) if body else []
+    out = set(wrapped)
+    for arg in (*args, *wrapped):
+        name, _, value = arg.partition("=")
+        if (plain := plainly(value)) != value:
+            out.add(f"{name}={plain}")
+    return sorted(out)[:300]
+
+
 def beside(event: Event) -> dict[str, Any]:
     """What rules see of a request that is not part of the view it is stored as."""
-    return {"_respelled": event.respelled, "_more": more_args(event.sent[1]) if event.sent and event.sent[1] else []}
+    args = event.view.get("args")
+    return {"_respelled": event.respelled, "_more": more(args if isinstance(args, list) else (), event.sent[1] if event.sent else "")}
 
 
 # Headers that browsers, clients and proxies send by themselves. Any other one was put there on purpose.
@@ -643,7 +687,7 @@ def _http_event(
     inspected = said or body_text
     body_norm = norm_text(inspected, plus="urlencoded" in content_type) if inspected else ""
     safe_headers = {k: (_digest(v) if k in SECRET_HEADERS else v) for k, v in lowered.items()}
-    args, args_kept, respelled = _request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected))
+    args, args_kept, respelled, lines = _request_args(raw_query, body_text, content_type, fields, any_json=bool(inspected))
     view: dict[str, Any] = {
         "method": method.upper(),
         "path": path,
@@ -671,6 +715,8 @@ def _http_event(
     }
     if len(raw_query) > MAX_FIELD or len(query_sent) > MAX_FIELD:
         view["query_over_limit"] = True
+    if lines:
+        view["lines"] = lines[:20]
     if query_kept != query_sent or args_kept != args:
         # What ``stored_view`` puts in the place of these fields: the same without the values of
         # parameters whose names look like credentials.

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import weak_spots
-from .events import more_args, unusual_headers
+from .events import more, unusual_headers
 from .defender import prompts
 from .defender.providers import ProviderError, extract_json
 from .immune import lifecycle
@@ -38,21 +38,23 @@ ODD = 100               # strange but harmless requests for one service
 GUIDE = 9000            # characters
 TRIES = 2               # rewrites of the guide in one lesson
 WORSE = .01             # share of ordinary requests that a new guide may refuse more than the old one
-FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "_respelled", "_more")
+FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "lines", "_respelled", "_more")
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
 
 
 # ── what a service went through ───────────────────────────
 def text(view: dict[str, Any]) -> str:
     chosen = "; ".join("%s: %s" % pair for pair in sorted(unusual_headers(view).items()))
-    return f"{view.get('method', '')} {view.get('target', '')} {view.get('body') or ''}".strip() + (f" [headers {chosen}]" if chosen else "")
+    lines = ", ".join(view.get("lines") or ())
+    return f"{view.get('method', '')} {view.get('target', '')} {view.get('body') or ''}".strip() + (f" [headers {chosen}]" if chosen else "") + \
+        (f" [line breaks in {lines}]" if lines else "")
 
 
 def trimmed(view: dict[str, Any]) -> dict[str, Any]:
     """What of a request a case keeps: what rules look at, without the address and with the unusual headers only."""
     out = {k: view[k] for k in FIELDS if k in view}
     out["headers"] = unusual_headers(view)
-    out.setdefault("_more", more_args(str(view.get("body") or "")))
+    out.setdefault("_more", more(view.get("args") or (), str(view.get("body") or "")))
     return out
 
 

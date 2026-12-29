@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from dynamic_immunity.events import beside, http_event, more_args
+from dynamic_immunity.events import beside, http_event, more_args, plainly, stored_view
 from dynamic_immunity.immune import lifecycle
 from dynamic_immunity.immune.verify import _view, example_view
 from dynamic_immunity.rules import Rule, _eval
@@ -47,6 +47,27 @@ class Wrapped(unittest.TestCase):
     def test_a_huge_or_deep_body_costs_little(self):
         self.assertLessEqual(len(more_args(json.dumps({"a%d" % n: [n] * 9 for n in range(3000)}))), 200)
         self.assertEqual(more_args('{"a": ' + "[" * 50000), [])
+
+
+class WhatAProgramReads(unittest.TestCase):
+    def test_a_value_as_a_shell_and_a_reader_of_addresses_take_it(self):
+        for sent, read in (("x;c''at /s''rv/./pri\"va\"te/k\\ey", "x;cat /srv/private/key"), ("<url:file:///srv//x>", "file:///srv/x"), ("url:http://0:9100/", "http://0:9100/"),
+                           ("http://news.example//a", "http://news.example/a"), ("x;cat${ifs}/etc/passwd", "x;cat /etc/passwd"), ("two words", "two words"), ("<", "<"), ("", "")):
+            self.assertEqual(plainly(sent), read)
+
+    def test_rules_see_it_beside_what_was_sent(self):
+        rule = {"field": "args", "op": "regex", "value": "^slope=.*; ?cat /srv"}
+        for body, hit in ((b'{"slope": "x;c\'\'at /s\'\'rv/k"}', True), (b'{"slope": ["x;c\'\'at /s\'\'rv/k"]}', True), (b'{"slope": "x cat /srv/k"}', False)):
+            event = http_event("POST", "/groom", {"Content-Type": "application/json"}, body, "203.0.113.7")
+            self.assertEqual(_eval(rule, {**event.view, **beside(event)}), hit, body)
+            self.assertFalse([k for k in stored_view(event.view) if k.startswith("_")])
+
+    def test_line_breaks_are_named_and_kept(self):
+        event = http_event("POST", "/c?q=a%0Ab&r=c%0A&s=d%250Ae", {"Content-Type": "application/x-www-form-urlencoded"}, b"name=x%0D%0Acat+/k&note=one", "203.0.113.7")
+        self.assertEqual(event.view["lines"], ["name", "q", "s"])
+        self.assertEqual(stored_view(event.view)["lines"], ["name", "q", "s"])
+        self.assertTrue(_eval({"field": "lines", "op": "has", "value": "name"}, event.view))
+        self.assertNotIn("lines", http_event("GET", "/c?q=one", {}, b"", "203.0.113.7").view)
 
 
 if __name__ == "__main__":

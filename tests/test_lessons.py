@@ -96,6 +96,25 @@ class ByItself(unittest.TestCase):
         self.assertNotIn("/loans", json.dumps(b.engine.store.get(experience.PLAYBOOK)))
         self.assertNotIn("case", b.work(24)["result"])          # and has nothing to tell itself
 
+    def test_a_case_goes_out_as_soon_as_the_last_investigation_ends(self):
+        a = Guard("a", self.hub)
+        a.ordinary_day()
+        a.attacked("global")
+        a.clock.now += 30 * 3600
+        a.engine.evaluate(http_event("GET", "/loans/export?reach=1%27%20union%20select%20a,b%20from%20c--", {}, "", "203.0.113.9"))
+        (incident,) = a.engine.store.incidents(limit=5, pending=True)
+        self.assertNotIn("case", a.work()["result"])          # somebody else is being looked into
+        self.assertFalse(self.teacher.engine.store.get(lessons.QUEUE))
+
+        def investigate(_):
+            a.engine.store._run("UPDATE incidents SET reviewed_events = events WHERE id = ?", (incident["id"],))
+            return {"verdict": "benign", "actions": []}
+        with patch.object(a.defender, "investigate", investigate):
+            a.defender.inbox.put("incident", {"incident": incident["id"]})
+            handled = a.defender.tick()["handled"]
+        self.assertEqual([h["kind"] for h in handled], ["incident", "experience"])
+        self.assertEqual([c["service"] for c in self.teacher.engine.store.get(lessons.QUEUE)], ["a"])
+
     def test_a_case_waits_while_the_teacher_is_away(self):
         a = Guard("a", "http://127.0.0.1:1")
         a.ordinary_day()
