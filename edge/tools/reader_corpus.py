@@ -64,7 +64,7 @@ HOSTILE = NORMALIZE_PIECES + QUOTING + (
 )
 TYPES = ("", "", "application/json", "application/json; charset=utf-8", "application/x-www-form-urlencoded", "text/plain", "text/xml",
          "application/xml", "application/graphql", "multipart/form-data; boundary=x", "image/png", "application/octet-stream",
-         "Application/JSON", "application/x-www-form-urlencoded; json", "text/json", "urlencoded", "json", "application/vnd.api+json",
+         "Application/JSON", "application/x-www-form-urlencoded; json", "application/x-www-form-urlencoded+json", "text/json", "urlencoded", "json", "application/vnd.api+json",
          "text/plain\u00e9", " ", "application/x-www-form-URLENCODED", "application/grpc+json", "application/connect+json", "application/json; charset=utf-16",
          "text/xml; charset=UTF-16LE", "application/grpc-web+json")
 SECRET = ("Authorization", "Cookie", "Proxy-Authorization", "X-Api-Key", "X-Auth-Token", "Set-Cookie")

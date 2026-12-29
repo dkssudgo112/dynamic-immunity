@@ -431,7 +431,8 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     depend on which of these spellings a client chose. Query, form body, the fields of a multipart
     body (``fields``) and the top level of a JSON body are read; names lose a trailing ``[]``; names
     and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
-    as JSON whatever its content type says.
+    as JSON whatever its content type says, also after it was read as a form: with
+    ``application/x-www-form-urlencoded+json`` some applications do the one and some the other.
 
     Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
     weak, and that may well be one called ``token`` or ``password``. Rules that saw ``<redacted>``
@@ -443,7 +444,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
         pairs += fields
     elif "urlencoded" in content_type:
         pairs += parse_qsl(body_text[:16384], keep_blank_values=True)
-    elif ("json" in content_type or any_json) and body_text[:1] == "{":
+    if not fields and ("json" in content_type or any_json) and body_text[:1] == "{":
         try:
             data = json.loads(body_text[:16384])
         except (ValueError, RecursionError):    # before Python 3.14 deep nesting ends in RecursionError

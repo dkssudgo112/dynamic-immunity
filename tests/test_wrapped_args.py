@@ -35,6 +35,15 @@ class Wrapped(unittest.TestCase):
             event = http_event("POST", "/profile/save", {"content-type": "application/json"}, body, "203.0.113.9")
             self.assertFalse(rule.matches({**event.view, **beside(event)}), body)
 
+    def test_a_body_with_two_types_is_read_both_ways(self):
+        rule = Rule.from_dict(RULE)
+        for kind in ("application/x-www-form-urlencoded+json", "application/x-www-form-urlencoded", "application/json; x=urlencoded"):
+            for body in ('{"role": "admin"}', '{"nickname": "Al", "role": "Admin"}', "role=admin", '{"a=1&role=admin"}'):
+                event = http_event("POST", "/profile/save", {"content-type": kind}, body, "203.0.113.9")
+                self.assertTrue(rule.matches(event.view), (kind, body))
+            event = http_event("POST", "/profile/save", {"content-type": kind}, '{"role": "staff"}', "203.0.113.9")
+            self.assertFalse(rule.matches(event.view), kind)
+
     def test_a_recorded_request_is_read_the_same_way_and_nothing_more_is_stored(self):
         engine, _ = make_engine()
         event = http_event("POST", "/profile/save", {"content-type": "application/json"}, SAME[4], "203.0.113.9")
