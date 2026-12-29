@@ -1,0 +1,272 @@
+"""Experience that travels by itself: from the service that was attacked to the guide, and from the guide to every other service.
+
+    a service      its worker makes a case once an attack has settled, sends it to the teacher, takes the guide in return and writes
+                   rules with it. A new service does so after its first ordinary day, before anybody attacks it
+    the teacher    one guard that the operator chose. Its worker rewrites the guide from the cases and hands out the better one
+
+    service A ── case ──>  teacher  ── guide ──> service B
+    service B ── case ──>           ── guide ──> service A
+
+``immunity experience`` does the same steps by hand. With ``experience.auto`` the worker does them. ``experience.hub`` is the address of
+the teacher; without it a guard teaches itself. The exchange uses the signed transport of the fleet with a secret of its own
+(``IMMUNITY_EXPERIENCE_TOKEN``), because a fleet's secret can have a client blocked everywhere.
+
+A case holds recorded requests and goes to the teacher only. Services get the guide, never the cases of others. A service whose guard
+was taken over can send false cases. They cannot make a rule anywhere: a guide takes over only if it does no worse on every case on
+record, and whatever it leads to observes first, has to leave ordinary use alone and is reviewed by a second model.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from typing import Any
+
+from . import experience, notify, weak_spots
+from .rules import lint
+
+STATE, QUEUE = "experience_state", "experience_queue"
+TOKEN_ENV = "IMMUNITY_EXPERIENCE_TOKEN"
+DAY = 86400.0
+MARGIN = 3600.0             # after the observation period, so that the rules an attack led to are in force and in the case
+READY = 20                  # different ordinary requests that a guard needs before it writes rules. One page keeps up to experience.EACH
+REST = 3600.0               # after a model could not be reached
+REFRESH = 7 * DAY           # new pages alone bring new rules once a week
+WAITING, HARMS, WIDTH = 24, 40, 20_000      # cases that wait for a lesson, weaknesses in one case, characters of one request
+DEFAULTS = {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": 2}
+
+
+def settings(engine: Any) -> dict[str, Any]:
+    return {**DEFAULTS, **(engine.config.get("experience") or {})}
+
+
+def name(engine: Any) -> str:
+    from .fleet import node_name
+    return str(settings(engine)["service"] or node_name(engine))[:80]
+
+
+def token(engine: Any) -> str:
+    value = os.environ.get(TOKEN_ENV) or str(settings(engine).get("token") or "")
+    if len(value) < 32:
+        raise ValueError(f"the services need a shared secret of at least 32 characters: set {TOKEN_ENV} or experience.token, the same on all of them")
+    return value
+
+
+def seal(guide: str) -> str:
+    return hashlib.sha256(guide.encode("utf-8")).hexdigest()[:16]
+
+
+# ── cases ─────────────────────────────────────────────────
+def newest(engine: Any) -> float:
+    """When a client last got something through that is on record."""
+    return max((r["ts"] for s in weak_spots.listing(engine) if s["state"] not in ("dismissed", "cleared") for r in s["requests"] if r["passed"]), default=0.0)
+
+
+def settled(engine: Any, state: dict[str, Any]) -> bool:
+    """Whether there is something new to tell and the guard has finished working on it."""
+    last = newest(engine)
+    return last > float(state.get("told", 0)) and engine.clock() - last >= float(engine.config["learning"]["observe_seconds"]) + MARGIN \
+        and not engine.store.incidents(limit=1, pending=True)
+
+
+def accept(sent: Any) -> dict[str, Any] | None:
+    """A case from another machine, with nothing in it but what a case may hold. None if it is none."""
+    def view(one: Any) -> dict[str, Any] | None:
+        if not isinstance(one, dict) or not str(one.get("route", "")).startswith("/") or len(json.dumps(one)) > WIDTH:
+            return None
+        out = {k: v for k, v in one.items() if k in experience.FIELDS and isinstance(v, (str, int, list, dict))}
+        out["args"] = [str(a) for a in out.get("args") or [] if isinstance(a, str)]
+        out["headers"] = {str(k): str(v) for k, v in (out.get("headers") or {}).items()} if isinstance(out.get("headers"), dict) else {}
+        return out
+    if not isinstance(sent, dict) or not isinstance(sent.get("service"), str) or not sent["service"].strip():
+        return None
+    harm = []
+    for one in sent.get("harm") if isinstance(sent.get("harm"), list) else []:
+        requests = [{"view": seen, "respelled": [str(x) for x in r.get("respelled") or []][:20], "answer": r["answer"] if type(r.get("answer")) is int else None}
+                    for r in (one.get("requests") if isinstance(one, dict) and isinstance(one.get("requests"), list) else [])[:weak_spots.KEPT]
+                    if isinstance(r, dict) and (seen := view(r.get("view")))]
+        if requests:
+            harm.append({"page": str(one.get("page", ""))[:200], "kind": one["kind"] if one.get("kind") in weak_spots.KINDS else "other",
+                         "title": str(one.get("title", ""))[:600], "why": str(one.get("why", ""))[:600], "requests": requests})
+    ordinary = [seen for one in (sent.get("ordinary") if isinstance(sent.get("ordinary"), list) else [])[:600] if (seen := view(one))]
+    rules = [{"title": str(r.get("title", ""))[:200], "match": r["match"]} for r in (sent.get("rules") if isinstance(sent.get("rules"), list) else [])[:40]
+             if isinstance(r, dict) and isinstance(r.get("match"), dict)
+             and not lint({"id": "case", "title": "from a case", "surface": "server", "origin": "defender", "match": r["match"]}, allow_regex=True)]
+    return {"service": sent["service"].strip()[:80], "ordinary": ordinary, "harm": harm[:HARMS], "rules": rules} if harm and ordinary else None
+
+
+def enqueue(engine: Any, one: dict[str, Any]) -> None:
+    """A case waits for its lesson. A newer one of the same service takes the place of the older."""
+    with engine.store.atomic():
+        engine.store._run("UPDATE kv SET value = value WHERE key = ?", (QUEUE,))
+        waiting = [c for c in engine.store.get(QUEUE, []) if c["service"] != one["service"]]
+        engine.store.put(QUEUE, [*waiting, one][-WAITING:])
+
+
+# ── between machines ──────────────────────────────────────
+class Teacher:
+    """What the teacher answers. It fits behind the server of the fleet (``fleet.make_server(..., hub=Teacher(engine))``)."""
+
+    def __init__(self, engine: Any) -> None:
+        self.engine = engine
+
+    def handle(self, node: str, message: dict[str, Any]) -> dict[str, Any]:
+        reply: dict[str, Any] = {"ok": True, "taken": False, "guide": None}
+        if message.get("case") is not None:
+            one = accept(message["case"])
+            if one is None:
+                return {"ok": False, "error": "this is no case"}
+            enqueue(self.engine, one)
+            reply["taken"] = True
+            known = self.engine.store.get("experience_services", {})
+            known[one["service"]] = {"node": node, "at": self.engine.clock(), "weaknesses": len(one["harm"])}
+            self.engine.store.put("experience_services", dict(list(known.items())[-500:]))
+        book = self.engine.store.get(experience.PLAYBOOK)
+        if book and seal(book["guide"]) != message.get("have"):
+            reply["guide"] = {"text": book["guide"], "generation": book["generation"]}
+        return reply
+
+
+def exchange(engine: Any, state: dict[str, Any], send: Any = None) -> bool:
+    """Send the case that waits and take the guide if it is another. Returns whether the guide changed."""
+    from .fleet import http_sender
+    cfg, book = settings(engine), engine.store.get(experience.PLAYBOOK) or experience.blank()
+    send = send or http_sender(cfg["hub"], token(engine), name(engine), cafile=cfg["cafile"], timeout=30.0)
+    reply = send(json.dumps({"node": name(engine), "have": seal(book["guide"]), "case": state.get("case")}, ensure_ascii=False).encode("utf-8"))
+    if not isinstance(reply, dict) or not reply.get("ok"):
+        raise ValueError(f"the teacher refused the exchange: {str(reply)[:200]}")
+    if reply.get("taken"):
+        state["case"] = None
+    guide = reply.get("guide")
+    if not isinstance(guide, dict) or not isinstance(guide.get("text"), str) or not 0 < len(guide["text"]) <= experience.GUIDE:
+        return False
+    engine.store.put(experience.PLAYBOOK, {**experience.blank(), "guide": guide["text"], "generation": int(guide.get("generation") or 0), "from": cfg["hub"]})
+    return True
+
+
+# ── the worker's part ─────────────────────────────────────
+def unprepared(engine: Any, state: dict[str, Any]) -> bool:
+    """Whether this service should get rules from the guide now: it never had any, the guide is another, or it has new pages."""
+    now, since = engine.clock(), float(state.get("prepared", 0))
+    same = state.get("guide") == seal((engine.store.get(experience.PLAYBOOK) or experience.blank())["guide"])
+    if since and now - since < (REFRESH if same else DAY):
+        return False
+    first = min((row["ts"] for row in engine.store.corpus_samples("server") if row["vouched"] and row["principal"]), default=now)
+    if now - first < DAY:
+        return False                # a guard that has seen half a morning does not know what is ordinary
+    views, known = experience.ordinary(engine), set(state.get("pages") or [])
+    return len(views) >= READY and (not since or not same or any(view["route"] not in known for view in views))
+
+
+def lesson_due(engine: Any, state: dict[str, Any]) -> bool:
+    cfg = settings(engine)
+    if cfg["hub"] or not engine.store.get(QUEUE):
+        return False
+    today = state.get("lessons") or {}
+    return today.get("day") != int(engine.clock() // DAY) or today.get("n", 0) < int(cfg["lessons_per_day"])
+
+
+def turn(defender: Any, send: Any = None) -> dict[str, Any]:
+    """What the timer does. It takes no model: whatever needs one runs beside the inbox (``aside``)."""
+    engine, out = defender.engine, {}
+    cfg = settings(engine)
+    if not cfg["auto"] or not engine.config["learning"]["enabled"]:
+        return {"skipped": "experience.auto is off"}
+    state = dict(engine.store.get(STATE, {}))
+    if settled(engine, state):
+        one = experience.case(engine, name(engine))
+        state["told"] = newest(engine)
+        if one["harm"] and one["ordinary"]:
+            out["case"] = len(one["harm"])
+            if cfg["hub"]:
+                state["case"] = one
+            else:
+                enqueue(engine, one)
+    if cfg["hub"]:
+        try:
+            out["guide"] = exchange(engine, state, send)
+            state.pop("failing", None)
+        except Exception as exc:        # the teacher being away must not stop this guard. The case waits
+            out["error"] = f"{type(exc).__name__}: {exc}"[:200]
+            if engine.clock() - float(state.get("failing", 0)) >= DAY:
+                state["failing"] = engine.clock()
+                notify.emit(engine.home, "guard-failure", {"where": "experience", "error": out["error"]})
+    engine.store.put(STATE, state)
+    if engine.clock() >= float(state.get("rest", 0)) and defender.roster.usable("investigate") and (unprepared(engine, state) or lesson_due(engine, state)):
+        defender._study_due = True
+        out["started"] = True
+    return out
+
+
+def aside(defender: Any) -> dict[str, Any]:
+    """The slow part, minutes of work for a model: first the rules that protect this service, then one lesson."""
+    try:
+        out = _aside(defender)
+    except Exception as exc:
+        out = {"error": f"{type(exc).__name__}: {exc}"[:300]}
+        notify.emit(defender.engine.home, "guard-failure", {"where": "experience", "error": out["error"][:200]})
+    if "error" in out or any("error" in part for part in out.values()):
+        _keep(defender.engine, {"rest": defender.engine.clock() + REST}, ("rest",))     # a model that is away does not come back by being asked again at once
+    return out
+
+
+def _aside(defender: Any) -> dict[str, Any]:
+    engine, out = defender.engine, {}
+    state = dict(engine.store.get(STATE, {}))
+    if unprepared(engine, state):
+        book = engine.store.get(experience.PLAYBOOK) or experience.blank()
+        done = experience.foresee(defender, book)
+        out["foresight"] = done
+        if "error" not in done:
+            state.update(prepared=engine.clock(), guide=seal(book["guide"]), pages=sorted({view["route"] for view in experience.ordinary(engine)})[:500])
+            _tell(defender, "Rules were written ahead of any attack",
+                  f"{sum(r['accepted'] for r in done['rules'])} rules observe for a day and are reviewed before they refuse anybody. They follow generation "
+                  f"{book['generation']} of the guide. 'immunity antibody list' shows them.")
+            _keep(engine, state, ("prepared", "guide", "pages"))
+    if lesson_due(engine, state):
+        out["lesson"] = learn(defender, state)
+    return out
+
+
+def learn(defender: Any, state: dict[str, Any]) -> dict[str, Any]:
+    """One lesson: the oldest case that waits."""
+    engine = defender.engine
+    book, one = engine.store.get(experience.PLAYBOOK) or experience.blank(), engine.store.get(QUEUE)[0]
+    # The guide in use on this case, a rewrite and its trial on every case, at most twice.
+    if not defender._spend(2 + experience.TRIES * (2 + len(book["cases"]))):
+        return {"error": "daily runs exhausted"}
+    book = experience.study(defender.roster, book, one)
+    last = book["history"][-1]
+    if any("unavailable" in str(t.get("error", "")) for t in last["tried"]) and not last["adopted"]:
+        return {"error": "no model could be reached"}       # the case waits for another day
+    day, today = int(engine.clock() // DAY), state.get("lessons") or {}
+    state["lessons"] = {"day": day, "n": (today.get("n", 0) if today.get("day") == day else 0) + 1}
+    _keep(engine, state, ("lessons",))
+    engine.store.put(experience.PLAYBOOK, book)
+    with engine.store.atomic():
+        engine.store._run("UPDATE kv SET value = value WHERE key = ?", (QUEUE,))
+        engine.store.put(QUEUE, [c for c in engine.store.get(QUEUE, []) if c != one])
+    _tell(defender, "The guide for new services was rewritten" if last["adopted"] else "The guide for new services stays as it is",
+          f"After the case of {one['service']}, harmful requests that would get past: {last['before']['left']:.0%} before, {last['after']['left']:.0%} now. "
+          "'immunity experience' shows the guide.")
+    return {"service": one["service"], "generation": book["generation"], "adopted": last["adopted"], "before": last["before"], "after": last["after"]}
+
+
+def _keep(engine: Any, state: dict[str, Any], keys: tuple[str, ...]) -> None:
+    """Write some keys back. The timer may have changed others while a model was at work."""
+    with engine.store.atomic():
+        engine.store._run("UPDATE kv SET value = value WHERE key = ?", (STATE,))
+        engine.store.put(STATE, {**engine.store.get(STATE, {}), **{k: state[k] for k in keys}})
+
+
+def _tell(defender: Any, title: str, text: str) -> None:
+    if defender.outbox is not None:
+        defender.outbox.notify("experience", title, text, severity="info")
+
+
+def status(engine: Any) -> dict[str, Any]:
+    state, book, cfg = engine.store.get(STATE, {}), engine.store.get(experience.PLAYBOOK) or experience.blank(), settings(engine)
+    return {"auto": bool(cfg["auto"]), "teacher": cfg["hub"] or "this guard", "generation": book["generation"], "cases on record": len(book["cases"]),
+            "cases waiting for a lesson": len(engine.store.get(QUEUE, [])), "case waiting to be sent": bool(state.get("case")),
+            "rules written": state.get("prepared"), "with this guide": state.get("guide") == seal(book["guide"]), "services": engine.store.get("experience_services", {}),
+            "lessons": [{k: h[k] for k in ("service", "adopted", "before", "after")} for h in book["history"][-10:]]}

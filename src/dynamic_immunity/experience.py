@@ -36,6 +36,7 @@ EACH, SHOWN = 24, 12    # ordinary requests of one page on record, and shown to 
 RULES = 24              # rules written for one service
 ODD = 100               # strange but harmless requests for one service
 GUIDE = 9000            # characters
+TRIES = 2               # rewrites of the guide in one lesson
 WORSE = .01             # share of ordinary requests that a new guide may refuse more than the old one
 FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "_respelled")
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
@@ -218,12 +219,15 @@ def blank() -> dict[str, Any]:
     return {"format": FORMAT, "guide": prompts.GUIDE_SEED, "generation": 0, "cases": [], "sat": [], "history": []}
 
 
-def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any], tries: int = 2) -> dict[str, Any]:
-    """One generation: meet a case with the present guide, rewrite the guide from all cases, and keep the better one."""
+def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any], tries: int = TRIES) -> dict[str, Any]:
+    """One generation: meet a case with the present guide, rewrite the guide from all cases, and keep the better one.
+
+    A service that was attacked again has one case, the newer, which holds what the older did."""
     if "odd" not in new:
         new = {**new, "odd": odd(roster, new["ordinary"])}
-    guide, cases = playbook["guide"], [*playbook["cases"], new][-KEPT:]
-    sat = [*playbook["sat"], sit(roster, guide, new)][-KEPT:]
+    others = [n for n, one in enumerate(playbook["cases"]) if one["service"] != new["service"]]
+    guide, cases = playbook["guide"], [*(playbook["cases"][n] for n in others), new][-KEPT:]
+    sat = [*(playbook["sat"][n] for n in others), sit(roster, guide, new)][-KEPT:]
     record: dict[str, Any] = {"service": new["service"], "met": {k: sat[-1][k] for k in ("left", "of", "refused", "ordinary")}, "before": total(sat), "tried": [], "adopted": False}
     note = ""
     for _ in range(tries):

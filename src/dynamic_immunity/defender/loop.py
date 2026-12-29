@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, experience, knowledge, notify, owners, project, weak_spots
+from .. import dreaming, experience, knowledge, lessons, notify, owners, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import _view as stored, capability, example_view
@@ -116,14 +116,17 @@ class Defender:
         if engine.config.get("virtual_patches"):
             timers["virtual-patch"] = 60
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
+        if lessons.settings(engine)["auto"]:
+            timers["experience"] = 900
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
         self._objections: dict[str, str] = {}
-        self._repair_due = False
+        self._repair_due = self._study_due = False
         self._mending: threading.Thread | None = None
         self._counting = threading.Lock()
+        self._studied: dict[str, Any] = {}
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
@@ -138,6 +141,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'advisory-watch'")
         if "defense-review" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'defense-review'")
+        if "experience" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'experience'")
         if "virtual-patch" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'virtual-patch'")
         for name, every in self.settings["timers"].items():
@@ -165,21 +170,31 @@ class Defender:
             return {"skipped": "another worker holds the inbox"}
         with self.inbox.heartbeat(self.owner):
             summary = self._drain(max_items)
-        if self._repair_due:
+        if self._repair_due or self._study_due:
             self.inbox.release(self.owner)      # so that another worker sees to what comes in meanwhile
+            repair = self._repair_due
             result = self.mend()
-            for handled in (h for h in summary["handled"] if h["kind"] == "repair"):
-                handled["result"] = result
+            for handled in summary["handled"]:
+                if handled["kind"] == "repair" and repair:
+                    handled["result"] = result
+                elif handled["kind"] == "experience":
+                    handled["aside"] = self._studied
         return summary
 
     def mend(self) -> dict[str, Any]:
-        """Draft the repairs that are due. That takes minutes to hours, so it runs beside the inbox and not in it."""
-        self._repair_due = False
-        try:
-            return weak_spots.repair(self)
-        except Exception as exc:
-            notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
-            return {"error": f"{type(exc).__name__}: {exc}"}
+        """Draft the repairs that are due, and learn. That takes minutes to hours, so it runs beside the inbox and not in it."""
+        repair, study = self._repair_due or not self._study_due, self._study_due
+        self._repair_due = self._study_due = False
+        result: dict[str, Any] = {}
+        if study:
+            self._studied = lessons.aside(self)
+        if repair:
+            try:
+                result = weak_spots.repair(self)
+            except Exception as exc:
+                notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
+                result = {"error": f"{type(exc).__name__}: {exc}"}
+        return result
 
     def _drain(self, max_items: int) -> dict[str, Any]:
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
@@ -261,7 +276,7 @@ class Defender:
                                 configured = True
                             if configured:
                                 self._drain(3)
-                                if self._repair_due and not (self._mending and self._mending.is_alive()):
+                                if (self._repair_due or self._study_due) and not (self._mending and self._mending.is_alive()):
                                     self._mending = threading.Thread(target=self.mend, name="immunity-repair", daemon=True)
                                     self._mending.start()
                         delay = interval
@@ -420,6 +435,8 @@ class Defender:
             return changed
         if kind == "patrol":
             return self.patrol()
+        if kind == "experience":
+            return lessons.turn(self)
         if kind == "repair":
             self._repair_due = True
             return {"started": True}
@@ -588,15 +605,15 @@ class Defender:
         return hyper.train(self.engine, authors.Route(providers, reserve), require_forecast=True)
 
     # ── budget ────────────────────────────────────────────
-    def _spend(self) -> bool:
+    def _spend(self, runs: int = 1) -> bool:
         day = time.strftime("%Y-%m-%d")
         with self._counting:        # a repair spends beside the inbox
             used = self.engine.store.get("defender_runs", {})
             if used.get("day") != day:
                 used = {"day": day, "runs": 0}
-            if used["runs"] >= int(self.settings["daily_runs"]):
+            if used["runs"] + runs > int(self.settings["daily_runs"]):
                 return False
-            used["runs"] += 1
+            used["runs"] += runs
             self.engine.store.put("defender_runs", used)
         return True
 

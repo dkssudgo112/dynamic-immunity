@@ -1583,12 +1583,16 @@ def cmd_spots(args: argparse.Namespace) -> int:
 
 
 def cmd_experience(args: argparse.Namespace) -> int:
-    from . import experience
+    from . import experience, lessons
     from .defender.providers import ProviderError
     engine = _engine(args)
     book = engine.store.get(experience.PLAYBOOK) or experience.blank()
     try:
-        if args.action == "case":
+        if args.action == "status":
+            _print(lessons.status(engine))
+        elif args.action == "serve":
+            _teach(engine, args)
+        elif args.action == "case":
             _one_file(args)
             print(f"sha256 {experience.save(Path(args.files[0]), {'format': experience.FORMAT, **experience.case(engine, args.name or engine.home.parent.name)})}")
             print("The file holds recorded requests of this service. Keep it within your organization.")
@@ -1622,6 +1626,24 @@ def cmd_experience(args: argparse.Namespace) -> int:
         print(f"{exc}")
         return 1
     return 0
+
+
+def _teach(engine: Engine, args: argparse.Namespace) -> None:
+    from . import fleet, lessons
+    if lessons.settings(engine)["hub"]:
+        raise ValueError("experience.hub names another guard as the teacher. Leave it empty on the guard that teaches")
+    host, port = _host_port(args.listen or "127.0.0.1:9293")
+    server = fleet.make_server(engine, (host, port), lessons.token(engine), certfile=args.certfile or "", keyfile=args.keyfile or "", hub=lessons.Teacher(engine))
+    scheme = "https" if args.certfile else "http"
+    print(f"Teaching on {scheme}://{host}:{port}. On each service: \"experience\": {{\"auto\": true, \"hub\": \"{scheme}://THIS-MACHINE:{port}\"}}")
+    print("Cases hold recorded requests." + ("" if args.certfile else " Without --certfile anybody on the way can read them.") +
+          " 'immunity defender run' on this guard does the learning.")
+    try:
+        server.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
 
 
 def cmd_owners(args: argparse.Namespace) -> int:
@@ -2080,9 +2102,12 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("id", nargs="?", default="", help="one weak spot; without it, all of them")
     p.add_argument("--json", action="store_true")
     p = add("experience", cmd_experience, "carry what other services went through over to this one, before its first attack")
-    p.add_argument("action", nargs="?", default="show", choices=["show", "case", "learn", "save", "use", "foresee"])
+    p.add_argument("action", nargs="?", default="show", choices=["show", "status", "case", "learn", "save", "use", "foresee", "serve"])
     p.add_argument("files", nargs="*", metavar="FILE", help="a case or a playbook")
     p.add_argument("--name", default="", help="what to call this service in its case")
+    p.add_argument("--listen", default="", metavar="HOST:PORT", help="for serve: where the other services reach this guard (default 127.0.0.1:9293)")
+    p.add_argument("--certfile", default="")
+    p.add_argument("--keyfile", default="")
     p = add("owners", cmd_owners, "pages whose answers hold records of one owner, learned from the answers")
     p.add_argument("--json", action="store_true")
     p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
