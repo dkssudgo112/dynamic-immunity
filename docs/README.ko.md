@@ -107,6 +107,19 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 3. [과부하 처리](deployment.md#when-there-is-more-traffic-than-the-guard-can-judge), 백업과 복구 방법을 검토합니다. 저장된 표본에 민감한 정보가 있는지도 확인합니다.
 4. 검토를 마친 뒤 해당 홈의 `config.json`에서 `"mode": "enforce"`를 설정하고 서비스를 재시작합니다. 일부 트래픽부터 적용하고 문제가 생기면 이전 설정을 복원합니다.
 
+### 기본값이 꺼져 있는 기능 켜기
+
+아래 세 기능은 처음에는 꺼져 있습니다. 위에서부터 하나씩 켜는 순서를 권합니다. AI 모델이 두 개 연결돼 있어야 한 모델이 쓴 규칙을 다른 모델이 검토하고, 두 명 이상의 정상 이용자가 걸리는 규칙도 다시 씁니다.
+
+| 순서 | 설정 | 하는 일 | 켜기 전에 볼 것 |
+|---|---|---|---|
+| 1 | `server.owners.mode`를 `observe`로 | 응답에 남의 기록이나 관리자용 내용이 나가면 작업자에게 알립니다. AI는 쓰지 않습니다. | 프록시로 연결해야 합니다. [조건과 한계](owners.md)(영문) |
+| 2 | `server.owners.mode`를 `enforce`로 | 그런 응답을 막습니다. | 며칠 동안 `observe`로 켜 두고 `immunity spots`에 정상 업무가 섞여 있는지 봅니다. |
+| 3 | `experience.auto`를 `true`로 | 공격을 겪으면 사례를 모으고, 지침서를 고쳐 다른 서비스와 나눕니다. | 지침서를 관리할 서버 한 대를 정합니다. AI 호출이 늘어납니다. [설정 방법](defender.md#by-itself)(영문) |
+| 4 | `patch.daily`를 1 이상으로 | 뚫린 약점의 코드 수정안을 씁니다. 사람이 승인해야 반영됩니다. | 시험 명령(`patch.test_command`)을 적습니다. 1번을 켜지 않으면 다른 사람의 기록을 읽은 공격은 고치지 못합니다. [수정 절차](deployment.md#code-fixes)(영문) |
+
+가상 서비스로 잰 효과는 [경험 공유와 소유자 확인](autonomy.ko.md), [공격 뒤 소스 수정](repair.ko.md)에 있습니다. 실제 서비스에서는 아직 확인하지 않았습니다.
+
 ## 에이전트 보호
 
 `immunity install-hooks`로 Claude Code 설정을 미리 봅니다. 검토 후 `immunity install-hooks --write --scope project`로 프로젝트 설정을 백업하고 훅을 병합합니다. 훅은 도구 실행 전후에 작동합니다. 무인 실행 환경에서는 `agent.headless`가 확인 요청을 어떻게 처리하는지 검토하세요. 업그레이드 시 신뢰할 홈을 지정해 훅을 다시 등록합니다. 훅만 사용하는 경우 같은 홈에서 `immunity protect --worker`를 실행하세요.

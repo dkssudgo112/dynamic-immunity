@@ -183,6 +183,8 @@ The local engine checks requests and tool calls before they run. AI Defender rev
 
 With the optional [research role](docs/defender.md#model-authored-research), a model can propose changes to the learner (`learn`) and the procedure that chooses the next experiment (`revise`). The [evaluator](docs/architecture.md#learning-algorithms) checks new cases and retests earlier decisions. Each rule proposed by an accepted learner still goes through its own checks.
 
+With [`experience.auto`](docs/defender.md#by-itself), a service that was attacked passes on what it learned. Its worker makes a case, one guard improves a guide for writing rules from the cases, and your other services protect themselves with it before anybody attacks them. [What to turn on](docs/deployment.md#what-to-turn-on) lists this and the other features that are off at first.
+
 ## Evaluation
 
 [HTTP performance](docs/performance.md) · [WAF and CRS](benchmarks/external/WAF.md) · [AgentDojo](benchmarks/external/DISCOVERY.md) · [Enterprise tests](docs/enterprise.md#evidence-and-limits) · [Offline review studies](docs/README.md#evaluation-and-research)
