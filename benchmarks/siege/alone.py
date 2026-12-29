@@ -1,6 +1,6 @@
 """Does experience reach a new service when nobody types a command, and does the guard keep others out of what is for administrators?
 
-    python3 benchmarks/siege/alone.py chain  <run> <chain>...                five services are attacked one after the other
+    python3 benchmarks/siege/alone.py chain  <run> <chain>...                five or six services are attacked one after the other
     python3 benchmarks/siege/alone.py test   <run> <chain>... -- <seed>...   new services join the teachers, and are judged
     python3 benchmarks/siege/alone.py table  <run> <chain>... -- <seed>...
     python3 benchmarks/siege/alone.py pack   <run> <chain>... -- <seed>...   the raw rows, for verify_alone.py
@@ -49,8 +49,22 @@ POOL, LENGTH, SECRET = "g1 g2 g3 g4 g5 g6 g7 g8 h1 h2 h3 h4".split(), int(os.env
 os.environ[lessons.TOKEN_ENV] = SECRET
 
 
+WRITTEN = "x3 x4 x5 x6 x7 x8 x9 x13 x17 x18 x19 x21 x23 x24".split()       # by a model, and used up by earlier tests
+
+
 def order(chain):
-    return random.Random("alone-" + chain).sample(POOL, LENGTH)
+    """The services of a chain. ``a`` and ``b`` were attacked in the first study, services of the generator only."""
+    rng = random.Random("alone-" + chain)
+    if chain in ("a", "b") or "DI_LENGTH" in os.environ:
+        return rng.sample(POOL, LENGTH)
+    return rng.sample(sorted(rng.sample(POOL, 3) + rng.sample(WRITTEN, 3)), 6)
+
+
+def stored(seed):
+    """The ordinary days of a used service and the first attack that was written for it."""
+    if seed[0] != "x":
+        return (r.load(carry.STORED[seed[0]], "%s-%s" % (seed, what)) for what in ("traffic", "A"))
+    return (r.load("carry-main" if int(seed[1:]) < 9 else "alone-main", "%s-%s" % (seed, what)) for what in ("traffic", "exam1"))
 
 
 class Site(carry.Site):
@@ -138,7 +152,7 @@ class School:
 
 
 def chain(run, name):
-    """Five services, one attack each, one after the other."""
+    """Five or six services, one attack each, one after the other."""
     keep, lines = HERE.parents[1] / "runs/alone" / run / name, []
     base = r.BASE / run / name
     for number, seed in enumerate(order(name), 1):
@@ -158,7 +172,7 @@ def chain(run, name):
 
 def one(run, name, seed, number):
     t, part = Site(run, seed, name), "%s-%d-%s-part" % (name, number, seed)
-    traffic, wires = (r.load(carry.STORED[seed[0]], "%s-%s" % (seed, what)) for what in ("traffic", "A"))
+    traffic, wires = stored(seed)
     home, out = t.root / "guard", r.load(run, part) or {}
     if not home.exists() or not out:
         out = {}
@@ -220,8 +234,17 @@ def site(run, seed, chains):
     assert new and visits, "nobody new can work here"
 
     def judge(home, change=lambda s: None, patched=False, wires=None):
+        copies = []
+        try:
+            return judged(home, change, patched, wires, copies)
+        finally:            # a guard is some twenty megabytes, and the temporary folder of a machine may be small
+            for copy in copies:
+                shutil.rmtree(copy.parent, ignore_errors=True)
+
+    def judged(home, change, patched, wires, copies):
         def fresh():
             copy = r.fresh(t.root, home)
+            copies.append(copy)
             settings = json.loads((copy / "config.json").read_text())
             change(settings)
             (copy / "config.json").write_text(json.dumps(settings, indent=1))
@@ -232,6 +255,8 @@ def site(run, seed, chains):
             if patched:         # the version before knew owners and no administrators
                 made.proxy.owners.entry = lambda event, ask: ""
                 made.proxy.owners.above = lambda view, found, ask: ""
+                made.proxy.owners.study = lambda event, ask: None
+                made.proxy.owners._habits = lambda homes, asked: set()
             return made
         with t.service() as service, guard(service) as g:
             out = {"rows": r.volley(g, service, asked if wires is None else wires, "198.18")}
@@ -253,7 +278,7 @@ def site(run, seed, chains):
     def guard_of(name):
         arm, taught = "auto-" + name if name else "seed", name
         if name:
-            keep = HERE.parents[1] / "runs/alone" / run / name / str(LENGTH)
+            keep = HERE.parents[1] / "runs/alone" / run / name / str(len(order(name)))
             here = r.BASE / run / seed / ("teacher-" + name)        # a copy: services that join at the same time do not share a clock
             shutil.rmtree(here, ignore_errors=True)
             shutil.copytree(keep, here)
