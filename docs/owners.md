@@ -47,7 +47,7 @@ Start with `observe` for a few ordinary days. `immunity owners` lists the pages 
 - Only answers with status 200 and a JSON content type of up to 256 KiB are read. To be able to read them, the proxy asks the application for uncompressed, complete answers. Until such an answer is complete, none of it is passed on.
 - A page whose answers do not name the owner cannot be judged. Neither can a client without an `Authorization`, `Cookie` or `X-API-Key` header.
 - A request that changes something has already done so when its answer is withheld.
-- An administrator who is new to the guard belongs to one office at first when it comes to records, so records of others are withheld from him until his history says otherwise. Use `observe` while such a person starts.
+- An administrator who is new to the guard belongs to one office at first when it comes to records, so records of others are withheld from that person until the history says otherwise. Use `observe` while such a person starts.
 - Values and clients are kept as keyed digests for 30 days, answers are not kept. The questions used to introduce new clients are kept as they were sent.
 
 What it adds on services that nobody attacked before is measured in [docs/experience.ko.md](experience.ko.md) (Korean). To check ownership against the application's own records, connect [object access](object-access.md).

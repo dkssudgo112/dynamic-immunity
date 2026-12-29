@@ -9,7 +9,7 @@ from dynamic_immunity import cli, experience, weak_spots
 from dynamic_immunity.defender import prompts
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import ProviderError, Roster
-from dynamic_immunity.events import http_event, stored_view
+from dynamic_immunity.events import http_event, stored_view, unusual_headers
 from dynamic_immunity.immune import lifecycle
 
 from test_defender import Scripted
@@ -88,6 +88,10 @@ class Case(unittest.TestCase):
         self.assertEqual(harm["requests"][0]["view"]["headers"], {"x-role": "admin"})
         self.assertIn("[headers x-role: admin]", experience._harm(harm))
         self.assertNotIn("secret", json.dumps(harm))
+
+    def test_a_header_that_may_hold_a_credential_is_named_without_its_value(self):
+        view = http_event("GET", "/", {"X-Session-Token": "s3cr3t", "X-Auth": "s3cr3t", "X-Shop-Key": "s3cr3t", "X-Keyboard": "qwerty", "X-Role": "admin"}, "", "203.0.113.9").view
+        self.assertEqual(unusual_headers(view), {"x-session-token": "<redacted>", "x-auth": "<redacted>", "x-shop-key": "<redacted>", "x-keyboard": "qwerty", "x-role": "admin"})
 
     def test_a_page_has_a_limited_number_of_ordinary_requests(self):
         for n in range(60):

@@ -339,8 +339,21 @@ impl Node {
     }
 }
 
-/// `rules.lookup`: through dicts only, and a missing part is None, as is a null.
-fn lookup<'a>(view: &'a Value, path: &[String]) -> Option<&'a Value> {
+/// `rules.lookup`: through dicts only, and a missing part is None, as is a null. Two fields are found beside
+/// the view (`events.beside`): `respelled`, and what a JSON body says beyond `args`, which is read as part of it.
+fn lookup<'a>(view: &'a Value, path: &[String]) -> Option<Cow<'a, Value>> {
+    if let ([only], Value::Object(members)) = (path, view) {
+        match only.as_str() {
+            "respelled" => return members.get("_respelled").filter(|value| !value.is_null()).map(Cow::Borrowed),
+            "args" => {
+                if let Some(Value::Array(more)) = members.get("_more").filter(|more| more.as_array().is_some_and(|more| !more.is_empty())) {
+                    let plain = members.get("args").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+                    return Some(Cow::Owned(Value::Array(plain.iter().chain(more).cloned().collect())));
+                }
+            }
+            _ => {}
+        }
+    }
     let mut current = view;
     for part in path {
         match current {
@@ -348,7 +361,7 @@ fn lookup<'a>(view: &'a Value, path: &[String]) -> Option<&'a Value> {
             _ => return None,
         }
     }
-    (!current.is_null()).then_some(current)
+    (!current.is_null()).then_some(Cow::Borrowed(current))
 }
 
 /// An actual value as a rule sees it: its text, and for the comparisons its number.
@@ -442,6 +455,7 @@ fn compare(order: Order, actual: f64, expected: f64) -> bool {
 impl Leaf {
     fn eval(&self, view: &Value, trace: &mut Trace) -> Outcome {
         let actual = lookup(view, &self.path);
+        let actual = actual.as_deref();
         if let Test::Exists(wanted) = &self.test {
             let exists = match actual {
                 None => false,
@@ -634,7 +648,7 @@ impl Index {
                     Err(_) => hits.extend(table.values().flatten()),
                 },
             };
-            match actual {
+            match actual.as_ref() {
                 Value::Array(items) => items.iter().for_each(&mut look),
                 value => look(value),
             }

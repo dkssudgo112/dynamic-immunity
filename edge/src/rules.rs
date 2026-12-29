@@ -324,6 +324,8 @@ fn place(name: &str, secret_headers: &[String]) -> Place {
         "has_null" => Scalar::HasNull,
         "param_names" => return Place::Known(Field::ParamNames),
         "args" => return Place::Known(Field::Args),
+        // Which parameters were sent in another spelling: the engine knows, and this reader does not say.
+        "respelled" => return Place::Hidden,
         _ => return Place::Absent,
     };
     Place::Known(Field::Scalar(scalar))

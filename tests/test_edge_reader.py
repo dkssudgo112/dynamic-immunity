@@ -205,7 +205,7 @@ class TheRustReaderReadsWhatThePythonReaderReads(unittest.TestCase):
         self.assertEqual(len(answers), 8)
         for answer in answers[:7]:
             self.assertEqual(list(json.loads(answer)), ["error"], answer)
-        self.assertEqual(list(json.loads(answers[7])), ["principals", "view", "respelled"])
+        self.assertEqual(list(json.loads(answers[7])), ["principals", "view", "respelled", "more"])
 
 
 @unittest.skipUnless(REFERENCE, "the tables are generated from Python 3.14 with Unicode 16.0.0")

@@ -490,9 +490,9 @@ def more_args(body: str) -> list[str]:
         elif isinstance(node, (str, int, float)):
             yield node
     for name, value in list(data.items())[:200]:
-        key = _INDEX.sub("", norm_text(str(name), limit=128))
+        key = _INDEX.sub("", norm_text(_whole(name), limit=128))
         if key and (isinstance(value, (list, dict)) or body[:1] != "{"):
-            out.update(f"{key}={norm_text(str(one), limit=200)}" for one, _ in zip(leaves(value, 0), range(100)))
+            out.update(f"{key}={norm_text(_whole(str(one)), limit=200)}" for one, _ in zip(leaves(value, 0), range(100)))
     return sorted(out)[:200]
 
 
@@ -510,9 +510,14 @@ _USUAL_HEADERS = frozenset((
     "traceparent", "tracestate", "x-csrf-token", "x-xsrf-token", "x-user-agent", "x-grpc-web", "content-disposition", "idempotency-key", "proxy-connection"))
 
 
+_SECRET_HEADER = re.compile(r"token|secret|passw|credential|session|signature|cookie|api-?key|(?:^|[_-])(?:key|auth|jwt|sig|otp|pin)(?:$|[_-])")
+
+
 def unusual_headers(view: dict[str, Any]) -> dict[str, str]:
-    """The headers of a request that somebody chose to send, without credentials and without what software adds by itself."""
-    return {name: str(value)[:200] for name, value in (view.get("headers") or {}).items()
+    """The headers of a request that somebody chose to send, without credentials and without what software adds by itself.
+
+    These go to models and into cases, so the value of a header that may be a credential by its name is left out."""
+    return {name: "<redacted>" if _SECRET_HEADER.search(name) else str(value)[:200] for name, value in (view.get("headers") or {}).items()
             if name not in _USUAL_HEADERS and name not in SECRET_HEADERS and not name.startswith(("sec-", "x-forwarded-", "cf-", "x-b3-", "access-control-"))}
 
 
