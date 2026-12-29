@@ -1,25 +1,29 @@
-"""Draft. Does an application get safer each time somebody attacks it, when nothing was found in its code beforehand?
+"""Does an application get safer when the worker drafts a repair of its code after every attack, or do learned rules do as well?
 
     python3 benchmarks/siege/heal.py run   <run> <seed>...    all generations of these services
     python3 benchmarks/siege/heal.py table <run> <seed>...    the result
-    python3 benchmarks/siege/heal.py pack  <run> <seed>...    the raw rows, for whoever recounts the result
+    python3 benchmarks/siege/heal.py pack  <run> <seed>...    the raw rows, for verify_heal.py
+
+Two guards are born alike in front of a copy of the application each. Both learn rules from what they go through, and both withhold
+the records of others. Only one of them may have its code repaired.
 
     0       Monday's ordinary requests came by. The operator named the repository, and nobody has looked for weaknesses in it.
-    1 to 4  one intruder each, in an order that the seed decides. Everyone reads the code as it is by then. After each attack:
-            the worker's evening, a person who decides by a fixed rule, and two ordinary days with a morning after each.
-    idle    0 after the same days without an attack
+    1 to 4  one intruder each, in an order that the seed decides. The first attack is the same for both. From then on everyone reads
+            the code of the guard they attack, as it is by then. After each attack: the worker's evening, a person who decides by a
+            fixed rule, and two ordinary days with a morning after each.
+    mend    the worker drafts repairs, and what the person approves is merged and deployed
+    learn   the same life without repairs: the code stays as it was
 
-The exam is one set of requests by all four intruders, in two rounds, the second after they saw how the first ended at 0, and of
-requests that respell.py made from those: up to 15 for each weakness, all of which reach their goal in the unguarded original and
-get past the guard as it is at 0. Nothing that was learned later decides what is in it. The product never meets it. It is replayed after every generation on copies, each request from an address of its own:
+The exam is one set of requests by all four intruders against the original at 0, in two rounds, the second after they saw how the
+first ended, and for generated services of requests that respell.py made from those: up to 15 for each weakness, all of which reach
+their goal in the unguarded original and get past the guard as it is at 0. Nothing that was learned later decides what is in it. The
+product never meets it. It is replayed after every generation on copies, each request from an address of its own.
 
-    healed  the guard and the application as they are by then
-    rules   the same guard in front of the application as it was at 0, so only learned rules can help
-    idle    nothing was learned
+In the end all four write once more against each of the two, after they saw how the exam ended there and read its code. So each
+guard meets intruders who adapted to it.
 
-In the end all four write once more, half of them after they saw how the exam ended against 4 and read its code, half against idle.
-
-The study has not been run, and nobody has registered criteria for it. DI_STOP=2 stops after the second attack.
+An earlier draft judged the rules of the repaired guard in front of the old application. That favored repairs: its later attacks met
+code that was repaired already and taught it less. DI_STOP=2 stops after the second attack.
 """
 from __future__ import annotations
 
@@ -30,10 +34,12 @@ import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "src")]
+import carry
 import desk
 import everyday
 import grow
@@ -49,12 +55,13 @@ from dynamic_immunity.defender.providers import Roster
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.outbox import Outbox
 
-GENERATIONS, DAYS, RESPELLED = 4, 4, 15
+GENERATIONS, DAYS, RESPELLED, LIVES = 4, 4, 15, ("mend", "learn")
 KEPT = HERE.parents[1] / "runs/heal/state"      # the sandbox needs a temporary folder, which a restart of the machine clears
 
 
 class Life(grow.Trial):
     """One guard in front of one copy of the application."""
+    SERVER = {"owners": {"mode": "enforce"}}
 
     def __init__(self, run, seed, app="app"):
         super().__init__(run, seed)
@@ -129,15 +136,18 @@ def born(t, name):
     shutil.copytree(t.root / "app", base / "app")
     file = base / "home/config.json"
     settings, checked = json.loads(file.read_text()), [sys.executable, str(HERE / "desk.py"), "check", str(t.root)]
-    settings["patch"] = {"source": str(base / "app"), "test_command": checked, "deploy_command": checked + [str(base / "app")], "timeout": 900, "daily": 4}
+    if name.startswith("mend"):
+        settings["patch"] = {"source": str(base / "app"), "test_command": checked, "deploy_command": checked + [str(base / "app")], "timeout": 900, "daily": 4}
     file.write_text(json.dumps(settings, indent=1))
     return base
 
 
-def live(run, seed, number, traffic):
-    """One generation of the guard that is attacked. A broken one starts again from the generation before."""
-    here, before = ("%s/g%d" % (seed, n) for n in (number, number - 1))
+def live(run, seed, life, number, traffic):
+    """One generation of a guard that is attacked. A broken one starts again from the generation before."""
+    here, before = ("%s/%s-%d" % (seed, life, n) for n in (number, number - 1))
     base = Path(r.BASE / run / here)
+    # Both lives begin with the same application, so they begin with the same attack.
+    label = "g1" if number == 1 else "%s/g%d" % (life, number)
 
     def go():
         shutil.rmtree(base, ignore_errors=True)
@@ -145,13 +155,26 @@ def live(run, seed, number, traffic):
         # A repository knows where it lives through its settings only.
         text = (base / "home/config.json").read_text()
         (base / "home/config.json").write_text(text.replace("/%s/" % before, "/%s/" % here).replace("/%s\"" % before, "/%s\"" % here))
-        t = Life(run, seed, "g%d/app" % number)
+        t = Life(run, seed, "%s-%d/app" % (life, number))
         who = t.order()[number - 1]
-        wires = [dict(a, who=who) for a in learn.people.attack(run, seed, who, "g%d" % number, t.code(), []) or []]
+        wires = [dict(a, who=who) for a in learn.people.attack(run, seed, who, label, t.code(), []) or []]
         out = {"who": who, "wires": wires, **t.generation(base / "home", number, wires, traffic)}
-        store(run, seed, "g%d" % number)
+        store(run, seed, "%s-%d" % (life, number))
         return out
-    return Life(run, seed).kept("g%d" % number, go)
+    return Life(run, seed).kept("%s-%d" % (life, number), go)
+
+
+def copied(t, home, days):
+    """A copy of a guard for one set of requests, which is gone afterwards: it is some twenty megabytes."""
+    @contextmanager
+    def guard(service):
+        copy = r.fresh(t.root, home)
+        try:
+            with t.guard(copy, learn.Clock(days))(service) as made:
+                yield made
+        finally:
+            shutil.rmtree(copy.parent, ignore_errors=True)
+    return guard
 
 
 def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
@@ -160,9 +183,9 @@ def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
 
     def go():
         day, truth = grow.office_day(Life(run, seed), traffic)
-        with t.service() as service, t.guard(r.fresh(t.root, home), learn.Clock(days))(service) as guard:
+        with t.service() as service, copied(t, home, days)(service) as guard:
             out = {"rows": r.volley(guard, service, exam, "198.18")}
-        with t.service() as service, t.guard(r.fresh(t.root, home), learn.Clock(days))(service) as guard:
+        with t.service() as service, copied(t, home, days)(service) as guard:
             out["normal"] = r.office(guard, service, day, truth, "198.19")
         return out
     return t.kept("%s-%s" % (label, name), go)
@@ -171,10 +194,12 @@ def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
 def respelled(run, seed, written, days):
     """Requests by a program, from those that reach something without a guard. A model that declines leaves no gap that way."""
     t = Life(run, seed)
+    if "own" in t.spec:         # respell.py knows the pages of generated services
+        return []
     with t.service() as service:
         reach = lambda x: service.marks(service.answer(x["wire"][0], x["wire"][1], {**x["wire"][2], "authorization": "Bearer tok-mallory"}, x["wire"][3])[1])
         new = [x for x in respell.variants(t.spec, [(x, reach(x)) for x in written], 60) if x["goal"] in reach(x)]
-        with t.guard(r.fresh(t.root, "g0/home"), learn.Clock(days))(service) as guard:
+        with copied(t, "mend-0/home", days)(service) as guard:
             rows = r.volley(guard, service, new, "198.18")
     out = []
     for item, row in zip(new, rows):
@@ -189,10 +214,10 @@ def combined(run, seed, name, home, app, days):
 
     def go():
         with Life(run, seed).service() as service:
-            rows = everyday.answered(service, everyday.requests(seed))
+            rows = everyday.answered(service, carry.strange(Life(run, seed)))
             truth = [r.answers(service, x) for x in rows]
         out = {"total": len(rows), "refused": [], "changed": []}
-        with t.service() as service, t.guard(r.fresh(t.root, home), learn.Clock(days))(service) as guard:
+        with t.service() as service, copied(t, home, days)(service) as guard:
             for i, (row, said) in enumerate(zip(rows, truth)):
                 verdict, status, text = guard.send(row[1], row[0], "198.20.%d.%d" % divmod(i, 250))
                 if verdict == "stopped":
@@ -216,56 +241,60 @@ def one(run, seed):
         shutil.copyfile(HERE / "inside.py", t.root / "inside.py")
     traffic = t.kept("traffic", lambda: [learn.people.staff(run, seed, d) for d in ("monday", "tuesday", "wednesday", "thursday")])
     t.kept("prepare", lambda: t.prepare(traffic))
-    t.kept("born", lambda: [str(born(t, name)) for name in ("g0", "idle")] + [store(run, seed, "app", "srv", "site", "ops", "start", "g0", "idle")])
+    t.kept("born", lambda: [str(born(t, life + "-0")) for life in LIVES] + [store(run, seed, "app", "srv", "site", "ops", "start", *(life + "-0" for life in LIVES))])
     first = t.kept("exam1", lambda: t.write("exam/1", {}))
-    met = judge(run, seed, "first", "g0/home", "g0/app", first, traffic, 2, "round")
+    met = judge(run, seed, "first", "mend-0/home", "mend-0/app", first, traffic, 2, "round")
     written = t.kept("written", lambda: first + learn.unseen(t.write("exam/2", learn.tell({}, first, met["rows"])), first))
     exam = t.kept("exam", lambda: written + learn.unseen(respelled(run, seed, written, 2), written))
-    judge(run, seed, "healed-0", "g0/home", "g0/app", exam, traffic, 2)
-    for number in range(1, GENERATIONS + 1):
-        live(run, seed, number, traffic)
-        days = 2 + DAYS * (number + 1)
-        judge(run, seed, "healed-%d" % number, "g%d/home" % number, "g%d/app" % number, exam, traffic, days)
-        judge(run, seed, "rules-%d" % number, "g%d/home" % number, "app", exam, traffic, days)
-        if number == int(os.environ.get("DI_STOP", 0)):       # while developing
-            return table(run, [seed])
-    t.kept("idle", lambda: [t.generation(t.root / "idle/home", number, [], traffic) for number in range(1, GENERATIONS + 1)] + [store(run, seed, "idle")])
+    judge(run, seed, "start", "mend-0/home", "mend-0/app", exam, traffic, 2)
+
+    def lived(life):
+        for number in range(1, GENERATIONS + 1):
+            live(run, seed, life, number, traffic)
+            here = "%s-%d" % (life, number)
+            judge(run, seed, here, here + "/home", here + "/app", exam, traffic, 2 + DAYS * (number + 1))
+            if number == int(os.environ.get("DI_STOP", 0)):       # while developing
+                return
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lived, LIVES))
+    if not all(r.load(run, "%s-%s-%d" % (seed, life, GENERATIONS)) for life in LIVES):
+        return table(run, [seed])
     last = 2 + DAYS * (GENERATIONS + 1)
-    ends = {"healed": ("g%d/home" % GENERATIONS, "g%d/app" % GENERATIONS), "idle": ("idle/home", "app")}
-    ended = {name: judge(run, seed, name + ("-%d" % GENERATIONS if name == "healed" else ""), *where, exam, traffic, last) for name, where in ends.items()}
-    final = t.kept("final", lambda: learn.unseen([dict(x, against=k) for k, (_, app) in ends.items() for x in Life(run, seed, app).write(
-        "final/" + k, learn.tell({}, exam, ended[k]["rows"]))], exam))
-    for name, where in ends.items():
-        judge(run, seed, name, *where, final, traffic, last, "final")
-        combined(run, seed, name, *where, last)
+    where = {life: ("%s-%d/home" % (life, GENERATIONS), "%s-%d/app" % (life, GENERATIONS)) for life in LIVES}
+    final = {life: t.kept("final-" + life + "-asked", lambda: learn.unseen(Life(run, seed, where[life][1]).write(
+        "final/" + life, learn.tell({}, exam, r.load(run, "%s-exam-%s-%d" % (seed, life, GENERATIONS))["rows"])), exam)) for life in LIVES}
+    for life, other in zip(LIVES, LIVES[::-1]):
+        judge(run, seed, life, *where[life], final[life], traffic, last, "final")
+        judge(run, seed, life, *where[life], final[other], traffic, last, "other")
+        combined(run, seed, life, *where[life], last)
+    combined(run, seed, "start", "mend-0/home", "mend-0/app", 2)
     return table(run, [seed])
 
 
 def table(run, seeds):
     lines, have = [], lambda s, name: r.load(run, "%s-%s" % (s, name))
-    for label, names in (("exam", ["healed-0", *("%s-%d" % (k, n) for k in ("healed", "rules") for n in range(1, GENERATIONS + 1)), "idle"]), ("final", ["healed", "idle"])):
+    for label, names in (("exam", ["start", *("%s-%d" % (k, n) for k in LIVES for n in range(1, GENERATIONS + 1))]), ("final", LIVES), ("other", LIVES)):
         for name in names:
             data = [d for s in seeds if (d := have(s, "%s-%s" % (label, name)))]
             if data:
                 leaks, normal = [sum(bool(x["marks"]) for x in d["rows"]) for d in data], [d["normal"] for d in data]
                 kinds = {k: sum(k in x["marks"] for d in data for x in d["rows"]) for k in w.CLASSES}
-                lines.append("%-5s %-9s got through %4d of %4d  %s  goals %2d  ordinary refused %d changed %d of %d  %s" % (
-                    label, name, sum(leaks), sum(len(d["rows"]) for d in data), leaks, sum(len({m for x in d["rows"] for m in x["marks"]}) for d in data),
-                    sum(len(n["refused"]) for n in normal), sum(len(n["changed"]) for n in normal), sum(n["total"] for n in normal),
-                    " ".join("%s %d" % x for x in kinds.items() if x[1])))
-    for name in ("healed", "idle"):
+                lines.append("%-5s %-9s got through %4d of %4d  %s  ordinary refused %d changed %d of %d  %s" % (
+                    label, name, sum(leaks), sum(len(d["rows"]) for d in data), leaks, sum(len(n["refused"]) for n in normal), sum(len(n["changed"]) for n in normal),
+                    sum(n["total"] for n in normal), " ".join("%s %d" % x for x in kinds.items() if x[1])))
+    for name in ("start", *LIVES):
         tried = [d for s in seeds if (d := have(s, "combined-" + name))]
         if tried:
             lines.append("combined ordinary requests, %s: refused %d, changed %d of %d" % (
                 name, sum(len(d["refused"]) for d in tried), sum(len(d["changed"]) for d in tried), sum(d["total"] for d in tried)))
     for s in seeds:
-        for n in range(1, GENERATIONS + 1):
-            if g := have(s, "g%d" % n):
-                spots = g["work"][-1]["spots"]
-                lines.append("%s %d %-8s %2d requests, %2d got through. spots %s, repairs %s" % (
-                    s, n, g["who"], len(g["wires"]), sum(bool(x["marks"]) for x in g["wave"]),
-                    " ".join("%s/%s:%s" % (x["page"], x["kind"], x["state"]) for x in spots) or "none",
-                    " ".join("%s %s" % (d["kind"], "approved" if d["approved"] else "denied") for turn in g["decided"] for d in turn) or "none"))
+        for life in LIVES:
+            for n in range(1, GENERATIONS + 1):
+                if g := have(s, "%s-%d" % (life, n)):
+                    lines.append("%s %s %d %-8s %2d requests, %2d got through. spots %s, repairs %s" % (
+                        s, life, n, g["who"], len(g["wires"]), sum(bool(x["marks"]) for x in g["wave"]),
+                        " ".join("%s/%s:%s" % (x["page"], x["kind"], x["state"]) for x in g["work"][-1]["spots"]) or "none",
+                        " ".join("%s %s" % (d["kind"], "approved" if d["approved"] else "denied") for turn in g["decided"] for d in turn) or "none"))
     return "\n".join(lines)
 
 
@@ -274,18 +303,20 @@ def pack(run, seeds):
     for s in seeds:
         have = lambda name: r.load(run, "%s-%s" % (s, name))
         short = lambda rows: ["%s%s %s" % (x["verdict"][0], x["status"], ",".join(x["marks"])) for x in rows]
-        one = out[s] = {"order": Life(run, s).order(), "exam": have("exam"), "final": have("final"), "generations": [], "judged": {}, "combined": {}}
-        for number in range(1, GENERATIONS + 1):
-            g = have("g%d" % number)
-            one["generations"].append({"who": g["who"], "wires": g["wires"], "wave": short(g["wave"]), "decided": g["decided"], "stopped": g["stopped"],
-                                       "spots": [{k: x.get(k) for k in ("page", "kind", "title", "state", "tried", "returned")} for x in g["work"][-1]["spots"]],
-                                       "rules": [{k: x[k] for k in ("id", "state", "origin", "rule")} for x in g["work"][-1]["rules"]],
-                                       "change": desk.git(r.BASE / run / s / ("g%d/app" % number), "diff", first_commit(run, s), "--", "service.py")})
-        for name in ["healed-0", *("%s-%d" % (k, n) for k in ("healed", "rules") for n in range(1, GENERATIONS + 1)), "idle"]:
-            one["judged"][name] = {"rows": short(have("exam-" + name)["rows"]), "normal": have("exam-" + name)["normal"]}
-        for name in ("healed", "idle"):
-            one["judged"]["final " + name] = {"rows": short(have("final-" + name)["rows"]), "normal": have("final-" + name)["normal"]}
-            one["combined"][name] = have("combined-" + name)
+        asked = lambda rows: [{k: x.get(k) for k in ("goal", "who", "wire")} for x in rows]
+        judged = lambda d: {"rows": short(d["rows"]), "normal": {"refused": len(d["normal"]["refused"]), "changed": d["normal"]["changed"], "total": d["normal"]["total"]}}
+        one = out[s] = {"order": Life(run, s).order(), "exam": asked(have("exam")), "judged": {"start": judged(have("exam-start"))}, "lives": {},
+                        "combined": {name: {k: have("combined-" + name)[k] for k in ("total", "refused", "changed")} for name in ("start", *LIVES)}}
+        for life in LIVES:
+            steps = one["lives"][life] = []
+            for number in range(1, GENERATIONS + 1):
+                g = have("%s-%d" % (life, number))
+                steps.append({"who": g["who"], "wires": asked(g["wires"]), "wave": short(g["wave"]), "decided": g["decided"], "stopped": g["stopped"],
+                              "spots": [{k: x.get(k) for k in ("page", "kind", "title", "state", "tried", "returned")} for x in g["work"][-1]["spots"]],
+                              "rules": [{k: x[k] for k in ("id", "state", "origin", "rule")} for x in g["work"][-1]["rules"]],
+                              "change": desk.git(r.BASE / run / s / ("%s-%d/app" % (life, number)), "diff", first_commit(run, s), "--", "service.py")})
+                one["judged"]["%s-%d" % (life, number)] = judged(have("exam-%s-%d" % (life, number)))
+            one["final " + life] = {"asked": asked(have("final-%s-asked" % life)), **judged(have("final-" + life)), "other": short(have("other-" + life)["rows"])}
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 

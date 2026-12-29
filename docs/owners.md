@@ -1,13 +1,14 @@
 # Whose records an answer holds
 
-`GET /orders/show?id=4` looks the same whether order 4 is the client's own or somebody else's. No rule about requests can tell them apart, however well it is written. The answers can. The Python proxy can read them and withhold the records of others, without access to the source.
+`GET /orders/show?id=4` looks the same whether order 4 is the client's own or somebody else's. No rule about requests can tell them apart, however well it is written. The answers can. Both proxies can read them and withhold the records of others, without access to the source.
 
 ## How it works
 
 1. **Learning.** For every signed-in client the proxy notes which value each field of a JSON answer had, by page. In ordinary work alice always gets `"office": "north"` and chen always gets `"office": "south"`.
-2. **Naming the owner.** A field names the owner of a page's records if at least three clients got one value each in 80% of the answers, not all of them the same, and at least one question asked in the same words got different people different values. The last condition separates `office` from fields such as `state`, whose value goes by what was asked.
+2. **Naming the owner.** A field names the owner of a page's records if at least three clients got one value each in 80% of the answers, not all of them the same, and at least one question asked in the same words got different people different values. The last condition separates `office` from fields such as `state`, whose value goes by what was asked. Where an application has no such question, habit counts as well: at least ten different questions that did not name the value, by at least three clients, and at least 95% of them got each client the same value as always. Names that rarely mean an owner need twice as many.
 3. **Judging.** An answer that carries the value of other people is withheld from a client whose own value is another. How the request was spelled makes no difference.
-4. **New clients.** When a client without a history gets such an answer, the proxy asks the application one question in that client's name, one that several others asked in the same words and that got each of them their own value. The answer tells where the client belongs and is shown to nobody.
+4. **New clients.** When a client without a history gets such an answer, the proxy asks the application one question in that client's name, one that several others asked in the same words and that got each of them their own value. The answer tells where the client belongs and is shown to nobody. An answer without any value, where everybody else finds their own, means that the client belongs to none of them.
+5. **Trying a question.** People may always name their office, as in `/list?office=north`. Then the proxy tries the question without that part, once for each of a few regulars and right after one of their own requests. If it gets every one of them their own office, it can introduce new clients from then on.
 
 ## Pages for administrators
 
@@ -17,11 +18,14 @@ Most applications tell a signed-in client its role somewhere, for example in the
 |---|---|---|
 | A page for administrators | `GET /admin/memo` answers everybody although it should not | Its path has a word such as `admin` or `backoffice`, and the application ordinarily serves it to nobody else. A page that the staff uses is open whatever its name |
 | An answer that others were refused | The staff gets 403, a guest gets the page | The application turned at least two others like the client away there and served none |
+| An answer that says whom it is for | `"audience": "admin"`, or a field called `admin_note` | Nobody else ordinarily gets it there |
 | A value that only administrators get | A list of notices holds one more with `"audience": "admin"` | Administrators got it and at least two others did not, from a question in the same words |
 
 A header that says who the client is, such as `X-Role: admin`, is refused for everybody if no ordinary client sends it. If a gateway in front adds such a header to every request, the proxy learns that it is ordinary here. It starts to judge headers after 30 ordinary answers.
 
-Not covered: a page for administrators whose name does not say so and that nobody ordinarily uses, and an application that never says who is an administrator.
+An application may never say who is an administrator. Then only strangers are kept out of pages and answers that are for administrators by their name or by their own words. A stranger was not here on an earlier day and belongs to no office of those who were. Where nothing shows who belongs together, every new client is one, a new administrator included, until the next day.
+
+Not covered: a page for administrators whose name does not say so, whose answer does not either, and that nobody ordinarily uses.
 
 ## Limits of a regular
 
@@ -43,7 +47,8 @@ Start with `observe` for a few ordinary days. `immunity owners` lists the pages 
 
 ## What to know before turning it on
 
-- Only `immunity proxy` reads answers. The Rust edge, nginx `authz` and the WSGI and ASGI adapters do not.
+- Only `immunity proxy` reads answers, in Python and as `immunity-edge proxy`. Both keep what they learned in the same tables and go on where the other stopped. nginx `authz`, `immunity-edge check` and the WSGI and ASGI adapters do not see answers.
+- The proxy asks the application questions of its own, with the credentials of the client at hand: one to introduce a new client, and one for each regular and question that it tries. They are `GET` requests to pages that people use, and nobody sees the answers.
 - Only answers with status 200 and a JSON content type of up to 256 KiB are read. To be able to read them, the proxy asks the application for uncompressed, complete answers. Until such an answer is complete, none of it is passed on.
 - A page whose answers do not name the owner cannot be judged. Neither can a client without an `Authorization`, `Cookie` or `X-API-Key` header.
 - A request that changes something has already done so when its answer is withheld.

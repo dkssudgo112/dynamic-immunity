@@ -57,6 +57,8 @@ Three server fields exist so that a rule does not depend on how a client chose t
   Rules also see values that a JSON body wraps in a list or an object (`{"scope": ["all"]}`) and a body that begins with blanks or an empty line. The Rust edge does not yet.
 - `route`: the path without path parameters (`;v=1`) and without a trailing slash, with identifiers replaced as in `path_template`.
 
+- What a rule on `args` tests besides: values that a JSON body wraps in a list or an object, and each value the way a program reads it that takes it apart: without quotes and backslashes (`x;c''at` as `x;cat`), without `/./` and doubled slashes, and without `<URL:...>` around an address. These are never stored.
+- `lines`: the names of parameters whose value goes on in another line. `args` shows the line end as a blank, but a shell starts a new command there.
 - `respelled`: the names of parameters whose value was sent in another spelling than `args` shows: in capitals, with blanks around it, or in encoded or foreign characters. `{"field": "respelled", "op": "has", "value": "stage"}` tells `stage=Open` from `stage=open`. Free text is respelled all the time, so use it only where people pick from a few choices. The Rust edge does not know this field yet, and such a rule never matches there.
 
 The built-in synthesizer writes its rules on the first two. `query`, `body` and `path_clean` are still there for rules that need the exact text.
