@@ -643,6 +643,11 @@ class Operator(Case):
         self.assertEqual(self.spot()["state"], "open")
         self.assertEqual(self.run_cli("dismiss", "weak_nothing")[0], 1)
         self.assertIn("patch.daily", self.run_cli("list")[1])
+        self.assertIn("Set server.owners.mode to observe", self.run_cli("list")[1])
+        file = Path(self.engine.home) / "config.json"
+        settings = json.loads(file.read_text()) if file.exists() else {}
+        file.write_text(json.dumps({**settings, "server": {**settings.get("server", {}), "owners": {"mode": "observe"}}}))
+        self.assertNotIn("server.owners.mode", self.run_cli("list")[1])
 
 
 if __name__ == "__main__":

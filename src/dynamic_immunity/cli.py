@@ -1580,6 +1580,8 @@ def cmd_spots(args: argparse.Namespace) -> int:
     limit = weak_spots.daily(engine)
     print("\nUp to %d repairs a day start by themselves (patch.daily)." % limit if limit else
           "\nRepairs start by hand: immunity spots repair [ID]. Set patch.daily to have them start after an attack.")
+    if ((engine.config.get("server") or {}).get("owners") or {}).get("mode", "off") == "off":
+        print("Answers with somebody else's records are not looked for, so they are missing here. Set server.owners.mode to observe.")
     return 0
 
 

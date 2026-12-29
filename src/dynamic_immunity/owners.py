@@ -31,8 +31,8 @@ An application may never say who is an administrator. Then a client that was not
 of those who were is kept out of what is for administrators by its name or by its own words, and nobody else is.
 
 People who ordinarily get records of several owners, such as administrators, are left alone. ``server.owners.mode`` is "off" (the
-default), "observe" (a crossing is reported and passed on) or "enforce". Only the Python proxy reads answers, and only JSON up to
-``MOST`` bytes. A page that does not name the owner in its answers cannot be judged this way.
+default), "observe" (a crossing is reported and passed on) or "enforce". Both proxies read answers, and only JSON up to ``MOST``
+bytes. A page that does not name the owner in its answers cannot be judged this way.
 """
 from __future__ import annotations
 

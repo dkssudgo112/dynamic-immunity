@@ -93,6 +93,7 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 - What failed once is tried again only after something new got through. When a repaired page gives way again, its spot opens again, and the next author reads that the first fix did not hold.
 - An author may find that the code withstands the requests. If any of them got through, the operator is told: one model has said so, after it had read what the client wrote.
 - The author reads the recorded requests as untrusted text. A model that may not see events gets neither the requests nor what another model wrote about them ([AI gateway](ai-gateway.md)).
+- The worker cannot tell from a request that the answer held somebody else's record. Set [`server.owners.mode`](owners.md) to `observe` or `enforce`, or such a weakness is neither listed nor repaired.
 
 Whether repairs stop more of the later attacks than learned rules do has not been measured yet.
 
