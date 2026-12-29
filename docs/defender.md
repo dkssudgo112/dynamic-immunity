@@ -95,7 +95,7 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 - The author reads the recorded requests as untrusted text. A model that may not see events gets neither the requests nor what another model wrote about them ([AI gateway](ai-gateway.md)).
 - The worker cannot tell from a request that the answer held somebody else's record. Set [`server.owners.mode`](owners.md) to `observe` or `enforce`, or such a weakness is neither listed nor repaired.
 
-Whether repairs stop more of the later attacks than learned rules do has not been measured yet.
+A [registered study](repair.ko.md) (Korean) on eight new services measured what this adds. After four attacks each, 155 instead of 1,898 requests reached their goal in the repaired applications without any guard. In front of them, learned rules and the ownership check had stopped nearly everything already, so the guard with repairs let as many adapted attacks through as the one without (57 and 58 of 1,333). A weakness that the guard had always stopped was not repaired by itself: `immunity spots repair ID` drafts a fix for it.
 
 ### Experience from other services
 
