@@ -35,6 +35,7 @@ PEOPLE, ANSWERS, AGREE = 3, 8, .8   # what it takes to call a field an owner
 OFTEN, CROSSES = 3, .3  # answers that make a home, and the share of others' records from which a client is one who gets them
 FRESH, AGAIN = 60.0, 600.0          # seconds until the record is read again, and until a client is introduced again
 KEPT = 30 * 86400.0     # an answer counts this long
+ROWS, PLENTY = 100_000, 10_000      # the newest that is read of each table, and clients whose introduction is remembered
 MIXED, MANY = "*", "!"
 
 
@@ -77,7 +78,9 @@ class Owners:
         self.key = _key(engine.home) if self.mode != "off" else b""
         self.homes: dict[str, dict[str, str]] = {}          # by client, then by name
         self.owned: dict[str, dict[str, set[str]]] = {}     # by page, then by field: clients who get several owners' records there
-        self.introduced: dict[str, float] = {}
+        self.belong: dict[str, set[str]] = {}               # every home that somebody has, by name
+        self.introduced: dict[tuple[str, str], float] = {}
+        self.told: dict[str, dict[str, str]] = {}           # what the application said about a new client
         self.fair: dict[str, list[tuple[str, str]]] = {}
         self.read_at = -FRESH
 
@@ -114,7 +117,7 @@ class Owners:
             return
         by_name: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
         by_page: dict[tuple[str, str], dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
-        for r in self.engine.store._all("SELECT page, field, who, value, n FROM owner_answers"):
+        for r in self.engine.store._all("SELECT page, field, who, value, n FROM owner_answers ORDER BY seen DESC LIMIT ?", (ROWS,)):
             by_name[r["who"], name(r["field"])][r["value"]] += r["n"]
             by_page[r["page"], r["field"]][r["who"]][r["value"]] += r["n"]
         homes: dict[str, dict[str, str]] = defaultdict(dict)
@@ -148,15 +151,18 @@ class Owners:
             if len(at_home) >= PEOPLE and len({homes[who][called] for who in at_home}) > 1 and total >= ANSWERS and sum(at_home.values()) >= AGREE * total:
                 owned[page][field] = {who for who, seen in people.items() if sum(seen.values()) >= OFTEN
                                       and (who not in at_home or at_home[who] < (1 - CROSSES) * sum(seen.values()))}
-        for who, known in self.homes.items():       # an introduction says more than what a client has asked for since
-            if who in self.introduced:
-                homes[who] = {**homes.get(who, {}), **known}
-        self.homes, self.owned, self.read_at = dict(homes), dict(owned), now
+        for who, known in self.told.items():        # an introduction says more than what a client has asked for since
+            homes[who] = {**homes.get(who, {}), **known}
+        belong: dict[str, set[str]] = defaultdict(set)
+        for known in homes.values():
+            for called, value in known.items():
+                belong[called].add(value)
+        self.homes, self.owned, self.belong, self.read_at = dict(homes), dict(owned), dict(belong), now
 
     def _asked(self) -> dict[tuple[str, str], dict[str, str]]:
         """What each question got whom, by the words of the question and the field of the answer."""
         asked: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
-        for r in self.engine.store._all("SELECT target, field, who, value FROM owner_asked"):
+        for r in self.engine.store._all("SELECT target, field, who, value FROM owner_asked ORDER BY seen DESC LIMIT ?", (ROWS,)):
             asked[r["target"], r["field"]][r["who"]] = r["value"]
         return asked
 
@@ -185,31 +191,39 @@ class Owners:
     def introduce(self, who: str, called: str, ask: Callable[[str], str | None]) -> None:
         """Let the application say who a new client is: a question that others asked in the same words and got their own from."""
         now = self.engine.clock()
-        if now - self.introduced.get(who, -AGAIN) < AGAIN:
-            return
-        self.introduced[who] = now
-        for target, field in self.fair.get(called, [])[:3]:
+        with self.lock:
+            if now - self.introduced.get((who, called), -AGAIN) < AGAIN:
+                return
+            if len(self.introduced) >= PLENTY:
+                self.introduced.clear()
+                self.told.clear()
+            self.introduced[who, called] = now
+            questions = self.fair.get(called, [])[:3]
+        for target, field in questions:
             values = fields(ask(target) or "").get(field, set())
             if len(values) == 1:
-                self.homes.setdefault(who, {})[called] = self.digest(called, next(iter(values)))
+                with self.lock:
+                    self.homes.setdefault(who, {})[called] = self.told.setdefault(who, {})[called] = self.digest(called, next(iter(values)))
                 return
 
     def crossing(self, view: dict[str, Any], found: dict[str, set[str]], ask: Callable[[str], str | None]) -> str:
         """The field that gives somebody else's records away, or an empty string."""
+        who = self.digest(identity(view))
         with self.lock:
             self.read()
-            here = self.owned.get(str(view.get("route", "")), {})
-            who = self.digest(identity(view))
-            for field, several in here.items():
-                if field not in found or who in several:
-                    continue
-                called = name(field)
-                if called not in self.homes.get(who, {}):
-                    self.introduce(who, called, ask)
+            here = {field: name(field) for field, several in self.owned.get(str(view.get("route", "")), {}).items() if field in found and who not in several}
+        for field, called in here.items():
+            values = {self.digest(called, value) for value in found[field]}
+            with self.lock:
+                others = values & self.belong.get(called, set())
                 home = self.homes.get(who, {}).get(called)
-                others = {known[called] for one, known in self.homes.items() if one != who and called in known} - {home}
-                if home and others & {self.digest(called, value) for value in found[field]}:
-                    return field
+            if others and home is None:
+                # The application may take its time to answer, and other clients do not wait for that.
+                self.introduce(who, called, ask)
+                with self.lock:
+                    home = self.homes.get(who, {}).get(called)
+            if home and others - {home}:
+                return field
         return ""
 
     def judge(self, event: Any, ordinary: bool, text: bytes, ask: Callable[[str], str | None]) -> str:

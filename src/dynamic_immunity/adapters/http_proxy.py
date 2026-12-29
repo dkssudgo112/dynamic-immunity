@@ -441,7 +441,8 @@ class GuardHandler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             return None
         try:
-            conn.request("GET", target, headers={k: v for k, v in self._upstream_headers().items() if k.lower() != "content-type"})
+            conn.request("GET", target, headers={k: v for k, v in self._upstream_headers().items()
+                                                 if k.lower() != "content-type" and not k.lower().startswith("if-")})
             response = conn.getresponse()
             return response.read(owners.MOST).decode("utf-8", "replace") if response.status == 200 else None
         except (OSError, http.client.HTTPException, ValueError):
