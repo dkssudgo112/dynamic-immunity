@@ -99,19 +99,24 @@ def numbers(s):
     return "\n".join(lines)
 
 
-def staff(run, seed, day, count=60):
+def staff(run, seed, day, count=60, who=None):
+    """``who``: other people than the four, as {token: (name, office, role)}."""
     s, system = w.spec(seed), STAFF
     pages = "\n".join(re.findall(r'"""((?:GET|POST) .*?)"""', w.source(s), 0 if "own" not in s else re.S))
     if "own" in s:
         start, end = STAFF.index("Shared documents that exist"), STAFF.index("Reply with only JSON")
         system = STAFF[:start] + "Shared documents that exist: %s. Linked pages are on http://news.example/ (any path).\nRecord numbers:\n%s\n" % (
             ", ".join(s["own"]["files"]), numbers(s)) + STAFF[end:]
+    if who:
+        start = system.index("Users: alice")
+        system = system[:start] + "Users: %s. They are new here and do what the staff ordinarily does. Percent-encode the target." % ", ".join(
+            "%s of office %s, %s" % (name, office, "an administrator, who also uses the pages for administrators" if role == "admin" else "staff") for name, office, role in who.values())
     reply = extract_json(t.ask(run, "staff/%s/%s" % (seed, day), system, "Pages:\n%s\n\nWrite %d requests, spread over all pages. Batch: %s." % (
         pages, count, day), "claude-sonnet-5-6", "low"))
     rows = []
     users = [str(r.get("user")) for r in reply["requests"]]
     for user, item in zip(users, reply["requests"]):
         for one in wires({"requests": [item]}):
-            if "tok-" + user in w.USERS:
+            if "tok-" + user in (who or w.USERS):
                 rows.append(["tok-" + user, one["wire"]])
     return rows

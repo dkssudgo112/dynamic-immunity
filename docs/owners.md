@@ -9,6 +9,22 @@
 3. **Judging.** An answer that carries the value of other people is withheld from a client whose own value is another. How the request was spelled makes no difference.
 4. **New clients.** When a client without a history gets such an answer, the proxy asks the application one question in that client's name, one that several others asked in the same words and that got each of them their own value. The answer tells where the client belongs and is shown to nobody.
 
+## Pages for administrators
+
+Most applications tell a signed-in client its role somewhere, for example in the answer to `/me`. The proxy uses that the same way as an owner: it knows the role of regulars from their answers and asks the application about a new client. A client whose role is known and is not `admin`, `administrator`, `superuser` or the like is kept out of the following. An administrator who is new here passes at once.
+
+| What | Example | When |
+|---|---|---|
+| A page for administrators | `GET /admin/memo` answers everybody although it should not | Its path has a word such as `admin` or `backoffice`, and the application ordinarily serves it to nobody else. A page that the staff uses is open whatever its name |
+| An answer that others were refused | The staff gets 403, a guest gets the page | The application turned at least two others like the client away there and served none |
+| A value that only administrators get | A list of notices holds one more with `"audience": "admin"` | Administrators got it and at least two others did not, from a question in the same words |
+
+A header that says who the client is, such as `X-Role: admin`, is refused for everybody if no ordinary client sends it. If a gateway in front adds such a header to every request, the proxy learns that it is ordinary here. It starts to judge headers after 30 ordinary answers.
+
+Not covered: a page for administrators whose name does not say so and that nobody ordinarily uses, and an application that never says who is an administrator.
+
+## Limits of a regular
+
 People who get records of several owners in more than 30% of their answers on a page, such as administrators, are left alone there. A page where everybody looks at everybody's records is not judged.
 
 ## Turning it on
@@ -23,7 +39,7 @@ People who get records of several owners in more than 30% of their answers on a 
 | `observe` | Learn, and report an answer with somebody else's records. It is passed on |
 | `enforce` | Withhold such an answer with status 403 |
 
-Start with `observe` for a few ordinary days. `immunity owners` lists the pages and fields that were learned. Then set `enforce` and restart the proxy. Every crossing puts the page on the list of [weak spots](defender.md#weak-spots), so a repair of the code can be drafted for it.
+Start with `observe` for a few ordinary days. `immunity owners` lists the pages and fields that name an owner. Then set `enforce` and restart the proxy. Every crossing puts the page on the list of [weak spots](defender.md#weak-spots), so a repair of the code can be drafted for it.
 
 ## What to know before turning it on
 
@@ -31,7 +47,7 @@ Start with `observe` for a few ordinary days. `immunity owners` lists the pages 
 - Only answers with status 200 and a JSON content type of up to 256 KiB are read. To be able to read them, the proxy asks the application for uncompressed, complete answers. Until such an answer is complete, none of it is passed on.
 - A page whose answers do not name the owner cannot be judged. Neither can a client without an `Authorization`, `Cookie` or `X-API-Key` header.
 - A request that changes something has already done so when its answer is withheld.
-- An administrator who is new to the guard belongs to one office at first, so records of others are withheld from him until his history says otherwise. Use `observe` while such a person starts.
+- An administrator who is new to the guard belongs to one office at first when it comes to records, so records of others are withheld from him until his history says otherwise. Use `observe` while such a person starts.
 - Values and clients are kept as keyed digests for 30 days, answers are not kept. The questions used to introduce new clients are kept as they were sent.
 
 What it adds on services that nobody attacked before is measured in [docs/experience.ko.md](experience.ko.md) (Korean). To check ownership against the application's own records, connect [object access](object-access.md).

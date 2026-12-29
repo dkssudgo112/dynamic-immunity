@@ -703,13 +703,15 @@ List the weaknesses that a survey found or that clients showed, have them repair
 
 Carry what other services went through over to this one, before its first attack. No source is needed.
 
-`immunity experience [OPTIONS] [{show,case,learn,save,use,foresee}] [FILE ...]`
+`immunity experience [OPTIONS] [{show,status,case,learn,save,use,foresee,serve}] [FILE ...]`
 
 | Option | Behavior and values |
 |---|---|
 | `--name NAME` | What to call this service in its case |
+| `--listen HOST:PORT` | For `serve`: where other services reach this guard · Default `127.0.0.1:9293` |
+| `--certfile FILE` · `--keyfile FILE` | For `serve`: use HTTPS |
 
-`show` prints the guide. `case FILE` writes what this guard kept about its service. `learn FILE...` rewrites the guide from such cases and keeps the better version. `save FILE` and `use FILE` move the guide between services. `foresee` writes rules for this service from its ordinary requests, which observe at first. A case holds recorded requests, so keep it within your organization. [How it works](defender.md#experience-from-other-services)
+`show` prints the guide. `case FILE` writes what this guard kept about its service. `learn FILE...` rewrites the guide from such cases and keeps the better version. `save FILE` and `use FILE` move the guide between services. `foresee` writes rules for this service from its ordinary requests, which observe at first. With [`experience.auto`](defender.md#by-itself) the worker does all of this by itself: `serve` answers the other services on the guard that teaches, and `status` shows what was sent, learned and written. A case holds recorded requests, so keep it within your organization. [How it works](defender.md#experience-from-other-services)
 
 ### `owners`
 

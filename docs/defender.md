@@ -98,7 +98,41 @@ Whether repairs stop more of the later attacks than learned rules do has not bee
 
 ### Experience from other services
 
-A learned rule is tied to one page of one application, so it helps no other application. The people who build them often forget the same check again, though. `immunity experience` carries what one service went through over to the next one that the same operator runs, before anybody attacks it. The source is not needed.
+A learned rule is tied to one page of one application, so it helps no other application. The people who build them often forget the same check again, though. So what one service went through can protect the next one that the same operator runs, before anybody attacks it. The source is not needed.
+
+```mermaid
+flowchart LR
+    A["Service A is attacked"] --> C["Its worker makes a case<br/>once the attack has settled"]
+    C -->|signed exchange| T["The guard that teaches<br/>rewrites the guide"]
+    T --> Q{"Better on every case<br/>on record?"}
+    Q -->|No| K["The old guide stays"]
+    Q -->|Yes| G["New guide"]
+    G -->|signed exchange| B["The worker of service B<br/>writes rules from ordinary requests"]
+    B --> O["Observe for a day,<br/>then a second model"] --> P["Refuse"]
+```
+
+#### By itself
+
+Choose one guard to teach. It may protect a service as well. Give all guards the same secret, at least 32 characters, that is not the secret of a fleet:
+
+```bash
+export IMMUNITY_EXPERIENCE_TOKEN="$(openssl rand -hex 32)"
+```
+
+| Guard | `config.json` | Processes |
+|---|---|---|
+| Teacher | `"experience": {"auto": true}` | `immunity experience serve --listen 0.0.0.0:9293 --certfile hub.pem --keyfile hub.key` and `immunity defender run` |
+| Every service | `"experience": {"auto": true, "hub": "https://teacher.internal:9293", "service": "orders"}` | `immunity defender run`, as before |
+
+The worker then does the following every 15 minutes, and asks a model only when there is something to do.
+
+- **A case.** Once nothing new got through for the observation period and an hour, and every incident was looked at, it makes a case and sends it to the teacher. If the teacher is away, the case waits.
+- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`.
+- **Rules.** A service gets rules after its first ordinary day, again when the guide has changed (at most once a day), and once a week if it has new pages. A new service needs nothing but the address of the teacher.
+
+Without `hub` a guard teaches itself. `immunity experience status` shows what was sent, learned and written. Services get the guide only, never the cases of others. The teacher holds recorded requests of all of them, so protect it like the store.
+
+#### By hand
 
 | Step | Command | What happens |
 |---|---|---|
@@ -115,9 +149,9 @@ A learned rule is tied to one page of one application, so it helps no other appl
 
 What it adds is measured in [docs/experience.ko.md](experience.ko.md) (Korean).
 
-### Records of others
+### Records of others, and pages for administrators
 
-Somebody else's record asked for by its number looks like ordinary use. The Python proxy can learn from the answers whose records a page hands out, and withhold those of others. It is off by default: [Whose records an answer holds](owners.md).
+Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The Python proxy can learn from the answers whose records a page hands out and who is an administrator, and withhold what is not for the client. It is off by default: [Whose records an answer holds](owners.md).
 
 ## Its tools
 

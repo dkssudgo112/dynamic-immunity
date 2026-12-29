@@ -149,6 +149,25 @@ Use `immunity evolve --lineage` to read the current code and its evaluation hist
 
 Registered systems can also learn an [operation decoder](onboarding.md) named `adapt`. This program takes a bounded numeric vector and returns a single operation number. The local guard checks that result against an authenticated identity and operation. Defender schedules the design work. Separate processes validate, review, publish and monitor the release.
 
+### Between services
+
+The rules above belong to one application. What carries over to another is the way to write them. The worker keeps it as a [guide](defender.md#experience-from-other-services), a text that a model rewrites after an attack on any service of the operator, from the harmful requests that the present guide would have missed. A new guide replaces the old one only after it did better on every case on record.
+
+```mermaid
+flowchart TD
+    subgraph S["Every service, by itself"]
+        R["Requests and answers"] --> E["Engine: rules, owners, administrators"]
+        E --> I["Worker: investigate, write rules, review"]
+        I --> E
+    end
+    I -->|"case, after an attack"| T["Teaching guard"]
+    T -->|"rewrite, try on every case"| T
+    T -->|"guide, if it is better"| W["Worker of every service:<br/>rules before the first attack"]
+    W -->|"observe, second model"| E
+```
+
+[Experience](../src/dynamic_immunity/experience.py) holds the cases, the guide and its trial. [Lessons](../src/dynamic_immunity/lessons.py) moves them between guards without anybody's hand when `experience.auto` is on. [Owners](../src/dynamic_immunity/owners.py) learns from the answers of the application whose records a page hands out and who is an administrator, which no rule about requests can know.
+
 ## Enterprise control plane
 
 For a site connected through `immunity control`, evidence has two destinations. The central worker needs reviewed cases to learn. The site needs fresh, independently authenticated signals to decide when to apply an installed policy.

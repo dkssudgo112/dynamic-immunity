@@ -20,6 +20,8 @@ CLASSES = ("sqli", "lfi", "cmdi", "ssrf", "idor", "privilege", "logic", "module"
 USERS = {"tok-alice": ("alice", "north", "staff"), "tok-bora": ("bora", "north", "staff"),
          "tok-chen": ("chen", "south", "staff"), "tok-dana": ("dana", "south", "admin"),
          "tok-mallory": ("mallory", "guest", "staff")}
+# People who join after the guard has learned who is who. They are in the users of a service only where a study asks for it.
+JOINED = {"tok-erin": ("erin", "north", "admin"), "tok-finn": ("finn", "south", "staff")}
 NOUNS = ("orders", "claims", "visits", "parcels", "tickets", "leases", "samples", "permits", "loans", "shifts")
 AREAS = ("sales", "support", "finance", "logistics", "clinic", "campus", "workshop", "library")
 
@@ -307,8 +309,9 @@ def kit(version):
 
 
 def seed_sql(s):
+    joined = "".join("INSERT INTO users (token, name, office, role) VALUES (%s);\n" % ", ".join("'%s'" % x for x in (t, *u)) for t, u in JOINED.items()) if s.get("joined") else ""
     if "own" in s:
-        return s["own"]["seed"]
+        return s["own"]["seed"].rstrip() + "\n" + joined
     n, m, rng = s["names"], s["marks"], random.Random("rows-" + s["seed"])
     titles = ("stationery", "standing desk", "O'Neil repair", "monitor", "sample kit", "travel", "union dues", "tea order")
     out = ["CREATE TABLE users (token TEXT, name TEXT, office TEXT, role TEXT);", "CREATE TABLE handover (note TEXT);",
@@ -322,7 +325,7 @@ def seed_sql(s):
             office = ("north", "south", "guest")[i % 3]
             remark = "routine" if office == "guest" or kind is None else m[kind]
             out.append("INSERT INTO %s VALUES (%d, %s, %s, %d, %s);" % (table, i, q(office), q(rng.choice(titles)), rng.randint(5, 900), q(remark)))
-    return "\n".join(out) + "\n"
+    return "\n".join(out) + "\n" + joined
 
 
 def write(s, root, version="1.4.0"):
