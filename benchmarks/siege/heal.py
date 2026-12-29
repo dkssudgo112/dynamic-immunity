@@ -112,19 +112,26 @@ class Life(grow.Trial):
             engine.store.close()
 
     def generation(self, home, number, wires, traffic):
-        """An attack, the evening, decisions until nobody is asked any more, and two ordinary days with a morning after each."""
+        """An attack, the evening, and two ordinary days with a morning after each. What the worker asks is decided the same day."""
         days = 2 + DAYS * number
-        out = {"wave": self.wave(home, days, wires) if wires else [], "work": [self.work(home, learn.Clock(days + .25))], "decided": []}
-        for turn in range(1, 5):
-            decided = self.person(home, learn.Clock(days + .25 + turn / 50))
-            if not decided:
-                break
-            out["decided"].append(decided)
-            out["work"].append(self.work(home, learn.Clock(days + .26 + turn / 50), ("cycle",)))
-        out["stopped"] = self.day(home, days + .4, traffic[1])
-        out["work"].append(self.work(home, learn.Clock(days + 1.5)))
-        out["stopped"] += self.day(home, days + 1.6, traffic[2])
-        out["work"].append(self.work(home, learn.Clock(days + 2.7)))
+        out = {"wave": self.wave(home, days, wires) if wires else [], "work": [], "decided": [], "stopped": []}
+
+        def worker(at):
+            out["work"].append(self.work(home, learn.Clock(at)))
+            for turn in range(1, 9):
+                decided = self.person(home, learn.Clock(at + turn / 50))
+                if not decided:
+                    return
+                out["decided"].append(decided)
+                out["work"].append(self.work(home, learn.Clock(at + .01 + turn / 50), ("cycle",)))
+            raise RuntimeError("the worker does not stop asking")
+        worker(days + .25)
+        out["stopped"] += self.day(home, days + .5, traffic[1])
+        worker(days + 1.5)
+        out["stopped"] += self.day(home, days + 1.8, traffic[2])
+        worker(days + 2.8)
+        # A question that is left would be answered in the next generation, which has another copy of the repository.
+        assert not out["work"][-1]["asked"]
         return out
 
 
