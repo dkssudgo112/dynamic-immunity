@@ -73,8 +73,8 @@ def case(engine: Any, name: str) -> dict[str, Any]:
     """What this guard kept about its service. It holds recorded requests, so it stays with the operator."""
     harm = []
     for spot in weak_spots.listing(engine):
-        requests = [{"view": {**trimmed(r["view"]), "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"]}
-                    for r in spot["requests"] if r["passed"]]
+        requests = [{"view": {**trimmed(r["view"]), "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"],
+                     "withheld": bool(r.get("withheld"))} for r in spot["requests"] if r["passed"]]
         if requests and spot["state"] not in ("dismissed", "cleared"):
             harm.append({**{k: spot.get(k, "") for k in ("page", "kind", "title", "why")}, "requests": requests})
     rules = [{k: record["rule"][k] for k in ("title", "match")} for record in engine.store.antibodies(states=("active",))
@@ -96,7 +96,8 @@ def _harm(one: dict[str, Any], requests: list[dict[str, Any]] | None = None, lim
     lines = ["- on %s (%s): %s. %s" % (wrap(one["page"], 120), weak_spots.KINDS.get(one["kind"], one["kind"]), wrap(one["title"], 200), wrap(one["why"], 500))]
     for request in (one["requests"] if requests is None else requests)[:limit]:
         spelled = ", sent in another spelling: " + wrap(", ".join(request["respelled"]), 100) if request["respelled"] else ""
-        lines.append("    %s%s%s" % (wrap(text(request["view"]), 300), ", answer of %d bytes" % request["answer"] if request["answer"] else "", spelled))
+        lines.append("    %s%s%s%s" % (wrap(text(request["view"]), 300), ", answer of %d bytes" % request["answer"] if request["answer"] else "", spelled,
+                                       ", served by the application and held back only because of what the answer said" if request.get("withheld") else ""))
     return "\n".join(lines)
 
 

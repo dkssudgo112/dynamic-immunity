@@ -132,13 +132,14 @@ def report(engine: Any, rows: list[dict[str, Any]], *, kind: str, title: str, wh
     return out
 
 
-def crossed(engine: Any, event: Any, why: str, answer: int, *, kind: str = "owner", title: str = "records of others in the answer", passed: bool = True) -> None:
+def crossed(engine: Any, event: Any, why: str, answer: int, *, kind: str = "owner", title: str = "records of others in the answer", passed: bool = True,
+            withheld: bool = False) -> None:
     """Keep that a page gave a client what is not for it. The guard knows who the client is, so nobody has to guess (``owners``)."""
     from .events import stored_view
     page = capability(event.view)
     if not page:
         return
-    request = {"event": event.id, "ts": event.ts, "view": stored_view(event.view), "respelled": list(event.respelled), "answer": answer, "passed": passed}
+    request = {"event": event.id, "ts": event.ts, "view": stored_view(event.view), "respelled": list(event.respelled), "answer": answer, "passed": passed, "withheld": withheld}
     with engine.store.atomic():
         spot = _find(engine, page, kind)
         _describe(spot, title=title, why=why, by="owners")
@@ -149,7 +150,8 @@ def crossed(engine: Any, event: Any, why: str, answer: int, *, kind: str = "owne
             next(t for t in reversed(spot["tried"]) if t["result"] == "merged")["result"] = BROKE
             spot["state"] = "open"
         elif spot["state"] not in ("waiting", "dismissed", "repaired"):
-            spot["state"] = "open" if any(r["passed"] for r in spot["requests"]) else "suspected"
+            through = [r for r in spot["requests"] if r["passed"]]
+            spot["state"] = "suspected" if not through else "guarded" if all(r.get("withheld") or r.get("refused_now") for r in through) else "open"
         engine.store.save_weak_spot(spot, engine.clock())
 
 
@@ -197,6 +199,8 @@ def dismiss(engine: Any, identifier: str, back: bool = False) -> bool:
 # ── does it still give way? ───────────────────────────────
 def refused(engine: Any, request: dict[str, Any]) -> bool:
     """Whether the guard would stop a recorded request today, from a client it knows nothing about. Nothing is sent."""
+    if request.get("withheld") and ((engine.config.get("server") or {}).get("owners") or {}).get("mode") == "enforce":
+        return True         # the application answered, and the check for owners kept the answer back
     view = {**upgrade_view(dict(request["view"])), "_respelled": request["respelled"]}
     if engine.evaluate(Event("server", "http.request", ["ip:0.0.0.0", "fp:replay"], view, dry_run=True)).blocked:
         return True

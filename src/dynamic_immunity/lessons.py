@@ -82,7 +82,8 @@ def accept(sent: Any) -> dict[str, Any] | None:
         return None
     harm = []
     for one in sent.get("harm") if isinstance(sent.get("harm"), list) else []:
-        requests = [{"view": seen, "respelled": [str(x) for x in r.get("respelled") or []][:20], "answer": r["answer"] if type(r.get("answer")) is int else None}
+        requests = [{"view": seen, "respelled": [str(x) for x in r.get("respelled") or []][:20], "answer": r["answer"] if type(r.get("answer")) is int else None,
+                     "withheld": r.get("withheld") is True}
                     for r in (one.get("requests") if isinstance(one, dict) and isinstance(one.get("requests"), list) else [])[:weak_spots.KEPT]
                     if isinstance(r, dict) and (seen := view(r.get("view")))]
         if requests:

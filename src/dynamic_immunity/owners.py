@@ -297,7 +297,7 @@ class Owners:
 
     def _report(self, event: Any, why: str, kind: str, title: str, *, answer: int = 0, passed: bool = True) -> str:
         from . import notify, weak_spots
-        weak_spots.crossed(self.engine, event, why, answer, kind=kind, title=title, passed=passed)
+        weak_spots.crossed(self.engine, event, why, answer, kind=kind, title=title, passed=passed, withheld=self.mode == "enforce")
         notify.emit(self.engine.home, "owner-crossing", {"page": event.view.get("route", ""), "why": why, "withheld": self.mode == "enforce",
                                                          "principal": event.principals[0]})
         return why if self.mode == "enforce" else ""

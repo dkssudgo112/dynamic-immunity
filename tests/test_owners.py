@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from dynamic_immunity import cli, owners, weak_spots
+from dynamic_immunity import cli, experience, owners, weak_spots
 from dynamic_immunity.adapters.http_proxy import make_server
 
 from test_engine import make_engine
@@ -141,6 +141,15 @@ class Administrators(unittest.TestCase):
         status, text = site.get("mallory", "/closed")
         self.assertEqual((status, "administrators" in text), (403, False))
         self.assertEqual(site.get("erin", "/closed")[0], 200)
+        self.assertEqual([s["state"] for s in weak_spots.listing(site.engine) if s["page"] == "/closed"], ["guarded"])
+        weak_spots.review(site.engine)
+        self.assertEqual([s["state"] for s in weak_spots.listing(site.engine) if s["page"] == "/closed"], ["guarded"])
+        harm = experience.case(site.engine, "closed")["harm"]           # another service may not say who is an administrator
+        self.assertEqual([(h["page"], h["requests"][0]["withheld"]) for h in harm], [("/closed", True)])
+        self.assertIn("held back only because of what the answer said", experience._harm(harm[0]))
+        site.engine.config["server"]["owners"]["mode"] = "observe"
+        site.engine.bump_rules()
+        weak_spots.review(site.engine)
         self.assertEqual([s["state"] for s in weak_spots.listing(site.engine) if s["page"] == "/closed"], ["open"])
 
     def test_a_value_that_the_same_question_gets_administrators_only(self):
@@ -189,7 +198,7 @@ class Crossing(unittest.TestCase):
         self.assertEqual(site.get("mallory", "/news")[0], 200)
         self.assertEqual({site.get(who, "/orders?state=" + state)[0] for who in ("alice", "mallory") for state in ("open", "closed")}, {200})
         (spot,) = [s for s in weak_spots.listing(site.engine) if s["page"] == "/show"]
-        self.assertEqual((spot["kind"], spot["state"], len(spot["requests"])), ("owner", "open", 3))        # %69d=%31 is id=1 again
+        self.assertEqual((spot["kind"], spot["state"], len(spot["requests"])), ("owner", "guarded", 3))        # %69d=%31 is id=1 again
 
     def test_a_new_colleague_is_introduced_and_served(self):
         site = self.site()

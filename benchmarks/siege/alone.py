@@ -96,9 +96,13 @@ def tick(run, home, clock, kinds):
         for kind in kinds:
             defender.inbox.put(kind)
         for _ in range(120):
-            handled = defender.tick()["handled"]
+            passed = defender.tick()
+            if "handled" not in passed:         # a worker that stopped in the middle keeps its place for a minute and a half
+                time.sleep(20)
+                continue
+            handled = passed["handled"]
             out += [h for h in handled if h["kind"] in ("incident", "experience", "cycle") or "error" in h]
-            if any("error" in (h.get("aside") or {}) for h in handled) or any("unavailable" in json.dumps(h, default=str) for h in handled):
+            if any("error" in (h.get("aside") or {}) or h["kind"] == "incident" and (h.get("result") or {}).get("verdict") == "unreviewed" for h in handled):
                 raise RuntimeError("no model could be reached")         # such a guard is not kept, the next run makes it again
             waiting = [a for a in engine.store.antibodies(states=("observing",)) if a["note"].endswith("review unavailable")]
             if waiting:
@@ -109,6 +113,7 @@ def tick(run, home, clock, kinds):
                 "rules": [{k: a[k] for k in ("id", "state", "origin", "note", "rule")} for a in engine.store.antibodies()],
                 "spots": [{**{k: s[k] for k in ("page", "kind", "state")}, "passed": sum(q["passed"] for q in s["requests"])} for s in weak_spots.listing(engine)]}
     finally:
+        defender.inbox.release(defender.owner)
         engine.store.close()
 
 
@@ -152,20 +157,40 @@ def chain(run, name):
 
 
 def one(run, name, seed, number):
-    t = Site(run, seed, name)
+    t, part = Site(run, seed, name), "%s-%d-%s-part" % (name, number, seed)
     traffic, wires = (r.load(carry.STORED[seed[0]], "%s-%s" % (seed, what)) for what in ("traffic", "A"))
-    t.prepare(traffic)
+    home, out = t.root / "guard", r.load(run, part) or {}
+    if not home.exists() or not out:
+        out = {}
+        t.prepare(traffic)
+
+    def step(what, do):         # each is kept, so that a stop in between does not cost the ones before
+        if what not in out:
+            out[what] = do()
+            r.save(run, part, out)
     with School(run, name) as hub:
-        home, out = t.prepared("guard", hub, traffic)
-        out["wave"] = t.wave(home, 5, wires)
-        out["evening"] = t.tick(home, 5.25)
-        out["stopped"] += t.day(home, 5.4, traffic[3])
-        out["next"] = t.tick(home, 6.6)
-    waiting = Engine(r.BASE / run / name / "teacher")
-    out["sent"] = bool(waiting.store.get(lessons.QUEUE))
+        def begin():
+            t.join("guard", hub)
+            return t.tick(home, 1.6)
+        step("first", begin)
+        file = home / "config.json"         # the teacher may have another port after a stop
+        settings = json.loads(file.read_text())
+        settings["experience"]["hub"] = hub
+        file.write_text(json.dumps(settings, indent=1))
+        step("tuesday", lambda: t.day(home, 2.4, traffic[1]))
+        step("second", lambda: t.tick(home, 3.5))
+        step("wednesday", lambda: t.day(home, 3.6, traffic[2]))
+        step("third", lambda: t.tick(home, 4.7))
+        step("wave", lambda: t.wave(home, 5, wires))
+        step("evening", lambda: t.tick(home, 5.25))
+        step("thursday", lambda: t.day(home, 5.4, traffic[3]))
+        step("next", lambda: t.tick(home, 6.6))
+    teacher = r.BASE / run / name / "teacher"
+    waiting = Engine(teacher)
+    step("sent", lambda: bool(waiting.store.get(lessons.QUEUE)))
     waiting.store.close()
-    lesson = tick(run, r.BASE / run / name / "teacher", learn.Clock(number), ("experience",)) if out["sent"] else None
-    out["taught"], out["lesson"] = lesson, next((h["aside"]["lesson"] for h in (lesson or {"handled": []})["handled"] if (h.get("aside") or {}).get("lesson")), None)
+    step("taught", lambda: tick(run, teacher, learn.Clock(number), ("experience",)) if out["sent"] else {"handled": []})
+    out["lesson"] = next((h["aside"]["lesson"] for h in out["taught"]["handled"] if (h.get("aside") or {}).get("lesson")), None)
     return out
 
 
