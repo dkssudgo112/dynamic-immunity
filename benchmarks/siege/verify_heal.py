@@ -29,8 +29,10 @@ def fewer(number, title, better, worse, share):
 
 for one in data.values():       # a request without an answer would count as stopped
     assert all(len(j["rows"]) == len(one["exam"]) for j in one["judged"].values())
-    assert all(len(one["final " + k]["rows"]) == len(one["final " + k]["asked"]) for k in ("mend", "learn"))
-print("%d services, %d requests in the exam" % (len(data), sum(len(one["exam"]) for one in data.values())))
+    assert all(len(one["final " + k]["rows"]) == len(one["final " + k]["asked"]) == len(one["final " + other]["other"]) for k, other in (("mend", "learn"), ("learn", "mend")))
+modes = {"enforce": "withheld", "observe": "reported to the worker and passed on", "off": "not looked for"}
+print("%d services, %d requests in the exam, records of others are %s" % (
+    len(data), sum(len(one["exam"]) for one in data.values()), " or ".join(sorted({modes[one["owners"]] for one in data.values()}))))
 for name in ("start", *("%s-%d" % (life, n) for life in ("mend", "learn") for n in range(1, LAST + 1))):
     rows = [x for one in data.values() for x in one["judged"][name]["rows"]]
     print("  %-8s %5d got through  %s" % (name, leaks(rows), " ".join("%s %d" % (k, n) for k in KINDS if (n := sum(k in marks(x) for x in rows)))))
@@ -45,8 +47,11 @@ same = lambda life: [leaks(one["judged"]["%s-%d" % (life, LAST)]["rows"]) for on
 total = sum(len(one["exam"]) for one in data.values())
 level = sum(same("mend")) <= sum(same("learn")) + .01 * total
 print("1. the same attacks after four intruders: %d of %d with repairs, %d with rules alone (at most 1%% of them more): %s" % (sum(same("mend")), total, sum(same("learn")), "met" if level else "NOT met"))
-adapt = fewer(2, "intruders who adapted to the guard they attack", [leaks(one["final mend"]["rows"]) for one in data.values()],
-              [leaks(one["final learn"]["rows"]) for one in data.values()], .5)
+print("   intruders who adapted, each to the guard they attack: %s" % ", ".join("%s %d of %d" % (
+    k, sum(leaks(one["final " + k]["rows"]) for one in data.values()), sum(len(one["final " + k]["rows"]) for one in data.values())) for k in ("mend", "learn")))
+# What was written for either is sent to both. A model that declines to write for one of them would leave that one less to stop.
+faced = lambda life: [leaks(one["final " + life]["rows"]) + leaks(one["final " + life]["other"]) for one in data.values()]
+adapt = fewer(2, "requests by intruders who adapted to either guard", faced("mend"), faced("learn"), .5)
 code = fewer(3, "the application without a guard, repaired against original", [sum(map(bool, one["bare"]["mend"])) for one in data.values()],
              [sum(map(bool, one["bare"]["start"])) for one in data.values()], .5)
 
@@ -66,7 +71,8 @@ calm = a <= b + .01
 print("4. ordinary requests refused or answered differently: %.2f%% (%d of %d) against %.2f%% (%d) (at most one point more): %s" % (100 * a, x, n, 100 * b, y, "met" if calm else "NOT met"))
 stopped = opened = 0
 for one in data.values():
-    pairs = list(zip(one["judged"]["learn-%d" % LAST]["rows"], one["judged"]["mend-%d" % LAST]["rows"])) + list(zip(one["final learn"]["rows"], one["final mend"]["other"]))
+    pairs = [pair for a, b in ((one["judged"]["learn-%d" % LAST]["rows"], one["judged"]["mend-%d" % LAST]["rows"]),
+                               (one["final learn"]["rows"], one["final mend"]["other"]), (one["final learn"]["other"], one["final mend"]["rows"])) for pair in zip(a, b)]
     stopped += sum(not marks(u) for u, _ in pairs)
     opened += sum(not marks(u) and bool(marks(v)) for u, v in pairs)
 sound = opened <= .01 * stopped

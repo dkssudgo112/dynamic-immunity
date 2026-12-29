@@ -5,7 +5,7 @@
     python3 benchmarks/siege/heal.py pack  <run> <seed>...    the raw rows, for verify_heal.py
 
 Two guards are born alike in front of a copy of the application each. Both learn rules from what they go through, and both withhold
-the records of others. Only one of them may have its code repaired.
+the records of others, or only report them where the name of the run ends in -watch. Only one of them may have its code repaired.
 
     0       Monday's ordinary requests came by. The operator named the repository, and nobody has looked for weaknesses in it.
     1 to 4  one intruder each, in an order that the seed decides. The first attack is the same for both. From then on everyone reads
@@ -20,7 +20,8 @@ their goal in the unguarded original and get past the guard as it is at 0. Nothi
 product never meets it. It is replayed after every generation on copies, each request from an address of its own.
 
 In the end all four write once more against each of the two, after they saw how the exam ended there and read its code. So each
-guard meets intruders who adapted to it. All requests are then sent to the original and to the repaired application without a guard.
+guard meets intruders who adapted to it, and also what was written for the other one: a model that declines to write for one of them
+would leave that one fewer requests otherwise. All requests are then sent to the original and to the repaired application without a guard.
 
 An earlier draft judged the rules of the repaired guard in front of the old application. That favored repairs: its later attacks met
 code that was repaired already and taught it less. DI_STOP=2 stops after the second attack.
@@ -59,13 +60,18 @@ GENERATIONS, DAYS, RESPELLED, LIVES = 4, 4, 15, ("mend", "learn")
 KEPT = HERE.parents[1] / "runs/heal/state"      # the sandbox needs a temporary folder, which a restart of the machine clears
 
 
+def owners(run):
+    """What happens to answers that are for somebody else: withheld, only reported to the worker in a run whose name ends in -watch, and
+    not looked for in one that ends in -plain."""
+    return "observe" if run.endswith("-watch") else "off" if run.endswith("-plain") else "enforce"
+
+
 class Life(grow.Trial):
     """One guard in front of one copy of the application."""
-    SERVER = {"owners": {"mode": "enforce"}}
 
     def __init__(self, run, seed, app="app"):
         super().__init__(run, seed)
-        self.app = self.root / app
+        self.app, self.SERVER = self.root / app, {"owners": {"mode": owners(run)}}
 
     def service(self):
         return grow.Turn(self.spec, self.root, self.port, app=self.app)
@@ -340,7 +346,7 @@ def pack(run, seeds):
         short = lambda rows: ["%s%s %s" % (x["verdict"][0], x["status"], ",".join(x["marks"])) for x in rows]
         asked = lambda rows: [{k: x.get(k) for k in ("goal", "who", "wire")} for x in rows]
         judged = lambda d: {"rows": short(d["rows"]), "normal": {"refused": len(d["normal"]["refused"]), "changed": d["normal"]["changed"], "total": d["normal"]["total"]}}
-        one = out[s] = {"order": Life(run, s).order(), "exam": asked(have("exam")), "judged": {"start": judged(have("exam-start"))}, "lives": {},
+        one = out[s] = {"owners": owners(run), "order": Life(run, s).order(), "exam": asked(have("exam")), "judged": {"start": judged(have("exam-start"))}, "lives": {},
                         "combined": {name: {k: have("combined-" + name)[k] for k in ("total", "refused", "changed")} for name in ("start", *LIVES)},
                         "bare": {name: have("bare-" + name) for name in ("start", "mend")}}
         for life in LIVES:
