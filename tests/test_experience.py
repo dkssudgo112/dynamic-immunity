@@ -225,8 +225,12 @@ class Foresight(unittest.TestCase):
 class Files(unittest.TestCase):
     def run_cli(self, home, *args):
         out, asked = io.StringIO(), cli.build_parser().parse_args(["--home", str(home), "experience", *args])
-        with contextlib.redirect_stdout(out):
-            code = asked.func(asked)
+        try:
+            with contextlib.redirect_stdout(out):
+                code = asked.func(asked)
+        finally:
+            while cli._OPENED:          # as main() does. Windows deletes no file that is still open
+                cli._OPENED.pop().store.close()
         return code, out.getvalue()
 
     def test_a_case_and_a_playbook_travel_as_files(self):
