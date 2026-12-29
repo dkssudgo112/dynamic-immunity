@@ -159,6 +159,7 @@ class Defender:
         from .. import edge
         try:
             edge.verify(self.engine, self.engine.home / edge.DIR_NAME / edge.SHADOW_NAME)
+            edge.crossings(self.engine, self.engine.home / edge.DIR_NAME / edge.CROSSINGS_NAME)
         except Exception as exc:
             notify.emit(self.engine.home, "guard-failure", {"where": "edge-verify", "error": type(exc).__name__})
 

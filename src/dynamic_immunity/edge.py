@@ -38,6 +38,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from . import notify
@@ -49,6 +50,7 @@ DIR_NAME = "edge"
 POLICY_NAME = "policy.json"
 PASSED_NAME = "passed.jsonl"
 SHADOW_NAME = "shadow.jsonl"
+CROSSINGS_NAME = "crossings.jsonl"   # answers that were not for whoever asked, as the edge's proxy found them
 HEARTBEAT = 10.0               # the policy is rewritten at least this often, so its age says the engine is alive
 READ_AT_ONCE = 4 * 1024 * 1024
 HEAD = 256                     # bytes at the start of the file that tell one file from the next
@@ -273,6 +275,35 @@ def verify(engine: Engine, path: Path) -> dict[str, int]:
     return result
 
 
+def crossings(engine: Engine, path: Path) -> int:
+    """Take in what the edge's proxy found in answers that is not for whoever asked (``owners``), for the list of weak spots.
+
+    The edge learns from answers and judges them by itself, on the same tables of the store. It raises the alert too. What this side
+    adds is what becomes of the page: a weak spot, which a repair can be drafted for."""
+    from . import weak_spots
+    taken = 0
+    for raw in _new_lines(engine, path, "edge_crossings"):
+        try:
+            record = json.loads(raw)
+            stored, kind = record["event"], record["kind"]
+            if kind not in ("owner", "role"):
+                continue
+            event = SimpleNamespace(id=str(record["id"]), ts=float(record["ts"]), view=dict(stored["view"]), respelled=[str(x) for x in stored.get("respelled") or []])
+            weak_spots.crossed(engine, event, str(record["why"])[:400], int(record["answer"]), kind=kind, title=str(record["title"])[:200],
+                               passed=record["passed"] is True, withheld=record["withheld"] is True)
+            taken += 1
+        except Exception:       # what is in the file was copied from requests: one line that cannot be used is no reason to stop
+            continue
+    return taken
+
+
+def owners_key(engine: Engine) -> None:
+    """The key that values and clients are kept under. The edge reads it and does not make one."""
+    if ((engine.config.get("server") or {}).get("owners") or {}).get("mode") in ("observe", "enforce"):
+        from .immune.web_users import _key
+        _key(engine.home)
+
+
 def release_binary() -> Path:
     name = "immunity-edge.exe" if os.name == "nt" else "immunity-edge"
     return Path(__file__).resolve().parents[2] / "edge" / "target" / "release" / name
@@ -327,6 +358,7 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
                                 'in IMMUNITY_EDGE or in config.json ("edge": {"binary": ...})')
     directory = engine.home / DIR_NAME
     write(snapshot(engine), directory / POLICY_NAME)
+    owners_key(engine)
     command = ["proxy", "--upstream", upstream] if upstream else ["check"]
     if waf_pin:
         if not upstream:
@@ -361,6 +393,7 @@ def judge(engine: Engine, listen: tuple[str, int], *, upstream: str = "", alone:
                 try:
                     engine.sync_policy()
                     verify(engine, directory / SHADOW_NAME)
+                    crossings(engine, directory / CROSSINGS_NAME)
                 except Exception as exc:        # the edge keeps judging with the rules it has
                     if time.time() - complained >= 60:
                         complained = time.time()

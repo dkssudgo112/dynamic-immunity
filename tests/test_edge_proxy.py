@@ -1120,7 +1120,7 @@ class TheEdgeProxyAlone(unittest.TestCase):
     def test_the_counters_are_asked_for_with_a_target_that_is_no_path(self):
         counters = self.counters()
         self.assertEqual(set(counters), {"judged", "refused", "refused_from_memory", "not_judged", "not_recorded", "failed", "rules", "rules_not_portable",
-                                         "unreadable", "too_large", "timed_out", "faults", "forwarded", "upstream_failed", "upstream_reused", "tunnels", "shadow_lines"})
+                                         "unreadable", "too_large", "timed_out", "faults", "forwarded", "upstream_failed", "upstream_reused", "tunnels", "withheld", "shadow_lines"})
         # The path of that name is the application's.
         answer = self.send("GET /immunity/edge HTTP/1.1\r\nHost: shop.test\r\nX-Forwarded-For: CLIENT\r\nConnection: close\r\n\r\n")
         self.assertTrue(answer.endswith(b"application: GET /immunity/edge HTTP/1.1"), answer)

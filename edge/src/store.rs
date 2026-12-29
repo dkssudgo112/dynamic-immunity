@@ -655,4 +655,52 @@ impl Db {
         self.conn.prepare_cached("DELETE FROM corpus WHERE principal = ?")?.execute(params![principal])?;
         Ok(())
     }
+
+    // ── what the application answered whom ────────────────
+    /// `Owners._count`.
+    pub fn owner_answer(&self, page: &str, field: &str, who: &str, value: &str, now: f64) -> Outcome<()> {
+        let mut statement = self.conn.prepare_cached(
+            "INSERT INTO owner_answers (page, field, who, value, n, seen) VALUES (?, ?, ?, ?, 1, ?) \
+             ON CONFLICT(page, field, who, value) DO UPDATE SET n = n + 1, seen = excluded.seen",
+        )?;
+        statement.execute(params![page, field, who, value, now])?;
+        Ok(())
+    }
+
+    /// `Owners._asked_for`.
+    pub fn owner_asked(&self, target: &str, field: &str, who: &str, value: &str, now: f64) -> Outcome<()> {
+        let mut statement = self.conn.prepare_cached(
+            "INSERT INTO owner_asked (target, field, who, value, seen) VALUES (?, ?, ?, ?, ?) \
+             ON CONFLICT(target, field, who) DO UPDATE SET value = excluded.value, seen = excluded.seen",
+        )?;
+        statement.execute(params![target, field, who, value, now])?;
+        Ok(())
+    }
+
+    /// The values that a client got in a field of a page.
+    pub fn owner_values(&self, page: &str, field: &str, who: &str) -> Outcome<Vec<String>> {
+        let mut statement = self.conn.prepare_cached("SELECT value FROM owner_answers WHERE page = ? AND field = ? AND who = ?")?;
+        let rows = statement.query_map([page, field, who], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<String>>>()?)
+    }
+
+    pub fn owner_forget(&self, page: &str, field: &str, who: &str) -> Outcome<()> {
+        self.conn.prepare_cached("DELETE FROM owner_answers WHERE page = ? AND field = ? AND who = ?")?.execute([page, field, who])?;
+        Ok(())
+    }
+
+    /// The newest answers: page, field, client, value, and how often.
+    #[allow(clippy::type_complexity)]
+    pub fn owner_answers(&self, most: i64) -> Outcome<Vec<(String, String, String, String, i64)>> {
+        let mut statement = self.conn.prepare_cached("SELECT page, field, who, value, n FROM owner_answers ORDER BY seen DESC LIMIT ?")?;
+        let rows = statement.query_map([most], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, whole(row, 4)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// The newest questions: the words, the field of the answer, who asked, and the value.
+    pub fn owner_questions(&self, most: i64) -> Outcome<Vec<(String, String, String, String)>> {
+        let mut statement = self.conn.prepare_cached("SELECT target, field, who, value FROM owner_asked ORDER BY seen DESC LIMIT ?")?;
+        let rows = statement.query_map([most], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
 }
