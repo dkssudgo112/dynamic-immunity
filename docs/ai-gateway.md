@@ -62,7 +62,7 @@ Managed routes are strict allowlists. API data follows the role. Program inputs 
 
 | Role | Data permission | Material |
 |---|---|---|
-| `triage`, `investigate`, `review` | `events` | Selected event samples, principals, decisions, evidence, investigation tool results, and where and why the survey found the weakness a rule guards |
+| `triage`, `investigate`, `review` | `events` | Selected event samples, principals, decisions, evidence, investigation tool results, where and why the survey found the weakness a rule guards, and for `immunity experience` ordinary requests and the cases of other services |
 | `advisory` | `advisories` | Advisory, package versions, selected stack and routes |
 | `research` | `research` | Previous code, synthetic diagnostic and aggregate outcomes |
 | `adapter`, `adapter_review` | `examples` | Numeric examples and field correspondences |
