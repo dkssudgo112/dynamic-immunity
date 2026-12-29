@@ -91,6 +91,19 @@ python3 benchmarks/siege/verify_carry.py                          # recount the 
 
 A step that is finished is kept and not repeated. A generation or a guard that no model answered is not kept.
 
+## Guards that learn from each other without a command
+
+`alone.py` asks the same as `carry.py` when nobody types a command: the workers make the cases, send them to a guard that teaches, and take the guide over the signed transport. It also measures the check that keeps others out of what is for administrators. The criteria, registered before any result, and the results are in [docs/autonomy.ko.md](../../docs/autonomy.ko.md) (Korean).
+
+```bash
+export CLAUDE_CONFIG_DIR=/path/to/settings DI_ACCOUNT=/path/to/settings   # the account that is approved for security research
+python3 benchmarks/siege/alone.py chain a-run a b                 # five services are attacked one after the other; needs the requests of the studies above under runs/siege
+python3 benchmarks/siege/alone.py test  a-run a b -- t9 x9        # new services join, prepare themselves and are judged
+python3 benchmarks/siege/alone.py table a-run a b -- t9 x9
+python3 benchmarks/siege/alone.py pack  a-run a b -- t9 x9 > raw.json
+python3 benchmarks/siege/verify_alone.py raw.json                 # recount and apply the criteria without alone.py
+```
+
 ## Repairing after each attack
 
 `heal.py` asks whether the application itself gets safer when the worker drafts a repair after each attack and a person approves it by a fixed rule. The study has not been run, and its criteria are not registered. In a first look at two services, repairs drafted from attacks alone left none of 258 and none of 264 exam requests, while the rules learned in the same time left 45 and 71. The comparison favors repairs: the rules were learned in front of an application that had been repaired already, so its later attacks taught less. A study would have to let a guard without repairs go through attacks of its own. The repairs also changed the answers to 28 and 12 of 746 ordinary requests, because one refused column names in capitals and one changed how a look-up answers. The author is told now to keep accepting harmless input that the code accepts today.
