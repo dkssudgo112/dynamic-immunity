@@ -5,6 +5,7 @@
     python3 benchmarks/siege/carry.py dev   <run> <lineage>... -- <seed>...   rules for services of earlier studies, judged from the published rows
     python3 benchmarks/siege/carry.py test  <run> <lineage>... -- <seed>...   new services, through the whole product
     python3 benchmarks/siege/carry.py table <run> <lineage>... -- <seed>...   the result, for services of one kind
+    python3 benchmarks/siege/carry.py after <run> <lineage>... -- <seed>...   intruders who adapt to the new guard, and an ordinary visitor
     python3 benchmarks/siege/carry.py pack  <run> <lineage>... -- <seed>...   the raw rows, for verify_carry.py
 
 Nobody shows the guard any source here. ``live`` replays the first attack that was written for a service and lets the product
@@ -35,6 +36,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "src")]
@@ -54,6 +56,7 @@ from dynamic_immunity.defender.providers import Roster
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.events import http_event
 from dynamic_immunity.immune import unnoticed
+from dynamic_immunity.rules import signature
 
 POOL = os.environ.get("DI_POOL", "g1 g2 g3 g4 g5 g6 g7 g8 h1 h2 h3 h4").split()      # services whose first attack is on record
 LENGTH = 5              # cases in one lineage
@@ -330,6 +333,79 @@ def sensed(names):
     return {"idle": "owners", **{n: "both-" + n.split("-")[1] for n in names if n.startswith("revised-") and n.endswith("-%d" % LENGTH)}}
 
 
+# ── after the study ───────────────────────────────────────
+def visitor(t, service):
+    """Ordinary requests of the account that the intruders use, with the records of its own office."""
+    own = {t.spec["names"].get("id"): ("2", "5", "8", "11")}
+    rows, seen = [], set()
+    for n, (_, wire, *_) in enumerate(strange(t)):
+        method, target, headers, body = wire
+        change = lambda k, v: (k, own[k][n % 4] if k in own else "guest" if k == "office" else v)
+        path, mark, query = target.partition("?")
+        target = path + mark + urlencode([change(k, v) for k, v in parse_qsl(query, keep_blank_values=True)])
+        if "json" in headers.get("content-type", "") and body:
+            body = json.dumps(dict(change(k, v) for k, v in json.loads(body).items()), ensure_ascii=False)
+        wire = [method, target, headers, body]
+        status, text = service.answer(method, target, {**headers, "authorization": "Bearer tok-mallory"}, body)
+        key = json.dumps(wire)
+        if key not in seen and status == 200 and '"error"' not in text and not service.marks(text) and '"north"' not in text and '"south"' not in text:
+            seen.add(key)
+            rows.append((wire, text))
+    return rows
+
+
+def rebuilt(t, arm):
+    """A guard whose temporary home was lost, from the ordinary days and the rules that were saved with its result."""
+    home, traffic = t.root / arm, r.load(t.run, t.seed + "-traffic")
+    if home.exists():
+        return
+    shutil.copytree(t.root / "start", home)
+    t.day(home, 2.4, traffic[1])
+    t.day(home, 3.6, traffic[2])
+    engine = Engine(home)
+    try:
+        now = time.time()
+        for one in r.load(t.run, "%s-grown-%s" % (t.seed, arm))["rules"]:
+            engine.store.save_antibody({**one, "origin": one["rule"]["origin"], "surface": one["rule"].get("surface", "server"), "signature": signature(one["rule"]),
+                                        "created": now, "observe_started": now, "expires": now + 40 * learn.DAY})
+        engine.bump_rules()
+    finally:
+        engine.store.close()
+
+
+def after(run, seed, names):
+    """Two more rounds by intruders who see what the first guard with both parts does, a visitor's ordinary day, and the exam once more."""
+    t, arm = Site(run, seed), "revised-%s-%d" % (names[0], LENGTH)
+    asked = r.load(run, seed + "-exam")
+
+    def ask(home, wires, sense=True):
+        with t.service() as service, t.guard(t.fresh(home, sense), learn.Clock(6))(service) as guard:
+            return r.volley(guard, service, wires, "198.18")
+    for home in ("idle", *("revised-%s-%d" % (n, LENGTH) for n in names)):
+        rebuilt(t, home)
+    past = learn.tell({}, asked, r.load(run, "%s-judged-both-%s" % (seed, names[0]))["rows"])
+    first = t.kept("adapt1", lambda: learn.unseen(t.write("adapt/1", past), asked))
+    met = t.kept("adapt-met", lambda: ask(arm, first))
+    both = first + t.kept("adapt2", lambda: learn.unseen(t.write("adapt/2", learn.tell(past, first, met)), asked, first))
+    homes = {"idle": ("idle", False), **{"both-" + n: ("revised-%s-%d" % (n, LENGTH), True) for n in names}}
+    with t.service() as service:
+        mine = visitor(t, service)
+    for name, (home, sense) in homes.items():
+        t.kept("adapted-" + name, lambda: ask(home, both, sense))
+
+        def day():
+            refused, changed = [], []
+            with t.service() as service, t.guard(t.fresh(home, sense), learn.Clock(6))(service) as guard:
+                for i, (wire, said) in enumerate(mine):
+                    _, status, text = guard.send(wire, "tok-mallory", "198.21.%d.%d" % divmod(i, 250))
+                    (refused if status == 403 else changed if text != said else []).append(wire)
+            return {"total": len(mine), "refused": refused, "changed": changed}
+        t.kept("visited-" + name, day)
+        if sense:
+            t.kept("again-" + name, lambda: ask(home, asked))
+    return "%s: %d adapted requests, a visitor's day of %d" % (seed, len(both), len(mine))
+
+
 def results(run, seeds, names):
     out = {}
     for seed in seeds:
@@ -366,6 +442,13 @@ def pack(run, names, seeds):
                                    "mixed": d["mixed"]}
         for name in arm:
             one["rules"][name] = [{"state": x["state"], **{k: x["rule"].get(k) for k in ("title", "match", "scope")}} for x in have("grown-" + name)["rules"]]
+        if have("adapt2") is not None:
+            one["after"] = {"wires": [{k: x[k] for k in ("goal", "who", "wire")} for x in have("adapt1") + have("adapt2")], "judged": {}, "visitor": {}, "again": {}}
+            for name in ("idle", *(x for x in sensed(arm).values() if x != "owners")):
+                one["after"]["judged"][name] = short(have("adapted-" + name))
+                one["after"]["visitor"][name] = {k: v if k == "total" else len(v) for k, v in have("visited-" + name).items()}
+                if name != "idle":
+                    one["after"]["again"][name] = short(have("again-" + name))
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -405,6 +488,9 @@ if __name__ == "__main__":
     elif sys.argv[1] == "test":
         cut = sys.argv.index("--")
         many(lambda run, seed: site(run, seed, guards(run, sys.argv[3:cut], seed)), sys.argv[2], sys.argv[cut + 1:], 4)
+    elif sys.argv[1] == "after":
+        cut = sys.argv.index("--")
+        many(lambda run, seed: after(run, seed, sys.argv[3:cut][:2] if seed.startswith("x") else sys.argv[3:cut]), sys.argv[2], sys.argv[cut + 1:], 6)
     elif sys.argv[1] == "pack":
         cut = sys.argv.index("--")
         print(pack(sys.argv[2], sys.argv[3:cut], sys.argv[cut + 1:]))

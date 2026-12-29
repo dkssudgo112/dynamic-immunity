@@ -104,6 +104,20 @@ method = fewer(4, ours, final, fixed, .1) & fewer(5, ours, final, blind, .1)
 safe = calm(6, ours, final) & kept(7, ours, final)
 whole = fewer(8, ours, "both", "idle", .8) & fewer(9, others, "both", "idle", .5)
 gentle = calm(10, ours, "both") & calm(10, others, "both") & kept(11, ours, "both") & kept(11, others, "both")
+if all("after" in one for one in (*ours.values(), *others.values())):
+    good = True
+    for number, title, services in ((12, "services of the generator", ours), (13, "services that a model wrote", others)):
+        view = {s: {"exam": one["after"]["wires"], "judged": {k: {"rows": v} for k, v in one["after"]["judged"].items()}} for s, one in services.items()}
+        print("%s: %d requests by intruders who saw what the new guard does" % (title, sum(len(one["exam"]) for one in view.values())))
+        good &= fewer(number, view, "both", "idle", .5)
+        rate = lambda guard: mean([(v["refused"] + v["changed"]) / v["total"] for one in services.values() for k, v in one["after"]["visitor"].items() if k.split("-")[0] == guard])
+        a, b = rate("both"), rate("idle")
+        good &= a <= b + .01
+        print("14. ordinary requests of a visitor whom nobody knows: both %.2f%% against %.2f%% of %d: %s" % (
+            100 * a, 100 * b, sum(one["after"]["visitor"]["idle"]["total"] for one in services.values()), "met" if a <= b + .01 else "NOT met"))
+        same = [(sum(x == y for x, y in zip(rows, one["judged"][k]["rows"])), len(rows), sum(bool(marks(x)) for x in rows)) for one in services.values() for k, rows in one["after"]["again"].items()]
+        print("the exam once more with the repaired product: %d of %d answers the same, %d got through" % tuple(map(sum, zip(*same))))
+    print("The new guard also holds against intruders who adapt to it, and lets an ordinary visitor work: %s." % good)
 print("Experience protects a service that nobody attacked yet: %s." % (first and beyond and safe))
 print("It protects better with every case: %s." % (first and beyond and grows and safe))
 print("Changing the method is what helped: %s." % (first and beyond and method and safe))
