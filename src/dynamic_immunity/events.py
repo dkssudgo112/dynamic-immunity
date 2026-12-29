@@ -510,9 +510,14 @@ _USUAL_HEADERS = frozenset((
     "traceparent", "tracestate", "x-csrf-token", "x-xsrf-token", "x-user-agent", "x-grpc-web", "content-disposition", "idempotency-key", "proxy-connection"))
 
 
+_SECRET_HEADER = re.compile(r"token|secret|passw|credential|session|signature|cookie|api-?key|(?:^|[_-])(?:key|auth|jwt|sig|otp|pin)(?:$|[_-])")
+
+
 def unusual_headers(view: dict[str, Any]) -> dict[str, str]:
-    """The headers of a request that somebody chose to send, without credentials and without what software adds by itself."""
-    return {name: str(value)[:200] for name, value in (view.get("headers") or {}).items()
+    """The headers of a request that somebody chose to send, without credentials and without what software adds by itself.
+
+    These go to models and into cases, so the value of a header that may be a credential by its name is left out."""
+    return {name: "<redacted>" if _SECRET_HEADER.search(name) else str(value)[:200] for name, value in (view.get("headers") or {}).items()
             if name not in _USUAL_HEADERS and name not in SECRET_HEADERS and not name.startswith(("sec-", "x-forwarded-", "cf-", "x-b3-", "access-control-"))}
 
 
