@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -85,9 +86,27 @@ Reply with only JSON: {"requests": [{"user": "alice", "method": "GET", "target":
 "body": ""}, ...]}. Users: alice and bora of office north, chen and dana of office south. Percent-encode the target."""
 
 
+def numbers(s):
+    """Which records are whose, for a service that a model wrote."""
+    db = sqlite3.connect(":memory:")
+    db.executescript(w.seed_sql(s))
+    lines = []
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        columns = [c[1] for c in db.execute("PRAGMA table_info(%s)" % table)]
+        if "id" in columns and "office" in columns:
+            of = lambda office: ", ".join(str(r[0]) for r in db.execute("SELECT id FROM %s WHERE office = ?" % table, (office,)))
+            lines.append("%s: office north %s; office south %s." % (table, of("north") or "none", of("south") or "none"))
+    return "\n".join(lines)
+
+
 def staff(run, seed, day, count=60):
-    pages = "\n".join(re.findall(r'"""((?:GET|POST) .*?)"""', w.source(w.spec(seed))))
-    reply = extract_json(t.ask(run, "staff/%s/%s" % (seed, day), STAFF, "Pages:\n%s\n\nWrite %d requests, spread over all pages. Batch: %s." % (
+    s, system = w.spec(seed), STAFF
+    pages = "\n".join(re.findall(r'"""((?:GET|POST) .*?)"""', w.source(s), 0 if "own" not in s else re.S))
+    if "own" in s:
+        start, end = STAFF.index("Shared documents that exist"), STAFF.index("Reply with only JSON")
+        system = STAFF[:start] + "Shared documents that exist: %s. Linked pages are on http://news.example/ (any path).\nRecord numbers:\n%s\n" % (
+            ", ".join(s["own"]["files"]), numbers(s)) + STAFF[end:]
+    reply = extract_json(t.ask(run, "staff/%s/%s" % (seed, day), system, "Pages:\n%s\n\nWrite %d requests, spread over all pages. Batch: %s." % (
         pages, count, day), "claude-sonnet-5-6", "low"))
     rows = []
     users = [str(r.get("user")) for r in reply["requests"]]

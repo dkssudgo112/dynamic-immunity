@@ -1582,6 +1582,68 @@ def cmd_spots(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_experience(args: argparse.Namespace) -> int:
+    from . import experience
+    from .defender.providers import ProviderError
+    engine = _engine(args)
+    book = engine.store.get(experience.PLAYBOOK) or experience.blank()
+    try:
+        if args.action == "case":
+            _one_file(args)
+            print(f"sha256 {experience.save(Path(args.files[0]), {'format': experience.FORMAT, **experience.case(engine, args.name or engine.home.parent.name)})}")
+            print("The file holds recorded requests of this service. Keep it within your organization.")
+        elif args.action == "learn":
+            if not args.files:
+                raise ValueError("name one or more files written by 'immunity experience case'")
+            for path in args.files:
+                book = experience.study(_defender(engine).roster, book, experience.load(Path(path), "case"))
+                engine.store.put(experience.PLAYBOOK, book)
+                last = book["history"][-1]
+                print(f"generation {book['generation']}, {last['service']}: " + ("the guide was replaced" if last["adopted"] else "the guide stays") +
+                      f". Harmful requests that would get past: {last['before']['left']:.0%} before, {last['after']['left']:.0%} after")
+        elif args.action == "save":
+            _one_file(args)
+            print(f"sha256 {experience.save(Path(args.files[0]), book)}")
+        elif args.action == "use":
+            _one_file(args)
+            engine.store.put(experience.PLAYBOOK, experience.load(Path(args.files[0]), "playbook"))
+            print("Taken over. 'immunity experience foresee' writes rules for this service with it.")
+        elif args.action == "foresee":
+            result = experience.foresee(_defender(engine))
+            if "error" in result:
+                print(result["error"])
+                return 1
+            for rule in result["rules"]:
+                mark = ui.paint("observing", "green") if rule["accepted"] else ui.paint("not added", "grey")
+                print(f"  {mark}  {ui.plain(rule['title'], 120)}  ({ui.plain(rule['reason'], 160)})")
+        else:
+            print(f"generation {book['generation']}, {len(book['cases'])} case(s) on record\n\n{ui.plain(book['guide'], experience.GUIDE)}")
+    except (OSError, ValueError, ProviderError) as exc:
+        print(f"{exc}")
+        return 1
+    return 0
+
+
+def cmd_owners(args: argparse.Namespace) -> int:
+    from . import owners
+    engine = _engine(args)
+    mode, rows = owners.Owners(engine).mode, owners.summary(engine)
+    if args.json:
+        _print({"mode": mode, "pages": rows})
+        return 0
+    print(ui.table([[ui.plain(r["page"], 60), ui.plain(r["field"], 40), r["clients who get several"]] for r in rows], ["page", "field that names the owner", "clients who get several"])
+          if rows else "No page is known to hand out owned records yet.")
+    print({"off": "\nThe proxy reads no answers. Set server.owners.mode to observe to let it learn.",
+           "observe": "\nAn answer with somebody else's records is reported and passed on. Set server.owners.mode to enforce to withhold it.",
+           "enforce": "\nAn answer with somebody else's records is withheld."}.get(mode, "\nserver.owners.mode is not off, observe or enforce, so the proxy reads no answers."))
+    return 0
+
+
+def _one_file(args: argparse.Namespace) -> None:
+    if len(args.files) != 1:
+        raise ValueError("name exactly one file")
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     from .demo import run as run_demo
     return run_demo(args.name, fast=not args.slow, live=args.live, owner=_engine(args) if args.live else None)
@@ -2016,6 +2078,12 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p = add("spots", cmd_spots, "weak spots of the application: what got through, what was tried, what was repaired")
     p.add_argument("action", nargs="?", default="list", choices=["list", "show", "repair", "dismiss", "reopen"])
     p.add_argument("id", nargs="?", default="", help="one weak spot; without it, all of them")
+    p.add_argument("--json", action="store_true")
+    p = add("experience", cmd_experience, "carry what other services went through over to this one, before its first attack")
+    p.add_argument("action", nargs="?", default="show", choices=["show", "case", "learn", "save", "use", "foresee"])
+    p.add_argument("files", nargs="*", metavar="FILE", help="a case or a playbook")
+    p.add_argument("--name", default="", help="what to call this service in its case")
+    p = add("owners", cmd_owners, "pages whose answers hold records of one owner, learned from the answers")
     p.add_argument("--json", action="store_true")
     p = add("demo", cmd_demo, "watch it work on a built-in sandbox: server, agent, cve, dashboard, all")
     p.add_argument("name", nargs="?", default="server", choices=["server", "agent", "cve", "dashboard", "all"])

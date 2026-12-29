@@ -73,6 +73,8 @@ class Turn(w.Service):
 
 
 class Trial(learn.Trial):
+    SERVER = {}         # settings of the guard beyond the common ones
+
     def service(self):
         return Turn(self.spec, self.root, self.port)
 
@@ -91,7 +93,9 @@ class Trial(learn.Trial):
         self.root.parent.mkdir(exist_ok=True, parents=True)
         desk.create(self.seed, self.root)
         file = self.root / "home/config.json"
-        file.write_text(json.dumps({**json.loads(file.read_text()), "disabled_rules": ["innate.srv.template-ident"]}, indent=1))
+        settings = {**json.loads(file.read_text()), "disabled_rules": ["innate.srv.template-ident"]}
+        settings["server"] = {**settings.get("server", {}), **self.SERVER}
+        file.write_text(json.dumps(settings, indent=1))
         with self.service() as service:
             normal = [x[1] for x in everyday.answered(service, traffic[0])]
         engine = Engine(self.root / "home")

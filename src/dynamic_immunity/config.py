@@ -44,6 +44,9 @@ DEFAULTS: dict[str, Any] = {
         "max_inspect_bytes": 1048576,
         "sensitive_prefixes": ["/admin", "/login", "/api/auth", "/api/admin"],
         "tarpit_ms": 1500,
+        # Whose records the application hands out, learned from its JSON answers (Python proxy only). "off" reads no answers,
+        # "observe" learns and reports an answer with somebody else's records, "enforce" withholds it. See docs/owners.md.
+        "owners": {"mode": "off"},
         "burst": {"requests": 60, "seconds": 10},
         "probe": {"misses": 15, "seconds": 60},
         # How often the stored record of an established client is rewritten for requests nothing is

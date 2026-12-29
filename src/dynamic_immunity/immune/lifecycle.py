@@ -80,15 +80,19 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
             contract: str = "", operators: tuple[str, ...] = (), method: str = "",
             author_code: str = "", arena_grant: dict | None = None, arena_review: bool = False,
-            rewrites: int = 0) -> dict[str, Any]:
+            rewrites: int = 0, foreseen: bool = False) -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
     There is nothing to replay them against, so they only have to leave the normal sample alone.
     ``must_allow`` are legitimate requests the writer says have to keep working; they are checked
-    together with the ones already on record.
+    together with the ones already on record. ``foreseen`` marks a rule that was written without the source: it guesses, so a
+    single regular who does the same narrows it instead of ending it.
     """
     data = dict(rule)
+    data.pop("_foreseen", None)
+    if foreseen:
+        data["_foreseen"] = True
     data.pop("_author", None)
     data.pop("_contract", None)
     data.pop("_operators", None)
@@ -342,8 +346,9 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
             _set(engine, record, "observing", "advisory draft requires independent virtual patch approval")
         doubters = len(record["rule"].get("disputed_by", []))
         proven = bool(record["evidence"])           # written from a recorded attack, not ahead of one
+        foreseen = bool(record["rule"].get("_foreseen"))
         if record["state"] == "observing" and doubters and (
-                not proven or doubters >= int(learning["reject_quorum"])):
+                not (proven or foreseen) or doubters >= int(learning["reject_quorum"])):
             _set(engine, record, "rejected",
                  f"matched normal traffic from {doubters} client(s) in good standing while observing")
             changed["rejected"].append(record["id"])
@@ -371,6 +376,10 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                 changed["held"].append(record["id"])
                 continue
             # Written ahead of any attack, and nothing has matched it yet.
+            if foreseen and doubters and record["rule"].get("scope", "all") == "all":
+                # Whoever did the same has a history here, so the reviewer judges a rule for everybody else.
+                record["rule"]["scope"] = "untrusted"
+                engine.store.save_antibody(record)
             untried = reviewer is not None and not (proven or managed or contract or record["hits"]
                                                     or engine.store.sightings(record["id"], record["created"], 1))
             if untried and (record["origin"] != "survey" or now < record["rule"].get("_review_after", 0)):

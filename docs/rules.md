@@ -51,12 +51,14 @@ Agent: `tool`, `command`, `input`, `programs`, `paths`, `file_path`, `urls`, `ho
 
 Agent `labels` are produced by the classifier and are what most agent rules match on: `read`, `write`, `exec`, `untrusted_input`, `net_fetch`, `external_send`, `sensitive_access`, `secret_in_args`, `destructive`, `destructive_severe`, `persistence`, `remote_exec`, `guard_tamper`, `settings_change`, `permission_bypass`, `hidden_text`, `tool_drift`, `tool_held`, `canary_touch`, `honeytoken`.
 
-Two server fields exist so that a rule does not depend on how a client chose to spell a request:
+Three server fields exist so that a rule does not depend on how a client chose to spell a request:
 
 - `args`: the parameters as a list of `name=value`, read from the query, a form body and the top level of a JSON body; decoded, lower-cased, trimmed, `name[]` as `name`. Match with `{"field": "args", "op": "has", "value": "scope=all"}`.
 - `route`: the path without path parameters (`;v=1`) and without a trailing slash, with identifiers replaced as in `path_template`.
 
-The built-in synthesizer writes its rules on these two. `query`, `body` and `path_clean` are still there for rules that need the exact text.
+- `respelled`: the names of parameters whose value was sent in another spelling than `args` shows: in capitals, with blanks around it, or in encoded or foreign characters. `{"field": "respelled", "op": "has", "value": "stage"}` tells `stage=Open` from `stage=open`. Free text is respelled all the time, so use it only where people pick from a few choices. The Rust edge does not know this field yet, and such a rule never matches there.
+
+The built-in synthesizer writes its rules on the first two. `query`, `body` and `path_clean` are still there for rules that need the exact text.
 
 ## Where rules come from
 

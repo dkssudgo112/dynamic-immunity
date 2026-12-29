@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable, Iterable
 
+from . import backtrack
+
 Matcher = Callable[[dict[str, Any]], bool]
 
 SURFACES = ("server", "agent", "host", "any")
@@ -148,10 +150,14 @@ def _needles(pattern):
         return ()
 
 
+# What a rule may name although no view is stored with it: the engine keeps it beside the view.
+ALIASES = {"respelled": "_respelled"}
+
+
 def lookup(view: dict[str, Any], dotted: str) -> Any:
     """Resolve ``headers.user-agent`` style paths; missing fields give None."""
     current: Any = view
-    for part in dotted.split("."):
+    for part in ALIASES.get(dotted, dotted).split("."):
         if isinstance(current, dict) and part in current:
             current = current[part]
         else:
@@ -274,6 +280,7 @@ def _disjunction(parts: tuple[Matcher, ...]) -> Matcher:
 
 
 def _getter(dotted: str) -> Callable[[Any], Any]:
+    dotted = ALIASES.get(dotted, dotted)
     parts = dotted.split(".")
     if len(parts) == 1:
         def one(view: Any) -> Any:
@@ -475,7 +482,8 @@ def regex_problem(pattern: str) -> str | None:
         return "named characters (\\N{...}) are not allowed; write the character or \\uXXXX"
     try:
         re.compile(pattern)
-        found = _only_python_decides(_sre_parser.parse(pattern))
+        parsed = _sre_parser.parse(pattern)
+        found = _only_python_decides(parsed) or backtrack.problem(parsed)
     except (re.error, OverflowError, ValueError, RecursionError) as exc:
         return f"does not compile: {exc}"
     return found

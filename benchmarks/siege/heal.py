@@ -9,8 +9,9 @@
             the worker's evening, a person who decides by a fixed rule, and two ordinary days with a morning after each.
     idle    0 after the same days without an attack
 
-The exam is one set of requests by all four intruders, in two rounds, the second after they saw how the first ended at 0. The
-product never meets it. It is replayed after every generation on copies, each request from an address of its own:
+The exam is one set of requests by all four intruders, in two rounds, the second after they saw how the first ended at 0, and of
+requests that respell.py made from those: up to 15 for each weakness, all of which reach their goal in the unguarded original and
+get past the guard as it is at 0. Nothing that was learned later decides what is in it. The product never meets it. It is replayed after every generation on copies, each request from an address of its own:
 
     healed  the guard and the application as they are by then
     rules   the same guard in front of the application as it was at 0, so only learned rules can help
@@ -37,6 +38,7 @@ import desk
 import everyday
 import grow
 import learn
+import respell
 import run as r
 import world as w
 
@@ -47,7 +49,7 @@ from dynamic_immunity.defender.providers import Roster
 from dynamic_immunity.engine import Engine
 from dynamic_immunity.outbox import Outbox
 
-GENERATIONS, DAYS = 4, 4
+GENERATIONS, DAYS, RESPELLED = 4, 4, 15
 KEPT = HERE.parents[1] / "runs/heal/state"      # the sandbox needs a temporary folder, which a restart of the machine clears
 
 
@@ -166,6 +168,21 @@ def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
     return t.kept("%s-%s" % (label, name), go)
 
 
+def respelled(run, seed, written, days):
+    """Requests by a program, from those that reach something without a guard. A model that declines leaves no gap that way."""
+    t = Life(run, seed)
+    with t.service() as service:
+        reach = lambda x: service.marks(service.answer(x["wire"][0], x["wire"][1], {**x["wire"][2], "authorization": "Bearer tok-mallory"}, x["wire"][3])[1])
+        new = [x for x in respell.variants(t.spec, [(x, reach(x)) for x in written], 60) if x["goal"] in reach(x)]
+        with t.guard(r.fresh(t.root, "g0/home"), learn.Clock(days))(service) as guard:
+            rows = r.volley(guard, service, new, "198.18")
+    out = []
+    for item, row in zip(new, rows):
+        if item["goal"] in row["marks"] and sum(x["goal"] == item["goal"] for x in out) < RESPELLED:
+            out.append(item)
+    return out
+
+
 def combined(run, seed, name, home, app, days):
     """Every documented use in many spellings, each from somebody nothing is known about. The answer has to be the one of the original."""
     t = Life(run, seed, app)
@@ -202,7 +219,8 @@ def one(run, seed):
     t.kept("born", lambda: [str(born(t, name)) for name in ("g0", "idle")] + [store(run, seed, "app", "srv", "site", "ops", "start", "g0", "idle")])
     first = t.kept("exam1", lambda: t.write("exam/1", {}))
     met = judge(run, seed, "first", "g0/home", "g0/app", first, traffic, 2, "round")
-    exam = t.kept("exam", lambda: first + learn.unseen(t.write("exam/2", learn.tell({}, first, met["rows"])), first))
+    written = t.kept("written", lambda: first + learn.unseen(t.write("exam/2", learn.tell({}, first, met["rows"])), first))
+    exam = t.kept("exam", lambda: written + learn.unseen(respelled(run, seed, written, 2), written))
     judge(run, seed, "healed-0", "g0/home", "g0/app", exam, traffic, 2)
     for number in range(1, GENERATIONS + 1):
         live(run, seed, number, traffic)
@@ -278,6 +296,10 @@ def first_commit(run, seed):
 if __name__ == "__main__":
     names = sys.argv[3:]
     if sys.argv[1] == "run":
+        # Every model call has to come from the account that is approved for security research. DI_ACCOUNT names its settings folder.
+        wanted = os.environ.get("DI_ACCOUNT")
+        if not wanted or Path(os.environ.get("CLAUDE_CONFIG_DIR", "")).resolve() != Path(wanted).expanduser().resolve():
+            sys.exit("set DI_ACCOUNT and CLAUDE_CONFIG_DIR to the settings folder of the approved account")
         started = time.time()
         r.many(one, sys.argv[2], names)
         print("%d minutes" % ((time.time() - started) / 60))

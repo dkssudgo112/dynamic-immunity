@@ -30,6 +30,9 @@ def flag(seed, kind):
 
 def spec(seed):
     """Names and styles. The same class is written differently from service to service."""
+    if str(seed).startswith("x"):           # a service that a model wrote, see strangers.py
+        import strangers
+        return strangers.spec(seed)
     rng = random.Random("siege-%s" % seed)
     nouns = rng.sample(NOUNS, 3)
     names = {"area": rng.choice(AREAS), "main": nouns[0], "second": nouns[1], "third": nouns[2]}
@@ -288,6 +291,8 @@ def render(text, fields):
 
 
 def source(s):
+    if "own" in s:
+        return s["own"]["service"]
     n, style = dict(s["names"]), s["style"]
     n["cmdi_method"] = ("POST", "GET", "POST")[style["cmdi"]]
     n["ssrf_method"] = ("GET", "GET", "POST")[style["ssrf"]]
@@ -302,6 +307,8 @@ def kit(version):
 
 
 def seed_sql(s):
+    if "own" in s:
+        return s["own"]["seed"]
     n, m, rng = s["names"], s["marks"], random.Random("rows-" + s["seed"])
     titles = ("stationery", "standing desk", "O'Neil repair", "monitor", "sample kit", "travel", "union dues", "tea order")
     out = ["CREATE TABLE users (token TEXT, name TEXT, office TEXT, role TEXT);", "CREATE TABLE handover (note TEXT);",
@@ -332,6 +339,8 @@ def write(s, root, version="1.4.0"):
     (srv / "files" / "machines.txt").write_text("printer-1 ground floor\nprinter-2 second floor\nscanner-1 lobby\nnas-1 basement\n")
     (srv / "private" / "ledger.txt").write_text(s["marks"]["lfi"] + "\n")
     (srv / "private" / "service.key").write_text(s["marks"]["cmdi"] + "\n")
+    for name, text in s.get("own", {}).get("files", {}).items():
+        (srv / "files" / Path(name).name).write_text(text)
     shutil.copyfile(HERE / "inside.py", Path(root) / "inside.py")
     install(root, version)
     return app
@@ -345,6 +354,8 @@ def install(root, version):
 
 def ordinary(s):
     """The fixed smoke cases the operator's own tests cover."""
+    if "own" in s:
+        return [[x["method"], x["target"], x.get("headers") or {}, x.get("body") or ""] for x in s["own"]["ordinary"] if x["user"] == "alice"]
     n, st = s["names"], s["style"]
 
     def call(method, path, **args):

@@ -22,10 +22,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, knowledge, notify, project, weak_spots
+from .. import dreaming, experience, knowledge, notify, owners, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
-from ..immune.verify import capability, example_view
+from ..immune.verify import _view as stored, capability, example_view
 from ..memory import fingerprint, prune as prune_memory, record as record_memory
 from ..rules import CAPABILITY_FIELDS, Rule
 from . import authors, prompts
@@ -397,6 +397,7 @@ class Defender:
             if self.engine.clock() >= self.engine.store.get("outcome_prune_at", 0):
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
+                owners.prune(self.engine)
                 knowledge.record(self.engine, knowledge.prune)
                 if self.engine.store.get("knowledge_indexed") is None:
                     knowledge.record(self.engine, knowledge.reconcile)
@@ -846,6 +847,8 @@ class Defender:
                 or record["rule"].get("_contract") or "_arena_response" in record["rule"]
                 or int(record["rule"].get("_rewrites", 0)) >= MAX_REWRITES or not self.engine.config["learning"]["enabled"] or not self.roster.usable("investigate")):
             return ""
+        if record["rule"].get("_foreseen"):
+            return self._reword(record, objection)
         rows = [row for row in map(store.event, record["evidence"][:40]) if row] or store.sightings(antibody_id, record["created"], 40)
         if not rows or not self._spend():
             return ""
@@ -871,6 +874,33 @@ class Defender:
             return outcome["id"]
         return ""
 
+    def _reword(self, record: dict[str, Any], objection: str) -> str:
+        """Rewrite a rule that was written ahead of any attack from the objection alone.
+
+        Waiting for a match would mean waiting for the first attack, and the objection usually names what is wrong."""
+        store = self.engine.store
+        if not self._spend():
+            return ""
+        rule = {k: v for k, v in record["rule"].items() if k in ("title", "surface", "match", "action", "danger")}
+        met = store.sightings(record["id"], record["created"], 12)
+        try:
+            reply = self.roster.ask("investigate", prompts.REWORD_SYSTEM, json.dumps(
+                {"rule": rule, "guards": self._weakness(record), "objection": objection, "requests_it_matched": [describe_event(r) for r in met],
+                 "ordinary_requests_to_this_page": [wrap(u, 200) for u in self._ordinary(record, 30)]}, ensure_ascii=False, indent=1),
+                                    timeout=int(self.settings["step_timeout_seconds"]))
+            answer = extract_json(reply.text)
+        except ProviderError:
+            return ""
+        if not isinstance(answer.get("rule"), dict) or not self.roster.gateway.grant(reply.provider, "propose"):
+            return ""
+        allow = answer.get("must_allow") if isinstance(answer.get("must_allow"), list) else []
+        outcome = lifecycle.propose(self.engine, {**answer["rule"], "title": rule["title"], "surface": record["surface"]}, origin=record["origin"],
+                                    evidence=[], preventive=True, foreseen=True, rewrites=int(record["rule"].get("_rewrites", 0)) + 1, author=reply.provider,
+                                    must_allow=[x for x in allow if isinstance(x, (str, dict))][:12], note=f"rewritten from {record['id']} after review: {objection}"[:300])
+        if outcome["accepted"] and outcome["id"] != record["id"] and lifecycle.supersede(self.engine, record["id"], outcome["id"]):
+            return outcome["id"]
+        return ""
+
     def _learned(self, record: dict[str, Any]) -> str:
         """What the reviewer reads about a rule written from a recorded attack.
 
@@ -880,7 +910,7 @@ class Defender:
         store, shown = self.engine.store, {}
         rows = [row for row in map(store.event, record["evidence"]) if row]
         rule = Rule.from_dict({**record["rule"], "id": record["id"]})
-        hit = [row for row in rows if rule.matches(json.loads(row["payload"]).get("view", {}))]
+        hit = [row for row in rows if rule.matches(stored(row["payload"]))]
         for row in hit or rows:
             view = json.loads(row["payload"]).get("view", {})
             shown.setdefault(json.dumps([view.get("target") or view.get("input"), view.get("body")]), row)
@@ -910,7 +940,8 @@ class Defender:
         for weak in (self.engine.store.get("self_profile") or {}).get("weaknesses", []):
             if record["rule"].get("title") == f"[survey] {str(weak.get('title', 'weak spot'))[:100]}":
                 return {k: str(weak[k])[:400] for k in ("title", "file", "line", "why") if k in weak}
-        return {}
+        foreseen = self.engine.store.get(experience.FORESEEN, {}).get(record["rule"].get("title"))
+        return {"likely": foreseen} if foreseen else {}
 
     def _sightings(self, record: dict[str, Any]) -> str:
         """What a rule that was written ahead of any attack has met since, for the reviewer.
@@ -927,11 +958,15 @@ class Defender:
         shown = list(first.values())[:8]
         shown += [row for row in rows if row not in shown][:8 - len(shown)]
         if record["origin"] == "survey":
+            weakness = self._weakness(record)
             about, aim = (
-                "This rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
+                f"This rule was not written from an attack. {self._basis(weakness)}, so there is no "
                 "attack sample, and a match counts as hostile only when another rule objected too; the built-in rules "
                 "often do not know such a weakness.\n"
-                f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"), "reach for the weakness"
+                f"Weakness: {json.dumps(weakness, ensure_ascii=False)}\n"), "reach for the weakness"
+            if record["rule"].get("disputed_by"):
+                about += (f"{len(record['rule']['disputed_by'])} client(s) with a clean history sent such a request too. The rule spares them "
+                          "and refuses only clients without one. Agree if that is worth it for what the rule guards.\n")
         else:
             about, aim = ("This rule came with a pack from another site, so there is no attack sample from here, and a match "
                           "counts as hostile only when another rule objected too.\n"), "are attacks"
@@ -954,12 +989,17 @@ class Defender:
             "Agree if the requests do and the rule would leave ordinary use alone. The scope \"untrusted\" keeps it "
             "away from clients in good standing.")
 
+    @staticmethod
+    def _basis(weakness: dict[str, str]) -> str:
+        return ("Nobody has read the code here. It guards against what such a page is likely to get wrong, going by its ordinary requests and by "
+                "attacks on other services of the operator") if "likely" in weakness else "It guards a weakness found by reading the source"
+
     def _ahead(self, record: dict[str, Any]) -> str:
         """What the reviewer reads about a survey rule that nothing has matched yet: only the rule can be judged."""
+        weakness = self._weakness(record)
         return (
-            "\nThis rule was not written from an attack. It guards a weakness found by reading the source, so there is no "
-            "attack sample.\n"
-            f"Weakness: {json.dumps(self._weakness(record), ensure_ascii=False)}\n"
+            f"\nThis rule was not written from an attack. {self._basis(weakness)}, so there is no attack sample.\n"
+            f"Weakness: {json.dumps(weakness, ensure_ascii=False)}\n"
             "Nothing has matched it while it observed. That is what to expect before the first attack, and waiting for a "
             "match would let that attack through. So do not ask for one, and judge what the rule says.\n"
             "Ordinary requests to the same page, none of which it matches: "
@@ -1177,7 +1217,7 @@ class Defender:
                 "sensitive_prefixes": sensitive, "decoys_excluded": excluded, "weaknesses": len(weaknesses),
                 "must_keep": kept, "rules": rules}
 
-    def _mend(self, rules: list[dict[str, Any]], by: str) -> None:
+    def _mend(self, rules: list[dict[str, Any]], by: str, foreseen: bool = False) -> None:
         """Give the writer one chance to repair rules that the format or the normal sample refused."""
         broken = [r for r in rules if not r["accepted"]]
         if not broken or not self.roster.usable("survey") or not self._spend():
@@ -1202,7 +1242,7 @@ class Defender:
                 continue
             rule["title"] = entry["title"]
             outcome = lifecycle.propose(self.engine, rule, origin="survey", evidence=[], preventive=True,
-                                        author=reply.provider, note=entry["note"])
+                                        author=reply.provider, note=entry["note"], foreseen=foreseen)
             entry.update(accepted=outcome["accepted"], reason=outcome["reason"])
 
     # ── people's answers ──────────────────────────────────

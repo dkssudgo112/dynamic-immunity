@@ -132,6 +132,27 @@ def report(engine: Any, rows: list[dict[str, Any]], *, kind: str, title: str, wh
     return out
 
 
+def crossed(engine: Any, event: Any, why: str, answer: int) -> None:
+    """Keep that a page handed out somebody else's records. The guard has read the answer, so nobody has to guess (``owners``)."""
+    from .events import stored_view
+    page = capability(event.view)
+    if not page:
+        return
+    request = {"event": event.id, "ts": event.ts, "view": stored_view(event.view), "respelled": list(event.respelled), "answer": answer, "passed": True}
+    with engine.store.atomic():
+        spot = _find(engine, page, "owner")
+        _describe(spot, title="records of others in the answer", why=why, by="owners")
+        if _shape(request) not in {_shape(r) for r in spot["requests"]}:
+            spot["requests"] = (spot["requests"] + [request])[-KEPT:]
+        if spot["state"] == "repaired" and request["ts"] > spot["repaired"]:
+            spot["returned"] += 1
+            next(t for t in reversed(spot["tried"]) if t["result"] == "merged")["result"] = BROKE
+            spot["state"] = "open"
+        elif spot["state"] not in ("waiting", "dismissed", "repaired"):
+            spot["state"] = "open"
+        engine.store.save_weak_spot(spot, engine.clock())
+
+
 def _page(weakness: dict[str, Any]) -> str:
     """The page a reviewer of the source means: as named, else the one its rule is tied to, else the file."""
     def tied(condition: Any) -> str:
@@ -176,7 +197,7 @@ def dismiss(engine: Any, identifier: str, back: bool = False) -> bool:
 # ── does it still give way? ───────────────────────────────
 def refused(engine: Any, request: dict[str, Any]) -> bool:
     """Whether the guard would stop a recorded request today, from a client it knows nothing about. Nothing is sent."""
-    view = upgrade_view(dict(request["view"]))
+    view = {**upgrade_view(dict(request["view"])), "_respelled": request["respelled"]}
     if engine.evaluate(Event("server", "http.request", ["ip:0.0.0.0", "fp:replay"], view, dry_run=True)).blocked:
         return True
     pages = engine._contracts if engine.config.get("mode", "enforce") != "observe" else None

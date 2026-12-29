@@ -509,6 +509,7 @@ class Engine:
     def evaluate(self, event: Event) -> Decision:
         now = self.clock()
         self._refresh(now)
+        event.view.setdefault("_respelled", event.respelled)
         if event.dry_run:
             return self._decide(event, now, [self._blank(p) for p in event.principals], dry=True)
         if event.surface == "agent" and self.config.get("mode", "enforce") != "observe" and \

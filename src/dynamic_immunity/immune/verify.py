@@ -112,8 +112,9 @@ def _view(payload: str) -> dict[str, Any]:
     from ..events import upgrade_view
 
     try:
-        return upgrade_view(json.loads(payload).get("view", {}))
-    except (ValueError, AttributeError):
+        data = json.loads(payload)
+        return {**upgrade_view(data.get("view", {})), "_respelled": data.get("respelled") or []}
+    except (ValueError, AttributeError, TypeError):
         return {}
 
 
@@ -238,7 +239,7 @@ def example_view(surface: str, example: Any, agent_config: dict[str, Any] | None
             return None
         event = http_event(method, target, {}, body if isinstance(body, (str, bytes)) else json.dumps(body),
                            "0.0.0.0", dry_run=True)
-        return f"{method.upper()} {target}"[:160], event.view
+        return f"{method.upper()} {target}"[:160], {**event.view, "_respelled": event.respelled}
     except (TypeError, ValueError):
         return None
 

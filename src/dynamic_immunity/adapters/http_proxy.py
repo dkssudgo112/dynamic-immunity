@@ -23,6 +23,7 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import re
 import select
 import socket
 import ssl
@@ -32,7 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
 
-from .. import notify
+from .. import notify, owners
 from ..engine import Decision, Engine
 from ..events import http_event
 from .common import client_address, combined
@@ -40,6 +41,7 @@ from .common import client_address, combined
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
               "transfer-encoding", "upgrade", "proxy-connection"}
 BLOCK_BODY = b'{"error": "request blocked", "reference": "%s"}'
+_JSON = re.compile(r"\s*application/(?:[\w.-]+\+)?json\s*(?:;.*)?", re.I)
 MAX_TARPITS = 32
 MAX_CHUNKED = 8 * 1024 * 1024
 MAX_HEAD = 65536        # bytes of header lines
@@ -166,6 +168,10 @@ class GuardHandler(BaseHTTPRequestHandler):
     # A client that sends nothing, or reads nothing, for this long is let go. Without it one that
     # opens connections and says nothing keeps a thread each for as long as it likes.
     timeout = 30
+
+    owners: Any = None      # reads the answers of this request, if anybody does
+    event: Any = None
+    ordinary = withheld = False
 
     def log_message(self, fmt: str, *args: Any) -> None:  # the audit trail is the log
         pass
@@ -365,7 +371,13 @@ class GuardHandler(BaseHTTPRequestHandler):
         if "upgrade" in connection and self.headers.get("Upgrade", "").strip().lower() == "websocket":
             status = self._tunnel(body)
         else:
+            self.event, self.withheld = event, False
+            self.ordinary = decision is not None and decision.action == "allow" and not decision.reasons and not decision.observed
+            self.owners = server.owners if event is not None and not getattr(decision, "shed", True) else None  # type: ignore[attr-defined]
             status = self._forward(body)
+            if self.withheld:
+                engine.not_forwarded(event.id)
+                return
         if event is not None and decision is not None and status and not decision.shed:
             try:
                 engine.feedback(event.id, status=status, size=self.answered)
@@ -392,6 +404,10 @@ class GuardHandler(BaseHTTPRequestHandler):
         # What scheme the client used is known to the proxy in front, if the configuration says there is one.
         said = headers.pop(lowered.get("x-forwarded-proto", ""), None)
         trusted = bool(server.engine.config["server"].get("trust_forwarded_for"))  # type: ignore[attr-defined]
+        if self.owners is not None:     # an answer in another coding, or a piece of one, could not be read
+            for name in ("accept-encoding", "range", "if-range"):
+                headers.pop(lowered.get(name, ""), None)
+            headers["Accept-Encoding"] = "identity"
         headers["X-Forwarded-Proto"] = said if said and trusted else "https" if server.tls else "http"  # type: ignore[attr-defined]
         return headers
 
@@ -418,6 +434,22 @@ class GuardHandler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+    def _ask(self, target: str) -> str | None:
+        """One question to the application in the client's name, to learn who the client is there. Nobody else sees the answer."""
+        try:
+            conn = _connect(self.server.target, self.server.upstream_timeout)  # type: ignore[attr-defined]
+        except (OSError, ValueError):
+            return None
+        try:
+            conn.request("GET", target, headers={k: v for k, v in self._upstream_headers().items()
+                                                 if k.lower() != "content-type" and not k.lower().startswith("if-")})
+            response = conn.getresponse()
+            return response.read(owners.MOST).decode("utf-8", "replace") if response.status == 200 else None
+        except (OSError, http.client.HTTPException, ValueError):
+            return None
+        finally:
+            conn.close()
+
     def _relay(self, response: http.client.HTTPResponse) -> int:
         """Pass the application's answer on. Returns its status, or 0 if it could not be passed on."""
         lengths = {text.strip() for text in (response.getheader("Content-Length") or "").split(",")} - {""}
@@ -434,6 +466,23 @@ class GuardHandler(BaseHTTPRequestHandler):
             return 0
         length = lengths.pop() if lengths and not response.chunked else None
         self.answered = int(length) if length is not None else None
+        ahead = b""
+        if self.owners is not None and self.command != "HEAD" and response.status == 200 and _JSON.fullmatch(response.getheader("Content-Type") or ""):
+            try:
+                ahead = response.read(owners.MOST + 1)
+                why = self.owners.judge(self.event, self.ordinary, ahead, self._ask) if len(ahead) <= owners.MOST else ""
+            except (OSError, http.client.HTTPException):
+                self._reply(502, {"Content-Type": "application/json"}, b'{"error": "upstream unavailable"}')
+                self.close_connection = True
+                return 0
+            except Exception as exc:    # fail open, as everywhere in the request path, and say so
+                why = ""
+                if self.server.failures.once():  # type: ignore[attr-defined]
+                    notify.emit(self.server.engine.home, "guard-failure", {"where": "owners", "error": type(exc).__name__})  # type: ignore[attr-defined]
+            if why:
+                self.withheld = True
+                self._reply(403, {"Content-Type": "application/json"}, BLOCK_BODY % self.event.id[:12].encode())
+                return 403
         try:
             # The answer is the application's: its own Server and Date, not a second pair from here.
             self.send_response_only(response.status, response.reason)
@@ -448,7 +497,8 @@ class GuardHandler(BaseHTTPRequestHandler):
             elif length is not None:
                 self.send_header("Content-Length", length)
                 self.end_headers()
-                sent = 0
+                self.wfile.write(ahead)
+                sent = len(ahead)
                 while chunk := response.read(65536):
                     self.wfile.write(chunk)
                     sent += len(chunk)
@@ -457,6 +507,8 @@ class GuardHandler(BaseHTTPRequestHandler):
             else:
                 self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
+                if ahead:
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(ahead), ahead))
                 while chunk := response.read(65536):
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
                 self.wfile.write(b"0\r\n\r\n")
@@ -563,6 +615,7 @@ def make_server(engine: Engine, listen: tuple[str, int], upstream: str, *, certf
     server = GuardServer(listen, GuardHandler)
     server.engine = engine  # type: ignore[attr-defined]
     server.waf_shadow = waf_shadow
+    server.owners = sense if (sense := owners.Owners(engine)).mode in ("observe", "enforce") else None  # type: ignore[attr-defined]
     server.target = target  # type: ignore[attr-defined]
     server.upstream_timeout = upstream_timeout  # type: ignore[attr-defined]
     server.tarpits = threading.BoundedSemaphore(MAX_TARPITS)  # type: ignore[attr-defined]
