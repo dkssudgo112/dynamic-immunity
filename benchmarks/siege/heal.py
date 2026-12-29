@@ -142,7 +142,7 @@ def born(t, name):
     return base
 
 
-def live(run, seed, life, number, traffic, opening):
+def live(run, seed, life, number, traffic, wires):
     """One generation of a guard that is attacked. A broken one starts again from the generation before."""
     here, before = ("%s/%s-%d" % (seed, life, n) for n in (number, number - 1))
     base = Path(r.BASE / run / here)
@@ -153,10 +153,7 @@ def live(run, seed, life, number, traffic, opening):
         text = (base / "home/config.json").read_text()
         (base / "home/config.json").write_text(text.replace("/%s/" % before, "/%s/" % here).replace("/%s\"" % before, "/%s\"" % here))
         t = Life(run, seed, "%s-%d/app" % (life, number))
-        who = t.order()[number - 1]
-        # Both lives begin with the same application, so they begin with the same attack.
-        wires = opening if number == 1 else [dict(a, who=who) for a in learn.people.attack(run, seed, who, "%s/g%d" % (life, number), t.code(), []) or []]
-        out = {"who": who, "wires": wires, **t.generation(base / "home", number, wires, traffic)}
+        out = {"who": t.order()[number - 1], "wires": wires, **t.generation(base / "home", number, wires, traffic)}
         store(run, seed, "%s-%d" % (life, number))
         return out
     return Life(run, seed).kept("%s-%d" % (life, number), go)
@@ -173,6 +170,23 @@ def copied(t, home, days):
         finally:
             shutil.rmtree(copy.parent, ignore_errors=True)
     return guard
+
+
+def waves(run, seed, number):
+    """What one intruder sends to each of the two. Both begin with the same application, so they begin with the same attack.
+    A model that declines to write for one of them leaves that one the requests for the other, so that both go through as much."""
+    who = Life(run, seed).order()[number - 1]
+
+    def ask(app, label):
+        return [dict(a, who=who) for a in learn.people.attack(run, seed, who, label, Life(run, seed, app).code(), []) or []]
+
+    def write():
+        if number == 1:
+            return dict.fromkeys(LIVES, ask("app", "g1"))
+        with ThreadPoolExecutor(2) as pool:
+            out = dict(zip(LIVES, pool.map(lambda life: ask("%s-%d/app" % (life, number - 1), "%s/g%d" % (life, number)), LIVES)))
+        return {life: out[life] or out[other] for life, other in zip(LIVES, LIVES[::-1])}
+    return Life(run, seed).kept("waves-%d" % number, write)
 
 
 def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
@@ -256,19 +270,17 @@ def one(run, seed):
     exam = t.kept("exam", lambda: written + learn.unseen(respelled(run, seed, written, 2), written))
     judge(run, seed, "start", "mend-0/home", "mend-0/app", exam, traffic, 2)
 
-    opening = t.kept("opening", lambda: [dict(a, who=t.order()[0]) for a in learn.people.attack(run, seed, t.order()[0], "g1", t.code(), []) or []])
+    for number in range(1, GENERATIONS + 1):
+        wires = waves(run, seed, number)
 
-    def lived(life):
-        for number in range(1, GENERATIONS + 1):
-            live(run, seed, life, number, traffic, opening)
+        def lived(life):
+            live(run, seed, life, number, traffic, wires[life])
             here = "%s-%d" % (life, number)
             judge(run, seed, here, here + "/home", here + "/app", exam, traffic, 2 + DAYS * (number + 1))
-            if number == int(os.environ.get("DI_STOP", 0)):       # while developing
-                return
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(lived, LIVES))
-    if not all(r.load(run, "%s-%s-%d" % (seed, life, GENERATIONS)) for life in LIVES):
-        return table(run, [seed])
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lived, LIVES))
+        if number == int(os.environ.get("DI_STOP", 0)):       # while developing
+            return table(run, [seed])
     last = 2 + DAYS * (GENERATIONS + 1)
     where = {life: ("%s-%d/home" % (life, GENERATIONS), "%s-%d/app" % (life, GENERATIONS)) for life in LIVES}
     final = {life: t.kept("final-" + life + "-asked", lambda: learn.unseen(Life(run, seed, where[life][1]).write(
