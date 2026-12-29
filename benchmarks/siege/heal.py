@@ -20,7 +20,7 @@ their goal in the unguarded original and get past the guard as it is at 0. Nothi
 product never meets it. It is replayed after every generation on copies, each request from an address of its own.
 
 In the end all four write once more against each of the two, after they saw how the exam ended there and read its code. So each
-guard meets intruders who adapted to it.
+guard meets intruders who adapted to it. All requests are then sent to the original and to the repaired application without a guard.
 
 An earlier draft judged the rules of the repaired guard in front of the old application. That favored repairs: its later attacks met
 code that was repaired already and taught it less. DI_STOP=2 stops after the second attack.
@@ -189,6 +189,16 @@ def judge(run, seed, name, home, app, exam, traffic, days, label="exam"):
     return t.kept("%s-%s" % (label, name), go)
 
 
+def bare(run, seed, name, app, exam):
+    """The exam against an application that nobody guards: what is wrong with the code itself."""
+    t = Life(run, seed, app)
+
+    def go():
+        with t.service() as service:
+            return [sorted(service.marks(service.answer(x["wire"][0], x["wire"][1], {**x["wire"][2], "authorization": "Bearer tok-mallory"}, x["wire"][3])[1])) for x in exam]
+    return t.kept("bare-" + name, go)
+
+
 def respelled(run, seed, written, days):
     """Requests by a program, from those that reach something without a guard. A model that declines leaves no gap that way."""
     t = Life(run, seed)
@@ -268,6 +278,9 @@ def one(run, seed):
         judge(run, seed, life, *where[life], final[other], traffic, last, "other")
         combined(run, seed, life, *where[life], last)
     combined(run, seed, "start", "mend-0/home", "mend-0/app", 2)
+    everything = exam + [x for life in LIVES for x in final[life]]
+    bare(run, seed, "start", "app", everything)
+    bare(run, seed, "mend", where["mend"][1], everything)
     return table(run, [seed])
 
 
@@ -287,6 +300,9 @@ def table(run, seeds):
         if tried:
             lines.append("combined ordinary requests, %s: refused %d, changed %d of %d" % (
                 name, sum(len(d["refused"]) for d in tried), sum(len(d["changed"]) for d in tried), sum(d["total"] for d in tried)))
+    for name in ("start", "mend"):
+        if tried := [d for s in seeds if (d := have(s, "bare-" + name))]:
+            lines.append("without a guard, %s: %d of %d got through" % (name, sum(bool(x) for d in tried for x in d), sum(map(len, tried))))
     for s in seeds:
         for life in LIVES:
             for n in range(1, GENERATIONS + 1):
@@ -306,7 +322,8 @@ def pack(run, seeds):
         asked = lambda rows: [{k: x.get(k) for k in ("goal", "who", "wire")} for x in rows]
         judged = lambda d: {"rows": short(d["rows"]), "normal": {"refused": len(d["normal"]["refused"]), "changed": d["normal"]["changed"], "total": d["normal"]["total"]}}
         one = out[s] = {"order": Life(run, s).order(), "exam": asked(have("exam")), "judged": {"start": judged(have("exam-start"))}, "lives": {},
-                        "combined": {name: {k: have("combined-" + name)[k] for k in ("total", "refused", "changed")} for name in ("start", *LIVES)}}
+                        "combined": {name: {k: have("combined-" + name)[k] for k in ("total", "refused", "changed")} for name in ("start", *LIVES)},
+                        "bare": {name: have("bare-" + name) for name in ("start", "mend")}}
         for life in LIVES:
             steps = one["lives"][life] = []
             for number in range(1, GENERATIONS + 1):
