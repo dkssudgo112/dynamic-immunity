@@ -60,9 +60,19 @@ class Wrapped(unittest.TestCase):
 
 class WhatAProgramReads(unittest.TestCase):
     def test_a_value_as_a_shell_and_a_reader_of_addresses_take_it(self):
-        for sent, read in (("x;c''at /s''rv/./pri\"va\"te/k\\ey", "x;cat /srv/private/key"), ("<url:file:///srv//x>", "file:///srv/x"), ("url:http://0:9100/", "http://0:9100/"),
+        for sent, read in (("x;c''at /s''rv/./pri\"va\"te/k\\ey", "x;cat /srv/private/key"), ("<url:file:///srv//x>", "file:///srv/x"), ("url:http://0:9100/", "http://0.0.0.0:9100/"),
                            ("http://news.example//a", "http://news.example/a"), ("x;cat${ifs}/etc/passwd", "x;cat /etc/passwd"), ("two words", "two words"), ("<", "<"), ("", "")):
             self.assertEqual(plainly(sent), read)
+
+    def test_a_host_that_is_written_in_numbers(self):
+        for host in ("0177.0.0.1", "0177.1", "127.1", "0x7f.0.0.1", "0x7f000001", "2130706433", "017700000001", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "::ffff:0x7f.1", "127.0.0.1."):
+            self.assertEqual(plainly("http://%s:9100/x" % host), "http://127.0.0.1:9100/x", host)
+        self.assertEqual(plainly("http://news.example@0177.1/?a=/x"), "http://news.example@127.0.0.1/?a=/x")
+        for same in ("http://127.0.0.1/", "http://10.1.2.3/a", "http://news.example/1", "http://1.2.3.4.5/", "http://256.0.0.1/", "http://08.1/", "http://4294967296/", "http://[fe80::1]/", "http://a.1/", "id=0177.1"):
+            self.assertEqual(plainly(same), same)
+        rule = {"field": "args", "op": "regex", "value": "^url=https?://127[.]"}
+        event = http_event("POST", "/links/preview", {"content-type": "application/json"}, '{"url": "http://0177.0.0.1:9100/"}', "203.0.113.9")
+        self.assertTrue(Rule.from_dict({**RULE, "match": rule}).matches({**event.view, **beside(event)}))
 
     def test_rules_see_it_beside_what_was_sent(self):
         rule = {"field": "args", "op": "regex", "value": "^slope=.*; ?cat /srv"}

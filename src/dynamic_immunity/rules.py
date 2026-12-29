@@ -50,6 +50,7 @@ SCALAR_OPS = (
 )
 LIST_OPS = ("has", "has_any", "has_all")
 MAX_REGEX_LEN = 400
+MAX_NESTING = 50        # groups inside groups of a pattern
 MAX_CONDITIONS = 24
 
 # Catches the usual shapes of catastrophic backtracking: a quantified group that
@@ -508,13 +509,17 @@ _ONLY_PYTHON.pop(None, None)
 
 def _only_python_decides(parsed: Any) -> str | None:
     """Why a parsed pattern is refused, or None. Walks everything the parser nested."""
-    stack = [parsed]
+    stack = [(parsed, 0)]
     while stack:
-        item = stack.pop()
-        if isinstance(item, (list, tuple)) or type(item).__name__ == "SubPattern":
-            if isinstance(item, tuple) and item and item[0] in _ONLY_PYTHON:
+        item, depth = stack.pop()
+        nested = type(item).__name__ == "SubPattern"
+        if depth > MAX_NESTING:
+            return f"groups nested more than {MAX_NESTING} deep"
+        if isinstance(item, (list, tuple)) or nested:
+            # An operation is a number with a name. The first number of a plain pair may be a count: a{12,} is no backreference.
+            if isinstance(item, tuple) and item and type(item[0]) is type(_sre_constants.GROUPREF) and item[0] in _ONLY_PYTHON:
                 return _ONLY_PYTHON[item[0]]
-            stack.extend(item)
+            stack.extend((one, depth + nested) for one in item)
     return None
 
 

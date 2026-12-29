@@ -64,7 +64,7 @@ HOSTILE = NORMALIZE_PIECES + QUOTING + (
 )
 TYPES = ("", "", "application/json", "application/json; charset=utf-8", "application/x-www-form-urlencoded", "text/plain", "text/xml",
          "application/xml", "application/graphql", "multipart/form-data; boundary=x", "image/png", "application/octet-stream",
-         "Application/JSON", "application/x-www-form-urlencoded; json", "application/x-www-form-urlencoded+json", "text/json", "urlencoded", "json", "application/vnd.api+json",
+         "Application/JSON", "application/x-www-form-urlencoded; json", "application/x-www-form-urlencoded+json", "multipart/form-data; x=urlencoded; boundary=x", "text/json", "urlencoded", "json", "application/vnd.api+json",
          "text/plain\u00e9", " ", "application/x-www-form-URLENCODED", "application/grpc+json", "application/connect+json", "application/json; charset=utf-16",
          "text/xml; charset=UTF-16LE", "application/grpc-web+json")
 SECRET = ("Authorization", "Cookie", "Proxy-Authorization", "X-Api-Key", "X-Auth-Token", "Set-Cookie")
@@ -136,6 +136,11 @@ def hostile_target(rng, pool):
         host = (rng.choice(("\u00e9", "a" * 99 + "\u00e9", "\u0301\u0316", "\uac00.", "a", "\uff0f" + "a" * 300, "caf\u00e9.test:80")) * length)[:length]
         return (rng.choice(("http://", "https://", "HTTP://", "http://u@", "//", "http:/")) + host
                 + rng.choice(("", "/", "/a/../b?c=%27", "?q=%00", "#f", "/x?y=1#" + "\u00e9" * 300, "\\x")))
+    if roll < 0.755:                                                    # a host that is written in numbers
+        part = lambda: rng.choice(("0", "1", "127", "0177", "00177", "0x7f", "0x07f", "0x", "255", "256", "08", "169", "254", "65535", "2130706433", "0x7f000001", "017700000001", "4294967296", "", "a"))
+        host = rng.choice((".".join(part() for _ in range(rng.randrange(1, 6))), "::ffff:%x:%x" % (rng.getrandbits(16), rng.getrandbits(17)), "::ffff:" + part() + ".0.0.1", "::1", "::", "0177.0.0.1", "127.1"))
+        return "/fetch?url=" + rng.choice(("http://", "HTTP://", "https:", "//", "url:http://", "<http://", "news.example//", "1http://")) + rng.choice(("", "", "u@", "u@v@", "a:b@")) + \
+            rng.choice(("%s", "[%s]", "[%s", "%s.")) % host + rng.choice(("", ":9100", ":", ":x", ":80:81", "/", "?a=1", "%23x", ">")) + rng.choice(("", "/a//b", "/@", "\\x"))
     if roll < 0.8:
         return "/" + random_text(rng, pool) + rng.choice(("", "?", "?a=", "/", "#")) + random_text(rng, pool)
     if roll < 0.86:

@@ -944,19 +944,19 @@ pub fn request_args(
     }
     // Only the first 200 pairs count, the query's first; a body is not read for pairs that would not.
     let mut left = MOST.saturating_sub(pairs.len());
-    if !fields.is_empty() {
-        for (name, value) in fields.iter().take(left) {
-            add(name, value, true);
-        }
-    } else if left > 0 && content_type.contains("urlencoded") {
+    for (name, value) in fields.iter().take(left) {
+        add(name, value, true);
+    }
+    left = left.saturating_sub(fields.len());
+    // Each way that the type names: what is called `x-www-form-urlencoded+json` is the one to some applications and the other to others.
+    if left > 0 && content_type.contains("urlencoded") {
         let form = urllib::parse_qsl(text::prefix(body_text, MAX_FIELD));
         for (name, value) in form.iter().take(left) {
             add(name, value, true);
         }
         left = left.saturating_sub(form.len());
     }
-    // Also after it was read as a form: what is called `x-www-form-urlencoded+json` is the one to some applications and the other to others.
-    if fields.is_empty() && left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
+    if left > 0 && (content_type.contains("json") || any_json) && body_text.starts_with('{') {
         let members = json::loads_object(text::prefix(body_text, MAX_FIELD)).unwrap_or_default();
         for (name, value, text) in members.iter().filter_map(|(name, member)| Some((name, member.str()?, matches!(member, json::Member::Text(_))))).take(left) {
             add(name, &value, text);
@@ -970,6 +970,88 @@ pub fn request_args(
     let seen = sorted(seen);
     let kept = kept.map(sorted).filter(|kept| *kept != seen);
     (seen, kept, sorted(respelled), sorted(lines))
+}
+
+/// `events._address`: the address that a host written in numbers stands for, in the usual four decimals. `0177.1`, `0x7f000001`,
+/// `2130706433` and `[::ffff:7f00:1]` all lead back to the machine itself.
+fn address(host: &str) -> Option<String> {
+    let host = host.strip_prefix('[').unwrap_or(host);
+    let host = host.strip_suffix(']').unwrap_or(host);
+    let digits = |text: &str, base: u32, most: usize| text.len() <= most && text.chars().all(|c| c.is_digit(base) && !c.is_ascii_uppercase());
+    let mut mapped = String::new();
+    let host = match host {
+        "::" => return Some("0.0.0.0".to_string()),
+        "::1" => return Some("127.0.0.1".to_string()),
+        _ => match host.strip_prefix("::ffff:") {
+            None => host,
+            Some(rest) => match rest.split_once(':') {
+                None => rest,
+                Some((high, low)) => {
+                    if high.is_empty() || low.is_empty() || !digits(high, 16, 4) || !digits(low, 16, 4) {
+                        return None;
+                    }
+                    mapped.push_str(&format!("0x{high:0>4}{low:0>4}"));
+                    &mapped
+                }
+            },
+        },
+    };
+    let parts: Vec<&str> = host.strip_suffix('.').unwrap_or(host).split('.').collect();
+    if parts.len() > 4 {
+        return None;
+    }
+    let mut total: u64 = 0;
+    for (n, part) in parts.iter().enumerate() {
+        let (text, base, most) = if let Some(hex) = part.strip_prefix("0x") {
+            (hex.trim_start_matches('0'), 16, 8)
+        } else if part.starts_with('0') {
+            (part.trim_start_matches('0'), 8, 11)
+        } else if part.is_empty() {
+            return None;
+        } else {
+            (*part, 10, 10)
+        };
+        if !digits(text, base, most) {
+            return None;
+        }
+        let number = if text.is_empty() { 0 } else { u64::from_str_radix(text, base).ok()? };
+        let room = if n + 1 == parts.len() { 8 * (4 - n) } else { 8 };      // the last one fills what is left
+        if number >> room != 0 {
+            return None;
+        }
+        total = total << room | number;
+    }
+    Some([24, 16, 8, 0].map(|shift| (total >> shift & 255).to_string()).join("."))
+}
+
+/// `events._numbered`: an address of the web with its host as `address` reads it.
+fn numbered(text: &str) -> String {
+    let Some(start) = text.find("//") else { return text.to_string() };
+    let scheme = &text[..start];
+    let called = scheme.strip_suffix(':').map(|name| {
+        name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '+' | '.' | '-'))
+    });
+    if !(scheme.is_empty() || called == Some(true)) {
+        return text.to_string();
+    }
+    let rest = &text[start + 2..];
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let at = rest[..end].rfind('@').map_or(0, |at| at + 1);
+    let place = &rest[at..end];
+    let cut = if place.starts_with('[') {
+        place.find(']').map_or(0, |at| at + 1)
+    } else if place.matches(':').count() > 1 {
+        // An address of the new kind without its brackets, which some programs accept.
+        let port = place.rfind(':').unwrap_or(0);
+        let number = &place[port + 1..];
+        if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) { port } else { place.len() }
+    } else {
+        place.find(':').unwrap_or(place.len())
+    };
+    match address(&place[..cut]) {
+        Some(plain) => [&text[..start + 2 + at], &plain, &place[cut..], &rest[end..]].concat(),
+        None => text.to_string(),
+    }
 }
 
 /// `events.plainly`: what a value comes to for programs that take it apart.
@@ -990,6 +1072,7 @@ pub fn plainly(value: &str) -> String {
             plain = plain.replace(empty, said);
         }
     }
+    plain = numbered(&plain);
     while plain.contains("/./") {
         plain = plain.replace("/./", "/");
     }

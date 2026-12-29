@@ -80,14 +80,16 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
             preventive: bool = False, must_allow: list[Any] | None = None, author: str = "",
             contract: str = "", operators: tuple[str, ...] = (), method: str = "",
             author_code: str = "", arena_grant: dict | None = None, arena_review: bool = False,
-            rewrites: int = 0, foreseen: bool = False) -> dict[str, Any]:
+            rewrites: int = 0, foreseen: bool = False, observed_since: float = 0.0, replaces: str = "") -> dict[str, Any]:
     """Submit a candidate rule. Returns ``{"accepted", "id", "state", "reason", "replay"}``.
 
     ``preventive`` is for rules written before any attack was seen (from an advisory or a code review).
     There is nothing to replay them against, so they only have to leave the normal sample alone.
     ``must_allow`` are legitimate requests the writer says have to keep working; they are checked
     together with the ones already on record. ``foreseen`` marks a rule that was written without the source: it guesses, so a
-    single regular who does the same narrows it instead of ending it.
+    single regular who does the same narrows it instead of ending it. ``observed_since`` is for a rewrite of a rule that has
+    observed: what was sent meanwhile is on record and the rewrite is replayed against it here, so it need not wait as long again.
+    ``replaces`` names a rule in force that is withdrawn when this one takes effect.
     """
     data = dict(rule)
     data.pop("_foreseen", None)
@@ -103,6 +105,9 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
     data.pop("_arena_review", None)
     data.pop("_confirmed", None)
     data.pop("_rewrites", None)
+    data.pop("_replaces", None)
+    if replaces:
+        data["_replaces"] = replaces
     if rewrites:
         data["_rewrites"] = rewrites
     if arena_grant:
@@ -217,7 +222,7 @@ def propose(engine: Engine, rule: dict[str, Any], *, origin: str, evidence: list
         record["expires"] = data["_arena_response"]["expires"]
     if passed:
         record["state"] = "observing"
-        record["observe_started"] = now
+        record["observe_started"] = min(now, observed_since) if observed_since else now
     else:
         record["state"] = "rejected"
         record["note"] = reason
@@ -303,6 +308,14 @@ def supersede(engine: Engine, antibody_id: str, successor: str) -> bool:
         _set(engine, record, "retired", f"rewritten after review as {successor}", retirement="refined")
     engine.bump_rules()
     return True
+
+
+def _relieve(engine: Engine, record: dict[str, Any]) -> None:
+    """Withdraw the rule in force that this one, which has just taken effect, was written to replace."""
+    with engine._lock, engine.store.atomic():
+        old = engine.store.antibody(str(record["rule"].get("_replaces", "")))
+        if old and old["state"] == "active" and old["id"] != record["id"] and old["origin"] in LEARNED_ORIGINS:
+            _set(engine, old, "retired", f"rewritten as {record['id']}, because people with a clean history kept doing what it refused", retirement="refined")
 
 
 def _refused(data: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -450,6 +463,7 @@ def cycle(engine: Engine, reviewer: Reviewer | None = None, *, contract_surface:
                     _set(engine, current_record, "active", note)
             else:
                 _set(engine, record, "active", note)
+                _relieve(engine, record)
             changed["promoted"].append(record["id"])
     # Rules may wait for weeks. That alone is no reason for every process to load all rules again each minute.
     if sum(map(len, changed.values())) > waiting:

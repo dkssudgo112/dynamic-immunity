@@ -128,6 +128,79 @@ class Quiet(App):
         self.wfile.write(body)
 
 
+def numbered(who, office, admin, path, args, count):
+    """An application whose answers name records and never their owner. /cases/view, /donors/view and /bikes/view forget to ask who the client is."""
+    offices = ("north", "south", "guest")
+    ids = [n for n in range(1, 13) if office in ("all", offices[n % 3])]
+    show = lambda numbers: [{"id": n, "title": "row %d" % n} for n in numbers]
+    if path == "/me":
+        return {"name": who, "office": office, "role": "admin" if admin else "staff"}
+    if path in ("/cases/list", "/donors/list"):
+        return {"rows": show(ids[:3])}
+    if path in ("/cases/view", "/donors/view", "/bikes/view"):
+        return {"row": show([int(args.get("id", 0))])}
+    if path == "/bikes/list":           # a public list, in which people look for their own office
+        return {"bikes": show([n for n in range(1, 13) if offices[n % 3] == args.get("harbour")])}
+    if path == "/donors/search":        # shows everybody's donors to everybody, and means to
+        return {"rows": show(range(1, 13))}
+    if path == "/tickets/latest":       # another one every time
+        return {"ticketId": count}
+    if path == "/notes/admin":          # open to all of the staff
+        return {"note": "for administrators"}
+    return {"news": "x"}
+
+
+class Numbered(App):
+    count = 0
+
+    def do_GET(self):
+        who, parts = self.headers.get("Authorization", ""), urlsplit(self.path)
+        Numbered.count += parts.path == "/tickets/latest"
+        data = numbered(who, PEOPLE.get(who, "guest"), who == "boss", parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}, Numbered.count)
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class RecordsThatOnlyHaveANumber(unittest.TestCase):
+    def setUp(self):
+        self.site = Site("enforce")
+        self.site.app.RequestHandlerClass = Numbered
+        self.addCleanup(self.site.close)
+        own = {"alice": ("north", (3, 6)), "bora": ("north", (12, 3)), "chen": ("south", (1, 4)), "dana": ("south", (10, 1))}
+        for _ in range(3):
+            for who, (office, ids) in own.items():
+                for path in ("/me", "/cases/list", *("/cases/view?id=%d" % n for n in ids), "/bikes/list?harbour=" + office, *("/bikes/view?id=%d" % n for n in ids),
+                             "/donors/list", "/donors/search", "/donors/view?id=%d" % ids[0], "/tickets/latest", "/notes/admin"):
+                    self.assertEqual(self.site.get(who, path)[0], 200, (who, path))
+            self.site.proxy.owners.read_at = -owners.FRESH
+            self.site.clock.now += 86400
+
+    def got(self, who, *paths):
+        return [self.site.get(who, path)[0] for path in paths]
+
+    def test_a_number_belongs_to_those_who_get_it_for_the_same_question(self):
+        self.assertEqual(self.got("mallory", "/cases/view?id=3", "/cases/view?id=%31", "/cases/view?id=2", "/cases/list"), [403, 403, 200, 200])
+        self.assertEqual(self.got("alice", "/cases/view?id=6", "/cases/view?id=1", "/cases/view?id=12"), [200, 403, 200])
+        self.assertEqual(self.got("newbie", "/cases/view?id=3", "/cases/view?id=1"), [200, 403])     # new, and introduced by /me
+        self.assertEqual(self.got("boss", "/cases/view?id=3", "/cases/view?id=1"), [200, 200])      # an administrator
+        self.assertEqual(self.site.proxy.owners.records.keys(), {("cases", "id")})
+        spot, = weak_spots.listing(self.site.engine)
+        self.assertEqual((spot["page"], spot["kind"]), ("/cases/view", "owner"))
+
+    def test_what_people_choose_to_look_at_shows_nobody_whose_it_is(self):
+        self.assertEqual(self.got("mallory", "/bikes/list?harbour=north", "/bikes/view?id=3", "/donors/search", "/donors/view?id=3", "/tickets/latest"), [200] * 5)
+
+    def test_a_stranger_does_not_enter_a_page_for_administrators_that_the_staff_uses(self):
+        self.assertEqual([self.got(who, "/notes/admin") for who in ("mallory", "newbie", "alice")], [[403], [200], [200]])
+
+    def test_the_names_of_a_number(self):
+        self.assertEqual([owners.record(f) for f in (".id", ".rows[].orderId", ".ticket_no", ".refs[]", ".customer_id", ".idle", ".note")], [True, True, True, False, False, False, False])
+
+
 class NobodySaysWhoAnybodyIs(unittest.TestCase):
     def site(self, mode="enforce", days=3):
         site = Site(mode)

@@ -17,6 +17,10 @@ who never gets it is withheld, however the request was spelled.
                 Where people always name their office (/list?office=north), the guard tries the question without it, with the
                 credentials of a few regulars first
     crossing    an answer with the home of others, for a client whose home is another
+    records     an answer may name a record and not its owner. If the same question, such as /cases/list, got colleagues of one home
+                the same numbers and colleagues of another home other ones, the numbers go by who asks. Somebody of another home who
+                gets such a number gets their record. Nothing is made of it where a page about the same kind of record, such as
+                /cases/search, ordinarily shows people the numbers of others
 
 The same answers tell who is an administrator: most applications say so in the answer to a question such as /whoami. With that,
 three more things show, none of which a rule about one request could know:
@@ -27,12 +31,13 @@ three more things show, none of which a rule about one request could know:
     rank        an answer to such a client where the application turned everybody else like it away, with a value that the same
                 question ordinarily gets administrators only, or that says itself whom it is for ("audience": "admin", "admin_note")
 
-An application may never say who is an administrator. Then a client that was not here on an earlier day and that belongs to no office
-of those who were is kept out of what is for administrators by its name or by its own words, and nobody else is.
+A client that was not here on an earlier day and that belongs to no office of those who were is a stranger. A stranger is kept out of a
+page that is for administrators by its name even where everybody else is let in, and where the application never says who is an
+administrator, also from an answer that is for them by its own words.
 
 People who ordinarily get records of several owners, such as administrators, are left alone. ``server.owners.mode`` is "off" (the
 default), "observe" (a crossing is reported and passed on) or "enforce". Both proxies read answers, and only JSON up to ``MOST``
-bytes. A page that does not name the owner in its answers cannot be judged this way.
+bytes. A page that names neither the owner nor the record in its answers cannot be judged this way.
 """
 from __future__ import annotations
 
@@ -60,6 +65,7 @@ MIXED, MANY, NOBODY = "*", "!", "-"
 USE, SENT, TOGETHER = "#", "header:", "~"   # beside the fields: whether a page was served, which headers were sent, all values of a small set
 SERVED, TURNED = "served", "turned away"
 DAY = "@day"            # the days on which a client was here
+NUMBERS = 50            # numbers of records in one answer that are remembered together
 SETTLED = 30            # ordinary answers after which a header that nobody sent is a strange one
 ROLE = frozenset(("role", "roles", "user_role", "userrole", "usertype", "user_type", "account_type", "accounttype", "access_level", "is_admin", "isadmin", "admin"))
 RANK = ("admin", "administrator", "administrators", "superadmin", "superuser", "root", "sysadmin", "true")
@@ -67,6 +73,7 @@ OWNER = frozenset(("office", "owner", "owner_id", "tenant", "tenant_id", "depart
                    "account", "account_id", "user", "user_id", "username", "org", "org_id", "organization", "organisation", "company", "company_id", "group", "group_id", "store",
                    "shop", "clinic", "school", "location", "assignee", "assigned_to", "author", "created_by", "belongs_to", "member", "member_id"))
 AUDIENCE = frozenset(("audience", "visibility", "visible_to", "restricted_to", "intended_for", "access", "clearance", "readers", "recipients", "for"))
+RECORD = frozenset(("id", "uuid", "guid", "number", "no", "num", "nr", "ref", "reference", "key", "record"))
 _RESERVED = re.compile(r"(?:^|[/_.-])(?:admin|admins|administrator|administrators|administration|superadmin|superuser|sysadmin|backoffice)(?=\Z|[/_.-])")
 _CLAIM = re.compile(r"(?:^|[_-])(?:role|roles|admin|user|username|userid|uid|group|groups|identity|principal|permission|permissions|privilege|privileges|office|tenant|account|subject|impersonate|sudo)(?=\Z|[_-])")
 
@@ -104,6 +111,16 @@ def name(field: str) -> str:
     return field.rpartition(".")[2].removesuffix("[]").lower()
 
 
+def record(field: str) -> bool:
+    """Whether a field says which record it is, such as id, orderId or ticket_no, and not whose."""
+    return name(field) not in OWNER and not RECORD.isdisjoint(words(field))
+
+
+def _kind(page: str) -> str:
+    """What the pages about one kind of record have in common: /cases/list and /cases/view are both about cases."""
+    return page.strip("/").partition("/")[0]
+
+
 def identity(view: dict[str, Any]) -> str:
     """Whom the application takes the client for: a digest of the credentials, never the address."""
     headers = view.get("headers") or {}
@@ -135,6 +152,7 @@ class Owners:
         self.tried: dict[tuple[str, str], set[str]] = {}    # by question and field: whose answer to a hint is on record
         self.vain: Counter[tuple[str, str]] = Counter()     # hints that got a client nothing of its own
         self.spelled: dict[tuple[str, str], frozenset[str]] = {}
+        self.records: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}    # by kind of page and field: the name of the home, and whose each number is
 
     def digest(self, *values: str) -> str:
         return _mac(self.key, list(values))[:16]
@@ -154,7 +172,7 @@ class Owners:
                 self._count("", SENT + header[:LONG], who, SERVED, now)
             if ask and len(ask) <= 300:
                 for field, values in found.items():
-                    if len(values) <= SEVERAL:
+                    if len(values) <= (NUMBERS if record(field) else SEVERAL):
                         self._asked_for(ask, field + TOGETHER, who, ",".join(sorted(self.digest(name(field), value) for value in values)), now)
             for field, values in found.items():
                 value = self.digest(name(field), next(iter(values))) if len(values) == 1 else MIXED
@@ -227,6 +245,9 @@ class Owners:
         self.use, self.headers, self.answers = {page: dict(found) for page, found in use.items()}, headers, answers
         self.roles = [found[2:] for found in sorted((-len(values), len(target), target, field) for (target, field), values in asked.items()
                                                     if name(field) in ROLE and field.count("[]") == 0 and len(values) > 1)][:3]
+        for target, field in self.roles:            # said once is enough, where the question names nobody
+            for who, value in asked[target, field].items() if "?" not in target else ():
+                homes[who].setdefault(name(field), value)
         self.regulars = {who for who, seen in days.items() if len(seen) > 1}
         personal = {name(field) for questions in self.fair.values() for _, field in questions}
         plain = {k: v for k, v in asked.items() if not k[1].endswith(TOGETHER)}
@@ -252,6 +273,7 @@ class Owners:
                 belong[called].add(value)
         self.homes, self.owned, self.belong, self.read_at = dict(homes), dict(owned), dict(belong), now
         self.labelled = self._labelled(by_page, asked)
+        self.records = self._records(by_page, asked)
         lofty: dict[tuple[str, str], set[str]] = defaultdict(set)
         for (target, field), values in asked.items():
             if field.endswith(TOGETHER):
@@ -301,6 +323,64 @@ class Owners:
         # One that several clients were asked for already and that got them nothing of their own is no use.
         good = [(-len(who), len(target), target, field) for (target, field), who in found.items() if len(asked.get((target, field), ())) < PEOPLE]
         return [(target, field) for _, _, target, field in sorted(good)[:2]]
+
+    def _records(self, by_page: dict[tuple[str, str], dict[str, Counter[str]]], asked: dict[tuple[str, str], dict[str, str]]) -> dict[tuple[str, str], tuple[str, dict[str, str]]]:
+        """Whose each number is, for kinds of records of which the same question got every home its own. That people only ever looked at
+        some of them by number, or in lists for which they named their office, shows what they do and not what the application lets them."""
+        got: dict[tuple[str, str], dict[str, dict[str, set[str]]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(set)))     # then by page and client
+        same: dict[tuple[str, str], list[dict[str, set[str]]]] = defaultdict(list)
+        for (page, field), people in by_page.items():
+            if record(field):
+                for who, seen in people.items():
+                    got[_kind(page), name(field)][page][who] |= set(seen) - {MIXED, MANY}
+        for (target, field), values in asked.items():
+            if field.endswith(TOGETHER) and record(field[:-1]):
+                page = route_of(target.partition("?")[0].lower())
+                sets = {who: set(value.split(",")) for who, value in values.items()}
+                same[_kind(page), name(field[:-1])].append(sets)
+                for who, numbers in sets.items():
+                    got[_kind(page), name(field[:-1])][page][who] |= numbers
+        out: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
+        for place, questions in same.items():
+            for called in sorted(called for called in self.fair if called not in ROLE):
+                home = {who: self.homes[who][called] for pages in got[place].values() for who in pages if self.homes.get(who, {}).get(called, NOBODY) != NOBODY}
+                claims: dict[str, set[str]] = defaultdict(set)
+                for sets in questions:
+                    for number, whose in self._apart({who: numbers for who, numbers in sets.items() if who in home}, home).items():
+                        claims[number].add(whose)
+                sure = {number: next(iter(homes)) for number, homes in claims.items() if len(homes) == 1}
+                plain = {page: [(who, numbers) for who, numbers in people.items() if who in home and self.rank(who) is not True] for page, people in got[place].items()}
+                if not sure or any(sum(any(sure.get(number, home[who]) != home[who] for number in numbers) for who, numbers in people) > 1 for people in plain.values()):
+                    continue
+                # A number that no such question showed belongs to those who got it, if they are of one home.
+                for people in plain.values():
+                    for who, numbers in people:
+                        for number in numbers:
+                            claims[number].add(home[who])
+                out[place] = called, {**{number: next(iter(homes)) for number, homes in claims.items() if len(homes) == 1}, **sure}
+                break
+        return out
+
+    @staticmethod
+    def _apart(sets: dict[str, set[str]], home: dict[str, str]) -> dict[str, str]:
+        """The numbers that one question got people, with their home, if every home got its own. Nothing, unless in two homes several
+        people got the same: a question such as /latest gets everybody another number at another time."""
+        homes: dict[str, set[str]] = defaultdict(set)
+        times: Counter[tuple[str, str]] = Counter()
+        size = Counter(home[who] for who in sets)
+        for who, numbers in sets.items():
+            for number in numbers:
+                homes[number].add(home[who])
+                times[home[who], number] += 1
+        agree = all(size[home[who]] == 1 or any(times[home[who], number] > 1 for number in numbers) for who, numbers in sets.items())
+        if not agree or sum(n > 1 for n in size.values()) < 2 or any(len(found) > 1 for found in homes.values()):
+            return {}
+        return {number: next(iter(found)) for number, found in homes.items()}
+
+    def _shared(self) -> dict[str, set[str]]:
+        """The homes that more than one regular client has, by name."""
+        return {called: {value for value, n in Counter(self.homes.get(one, {}).get(called) for one in self.regulars).items() if value and value != NOBODY and n > 1}
+                for called in self.fair if called not in ROLE}
 
     def _labelled(self, by_page: dict[tuple[str, str], dict[str, Counter[str]]], asked: dict[tuple[str, str], dict[str, str]]) -> dict[tuple[str, str], set[str]]:
         out: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -394,13 +474,13 @@ class Owners:
         with self.lock:
             self.read()
             strange = [header for header in unusual_headers(view) if _CLAIM.search(header) and header not in self.headers] if self.answers >= SETTLED else []
-            reserved = bool(_RESERVED.search(page)) and not self.others_like(page, SERVED)
+            reserved, usual = bool(_RESERVED.search(page)), self.others_like(page, SERVED)
         why = "the header %s says who the client is, and nobody here ordinarily sends it" % strange[0][:60] if strange else ""
         if not why and reserved:
             rank = self.ranked(who, ask)
-            if rank is False:
+            if rank is False and not usual:
                 why = "the page is for administrators, and the application says that the client is none"
-            elif rank is None and self.stranger(who, ask):
+            elif rank is not True and self.stranger(who, ask):
                 why = "the page is for administrators, and the client belongs to nobody who was here before"
         return why
 
@@ -409,8 +489,8 @@ class Owners:
         with self.lock:
             if not self.regulars or who in self.regulars:
                 return False
-            shared = {called: {value for value, n in Counter(self.homes.get(one, {}).get(called) for one in self.regulars).items() if value and n > 1} for called in self.fair}
-        for called in (called for called, values in shared.items() if values and called not in ROLE):
+            shared = self._shared()
+        for called in (called for called, values in shared.items() if values):
             if called not in self.homes.get(who, {}):
                 self.introduce(who, called, ask)
             with self.lock:
@@ -486,6 +566,22 @@ class Owners:
                 with self.lock:
                     home = self.homes.get(who, {}).get(called)
             if home and others - {home}:
+                return field
+        return self._foreign(view, found, who, ask)
+
+    def _foreign(self, view: dict[str, Any], found: dict[str, set[str]], who: str, ask: Callable[[str], str | None]) -> str:
+        """The field with the number of a record that only people of another home ever got."""
+        page = str(view.get("route", ""))
+        for field in found:
+            called, whose = self.records.get((_kind(page), name(field)), ("", {})) if record(field) else ("", {})
+            homes = {whose[number] for value in found[field] if (number := self.digest(name(field), value)) in whose}
+            if not homes or self.ranked(who, ask) is True:
+                continue
+            if called not in self.homes.get(who, {}):
+                self.introduce(who, called, ask)
+            with self.lock:
+                home = self.homes.get(who, {}).get(called)
+            if home and homes - {home}:
                 return field
         return ""
 

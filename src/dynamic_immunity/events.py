@@ -431,7 +431,7 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     depend on which of these spellings a client chose. Query, form body, the fields of a multipart
     body (``fields``) and the top level of a JSON body are read; names lose a trailing ``[]``; names
     and values are decoded, case-folded and trimmed. ``any_json`` reads a body that begins like JSON
-    as JSON whatever its content type says, also after it was read as a form: with
+    as JSON whatever its content type says. A body whose type names several of these is read each way: with
     ``application/x-www-form-urlencoded+json`` some applications do the one and some the other.
 
     Returned twice: whole, for rules, and for keeping. An attack is sent in whichever parameter is
@@ -440,11 +440,10 @@ def _request_args(raw_query: str, body_text: str, content_type: str, fields: lis
     value was sent in another spelling than the one returned, the fourth those whose value has several lines.
     """
     pairs: list[tuple[str, Any]] = list(parse_qsl(raw_query, keep_blank_values=True))
-    if fields:
-        pairs += fields
-    elif "urlencoded" in content_type:
+    pairs += fields or []
+    if "urlencoded" in content_type:
         pairs += parse_qsl(body_text[:16384], keep_blank_values=True)
-    if not fields and ("json" in content_type or any_json) and body_text[:1] == "{":
+    if ("json" in content_type or any_json) and body_text[:1] == "{":
         try:
             data = json.loads(body_text[:16384])
         except (ValueError, RecursionError):    # before Python 3.14 deep nesting ends in RecursionError
@@ -512,10 +511,62 @@ def more_args(body: str) -> list[str]:
 _ODD = re.compile(r"""^<|^url:|['"\\$]|//|/\./""")
 
 
+_NUMERAL = re.compile(r"0x0*([0-9a-f]{0,8})|0+([0-7]{0,11})|([1-9][0-9]{0,9})")
+_SCHEME = re.compile(r"(?:[a-z][a-z0-9+.-]*:)?")
+
+
+def _address(host: str) -> str:
+    """The address that a host written in numbers stands for, in the usual four decimals, or "". ``0177.1``, ``0x7f000001``,
+    ``2130706433`` and ``[::ffff:7f00:1]`` all lead back to the machine itself."""
+    host = host.removeprefix("[").removesuffix("]")
+    if host in ("::", "::1"):
+        return "0.0.0.0" if host == "::" else "127.0.0.1"
+    if host.startswith("::ffff:"):
+        host = host[7:]
+        high, colon, low = host.partition(":")
+        if colon:
+            if not re.fullmatch("[0-9a-f]{1,4}", high) or not re.fullmatch("[0-9a-f]{1,4}", low):
+                return ""
+            host = "0x%04x%04x" % (int(high, 16), int(low, 16))
+    parts, total = host.removesuffix(".").split("."), 0
+    if len(parts) > 4:
+        return ""
+    for n, part in enumerate(parts, 1):
+        found = _NUMERAL.fullmatch(part)
+        if not found:
+            return ""
+        number = int(found[1] or "0", 16) if found[1] is not None else int(found[2] or "0", 8) if found[2] is not None else int(found[3])
+        room = 8 * (5 - n) if n == len(parts) else 8       # the last one fills what is left
+        if number >> room:
+            return ""
+        total = total << room | number
+    return ".".join(str(total >> shift & 255) for shift in (24, 16, 8, 0))
+
+
+def _numbered(text: str) -> str:
+    """An address of the web with its host as ``_address`` reads it."""
+    start = text.find("//")
+    if start < 0 or not _SCHEME.fullmatch(text[:start]):
+        return text
+    rest = text[start + 2:]
+    where = rest[:next((n for n, char in enumerate(rest) if char in "/?#"), len(rest))]
+    at = where.rfind("@") + 1
+    place = where[at:]
+    if place[:1] == "[":
+        cut = place.find("]") + 1
+    elif place.count(":") > 1:              # an address of the new kind without its brackets, which some programs accept
+        port = place.rfind(":")
+        cut = port if re.fullmatch("[0-9]+", place[port + 1:]) else len(place)
+    else:
+        cut = place.find(":") if ":" in place else len(place)
+    address = _address(place[:cut])
+    return text[:start + 2] + where[:at] + address + place[cut:] + rest[len(where):] if address else text
+
+
 def plainly(value: str) -> str:
     """What a value comes to for programs that take it apart: without the brackets and the ``URL:`` that some readers of addresses drop,
-    without the quotes and backslashes that a shell removes, and without the steps of a path that lead nowhere. ``c''at /srv/./x`` is
-    ``cat /srv/x``. The edge does the same, character by character."""
+    without the quotes and backslashes that a shell removes, without the steps of a path that lead nowhere, and with a host that is
+    written in numbers in the usual way. ``c''at /srv/./x`` is ``cat /srv/x``. The edge does the same, character by character."""
     if not _ODD.search(value):
         return value
     text = value
@@ -525,6 +576,7 @@ def plainly(value: str) -> str:
         text = text[4:].strip(" ")
     for empty, plain in (("${ifs}", " "), ("$ifs", " "), ("$@", ""), ("$*", ""), ("\'", ""), ('"', ""), ("\\", "")):
         text = text.replace(empty, plain)
+    text = _numbered(text)
     while "/./" in text:
         text = text.replace("/./", "/")
     out = ""

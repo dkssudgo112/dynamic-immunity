@@ -18,6 +18,7 @@ from dynamic_immunity.adapters.http_proxy import make_server
 from dynamic_immunity.engine import Engine
 
 from edge_shim import BINARY
+from test_owners import numbered
 
 OFFICES = {"alice": "north", "bora": "north", "chen": "south", "dana": "south", "erin": "east", "finn": "east", "newbie": "north", "mallory": "guest"}
 ADMINS = ("dana", "root")
@@ -107,6 +108,23 @@ class Silent(App):
             data = {"tickets": [{"state": "open" if int(args.get("id", 0)) % 5 else "closed", "visibility": "admin"}]}
         else:
             data = {"news": [{"office": "north"}, {"office": "south"}]}
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    do_POST = do_HEAD = do_GET
+
+
+class Numbered(App):
+    """Names records and never their owner."""
+
+    def do_GET(self):
+        who, parts = self.headers.get("Authorization", ""), urlsplit(self.path)
+        data = numbered(who, OFFICES.get(who, "guest"), who in ADMINS, parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}, 7)
         body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -288,6 +306,28 @@ class Alike(unittest.TestCase):
         self.assertEqual([answers["mallory", path][0] for path in ("/office/memo", "/policy", "/admin/x", "/cases/open?id=3", "/tickets?id=5", "/news")], [403, 403, 403, 403, 200, 200])
         self.assertEqual([answers["newbie", path][0] for path in ("/office/memo", "/cases/open?id=3", "/cases/open?id=1")], [200, 200, 403])
         self.assertIn("/cases/list", {target for target, *_ in sides[1].told()["asked"]})
+
+    def test_records_that_only_have_a_number(self):
+        rng, sides = random.Random(4), self.sides("enforce", Numbered)
+        own = {who: [n for n in range(1, 13) if ("north", "south", "guest")[n % 3] == OFFICES[who]] for who in ("alice", "bora", "chen", "dana")}
+        def day(count):
+            for _ in range(count):
+                who = rng.choice(list(own))
+                yield who, rng.choice(["/me", "/cases/list", "/cases/list", "/donors/list", "/donors/search", "/notes/admin", "/tickets/latest", "/bikes/list?harbour=" + OFFICES[who],
+                                       *("/%s/view?id=%d" % (kind, rng.choice(own[who])) for kind in ("cases", "cases", "donors", "bikes"))])
+        for _ in range(2):
+            self.both(sides, day(120))
+            self.assertEqual(*[side.told() for side in sides])
+            for side in sides:              # a night goes by
+                side.stop()
+                side.engine.store._run("UPDATE owner_answers SET value = CAST(value AS INTEGER) - 1 WHERE field = '@day'")
+                side.start()
+        odd = [(who, path) for who in ("mallory", "newbie", "alice", "chen", "root", "dana", "") for path in
+               ("/cases/view?id=3", "/cases/view?id=1", "/cases/view?ID=%31", "/cases/view?id=2", "/donors/view?id=1", "/donors/search", "/bikes/view?id=3", "/tickets/latest", "/notes/admin", "/cases/list")]
+        answers = dict(zip(odd, self.both(sides, odd)))
+        self.assertEqual(*[side.told() for side in sides])
+        self.assertEqual([answers["mallory", path][0] for path in ("/cases/view?id=3", "/cases/view?id=1", "/cases/view?id=2", "/donors/view?id=1", "/bikes/view?id=3", "/notes/admin")], [403, 403, 200, 200, 200, 403])
+        self.assertEqual([answers["newbie", path][0] for path in ("/cases/view?id=3", "/cases/view?id=1", "/notes/admin")], [200, 403, 200])
 
     def test_the_edge_needs_the_key_that_the_command_makes(self):
         _, side = self.sides("enforce")
