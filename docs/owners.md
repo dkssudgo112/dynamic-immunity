@@ -60,6 +60,9 @@ Start with `observe` for a few ordinary days. `immunity owners` lists the pages 
 - The proxy asks the application questions of its own, with the credentials of the client at hand: one to introduce a new client, and one for each regular and question that it tries. They are `GET` requests to pages that people use, and nobody sees the answers.
 - Only answers with status 200 and a JSON content type of up to 256 KiB are read. To be able to read them, the proxy asks the application for uncompressed, complete answers. Until such an answer is complete, none of it is passed on.
 - A page whose answers name neither the owner nor the record cannot be judged, nor one about a kind of record that no list shows to each office its own. Neither can a client without an `Authorization`, `Cookie` or `X-API-Key` header.
+- A page may be open to everybody without anybody having looked at the records of others while the proxy learned. It is then taken for one that shows each office its own, and people of another office are refused there.
+- Known problem: "a value that only administrators get" is compared without regard to offices. If the only administrators belong to the south, a record of the south can be taken for one that is for administrators.
+- In the [third study](autonomy.ko.md) (Korean) such cases cost 1.7% of the requests of new people and 1.1% of those of visitors on services that a model wrote. That is why `observe` comes first.
 - A request that changes something has already done so when its answer is withheld.
 - An administrator who is new to the guard belongs to one office at first when it comes to records, so records of others are withheld from that person until the history says otherwise. Use `observe` while such a person starts.
 - Values and clients are kept as keyed digests for 30 days, answers are not kept. The questions used to introduce new clients are kept as they were sent.

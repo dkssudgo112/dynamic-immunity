@@ -109,6 +109,7 @@ The published rows can be recounted without a model or an account:
 ```bash
 python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone.json
 python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone-second.json
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone-third.json
 python3 benchmarks/siege/verify_heal.py  benchmarks/results/siege/heal.json
 ```
 
