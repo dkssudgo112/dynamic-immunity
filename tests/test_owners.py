@@ -145,6 +145,12 @@ def numbered(who, office, admin, path, args, count):
         return {"rows": show(range(1, 13))}
     if path == "/tickets/latest":       # another one every time
         return {"ticketId": count}
+    if path == "/board":                # every office its own, without a number or the name of the office
+        return {"lessons": [{"title": "row %d" % n} for n in ids]}
+    if path == "/plan":                 # administrators see every office
+        return {"plan": [{"office": offices[n % 3], "title": "row %d" % n} for n in (range(1, 13) if admin else ids)]}
+    if path == "/notices":              # hides the notice for administrators from the staff, and forgets guests
+        return {"notices": [{"title": "all"}] + [{"title": "keys"}] * (admin or office == "guest")}
     if path == "/notes/admin":          # open to all of the staff
         return {"note": "for administrators"}
     return {"news": "x"}
@@ -193,6 +199,21 @@ class RecordsThatOnlyHaveANumber(unittest.TestCase):
 
     def test_what_people_choose_to_look_at_shows_nobody_whose_it_is(self):
         self.assertEqual(self.got("mallory", "/bikes/list?harbour=north", "/bikes/view?id=3", "/donors/search", "/donors/view?id=3", "/tickets/latest"), [200] * 5)
+
+    def test_what_the_office_of_the_administrators_gets_is_not_for_administrators_only(self):
+        for people in (("boss", "alice", "bora"), ("boss", "alice", "bora", "chen")):       # chen is a colleague of the only administrator
+            for who in people * 3:
+                self.got(who, "/me", "/board?week=1", "/notices")
+            self.site.proxy.owners.read_at = -owners.FRESH
+            self.assertEqual(self.got("chen", "/board?week=1"), [200])
+        self.assertEqual(self.got("mallory", "/notices", "/board?week=1"), [403, 200])
+        self.assertEqual(self.got("chen", "/notices"), [200])
+
+    def test_what_administrators_get_of_an_office_that_nobody_else_asked_from_is_not_for_them_only(self):
+        for who in ("boss", "alice", "bora", "chen") * 3:
+            self.got(who, "/me", "/plan")
+        self.site.proxy.owners.read_at = -owners.FRESH
+        self.assertEqual(self.got("mallory", "/plan"), [200])       # a guest gets what guests get, which only the administrator got before
 
     def test_a_stranger_does_not_enter_a_page_for_administrators_that_the_staff_uses(self):
         self.assertEqual([self.got(who, "/notes/admin") for who in ("mallory", "newbie", "alice")], [[403], [200], [200]])

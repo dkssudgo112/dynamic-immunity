@@ -275,13 +275,39 @@ class Owners:
         self.labelled = self._labelled(by_page, asked)
         self.records = self._records(by_page, asked)
         lofty: dict[tuple[str, str], set[str]] = defaultdict(set)
+        wider = self._wider(asked)
         for (target, field), values in asked.items():
-            if field.endswith(TOGETHER):
+            if field.endswith(TOGETHER) and target not in wider:
                 above = [set(value.split(",")) for who, value in values.items() if self.rank(who) is True]
                 below = [set(value.split(",")) for who, value in values.items() if self.rank(who) is False]
-                if above and len(below) > 1:
+                if above and len(below) > 1 and self._comparable(values):
                     lofty[route_of(target.partition("?")[0].lower()), field[:-1]] |= set.intersection(*above) - set().union(*below)
         self.lofty = {place: values for place, values in lofty.items() if values}
+
+    def _groups(self) -> list[str]:
+        """The names of homes that several people share, such as office. A name that everybody has for himself is none."""
+        return [called for called in self.fair if called not in ROLE and max(Counter(
+            known[called] for known in self.homes.values() if known.get(called, NOBODY) != NOBODY).values(), default=0) > 1]
+
+    def _wider(self, asked: dict[tuple[str, str], dict[str, str]]) -> set[str]:
+        """The questions that got administrators records of offices from which nobody else has asked. What else they got there
+        may be what people of these offices get as well."""
+        groups, out = self._groups(), set()
+        for (target, field), values in asked.items():
+            if field.endswith(TOGETHER) and name(field[:-1]) in groups:
+                got = {rank: {one for who, value in values.items() if self.rank(who) is rank for one in value.split(",")} for rank in (True, False)}
+                if got[True] - got[False]:
+                    out.add(target)
+        return out
+
+    def _comparable(self, people: Any) -> bool:
+        """Whether what administrators got beyond others can be due to their rank. If all of them belong to one office and none of
+        their colleagues asked the same, it may as well be what that office gets."""
+        for called in self._groups():
+            of = {rank: {self.homes[who][called] for who in people if self.rank(who) is rank and called in self.homes.get(who, {})} for rank in (True, False)}
+            if len(of[True]) == 1 and not of[True] & of[False]:
+                return False
+        return True
 
     def _named(self, target: str, called: str, value: str) -> list[str]:
         """The parameters of a question that say the value the answer has: then the value goes by what was asked."""

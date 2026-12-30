@@ -30,6 +30,7 @@
 - Let rules see parameters that a JSON body wraps in a list or an object, or that follow an empty line. `{"role": ["admin"]}` got past every learned rule about `role`.
 - Say in `immunity spots` when answers with somebody else's records are not looked for. With `server.owners.mode` off such a weakness is neither listed nor repaired.
 - Learn whose a record is that [only has a number](docs/owners.md#records-that-only-have-a-number). If the same question gets every office its own numbers, an answer with a number of another office is withheld on every page about that kind of record.
+- Do not take a record of an office for one that is for administrators because only they had got it so far. An administrator who sees every office made the records of guests look that way, and guests were refused their own.
 - Keep [strangers](docs/owners.md#pages-for-administrators) out of a page for administrators that the staff uses, and believe a role that the application said once. The staff could be refused on such a page until it had been said three times.
 - Correct a rule in force that several people with a clean history keep running into. They were let through, and every newcomer who did the same was refused for good. A model now reads their requests and writes a narrower rule, which takes over once the reviewer agrees.
 - Review a rule again the same evening after an objection to it was dealt with, up to three times. An objection to one condition left a page without the whole rule for another day.

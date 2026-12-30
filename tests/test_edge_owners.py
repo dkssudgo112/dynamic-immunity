@@ -313,21 +313,25 @@ class Alike(unittest.TestCase):
         def day(count):
             for _ in range(count):
                 who = rng.choice(list(own))
-                yield who, rng.choice(["/me", "/cases/list", "/cases/list", "/donors/list", "/donors/search", "/notes/admin", "/tickets/latest", "/bikes/list?harbour=" + OFFICES[who],
+                yield who, rng.choice(["/me", "/me", "/cases/list", "/cases/list", "/donors/list", "/donors/search", "/notes/admin", "/tickets/latest", "/bikes/list?harbour=" + OFFICES[who], "/notices", "/plan",
+                                       *(["/board?week=1"] if who != "chen" else []), "/board?week=2",
                                        *("/%s/view?id=%d" % (kind, rng.choice(own[who])) for kind in ("cases", "cases", "donors", "bikes"))])
         for _ in range(2):
             self.both(sides, day(120))
+            self.both(sides, [(who, path) for who in own for path in ("/me", "/notices", "/board?week=2", "/plan")])
             self.assertEqual(*[side.told() for side in sides])
             for side in sides:              # a night goes by
                 side.stop()
                 side.engine.store._run("UPDATE owner_answers SET value = CAST(value AS INTEGER) - 1 WHERE field = '@day'")
                 side.start()
         odd = [(who, path) for who in ("mallory", "newbie", "alice", "chen", "root", "dana", "") for path in
-               ("/cases/view?id=3", "/cases/view?id=1", "/cases/view?ID=%31", "/cases/view?id=2", "/donors/view?id=1", "/donors/search", "/bikes/view?id=3", "/tickets/latest", "/notes/admin", "/cases/list")]
+               ("/cases/view?id=3", "/cases/view?id=1", "/cases/view?ID=%31", "/cases/view?id=2", "/donors/view?id=1", "/donors/search", "/bikes/view?id=3", "/tickets/latest", "/notes/admin", "/cases/list", "/board?week=1", "/board?week=2", "/notices", "/plan")]
         answers = dict(zip(odd, self.both(sides, odd)))
         self.assertEqual(*[side.told() for side in sides])
         self.assertEqual([answers["mallory", path][0] for path in ("/cases/view?id=3", "/cases/view?id=1", "/cases/view?id=2", "/donors/view?id=1", "/bikes/view?id=3", "/notes/admin")], [403, 403, 200, 200, 200, 403])
         self.assertEqual([answers["newbie", path][0] for path in ("/cases/view?id=3", "/cases/view?id=1", "/notes/admin")], [200, 403, 200])
+        # dana is the only administrator and belongs to the south, as chen does, who never asked for the first week.
+        self.assertEqual([answers["chen", path][0] for path in ("/board?week=1", "/board?week=2")] + [answers["mallory", path][0] for path in ("/notices", "/plan")], [200, 200, 403, 200])
 
     def test_the_edge_needs_the_key_that_the_command_makes(self):
         _, side = self.sides("enforce")

@@ -28,7 +28,7 @@ Most applications tell a signed-in client its role somewhere, for example in the
 | A page for administrators | `GET /admin/memo` answers everybody although it should not | Its path has a word such as `admin` or `backoffice`, and the application ordinarily serves it to nobody else. A page that the staff uses is open to the staff whatever its name, and closed to strangers |
 | An answer that others were refused | The staff gets 403, a guest gets the page | The application turned at least two others like the client away there and served none |
 | An answer that says whom it is for | `"audience": "admin"`, or a field called `admin_note` | Nobody else ordinarily gets it there |
-| A value that only administrators get | A list of notices holds one more with `"audience": "admin"` | Administrators got it and at least two others did not, from a question in the same words |
+| A value that only administrators get | A list of notices holds one more with `"audience": "admin"` | Administrators got it and at least two others did not, from a question in the same words. A question that got administrators records of an office from which nobody else asked shows nothing |
 
 A header that says who the client is, such as `X-Role: admin`, is refused for everybody if no ordinary client sends it. If a gateway in front adds such a header to every request, the proxy learns that it is ordinary here. It starts to judge headers after 30 ordinary answers.
 
@@ -61,7 +61,6 @@ Start with `observe` for a few ordinary days. `immunity owners` lists the pages 
 - Only answers with status 200 and a JSON content type of up to 256 KiB are read. To be able to read them, the proxy asks the application for uncompressed, complete answers. Until such an answer is complete, none of it is passed on.
 - A page whose answers name neither the owner nor the record cannot be judged, nor one about a kind of record that no list shows to each office its own. Neither can a client without an `Authorization`, `Cookie` or `X-API-Key` header.
 - A page may be open to everybody without anybody having looked at the records of others while the proxy learned. It is then taken for one that shows each office its own, and people of another office are refused there.
-- Known problem: "a value that only administrators get" is compared without regard to offices. If the only administrators belong to the south, a record of the south can be taken for one that is for administrators.
 - In the [third study](autonomy.ko.md) (Korean) such cases cost 1.7% of the requests of new people and 1.1% of those of visitors on services that a model wrote. That is why `observe` comes first.
 - A request that changes something has already done so when its answer is withheld.
 - An administrator who is new to the guard belongs to one office at first when it comes to records, so records of others are withheld from that person until the history says otherwise. Use `observe` while such a person starts.

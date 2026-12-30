@@ -510,13 +510,14 @@ impl Owners {
         }
         state.records = self.records(state, &by_page, &asked);
         state.lofty.clear();
-        for ((target, field), values) in &asked.0 {
+        let wider = self.wider(state, &asked);
+        for ((target, field), values) in asked.0.iter().filter(|((target, _), _)| !wider.contains(target)) {
             let Some(field) = field.strip_suffix(TOGETHER) else { continue };
             let sets = |rank: bool| -> Vec<HashSet<&str>> {
                 values.0.iter().filter(|(who, _)| self.rank(&state.homes, who) == Some(rank)).map(|(_, value)| value.split(',').collect()).collect()
             };
             let (above, below) = (sets(true).into_iter().reduce(|a, b| a.intersection(&b).copied().collect()), sets(false));
-            let Some(above) = above.filter(|_| below.len() > 1) else { continue };
+            let Some(above) = above.filter(|_| below.len() > 1 && self.comparable(state, values)) else { continue };
             let only: Vec<String> = above.into_iter().filter(|value| !below.iter().any(|seen| seen.contains(value))).map(str::to_string).collect();
             if !only.is_empty() {
                 let page = reader::route_of(&text::lower(target.split('?').next().unwrap_or("")));
@@ -524,6 +525,36 @@ impl Owners {
             }
         }
         Ok(())
+    }
+
+    /// The questions that got administrators records of offices from which nobody else has asked. What else they got there may be what
+    /// people of these offices get as well.
+    fn wider(&self, state: &State, asked: &Asked) -> HashSet<String> {
+        let groups = groups(state);
+        let mut out = HashSet::new();
+        for ((target, field), values) in &asked.0 {
+            if !field.strip_suffix(TOGETHER).is_some_and(|field| groups.contains(&&name(field))) {
+                continue;
+            }
+            let got = |rank: bool| -> HashSet<&str> {
+                values.0.iter().filter(|(who, _)| self.rank(&state.homes, who) == Some(rank)).flat_map(|(_, value)| value.split(',')).collect()
+            };
+            if !got(true).is_subset(&got(false)) {
+                out.insert(target.clone());
+            }
+        }
+        out
+    }
+
+    /// Whether what administrators got beyond others can be due to their rank, and not to the one office that all of them belong to.
+    fn comparable(&self, state: &State, people: &Ordered<String, String>) -> bool {
+        groups(state).into_iter().all(|called| {
+            let of = |rank: bool| -> HashSet<&String> {
+                people.0.iter().filter(|(who, _)| self.rank(&state.homes, who) == Some(rank)).filter_map(|(who, _)| state.homes.get(who)?.get(called)).collect()
+            };
+            let above = of(true);
+            above.len() != 1 || !above.is_disjoint(&of(false))
+        })
     }
 
     /// Whose each number is, for kinds of records of which the same question got every home its own.
@@ -882,6 +913,17 @@ fn words(field: &str) -> Vec<String> {
         apart.push(*c);
     }
     text::lower(&apart).replace('-', "_").split('_').map(str::to_string).collect()
+}
+
+/// `Owners._groups`: the names of homes that several people share, such as office. A name that everybody has for himself is none.
+fn groups(state: &State) -> Vec<&String> {
+    state.fair.keys().filter(|called| !is_role(called)).filter(|called| {
+        let mut homes: HashMap<&str, usize> = HashMap::new();
+        for home in state.homes.values().filter_map(|known| known.get(*called)).filter(|home| *home != NOBODY) {
+            *homes.entry(home).or_default() += 1;
+        }
+        homes.values().any(|n| *n > 1)
+    }).collect()
 }
 
 /// `owners.record`: whether a field says which record it is, such as id, orderId or ticket_no, and not whose.
