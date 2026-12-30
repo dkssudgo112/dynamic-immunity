@@ -104,6 +104,16 @@ python3 benchmarks/siege/alone.py pack  a-run a b -- t9 x9 > raw.json
 python3 benchmarks/siege/verify_alone.py raw.json                 # recount and apply the criteria without alone.py
 ```
 
+The published rows can be recounted without a model or an account:
+
+```bash
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone.json
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone-second.json
+python3 benchmarks/siege/verify_heal.py  benchmarks/results/siege/heal.json
+```
+
+`pack` needs the `TMPDIR` of the run. `DI_PORT=21000` keeps the services of a long run out of the range in which the system picks ports. A stretch of the worker's time during which the account hit its usage limit is made again.
+
 ## Repairing after each attack
 
 `heal.py` asks whether the application gets safer when the worker drafts a repair of its code after every attack, compared with a guard that only learns rules. Both live through four attacks, each in front of an application of its own. The criteria, registered before any result, are in [docs/repair.ko.md](../../docs/repair.ko.md) (Korean).
