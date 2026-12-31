@@ -82,7 +82,7 @@ class Lists(unittest.TestCase):
                 try:
                     found = value(settings, path)
                 except KeyError:
-                    found = {"patch.daily": 0}[path]
+                    found = {"patch.daily": 0, "outbox.review_ai": False}[path]     # read with .get, off without a word
                 self.assertTrue(says.startswith(on if is_on(path, found) else off), (file, path, found, says))
         self.assertEqual(*(set(paths) for paths in listed.values()))
         self.assertGreater(len(listed["README.md"]), 20)

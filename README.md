@@ -108,6 +108,7 @@ This is what a new installation does. `config.json` lists the settings, and chan
 | [Fixes of the code](docs/deployment.md#code-fixes) | Drafts one after an attack. A person approves it | Off | `patch.daily` |
 | [Several servers of one service](docs/fleet.md) | Shares blocks and rules between them | Off, needs a secret | `fleet.token` |
 | [Messages and approvals](docs/channels.md) | Slack, Discord, Telegram and webhooks | Off, needs a token | `outbox.channels` |
+| [Conversation about an approval](docs/channels.md) | A model answers a reviewer's questions in the chat | Off, needs a channel | `outbox.review_ai` |
 | Log watching | Reads the logs of other programs | Off, needs paths | `sensors.logs` |
 | [Shared knowledge](docs/knowledge.md) | Exchanges reviewed findings with other installations | Off, needs a partner | `knowledge.publish` |
 | No questions to a person | Refuses where the guard would ask | Off | `agent.headless` |

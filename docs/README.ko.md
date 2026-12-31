@@ -143,6 +143,7 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 | [코드 수정안](deployment.md#code-fixes) | 공격 뒤에 AI가 쓰고 사람이 승인함 | 꺼짐 | `patch.daily` |
 | [같은 서비스의 여러 서버](fleet.md) | 차단과 규칙을 나눔 | 꺼짐, 비밀값 필요 | `fleet.token` |
 | [메시지와 승인](channels.md) | Slack, Discord, Telegram, 웹훅 | 꺼짐, 토큰 필요 | `outbox.channels` |
+| [승인 요청에 대한 대화](review-questions.ko.md) | 검토하는 사람의 질문에 AI가 채팅으로 답함 | 꺼짐, 채널 필요 | `outbox.review_ai` |
 | 로그 감시 | 다른 프로그램의 로그를 읽음 | 꺼짐, 경로 필요 | `sensors.logs` |
 | [지식 교환](knowledge.md) | 검토를 마친 내용을 다른 설치와 나눔 | 꺼짐, 상대 필요 | `knowledge.publish` |
 | 묻지 않고 거절 | 사람에게 물어볼 일을 모두 거절함 | 꺼짐 | `agent.headless` |

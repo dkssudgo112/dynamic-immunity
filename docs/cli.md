@@ -724,7 +724,7 @@ List the pages whose answers hold records of one owner, as learned from the answ
 |---|---|
 | `--json` | Emit machine-readable JSON |
 
-The Python proxy learns this when `server.owners.mode` is `observe` or `enforce`. [Whose records an answer holds](owners.md)
+The proxy learns this when `server.owners.mode` is `observe` or `enforce`. [Whose records an answer holds](owners.md)
 
 ### `contract`
 

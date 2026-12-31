@@ -724,7 +724,7 @@ immunity respond status NAME [--case ID] [--html FILE]
 |---|---|
 | `--json` | 기계 처리용 JSON 출력 |
 
-`server.owners.mode`가 `observe`나 `enforce`일 때 Python 프록시가 응답을 보고 배웁니다. [응답의 소유자 확인](owners.md)(영문)
+`server.owners.mode`가 `observe`나 `enforce`일 때 프록시가 응답을 보고 배웁니다. [응답의 소유자 확인](owners.md)(영문)
 
 ### `contract`
 
