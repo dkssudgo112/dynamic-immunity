@@ -98,7 +98,7 @@ DEFAULTS: dict[str, Any] = {
     "feeds": {"paths": [], "sboms": [], "nginx": {}, "kev": False, "installed_python": [],
               "vendor_files": [], "osv_enabled": True},  # opt-in inventories and reference feeds
     "updates": {},               # named commands that may run after a person approves; see docs/deployment.md
-    "patch": {},                 # test_command, deploy_command for AI-drafted fixes
+    "patch": {},                 # source, test_command, deploy_command, ... for drafted fixes and versions; see docs/deployment.md
     "learning": {
         "enabled": True,
         "contracts": [],  # operator-approved allow/deny examples for offline experiments
@@ -161,15 +161,17 @@ DEFAULTS: dict[str, Any] = {
 
 # What a new installation starts with beyond the defaults above. It is written into config.json, where the operator sees it and can
 # turn it off. An installation that exists keeps what it has: an update must not change what happens to a running service.
-# Left out on purpose, see docs/deployment.md#what-to-turn-on: withholding answers, code fixes that start by themselves, a refusal in
-# place of every question to a person, and whatever needs a secret or an address first.
+# Left out on purpose, see docs/deployment.md#what-to-turn-on: withholding answers, running a drafted fix before somebody approved it, a
+# refusal in place of every question to a person, and whatever needs a secret or an address first. The settings of ``patch`` do nothing
+# until the operator says where the code is (sources.py).
 NEW_HOME: dict[str, Any] = {
     "server": {"owners": {"mode": "observe"}, "recent_context_seconds": 900},
     "agent": {"mcp_require_pin": True},
-    "defender": {"roles": {"research": ["anthropic", "openai"]}},
+    "defender": {"roles": {"research": ["anthropic", "openai"]}, "timers": {"source": 3600}},
     "learning": {"contain_while_observing": True, "arena_red_models": 1},
     "feeds": {"kev": True},
     "experience": {"auto": True},
+    "patch": {"daily": 2, "from_review": True, "versions": True, "test_before_approval": False},
 }
 
 
@@ -205,9 +207,12 @@ def load(home: Path) -> dict[str, Any]:
 
 
 def new_home(home: Path, overrides: dict[str, Any] | None = None, *, again: bool = False) -> dict[str, Any]:
-    """``init_home`` for an operator: a home that does not exist yet starts with ``NEW_HOME``. ``again`` brings that to one that does."""
-    if again or not (home / "config.json").is_file():
-        overrides = _merge(copy.deepcopy(NEW_HOME), overrides or {})
+    """``init_home`` for an operator: a home that does not exist yet starts with ``NEW_HOME``. ``again`` brings that to one that does,
+    except where its operator has set something else."""
+    path = home / "config.json"
+    if again or not path.is_file():
+        stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        overrides = _merge(_merge(copy.deepcopy(NEW_HOME), stored), overrides or {})
     return init_home(home, overrides)
 
 

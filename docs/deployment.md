@@ -168,7 +168,7 @@ See [defender.md](defender.md) for connecting models.
 
 ### What to turn on
 
-A new installation starts with most features on: the [list](../README.md#features-and-defaults) names all of them. An installation from before keeps its settings when you update. `immunity --home HOME init --recommended` brings it to what a new one starts with. It changes the settings below and leaves the others as they are.
+A new installation starts with most features on: the [list](../README.md#features-and-defaults) names all of them. An installation from before keeps its settings when you update. `immunity --home HOME init --recommended` brings it to what a new one starts with. It adds the settings below, except where you have set something else.
 
 | Setting | New | What to expect |
 |---|---|---|
@@ -179,6 +179,9 @@ A new installation starts with most features on: the [list](../README.md#feature
 | `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls, at most two a day |
 | `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, at most four calls a day. With managed profiles the `research` route decides instead |
 | `feeds.kev` | `true` | Fetches the list of CISA, and only where there is software to compare it with |
+| `patch.daily`, `patch.from_review`, `patch.versions` | `2`, `true`, `true` | Nothing until you [name the folder of the source code](#code-fixes). Then up to two drafted fixes a day wait for your approval, and so do new versions of packages with a published vulnerability |
+| `patch.test_before_approval` | `false` | The tests run after you approve and before the merge |
+| `defender.timers.source` | `3600` | Compares the code with what was reviewed last, every hour and without a model. A model reads it again only after a change, at most once a day |
 
 Then decide on what stays off:
 
@@ -186,7 +189,7 @@ Then decide on what stays off:
 |---|---|---|
 | 1 | `experience.hub` on every service | Choose one guard to [teach](defender.md#by-itself) and give all of them a secret. Alone, a guard learns from its own attacks only |
 | 2 | `server.owners.mode`: `enforce` | Look through `immunity spots` for ordinary work after a few days of `observe` |
-| 3 | `patch.daily`: 1 or more | Set `patch.test_command`, best in a container: it runs code that a model wrote after reading an attacker's requests |
+| 3 | `patch.test_before_approval`: `true` | Have `patch.test_command` start a container: it runs code that a model wrote, maybe after reading an attacker's requests, and nobody has seen it yet |
 
 What sharing, ownership and repairs add was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
 
@@ -290,27 +293,63 @@ The cache refreshes after an hour. Upon refresh failure a cache younger than 24 
 
 ## Code fixes
 
-```json
-"patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"],
-          "source": "/srv/my-app"}
+Tell the guard where the source code is. `immunity init` and the AI setup ask for it once, and the command below answers it later. Restart the worker afterwards.
+
+```bash
+immunity init --source /srv/my-app
 ```
 
-| Key | Default | Meaning |
+In a new installation the rest follows by itself:
+
+| What | Needs | When |
 |---|---|---|
-| `test_command` | none | runs the project's tests on a drafted fix. Without it a draft reaches you untested |
+| Packages are checked against OSV and CISA's list | the folder | every hour |
+| A model reviews the code for [weak spots](defender.md#weak-spots) | a model with the role `survey` | at once, then after a change, at most once a day |
+| Fixes are drafted | `claude` or `codex` with the role `patch`, a git repository | after an attack got through or a review found something, at most two drafts a day |
+| [New versions](#new-versions) are prepared | a git repository | when a published vulnerability names a package |
+
+Every change waits for a person's approval on a branch of its own. Nothing is merged, installed or deployed before that. An installation from before the update starts none of this by itself. `immunity init --recommended --source /srv/my-app` turns it on.
+
+```json
+"patch": {"source": "/srv/my-app", "test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"]}
+```
+
+| Key | Without it | Meaning |
+|---|---|---|
+| `test_command` | none | runs the project's tests on a drafted fix. Without it a draft reaches you, and is merged, untested |
 | `deploy_command` | none | runs after the merge |
 | `timeout` | `1800` | seconds for one turn of the author, one run of the tests or one deployment |
-| `source` | the folder of the last survey | where the code is, for the repair of [weak spots](defender.md#weak-spots) |
-| `daily` | `0` | how many repairs may start by themselves in a day once a client has shown a weakness. Each costs calls to a model |
+| `source` | the folder of the last survey | where the code is |
+| `daily` | `0`, in a new installation `2` | how many repairs may start by themselves in a day once a client has shown a weakness. Each costs calls to a model |
+| `from_review` | `false`, in a new installation `true` | whether they also start for what a review of the code found. Up to four weak spots go into one draft, the most serious first, and the next one waits until you have answered |
+| `versions` | `false`, in a new installation `true` | whether [new versions](#new-versions) are prepared. The packages in `source` are then checked against OSV |
+| `test_before_approval` | `true`, in a new installation `false` | whether the tests run on a draft that started by itself before you are asked. If not, they run after you approve, and the change is merged only if they pass |
+
+To start one by hand:
 
 ```bash
 immunity survey ./my-app
 immunity patch draft --repo ./my-app --weakness 0
 ```
 
-A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there. The approval request carries the summary, the diff statistics, the test result, and whether the tests that came with the fix fail without it. It stays open for seven days. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted. If the code has changed since the draft, the tests run once more on both together before the merge.
+A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there, for a draft that you started by hand before you are asked. The approval request carries the summary, the diff statistics, the test result, and whether the tests that came with the fix fail without it. It stays open for seven days. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted. If the code has changed since the draft, the tests run once more on both together before the merge. If the checkout has uncommitted changes, nothing is merged and the same question comes back.
+
+Until you approve, no part of a draft is executed: with `test_before_approval` off its tests wait, git hooks are off while it is committed, and a draft that touched files of git itself is thrown away. **Read the diff before you approve.** A second model looks for mistakes in it, and none of this proves that the change is harmless.
 
 `immunity spots repair` drafts a fix for what clients have shown. The author then reads their requests, marked as untrusted text. **The tests run what that model wrote, with the rights of the guard's account.** Variables that look like credentials are left out of their environment, but files that the account can read are not out of reach. Let `test_command` start a container where that matters. A test that needs a credential gets it from the command: `["env", "DB_PASSWORD=test", "pytest", "-q"]`.
+
+### New versions
+
+When OSV publishes a vulnerability of a package in the source, the guard looks for the nearest version above it that no known vulnerability affects, writes that number into a branch and asks you. No model takes part, and only package names and versions leave the machine.
+
+- It changes exact versions (`==`) in `requirements*.txt` without checksums, and exact versions in a `package.json` without a lock file. For `uv.lock`, `poetry.lock`, `package-lock.json` and checksums you get the command to run instead, because only the package manager can write them.
+- Versions within the same major version come in one request. Steps to another major version follow in a request of their own.
+- A new vulnerability replaces an open request by one that covers both. What you declined comes back only if another vulnerability names the package. What nobody answered within seven days is asked again.
+- **The merge changes the file and nothing else.** Let `deploy_command` install the packages and restart the service, or do it yourself. From then on the check reads the new number, also if the old version is still installed. `feeds.installed_python` reads what is really installed.
+- Your tests say something about the new versions only if `test_command` installs them, for example by building a container. If they fail, none of the versions in that request is merged, and it is up to you which of them to take.
+- Pre-releases and other versions that are not plain numbers are left to you, and so is a vulnerability without a published fix.
+
+To install an update by a command of your own instead, register it under [security updates](#security-updates).
 
 ## Running it as a service
 

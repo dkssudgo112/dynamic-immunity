@@ -141,7 +141,7 @@ class Installer(unittest.TestCase):
     def test_init_wizard_is_one_real_roundtrip_with_roles_and_no_key_echo(self):
         with endpoint() as (url, seen):
             answers = ["local", "custom", "work", url+"/v1", "env:GOOD_KEY", "tiny", "triage,review",
-                       "notify", "8", "no", "yes", "yes"]
+                       "", "notify", "8", "no", "yes", "yes"]
             with patch.object(setup, "_ask", side_effect=answers), patch("sys.stdin.isatty", return_value=True):
                 self.command("init", "--ai")
             self.assertEqual(len(seen), 1)
@@ -346,7 +346,7 @@ class Installer(unittest.TestCase):
 
     def test_wizard_lists_only_requested_models_and_verifies_the_selection(self):
         with endpoint() as (url, seen):
-            answers = ["local", "custom", "work", url+"/v1", "none", "?", "2", "none",
+            answers = ["local", "custom", "work", url+"/v1", "none", "?", "2", "", "none",
                        "12", "no", "yes", "1", "yes"]
             with patch.object(setup, "_ask", side_effect=answers), patch("sys.stdin.isatty", return_value=True):
                 self.command("init", "--ai")

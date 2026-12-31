@@ -34,6 +34,12 @@ def _plan(engine: Engine, source: str, ecosystem: str, package: str, event: str)
     return ""
 
 
+def _changes_versions(engine: Engine) -> bool:
+    from .. import weak_spots
+    from ..ops import versions
+    return versions.on(engine) and weak_spots.source(engine) is not None
+
+
 def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]],
            enqueue: Callable[[dict[str, Any]], None] | None) -> dict[str, Any] | None:
     first = group[0]
@@ -96,6 +102,8 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
                 report["error"] = result["error"]
         if outbox is not None:
             status = (f"Approval {report['approval']} is pending." if report.get("approval") else
+                      "No update starts by itself. If the version can be changed in the source, you will be asked about that change."
+                      if fixed and source == "osv" and _changes_versions(engine) else
                       "Review locally. No automatic update is queued.")
             subject = "Security update" if fixed else "Advisory without a known fix"
             if incident:
@@ -116,7 +124,8 @@ def _route(engine: Engine, outbox: Any, source: str, group: list[dict[str, Any]]
 
 def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None = None,
          enqueue: Callable[[dict[str, Any]], None] | None = None, fetch: osv.Fetch | None = None,
-         nginx_fetch: Callable[[], str] | None = None, flush: Callable[[], None] | None = None) -> dict[str, Any]:
+         nginx_fetch: Callable[[], str] | None = None, flush: Callable[[], None] | None = None,
+         matched: Callable[[dict[tuple[str, str, str], list[str]]], None] | None = None) -> dict[str, Any]:
     errors: list[str] = []
     scans = {}
     prior = {name: memory.source(engine.store, "feed", name) for name in ("osv", "nginx", "vendor", "kev")}
@@ -169,6 +178,8 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
         item = _route(engine, outbox, key[0], group, enqueue)
         if item:
             notices.append(item)
+    if matched is not None and groups:
+        matched({key[1:]: [row["id"] for row in group] for key, group in groups.items()})
     inventory_errors = len(errors) - error_base
     settings = engine.config.get("feeds", {})
     if settings.get("osv_enabled", True) and (inventory or inventory_errors):

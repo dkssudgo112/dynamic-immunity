@@ -56,7 +56,7 @@ immunity --version
 
 ### 설치 홈 만들기
 
-관리자 터미널에서 운영자 전용 홈을 지정합니다. 웹에서 제공하는 경로와 에이전트가 쓰는 소스 트리 밖에 두세요. 앞서 같은 홈으로 `protect --ai`를 시작했다면 초기화는 건너뜁니다. 새 설치에서 로컬 규칙만 사용하려면 `--ai` 대신 `--no-ai`를 지정합니다.
+관리자 터미널에서 운영자 전용 홈을 지정합니다. 웹에서 제공하는 경로와 에이전트가 쓰는 소스 트리 밖에 두세요. 앞서 같은 홈으로 `protect --ai`를 시작했다면 초기화는 건너뜁니다. 설정 중에 소스 폴더를 한 번 묻습니다. 폴더를 알려 주면 패키지의 취약점을 확인하고, 코드를 읽도록 허용한 AI가 약점을 찾아 수정안을 준비합니다. [승인하기 전에는 아무것도 바꾸지 않습니다](deployment.md#code-fixes). 그냥 넘어갔다면 나중에 `immunity init --source 폴더`로 지정할 수 있습니다. 새 설치에서 로컬 규칙만 사용하려면 `--ai` 대신 `--no-ai`를 지정합니다.
 
 ```sh
 immunity --home "$HOME/.immunity-site" init --ai
@@ -139,8 +139,14 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 | [보안 권고](deployment.md#security-updates) | 쓰는 소프트웨어를 OSV와 대조함 | 켜짐, 소프트웨어 목록 필요 | `feeds.osv_enabled` |
 | 실제 악용 여부 | 미국 CISA가 악용을 확인한 취약점을 표시함 | 켜짐, 소프트웨어 목록 필요 | `feeds.kev` |
 | 가짜 파일 | 누군가 건드리면 알림 | 켜짐, 먼저 심어야 함 | `sensors.canaries` |
+| **소스 코드** | | | |
+| 소스 폴더 | 아래 기능은 모두 이 폴더를 알려 주면 시작됨 | 꺼짐, `init --source 폴더`로 지정 | `patch.source` |
+| [코드 점검](defender.md#reviews-of-the-code) | AI가 약점을 찾고, 코드가 바뀌면 다시 봄. 하루 최대 1번 | 켜짐, 폴더와 모델 필요 | `defender.timers.source` |
+| [코드 수정안](deployment.md#code-fixes) | 공격이 통과했을 때 AI가 쓰고 사람이 승인함 | 켜짐: 하루 2건, 폴더와 `claude` 또는 `codex` 필요 | `patch.daily` |
+| 점검에서 찾은 약점의 수정안 | 공격이 없어도 한 번에 약점 4개까지 묶어서 씀 | 켜짐, 필요한 것은 코드 수정안과 같음 | `patch.from_review` |
+| [패키지 새 버전](deployment.md#new-versions) | 공개된 취약점이 고쳐진 버전으로 바꾸는 수정안을 만들고 사람이 승인함 | 켜짐, git 저장소인 폴더 필요 | `patch.versions` |
+| 승인 전에 시험 | 승인을 묻기 전에 수정안으로 시험을 돌림. 꺼 두면 승인한 뒤 병합하기 전에 돌림 | 꺼짐 | `patch.test_before_approval` |
 | **설정해야 켜지는 기능** | | | |
-| [코드 수정안](deployment.md#code-fixes) | 공격 뒤에 AI가 쓰고 사람이 승인함 | 꺼짐 | `patch.daily` |
 | [같은 서비스의 여러 서버](fleet.md) | 차단과 규칙을 나눔 | 꺼짐, 비밀값 필요 | `fleet.token` |
 | [메시지와 승인](channels.md) | Slack, Discord, Telegram, 웹훅 | 꺼짐, 토큰 필요 | `outbox.channels` |
 | [승인 요청에 대한 대화](review-questions.ko.md) | 검토하는 사람의 질문에 AI가 채팅으로 답함 | 꺼짐, 채널 필요 | `outbox.review_ai` |
@@ -155,7 +161,7 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 | 꺼 둔 것 | 이유 |
 |---|---|
 | 응답 막기(`server.owners.mode`를 `enforce`로) | [시험](autonomy.ko.md)에서 새로 온 사람의 정상 요청을 1~2% 막았습니다. 며칠 동안 `immunity spots`에 정상 업무가 섞이는지 먼저 확인하세요. |
-| 코드 자동 수정(`patch.daily`) | 공격자가 보낸 글이 코드를 쓰는 AI에게 전달되고, 사람이 승인하기 전에 그 코드로 시험을 돌립니다. |
+| 승인 전에 시험(`patch.test_before_approval`) | AI가 쓴 코드를 아무도 보지 않은 채 실행하게 됩니다. AI가 공격자의 요청을 읽고 쓴 코드일 수도 있습니다. `patch.test_command`가 컨테이너를 띄운다면 켜도 됩니다. |
 | 묻지 않고 거절(`agent.headless`) | 확인하고 진행할 수 있던 일까지 모두 거절합니다. |
 | 과부하일 때 거절(`server.overload`를 `deny`로) | 50ms 안에 판정하지 못한 요청은 통과시키고 경고를 남깁니다. `deny`로 바꾸면 더 안전하지만, 방어가 느려질 때 서비스도 멈춥니다. |
 

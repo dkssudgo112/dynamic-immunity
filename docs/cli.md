@@ -43,6 +43,8 @@ immunity --home SITE protect --worker
 immunity --home SITE status --json
 ```
 
+Add `--source FOLDER` to name [the source code of the application](deployment.md#code-fixes). It is written to the site's configuration, so once is enough.
+
 | Attachment | Behavior | Check |
 |---|---|---|
 | `--upstream` | Checks decoy collisions with GETs and inspects HTTP on loopback port 8080. | Terminate TLS in front, route traffic through the guard and restrict direct origin access. |
@@ -70,8 +72,9 @@ Choose at most one of `--ai`, `--no-ai`.
 | `--no-ai` | Disable inference and keep local learning |
 | `--upstream UPSTREAM` | Probe the upstream for existing decoy paths during initialization |
 | `--mode MODE` | Enforce decisions or only record them. Fresh default is `enforce` · `enforce`, `observe` |
+| `--source FOLDER` | [Where the source code is](deployment.md#code-fixes). Its packages are checked, and a permitted model reviews it now and after changes |
 | `--survey PATH` | Request a model review of this source directory |
-| `--recommended` | Turn on in an existing installation [what a new one starts with](deployment.md#what-to-turn-on). Other settings stay |
+| `--recommended` | Turn on in an existing installation [what a new one starts with](deployment.md#what-to-turn-on). What you have set yourself stays |
 
 ### `demo`
 

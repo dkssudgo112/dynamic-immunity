@@ -479,7 +479,8 @@ A report can be wrong. If the code withstands what a weak spot describes, change
 
 When you are done, reply with a short summary: what was wrong, what you changed and in which files,
 and anything the reviewer should check by hand. End with one line for each weak spot:
-"Weak spot 1: fixed" or "Weak spot 1: no weakness, because ...".
+"Weak spot 1: fixed", "Weak spot 1: no weakness, because ..." or, if it is still open after your change, "Weak spot 1: not
+fixed, because ...".
 """
 
 

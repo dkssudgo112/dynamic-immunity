@@ -56,7 +56,7 @@ When upgrading from before 0.1.0, [reinstall Claude Code hooks](cli.md#install-h
 
 ### Create a private home
 
-Set a private home in an operator terminal, outside web roots and agent workspaces. Skip initialization if you already started `protect --ai` with this home. For local rules on a fresh site, use `--no-ai` in place of `--ai`.
+Set a private home in an operator terminal, outside web roots and agent workspaces. Skip initialization if you already started `protect --ai` with this home. For local rules on a fresh site, use `--no-ai` in place of `--ai`. Setup asks once for the folder of the source code. With it, the guard checks the packages for published vulnerabilities, and a model that you permit reviews the code and drafts fixes. [Nothing is changed without your approval](deployment.md#code-fixes). If you skip the question, `immunity init --source FOLDER` answers it later.
 
 ```sh
 immunity --home "$HOME/.immunity-site" init --ai

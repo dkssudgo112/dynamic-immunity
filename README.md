@@ -59,7 +59,7 @@ For example, to protect a web service on port 8000 on the same host, run the fol
 immunity --home "$HOME/.immunity-site" protect --ai --upstream http://127.0.0.1:8000
 ```
 
-Choose a model, data sharing settings, permissions and budget on first use. The proxy sends GET requests at startup to check for conflicts with decoy paths. Route traffic to `127.0.0.1:8080` and restrict direct access to the origin. [Verify the connection](docs/README.md#connect-http) · [Upgrade an existing site](docs/README.md#upgrading-an-existing-site)
+Choose a model, data sharing settings, permissions and budget on first use. Setup also asks where the source code is. With that folder the guard watches the packages for published vulnerabilities and drafts [fixes for your approval](docs/deployment.md#code-fixes). You can skip the question, or answer it in the command with `--source FOLDER`. The proxy sends GET requests at startup to check for conflicts with decoy paths. Route traffic to `127.0.0.1:8080` and restrict direct access to the origin. [Verify the connection](docs/README.md#connect-http) · [Upgrade an existing site](docs/README.md#upgrading-an-existing-site)
 
 | Workload | Integration and setup |
 |---|---|
@@ -104,8 +104,14 @@ This is what a new installation does. `config.json` lists the settings, and chan
 | [Advisories](docs/deployment.md#security-updates) | Matches your software against OSV | On, needs an inventory | `feeds.osv_enabled` |
 | Known exploitation | Marks matches that CISA lists as exploited | On, needs an inventory | `feeds.kev` |
 | Decoy files | Raises an alert when somebody touches one | On, once you plant them | `sensors.canaries` |
+| **Source code** | | | |
+| Folder of the source code | Starts everything in this group | Off until you name it: `init --source FOLDER` | `patch.source` |
+| [Review of the code](docs/defender.md#reviews-of-the-code) | Looks for weak spots, and again after a change, at most once a day | On, needs the folder and a model | `defender.timers.source` |
+| [Fixes of the code](docs/deployment.md#code-fixes) | Drafts one after an attack got through. A person approves it | On: 2 drafts a day, needs the folder and `claude` or `codex` | `patch.daily` |
+| Fixes for what a review found | Drafts them as well, up to four weak spots at a time | On, like the fixes above | `patch.from_review` |
+| [New versions of packages](docs/deployment.md#new-versions) | Prepares the version that ends a published vulnerability. A person approves it | On, needs the folder in a git repository | `patch.versions` |
+| Tests before the approval | Runs your tests on a draft before you are asked. Off, they run after you approve and before the merge | Off | `patch.test_before_approval` |
 | **Off until you set them up** | | | |
-| [Fixes of the code](docs/deployment.md#code-fixes) | Drafts one after an attack. A person approves it | Off | `patch.daily` |
 | [Several servers of one service](docs/fleet.md) | Shares blocks and rules between them | Off, needs a secret | `fleet.token` |
 | [Messages and approvals](docs/channels.md) | Slack, Discord, Telegram and webhooks | Off, needs a token | `outbox.channels` |
 | [Conversation about an approval](docs/channels.md) | A model answers a reviewer's questions in the chat | Off, needs a channel | `outbox.review_ai` |
@@ -120,7 +126,7 @@ Four things stay off because they can do harm without a decision of yours:
 | Off | Why |
 |---|---|
 | Withholding answers (`server.owners.mode`: `enforce`) | It refused 1 to 2% of the ordinary requests of new people in our [tests](docs/autonomy.ko.md) (Korean). Look through `immunity spots` for a few days first |
-| Fixes that start by themselves (`patch.daily`) | What an attacker sent reaches a model that writes code, and your tests run that code before anybody has approved it |
+| Tests before the approval (`patch.test_before_approval`) | Your tests would run code that a model wrote, maybe after reading an attacker's requests, before anybody has seen it. Turn it on when `patch.test_command` starts a container |
 | No questions (`agent.headless`) | Everything that you could have confirmed would be refused |
 | Refusing under overload (`server.overload`: `deny`) | A request that cannot be judged within 50 ms passes, and an alert is recorded. `deny` is safer and turns a slow guard into an outage |
 

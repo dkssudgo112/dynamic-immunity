@@ -39,13 +39,14 @@ class NewInstallation(unittest.TestCase):
         self.assertIn("On from the start", self.run_cli("init", "--no-ai"))
         settings = config.load(self.home)
         self.assertEqual((settings["server"]["owners"]["mode"], settings["experience"]["auto"], settings["feeds"]["kev"]), ("observe", True, True))
-        self.assertEqual((settings["agent"]["headless"], (settings.get("patch") or {}).get("daily", 0), settings["control"]["enabled"]), (False, 0, False))
+        self.assertEqual((settings["agent"]["headless"], settings["patch"], settings["control"]["enabled"]),
+                         (False, {"daily": 2, "from_review": True, "versions": True, "test_before_approval": False}, False))
         written = json.loads((self.home / "config.json").read_text())       # where the operator can see it and turn it off
         self.assertEqual(written["server"]["owners"], {"mode": "observe"})
 
     def test_an_installation_that_exists_keeps_what_it_has(self):
         self.home.mkdir()
-        (self.home / "config.json").write_text('{"honeytokens": ["a", "b"], "server": {"tarpit_ms": 7}}')
+        (self.home / "config.json").write_text('{"honeytokens": ["a", "b"], "server": {"tarpit_ms": 7}, "patch": {"daily": 5}, "feeds": {"kev": false}}')
         before = config.load(self.home)
         for command in (("init", "--no-ai"), ("status", "--json")):
             self.run_cli(*command)
@@ -55,6 +56,7 @@ class NewInstallation(unittest.TestCase):
         self.run_cli("init", "--no-ai", "--recommended")
         after = config.load(self.home)
         self.assertEqual((after["server"]["owners"]["mode"], after["experience"]["auto"], after["server"]["tarpit_ms"], after["honeytokens"]), ("observe", True, 7, ["a", "b"]))
+        self.assertEqual((after["patch"]["daily"], after["patch"]["versions"], after["feeds"]["kev"]), (5, True, False))      # what the operator set stays
 
     def test_what_the_operator_says_comes_first(self):
         config.new_home(self.home, {"server": {"owners": {"mode": "enforce"}}, "experience": {"auto": False}})
@@ -82,7 +84,7 @@ class Lists(unittest.TestCase):
                 try:
                     found = value(settings, path)
                 except KeyError:
-                    found = {"patch.daily": 0, "outbox.review_ai": False}[path]     # read with .get, off without a word
+                    found = {"patch.source": "", "outbox.review_ai": False}[path]     # read with .get, off without a word
                 self.assertTrue(says.startswith(on if is_on(path, found) else off), (file, path, found, says))
         self.assertEqual(*(set(paths) for paths in listed.values()))
         self.assertGreater(len(listed["README.md"]), 20)

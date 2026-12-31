@@ -43,6 +43,8 @@ immunity --home SITE protect --worker
 immunity --home SITE status --json
 ```
 
+`--source FOLDER`를 붙이면 [애플리케이션의 소스 폴더](deployment.md#code-fixes)를 함께 지정한다. 홈의 설정에 저장되므로 한 번만 지정하면 된다.
+
 | 연결 | 자동으로 하는 일 | 운영자가 확인할 점 |
 |---|---|---|
 | `--upstream` | 원본의 유인 경로 중복을 GET으로 확인하고 로컬 8080에서 HTTP를 검사한다. | 앞단에서 TLS를 처리하고 검사 포트로 보낸다. 원본 직접 접근을 제한한다. |
@@ -70,8 +72,9 @@ immunity --home SITE status --json
 | `--no-ai` | 모델 호출을 끄고 로컬 학습 유지 |
 | `--upstream UPSTREAM` | 초기화할 때 원본 서버의 유인용 경로 충돌 검사 |
 | `--mode MODE` | 차단 판정을 적용하거나 관찰만 수행. 신규 기본값은 `enforce` · `enforce`, `observe` |
+| `--source FOLDER` | [애플리케이션의 소스 폴더](deployment.md#code-fixes). 패키지 취약점을 확인하고, 허용한 모델이 지금과 코드가 바뀐 뒤에 점검 |
 | `--survey PATH` | 이 소스 디렉터리를 모델에 검토 요청 |
-| `--recommended` | 이미 있는 설치에도 [새 설치에서 켜지는 기능](README.ko.md#전체-기능과-기본값)을 켬. 나머지 설정은 그대로 둠 |
+| `--recommended` | 이미 있는 설치에도 [새 설치에서 켜지는 기능](README.ko.md#전체-기능과-기본값)을 켬. 직접 정한 설정은 그대로 둠 |
 
 ### `demo`
 
