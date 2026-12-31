@@ -21,7 +21,8 @@ ROLES = {
 ACTIONS = ("notify", "propose", "contain")
 LABEL = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 MODEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,199}")
-DEFAULT_LIMITS = {"daily_calls": 100, "max_input_bytes": 128000, "max_output_tokens": 4096}
+# Of one request. How many a day, how many tokens and what they may cost is for the operator to say, or to leave open.
+DEFAULT_LIMITS = {"max_input_bytes": 128000, "max_output_tokens": 4096}
 
 
 @dataclass(frozen=True)

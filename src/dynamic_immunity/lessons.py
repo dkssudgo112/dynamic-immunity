@@ -24,7 +24,7 @@ import json
 import os
 from typing import Any
 
-from . import dreaming, experience, notify, weak_spots
+from . import dreaming, experience, notify, weak_spots, work
 from .defender import prompts
 from .rules import lint
 
@@ -35,10 +35,11 @@ MARGIN = 3600.0             # after the observation period, so that the rules an
 QUIET = 600.0               # after the last request of an attack, so that one attack is one case
 AGAIN = 7 * DAY             # until the guide is read again for the same gap
 READY = 20                  # different ordinary requests that a guard needs before it writes rules. One page keeps up to experience.EACH
+CALM = 3600.0               # for which a guide has to stay the same before rules are written from it again
 REST = 3600.0               # after a model could not be reached
 REFRESH = 7 * DAY           # new pages alone bring new rules once a week
 WAITING, HARMS, WIDTH = 24, 40, 20_000      # cases that wait for a lesson, weaknesses in one case, characters of one request
-DEFAULTS = {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": 2}
+DEFAULTS = {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": None}
 
 
 def settings(engine: Any) -> dict[str, Any]:
@@ -71,17 +72,32 @@ def proven(engine: Any) -> list[str]:
     return sorted(a["id"] for a in engine.store.antibodies(states=("active",)) if a["origin"] in ("learned", "defender"))
 
 
+def tried(engine: Any) -> dict[str, set[str]]:
+    """What nothing but learned rules stopped, by page. Each attempt counts once, however often it was made."""
+    out: dict[str, set[str]] = {}
+    for spot, requests, stopped in experience.shown(engine):
+        if stopped:
+            out.setdefault(work.trait(spot["page"]), set()).update(work.trait(weak_spots._shape(r)) for r in requests)
+    return out
+
+
+def untold(engine: Any, state: dict[str, Any]) -> bool:
+    """Whether the attempts that were stopped are news: a page where there were none, or as many new ones as were told before.
+    Whoever goes on with small changes shall not keep the models busy."""
+    heard = state.get("heard") or {}
+    return any(len(those - set(heard.get(page, ()))) >= max(1, len(heard.get(page, ()))) for page, those in tried(engine).items())
+
+
 def settled(engine: Any, state: dict[str, Any]) -> bool:
     """Whether there is something to tell and the guard has finished working on it: an attack that is over, or that the rules it led to
     have proved right since it was told."""
     now, told = engine.clock(), float(state.get("told", 0))
     last, early = newest(engine), newest(engine, True)
-    # Attempts that were stopped are news as well, but whoever keeps trying shall not keep the models busy.
-    new = last > told and now - last >= QUIET or \
-        early > max(told, float(state.get("told_early", 0))) and now - early >= QUIET and now - float(state.get("told_at", 0)) >= DAY
+    new = last > told and now - last >= QUIET or now - early >= QUIET and untold(engine, state)
     again = bool(state.get("told_at")) and not state.get("proved") and now - max(told, float(state.get("told_early", 0))) >= float(
         engine.config["learning"]["observe_seconds"]) + MARGIN and proven(engine) != state.get("rules", [])
-    return (new or again) and not engine.store.incidents(limit=1, pending=True)
+    regrowth = int((engine.config.get("defender") or {}).get("regrowth_events", 10))
+    return (new or again) and not any(work.unread(incident, regrowth) for incident in engine.store.incidents(limit=50, pending=True))
 
 
 def accept(sent: Any) -> dict[str, Any] | None:
@@ -113,7 +129,11 @@ def accept(sent: Any) -> dict[str, Any] | None:
 
 
 def enqueue(engine: Any, one: dict[str, Any]) -> None:
-    """A case waits for its lesson. A newer one of the same service takes the place of the older."""
+    """A case waits for its lesson. A newer one of the same service takes the place of the older. One that says what is on record
+    for the service already has nothing to teach."""
+    learned = next((c for c in (engine.store.get(experience.PLAYBOOK) or {}).get("cases") or [] if c["service"] == one["service"]), None)
+    if learned and all(work.trait(learned.get(part)) == work.trait(one.get(part)) for part in ("harm", "rules")):
+        return
     with engine.store.atomic():
         engine.store._run("UPDATE kv SET value = value WHERE key = ?", (QUEUE,))
         waiting = [c for c in engine.store.get(QUEUE, []) if c["service"] != one["service"]]
@@ -166,11 +186,19 @@ def exchange(engine: Any, state: dict[str, Any], send: Any = None) -> bool:
 
 
 # ── the worker's part ─────────────────────────────────────
+def _guide(engine: Any) -> str:
+    return seal((engine.store.get(experience.PLAYBOOK) or experience.blank())["guide"])
+
+
 def unprepared(engine: Any, state: dict[str, Any]) -> bool:
     """Whether this service should get rules from the guide now: it never had any, the guide is another, or it has new pages."""
-    now, since = engine.clock(), float(state.get("prepared", 0))
-    same = state.get("guide") == seal((engine.store.get(experience.PLAYBOOK) or experience.blank())["guide"])
-    if since and now - since < (REFRESH if same else DAY):
+    now, since, guide = engine.clock(), float(state.get("prepared", 0)), _guide(engine)
+    same = state.get("guide") == guide
+    if since and same and now - since < REFRESH:
+        return False
+    # A guide that the teacher is still working on is another one in a few minutes. It is waited for, but not for days.
+    seen = state.get("seen") or {}
+    if since and not same and now - since < DAY and (seen.get("guide") != guide or now - seen["at"] < CALM):
         return False
     first = min((row["ts"] for row in engine.store.corpus_samples("server") if row["vouched"] and row["principal"]), default=now)
     if now - first < DAY:
@@ -199,6 +227,8 @@ def lesson_due(engine: Any, state: dict[str, Any]) -> bool:
     cfg = settings(engine)
     if cfg["hub"] or not (engine.store.get(QUEUE) or reread(engine, state)):
         return False
+    if cfg["lessons_per_day"] is None:
+        return True         # one lesson at a time and one for each case, which is what there is to learn
     today = state.get("lessons") or {}
     return today.get("day") != int(engine.clock() // DAY) or today.get("n", 0) < int(cfg["lessons_per_day"])
 
@@ -213,8 +243,10 @@ def turn(defender: Any, send: Any = None) -> dict[str, Any]:
     if settled(engine, state):
         one = experience.case(engine, name(engine))
         last, early, rules = newest(engine), newest(engine, True), proven(engine)
-        fresh = last > float(state.get("told", 0)) or early > float(state.get("told_early", 0))
-        state.update(told=last, told_early=early, told_at=engine.clock(), rules=rules, proved=not fresh)
+        heard, attempts = state.get("heard") or {}, tried(engine)
+        fresh = last > float(state.get("told", 0)) or any(those - set(heard.get(page, ())) for page, those in attempts.items())
+        state.update(told=last, told_early=early, told_at=engine.clock(), rules=rules, proved=not fresh,
+                     heard={**heard, **{page: sorted(those | set(heard.get(page, ())))[-200:] for page, those in attempts.items()}})
         if one["harm"] and one["ordinary"]:
             out["case"] = len(one["harm"])
             if cfg["hub"]:
@@ -230,8 +262,10 @@ def turn(defender: Any, send: Any = None) -> dict[str, Any]:
             if engine.clock() - float(state.get("failing", 0)) >= DAY:
                 state["failing"] = engine.clock()
                 notify.emit(engine.home, "guard-failure", {"where": "experience", "error": out["error"]})
+    if (state.get("seen") or {}).get("guide") != _guide(engine):
+        state["seen"] = {"guide": _guide(engine), "at": engine.clock()}
     engine.store.put(STATE, state)
-    if engine.clock() >= float(state.get("rest", 0)) and defender.roster.usable("investigate") and (unprepared(engine, state) or lesson_due(engine, state)):
+    if engine.clock() >= float(state.get("rest", 0)) and defender.roster.usable("investigate") and defender.spare("investigate") and (unprepared(engine, state) or lesson_due(engine, state)):
         defender._study_due = True
         out["started"] = True
     return out
@@ -240,7 +274,10 @@ def turn(defender: Any, send: Any = None) -> dict[str, Any]:
 def aside(defender: Any) -> dict[str, Any]:
     """The slow part, minutes of work for a model: first the rules that protect this service, then one lesson."""
     try:
-        out = _aside(defender)
+        with work.alone(defender.engine, "experience") as mine:
+            if not mine:
+                return {"skipped": "another worker is at it already"}
+            out = _aside(defender)
     except Exception as exc:
         out = {"error": f"{type(exc).__name__}: {exc}"[:300]}
         notify.emit(defender.engine.home, "guard-failure", {"where": "experience", "error": out["error"][:200]})

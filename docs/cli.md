@@ -397,6 +397,7 @@ Change an existing profile's model, roles, permissions, limits or pricing.
 
 | Option | Behavior and values |
 |---|---|
+| `--clear CLEAR` | Remove a limit of this profile · Repeatable · `daily_calls`, `max_input_bytes`, `max_output_tokens`, `daily_tokens`, `daily_usd` |
 | `--probe` | Verify with a synthetic model call. Charges may apply |
 | `--model MODEL` | Model identifier |
 | `--roles ROLES` | Comma-separated role assignments |

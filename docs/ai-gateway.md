@@ -29,7 +29,7 @@ immunity ai add private --provider custom --url https://ai.example.org/v1 \
   --roles investigate,review,adapter --actions notify,propose --probe
 
 immunity ai add scientist --provider openai-responses --model gpt-5.4-mini \
-  --key-env OPENAI_API_KEY --roles research --mode routed --daily-calls 4 --probe
+  --key-env OPENAI_API_KEY --roles research --mode routed --probe
 ```
 
 ## Providers and authentication
@@ -90,14 +90,14 @@ These routing commands assume both profiles have already been added. An empty ro
 ## Costs and deployment
 
 ```bash
-immunity ai policy --daily-calls 100 --max-input-bytes 64000 --max-output-tokens 2048
+immunity ai policy --daily-usd 20 --max-input-bytes 64000 --max-output-tokens 2048
 immunity ai edit scientist --input-per-million 1 --output-per-million 4 --daily-usd 2
 immunity ai usage --days 30
 ```
 
-Prices above are examples. Supply operator prices in USD per million tokens or `--flat-usd` per invocation. The default is 100 calls per UTC day, 128,000 input bytes and 4,096 output tokens. Per-profile and shared limits apply together. Each attempted request reserves budget before dispatch. Reported token counts replace the estimate on success. Unavailable usage and failed requests retain a conservative reservation. An unpriced call prevents applying a USD cap in that scope for the same day. Price calls before the first test. CLIs require a flat price under a cost cap and are denied under `--daily-tokens` because their internal token counts cannot be enforced. `ai policy --clear daily_tokens` removes a global override. Apply billing limits at the provider too. In-process estimates do not enforce downstream billing or the cost of tools an external agent uses independently.
+Prices above are examples. Supply operator prices in USD per million tokens or `--flat-usd` per invocation. By default one request may have 128,000 input bytes and 4,096 output tokens, and nothing limits a day. Setup asks for a daily ceiling in USD. `--daily-calls` and `--daily-tokens` set others, by UTC day. Per-profile and shared limits apply together. Each attempted request reserves budget before dispatch. Reported token counts replace the estimate on success. Unavailable usage and failed requests retain a conservative reservation. An unpriced call prevents applying a USD cap in that scope for the same day. Price calls before the first test. CLIs require a flat price under a cost cap and are denied under `--daily-tokens` because their internal token counts cannot be enforced. `ai policy --clear daily_tokens` removes a global override. Apply billing limits at the provider too. In-process estimates do not enforce downstream billing or the cost of tools an external agent uses independently.
 
-The `immunity.db.ai` ledger tracks usage by role and profile over a 90-day window without prompts, responses or key values. The dashboard and `immunity_ai_daily_*` metrics expose aggregates. Original Defender run limits and research and adapter allowances remain in force.
+The `immunity.db.ai` ledger tracks usage by role and profile over a 90-day window without prompts, responses or key values. The dashboard and `immunity_ai_daily_*` metrics expose aggregates. An operator can also limit runs of the Defender, research and adapter authors ([what it costs](deployment.md#what-it-costs)).
 
 Changes replace `defender.gateway` and its provider list in the chosen home's `config.json` atomically. Restart workers after changes. Stale workers reject new calls. An already dispatched request can finish. Existing installations without gateway settings retain legacy discovery when `providers` is missing or contains `auto`. An explicit empty list disables legacy selection. Fresh `immunity init` starts without providers when setup is skipped. `ai off` affects the installation's model calls. Separate homes, the user’s own coding agent, advisory feeds and notification delivery have independent permissions.
 

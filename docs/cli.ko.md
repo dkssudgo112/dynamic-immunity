@@ -397,6 +397,7 @@ Claude Code 설정을 출력합니다. 쓰기를 선택하면 기존 설정을 �
 
 | 옵션 | 동작과 값 |
 |---|---|
+| `--clear CLEAR` | 이 프로필의 한도 해제 · 반복 가능 · `daily_calls`, `max_input_bytes`, `max_output_tokens`, `daily_tokens`, `daily_usd` |
 | `--probe` | 합성 자료로 실제 모델 연결 시험. 비용 발생 가능 |
 | `--model MODEL` | 모델 ID |
 | `--roles ROLES` | 쉼표로 구분한 역할 목록 |

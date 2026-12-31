@@ -644,6 +644,29 @@ class Enrollment(unittest.TestCase):
         with self.assertRaises(model.Refused):
             release.verify_release(genuine, trust, self.roles["site"].clock())
 
+    def test_an_author_that_fails_is_paid_again_after_a_longer_and_longer_while(self):
+        worker, cfg = self.roles["designer"], self.configs["designer"]
+        cfg.update(provider="openai", model="demo")
+        waits, now = [], worker.clock
+        with patch.object(OpenAICompatible, "available", return_value=(True, "demo")), \
+                patch.object(OpenAICompatible, "complete", return_value='{"code": "no"}') as produce:
+            worker.scheduled = True         # as the timer runs it, once a minute
+            for _ in range(4):
+                with self.assertRaises(workflow.FAILURES):
+                    worker.tick()
+                calls, start = produce.call_count, int(now())
+                result = worker.tick()
+                self.assertEqual((result["stage"], produce.call_count), ("waiting_to_retry", calls))
+                waits.append(result["until"] - start)
+                self.advance(waits[-1])
+            self.assertEqual(waits, [300, 600, 1200, 2400])
+            with self.assertRaises(workflow.FAILURES):
+                worker.tick()
+            worker.scheduled, calls = False, produce.call_count
+            with self.assertRaises(workflow.FAILURES):
+                worker.tick()               # somebody who sits in front of it does not have to wait
+            self.assertGreater(produce.call_count, calls)
+
     def test_paid_generation_is_explicit_budgeted_and_reusable(self):
         cfg = self.configs["designer"]
         worker = self.roles["designer"]

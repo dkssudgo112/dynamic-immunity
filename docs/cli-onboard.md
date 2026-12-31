@@ -51,7 +51,7 @@ Guide system registration or run unattended with explicit options.
 | `--reviewer REVIEWER` | Independent reviewer |
 | `--reviewer-model REVIEWER_MODEL` | Model used for independent review |
 | `--model MODEL` | Model identifier |
-| `--calls-per-day CALLS_PER_DAY` | Daily authoring call limit · Default `4` |
+| `--calls-per-day CALLS_PER_DAY` | Daily authoring call limit · None by default |
 | `--research` | Opt in to scheduled research calls |
 | `--example` | Prepare synthetic observation data locally |
 | `--register` | Test the design and schedule it now |

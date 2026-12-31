@@ -61,7 +61,7 @@ class Named(Case):
             out.write(text)
 
     def used(self, runs, day=None):
-        """So much of the day's budget is gone."""
+        """So much of the day's budget is gone, for an operator who allows 400 runs."""
         self.engine.store.put("defender_runs", {"day": day or time.strftime("%Y-%m-%d"), "runs": runs})
 
 
@@ -181,7 +181,10 @@ class Review(Named):
 
     def test_the_budget_of_an_attack_is_left_alone_and_the_work_is_done_tomorrow(self):
         defender = self.defender(Coder([("Weak spot 1: fixed", {"app.py": FIXED})], [finds(FOUND)]))
-        self.used(200)          # of 400
+        self.used(100_000)
+        self.assertTrue(defender.spare("survey") and defender._spend())     # there is no limit unless somebody sets one
+        defender.settings["daily_runs"] = 400
+        self.used(200)
         self.assertIn("kept for attacks", sources.watch(defender)["waiting"])
         self.assertTrue(defender._spend())
         self.used(400, "2001-01-01")
@@ -490,6 +493,7 @@ class Versions(Named):
                 prepare()
                 self.engine.store.put(versions.KEY, {})
                 self.worker = self.defender(coder)
+                self.worker.settings["daily_runs"] = 400
                 self.check()
                 asked = self.box.pending()[0]
                 self.assertIn(says, asked["body"])
@@ -614,6 +618,7 @@ class Versions(Named):
         rows += [dict(row, id=row["id"].replace("CVE-2099-", "PYSEC-2099-"), aliases=[row["id"]]) for row in rows[-3:]]
         self.published = Published(*rows)
         read = []
+        self.worker.settings["daily_runs"] = 400
         self.used(200)
         self.check()
         self.assertEqual((read, self.worker.inbox.counts()["pending"]), ([], 22))
@@ -682,18 +687,28 @@ class Setting(unittest.TestCase):
         return config.load(self.home)
 
     def test_the_folder_brings_the_permission_to_read_it(self):
-        found = self.wizard("routed", "claude", "coder", "env:K", "", "triage,review", str(self.app), "notify", "9", "no", "no", "yes")
+        found = self.wizard("routed", "claude", "coder", "env:K", "", "triage,review", str(self.app), "notify", "", "no", "yes")
         gateway = found["defender"]["gateway"]
         self.assertEqual(gateway["routes"], {"triage": ["coder"], "review": ["coder"], "survey": ["coder"], "patch": ["coder"]})
+        self.assertNotIn("daily_calls", json.dumps(gateway))
         self.assertEqual((gateway["profiles"]["coder"]["allow"], found["patch"]["source"]), (["events", "source", "workspace"], str(self.app)))
 
     def test_without_a_folder_nothing_may_be_read(self):
-        found = self.wizard("routed", "claude", "coder", "env:K", "", "triage", "", "notify", "9", "no", "no", "yes")
+        found = self.wizard("routed", "claude", "coder", "env:K", "", "triage", "", "notify", "", "no", "yes")
         self.assertEqual((found["defender"]["gateway"]["routes"], "source" in found["patch"]), ({"triage": ["coder"]}, False))
+
+    def test_an_old_limit_of_a_profile_can_be_taken_away(self):
+        import argparse
+        parser = argparse.ArgumentParser()
+        setup.register(parser)
+        profile = {"provider": "codex", "model": "", "url": "", "allow": ["events"], "actions": [], "auth": ["cli"], "limits": {"daily_calls": 50, "daily_usd": 2}}
+        policy = {"mode": "routed", "profiles": {"a": profile}, "routes": {"triage": ["a"]}, "limits": {}}
+        setup._change(self.home, policy, parser.parse_args(["edit", "a", "--clear", "daily_calls"]), [])
+        self.assertEqual(profile["limits"], {"daily_usd": 2})
 
     def test_an_api_gets_room_for_a_long_answer(self):
         config.init_home(self.home, {"patch": {"source": str(self.app)}})
-        found = self.wizard("routed", "openai", "api", "env:K", "m", "triage", "yes", "notify", "9", "no", "no", "yes")
+        found = self.wizard("routed", "openai", "api", "env:K", "m", "triage", "yes", "notify", "", "no", "yes")
         gateway = found["defender"]["gateway"]
         self.assertEqual((gateway["routes"], gateway["limits"]["max_output_tokens"]), ({"triage": ["api"], "survey": ["api"]}, setup.LONG))
 

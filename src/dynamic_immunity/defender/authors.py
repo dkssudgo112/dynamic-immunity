@@ -193,15 +193,15 @@ def adapter_route(config, store, now, defender=None, *, reviewer=None):
 
 
 def _budget(config, store, now, providers):
-    limit = config.get("calls_per_day", 2)
-    require(type(limit) is int and 1 <= limit <= 16, "bad writer budget")
+    limit = config.get("calls_per_day")
+    require(limit is None or type(limit) is int and limit >= 1, "bad writer budget")
 
     def reserve():
         day = int(now // 86400)
         with store.atomic():
             budget = store.get("adapter_calls", {})
             count = budget.get("calls", 0) if budget.get("day") == day else 0
-            require(count < limit, "adapter writer budget exhausted")
+            require(limit is None or count < limit, "adapter writer budget exhausted")
             store.put("adapter_calls", {"day": day, "calls": count + 1})
 
     return Route(providers, reserve)

@@ -18,7 +18,7 @@ from .gateway import PROBE, Gateway, local_only, validate
 from .providers import ProviderError, Roster
 
 MODES = ("off", "local", "routed")
-LIMITS = (*DEFAULT_LIMITS, "daily_tokens", "daily_usd")
+LIMITS = (*DEFAULT_LIMITS, "daily_calls", "daily_tokens", "daily_usd")
 LONG, WIDE = 16384, 200_000     # what a review of the code takes
 
 
@@ -83,6 +83,8 @@ def register(p):
             cmd.add_argument("--url", help="fixed custom API base URL")
             cmd.add_argument("--region", help="AWS region for Bedrock")
             cmd.add_argument("--mode", choices=MODES, help="explicitly select the gateway egress mode")
+        else:
+            cmd.add_argument("--clear", choices=LIMITS, action="append", default=[], help="remove a limit of this profile")
         cmd.add_argument("--model")
         cmd.add_argument("--roles", help="comma-separated roles, new assignments go last")
         cmd.add_argument("--allow", help="comma-separated data classes permitted for this profile")
@@ -278,6 +280,8 @@ def _change(home, policy, args, cleanup):
                 cfg["actions"] = _list(args.actions)
             if price := _values(args, ("input_per_million", "output_per_million", "flat_usd")):
                 cfg["price"] = price
+            for key in getattr(args, "clear", ()):
+                cfg.get("limits", {}).pop(key, None)
             if limits := _values(args, LIMITS):
                 cfg.setdefault("limits", {}).update(limits)
     validate(policy)
@@ -402,11 +406,9 @@ def wizard(engine):
     options.extend(["--roles", roles])
     actions = _ask("Allowed actions (notify,propose,contain or none)", "notify")
     options.extend(["--actions", "" if actions == "none" else actions])
-    daily = _ask("Daily call limit for this profile", "50")
-    check(daily.isdecimal(), "use an integer daily limit")
-    options.extend(["--daily-calls", daily])
-    if _yes("Configure an estimated USD ceiling?"):
-        options.extend(["--daily-usd", _ask("Daily USD ceiling")])
+    print("There is no daily limit unless you set one. A long attack can keep a model busy all day.", file=sys.stderr)
+    if ceiling := _ask("Daily ceiling in USD (empty: none)"):
+        options.extend(["--daily-usd", ceiling])
         if choice in CLIS:
             options.extend(["--flat-usd", _ask("Budget charge per CLI invocation in USD")])
         else:

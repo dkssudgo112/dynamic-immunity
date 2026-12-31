@@ -98,7 +98,7 @@ This is what a new installation does. `config.json` lists the settings, and chan
 | Sharing experience | Exchanges that guide with your other services | Off until you name the server that keeps it | `experience.hub` |
 | [Defense experiments](docs/architecture.md#learning-algorithms) | Compares ways to find rules every six hours | On | `learning.strategy_search` |
 | [Memory dreaming](docs/dreaming.md) | Looks for gaps that keep coming back and has the guide read again for them | On | `dreaming.enabled` |
-| [Research](docs/defender.md#model-authored-research) | A model proposes changes to the learner, at most four calls a day | On, needs an API key | `defender.roles.research` |
+| [Research](docs/defender.md#model-authored-research) | A model proposes changes to the learner every six hours | On, needs an API key | `defender.roles.research` |
 | Practice problems by a model | Adds one to the daily [arena](docs/arena.md) | On, needs the research model | `learning.arena_red_models` |
 | **Software** | | | |
 | [Advisories](docs/deployment.md#security-updates) | Matches your software against OSV | On, needs an inventory | `feeds.osv_enabled` |

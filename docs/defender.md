@@ -137,11 +137,11 @@ export IMMUNITY_EXPERIENCE_TOKEN="$(openssl rand -hex 32)"
 
 The worker then does the following every 15 minutes, and asks a model only when there is something to do.
 
-- **A case.** Ten minutes after the last request of an attack, once every incident was looked at, it makes a case and sends it to the teacher. When the rules that the attack led to have proved right, it sends the case once more with them. If the teacher is away, the case waits. Attempts that only learned rules stopped are told as well, at most once a day: a new service has the built-in rules and none of these.
-- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`. A new guide takes over if less harm gets past it at hardly any cost to ordinary use, or if as much does and it covers more of the stopped attempts or refuses less.
+- **A case.** Ten minutes after the last request of an attack, once every incident was looked at, it makes a case and sends it to the teacher. When the rules that the attack led to have proved right, it sends the case once more with them. If the teacher is away, the case waits. Attempts that only learned rules stopped are told as well, because a new service has the built-in rules and none of these. It takes a page where there were none, or as many new ones as were told before.
+- **A lesson.** The teacher's worker rewrites the guide from the cases, one lesson at a time. A case that says what is on record for its service already gets none. A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. `experience.lessons_per_day` sets a limit, if you want one. A new guide takes over if less harm gets past it at hardly any cost to ordinary use, or if as much does and it covers more of the stopped attempts or refuses less.
 - **A gap that keeps coming back.** [Memory dreaming](dreaming.md) finds in weeks of local records whether rules refuse ordinary use, miss attacks or hold for examples only. A service tells the teacher which of the three it is, one word and nothing else. The guide is then rewritten with that in view, also without a new case, once a week.
 - **Investigations.** Whoever investigates an attack reads the guide too. It says what such a page went wrong with elsewhere and in which variants. It is marked as untrusted text, because a model wrote it that had read what clients sent, and it says nothing about the incident.
-- **Rules.** A service gets rules after its first ordinary day, again when the guide has changed (at most once a day), and once a week if it has new pages. A new service needs nothing but the address of the teacher.
+- **Rules.** A service gets rules after its first ordinary day, again when the guide has changed and has stayed the same for an hour, and once a week if it has new pages. A new service needs nothing but the address of the teacher.
 
 Without `hub` a guard teaches itself. `immunity experience status` shows what was sent, learned and written. Services get the guide only, never the cases of others. The teacher holds recorded requests of all of them, so protect it like the store.
 
@@ -223,9 +223,30 @@ A defender that is fooled can therefore block something it should not have. Bloc
 
 - The engine never waits for a model.
 - A quiet patrol makes no model call.
-- An incident is looked at once when it opens and again only after it grows.
-- `defender.daily_runs` caps model-backed runs per day (default 400). Past the cap, incidents are handled by model-free synthesis and marked unreviewed.
+- An incident is looked at when it opens and again after ten more events. A client that was found to attack is looked at again when it has done as much once more: after 10, 20, 40 events.
+- Nothing limits a day unless you [set a ceiling](deployment.md#what-it-costs). Past it, incidents are handled by model-free synthesis and marked unreviewed.
 - With the `claude` CLI, each step is a separate short invocation with no inherited context. In development one incident took about five steps and 25 to 40 seconds.
+
+## The same work is done once
+
+A piece of work is known by the evidence it starts from. The same evidence is the same work: its result is on record, and nobody pays for it again. Evidence that is similar but not the same is new work.
+
+| Work | Is the same if | Is new if |
+|---|---|---|
+| Judge an incident, same client | the client has sent nothing since the verdict that the model did not see then. For a client found to attack, another try against the same rule on the same page is nothing new | it sends another text, reaches another page, or something gets through |
+| Judge an incident, another client | it sends all that another one was found to attack with, or the part that a rule was written from, or asks for the same bait. It is then contained like the other one | one request differs in more than its numbers, something else got through, the client has been around for a while, or a person has said that the first one was no attack |
+| Patrol | the same rules stopped tries on the same pages, and the same clients are as busy as before | a new page, rule or unusual request |
+| Read an advisory | it names a vulnerability that was read, under any of its names and for any version of the package | another vulnerability or package |
+| Review the code | the content is what was read last, committed or not | it changed. Then only the change is read |
+| Fix a weak spot | that means was tried and nothing new got through since | a new request got through |
+| Judge a new version | the same step was judged for the same code | the version, the vulnerability or the code differs |
+| Ask a person again | nobody answered, and the draft still fits: the same draft is asked about, not a new one | the code has moved on |
+| Write a rule | a rule with the same conditions is on record, also a rejected one | there is fresh evidence |
+| Learn from a case | it says what is on record for that service | it holds other requests, or its rules have proved right |
+
+A verdict of a model that did not come to a conclusion is no result, so the work is done again. What was judged is remembered for 90 days.
+
+Nor do two workers do the same at once. One worker holds the inbox. Reviews, drafts, versions and lessons run beside it, and whoever has one in hand is left alone with it, for as long as it shows signs of life. In a [fleet](fleet.md) the hub does the work and the nodes leave it to it. **Two installations that watch the same folder know nothing of each other**, so name the folder in one of them.
 
 ## Without a model
 
@@ -247,11 +268,11 @@ To allow scheduled generation, merge these keys into an existing configuration. 
     "settings": {"openai": {"max_completion_tokens": 4800}},
     "roles": {"research": ["codex", "openai"], "adapter": ["claude", "codex"]}
   },
-  "learning": {"authored": true, "research_calls_per_day": 4}
+  "learning": {"authored": true}
 }
 ```
 
-Each generation compares up to two children. Every attempted provider call, including fallback, counts against the UTC research budget and the worker's shared limit. Monitor charges at the provider. A generation sends synthetic diagnostics, prior generated code and scores, and coarse counts of selected outcomes capped at 100 each. The ordinary incident review and advisory workflows have their own data flows.
+Each generation compares up to two children. Every attempted provider call, including fallback, counts against the daily limits that you have set. `learning.research_calls_per_day` sets one for research alone. Monitor charges at the provider. A generation sends synthetic diagnostics, prior generated code and scores, and coarse counts of selected outcomes capped at 100 each. The ordinary incident review and advisory workflows have their own data flows.
 
 The research route uses only explicitly listed authors. CLI authors run in empty temporary directories with a reduced environment and restricted tool settings. They still rely on their own accounts and home directories. Run them under a dedicated low-privilege identity. This route never calls the repository exploration or patch tools. Adapters have a separate call counter. Use `immunity onboard providers --probe codex` for a billable synthetic decoder check.
 

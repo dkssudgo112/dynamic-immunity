@@ -173,7 +173,10 @@ class Record(Case):
         self.assertEqual((spot["page"], spot["kind"], spot["state"], len(spot["requests"])), ("/files/download", "file", "open", 2))
         self.assertTrue(spot["requests"][0]["passed"])
         self.assertEqual(spot["requests"][1]["respelled"], ["name"])
-        again = Scripted("m", [call("finish", **finish)])
+        again = Scripted("m", [call("finish", **finish)] * 2)
+        self.assertEqual(self.defender(again).investigate(incident)["same_as"], incident)       # nothing new, so nobody reads it again
+        self.assertEqual(again.calls, [])
+        self.send("/files/download?name=private/other.txt")
         self.defender(again).investigate(incident)
         self.assertIn('"known_weak_spots_here"', again.calls[0]["prompt"])
 

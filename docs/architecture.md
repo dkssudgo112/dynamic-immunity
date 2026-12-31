@@ -62,9 +62,9 @@ For each agent session the engine remembers three things: has untrusted content 
 
 [Defender](defender.md) processes one job at a time. Incidents, timers, advisories and approval decisions enter a durable inbox. Recurring jobs include rule review, patrols, sensors, feed checks, drills, Arena exercises and defensive experiments. When enabled, the enterprise collector runs on its own timer.
 
-A model-backed investigation uses a fixed set of tools. The default limits are ten steps, ten minutes and eight tightening actions per run, with a daily budget of 400 model-backed runs. Without a usable model the worker can still synthesize candidates from locally recorded evidence.
+A model-backed investigation uses a fixed set of tools. The default limits are ten steps, ten minutes and eight tightening actions per run. No number limits the runs of a day. Instead [the same work is done once](defender.md#the-same-work-is-done-once), by one worker. Without a usable model the worker can still synthesize candidates from locally recorded evidence.
 
-With [managed AI profiles](ai-gateway.md), each model attempt also counts toward a shared gateway limit of 100 calls per UTC day by default. One investigation may make multiple calls. Role and data permissions govern which profiles receive a task. The worker checks action permissions separately before notifying, proposing a rule, or restricting a client.
+With [managed AI profiles](ai-gateway.md), each model attempt also counts toward the daily limits that the operator has set, if any. One investigation may make multiple calls. Role and data permissions govern which profiles receive a task. The worker checks action permissions separately before notifying, proposing a rule, or restricting a client.
 
 ### Model connections
 

@@ -51,7 +51,7 @@ immunity ai add internal --provider custom --url https://inference.example.org/v
 
 ```bash
 immunity ai add scientist --provider openai-responses --model gpt-5.4-mini \
-  --key-env OPENAI_API_KEY --roles research --mode routed --daily-calls 4 --probe
+  --key-env OPENAI_API_KEY --roles research --mode routed --probe
 immunity ai add reviewer --provider anthropic --model MODEL_ID \
   --key-env ANTHROPIC_API_KEY --roles review,adapter_review --probe
 immunity ai add developer --provider codex --roles adapter --probe
@@ -133,7 +133,7 @@ immunity ai policy --mode routed
 ## 비용과 기록
 
 ```bash
-immunity ai policy --daily-calls 100 --daily-tokens 200000 \
+immunity ai policy --daily-usd 20 \
   --max-input-bytes 64000 --max-output-tokens 2048
 immunity ai edit scientist --input-per-million 1 --output-per-million 4 --daily-usd 2
 immunity ai usage --days 30
@@ -142,9 +142,9 @@ immunity ai policy --clear daily_tokens
 
 가격은 계산 방식 예시이며 실제 요금표는 운영자가 입력한다. API는 입력·출력 100만 토큰당 달러 금액 또는 `--flat-usd`로 요청당 예산을 정한다. CLI는 호출당 금액만 지원한다. 예상 토큰 수는 입력 UTF-8 길이에 여유량을 더하고 지정한 출력 상한을 사용한다. 실제 사용량이 있으면 정산한다. 응답이 없거나 사용량을 알 수 없으면 예약값을 유지한다. CLI에 토큰 한도를 적용하면 검증 불가능한 요청으로 거부한다. 금액 한도가 있고 가격 정보가 없거나 해당 범위에서 이미 미산정 호출이 발생했다면 호출을 거부한다. 비용을 엄격하게 관리하려면 첫 시험 전부터 가격을 입력한다.
 
-시간대는 UTC다. 게이트웨이 기본값은 하루 100회, 입력 128,000바이트, 요청당 출력 4,096토큰이며 금액 상한은 직접 지정한다. CLI 내부 작업과 파일 열람, 실제 공급자의 과금 규칙은 이 수치와 다를 수 있다. **발급처의 과금 상한도 별도로 설정한다.** 호출별 기록은 `immunity.db.ai`에 최대 90일 범위로 관리한다. 프롬프트, 응답 원문과 키 값은 사용량 원장에 기록하지 않는다. 이벤트와 승인 이력은 제품의 별도 저장소에 남을 수 있다.
+시간대는 UTC다. 기본값은 요청 하나에 입력 128,000바이트, 출력 4,096토큰이고 하루 한도는 없다. 설정할 때 하루 금액 상한을 묻는다. 횟수나 토큰으로 제한하려면 `--daily-calls`나 `--daily-tokens`를 쓴다. CLI 내부 작업과 파일 열람, 실제 공급자의 과금 규칙은 이 수치와 다를 수 있다. **발급처의 과금 상한도 별도로 설정한다.** 호출별 기록은 `immunity.db.ai`에 최대 90일 범위로 관리한다. 프롬프트, 응답 원문과 키 값은 사용량 원장에 기록하지 않는다. 이벤트와 승인 이력은 제품의 별도 저장소에 남을 수 있다.
 
-대시보드와 Prometheus의 `immunity_ai_daily_*`에서 일별 호출·거부·추정 토큰·가격 미지정 건수와 계산 금액을 확인한다. 기존 `defender.daily_runs`, 연구와 어댑터 작성기별 한도도 적용된다.
+대시보드와 Prometheus의 `immunity_ai_daily_*`에서 일별 호출·거부·추정 토큰·가격 미지정 건수와 계산 금액을 확인한다. `defender.daily_runs`와 연구, 어댑터 작성기별 한도는 직접 지정했을 때만 적용된다.
 
 ## 이전 설정과 적용 범위
 
