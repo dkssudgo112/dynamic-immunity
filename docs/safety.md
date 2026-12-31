@@ -34,6 +34,7 @@ One directory, `.immunity/`, holding `config.json`, `immunity.db` (SQLite) and `
 
 - Events are stored only when something objected or the client was already under suspicion, plus all agent tool calls. At most 50,000 rows.
 - A sample of up to 5,000 normal requests is kept so that new rules can be checked against it. When a client turns out to be hostile, its newest 40 requests in the sample become events: they show what it got through before.
+- A new installation also keeps the last 2,000 requests, harmless ones as well. A model that investigates an incident reads what the same client sent in the 15 minutes before it. Set `server.recent_context_seconds` to 0 to keep none.
 - Of the application's answer only the status and the length are kept. A request also lists which parameters were sent in another spelling, such as capitals or added spaces, without the original spelling.
 - With [`server.owners.mode`](owners.md) on, both proxies read JSON answers. It keeps keyed digests of short values and of the credentials that got them, with counts, for 30 days. It also keeps the wording of requests it can use to introduce a new client. The answers themselves are not kept. The key is in `immunity.db.users-key`.
 - A case written by [`immunity experience case`](cli.md#experience) and a guide with its cases hold recorded requests of the service, without addresses. Of the headers only those are kept that somebody chose to send, such as `x-role`. They leave this directory as files, so treat them like the store.

@@ -127,8 +127,10 @@ export IMMUNITY_EXPERIENCE_TOKEN="$(openssl rand -hex 32)"
 
 The worker then does the following every 15 minutes, and asks a model only when there is something to do.
 
-- **A case.** Once nothing new got through for the observation period and an hour, and every incident was looked at, it makes a case and sends it to the teacher. If the teacher is away, the case waits.
-- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`.
+- **A case.** Ten minutes after the last request of an attack, once every incident was looked at, it makes a case and sends it to the teacher. When the rules that the attack led to have proved right, it sends the case once more with them. If the teacher is away, the case waits. Attempts that only learned rules stopped are told as well, at most once a day: a new service has the built-in rules and none of these.
+- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`. A new guide takes over if less harm gets past it at hardly any cost to ordinary use, or if as much does and it covers more of the stopped attempts or refuses less.
+- **A gap that keeps coming back.** [Memory dreaming](dreaming.md) finds in weeks of local records whether rules refuse ordinary use, miss attacks or hold for examples only. A service tells the teacher which of the three it is, one word and nothing else. The guide is then rewritten with that in view, also without a new case, once a week.
+- **Investigations.** Whoever investigates an attack reads the guide too. It says what such a page went wrong with elsewhere and in which variants. It is marked as untrusted text, because a model wrote it that had read what clients sent, and it says nothing about the incident.
 - **Rules.** A service gets rules after its first ordinary day, again when the guide has changed (at most once a day), and once a week if it has new pages. A new service needs nothing but the address of the teacher.
 
 Without `hub` a guard teaches itself. `immunity experience status` shows what was sent, learned and written. Services get the guide only, never the cases of others. The teacher holds recorded requests of all of them, so protect it like the store.
@@ -152,7 +154,7 @@ What it adds is measured in [docs/experience.ko.md](experience.ko.md) (Korean).
 
 ### Records of others, and pages for administrators
 
-Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The Python proxy can learn from the answers whose records a page hands out and who is an administrator, and withhold what is not for the client. It is off by default: [Whose records an answer holds](owners.md).
+Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The proxy can learn from the answers whose records a page hands out and who is an administrator. A new installation reports what was not for the client and withholds nothing: [Whose records an answer holds](owners.md).
 
 ## Its tools
 
@@ -190,7 +192,7 @@ Three details keep the check from being turned around:
 
 `get_incident` returns the incident's events and, next to them, requests that clients in good standing made on the same routes or tools. A writer who sees only the attack draws conclusions about the whole route. `list_antibodies` marks the titles and notes of imported rules as untrusted text: they were written by whoever published the pack.
 
-With `server.recent_context_seconds` set above zero (default `0`, off), the engine also keeps a bounded recent request log (`server.recent_context_keep`, default 2,000 rows) for server traffic. `get_incident` then adds `earlier_client_requests`: the same client's unflagged requests from the configured window before the incident, wrapped like other client text. This lets a defender notice a quiet change that preceded a later alarm without recording every request as an event.
+With `server.recent_context_seconds` above zero (900 in a new installation), the engine also keeps a bounded recent request log (`server.recent_context_keep`, default 2,000 rows) for server traffic. `get_incident` then adds `earlier_client_requests`: the same client's unflagged requests from the configured window before the incident, wrapped like other client text. This lets a defender notice a quiet change that preceded a later alarm without recording every request as an event.
 
 The prompt asks for rules that are tied to the route or tool, that key on what the request needs in order to do harm and not on incidental constants, and that carry no exceptions.
 

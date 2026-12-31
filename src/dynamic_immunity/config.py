@@ -159,6 +159,20 @@ DEFAULTS: dict[str, Any] = {
 }
 
 
+# What a new installation starts with beyond the defaults above. It is written into config.json, where the operator sees it and can
+# turn it off. An installation that exists keeps what it has: an update must not change what happens to a running service.
+# Left out on purpose, see docs/deployment.md#what-to-turn-on: withholding answers, code fixes that start by themselves, a refusal in
+# place of every question to a person, and whatever needs a secret or an address first.
+NEW_HOME: dict[str, Any] = {
+    "server": {"owners": {"mode": "observe"}, "recent_context_seconds": 900},
+    "agent": {"mcp_require_pin": True},
+    "defender": {"roles": {"research": ["anthropic", "openai"]}},
+    "learning": {"contain_while_observing": True, "arena_red_models": 1},
+    "feeds": {"kev": True},
+    "experience": {"auto": True},
+}
+
+
 def find_home(start: Path | None = None) -> Path:
     env = os.environ.get(HOME_ENV)
     if env:
@@ -188,6 +202,13 @@ def load(home: Path) -> dict[str, Any]:
         except (OSError, ValueError) as exc:
             raise SystemExit(f"immunity: cannot read {path}: {exc}") from exc
     return config
+
+
+def new_home(home: Path, overrides: dict[str, Any] | None = None, *, again: bool = False) -> dict[str, Any]:
+    """``init_home`` for an operator: a home that does not exist yet starts with ``NEW_HOME``. ``again`` brings that to one that does."""
+    if again or not (home / "config.json").is_file():
+        overrides = _merge(copy.deepcopy(NEW_HOME), overrides or {})
+    return init_home(home, overrides)
 
 
 def init_home(home: Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:

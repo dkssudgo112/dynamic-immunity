@@ -71,6 +71,7 @@ immunity --home SITE status --json
 | `--upstream UPSTREAM` | 초기화할 때 원본 서버의 유인용 경로 충돌 검사 |
 | `--mode MODE` | 차단 판정을 적용하거나 관찰만 수행. 신규 기본값은 `enforce` · `enforce`, `observe` |
 | `--survey PATH` | 이 소스 디렉터리를 모델에 검토 요청 |
+| `--recommended` | 이미 있는 설치에도 [새 설치에서 켜지는 기능](README.ko.md#전체-기능과-기본값)을 켬. 나머지 설정은 그대로 둠 |
 
 ### `demo`
 

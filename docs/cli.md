@@ -71,6 +71,7 @@ Choose at most one of `--ai`, `--no-ai`.
 | `--upstream UPSTREAM` | Probe the upstream for existing decoy paths during initialization |
 | `--mode MODE` | Enforce decisions or only record them. Fresh default is `enforce` · `enforce`, `observe` |
 | `--survey PATH` | Request a model review of this source directory |
+| `--recommended` | Turn on in an existing installation [what a new one starts with](deployment.md#what-to-turn-on). Other settings stay |
 
 ### `demo`
 

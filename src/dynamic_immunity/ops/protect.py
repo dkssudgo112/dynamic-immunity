@@ -76,7 +76,7 @@ def _home(args, channel):
         require(channel != "worker", "initialize the site and attach its gates first")
         require(not home.exists() or not any(home.iterdir()), "choose an empty or initialized site directory")
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
-        config.init_home(home, {"defender": {"providers": []}})
+        config.new_home(home, {"defender": {"providers": []}})
     cfg = config.load(home)
     require(cfg["mode"] == "enforce", "site is not enforcing. Review its mode before starting protection")
     defender = cfg["defender"]

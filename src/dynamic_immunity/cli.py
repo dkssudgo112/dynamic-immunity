@@ -26,7 +26,7 @@ _OPENED: list[Engine] = []
 def _engine(args: argparse.Namespace) -> Engine:
     home = Path(args.home) if getattr(args, "home", None) else cfg.find_home()
     if not (home / "config.json").is_file():
-        cfg.init_home(home)
+        cfg.new_home(home)
     engine = Engine.open(home)
     _OPENED.append(engine)       # main() closes the database when the command is done
     return engine
@@ -63,7 +63,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     first = not (home / "config.json").exists()
     if first:
         overrides["defender"] = {"providers": []}
-    cfg.init_home(home, overrides)
+    cfg.new_home(home, overrides, again=args.recommended)
     if args.ai or (first and not args.no_ai and sys.stdin.isatty() and
                    input("Set up AI profiles and permissions now? [y/N] ").strip().lower() in ("y", "yes", "네")):
         from .defender.setup import run
@@ -77,6 +77,9 @@ def cmd_init(args: argparse.Namespace) -> int:
     engine = Engine.open(home)
     _OPENED.append(engine)
     print(f"Initialized {home}")
+    if first or args.recommended:
+        print("On from the start: reports of records and content that were not for the client, experience from every attack, and more.")
+        print("  config.json lists all of it. What each does: docs/deployment.md#what-to-turn-on")
     if args.upstream:
         from .adapters.http_proxy import learn_self
         served = learn_self(engine, args.upstream)
@@ -695,7 +698,7 @@ def cmd_install_hooks(args: argparse.Namespace) -> int:
         if home.is_symlink() or (home / "config.json").is_symlink() or path.is_symlink() or path.parent.is_symlink():
             raise ValueError("untrusted hook path")
         if not (home / "config.json").exists():
-            cfg.init_home(home)
+            cfg.new_home(home)
         claude_code._home_for({"cwd": base}, home)
         backup = claude_code.install(path, command)
     except (OSError, ValueError, TypeError):
@@ -1709,6 +1712,7 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")
     p.add_argument("--mode", choices=["enforce", "observe"])
     p.add_argument("--survey", metavar="PATH", help="also let the AI defender review your code at PATH")
+    p.add_argument("--recommended", action="store_true", help="turn on in an existing installation what a new one starts with")
 
     p = add("prepare", cmd_prepare, "learn and verify configured examples before accepting traffic")
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")

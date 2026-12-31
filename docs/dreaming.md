@@ -46,7 +46,8 @@ Merge these defaults into the existing `config.json` and restart the worker.
 ```
 
 - The worker checks every six hours. Set the timer to 0 for manual operation. Disabling `dreaming.enabled` or `learning.enabled` also prevents using previous recommendations. Add any of `precision`, `coverage`, `transfer`, `collection` or `recovery` to `suppress` to withhold that topic.
-- The default does not send a new field to a model. Opting in to `share_research_focus` adds one fixed category to an existing [authorized research request](ai-gateway.md). The consolidation process accepts no instructions from log lines, advisory descriptions or provider replies.
+- A topic of the first three also reaches the [guide](defender.md#by-itself) with `experience.auto` on: the model that rewrites it is told which of the three gaps to look for first, in a sentence that ships with the program. With `experience.hub` the service sends the name of the topic along.
+- For research, the default does not send a new field to a model. Opting in to `share_research_focus` adds one fixed category to an existing [authorized research request](ai-gateway.md). The consolidation process accepts no instructions from log lines, advisory descriptions or provider replies.
 - Use `immunity defender status` to check the worker lease, pending work and the last sweep. A snapshot two UTC days old is stale. A clock reversal pauses recommendations. The worker renews a 90-second lease every 30 seconds during long tasks. A new owner recovers interrupted work. A late response from a previous attempt cannot acknowledge its replacement. After three interrupted attempts a job stays failed.
 - The resident worker backs off for up to 60 seconds on transient SQLite and filesystem errors. A sweep commits the daily receipt, checkpoint and monthly summary together. External effects still need their own idempotency controls.
 

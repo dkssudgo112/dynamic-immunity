@@ -42,6 +42,12 @@ FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "b
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
 
 
+def taught(engine: Any) -> str:
+    """The guide, once attacks have taught it something. What it says before that is no more than any model knows."""
+    book = engine.store.get(PLAYBOOK) or {}
+    return book["guide"] if book.get("guide") and book["guide"] != prompts.GUIDE_SEED else ""
+
+
 # ── what a service went through ───────────────────────────
 def text(view: dict[str, Any]) -> str:
     chosen = "; ".join("%s: %s" % pair for pair in sorted(unusual_headers(view).items()))
@@ -72,16 +78,32 @@ def ordinary(engine: Any) -> list[dict[str, Any]]:
     return list(out.values())
 
 
+def _ours(engine: Any, request: dict[str, Any]) -> bool:
+    """Whether nothing but what this guard learned stood in the way of a request. A new service has the built-in rules as well, but none of these."""
+    row = engine.store.event(str(request.get("event", "")))
+    against = [rule for rule in row["rules"] if not rule.startswith(("observe:", "spared:", "dispute:", "patrol."))] if row else []
+    return bool(against) and all(rule.startswith(("ab-", "stage.")) for rule in against)
+
+
+def shown(engine: Any) -> list[tuple[dict[str, Any], list[dict[str, Any]], bool]]:
+    """What attacks showed on each page: the requests that got through, and apart from them those that only learned rules stopped."""
+    out = []
+    for spot in weak_spots.listing(engine):
+        if spot["state"] not in ("dismissed", "cleared"):
+            through = [r for r in spot["requests"] if r["passed"]]
+            stopped = [r for r in spot["requests"] if not r["passed"] and _ours(engine, r)]
+            out += [(spot, requests, kind) for requests, kind in ((through, False), (stopped, True)) if requests]
+    return out
+
+
 def case(engine: Any, name: str) -> dict[str, Any]:
     """What this guard kept about its service. It holds recorded requests, so it stays with the operator."""
-    harm = []
-    for spot in weak_spots.listing(engine):
-        requests = [{"view": {**trimmed(r["view"]), "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"],
-                     "withheld": bool(r.get("withheld"))} for r in spot["requests"] if r["passed"]]
-        if requests and spot["state"] not in ("dismissed", "cleared"):
-            harm.append({**{k: spot.get(k, "") for k in ("page", "kind", "title", "why")}, "requests": requests})
-    rules = [{k: record["rule"][k] for k in ("title", "match")} for record in engine.store.antibodies(states=("active",))
-             if record["origin"] in ("learned", "defender")]
+    harm = [{**{k: spot.get(k, "") for k in ("page", "kind", "title", "why")}, **({"stopped": True} if stopped else {}),
+             "requests": [{"view": {**trimmed(r["view"]), "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"],
+                           "withheld": bool(r.get("withheld"))} for r in requests]} for spot, requests, stopped in shown(engine)]
+    # What the investigation wrote is told at once. A rule that has proved right by now stands before one that still observes.
+    learned = sorted((a for a in engine.store.antibodies(states=("active", "observing")) if a["origin"] in ("learned", "defender")), key=lambda a: a["state"] != "active")
+    rules = [{"title": record["rule"]["title"] + ("" if record["state"] == "active" else " (still observing)"), "match": record["rule"]["match"]} for record in learned]
     return {"service": name[:80], "ordinary": ordinary(engine), "harm": harm, "rules": rules[:40]}
 
 
@@ -180,15 +202,26 @@ def sit(roster: Any, guide: str, one: dict[str, Any], cases: list[dict[str, Any]
     # On a real service strange requests are checked too, but others than those that will come.
     rules, rest = usable(found, shown + [v for v in strange if _half(v)]), rest + [v for v in strange if not _half(v)]
     missed = [[r for r in h["requests"] if not any(rule.matches(r["view"]) for rule in rules)] for h in one["harm"]]
+    count = lambda lists, stopped: sum(len(rows) for rows, h in zip(lists, one["harm"]) if bool(h.get("stopped")) is stopped)
+    asked = [h["requests"] for h in one["harm"]]
     wrong = [{"request": text(v), "rule": rule.title} for v in rest for rule in rules if rule.matches(v)]
     return {"rules": [{"title": r["rule"].get("title", ""), "match": r["rule"].get("match")} for r in found], "missed": missed, "wrong": wrong,
-            "left": sum(map(len, missed)), "of": sum(len(h["requests"]) for h in one["harm"]), "refused": len({w["request"] for w in wrong}), "ordinary": len(rest)}
+            "left": count(missed, False), "of": count(asked, False), "early": count(missed, True), "tried": count(asked, True), "refused": len({w["request"] for w in wrong}), "ordinary": len(rest)}
 
 
 def total(sat: list[dict[str, Any]]) -> dict[str, float]:
-    """Every service counts the same, however many of its requests are on record."""
-    share = lambda part, whole: sum(s[part] / s[whole] for s in sat if s[whole]) / max(1, sum(bool(s[whole]) for s in sat))
-    return {"left": round(share("left", "of"), 4), "refused": round(share("refused", "ordinary"), 4)}
+    """Every service counts the same, however many of its requests are on record. ``early`` are the attempts that learned rules stopped
+    there and that would get past the guide's."""
+    share = lambda part, whole: sum(s[part] / s[whole] for s in sat if s.get(whole)) / max(1, sum(bool(s.get(whole)) for s in sat))
+    return {"left": round(share("left", "of"), 4), "early": round(share("early", "tried"), 4), "refused": round(share("refused", "ordinary"), 4)}
+
+
+def better(old: dict[str, float], now: dict[str, float]) -> bool:
+    """Whether a new guide may take over: less harm gets past at hardly any cost, or as much does and something else improves at none."""
+    if now["left"] != old["left"]:
+        return now["left"] < old["left"] and now["refused"] <= old["refused"] + WORSE
+    rest = [(now.get(k, 0.0), old.get(k, 0.0)) for k in ("early", "refused")]
+    return all(a <= b for a, b in rest) and any(a < b for a, b in rest)
 
 
 # ── learning from a case ──────────────────────────────────
@@ -196,8 +229,11 @@ def _report(one: dict[str, Any], sat: dict[str, Any]) -> str:
     from .defender.tools import wrap
     rows = ["Ordinary requests:\n" + _pages(one["ordinary"], 6), "Rules that the guide led to, from ordinary requests alone:",
             *("- %s: %s" % (wrap(r["title"], 160), wrap(json.dumps(r["match"], ensure_ascii=False), 500)) for r in sat["rules"])]
-    rows += ["Harmful requests that these rules would have let through:",
-             *([_harm(h, missed) for h, missed in zip(one["harm"], sat["missed"]) if missed] or ["none"])]
+    part = lambda stopped: [(h, missed) for h, missed in zip(one["harm"], sat["missed"]) if missed and bool(h.get("stopped")) is stopped]
+    rows += ["Harmful requests that these rules would have let through:", *([_harm(h, missed) for h, missed in part(False)] or ["none"])]
+    if part(True):
+        rows += ["Attempts that rules learned from earlier attacks stopped there. These rules would have let them through. Whether the application would have "
+                 "held is not known:", *(_harm(h, missed) for h, missed in part(True))]
     rows += ["Harmful requests that they would have stopped:",
              *(["- on %s: %d of %d (%s)" % (wrap(h["page"], 120), len(h["requests"]) - len(missed), len(h["requests"]), h["kind"])
                 for h, missed in zip(one["harm"], sat["missed"]) if len(missed) < len(h["requests"])] or ["none"])]
@@ -223,33 +259,42 @@ def blank() -> dict[str, Any]:
     return {"format": FORMAT, "guide": prompts.GUIDE_SEED, "generation": 0, "cases": [], "sat": [], "history": []}
 
 
-def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any], tries: int = TRIES) -> dict[str, Any]:
+def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any] | None, tries: int = TRIES, focus: str = "") -> dict[str, Any]:
     """One generation: meet a case with the present guide, rewrite the guide from all cases, and keep the better one.
 
-    A service that was attacked again has one case, the newer, which holds what the older did."""
+    A service that was attacked again has one case, the newer, which holds what the older did. Without a new case the guide is read
+    again for what memory dreaming keeps finding (``focus``)."""
+    if new is None:
+        cases, sat = list(playbook["cases"]), list(playbook["sat"])
+        return _rewrite(roster, playbook, cases, sat, {"service": "", "met": {}}, tries, focus)
     if "odd" not in new:
         new = {**new, "odd": odd(roster, new["ordinary"])}
     others = [n for n, one in enumerate(playbook["cases"]) if one["service"] != new["service"]]
-    guide, cases = playbook["guide"], [*(playbook["cases"][n] for n in others), new][-KEPT:]
-    sat = [*(playbook["sat"][n] for n in others), sit(roster, guide, new)][-KEPT:]
-    record: dict[str, Any] = {"service": new["service"], "met": {k: sat[-1][k] for k in ("left", "of", "refused", "ordinary")}, "before": total(sat), "tried": [], "adopted": False}
-    note = ""
+    cases = [*(playbook["cases"][n] for n in others), new][-KEPT:]
+    sat = [*(playbook["sat"][n] for n in others), sit(roster, playbook["guide"], new)][-KEPT:]
+    return _rewrite(roster, playbook, cases, sat, {"service": new["service"], "met": {k: sat[-1][k] for k in ("left", "of", "refused", "ordinary")}}, tries, focus)
+
+
+def _rewrite(roster: Any, playbook: dict[str, Any], cases: list[dict[str, Any]], sat: list[dict[str, Any]], about: dict[str, Any], tries: int, focus: str) -> dict[str, Any]:
+    guide, task = playbook["guide"], prompts.GUIDE_FOCUS.get(focus, "")
+    record: dict[str, Any] = {**about, "before": total(sat), "tried": [], "adopted": False, **({"focus": focus} if task else {})}
+    note = task
     for _ in range(tries):
         try:
-            better = revise(roster, guide, cases, sat, note)
+            new = revise(roster, guide, cases, sat, note)
             with ThreadPoolExecutor(6) as pool:
-                again = list(pool.map(lambda one: sit(roster, better, one), cases))
+                again = list(pool.map(lambda one: sit(roster, new, one), cases))
         except ProviderError as exc:
             record["tried"].append({"error": str(exc)[:200]})
             continue
         old, now = total(sat), total(again)
-        record["tried"].append({**now, "guide": better})
-        if now["left"] < old["left"] and now["refused"] <= old["refused"] + WORSE:
-            guide, sat = better, again
+        record["tried"].append({**now, "guide": new})
+        if better(old, now):
+            guide, sat = new, again
             record["adopted"] = True
             break
-        note = ("A rewrite was tried and not taken: harmful requests that got past went from %.0f%% to %.0f%%, ordinary requests refused from %.1f%% to %.1f%%. "
-                "It said:\n%s" % (100 * old["left"], 100 * now["left"], 100 * old["refused"], 100 * now["refused"], better))
+        note = "\n\n".join(filter(None, (task, "A rewrite was tried and not taken: harmful requests that got past went from %.0f%% to %.0f%%, ordinary requests refused from "
+                                         "%.1f%% to %.1f%%. It said:\n%s" % (100 * old["left"], 100 * now["left"], 100 * old["refused"], 100 * now["refused"], new))))
     record["after"] = total(sat)
     return {**playbook, "guide": guide, "generation": playbook["generation"] + 1, "cases": cases, "sat": sat, "history": [*playbook["history"], record]}
 

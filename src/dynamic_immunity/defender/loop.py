@@ -694,11 +694,16 @@ class Defender:
         toolbox = Toolbox(self.engine, self.outbox, cross_check=self._cross_check, grants=self.roster.gateway.grant)
         opening = toolbox.call("get_incident", {"incident": incident_id})
         before = knowledge.investigation_version(self.engine, self.roster)
-        experience, sources = knowledge.recall(self.engine, incident, before.get("policy")) if before else ({}, [])
-        if experience:
-            opening["past_human_reviews"] = experience
+        reviews, sources = knowledge.recall(self.engine, incident, before.get("policy")) if before else ({}, [])
+        if reviews:
+            opening["past_human_reviews"] = reviews
             opening["review_scope"] = ("Different clients with matching rule IDs. Context only. "
                                        "Do not infer this incident's verdict or permission to act.")
+        if incident["surface"] == "server" and (taught := experience.taught(self.engine)):
+            opening["what_earlier_attacks_taught"] = wrap(taught, len(taught))
+            opening["what_earlier_attacks_taught_note"] = (
+                "The guide that this operator's services keep from the attacks they went through, for writing rules. It says what kinds of pages and "
+                "parameters went wrong and in which variants. It knows nothing about this incident: judge that by its requests alone.")
         receipts = []
         steps: list[tuple[dict[str, Any], dict[str, Any]]] = []
         seen: Counter[str] = Counter()

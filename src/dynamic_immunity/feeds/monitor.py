@@ -198,7 +198,8 @@ def scan(engine: Engine, outbox: Any, *, packages: list[dict[str, str]] | None =
                            "errors": len(errors) - error_base + discovery_errors}
     # Recheck existing advisories, including those that became urgent since their original alert.
     priority = {}
-    if engine.config.get("feeds", {}).get("kev") is True:
+    # Without anything to compare it with, nobody is asked for the list.
+    if engine.config.get("feeds", {}).get("kev") is True and (inventory or applicable):
         error_base = len(errors)
         priority = kev.correlate(engine, outbox, applicable, errors)
         scans["kev"] = {"inventory": len(applicable), "matched": priority.get("matches") or 0,

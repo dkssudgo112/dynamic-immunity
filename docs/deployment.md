@@ -168,16 +168,27 @@ See [defender.md](defender.md) for connecting models.
 
 ### What to turn on
 
-Three features are off at first. Turn them on in this order, one at a time. With two providers connected, a second model reviews every rule, and a rule that at least two regular clients keep running into is written again.
+A new installation starts with most features on: the [list](../README.md#features-and-defaults) names all of them. An installation from before keeps its settings when you update. `immunity --home HOME init --recommended` brings it to what a new one starts with. It changes the settings below and leaves the others as they are.
 
-| Step | Setting | What it does | Before you turn it on |
-|---|---|---|---|
-| 1 | `server.owners.mode`: `observe` | Tells the worker when an answer holds records of others or content for administrators. No model is asked | Needs `immunity proxy`. Read its [limits](owners.md#what-to-know-before-turning-it-on) |
-| 2 | `server.owners.mode`: `enforce` | Withholds such answers | Look through `immunity spots` for ordinary work after a few days of `observe` |
-| 3 | `experience.auto`: `true` | Makes a case after an attack, improves the guide for writing rules and [shares it](defender.md#by-itself) with your other services | Choose one guard to teach. Models are asked more often |
-| 4 | `patch.daily`: 1 or more | Drafts a [fix of the code](#code-fixes) for a weakness that let requests through. A person approves it | Set `patch.test_command`. Without step 1, nobody notices that somebody read the records of others, so that is not repaired |
+| Setting | New | What to expect |
+|---|---|---|
+| `server.owners.mode` | `observe` | The proxy reads JSON answers and now and then asks the application a question of its own, with the credentials of the client at hand. Nothing is withheld. In the Python proxy this took 0.6 ms for an answer with one record and 1.4 ms for one with twelve ([limits](owners.md#what-to-know-before-turning-it-on)) |
+| `server.recent_context_seconds` | `900` | The last 2,000 requests are kept in the store, also harmless ones, with credentials redacted. A model that investigates an incident reads those of that client. 0.07 ms per request. The Rust edge does not keep them |
+| `learning.contain_while_observing` | `true` | A rule from a recorded attack refuses clients without a history at once instead of after a day. It passed the checks against ordinary requests by then, and nobody has reviewed it yet |
+| `agent.mcp_require_pin` | `true` | `immunity mcp-proxy` refuses a tool that no `tools/list` has shown. A client that keeps its own list has to ask for it once |
+| `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls, at most two a day |
+| `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, at most four calls a day. With managed profiles the `research` route decides instead |
+| `feeds.kev` | `true` | Fetches the list of CISA, and only where there is software to compare it with |
 
-What this adds was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
+Then decide on what stays off:
+
+| Step | Setting | Before you turn it on |
+|---|---|---|
+| 1 | `experience.hub` on every service | Choose one guard to [teach](defender.md#by-itself) and give all of them a secret. Alone, a guard learns from its own attacks only |
+| 2 | `server.owners.mode`: `enforce` | Look through `immunity spots` for ordinary work after a few days of `observe` |
+| 3 | `patch.daily`: 1 or more | Set `patch.test_command`, best in a container: it runs code that a model wrote after reading an attacker's requests |
+
+What sharing, ownership and repairs add was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
 
 ## Where the home directory lives
 

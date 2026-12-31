@@ -107,18 +107,69 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 3. [과부하 처리](deployment.md#when-there-is-more-traffic-than-the-guard-can-judge), 백업과 복구 방법을 검토합니다. 저장된 표본에 민감한 정보가 있는지도 확인합니다.
 4. 검토를 마친 뒤 해당 홈의 `config.json`에서 `"mode": "enforce"`를 설정하고 서비스를 재시작합니다. 일부 트래픽부터 적용하고 문제가 생기면 이전 설정을 복원합니다.
 
-### 기본값이 꺼져 있는 기능 켜기
+### 전체 기능과 기본값
 
-아래 세 기능은 처음에는 꺼져 있습니다. 위에서부터 하나씩 켜는 순서를 권합니다. AI 모델이 두 개 연결돼 있어야 한 모델이 쓴 규칙을 다른 모델이 검토하고, 두 명 이상의 정상 이용자가 걸리는 규칙도 다시 씁니다.
+새로 설치했을 때의 상태입니다. 설정은 `config.json`에 적혀 있고, 바꾼 뒤 다시 시작하면 적용됩니다. 이미 쓰고 있는 설치는 업데이트해도 설정이 그대로입니다. `immunity init --recommended`를 실행하면 새 설치와 같은 기능이 켜집니다.
 
-| 순서 | 설정 | 하는 일 | 켜기 전에 볼 것 |
+<!-- features -->
+| 기능 | 하는 일 | 새 설치 | 설정 |
 |---|---|---|---|
-| 1 | `server.owners.mode`를 `observe`로 | 응답에 남의 기록이나 관리자용 내용이 나가면 작업자에게 알립니다. AI는 쓰지 않습니다. | 프록시로 연결해야 합니다. [조건과 한계](owners.md)(영문) |
-| 2 | `server.owners.mode`를 `enforce`로 | 그런 응답을 막습니다. | 며칠 동안 `observe`로 켜 두고 `immunity spots`에 정상 업무가 섞여 있는지 봅니다. |
-| 3 | `experience.auto`를 `true`로 | 공격을 겪으면 사례를 모으고, 지침서를 고쳐 다른 서비스와 나눕니다. | 지침서를 관리할 서버 한 대를 정합니다. AI 호출이 늘어납니다. [설정 방법](defender.md#by-itself)(영문) |
-| 4 | `patch.daily`를 1 이상으로 | 뚫린 약점의 코드 수정안을 씁니다. 사람이 승인해야 반영됩니다. | 시험 명령(`patch.test_command`)을 적습니다. 1번을 켜지 않으면 다른 사람의 기록을 읽은 공격은 고치지 못합니다. [수정 절차](deployment.md#code-fixes)(영문) |
+| **방어** | | | |
+| 내장 규칙 | 알려진 웹 공격(규칙 23개)과 AI 에이전트 공격(14개)을 막음 | 켜짐 | `immunity status` |
+| 단계별 제재 | 위험이 쌓이면 감시, 지연, 차단으로 넘어감 | 켜짐 | `"stages"` |
+| 유인 페이지 | 가짜 `/.env` 같은 페이지로 침입자를 찾음 | 켜짐 | `server.decoys.enabled` |
+| 요청 폭주 감지 | 사람이 보낼 수 없는 속도로 요청하는 접속자를 찾음 | 켜짐 | `server.burst.requests` |
+| 탐색 감지 | 없는 페이지를 계속 여는 접속자를 찾음 | 켜짐 | `server.probe.misses` |
+| 에이전트 정보 유출 확인 | 외부 글을 읽고 민감한 데이터를 만진 에이전트가 밖으로 보내려 하면 물어봄 | 켜짐 | `agent.confirm_after_untrusted` |
+| 목록에 없던 MCP 도구 | 호출을 거절함 | 켜짐 | `agent.mcp_require_pin` |
+| [남의 기록과 관리자용 내용](owners.md) | 다른 사람에게 갈 응답이 나가면 알림. `enforce`로 바꾸면 막음 | 켜짐: `observe` | `server.owners.mode` |
+| **학습** | | | |
+| [규칙](rules.md) | 배운 규칙을 시험하고, 관찰하고, 적용하고, 폐기함 | 켜짐 | `learning.enabled` |
+| [관찰 중 차단](arena.md) | 실제 공격에서 배운 규칙은 관찰하는 동안에도 처음 온 접속자를 막음 | 켜짐 | `learning.contain_while_observing` |
+| [조사, 순찰, 검토](defender.md) | AI가 공격을 조사하고, 놓친 공격을 찾고, 서로의 규칙을 검토함 | 켜짐, 모델 1개 필요(검토는 2개) | `defender.enabled` |
+| 사건 직전의 요청 | 조사하는 AI에게 접속자가 바로 전에 보낸 요청을 보여 줌 | 켜짐: 15분 | `server.recent_context_seconds` |
+| 지난 판정 | 비슷한 사건을 사람이 어떻게 판정했는지 알려 줌 | 켜짐 | `knowledge.recall` |
+| [경험](defender.md#by-itself) | 공격에서 배운 것으로 지침서를 고치고, 규칙을 쓰거나 조사할 때 읽음 | 켜짐, 모델 필요 | `experience.auto` |
+| 경험 공유 | 다른 서비스와 지침서를 나눔 | 꺼짐, 지침서를 관리할 서버 주소 필요 | `experience.hub` |
+| [방어 실험](architecture.md#learning-algorithms) | 6시간마다 규칙을 찾는 방법을 비교함 | 켜짐 | `learning.strategy_search` |
+| [드리밍](memory.ko.md) | 되풀이되는 빈틈을 찾아 지침서를 다시 읽게 함 | 켜짐 | `dreaming.enabled` |
+| [학습 방법 연구](hyperagents.ko.md) | AI가 학습 프로그램을 고쳐 봄. 하루 최대 4번 호출 | 켜짐, API 키 필요 | `defender.roles.research` |
+| AI가 내는 연습 문제 | 매일 하는 [모의 대결](arena.md)에 문제를 하나 더함 | 켜짐, 연구 모델 필요 | `learning.arena_red_models` |
+| **소프트웨어** | | | |
+| [보안 권고](deployment.md#security-updates) | 쓰는 소프트웨어를 OSV와 대조함 | 켜짐, 소프트웨어 목록 필요 | `feeds.osv_enabled` |
+| 실제 악용 여부 | 미국 CISA가 악용을 확인한 취약점을 표시함 | 켜짐, 소프트웨어 목록 필요 | `feeds.kev` |
+| 가짜 파일 | 누군가 건드리면 알림 | 켜짐, 먼저 심어야 함 | `sensors.canaries` |
+| **설정해야 켜지는 기능** | | | |
+| [코드 수정안](deployment.md#code-fixes) | 공격 뒤에 AI가 쓰고 사람이 승인함 | 꺼짐 | `patch.daily` |
+| [같은 서비스의 여러 서버](fleet.md) | 차단과 규칙을 나눔 | 꺼짐, 비밀값 필요 | `fleet.token` |
+| [메시지와 승인](channels.md) | Slack, Discord, Telegram, 웹훅 | 꺼짐, 토큰 필요 | `outbox.channels` |
+| 로그 감시 | 다른 프로그램의 로그를 읽음 | 꺼짐, 경로 필요 | `sensors.logs` |
+| [지식 교환](knowledge.md) | 검토를 마친 내용을 다른 설치와 나눔 | 꺼짐, 상대 필요 | `knowledge.publish` |
+| 묻지 않고 거절 | 사람에게 물어볼 일을 모두 거절함 | 꺼짐 | `agent.headless` |
+| [기업용 통합 제어](enterprise.ko.md) | 여러 현장에 서명한 정책을 적용함 | 꺼짐, 키 필요 | `control.enabled` |
+<!-- /features -->
 
-가상 서비스로 잰 효과는 [경험 공유와 소유자 확인](autonomy.ko.md), [공격 뒤 소스 수정](repair.ko.md)에 있습니다. 실제 서비스에서는 아직 확인하지 않았습니다.
+아래 네 가지는 직접 결정하기 전에는 켜지 않는 것이 좋아서 꺼 두었습니다.
+
+| 꺼 둔 것 | 이유 |
+|---|---|
+| 응답 막기(`server.owners.mode`를 `enforce`로) | [시험](autonomy.ko.md)에서 새로 온 사람의 정상 요청을 1~2% 막았습니다. 며칠 동안 `immunity spots`에 정상 업무가 섞이는지 먼저 확인하세요. |
+| 코드 자동 수정(`patch.daily`) | 공격자가 보낸 글이 코드를 쓰는 AI에게 전달되고, 사람이 승인하기 전에 그 코드로 시험을 돌립니다. |
+| 묻지 않고 거절(`agent.headless`) | 확인하고 진행할 수 있던 일까지 모두 거절합니다. |
+| 과부하일 때 거절(`server.overload`를 `deny`로) | 50ms 안에 판정하지 못한 요청은 통과시키고 경고를 남깁니다. `deny`로 바꾸면 더 안전하지만, 방어가 느려질 때 서비스도 멈춥니다. |
+
+명령으로 쓰는 기능은 다음과 같습니다.
+
+| 하는 일 | 명령 |
+|---|---|
+| 연결 | `proxy`, `authz`, `protect`, `install-hooks`, `mcp-proxy`, `fleet`, `edge` |
+| 상태 보기 | `status`, `incidents`, `antibody`, `spots`, `owners`, `experience`, `dashboard`, `outcomes`, `memory`, `knowledge` |
+| 방어 강화 | `survey`(코드 점검), `contract`(페이지가 받을 입력 정하기), `virtual`(임시 패치), `canary`(가짜 파일 심기), `waf`(Coraza 방화벽. 웹용 패키지에서는 관찰부터 시작), `keep`(꼭 되어야 하는 요청 등록) |
+| 수정과 업데이트 | `spots repair`, `patch`, `update`, `respond`, `watch`, `feed` |
+| 훈련과 측정 | `drill`, `arena`, `evolve`, `dream`, `gaps`, `adapt`, `check-normal` |
+| 공유 | `experience`, `vaccine`, `fleet` |
+
+자세한 사용법은 [명령 안내](cli.ko.md)에 있습니다. 경험 공유와 소유자 확인, 공격 뒤 소스 수정의 효과는 가상 서비스로 쟀고([경험 공유](autonomy.ko.md), [소스 수정](repair.ko.md)), 실제 서비스에서는 아직 확인하지 않았습니다.
 
 ## 에이전트 보호
 

@@ -406,7 +406,7 @@ def wizard(engine):
 
 def run(args):
     from ..cli import _engine
-    from ..config import find_home, init_home
+    from ..config import find_home, new_home
 
     try:
         if args.task == "catalog":
@@ -414,7 +414,7 @@ def run(args):
             return 0
         home = Path(args.home) if args.home else find_home()
         if not (home/"config.json").exists() and args.task in ("setup", "add", "off"):
-            init_home(home, {"defender": {"providers": []}})
+            new_home(home, {"defender": {"providers": []}})
         engine = _engine(args)
         if args.task in ("status", None):
             result = status(engine)
