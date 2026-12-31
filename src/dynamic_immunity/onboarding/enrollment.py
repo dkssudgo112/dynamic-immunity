@@ -83,7 +83,7 @@ def design(engine, outbox, root, tenant, asset, provider):
     if intent:
         cfg.update(trust=intent["trust"])
     require("reviewer" not in profile or provider != "local", "select an author to opt into external review")
-    cfg.update(provider=provider, calls_per_day=4)
+    cfg.update(provider=provider)
     dest = engine.home / "connections" / system / digest(cfg)
     _save(dest, cfg, intent, profile)
     # Do not execute a file in the output directory. Use the validated, in-memory configuration.

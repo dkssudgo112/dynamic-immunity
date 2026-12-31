@@ -105,7 +105,7 @@ DEFAULTS: dict[str, Any] = {
         "strategy_search": True,  # compare bounded search policies offline, even without incidents
         "asset_routes": [],  # explicit local package-to-capability bindings
         "authored": True,  # re-use an independently qualified classifier
-        "research_calls_per_day": 4,  # only API providers selected for defender.roles.research
+        "research_calls_per_day": None,  # a ceiling, if wanted. Only API providers selected for defender.roles.research are called
         "arena_red_models": 0,  # opt in to 1..3 synthetic problem designers on the daily timer
         "min_support": 3,
         "observe_seconds": 86400,
@@ -143,7 +143,7 @@ DEFAULTS: dict[str, Any] = {
         "contain_while_observing": False,
     },
     # Experience from other services without anybody's hand; see docs/defender.md. "hub" is the guard that keeps the guide.
-    "experience": {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": 2},
+    "experience": {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": None},
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},
     "notify": {"min_stage": "quarantine"},
     # Notifications and approvals over Slack, Discord, Telegram and a generic webhook; see docs/channels.md.

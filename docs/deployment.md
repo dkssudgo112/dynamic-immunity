@@ -176,10 +176,10 @@ A new installation starts with most features on: the [list](../README.md#feature
 | `server.recent_context_seconds` | `900` | The last 2,000 requests are kept in the store, also harmless ones, with credentials redacted. A model that investigates an incident reads those of that client. 0.07 ms per request. The Rust edge does not keep them |
 | `learning.contain_while_observing` | `true` | A rule from a recorded attack refuses clients without a history at once instead of after a day. It passed the checks against ordinary requests by then, and nobody has reviewed it yet |
 | `agent.mcp_require_pin` | `true` | `immunity mcp-proxy` refuses a tool that no `tools/list` has shown. A client that keeps its own list has to ask for it once |
-| `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls, at most two a day |
-| `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, at most four calls a day. With managed profiles the `research` route decides instead |
+| `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls. There is one for each case that says something new |
+| `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, every six hours. With managed profiles the `research` route decides instead |
 | `feeds.kev` | `true` | Fetches the list of CISA, and only where there is software to compare it with |
-| `patch.automatic`, `patch.versions` | `true` | Nothing until you [name the folder of the source code](#code-fixes). Then drafted fixes wait for your approval, and so do new versions of packages with a published vulnerability. They cost calls to a model, and [half of the day's budget](#what-it-costs) is kept for attacks |
+| `patch.automatic`, `patch.versions` | `true` | Nothing until you [name the folder of the source code](#code-fixes). Then drafted fixes wait for your approval, and so do new versions of packages with a published vulnerability. They cost calls to a model ([what it costs](#what-it-costs)) |
 | `patch.test_before_approval` | `false` | The tests run after you approve and before the merge |
 | `defender.timers.source` | `600` | Compares the code with what was reviewed last, every ten minutes and without a model. A model reads what is different once the code has been quiet for an hour |
 
@@ -356,7 +356,17 @@ To install an update by a command of your own instead, register it under [securi
 
 ### What it costs
 
-No number limits how often the code is reviewed or a fix is drafted. The budget does that you set for the day: `defender.daily_runs`, and the [limits of the AI gateway](ai-gateway.md). Work that nobody waits for starts only while less than half of it is used. That goes for reviews, drafts that start by themselves, a model's opinion on new versions, and the published advisories that a model reads. The other half is there for an attack, which may come at any time. What finds no room today is done tomorrow. `defender.reserve` changes the share: `0.5` keeps half, `0` keeps nothing back.
+No number limits how often a model is asked in a day. What keeps that from running away is that [the same work is done once](defender.md#the-same-work-is-done-once): an attack that comes again, code that nobody changed and a vulnerability that was read cost nothing.
+
+New attacks are new work, though. In our tests a step of an investigation cost about 0.08 USD and took 6 seconds (median of 13,604 steps with Claude models). A worker that somebody keeps busy with ever new attacks from morning to night could spend about 1,000 USD in a day. **If that worries you, set a ceiling:**
+
+```bash
+immunity ai policy --daily-usd 20
+```
+
+Past the ceiling incidents are handled without a model and marked unreviewed. The reflexes and the learned rules go on as before. `defender.daily_runs`, `--daily-calls` and `--daily-tokens` set other ceilings. Set a billing limit at the provider as well.
+
+With a ceiling, work that nobody waits for starts only while less than half of it is used: reviews of the code, drafts that start by themselves, a model's opinion on new versions, lessons, and published advisories. The other half is there for an attack, which may come at any time. What finds no room today is done tomorrow. `defender.reserve` changes the share: `0.5` keeps half, `0` keeps nothing back.
 
 ## Running it as a service
 

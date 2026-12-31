@@ -141,7 +141,7 @@ class Installer(unittest.TestCase):
     def test_init_wizard_is_one_real_roundtrip_with_roles_and_no_key_echo(self):
         with endpoint() as (url, seen):
             answers = ["local", "custom", "work", url+"/v1", "env:GOOD_KEY", "tiny", "triage,review",
-                       "", "notify", "8", "no", "yes", "yes"]
+                       "", "notify", "2.5", "0.1", "0.2", "yes", "yes"]
             with patch.object(setup, "_ask", side_effect=answers), patch("sys.stdin.isatty", return_value=True):
                 self.command("init", "--ai")
             self.assertEqual(len(seen), 1)
@@ -149,7 +149,7 @@ class Installer(unittest.TestCase):
             state = self.ai("status")
             self.assertEqual(state["routes"], {"triage": ["work"], "review": ["work"]})
             self.assertEqual(state["providers"][0]["state"], "verified")
-            self.assertEqual(state["providers"][0]["limits"]["daily_calls"], 8)
+            self.assertEqual((state["providers"][0]["limits"], "daily_calls" in state["limits"]), ({"daily_usd": 2.5}, False))
             self.assertEqual(self.ai("models", "work")["models"], ["tiny"])
             self.assertEqual(len(seen), 2)
             self.assertNotIn(self.key, (self.home/"config.json").read_text())
@@ -347,7 +347,7 @@ class Installer(unittest.TestCase):
     def test_wizard_lists_only_requested_models_and_verifies_the_selection(self):
         with endpoint() as (url, seen):
             answers = ["local", "custom", "work", url+"/v1", "none", "?", "2", "", "none",
-                       "12", "no", "yes", "1", "yes"]
+                       "", "yes", "1", "yes"]
             with patch.object(setup, "_ask", side_effect=answers), patch("sys.stdin.isatty", return_value=True):
                 self.command("init", "--ai")
             self.assertEqual([row[0] for row in seen], ["/v1/models", "/v1/chat/completions"])

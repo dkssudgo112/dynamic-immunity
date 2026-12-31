@@ -77,6 +77,7 @@ class Knowledge(unittest.TestCase):
         self.assertEqual(view.recent(self.store, self.clock()), [])
         self.e.config["knowledge"]["enabled"] = True
         self.store._run("DROP TABLE knowledge_edges")
+        self.store._run("DELETE FROM work_done")        # or the verdict on "off" would do for this one
         self.incident("failure")
         with self.assertLogs("dynamic_immunity.knowledge"):
             self.assertEqual(self.worker.investigate("failure")["verdict"], "attack")

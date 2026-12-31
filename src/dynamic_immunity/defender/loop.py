@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, experience, knowledge, lessons, notify, owners, project, sources, weak_spots
+from .. import dreaming, experience, fleet, knowledge, lessons, notify, owners, project, sources, weak_spots, work
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import _view as stored, capability, example_view
@@ -40,8 +40,8 @@ DEFAULTS = {
     "run_timeout_seconds": 600,
     "settle_seconds": 3,        # wait this long after an incident opens, so the first look sees more than one event
     "regrowth_events": 10,      # look again after this many new events
-    "daily_runs": 400,          # hard ceiling on model-backed runs per day
-    "reserve": 0.5,             # share of the day's model budget that work nobody waits for leaves to attacks
+    "daily_runs": None,         # a ceiling on model-backed runs per day, for an operator who wants one
+    "reserve": 0.5,             # where there is a ceiling: the share of it that work nobody waits for leaves to attacks
     # "arena": once a day the guard spars with a simulated attacker on a private copy of its rules.
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
@@ -121,6 +121,8 @@ class Defender:
             timers["experience"] = 900
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
+        for statement in work.SCHEMA:
+            engine.store._run(statement)
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
         self._objections: dict[str, str] = {}
@@ -135,6 +137,7 @@ class Defender:
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
         """Register timers only. Recovery is part of acquiring the worker lease."""
+        self.engine.store.put("defender_able", bool(self.roster))       # what a fleet's hub tells its nodes
         if "onboard" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'onboard'")
         if "control" not in self.settings["timers"]:
@@ -229,7 +232,9 @@ class Defender:
                 summary["skipped"] = "lease lost"
                 break
             # An application with many old packages has hundreds of advisories. They wait for a day with room for them.
-            row = self.inbox.claim(self.owner, hold="advisory") or (self.inbox.claim(self.owner) if self.spare("advisory") else None)
+            # They wait as well for a model that cannot be reached right now.
+            room = self.spare("advisory") and (not self.roster or bool(self.roster.usable("advisory")))
+            row = self.inbox.claim(self.owner, hold="advisory") or (self.inbox.claim(self.owner) if room else None)
             if row is None:
                 break
             try:
@@ -291,18 +296,22 @@ class Defender:
         return result
 
     def _worst(self, advisories: list[dict[str, Any]], also: dict[str, set[Any]]) -> list[dict[str, Any]]:
-        """The advisories that a model reads, the most severe first, each vulnerability once whatever its names are."""
+        """The advisories that a model reads, the most severe first. Each vulnerability of a package once, whatever its names are and
+        whichever version is in use: the temporary rule would be the same."""
         order, chosen = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 3, "MEDIUM": 3, "LOW": 4}, []
-        seen: set[Any] = set()
         for advisory in sorted(advisories, key=lambda a: order.get(a.get("severity", ""), 2)):
-            if not also[advisory["id"]] & seen:
+            names = {work.trait(advisory["ecosystem"], advisory["package"].lower(), name) for name in also[advisory["id"]]}
+            if not work.known(self.engine, "advisory", names):
                 chosen.append(advisory)
-                seen |= also[advisory["id"]]
+            work.remember(self.engine, "advisory", names)
         return chosen
 
     def _raise(self, matches: dict[tuple[str, str, str], list[str]]) -> dict[str, Any]:
         from ..ops import versions
-        return versions.prepare(self, matches)
+        if fleet.left_to_hub(self.engine, "source"):
+            return {"skipped": "the hub does this"}
+        with work.alone(self.engine, "versions") as mine:
+            return versions.prepare(self, matches) if mine else {"skipped": "somebody is at it already"}
 
     def serve(self, interval: float = 5.0, stop: threading.Event | None = None) -> None:
         stop = stop or threading.Event()
@@ -345,12 +354,12 @@ class Defender:
     def _queue_incidents(self) -> int:
         now = self.engine.clock()
         queued = 0
+        if fleet.left_to_hub(self.engine, "incidents"):
+            return 0        # the hub has the same incident, with what happened on the other machines
         for incident in self.engine.store.incidents(limit=30, pending=True):
-            fresh = incident["events"] - incident["reviewed_events"]
-            first = incident["reviewed"] == 0
-            if first and now - incident["opened"] < self.settings["settle_seconds"]:
+            if incident["reviewed"] == 0 and now - incident["opened"] < self.settings["settle_seconds"]:
                 continue
-            if not first and fresh < self.settings["regrowth_events"]:
+            if not work.unread(incident, self.settings["regrowth_events"]):
                 continue
             source = f"incident:{incident['id']}:{incident['reviewed_events']}"
             if self.inbox.put("incident", {"incident": incident["id"]}, source=source):
@@ -471,6 +480,7 @@ class Defender:
                 outcomes.prune(self.engine)
                 prune_memory(self.engine)
                 owners.prune(self.engine)
+                work.prune(self.engine)
                 knowledge.record(self.engine, knowledge.prune)
                 if self.engine.store.get("knowledge_indexed") is None:
                     knowledge.record(self.engine, knowledge.reconcile)
@@ -563,6 +573,8 @@ class Defender:
 
     def _queue_repair(self) -> None:
         """A client showed a weakness and nobody has a repair in hand. Without a model there is nobody to draft one."""
+        if fleet.left_to_hub(self.engine, "source"):
+            return
         if not (self.engine.config["learning"]["enabled"] and self.roster):
             return
         if weak_spots.daily(self.engine) == 0 or weak_spots.source(self.engine) is None:
@@ -588,7 +600,8 @@ class Defender:
     def _research_budget(self):
         store = self.engine.store
         day = int(self.engine.clock() // 86400)
-        maximum = min(32, int(self.engine.config["learning"].get("research_calls_per_day", 4)))
+        said = self.engine.config["learning"].get("research_calls_per_day")
+        maximum = float("inf") if said is None else int(said)       # the timer and one attempt per input pace the rest
 
         def reserve():
             with store.atomic():
@@ -667,12 +680,12 @@ class Defender:
 
     # ── budget ────────────────────────────────────────────
     def spare(self, role: str) -> bool:
-        """Whether work that nobody waits for may call a model now. An attack may come at any time of the day, so a share of what
-        the operator allows for a day is kept for it. What finds no room today is done tomorrow."""
+        """Whether work that nobody waits for may call a model now. An attack may come at any time of the day, so where the operator
+        allows only so much for a day, a share of it is kept for that. What finds no room today is done tomorrow."""
         share = self.settings.get("reserve")
         kept = float(share) if type(share) in (int, float) and 0 <= share <= 1 else float(DEFAULTS["reserve"])
-        used = self.engine.store.get("defender_runs", {})
-        runs = used.get("runs", 0) / max(1, int(self.settings["daily_runs"])) if used.get("day") == time.strftime("%Y-%m-%d") else 0.0
+        used, ceiling = self.engine.store.get("defender_runs", {}), self.settings.get("daily_runs")
+        runs = used.get("runs", 0) / max(1, int(ceiling)) if ceiling is not None and used.get("day") == time.strftime("%Y-%m-%d") else 0.0
         return max(runs, self.roster.gateway.used(role)) < 1 - kept
 
     def _spend(self, runs: int = 1) -> bool:
@@ -681,7 +694,8 @@ class Defender:
             used = self.engine.store.get("defender_runs", {})
             if used.get("day") != day:
                 used = {"day": day, "runs": 0}
-            if used["runs"] + runs > int(self.settings["daily_runs"]):
+            ceiling = self.settings.get("daily_runs")
+            if ceiling is not None and used["runs"] + runs > int(ceiling):
                 return False
             used["runs"] += runs
             self.engine.store.put("defender_runs", used)
@@ -741,6 +755,9 @@ class Defender:
         incident = store.incident(incident_id)
         if incident is None:
             return {"error": "no such incident"}
+        judged = self._judged(incident)
+        if again := self._known(incident, judged):
+            return again
         if not self.roster.usable("investigate") or not self._spend():
             return self._without_model(incident, "No model is connected" if not self.roster else
                                        "No model is available right now")
@@ -823,6 +840,7 @@ class Defender:
             store.drop_corpus(principals=[incident["principal"]])
         family = [self.roster.gateway.identity(name) for name in providers]
         if toolbox.finished:
+            self._remember(incident_id, judged, [a["id"] for a in toolbox.actions if a["tool"] == "propose_antibody"])
             from ..immune import label_review
             label_review.capture(self.engine, incident, verdict, family)
         if before:
@@ -842,6 +860,71 @@ class Defender:
                                fields={"confidence": verdict["confidence"], "model": ", ".join(providers)})
         return {"incident": incident_id, **verdict, "actions": toolbox.actions, "steps": len(steps),
                 "ended": ended, "models": providers}
+
+    def _judged(self, incident: dict[str, Any]) -> list[dict[str, Any]]:
+        """What an investigator of this incident gets to read about it."""
+        store = self.engine.store
+        rows = store.incident_events(incident["id"], limit=200)
+        return rows + (store.passed_before(incident["id"], incident["principal"], incident["updated"]) if incident["surface"] == "server" else [])
+
+    def _remember(self, incident_id: str, rows: list[dict[str, Any]], rules: list[str]) -> None:
+        """Put on record what a verdict was about."""
+        store, sent = self.engine.store, work.evidence(rows, whose="other")
+        work.remember(self.engine, "incident", work.evidence(rows), incident_id)
+        work.remember(self.engine, "incident whole", [work.trait(sorted(sent))], incident_id)
+        written = [Rule.from_dict({**record["rule"], "id": record["id"]}) for record in map(store.antibody, rules) if record]
+        # What the attack was, and not just what the client also did: a rule says so, or bait that nobody else asks for.
+        core = [row for row in rows if row["action"] == "decoy" or any(rule.matches(stored(row["payload"])) for rule in written)]
+        work.remember(self.engine, "attack", work.evidence(core), incident_id)
+
+    def _known(self, incident: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The verdict that is on record for exactly this, so that nobody pays for it again.
+
+        It is the same work if the client has done nothing since its verdict that was not in front of the model then. It is also
+        the same if a client that nobody knows sends what another one was found to attack with: all that the other one sent, or
+        a part of it that holds the attack itself. Anything else is new, however similar."""
+        store = self.engine.store
+        if not rows or not self.roster or any(row["drill"] for row in rows):
+            return None         # an operator who has turned the models off does not want their verdicts either
+        if incident["reviewed"] and incident["verdict"] in ("attack", "suspicious", "benign"):
+            if incident["id"] in work.covering(self.engine, "incident", work.evidence(rows, whose="same" if incident["verdict"] == "attack" else "exact")):
+                store.review_incident(incident["id"], verdict=incident["verdict"], summary=incident["summary"], actions=incident["actions"],
+                                      reviewed_events=incident["events"])
+                return {"incident": incident["id"], "verdict": incident["verdict"], "summary": incident["summary"], "actions": [], "model": False,
+                        "same_as": incident["id"]}
+        if incident["surface"] != "server" or self.engine.known_client(incident["principal"]):
+            return None
+        traits = work.evidence(rows, whose="other")
+        refs = work.covering(self.engine, "incident whole", [work.trait(sorted(traits))])
+        if work.known(self.engine, "attack", traits):
+            refs += work.covering(self.engine, "incident", traits)
+        for ref in refs:
+            other = store.incident(ref)
+            if ref == incident["id"] or not other or other["verdict"] != "attack":
+                continue
+            if store._all("SELECT 1 FROM case_opinions WHERE incident = ? AND human NOT IN ('', 'attack')", (ref,)):
+                continue        # a person has said that it was none
+            done = [a for a in other["actions"] if isinstance(a, dict) and a.get("tool") == "escalate" and a.get("principal") == other["principal"]]
+            taken = []
+            may = any(self.roster.gateway.grant(p.name, "contain") for p in self.roster.for_role("investigate"))
+            for action in done[-1:] if may else ():
+                minutes = action.get("minutes")
+                result = self.engine.escalate(incident["principal"], stage=action["stage"], seconds=float(minutes or 60) * 60,
+                                              reason=f"sent the same requests as {ref}", source="defender")
+                taken = [{"tool": "escalate", "principal": incident["principal"], "stage": result["after"], "minutes": minutes, "reason": f"same as {ref}"}]
+            summary = f"The same requests as in {ref}, which was found to be an attack. {other['summary']}"[:1200]
+            store.review_incident(incident["id"], verdict="attack", summary=summary, actions=taken, reviewed_events=incident["events"])
+            store.drop_corpus(principals=[incident["principal"]])
+            self._remember(incident["id"], rows, [])
+            for spot in weak_spots.listing(self.engine):        # it still gives way, and whoever repairs it should know
+                through = [r for r in rows if unnoticed.arrived(r) and capability(json.loads(r["payload"]).get("view", {})) == spot["page"]]
+                if through:
+                    weak_spots.report(self.engine, through, kind=spot["kind"], title=spot["title"], why=spot["why"], by=str(spot.get("by", "")))
+            if self.outbox is not None:
+                self.outbox.notify("verdict", f"Attack from {incident['principal']}", f"The same requests as in {ref}. Nobody had to look again.",
+                                   severity="info", incident=incident["id"], dedupe=f"same-as:{ref}")
+            return {"incident": incident["id"], "verdict": "attack", "summary": summary, "actions": taken, "model": False, "same_as": ref}
+        return None
 
     def _unreported(self, actions: list[dict[str, Any]]) -> None:
         """A rule written from requests that got through names a weakness, also when the run ended before it was reported."""
@@ -1171,6 +1254,8 @@ class Defender:
     # ── patrol ────────────────────────────────────────────
     def patrol(self) -> dict[str, Any]:
         store = self.engine.store
+        if fleet.left_to_hub(self.engine, "incidents"):
+            return {"skipped": "the hub patrols"}
         now = self.engine.clock()
         last = float(store.get("patrol_last", 0.0))
         store.put("patrol_last", now)
@@ -1182,8 +1267,12 @@ class Defender:
         # No incident brings an unusual request up again. So it stays due until a model has seen it.
         able, shown = bool(self.roster.usable("triage")), store.get("patrol_shown", {})
         odd = {one["principal"]: one for one in unnoticed.find(self.engine, shown)} if able else {}
-        if not hostile and not busy and not odd:
-            return {"quiet": True, "model": False}
+        # The same tries against the same rules are no news, nor is a client that is as busy as it was.
+        signs = {client["key"]: work.trait("busy", client["key"], len(str(int(client["hits"])))) for client in busy}
+        fresh = work.evidence(hostile, whose="same") | set(signs.values())
+        old = work.known(self.engine, "patrol", fresh)
+        if not odd and fresh <= old:
+            return {"quiet": True, "model": False, **({"known": len(fresh)} if fresh else {})}
         if not able or not self._spend():
             return {"quiet": False, "model": False, "hostile_events": len(hostile)}
         by_client = Counter(e["principal"] for e in hostile)
@@ -1208,6 +1297,7 @@ class Defender:
             answer = extract_json(reply.text)
         except ProviderError as exc:
             return {"quiet": False, "model": False, "error": str(exc)}
+        work.remember(self.engine, "patrol", fresh)
         for who, one in odd.items():        # the latest clients last, so that the oldest are forgotten first
             before = shown.pop(who, [])
             shown[who] = (before + [sign for sign in one["signs"] if sign not in before])[-200:]
@@ -1289,9 +1379,12 @@ class Defender:
             return {"error": f"{root} is not a directory"}
         if not self.roster.usable("survey") or not self._spend():
             return {"error": "no authorized survey route or daily runs exhausted"}
-        now, _ = sources.snapshot(root)         # as it is before anybody reads it
-        result = self._survey(root, again, change)
-        sources.reviewed(self.engine, root, now, "error" not in result)
+        with work.alone(self.engine, "review:" + str(root)) as mine:
+            if not mine:
+                return {"error": "somebody is reviewing this code already", "in_hand": True}
+            now, _ = sources.snapshot(root)     # as it is before anybody reads it
+            result = self._survey(root, again, change)
+            sources.reviewed(self.engine, root, now, "error" not in result)
         return dict(result, read=len(change[0])) if change else result
 
     def _survey(self, root: Path, again: bool, change: tuple[list[str], str] | None) -> dict[str, Any]:

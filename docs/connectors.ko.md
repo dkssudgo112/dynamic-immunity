@@ -58,7 +58,7 @@ immunity --home .immunity/design onboard wizard .immunity/ledger --non-interacti
 ```
 
 - 작성자와 대체 작성자는 명시한 순서대로 선택한다. 검증자는 작성자 목록과 달라야 한다. 첫 모델 코드를 보지 못한 상태에서 같은 훈련 정보로 두 번째 작업 해석 함수를 작성한다. 승인자에게는 두 프로그램이 모두 표시된다. 검증·보류·현장 자료는 양쪽 모델에 보내지 않는다. 실행 중 결과가 달라지면 활성 게이트에서 거부하고 형식 변화를 집계한다.
-- 어댑터 재사용이 가능한 경우 호출을 줄인다. 재시도와 대체 제공자도 설계 홈의 일일 예산을 소모한다. 마법사의 기본값은 UTC 하루 4회, 직접 만든 설정 파일은 2회, 최대 16회다. 이는 금액 상한이 아니다. 여러 시스템이 같은 홈을 쓰면 카운터를 공유한다. 한 작업의 `calls_per_day`는 이 공용 카운터를 기준으로 검사한다.
+- 어댑터 재사용이 가능한 경우 호출을 줄인다. 하루 호출 횟수는 제한하지 않는다. 같은 표본으로 작성에 실패하면 5분 뒤에 다시 시도하고, 실패할 때마다 기다리는 시간을 두 배로 늘린다(최대 하루). 직접 실행하면 기다리지 않는다. 횟수를 제한하려면 설정에 `calls_per_day`를 지정한다. 재시도와 대체 제공자 호출도 여기에 포함되고, 여러 시스템이 같은 홈을 쓰면 카운터를 공유한다.
 - `--research`는 새 자료가 없는 기간에도 대안 작성을 지정한 모델에 맡긴다. 학습 알고리즘 자체를 작성하는 `defender.roles.research`는 [별도로 지정](defender.md#model-authored-research)한다. `--provider defender`는 `defender.roles.adapter`에 지정한 제공자만 사용한다.
 - `--register`는 설계만 예약한다. 이후 `immunity --home .immunity/design defender run` 또는 `immunity --home .immunity/design onboard watch .immunity/ledger/designer.json` 중 한 프로세스를 가동한다. 로그인 복구나 설정 수정 후에는 `onboard register`에 생성된 `designer.json`을 전달해 다시 시험한다.
 

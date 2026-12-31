@@ -51,7 +51,7 @@ immunity onboard wizard --help
 | `--reviewer REVIEWER` | 독립 검토자 |
 | `--reviewer-model REVIEWER_MODEL` | 독립 검토용 모델 |
 | `--model MODEL` | 모델 ID |
-| `--calls-per-day CALLS_PER_DAY` | 일일 작성 요청 한도 · 기본값 `4` |
+| `--calls-per-day CALLS_PER_DAY` | 일일 작성 요청 한도 · 기본값은 제한 없음 |
 | `--research` | 정기 연구용 모델 호출 허용 |
 | `--example` | 로컬에서 관찰용 합성 자료 준비 |
 | `--register` | 설계를 시험하고 예약 작업에 등록 |

@@ -33,7 +33,7 @@ class Authors(unittest.TestCase):
         self.assertIsNone(self.route())
         self.assertIsNone(self.route(provider="local"))
         for bad in ({"provider": "shell"}, {"provider": "defender"}, {"provider": "auto"},
-                    {"provider": "agy", "fallback": ["agy"]}, {"provider": "gemini", "calls_per_day": 99},
+                    {"provider": "agy", "fallback": ["agy"]}, {"provider": "gemini", "calls_per_day": 0},
                     {"provider": "claude", "spec": {"reviewer": "claude"}}):
             with self.subTest(value=bad), self.assertRaises(model.Refused):
                 self.route(**bad)
@@ -121,7 +121,7 @@ class Authors(unittest.TestCase):
                         patch.object(authors, "ready", return_value=True), \
                         patch.object(providers.AgyCli, "complete", side_effect=[bad]), \
                         patch.object(providers.CodexCli, "complete", return_value="```json\n" + self.answer + "\n```"):
-                    route = self.route(provider="agy", fallback=["codex"])
+                    route = self.route(provider="agy", fallback=["codex"], calls_per_day=2)
                     mapping, calls = adapter.fit(SPEC, panel("d"), route)
                     self.assertEqual((calls, mapping["author"], route.attempts), (2, "codex", ["agy", "codex"]))
                     with self.assertRaisesRegex(model.Refused, "budget"):
@@ -176,7 +176,7 @@ class Authors(unittest.TestCase):
             self.assertEqual(wizard.providers(self.engine, "codex")["state"], "check_failed")
             self.assertEqual(wizard.providers(self.engine, "codex")["state"], "verified")
             self.assertEqual(wizard.providers(self.engine, "codex")["state"], "check_failed")
-            self.assertEqual(ask.call_count, 2)
+            self.assertEqual(ask.call_count, 3)
 
 
 class Wizard(unittest.TestCase):

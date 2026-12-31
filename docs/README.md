@@ -119,20 +119,20 @@ Run `immunity ai catalog` for offline discovery and `immunity ai setup` for the 
 
 ### Scripted setup
 
-Choose **one** of the following registration commands in a fresh home. All three define the same profile, `analyst`. Replace `MODEL_ID` with an available model. These commands omit the optional inference probe. They allow incident investigation and rule proposals with four calls per UTC day. They grant no containment permission.
+Choose **one** of the following registration commands in a fresh home. All three define the same profile, `analyst`. Replace `MODEL_ID` with an available model. These commands omit the optional inference probe. They allow incident investigation and rule proposals. They grant no containment permission.
 
 **Codex CLI**
 
 ```sh
 immunity ai add analyst --provider codex --mode routed --auth cli \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 **Local Ollama server**
 
 ```sh
 immunity ai add analyst --provider ollama --mode local --model MODEL_ID --no-auth \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 **OpenAI Responses API**
@@ -140,7 +140,7 @@ immunity ai add analyst --provider ollama --mode local --model MODEL_ID --no-aut
 ```sh
 immunity ai add analyst --provider openai-responses --model MODEL_ID \
   --key-env OPENAI_API_KEY --mode routed \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 Codex, Gemini CLI and Antigravity use the service account login. Register a dedicated key for Claude Code automation. The default reference is `env:IMMUNITY_CLAUDE_CLI_API_KEY`. See [credential storage options](ai-gateway.md).
@@ -156,7 +156,7 @@ Codex, Gemini CLI and Antigravity use the service account login. Register a dedi
 | Inspect available role and data controls | `immunity ai edit --help` |
 | Stop managed calls and keep the profiles | `immunity ai off` |
 
-The default gateway limit is 100 calls per UTC day across profiles. A profile can have a lower limit. CLI profiles require a flat cost for a USD cap and cannot enforce daily token ceilings. See [cost accounting](ai-gateway.md#costs-and-deployment). Permissions for `research`, `review`, `survey` and `patch` cover different data and actions. Review [role boundaries](ai-gateway.md#roles-and-actions) before enabling them.
+There is no daily limit unless you set one. [The same work is done once](defender.md#the-same-work-is-done-once), but new attacks all day long are new work. `immunity ai policy --daily-usd 20` sets a ceiling in money. CLI profiles require a flat cost for a USD cap and cannot enforce daily token ceilings. See [cost accounting](ai-gateway.md#costs-and-deployment). Permissions for `research`, `review`, `survey` and `patch` cover different data and actions. Review [role boundaries](ai-gateway.md#roles-and-actions) before enabling them.
 
 ## Messaging
 

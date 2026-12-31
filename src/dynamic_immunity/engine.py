@@ -383,6 +383,10 @@ class Engine:
             return "untrusted" if "untrusted_input" in state["labels"] else "clean"
         return "clean" if self._has_history(state, now) else "untrusted"
 
+    def known_client(self, principal: str) -> bool:
+        """Whether a client has been around, whatever is held against it now."""
+        return self._has_history(self.store.principal(principal), self.clock())
+
     def held_against(self, state: dict[str, Any], now: float) -> bool:
         """Whether something speaks against this client, however long it has been around."""
         if state["blocked_until"] > now or self.stage_of(state, now) != "normal":

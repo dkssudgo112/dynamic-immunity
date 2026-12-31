@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from . import project, weak_spots
+from . import fleet, project, weak_spots
 from .config import DIR_NAME, init_home
 
 KEY = "source_review"
@@ -122,6 +122,8 @@ def watch(defender: Any) -> dict[str, Any]:
     engine, root = defender.engine, weak_spots.source(defender.engine)
     if root is None:
         return {"skipped": "nobody has said where the code is"}
+    if fleet.left_to_hub(engine, "source"):
+        return {"skipped": "the hub does this"}
     if not engine.config["learning"]["enabled"] or not defender.roster.usable("survey"):
         return {"skipped": "no connected model may read source code"}
     root, clock = root.resolve(), engine.clock()

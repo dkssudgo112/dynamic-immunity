@@ -65,6 +65,7 @@ def site_config(config):
 
 
 class Worker:
+    scheduled = False       # the timer runs it, and nobody sits in front of it
     def __init__(self, engine, config, outbox=None):
         self.engine, self.store, self.outbox = engine, engine.store, outbox
         self.cfg, self.spec = config, config["spec"]
@@ -176,11 +177,20 @@ class Worker:
         attempt = digest([self.profile["contract"], dataset])
         require(attempt not in self.store.get(self.prefix + "hold", []),
                 "previously rejected evidence requires new reviewed cases")
+        failed = self.store.get(self.prefix + "failed", {})
+        again = failed.get("attempt") == attempt
+        if self.scheduled and provider and again and now < failed["until"]:
+            return {"stage": "waiting_to_retry", "until": failed["until"]}
         try:
             result, calls = trial.inspect_candidate(self.spec, rows, learner, provider, prior, revision,
                                                     proposed_mapping=proposal, reviewer=reviewer)
         except trial.HeldOutFailure:
             self.store.put(self.prefix + "hold", ([attempt] + self.store.get(self.prefix + "hold", []))[:64])
+            raise
+        except Exception:
+            # The timer comes round every minute, and each round pays the author. The same examples wait twice as long each time.
+            times = failed["times"] + 1 if again else 1
+            self.store.put(self.prefix + "failed", {"attempt": attempt, "times": times, "until": now + min(86400, 300 * 2 ** min(times - 1, 9))})
             raise
         draft = result["policy"]
         report = {"stage": "candidate", "revision": revision, "candidate": digest(result),
@@ -384,7 +394,9 @@ def refresh(engine, outbox=None):
         try:
             cfg = config_at(entry["path"])
             require(cfg["role"] == "designer" and digest(cfg) == entry["pin"], "configuration changed")
-            summaries.append(Worker(engine, cfg, outbox).tick())
+            worker = Worker(engine, cfg, outbox)
+            worker.scheduled = True
+            summaries.append(worker.tick())
         except FAILURES:
             summaries.append({"stage": "review_required", "registration": handle})
             if outbox:

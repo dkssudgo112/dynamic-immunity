@@ -852,6 +852,8 @@ class Worker(unittest.TestCase):
             [call("finish", verdict="attack", summary="x")] * 3)
         defender.settings["daily_runs"] = 1
         defender.investigate(incident)
+        from dynamic_immunity.events import http_event
+        engine.evaluate(http_event("GET", "/other?q=%27%20or%201=1--", {"user-agent": "x"}, b"", "203.0.113.7"))
         second = defender.investigate(incident)
         self.assertEqual(second["verdict"], "unreviewed")
         self.assertEqual(len(model.calls), 1)

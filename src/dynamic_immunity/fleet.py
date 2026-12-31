@@ -58,6 +58,7 @@ MAX_BODY = 8 * 1024 * 1024
 EVENTS_AT_ONCE = 500
 SAMPLES_AT_ONCE = 200
 VERDICTS_AT_ONCE = 1000
+WORKING = 300.0         # seconds without a sign of life after which a defender or a hub counts as gone
 READ_AT_ONCE = 1024 * 1024
 HEAD = 256                      # bytes at the start of the alert file that tell one file from the next
 SETTLE = 5.0                    # an event is sent once it is this old, so that its outcome is in it
@@ -169,6 +170,13 @@ def apply_verdict(engine: Engine, verdict: dict[str, Any], origin: str) -> bool:
 
 
 # ── a node ────────────────────────────────────────────────
+def left_to_hub(engine: Engine, what: str) -> bool:
+    """Whether this machine is a node and the hub sees to ``what`` ("incidents" or "source"). If nothing was heard from the hub
+    for a while, the machine works by itself again."""
+    hub = (engine.store.get("fleet_link") or {}).get("hub") or {}
+    return hub.get(what) is True and 0 <= engine.clock() - hub.get("at", 0) < WORKING
+
+
 class Link:
     """A node's side: tell the hub what happened here, take what the fleet decided."""
 
@@ -202,6 +210,8 @@ class Link:
         if isinstance(rules, dict):
             result["rules"] = self._mirror(rules.get("antibodies") or [], state)
             state["rules"] = rules.get("version")
+        works = reply.get("works") if isinstance(reply.get("works"), dict) else {}
+        state["hub"] = {"at": self.engine.clock(), **{k: works.get(k) is True for k in ("incidents", "source")}}
         store.put("fleet_link", state)
         store.put("fleet_outbox", None)
         return result
@@ -328,8 +338,15 @@ class Hub:
                          "antibodies": [{k: record[k] for k in keep}
                                         for record in store.antibodies(states=("active", "observing"))
                                         if record["origin"] != "cve"]}
-        return {"ok": True, "seq": seq, "rules": rules,
+        return {"ok": True, "seq": seq, "rules": rules, "works": self._works(now),
                 "verdicts": {"serial": rows[-1]["serial"] if rows else after, "items": items}}
+
+    def _works(self, now: float) -> dict[str, bool]:
+        """What the defender on the hub sees to, so that no machine pays a model for the same once more."""
+        from . import weak_spots
+        lease = self.engine.store.get("defender_worker") or {}
+        able = bool(self.engine.store.get("defender_able")) and bool(lease.get("owner")) and abs(now - lease.get("ts", 0)) < WORKING
+        return {"incidents": able, "source": able and weak_spots.source(self.engine) is not None}
 
     def collect(self, now: float | None = None) -> int:
         """Put what the hub itself decided about clients into the log the nodes read."""

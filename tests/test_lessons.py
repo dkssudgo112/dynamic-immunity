@@ -216,7 +216,7 @@ class Worker(unittest.TestCase):
         self.assertIn("started", teacher.work(2)["result"])
 
 
-    def test_what_only_learned_rules_stopped_is_news_once_a_day(self):
+    def test_what_only_learned_rules_stopped_is_news_if_it_is_new(self):
         a = Guard("a", guides=[LONG + "\nrefuse all", LONG + "\nrefuse all\nrefuse every"])
         a.ordinary_day()
 
@@ -238,8 +238,14 @@ class Worker(unittest.TestCase):
         self.assertEqual((done["aside"]["lesson"]["adopted"], done["aside"]["lesson"]["after"]), (True, {"left": 0.0, "early": .5, "refused": 0.0}))
         self.assertIn("These rules would have let them through", next(p for s, p in a.writer.asked if s == prompts.GUIDE_SYSTEM))
         a.engine.store.save_weak_spot({**spot, "requests": [*requests, tried("most", "ab-1")]}, a.clock.now)
-        self.assertNotIn("case", a.work(1)["result"])
-        self.assertEqual(a.work(24)["result"]["case"], 1)
+        self.assertNotIn("case", a.work(1)["result"])           # one more variant beside two that were told
+        a.engine.store.save_weak_spot({**spot, "requests": [*requests, *(dict(tried("most", "ab-1"), event="again-%d" % n) for n in range(5))]}, a.clock.now)
+        self.assertNotIn("case", a.work(24)["result"])          # the same one five times
+        a.engine.store.save_weak_spot({**spot, "requests": [*requests, tried("most", "ab-1"), tried("whole", "ab-1")]}, a.clock.now)
+        self.assertEqual(a.work(1)["result"]["case"], 1)
+        elsewhere = dict(tried("deep", "ab-1"), view=view("GET", "/loans/list?reach=deep"))
+        a.engine.store.save_weak_spot({**spot, "id": "weak_2", "page": "/loans/list", "requests": [elsewhere]}, a.clock.now)
+        self.assertEqual(a.work(1)["result"]["case"], 2)        # one is enough on a page where there was none
 
 
 class Cases(unittest.TestCase):

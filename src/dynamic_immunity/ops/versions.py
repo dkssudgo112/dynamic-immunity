@@ -25,7 +25,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .. import weak_spots
+from .. import sources, weak_spots, work
 from ..defender import prompts
 from ..defender.providers import ProviderError, extract_json
 from ..feeds import osv
@@ -151,7 +151,27 @@ def _judge(entries: list[dict[str, Any]], text: str) -> str:
         row = rows.get(entry["name"].lower(), {})
         for key in ("used", "breaks"):
             entry[key] = row[key] if row.get(key) in ("yes", "no") else "unknown"
-    return "\n".join(f"{e['name']}: {str(rows[e['name'].lower()].get('why', ''))[:500]}" for e in entries if e["name"].lower() in rows)
+        entry["words"] = str(row.get("why", ""))[:500]
+    return _words([e for e in entries if e["name"].lower() in rows])
+
+
+def _words(entries: list[dict[str, Any]]) -> str:
+    return "\n".join(f"{e['name']}: {e.get('words', '')}" for e in entries)
+
+
+def _code(root: Path, places: dict[str, list[Path]]) -> str:
+    """What an opinion is about: the code as it is committed, without the files that hold the versions."""
+    code, listed = patch._git(root, "ls-tree", "-r", "-z", "HEAD", "--", ".")
+    if code != 0:
+        return str(sources.snapshot(root)[0]["mark"])
+    held = {path.relative_to(root).as_posix() for paths in places.values() for path in paths}
+    return work.trait(sorted(line for line in listed.split("\0") if line.partition("\t")[2] not in held))
+
+
+def _read(entry: dict[str, Any], mark: str) -> bool:
+    """Whether somebody has read this code for this step already, and changed nothing in it."""
+    last = entry.get("read") or {}
+    return last.get("mark") == mark and last.get("to") == entry["to"] and set(entry["ids"]) <= set(last.get("ids", [])) and not last.get("changed")
 
 
 def consult(defender: Any, root: Path, entries: list[dict[str, Any]], *, edit: bool = False) -> tuple[str, str]:
@@ -189,8 +209,21 @@ def _opinion(entry: dict[str, Any]) -> str:
     return f"; {said[entry['used']]}; {after[entry['breaks']]}" if "used" in entry else ""
 
 
-def _adapt(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted: list[dict[str, Any]]) -> tuple[str, str]:
-    """Let a model adapt the code in the copy, and another one read that. What to tell the person, and the model's own words."""
+def _adapt(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted: list[dict[str, Any]], mark: str) -> tuple[str, str]:
+    """Let a model adapt the code in the copy, and another one read that. What to tell the person, and the model's own words.
+    Packages that were read against the same code before are not read again."""
+    everything, wanted = wanted, [e for e in wanted if not _read(e, mark)]
+    if not wanted:
+        return f"{everything[0]['read']['by']} has read this code before, and nothing in it is different.", _words(everything)
+    who, words, changed = _change(defender, repo, tree, base, link, wanted)
+    if words:
+        for entry in wanted:
+            entry["read"] = {"mark": mark, "to": entry["to"], "ids": entry["ids"], "by": who.partition(" ")[0], "changed": changed}
+    return who, _words(everything) if words else words
+
+
+def _change(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted: list[dict[str, Any]]) -> tuple[str, str, bool]:
+    """The part of ``_adapt`` that costs something. Also whether the code was changed."""
     _, numbers = patch._git(tree, "rev-parse", "HEAD")
     _, held = patch._git(tree, "diff", "--name-only", "-z", f"{base}..{numbers}")
     author = defender.roster.patcher()
@@ -201,7 +234,7 @@ def _adapt(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted
             raise ProviderError(TOUCHED)
         patch._git(tree, "reset", "-q", "--hard", numbers)
         patch._git(tree, "clean", "-fdq")
-        return who, words
+        return who, words, False
     objection = ""
     for last in (False, True):
         if patch._tampered(tree, link):
@@ -211,7 +244,7 @@ def _adapt(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted
         code, _ = patch._git(tree, *patch.AUTHOR, *patch.HOOKS, "commit", "-m", f"Adapt the code to the new versions\n\nDrafted by Dynamic Immunity ({author.name}); merge only after review.")
         _, commit = patch._git(tree, "rev-parse", "HEAD")
         if commit == numbers:
-            return who + " It changed nothing else.", words
+            return who + " It changed nothing else.", words, False
         if code != 0:
             break           # it read the objection and kept its change
         agreed, objection = patch._second_look(defender.roster, author.name, FITS + _task(wanted), repo, numbers, commit)
@@ -223,7 +256,7 @@ def _adapt(defender: Any, repo: Path, tree: Path, base: str, link: bytes, wanted
         except ProviderError:
             patch._git(tree, "reset", "-q", "--hard", commit)
             break
-    return f"{who} It also changed code so that it works with the new versions. Review: {objection[:300]}", words
+    return f"{who} It also changed code so that it works with the new versions. Review: {objection[:300]}", words, True
 
 
 def _draft(defender: Any, root: Path, wanted: list[dict[str, Any]], places: dict[str, list[Path]], *, ask_model: bool = True) -> tuple[dict[str, Any] | None, str]:
@@ -259,7 +292,7 @@ def _draft(defender: Any, root: Path, wanted: list[dict[str, Any]], places: dict
         who, words = "No model has looked at the code: the first one changed files of git itself, so its work was thrown away.", ""
         if ask_model:
             try:
-                who, words = _adapt(defender, repo, tree, base, link, wanted)
+                who, words = _adapt(defender, repo, tree, base, link, wanted, _code(root, places))
             except ProviderError:
                 patch._discard(repo, tree, branch, "")
                 return _draft(defender, root, wanted, places, ask_model=False)
@@ -293,6 +326,13 @@ def _draft(defender: Any, root: Path, wanted: list[dict[str, Any]], places: dict
     return record, ""
 
 
+def _again(engine: Any, outbox: Any, record: dict[str, Any]) -> None:
+    """Ask once more about a change that nobody answered, if it still fits. There is no need to write it a second time."""
+    repo, asked = Path(record["repo"]), record.get("asked") or {}
+    if asked and patch._git(repo, "rev-parse", "HEAD")[1] == record["base"] and patch._git(repo, "rev-parse", record["branch"])[1] == record["commit"]:
+        patch.ask(engine, outbox, record, asked["title"], asked["body"], asked["untrusted"])
+
+
 def prepare(defender: Any, matches: dict[tuple[str, str, str], list[str]], fetch: Any = None) -> dict[str, Any]:
     """Look at the packages that a feed check matched, and ask a person about the versions that end it."""
     engine, outbox = defender.engine, defender.outbox
@@ -302,6 +342,8 @@ def prepare(defender: Any, matches: dict[tuple[str, str, str], list[str]], fetch
     root, store = root.resolve(), engine.store
     places, patches = find(root), store.get("patches", {})
     book = {key: entry for key, entry in store.get(KEY, {}).items() if key in places}       # the rest is changed or gone
+    for number in {e["patch"] for e in book.values() if patches.get(e["patch"], {}).get("state") == "expired"}:
+        _again(engine, outbox, patches[number])
     for entry in book.values():
         became = patches.get(entry["patch"], {}).get("state")
         if entry["state"] == "asked" and became != "waiting for approval":

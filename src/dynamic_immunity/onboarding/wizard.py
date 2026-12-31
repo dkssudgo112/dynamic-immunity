@@ -27,7 +27,7 @@ def options(parser):
     parser.add_argument("--reviewer")
     parser.add_argument("--reviewer-model")
     parser.add_argument("--model")
-    parser.add_argument("--calls-per-day", type=int, default=4)
+    parser.add_argument("--calls-per-day", type=int, help="a ceiling on calls per UTC day (none by default)")
     parser.add_argument("--research", action="store_true", help="opt into periodic author calls")
     parser.add_argument("--example", action="store_true", help="local synthetic observation data only")
     parser.add_argument("--register", action="store_true", help="test and schedule the design job now")
@@ -299,7 +299,7 @@ def run(engine, outbox, args):
             if not plugin and ("request" in rows[0] or args.source):
                 require(path, "paired examples need a local OpenAPI document")
                 spec["integration"] = paired_contract(spec, rows, args.source)
-    require(type(args.calls_per_day) is int and 1 <= args.calls_per_day <= 16)
+    require(args.calls_per_day is None or args.calls_per_day >= 1)
     selected = args.provider
     if interactive and not selected:
         choices = providers(engine)["providers"]
@@ -321,7 +321,7 @@ def run(engine, outbox, args):
     train, _ = learning.split(ordered)
     identified = discovery.identify(spec, train)
     discovered = discovery.discover([r["event"] for r in train], spec.get("openapi"))
-    config = {"provider": selected, "spec": spec, "training": training, "calls_per_day": args.calls_per_day,
+    config = {"provider": selected, "spec": spec, "training": training, **({"calls_per_day": args.calls_per_day} if args.calls_per_day else {}),
               "fallback": args.fallback, "research": args.research}
     if args.model:
         config["model"] = args.model

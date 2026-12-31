@@ -133,7 +133,7 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 | 경험 공유 | 다른 서비스와 지침서를 나눔 | 꺼짐, 지침서를 관리할 서버 주소 필요 | `experience.hub` |
 | [방어 실험](architecture.md#learning-algorithms) | 6시간마다 규칙을 찾는 방법을 비교함 | 켜짐 | `learning.strategy_search` |
 | [드리밍](memory.ko.md) | 되풀이되는 빈틈을 찾아 지침서를 다시 읽게 함 | 켜짐 | `dreaming.enabled` |
-| [학습 방법 연구](hyperagents.ko.md) | AI가 학습 프로그램을 고쳐 봄. 하루 최대 4번 호출 | 켜짐, API 키 필요 | `defender.roles.research` |
+| [학습 방법 연구](hyperagents.ko.md) | AI가 6시간마다 학습 프로그램을 고쳐 봄 | 켜짐, API 키 필요 | `defender.roles.research` |
 | AI가 내는 연습 문제 | 매일 하는 [모의 대결](arena.md)에 문제를 하나 더함 | 켜짐, 연구 모델 필요 | `learning.arena_red_models` |
 | **소프트웨어** | | | |
 | [보안 권고](deployment.md#security-updates) | 쓰는 소프트웨어를 OSV와 대조함 | 켜짐, 소프트웨어 목록 필요 | `feeds.osv_enabled` |
@@ -189,20 +189,20 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 
 ### 명령으로 등록하기
 
-새 설치 홈에서 아래 세 가지 중 **하나만** 선택합니다. 모두 같은 이름의 `analyst` 프로필을 만듭니다. `MODEL_ID`에는 실제 사용 가능한 모델 ID를 넣습니다. 이 명령들은 연결 시험을 생략합니다. 사건 기록을 조사하고 규칙을 제안하도록 허용하며, 호출 한도는 UTC 기준 하루 네 번입니다. 접속자 격리 권한은 부여하지 않습니다.
+새 설치 홈에서 아래 세 가지 중 **하나만** 선택합니다. 모두 같은 이름의 `analyst` 프로필을 만듭니다. `MODEL_ID`에는 실제 사용 가능한 모델 ID를 넣습니다. 이 명령들은 연결 시험을 생략합니다. 사건 기록을 조사하고 규칙을 제안하도록 허용합니다. 접속자 격리 권한은 부여하지 않습니다.
 
 **Codex CLI**
 
 ```sh
 immunity ai add analyst --provider codex --mode routed --auth cli \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 **로컬 Ollama 서버**
 
 ```sh
 immunity ai add analyst --provider ollama --mode local --model MODEL_ID --no-auth \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 **OpenAI Responses API**
@@ -210,7 +210,7 @@ immunity ai add analyst --provider ollama --mode local --model MODEL_ID --no-aut
 ```sh
 immunity ai add analyst --provider openai-responses --model MODEL_ID \
   --key-env OPENAI_API_KEY --mode routed \
-  --roles investigate --allow events --actions propose --daily-calls 4
+  --roles investigate --allow events --actions propose
 ```
 
 Codex, Gemini CLI, Antigravity는 서비스 계정의 로그인 상태를 사용합니다. Claude Code 자동 호출에는 전용 키를 등록합니다. 기본 참조는 `env:IMMUNITY_CLAUDE_CLI_API_KEY`입니다. [인증 정보 보관 방법](ai-gateway.ko.md)을 확인하세요.
@@ -226,7 +226,7 @@ Codex, Gemini CLI, Antigravity는 서비스 계정의 로그인 상태를 사용
 | 데이터 접근 및 작업 권한 옵션 확인 | `immunity ai edit --help` |
 | 프로필을 보존하고 모델 호출 중단 | `immunity ai off` |
 
-기본 공통 한도는 UTC 기준 하루 100회입니다. 특정 프로필에 더 낮은 한도를 둘 수 있습니다. CLI에 금액 한도를 적용하려면 호출당 고정 단가가 필요합니다. CLI 내부 토큰 수는 제어할 수 없습니다. [비용과 권한 설정](ai-gateway.ko.md)에서 `research`, `review`, `survey`, `patch` 역할별 데이터 범위도 확인하세요.
+하루 호출 횟수는 제한하지 않습니다. 대신 [같은 일을 두 번 하지 않습니다](defender.md#the-same-work-is-done-once). 새로운 공격이 하루 내내 이어지면 비용이 계속 늘 수 있으니, 걱정된다면 `immunity ai policy --daily-usd 20`처럼 하루 금액 한도를 정하세요. CLI에 금액 한도를 적용하려면 호출당 고정 단가가 필요합니다. CLI 내부 토큰 수는 제어할 수 없습니다. [비용과 권한 설정](ai-gateway.ko.md)에서 `research`, `review`, `survey`, `patch` 역할별 데이터 범위도 확인하세요.
 
 ## 메신저 연동
 

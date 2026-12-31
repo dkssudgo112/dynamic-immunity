@@ -32,7 +32,7 @@ immunity fleet join https://hub.internal:9292 --cafile ca.pem
 
 A node calls the hub, never the other way round, so only the hub needs an address the others can reach. `immunity fleet status` on any machine shows what it has sent and taken.
 
-Run the defender on the hub only. A node holds a copy of the hub's rules and does not write its own; a defender on a node would work from one machine's share of the evidence.
+Run the defender on the hub only. A node holds a copy of the hub's rules and does not write its own; a defender on a node would work from one machine's share of the evidence. If one runs there all the same, it leaves incidents, patrols and the source code to the hub for as long as a defender with a model works there. After five minutes without a sign of the hub it works by itself again.
 
 Each machine has a name, which it puts on what it sends: its host name, or `"fleet": {"node": "..."}` in `config.json`. Two machines must not share one.
 
