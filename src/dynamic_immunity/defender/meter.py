@@ -108,6 +108,19 @@ class Meter:
             self._denied(db, int(time.time()) // 86400, reason)
         raise ProviderError("AI gateway refused: " + reason)
 
+    def used(self, limits, name=None):
+        """How much of a day's limits is gone, from 0 to 1 and beyond, by whichever is closest to its end."""
+        if not limits or self._ledger.connection is None and (not self.path or not self.path.exists()):
+            return 0.0
+        query, args = "SELECT count(*),coalesce(sum(input+output),0),coalesce(sum(max(micros,0)),0) FROM calls WHERE at>=?", [int(time.time()) // 86400 * 86400]
+        if name:
+            query += " AND profile=?"
+            args.append(name)
+        with self.transaction() as db:
+            calls, tokens, micros = db.execute(query, args).fetchone()
+        spent = {"daily_calls": calls, "daily_tokens": tokens, "daily_usd": micros / 1000000}
+        return max((spent[key] / float(limits[key]) if float(limits[key]) > 0 else 1.0 for key in spent if key in limits), default=0.0)
+
     def reserve(self, name, role, counts, micros, global_limits, local_limits):
         now = int(time.time())
         day = now // 86400

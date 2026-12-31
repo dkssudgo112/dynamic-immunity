@@ -1594,9 +1594,10 @@ def cmd_spots(args: argparse.Namespace) -> int:
     print(ui.table(rows, ["id", "state", "page", "kind", "got through", "tried", "weakness"]) if rows else
           "Nothing on record. A survey, or a client that shows a weakness, puts one here.")
     limit = weak_spots.daily(engine)
-    print("\nUp to %d repairs a day start by themselves (patch.daily)%s." % (
-              limit, "" if weak_spots.source(engine) else ", once you say where the code is: immunity init --source FOLDER") if limit else
-          "\nRepairs start by hand: immunity spots repair [ID]. Set patch.daily to have them start after an attack.")
+    print("\nRepairs start by themselves%s%s." % (
+              ", up to %d a day (patch.daily)" % limit if limit else " (patch.automatic), the next one when you have answered the last",
+              "" if weak_spots.source(engine) else ", once you say where the code is: immunity init --source FOLDER") if limit != 0 else
+          "\nRepairs start by hand: immunity spots repair [ID]. Set patch.automatic to have them start by themselves.")
     if ((engine.config.get("server") or {}).get("owners") or {}).get("mode", "off") == "off":
         print("Answers with somebody else's records are not looked for, so they are missing here. Set server.owners.mode to observe.")
     return 0

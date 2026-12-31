@@ -149,6 +149,13 @@ class Gateway:
         """Whether a profile may read this class of data. Without a policy, every connected model may."""
         return not self.managed or data in self.policy["profiles"].get(name, {}).get("allow", [])
 
+    def used(self, role):
+        """How much of today's budget is gone for a role: that of all profiles together, or that of its freshest profile."""
+        if not self.managed:
+            return 0.0
+        profiles = [n for n in self.policy["routes"].get(role, []) if n in self.policy["profiles"]]
+        return max(self.meter.used(self.limits), min((self.meter.used(self.policy["profiles"][n].get("limits", {}), n) for n in profiles), default=0.0))
+
     def private_paths(self):
         paths = set()
         for p in (self.policy or {}).get("profiles", {}).values():

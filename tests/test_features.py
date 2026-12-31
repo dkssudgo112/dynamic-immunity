@@ -40,7 +40,7 @@ class NewInstallation(unittest.TestCase):
         settings = config.load(self.home)
         self.assertEqual((settings["server"]["owners"]["mode"], settings["experience"]["auto"], settings["feeds"]["kev"]), ("observe", True, True))
         self.assertEqual((settings["agent"]["headless"], settings["patch"], settings["control"]["enabled"]),
-                         (False, {"daily": 2, "from_review": True, "versions": True, "test_before_approval": False}, False))
+                         (False, {"automatic": True, "versions": True, "test_before_approval": False}, False))
         written = json.loads((self.home / "config.json").read_text())       # where the operator can see it and turn it off
         self.assertEqual(written["server"]["owners"], {"mode": "observe"})
 

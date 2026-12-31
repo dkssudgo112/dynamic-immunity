@@ -9,6 +9,13 @@ PRIVATE = frozenset({".git", ".immunity", "ai-keys", ".aws", ".ssh", ".gnupg", "
 SKIP = PRIVATE | {"node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
 
 
+def private(name: str) -> bool:
+    """Whether a file is likely to hold a secret, by its name. Such a file is not shown to a model."""
+    name = name.lower()
+    return (".env" in name or name.endswith((".key", ".p12", ".pem", ".pfx", ".jks", ".keystore"))
+            or name.startswith(("id_rsa", "id_ed25519", "credentials", "secrets.", ".netrc", "immunity.db")))
+
+
 def files(root: Path, skip: frozenset[str] = SKIP) -> Iterator[Path]:
     # A CI checkout may itself live under build/. Apply exclusions *inside* the
     # selected root, while keeping private guard state and Git metadata out.

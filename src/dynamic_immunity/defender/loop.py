@@ -41,12 +41,12 @@ DEFAULTS = {
     "settle_seconds": 3,        # wait this long after an incident opens, so the first look sees more than one event
     "regrowth_events": 10,      # look again after this many new events
     "daily_runs": 400,          # hard ceiling on model-backed runs per day
+    "reserve": 0.5,             # share of the day's model budget that work nobody waits for leaves to attacks
     # "arena": once a day the guard spars with a simulated attacker on a private copy of its rules.
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
 }
 MAX_REWRITES = 3           # of one rule, after that it stays under observation
-ADVISORIES = 20            # that a model reads in a day. An application with many old packages has hundreds, and attacks need the budget
 UNREADABLE = "gave an unreadable answer"
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
@@ -54,8 +54,9 @@ PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "p
             "settings", "server", "app", "main", "mcp", "prompt")
 
 
-def pack_files(root: Path, budget: int = 120_000, *, exclude=()) -> str:
-    """Text of the files most likely to matter for a defensive review, for providers that cannot read files."""
+def pack_files(root: Path, budget: int = 120_000, *, exclude=(), first=()) -> str:
+    """Text of the files most likely to matter for a defensive review, for providers that cannot read files. ``first`` names
+    files that come before all others."""
     scored: list[tuple[int, int, Path]] = []
     for path in project.files(root, SKIP_DIRS):
         try:
@@ -71,10 +72,9 @@ def pack_files(root: Path, budget: int = 120_000, *, exclude=()) -> str:
         if size == 0 or size > 60_000:
             continue
         name = path.name.lower()
-        if (".env" in name or name.endswith((".key", ".p12", ".pem", ".pfx", ".jks", ".keystore"))
-                or name.startswith(("id_rsa", "id_ed25519", "credentials", "secrets.", ".netrc", "immunity.db"))):
+        if project.private(name):
             continue
-        rank = next((i for i, key in enumerate(PRIORITY) if key in name), len(PRIORITY))
+        rank = -1 if path.relative_to(root).as_posix() in first else next((i for i, key in enumerate(PRIORITY) if key in name), len(PRIORITY))
         scored.append((rank, size, path))
     parts, used = [], 0
     for _, size, path in sorted(scored):
@@ -228,7 +228,8 @@ class Defender:
             if not self.inbox.renew(self.owner):
                 summary["skipped"] = "lease lost"
                 break
-            row = self.inbox.claim(self.owner)
+            # An application with many old packages has hundreds of advisories. They wait for a day with room for them.
+            row = self.inbox.claim(self.owner, hold="advisory") or (self.inbox.claim(self.owner) if self.spare("advisory") else None)
             if row is None:
                 break
             try:
@@ -290,21 +291,18 @@ class Defender:
         return result
 
     def _worst(self, advisories: list[dict[str, Any]], also: dict[str, set[Any]]) -> list[dict[str, Any]]:
-        """The advisories that a model reads today, the most severe first, each vulnerability once whatever its names are."""
-        order = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 3, "MEDIUM": 3, "LOW": 4}
-        day, used = int(self.engine.clock() // 86400), self.engine.store.get("advisory_reads", {})
-        count, seen, chosen = used.get("n", 0) if used.get("day") == day else 0, set(), []
+        """The advisories that a model reads, the most severe first, each vulnerability once whatever its names are."""
+        order, chosen = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 3, "MEDIUM": 3, "LOW": 4}, []
+        seen: set[Any] = set()
         for advisory in sorted(advisories, key=lambda a: order.get(a.get("severity", ""), 2)):
-            if count + len(chosen) < ADVISORIES and not also[advisory["id"]] & seen:
+            if not also[advisory["id"]] & seen:
                 chosen.append(advisory)
                 seen |= also[advisory["id"]]
-        if chosen:
-            self.engine.store.put("advisory_reads", {"day": day, "n": count + len(chosen)})
         return chosen
 
     def _raise(self, matches: dict[tuple[str, str, str], list[str]]) -> dict[str, Any]:
         from ..ops import versions
-        return versions.prepare(self.engine, self.outbox, matches)
+        return versions.prepare(self, matches)
 
     def serve(self, interval: float = 5.0, stop: threading.Event | None = None) -> None:
         stop = stop or threading.Event()
@@ -567,7 +565,7 @@ class Defender:
         """A client showed a weakness and nobody has a repair in hand. Without a model there is nobody to draft one."""
         if not (self.engine.config["learning"]["enabled"] and self.roster):
             return
-        if not weak_spots.daily(self.engine) or weak_spots.source(self.engine) is None:
+        if weak_spots.daily(self.engine) == 0 or weak_spots.source(self.engine) is None:
             weak_spots.announce(self)
         elif job := weak_spots.job(self.engine):
             self.inbox.put("repair", source=job)
@@ -668,6 +666,15 @@ class Defender:
         return hyper.train(self.engine, authors.Route(providers, reserve), require_forecast=True)
 
     # ── budget ────────────────────────────────────────────
+    def spare(self, role: str) -> bool:
+        """Whether work that nobody waits for may call a model now. An attack may come at any time of the day, so a share of what
+        the operator allows for a day is kept for it. What finds no room today is done tomorrow."""
+        share = self.settings.get("reserve")
+        kept = float(share) if type(share) in (int, float) and 0 <= share <= 1 else float(DEFAULTS["reserve"])
+        used = self.engine.store.get("defender_runs", {})
+        runs = used.get("runs", 0) / max(1, int(self.settings["daily_runs"])) if used.get("day") == time.strftime("%Y-%m-%d") else 0.0
+        return max(runs, self.roster.gateway.used(role)) < 1 - kept
+
     def _spend(self, runs: int = 1) -> bool:
         day = time.strftime("%Y-%m-%d")
         with self._counting:        # a repair spends beside the inbox
@@ -1272,25 +1279,27 @@ class Defender:
                 "upgrade": str(answer.get("upgrade", ""))[:200], "model": True}
 
     # ── static analysis of the protected system ───────────
-    def survey(self, root: Path, *, again: bool = False) -> dict[str, Any]:
+    def survey(self, root: Path, *, again: bool = False, change: tuple[list[str], str] | None = None) -> dict[str, Any]:
         """Read the operator's own code and configuration to learn what the guard should watch.
 
         ``again`` is for a review that nobody asked for (``sources``). It is told what is on record already, and writes rules only
-        for what is not."""
+        for what is not. With ``change``, the names of files and what is different in them, it reads that and what belongs to it."""
         root = Path(root).resolve()
         if not root.is_dir():
             return {"error": f"{root} is not a directory"}
         if not self.roster.usable("survey") or not self._spend():
             return {"error": "no authorized survey route or daily runs exhausted"}
-        mark = sources.fingerprint(root)        # as it is before anybody reads it
-        result = self._survey(root, again)
-        sources.reviewed(self.engine, root, mark, "error" not in result)
-        return result
+        now, _ = sources.snapshot(root)         # as it is before anybody reads it
+        result = self._survey(root, again, change)
+        sources.reviewed(self.engine, root, now, "error" not in result)
+        return dict(result, read=len(change[0])) if change else result
 
-    def _survey(self, root: Path, again: bool) -> dict[str, Any]:
+    def _survey(self, root: Path, again: bool, change: tuple[list[str], str] | None) -> dict[str, Any]:
         said = weak_spots.on_record(self.engine) if again else []
         known = ("\n\nEarlier reviews found the following. Leave it out, and look for what they missed or what is new:\n" +
                  "\n".join(f"- {s.get('file') or s['page']}: {s['title'][:160]}" for s in said[-60:])) if said else ""
+        if change:
+            known += prompts.SURVEY_CHANGE + change[1] + "\n"
         task = "Review the project in the current directory." + known
         explorer = self.roster.explorer()
         text, by = "", ""
@@ -1302,7 +1311,7 @@ class Defender:
         if not text:
             excluded = self.roster.gateway.private_paths()
             excluded.add(self.engine.home.resolve())
-            packed = pack_files(root, exclude=excluded)
+            packed = pack_files(root, 40_000, exclude=excluded, first=change[0]) if change else pack_files(root, exclude=excluded)
             if not packed:
                 return {"error": "found no readable source or configuration files"}
             try:
@@ -1325,8 +1334,10 @@ class Defender:
             weaknesses = [w for w in weaknesses if w["spot"] in new]
             earlier = (store.get("self_profile") or {}).get("weaknesses") or []
             listed = (weaknesses + [w for w in earlier if w.get("spot") in still - set(new)])[:40]
-        stored = {"stack": str(profile.get("stack", ""))[:300], "routes": clean(profile.get("routes")),
-                  "weaknesses": listed if again else weaknesses, "notes": str(profile.get("notes", ""))[:1500], "root": str(root),
+        before = (store.get("self_profile") or {}) if change else {}        # what the rest of the code is still holds
+        stored = {"stack": str(before.get("stack") or profile.get("stack", ""))[:300],
+                  "routes": list(dict.fromkeys([*before.get("routes", []), *clean(profile.get("routes"))]))[:100],
+                  "weaknesses": listed if again else weaknesses, "notes": str(profile.get("notes") or before.get("notes", ""))[:1500], "root": str(root),
                   "by": by, "ts": self.engine.clock()}
         store.put("self_profile", stored)
         if not self.roster.gateway.grant(by, "propose"):

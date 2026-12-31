@@ -14,8 +14,8 @@ it is gone:
     dismissed   the operator says that this is what the page is for
 
 ``repair`` drafts a fix of the code, else a contract for the page, and asks a person about it. The operator starts it, or
-the worker does for what a client has shown, as often in a day as ``patch.daily`` allows. With ``patch.from_review`` it
-does so for what a review of the code found as well, once nothing more urgent is left. A means that failed is not tried
+the worker does. With ``patch.automatic`` a draft begins at once for what got through. For the rest one question is open at a
+time: the next draft begins when a person has answered. ``patch.daily`` limits how many may begin in a day. A means that failed is not tried
 again before something new got through. A repaired page that gives way again opens its spot again, and the next author
 reads why the first fix failed.
 """
@@ -296,27 +296,35 @@ def _in_hand(engine: Any, spot: dict[str, Any]) -> bool:
     return "drafting" in spot and spot["drafting"] > engine.clock() - AGAIN
 
 
-def by_review(engine: Any) -> bool:
-    """Whether repairs start by themselves for what a review of the code found."""
-    return bool(daily(engine) and (engine.config.get("patch") or {}).get("from_review") is True)
+def automatic(engine: Any) -> bool:
+    """Whether repairs start by themselves, for what clients have shown and for what a review of the code found."""
+    return (engine.config.get("patch") or {}).get("automatic") is True
 
 
 def due(engine: Any) -> list[dict[str, Any]]:
-    """Spots that a client showed and that nobody has in hand, most urgent first. If there are none, a few that a review of
-    the code found, one draft at a time: two drafts on the same code get in each other's way, and a person has to read both."""
-    shown = sorted((s for s in listing(engine, PENDING) if left(s) and not _in_hand(engine, s)), key=_urgency)
-    if shown or not by_review(engine) or listing(engine, ("waiting",)):
+    """Spots that a client showed and that nobody has in hand, most urgent first.
+
+    With ``automatic``, only those that something got through. If there are none, a few of the others: what somebody tried
+    and was refused, then what a review of the code found, one draft at a time. Two drafts on the same code get in each
+    other's way, a person has to read both, and an attacker could have drafts written by trying pages that hold."""
+    if not automatic(engine):
+        return sorted((s for s in listing(engine, PENDING) if left(s) and not _in_hand(engine, s)), key=_urgency)
+    shown = sorted((s for s in listing(engine, ("open", "guarded")) if left(s) and not _in_hand(engine, s)), key=_urgency)
+    if shown or listing(engine, ("waiting",)):
         return shown
-    known = [s for s in listing(engine, ("known",)) if left(s)]
-    if any(_in_hand(engine, s) for s in known):
+    rest = [s for s in listing(engine, ("suspected", "known")) if left(s)]
+    if any(_in_hand(engine, s) for s in rest):
         return []
-    return sorted(known, key=lambda s: (SEVERITY.index(s["severity"]) if s.get("severity") in SEVERITY else 2, s["created"]))[:FEW]
+    return sorted(rest, key=lambda s: (s["state"] == "known", SEVERITY.index(s["severity"]) if s.get("severity") in SEVERITY else 2, s["created"]))[:FEW]
 
 
-def daily(engine: Any) -> int:
-    """How many repairs a day may start by themselves. None, unless the operator says so: every draft costs calls to a
-    model, and hands what a client sent to an author who writes code."""
-    said = (engine.config.get("patch") or {}).get("daily", 0)
+def daily(engine: Any) -> int | None:
+    """How many repairs a day may start by themselves. None means that no number is set: with ``automatic`` they start as
+    the evidence, the person's answers and the budget allow (``Defender.spare``). Without either, none starts: every draft
+    costs calls to a model, and hands what a client sent to an author who writes code."""
+    said = (engine.config.get("patch") or {}).get("daily")
+    if said is None and automatic(engine):
+        return None
     return said if type(said) is int and said > 0 else 0
 
 
@@ -342,7 +350,8 @@ def _room(defender: Any, chosen: bool) -> bool:
     store, day = defender.engine.store, int(defender.engine.clock() // 86400)
     used = store.get("weak_spot_repairs", {})
     done = used.get("n", 0) if used.get("day") == day else 0
-    if not chosen and done >= daily(defender.engine) or not defender._spend():
+    limit = daily(defender.engine)
+    if not chosen and (limit is not None and done >= limit or automatic(defender.engine) and not defender.spare("patch")) or not defender._spend():
         return False
     if not chosen:
         store.put("weak_spot_repairs", {"day": day, "n": done + 1})
@@ -391,9 +400,9 @@ def repair(defender: Any, spots: list[dict[str, Any]] | None = None) -> dict[str
     """Draft the strongest repair that is left and ask a person. Without ``spots``, for whatever is due."""
     engine, chosen = defender.engine, spots is not None
     folder, wanted = source(engine), {s["id"] for s in spots or ()}
-    if not chosen and folder and (first := due(engine)) and first[0]["state"] == "known" and (missing := _able(defender, folder)):
+    if not chosen and folder and (first := due(engine)) and not any(r["passed"] for r in first[0]["requests"]) and (missing := _able(defender, folder)):
         # Not counted as a try, so that it starts as soon as somebody provides what is missing.
-        _tell(defender, first, f"A review of the code found this, but no fix can be drafted: {missing}. 'immunity spots show' tells more.")
+        _tell(defender, first, f"No fix can be drafted for this: {missing}. 'immunity spots show' tells more.")
         return {"due": len(first), "error": missing}
     with engine.store.atomic():     # the worker and the operator do not both pay for a draft of the same spot
         here = engine.store.weak_spots(changing=True)

@@ -51,11 +51,12 @@ class Inbox:
         )
         return cursor.rowcount > 0
 
-    def claim(self, owner: str | None = None) -> dict[str, Any] | None:
-        rows = self.store._all("SELECT * FROM inbox WHERE state = 'pending' ORDER BY "
+    def claim(self, owner: str | None = None, *, hold: str = "") -> dict[str, Any] | None:
+        """The next event. One of the kind ``hold`` stays where it is."""
+        rows = self.store._all("SELECT * FROM inbox WHERE state = 'pending' AND kind != ? ORDER BY "
                                "CASE kind WHEN 'approval' THEN 0 WHEN 'feed' THEN 1 WHEN 'review-question' THEN 2 "
                                "WHEN 'repair' THEN 4 WHEN 'advisory' THEN 5 ELSE 3 END, "      # whoever attacks now comes first
-                               "id LIMIT 1")
+                               "id LIMIT 1", (hold,))
         if not rows:
             return None
         row = dict(rows[0])

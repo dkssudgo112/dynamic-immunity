@@ -167,11 +167,11 @@ DEFAULTS: dict[str, Any] = {
 NEW_HOME: dict[str, Any] = {
     "server": {"owners": {"mode": "observe"}, "recent_context_seconds": 900},
     "agent": {"mcp_require_pin": True},
-    "defender": {"roles": {"research": ["anthropic", "openai"]}, "timers": {"source": 3600}},
+    "defender": {"roles": {"research": ["anthropic", "openai"]}, "timers": {"source": 600}},
     "learning": {"contain_while_observing": True, "arena_red_models": 1},
     "feeds": {"kev": True},
     "experience": {"auto": True},
-    "patch": {"daily": 2, "from_review": True, "versions": True, "test_before_approval": False},
+    "patch": {"automatic": True, "versions": True, "test_before_approval": False},
 }
 
 

@@ -106,10 +106,9 @@ This is what a new installation does. `config.json` lists the settings, and chan
 | Decoy files | Raises an alert when somebody touches one | On, once you plant them | `sensors.canaries` |
 | **Source code** | | | |
 | Folder of the source code | Starts everything in this group | Off until you name it: `init --source FOLDER` | `patch.source` |
-| [Review of the code](docs/defender.md#reviews-of-the-code) | Looks for weak spots, and again after a change, at most once a day | On, needs the folder and a model | `defender.timers.source` |
-| [Fixes of the code](docs/deployment.md#code-fixes) | Drafts one after an attack got through. A person approves it | On: 2 drafts a day, needs the folder and `claude` or `codex` | `patch.daily` |
-| Fixes for what a review found | Drafts them as well, up to four weak spots at a time | On, like the fixes above | `patch.from_review` |
-| [New versions of packages](docs/deployment.md#new-versions) | Prepares the version that ends a published vulnerability. A person approves it | On, needs the folder in a git repository | `patch.versions` |
+| [Review of the code](docs/defender.md#reviews-of-the-code) | Looks for weak spots, and reads what is different whenever the code has changed | On, needs the folder and a model | `defender.timers.source` |
+| [Fixes of the code](docs/deployment.md#code-fixes) | Drafts them for what got through and for what a review found. A person approves each | On, needs the folder and `claude` or `codex` | `patch.automatic` |
+| [New versions of packages](docs/deployment.md#new-versions) | Prepares the version that ends a published vulnerability. A model reads what it means for your code. A person approves it | On, needs the folder in a git repository | `patch.versions` |
 | Tests before the approval | Runs your tests on a draft before you are asked. Off, they run after you approve and before the merge | Off | `patch.test_before_approval` |
 | **Off until you set them up** | | | |
 | [Several servers of one service](docs/fleet.md) | Shares blocks and rules between them | Off, needs a secret | `fleet.token` |

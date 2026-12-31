@@ -141,10 +141,9 @@ immunity --home "$HOME/.immunity-observe" proxy --upstream http://127.0.0.1:8000
 | 가짜 파일 | 누군가 건드리면 알림 | 켜짐, 먼저 심어야 함 | `sensors.canaries` |
 | **소스 코드** | | | |
 | 소스 폴더 | 아래 기능은 모두 이 폴더를 알려 주면 시작됨 | 꺼짐, `init --source 폴더`로 지정 | `patch.source` |
-| [코드 점검](defender.md#reviews-of-the-code) | AI가 약점을 찾고, 코드가 바뀌면 다시 봄. 하루 최대 1번 | 켜짐, 폴더와 모델 필요 | `defender.timers.source` |
-| [코드 수정안](deployment.md#code-fixes) | 공격이 통과했을 때 AI가 쓰고 사람이 승인함 | 켜짐: 하루 2건, 폴더와 `claude` 또는 `codex` 필요 | `patch.daily` |
-| 점검에서 찾은 약점의 수정안 | 공격이 없어도 한 번에 약점 4개까지 묶어서 씀 | 켜짐, 필요한 것은 코드 수정안과 같음 | `patch.from_review` |
-| [패키지 새 버전](deployment.md#new-versions) | 공개된 취약점이 고쳐진 버전으로 바꾸는 수정안을 만들고 사람이 승인함 | 켜짐, git 저장소인 폴더 필요 | `patch.versions` |
+| [코드 점검](defender.md#reviews-of-the-code) | AI가 약점을 찾고, 코드가 바뀔 때마다 바뀐 부분을 다시 봄 | 켜짐, 폴더와 모델 필요 | `defender.timers.source` |
+| [코드 수정안](deployment.md#code-fixes) | 통과한 공격과 점검에서 찾은 약점의 수정안을 AI가 쓰고 사람이 승인함 | 켜짐, 폴더와 `claude` 또는 `codex` 필요 | `patch.automatic` |
+| [패키지 새 버전](deployment.md#new-versions) | 공개된 취약점이 고쳐진 버전으로 바꾸는 수정안을 만들고, 우리 코드에 미치는 영향을 AI가 검토함. 사람이 승인함 | 켜짐, git 저장소인 폴더 필요 | `patch.versions` |
 | 승인 전에 시험 | 승인을 묻기 전에 수정안으로 시험을 돌림. 꺼 두면 승인한 뒤 병합하기 전에 돌림 | 꺼짐 | `patch.test_before_approval` |
 | **설정해야 켜지는 기능** | | | |
 | [같은 서비스의 여러 서버](fleet.md) | 차단과 규칙을 나눔 | 꺼짐, 비밀값 필요 | `fleet.token` |

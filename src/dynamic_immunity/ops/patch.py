@@ -21,12 +21,12 @@ temporary rule from the survey or the advisory keeps guarding the weak spot.
 Configuration (all optional):
 
     "patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "app"],
-              "timeout": 1800, "source": "/srv/app", "daily": 4, "from_review": true, "versions": true,
-              "test_before_approval": true}
+              "timeout": 1800, "source": "/srv/app", "automatic": true, "versions": true, "test_before_approval": true}
 
-``source`` is where the code is, if no survey said so. ``daily`` is how many repairs may start by themselves in a day, once
-a client has shown a weakness. Without it none does, and the operator starts them. ``from_review`` has them start for what a
-review of the code found as well, and ``versions`` prepares the new version of a package with a published vulnerability.
+``source`` is where the code is, if no survey said so. With ``automatic``, repairs start by themselves for what clients have
+shown and for what a review of the code found. ``daily`` starts them for the former only, and is how many may start in a day;
+next to ``automatic`` it is an upper limit. Without either, the operator starts them. ``versions`` prepares the new version of
+a package with a published vulnerability.
 
 The tests run code that a model wrote after it had read what a client sent. They get the environment of the guard without
 what looks like a credential. A test that needs one gets it from the command: ["env", "DB_PASSWORD=test", "pytest", "-q"].

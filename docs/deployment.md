@@ -179,9 +179,9 @@ A new installation starts with most features on: the [list](../README.md#feature
 | `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls, at most two a day |
 | `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, at most four calls a day. With managed profiles the `research` route decides instead |
 | `feeds.kev` | `true` | Fetches the list of CISA, and only where there is software to compare it with |
-| `patch.daily`, `patch.from_review`, `patch.versions` | `2`, `true`, `true` | Nothing until you [name the folder of the source code](#code-fixes). Then up to two drafted fixes a day wait for your approval, and so do new versions of packages with a published vulnerability |
+| `patch.automatic`, `patch.versions` | `true` | Nothing until you [name the folder of the source code](#code-fixes). Then drafted fixes wait for your approval, and so do new versions of packages with a published vulnerability. They cost calls to a model, and [half of the day's budget](#what-it-costs) is kept for attacks |
 | `patch.test_before_approval` | `false` | The tests run after you approve and before the merge |
-| `defender.timers.source` | `3600` | Compares the code with what was reviewed last, every hour and without a model. A model reads it again only after a change, at most once a day |
+| `defender.timers.source` | `600` | Compares the code with what was reviewed last, every ten minutes and without a model. A model reads what is different once the code has been quiet for an hour |
 
 Then decide on what stays off:
 
@@ -304,9 +304,9 @@ In a new installation the rest follows by itself:
 | What | Needs | When |
 |---|---|---|
 | Packages are checked against OSV and CISA's list | the folder | every hour |
-| A model reviews the code for [weak spots](defender.md#weak-spots) | a model with the role `survey` | at once, then after a change, at most once a day |
-| Fixes are drafted | `claude` or `codex` with the role `patch`, a git repository | after an attack got through or a review found something, at most two drafts a day |
-| [New versions](#new-versions) are prepared | a git repository | when a published vulnerability names a package |
+| A model reviews the code for [weak spots](defender.md#weak-spots) | a model with the role `survey` | at once, then whenever the code has changed and has been quiet for an hour. It then reads what is different |
+| Fixes are drafted | `claude` or `codex` with the role `patch`, a git repository | at once for an attack that got through. For what a review found, the next one when you have answered the last |
+| [New versions](#new-versions) are prepared, and a model reads what they mean for your code | a git repository. The model is optional | when a published vulnerability names a package |
 
 Every change waits for a person's approval on a branch of its own. Nothing is merged, installed or deployed before that. An installation from before the update starts none of this by itself. `immunity init --recommended --source /srv/my-app` turns it on.
 
@@ -320,8 +320,9 @@ Every change waits for a person's approval on a branch of its own. Nothing is me
 | `deploy_command` | none | runs after the merge |
 | `timeout` | `1800` | seconds for one turn of the author, one run of the tests or one deployment |
 | `source` | the folder of the last survey | where the code is |
-| `daily` | `0`, in a new installation `2` | how many repairs may start by themselves in a day once a client has shown a weakness. Each costs calls to a model |
-| `from_review` | `false`, in a new installation `true` | whether they also start for what a review of the code found. Up to four weak spots go into one draft, the most serious first, and the next one waits until you have answered |
+| `automatic` | `false`, in a new installation `true` | whether repairs start by themselves. An attack that got through starts one at once. For what a review found, or what somebody tried and was refused, one question is open at a time, with up to four weak spots in it, the most serious first |
+| `daily` | none | an upper limit for a day, if you want one. Without `automatic` it is what makes repairs start by themselves, and only for what a client has shown |
+| `review_quiet_seconds` | `3600` | how long nobody may have changed the code before a model reads what is different. Somebody who never stops is waited for no longer than a day. `0` has it read at the next check |
 | `versions` | `false`, in a new installation `true` | whether [new versions](#new-versions) are prepared. The packages in `source` are then checked against OSV |
 | `test_before_approval` | `true`, in a new installation `false` | whether the tests run on a draft that started by itself before you are asked. If not, they run after you approve, and the change is merged only if they pass |
 
@@ -340,16 +341,22 @@ Until you approve, no part of a draft is executed: with `test_before_approval` o
 
 ### New versions
 
-When OSV publishes a vulnerability of a package in the source, the guard looks for the nearest version above it that no known vulnerability affects, writes that number into a branch and asks you. No model takes part, and only package names and versions leave the machine.
+When OSV publishes a vulnerability of a package in the source, the guard looks for the nearest version above it that no known vulnerability affects, writes that number into a branch and asks you. The version is a fact on record and not a model's choice: a model may remember one that does not exist or does not fix it. Only package names and versions go to OSV.
 
-- It changes exact versions (`==`) in `requirements*.txt` without checksums, and exact versions in a `package.json` without a lock file. For `uv.lock`, `poetry.lock`, `package-lock.json` and checksums you get the command to run instead, because only the package manager can write them.
+A connected model then reads your code and answers two questions for each package: does the code use what is vulnerable, and does the new version break something? Its answers are in the request, those that concern you most first. `claude` and `codex` may also adapt the code to the new version, on the same branch, and a second model reads that change. The model knows the packages from its training and cannot look anything up, so take its answers as an opinion. Without a model, or without room in the budget, the request comes without one and says so.
+
+- It changes exact versions (`==`) in `requirements*.txt` without checksums, and exact versions in a `package.json` without a lock file. For `uv.lock`, `poetry.lock`, `package-lock.json` and checksums you get the command to run instead, together with the model's answers, because only the package manager can write them.
 - Versions within the same major version come in one request. Steps to another major version follow in a request of their own.
 - A new vulnerability replaces an open request by one that covers both. What you declined comes back only if another vulnerability names the package. What nobody answered within seven days is asked again.
-- **The merge changes the file and nothing else.** Let `deploy_command` install the packages and restart the service, or do it yourself. From then on the check reads the new number, also if the old version is still installed. `feeds.installed_python` reads what is really installed.
+- **The merge installs nothing.** Let `deploy_command` install the packages and restart the service, or do it yourself. From then on the check reads the new number, also if the old version is still installed. `feeds.installed_python` reads what is really installed.
 - Your tests say something about the new versions only if `test_command` installs them, for example by building a container. If they fail, none of the versions in that request is merged, and it is up to you which of them to take.
 - Pre-releases and other versions that are not plain numbers are left to you, and so is a vulnerability without a published fix.
 
 To install an update by a command of your own instead, register it under [security updates](#security-updates).
+
+### What it costs
+
+No number limits how often the code is reviewed or a fix is drafted. The budget does that you set for the day: `defender.daily_runs`, and the [limits of the AI gateway](ai-gateway.md). Work that nobody waits for starts only while less than half of it is used. That goes for reviews, drafts that start by themselves, a model's opinion on new versions, and the published advisories that a model reads. The other half is there for an attack, which may come at any time. What finds no room today is done tomorrow. `defender.reserve` changes the share: `0.5` keeps half, `0` keeps nothing back.
 
 ## Running it as a service
 

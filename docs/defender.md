@@ -59,8 +59,8 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>`, or the code in `patch.source` changed | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
 | Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. A rewrite after an objection is reviewed again at once, because it was replayed against everything that was sent while the first version observed. Rules in force that at least two people with a clean history keep running into are looked at too | promote, hold, rewrite a rule from the objection up to three times, or replace a rule in force by one that leaves such ordinary requests alone |
-| A client has shown a weakness, or a review found one, with `patch.daily` set | draft a fix of the code, else an input contract for that page | request for approval |
-| A published vulnerability names a package in `patch.source` | find the nearest version without one, no model | [request for approval](deployment.md#new-versions) |
+| A client has shown a weakness, or a review found one, with `patch.automatic` on | draft a fix of the code, else an input contract for that page | request for approval |
+| A published vulnerability names a package in `patch.source` | find the nearest version without one, and have a model read what it means for the code | [request for approval](deployment.md#new-versions) |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
 ### Attacks that nothing objected to
@@ -74,7 +74,9 @@ A built-in rule knows how an injection looks. It does not know that a wide expor
 
 ### Reviews of the code
 
-`immunity survey <path>` has a model read the code once. With `patch.source` set, a new installation does that by itself. Every hour it compares the code with what was reviewed last: in a git repository the last commit and what was changed since, elsewhere the files. That needs no model. Only if something is different, and at most once a day, a model reads the code again. After a review that failed it tries again six hours later.
+`immunity survey <path>` has a model read the code once. With `patch.source` set, a new installation does that by itself, and goes on for as long as the worker runs. Every ten minutes it compares the code with what was reviewed last: in a git repository by what is different from the commit it read, elsewhere by the files. That needs no model.
+
+If something is different and nobody has changed the code for an hour (`patch.review_quiet_seconds`), a model reads the difference and as much of the rest as that takes. It reads everything again if more than 200 files or 60,000 characters are different. Images and lock files alone start no review. There is no limit to how often this happens, except the [day's budget](deployment.md#what-it-costs). After a review that failed it waits an hour, and twice as long after each further failure, up to a day.
 
 The next reviewer is told what is on record, so that it looks for what the last one missed. It writes rules only for new weak spots. What a review found is a model's reading of the code. Some of it can be wrong, and a review without findings does not mean that there is nothing to find. New files that are not committed yet do not count as a change.
 
@@ -95,7 +97,7 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 
 `immunity spots repair` has a coding agent draft a [fix of the code](deployment.md#code-fixes). If none comes about, or a person declines it, the next attempt is an [input contract](cli.md#contract) for that page only. Each waits seven days for a person's approval. No contract can say whose record a number belongs to, so for such a weakness the operator gets a message instead.
 
-- A new installation that knows [where the code is](deployment.md#code-fixes) starts up to two drafts a day by itself (`patch.daily`). What clients have shown comes first, then what a review found, one draft at a time. Everywhere else a repair starts when the operator asks for it, and a message says so once for every weak spot that let requests through. They run beside the investigations, so an attack in the meantime does not have to wait.
+- A new installation that knows [where the code is](deployment.md#code-fixes) starts drafts by itself (`patch.automatic`). What got through comes first and does not wait. What was tried and refused, and then what a review found, comes one draft at a time: the next begins when a person has answered the last. That way nobody can have drafts written by trying pages that hold. The [day's budget](deployment.md#what-it-costs) is the only other limit. Everywhere else a repair starts when the operator asks for it, and a message says so once for every weak spot that let requests through. They run beside the investigations, so an attack in the meantime does not have to wait.
 - The tests that come with a fix have to fail without it. If they do not, they go back to the author, and the approval request says what they are worth.
 - What failed once is tried again only after something new got through. When a repaired page gives way again, its spot opens again, and the next author reads that the first fix did not hold.
 - An author may leave a weak spot open, for example because the code alone cannot say who a client is. The approval request names it, it keeps its state after the merge, and the operator is told.
