@@ -89,6 +89,7 @@
     "match": {"any": [
       {"field": "target", "op": "regex", "value": "(?:169\\.254\\.169\\.254|metadata\\.google\\.internal|100\\.100\\.100\\.200|fd00:ec2::254)"},
       {"field": "body", "op": "regex", "value": "(?:169\\.254\\.169\\.254|metadata\\.google\\.internal)"},
+      {"field": "args", "op": "regex", "value": "://(?:169\\.254\\.169\\.254|100\\.100\\.100\\.200)"},
       {"field": "target", "op": "regex", "value": "=\\s*(?:file|gopher|dict|ldap|jar|netdoc)://"}
     ]},
     "action": "deny", "danger": 40, "taxonomy": ["CWE-918"]

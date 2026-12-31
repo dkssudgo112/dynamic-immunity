@@ -367,19 +367,14 @@ class LargeActions(unittest.TestCase):
         antibody = lifecycle.propose(engine, dict(RULE), origin="defender", evidence=ids, author="model-a")["id"]
         from dynamic_immunity.defender.loop import MAX_REWRITES
         hit = [event for event in ids if "zxqdump" in engine.store.event(event)["payload"]]
-        for n in range(MAX_REWRITES + 1):
-            clock.now += engine.config["learning"]["observe_seconds"] + 1
-            b.replies.append({"agree": False, "why": "it refuses /help?q=zxqdump"})
-            better = {**RULE, "match": {"all": [*RULE["match"]["all"], {"field": "length", "op": "lt", "value": 1000 + n}]}}
-            a.replies.append({"attacks": hit, "rule": better})
-            new = defender._handle("cycle", {})["refined"]
-            self.assertEqual(len(new), int(n < MAX_REWRITES))
-            if new:
-                record = engine.store.antibody(new[0])
-                self.assertEqual((record["state"], record["origin"]), ("observing", "defender"))
-                self.assertEqual(engine.store.antibody(antibody)["state"], "retired")
-                antibody = new[0]
-        self.assertEqual(engine.store.antibody(antibody)["state"], "observing")
+        # Each version was replayed against what was sent while the first one observed, so the reviewer reads it the same evening.
+        b.replies += [{"agree": False, "why": "it refuses /help?q=zxqdump"}] * (MAX_REWRITES + 1)
+        a.replies += [{"attacks": hit, "rule": {**RULE, "match": {"all": [*RULE["match"]["all"], {"field": "length", "op": "lt", "value": 1000 + n}]}}} for n in range(MAX_REWRITES + 1)]
+        clock.now += engine.config["learning"]["observe_seconds"] + 1
+        new = defender._handle("cycle", {})["refined"]
+        self.assertEqual((len(new), len(b.calls)), (MAX_REWRITES, MAX_REWRITES + 1))
+        states = {i: engine.store.antibody(i)["state"] for i in (antibody, *new)}
+        self.assertEqual((states.pop(new[-1]), set(states.values()), engine.store.antibody(new[-1])["origin"]), ("observing", {"retired"}, "defender"))
 
     def test_a_rule_that_an_attack_led_to_again_says_so(self):
         engine, clock, defender, incident, ids, _ = setup([], [])
@@ -768,7 +763,7 @@ class Worker(unittest.TestCase):
             self.ask(engine, clock, "/preview?url=http://news.example/story-%d" % n, ip="192.0.2.%d" % (n % 2 + 1))
         self.ask(engine, clock, *("/preview?url=http://news.example/other-%d" % n for n in range(5)))
         self.assertEqual(self.patrol(engine)[0], [])
-        self.ask(engine, clock, *("/preview?url=http://%s/admin" % host for host in ("0177.00.0.01:9100", "0x7f.00.0x0.01:9100", "0177.0x0.1:9100")))
+        self.ask(engine, clock, *("/preview?url=http://%s/admin" % host for host in ("wiki.example:9100", "build.example:9100", "files.example:9100")))
         self.assertEqual([one["different_requests"] for one in self.patrol(engine)[0]], [3])
 
     def test_what_others_did_a_while_ago_counts_where_nobody_is_a_regular(self):

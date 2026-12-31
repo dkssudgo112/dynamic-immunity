@@ -33,6 +33,11 @@ Server fields (all lower-case, already URL-decoded and whitespace-collapsed):
   respelled (list of names: the parameters whose value was sent in another spelling than args shows, in capitals, with blanks
   around it, or in encoded or foreign characters. Free text is respelled all the time. A value picked from a few choices never
   is, so {"field": "respelled", "op": "has", "value": "stage"} says that stage=open was only made to read like open).
+  lines (list of names: the parameters whose value goes on in another line. args shows the line end as a blank, but a shell starts
+  a new command there. Where people write one line, {"field": "lines", "op": "has", "value": "label"} is all it takes).
+  A test on args also sees each value the way a program that takes it apart reads it: without quotes and backslashes (x;c''at as
+  x;cat), without "/./" and doubled slashes, without <URL:...> around an address, and with a host written in numbers as four decimals
+  (http://0177.1/ and http://0x7f000001/ as http://127.0.0.1/). Write the pattern for the plain text.
   To test one parameter by pattern, use a regex on args; it sees one whole "name=value" at a time, wherever it
   was sent: {"field": "args", "op": "regex", "value": "^host=.*[;|`$]"}. Do not write separate conditions for
   query and body, and never one that any filled body fulfils.
@@ -140,6 +145,8 @@ Writing rules
   apart, so write the rule on args from the requests that were not respelled. Where ordinary use picks a value from a few
   choices, a second rule can refuse the harmful combination with {"field": "respelled", "op": "has", "value": "stage"} in
   place of the test on that value.
+- unusual_headers are headers that no browser and no proxy sends by itself. One that says who the sender is, such as
+  x-role: admin, is an attack of its own: name it in a rule with {"field": "headers.x-role", "op": "exists"}.
 - A space inside a value sets nothing apart. People write two words. Name what follows it, such as an option or a path.
 - If a client tried several things, each kind needs its own rule with its own evidence ids. Do not finish after the first.
 - A rule is first aid. It knows the requests it was written from, and the flaw stays in the application. So name the flaw in

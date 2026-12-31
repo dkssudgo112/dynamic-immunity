@@ -120,7 +120,8 @@ These stages apply to web and agent rules. [Enterprise releases](#enterprise-con
 | verify | refuse exceptions and client addresses in a learned rule; replay against the recorded attack events and the sample of normal traffic (must stop the first and leave alone what clients in good standing did); check against the requests on record that must keep working, to which the AI defender adds with every rule | automatic |
 | scope | decide whom the rule may refuse: everyone, or only clients without good standing | automatic |
 | observe | match live traffic without blocking; count matches from hostile clients, from clients in good standing (disputes), and from unknown ones | automatic |
-| promote | after the observation period; two disputes narrow the scope | automatic, subject to an independent review when configured. An unavailable reviewer holds promotion. A rule written from the source is reviewed by what it says, before anything has matched it. After an objection, and for a rule from a pack, the first match brings the review |
+| promote | after the observation period; two disputes narrow the scope | automatic, subject to an independent review when configured. An unavailable reviewer holds promotion. A rule written from the source is reviewed by what it says, before anything has matched it. After an objection the rule is rewritten and reviewed again the same evening, up to three times: the rewrite was replayed against what was sent while the first version observed. For a rule from a pack, the first match brings the review |
+| correct | a rule in force that at least two people with a clean history keep running into goes back to a model with their requests. The narrower version takes over once the reviewer agrees; until then the old one stays | automatic, needs two providers |
 | reject | five clients in good standing matched while it observed, or an operator reports a false positive | automatic or operator |
 | expire | no match for 30 days | automatic |
 | share | export, as a vaccine pack, the rules that were learned here, stopped something here and were not disputed; an imported rule is not passed on | operator |
@@ -148,6 +149,25 @@ A rule determines what to refuse. A learner determines how to discover rules. Th
 Use `immunity evolve --lineage` to read the current code and its evaluation history. The [experiments and caveats](hyperagents.ko.md) include sparse cases where the learner misses most withheld examples.
 
 Registered systems can also learn an [operation decoder](onboarding.md) named `adapt`. This program takes a bounded numeric vector and returns a single operation number. The local guard checks that result against an authenticated identity and operation. Defender schedules the design work. Separate processes validate, review, publish and monitor the release.
+
+### Between services
+
+The rules above belong to one application. What carries over to another is the way to write them. The worker keeps it as a [guide](defender.md#experience-from-other-services), a text that a model rewrites after an attack on any service of the operator, from the harmful requests that the present guide would have missed. A new guide replaces the old one only after it did better on every case on record.
+
+```mermaid
+flowchart TD
+    subgraph S["Every service, by itself"]
+        R["Requests and answers"] --> E["Engine: rules, owners, administrators"]
+        E --> I["Worker: investigate, write rules, review"]
+        I --> E
+    end
+    I -->|"case, after an attack"| T["Teaching guard"]
+    T -->|"rewrite, try on every case"| T
+    T -->|"guide, if it is better"| W["Worker of every service:<br/>rules before the first attack"]
+    W -->|"observe, second model"| E
+```
+
+[Experience](../src/dynamic_immunity/experience.py) holds the cases, the guide and its trial. [Lessons](../src/dynamic_immunity/lessons.py) moves them between guards without anybody's hand when `experience.auto` is on. [Owners](../src/dynamic_immunity/owners.py) learns from the answers of the application whose records a page hands out and who is an administrator, which no rule about requests can know. The Rust proxy does the same on the same tables ([`owners.rs`](../edge/src/owners.rs)), and what it finds comes back to the worker through a file, so either one can stand in front of the application.
 
 ## Enterprise control plane
 

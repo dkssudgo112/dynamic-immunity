@@ -73,7 +73,9 @@ use serde_json::{json, Value};
 
 use crate::engine::{Decision, Engine, Event};
 use crate::front::{answer, client_address, latin1, Original, Shadow};
+use crate::owners::{self, Crossing, Owners};
 use crate::py;
+use crate::pyjson::Json;
 use crate::reader;
 use crate::server::{head_end, parse_head, read_head, Head, Slot, IDLE, MAX_HEAD, WRITE};
 use crate::world::{Real, World};
@@ -924,6 +926,50 @@ enum Extent {
     UntilClose,
 }
 
+fn extent(answer: &Answer, head_only: bool) -> Extent {
+    match (head_only || matches!(answer.status, 204 | 304) || answer.status < 200, answer.chunked, answer.length) {
+        (true, _, _) => Extent::None,
+        (false, true, _) => Extent::Chunked,
+        (false, false, Some(length)) => Extent::Length(length),
+        (false, false, None) => Extent::UntilClose,
+    }
+}
+
+/// The first `most` bytes of an answer's body, taken out of its chunks. What was read stays in `pending`, to be passed on from
+/// there. None if the application stopped before the end.
+fn look_ahead(upstream: &mut TcpStream, pending: &mut Vec<u8>, extent: Extent, most: usize) -> Option<Vec<u8>> {
+    match extent {
+        Extent::None => Some(Vec::new()),
+        Extent::Length(length) => {
+            let wanted = usize::try_from(length).unwrap_or(usize::MAX).min(most);
+            while pending.len() < wanted {
+                more(upstream, pending).then_some(())?;
+            }
+            Some(pending[..wanted].to_vec())
+        }
+        Extent::UntilClose => {
+            while pending.len() < most && more(upstream, pending) {}
+            Some(pending[..pending.len().min(most)].to_vec())
+        }
+        Extent::Chunked => {
+            let (mut framing, mut at, mut body) = (Chunks::new(), 0, Vec::new());
+            while body.len() < most {
+                match framing.step(&pending[at..]).ok()? {
+                    Step::Framing(length) => at += length,
+                    Step::Data(length) => {
+                        body.extend_from_slice(&pending[at..at + length]);
+                        at += length;
+                    }
+                    Step::End(_) => break,
+                    Step::More => more(upstream, pending).then_some(())?,
+                }
+            }
+            body.truncate(most);
+            Some(body)
+        }
+    }
+}
+
 /// How passing an answer's body on ended.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Passed {
@@ -1138,6 +1184,14 @@ struct Sent<'a> {
     trusted: bool,
 }
 
+/// A request whose answer is read before it is passed on (`server.owners`).
+struct Watch<'a> {
+    owners: &'a Owners,
+    event: &'a Event,
+    /// The request was let through and nothing was found about it, so its answer teaches.
+    ordinary: bool,
+}
+
 /// What became of a request that was let through.
 struct Outcome {
     /// The status the application answered with, if it answered, and the length it gave its answer.
@@ -1145,6 +1199,8 @@ struct Outcome {
     length: Option<u64>,
     /// The connection to the client may carry another request.
     lasting: bool,
+    /// The application answered, and the answer was kept back.
+    withheld: bool,
 }
 
 #[derive(Default)]
@@ -1157,6 +1213,7 @@ struct Counts {
     upstream_reused: AtomicU64,
     tunnels: AtomicU64,
     faults: AtomicU64,
+    withheld: AtomicU64,
 }
 
 struct Proxy {
@@ -1167,6 +1224,9 @@ struct Proxy {
     tarpits: AtomicUsize,
     shadow: Shadow,
     waf: Option<crate::waf::Observer>,
+    owners: Option<Owners>,
+    /// When a failure of `owners` was last told, in seconds.
+    failed: AtomicU64,
     counts: Counts,
     /// `TIMES`, except in tests, which cannot wait that long.
     times: Times,
@@ -1191,6 +1251,10 @@ pub fn proxy(options: Options) -> io::Result<()> {
         (Some(_), _) => return Err(io::Error::other("WAF enforcement requires a verified worker and enforcing site")),
         (None, _) => None,
     };
+    let owners = match published.config.owners.as_str() {
+        mode @ ("observe" | "enforce") => Some(Owners::open(&options.home, mode == "enforce", Arc::clone(&world) as Arc<dyn World>).map_err(io::Error::other)?),
+        _ => None,
+    };
     let waf = options.waf_pin.map(|pin| crate::waf::Observer::start(&options.home, pin, enforcement)).transpose()?;
     eprintln!(
         "immunity-edge: guarding http://{} on {}, home {}, {} rules ({} of them cannot be evaluated here)",
@@ -1208,6 +1272,8 @@ pub fn proxy(options: Options) -> io::Result<()> {
         tarpits: AtomicUsize::new(0),
         shadow: Shadow::new(options.home.join("edge").join("shadow.jsonl"), options.shadow),
         waf,
+        owners,
+        failed: AtomicU64::new(0),
         counts: Counts::default(),
         times: TIMES,
     });
@@ -1369,8 +1435,39 @@ impl Proxy {
             return client.write_all(&reply(status, &JSON, connection, body.as_bytes(), head_only)).is_ok() && lasting;
         }
 
-        let sent = Sent { head: &head, fields: &fields, body: &body, peer, trusted };
-        let outcome = if switches(&head) { self.tunnel(client, buffer, &sent) } else { self.forward(client, &sent) };
+        // An application that knows no WebSocket answers a handshake like any other request, so this is for both.
+        let watch = self.owners.as_ref().zip(judged.as_ref().filter(|(decision, _)| !decision.shed)).map(|(owners, (decision, event))| Watch {
+            owners,
+            event,
+            ordinary: decision.action == "allow" && decision.reasons.is_empty() && decision.observed.is_empty(),
+        });
+        // An answer in another coding, or a piece of one, could not be read.
+        let plain: Vec<(&[u8], Vec<u8>)> = if watch.is_some() {
+            let apart = |name: &[u8]| ["accept-encoding", "range", "if-range"].iter().any(|known| name.eq_ignore_ascii_case(known.as_bytes()));
+            fields.iter().filter(|(name, _)| !apart(name)).cloned().chain([(&b"Accept-Encoding"[..], b"identity".to_vec())]).collect()
+        } else {
+            Vec::new()
+        };
+        let sent = Sent { head: &head, fields: if watch.is_some() { &plain } else { &fields }, body: &body, peer, trusted };
+        let stopped = watch.as_ref().and_then(|watch| self.guarded(|| watch.owners.entry(watch.event, &|target| self.question(&sent, target))).flatten());
+        let stopped = stopped.map(|why| Crossing { why, kind: "role", title: "somebody else's rights", answer: 0 });
+        if let (Some(watch), Some(found)) = (watch.as_ref().filter(|watch| watch.owners.enforces), &stopped) {
+            self.crossed(watch, found, false);
+            self.engine.not_forwarded(&watch.event.id);
+            return self.withhold(client, &head, &watch.event.id).is_ok() && lasting;
+        }
+        let outcome = if switches(&head) { self.tunnel(client, buffer, &sent, watch.as_ref()) } else { self.forward(client, &sent, watch.as_ref()) };
+        if let (Some(watch), Some(found), Some(200..=299)) = (&watch, &stopped, outcome.status) {
+            self.crossed(watch, found, true);
+        }
+        if outcome.withheld {
+            self.engine.not_forwarded(reference);
+            return outcome.lasting;
+        }
+        if let (Some(watch), Some(200)) = (watch.as_ref().filter(|watch| watch.ordinary), outcome.status) {
+            // The client has its answer, and nobody waits for this.
+            let _ = catch_unwind(AssertUnwindSafe(|| watch.owners.study(watch.event, &|target| self.question(&sent, target))));
+        }
         if let (Some(status), Some((decision, event))) = (outcome.status, &judged) {
             if !decision.shed {
                 self.engine.feedback(&event.id, Some(status), None, outcome.length);
@@ -1381,8 +1478,7 @@ impl Proxy {
 
     fn judge(&self, request: &Original, inspected: &[u8], bodiless: bool) -> (Decision, Event) {
         let read = reader::http_view(&request.method, &request.target, &request.headers, inspected, &request.ip);
-        let mut event = Event::new(self.world.uuid_hex(), read.principals, read.view);
-        event.respelled = read.respelled;
+        let event = Event::new(self.world.uuid_hex(), read.principals, read.view).beside(read.respelled, read.more);
         let decision = self.engine.evaluate(&event);
         // Only a request without a body is written down for the Python engine to read again
         // (`edge.verify`): a body is written nowhere but in the store.
@@ -1392,8 +1488,57 @@ impl Proxy {
         (decision, event)
     }
 
+    /// Something `owners` does. When it fails the request goes on, as everywhere in the request path, and the operator is told.
+    fn guarded<T>(&self, work: impl FnOnce() -> crate::store::Outcome<T>) -> Option<T> {
+        let what = match catch_unwind(AssertUnwindSafe(work)) {
+            Ok(Ok(done)) => return Some(done),
+            Ok(Err(fault)) => fault.0,
+            Err(_) => "panic".to_string(),
+        };
+        self.counts.faults.fetch_add(1, Ordering::Relaxed);
+        let (now, last) = (self.world.now() as u64, self.failed.load(Ordering::Relaxed));
+        if now >= last + 60 && self.failed.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+            self.engine.alert("guard-failure", vec![("where", Json::text("owners")), ("error", Json::Str(what))]);
+        }
+        None
+    }
+
+    /// `Owners._report`.
+    fn crossed(&self, watch: &Watch, found: &Crossing, passed: bool) {
+        watch.owners.note(watch.event, found, passed);
+        self.engine.alert("owner-crossing", vec![
+            ("page", Json::text(watch.event.view.get("route").and_then(Value::as_str).unwrap_or(""))),
+            ("why", Json::text(&found.why)),
+            ("withheld", Json::Bool(watch.owners.enforces)),
+            ("principal", Json::text(watch.event.principals.first().map_or("", String::as_str))),
+        ]);
+    }
+
+    fn withhold(&self, client: &mut TcpStream, head: &Head, id: &str) -> io::Result<()> {
+        self.counts.withheld.fetch_add(1, Ordering::Relaxed);
+        let reference: String = id.chars().take(12).collect();
+        let body = format!(r#"{{"error": "request blocked", "reference": "{reference}"}}"#);
+        client.write_all(&reply(403, &JSON, connection_line(head), body.as_bytes(), head.method == b"HEAD"))
+    }
+
+    /// `_ask`: one question to the application in the client's name, to learn who the client is there. Nobody else sees the answer.
+    fn question(&self, sent: &Sent, target: &str) -> Option<String> {
+        if !owners::askable(target) {
+            return None;
+        }
+        let head = Head { method: b"GET", path: target.as_bytes(), version: b"HTTP/1.1", headers: Vec::new(), irregular: false };
+        let about_body = |name: &[u8]| name.eq_ignore_ascii_case(b"content-type") || name.eq_ignore_ascii_case(b"content-length") || name.get(..3).is_some_and(|start| start.eq_ignore_ascii_case(b"if-"));
+        let fields: Vec<(&[u8], Vec<u8>)> = sent.fields.iter().filter(|(name, _)| !about_body(name)).cloned().collect();
+        let request = upstream_request(&head, &fields, 0, sent.peer, &self.target.netloc, sent.trusted, Some(b""));
+        let mut upstream = self.target.connect().ok()?;
+        let mut pending = Vec::new();
+        let answer = ask(&mut upstream, &request, b"", &mut pending).ok().filter(|answer| answer.status == 200)?;
+        let body = look_ahead(&mut upstream, &mut pending, extent(&answer, false), owners::MOST)?;
+        Some(String::from_utf8_lossy(&body).into_owned())
+    }
+
     /// `_forward`: the request to the application, its answer to the client.
-    fn forward(&self, client: &mut TcpStream, sent: &Sent) -> Outcome {
+    fn forward(&self, client: &mut TcpStream, sent: &Sent, watch: Option<&Watch>) -> Outcome {
         let (head, body) = (sent.head, sent.body);
         // Where no connection is kept, the application is told, so that it does not keep one either.
         let request = upstream_request(head, sent.fields, body.len(), sent.peer, &self.target.netloc, sent.trusted, (self.kept.most == 0).then_some(b""));
@@ -1412,7 +1557,7 @@ impl Proxy {
                     if reused {
                         self.counts.upstream_reused.fetch_add(1, Ordering::Relaxed);
                     }
-                    return self.pass(client, head, upstream, pending, answer, true);
+                    return self.pass(client, sent, upstream, pending, answer, true, watch);
                 }
                 Err(true) if reused && repeatable => {}
                 Err(_) => return self.unavailable(client, head),
@@ -1423,20 +1568,39 @@ impl Proxy {
     fn unavailable(&self, client: &mut TcpStream, head: &Head) -> Outcome {
         self.counts.upstream_failed.fetch_add(1, Ordering::Relaxed);
         let sent = client.write_all(&reply(502, &JSON, connection_line(head), br#"{"error": "upstream unavailable"}"#, head.method == b"HEAD"));
-        Outcome { status: None, length: None, lasting: sent.is_ok() && stays(head) }
+        Outcome { status: None, length: None, lasting: sent.is_ok() && stays(head), withheld: false }
     }
 
     /// Pass the application's answer on to the client: the status, the headers without the
     /// hop-by-hop ones, the body by its length, or in chunks where the application gave none.
-    fn pass(&self, client: &mut TcpStream, head: &Head, mut upstream: TcpStream, mut pending: Vec<u8>, answer: Answer, reusable: bool) -> Outcome {
+    #[allow(clippy::too_many_arguments)]
+    fn pass(&self, client: &mut TcpStream, sent: &Sent, mut upstream: TcpStream, mut pending: Vec<u8>, answer: Answer, reusable: bool, watch: Option<&Watch>) -> Outcome {
+        let head = sent.head;
         let chunks = head.version == b"HTTP/1.1";
-        let bodiless = head.method == b"HEAD" || matches!(answer.status, 204 | 304) || answer.status < 200;
-        let extent = match (bodiless, answer.chunked, answer.length) {
-            (true, _, _) => Extent::None,
-            (false, true, _) => Extent::Chunked,
-            (false, false, Some(length)) => Extent::Length(length),
-            (false, false, None) => Extent::UntilClose,
-        };
+        let extent = extent(&answer, head.method == b"HEAD");
+        if let Some(watch) = watch {
+            if matches!(answer.status, 401 | 403) && watch.ordinary {
+                watch.owners.turned_away(watch.event);
+            }
+            let kind = answer.headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case(b"content-type")).map(|(_, value)| latin1(value)).collect::<Vec<_>>().join(", ");
+            if answer.status == 200 && head.method != b"HEAD" && owners::is_json(&kind) {
+                // It is read before any of it is passed on, and stays in `pending` for that.
+                let Some(ahead) = look_ahead(&mut upstream, &mut pending, extent, owners::MOST + 1) else { return self.unavailable(client, head) };
+                let found = if ahead.len() > owners::MOST {
+                    None
+                } else {
+                    let target = latin1(head.path);
+                    self.guarded(|| watch.owners.judge(watch.event, &target, watch.ordinary, &ahead, &|target| self.question(sent, target))).flatten()
+                };
+                if let Some(found) = found {
+                    self.crossed(watch, &found, true);
+                    if watch.owners.enforces {
+                        let told = self.withhold(client, head, &watch.event.id);
+                        return Outcome { status: Some(403), length: None, lasting: told.is_ok() && stays(head), withheld: true };
+                    }
+                }
+            }
+        }
         // A body without a length ends, for a client that knows no chunks, where the connection does.
         let lasting = stays(head) && answer.status != 101 && (chunks || !matches!(extent, Extent::Chunked | Extent::UntilClose));
         let mut out = Vec::with_capacity(1024);
@@ -1487,14 +1651,14 @@ impl Proxy {
             self.kept.give(upstream);
         }
         let length = answer.length.filter(|_| !answer.chunked);
-        Outcome { status: Some(answer.status), length, lasting: lasting && passed == Passed::Whole }
+        Outcome { status: Some(answer.status), length, lasting: lasting && passed == Passed::Whole, withheld: false }
     }
 
     /// `_tunnel`: a WebSocket handshake that was allowed is sent on, and once the application
     /// has switched (`101`) bytes pass both ways as they come. An application that answers
     /// anything else has not switched: that is an answer like any other, and the next request on
     /// the connection is read and judged like any other.
-    fn tunnel(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, sent: &Sent) -> Outcome {
+    fn tunnel(&self, client: &mut TcpStream, buffer: &mut Vec<u8>, sent: &Sent, watch: Option<&Watch>) -> Outcome {
         let (head, body) = (sent.head, sent.body);
         let request = upstream_request(head, sent.fields, body.len(), sent.peer, &self.target.netloc, sent.trusted, Some(b"websocket"));
         let Ok(mut upstream) = self.target.connect() else { return self.unavailable(client, head) };
@@ -1502,19 +1666,19 @@ impl Proxy {
         let Ok(answer) = ask(&mut upstream, &request, body, &mut pending) else { return self.unavailable(client, head) };
         if answer.status != 101 {
             self.counts.forwarded.fetch_add(1, Ordering::Relaxed);
-            return self.pass(client, head, upstream, pending, answer, false);
+            return self.pass(client, sent, upstream, pending, answer, false, watch);
         }
         self.counts.tunnels.fetch_add(1, Ordering::Relaxed);
         let mut first = answer.raw;
         first.append(&mut pending);
         // What the client sent behind its handshake belongs to the protocol it switched to.
-        let sent = client.write_all(&first).is_ok() && upstream.write_all(buffer).is_ok();
+        let through = client.write_all(&first).is_ok() && upstream.write_all(buffer).is_ok();
         buffer.clear();
-        if sent && client.set_write_timeout(Some(ANSWER)).is_ok() {
+        if through && client.set_write_timeout(Some(ANSWER)).is_ok() {
             splice(client, &upstream);
         }
         // No outcome is reported for a handshake, as in Python.
-        Outcome { status: None, length: None, lasting: false }
+        Outcome { status: None, length: None, lasting: false, withheld: false }
     }
 
     /// The counters, for `GET immunity:edge`.
@@ -1539,6 +1703,7 @@ impl Proxy {
             "upstream_failed": count(&self.counts.upstream_failed),
             "upstream_reused": count(&self.counts.upstream_reused),
             "tunnels": count(&self.counts.tunnels),
+            "withheld": count(&self.counts.withheld),
             "shadow_lines": self.shadow.written.load(Ordering::Relaxed),
         })
         .to_string()
@@ -2319,6 +2484,8 @@ mod tests {
             tarpits: AtomicUsize::new(0),
             shadow: Shadow::new(home.dir().join("edge").join("shadow.jsonl"), 0),
             waf: None,
+            owners: None,
+            failed: AtomicU64::new(0),
             counts: Counts::default(),
             times,
         });

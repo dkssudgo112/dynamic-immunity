@@ -114,6 +114,8 @@ pub struct View<'a> {
     pub target: String,
     pub param_names: Vec<String>,
     pub args: Vec<String>,
+    /// `args` and what rules about it see besides (`events.more`).
+    pub seen_args: Vec<String>,
     pub ua: String,
     pub host: &'a str,
     pub content_type: String,
@@ -355,6 +357,8 @@ pub fn read<'a>(request: &Request<'a>, reading: &Reading) -> Result<View<'a>, &'
     param_names.dedup();
     args.sort_unstable();
     args.dedup();
+    let mut seen_args = args.clone();
+    seen_args.extend(crate::reader::more(&args, ""));
 
     // ── the fields ────────────────────────────────────────
     let path = raw_path.to_ascii_lowercase();
@@ -373,6 +377,7 @@ pub fn read<'a>(request: &Request<'a>, reading: &Reading) -> Result<View<'a>, &'
         target,
         param_names,
         args,
+        seen_args,
         ua: collapse_lower(ua),
         host,
         content_type: content_type.to_ascii_lowercase(),

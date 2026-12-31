@@ -337,8 +337,7 @@ impl Front {
         if let (Some(rate), Some(members)) = (request.rate, view.as_object_mut()) {
             members.insert("_rate".to_string(), json!(rate));
         }
-        let mut event = Event::new(self.world.uuid_hex(), read.principals, view);
-        event.respelled = read.respelled;
+        let event = Event::new(self.world.uuid_hex(), read.principals, view).beside(read.respelled, read.more);
         let decision = self.engine.evaluate(&event);
         if !decision.shed {
             self.shadow.note(&self.engine, self.world.now(), request, &event.view);

@@ -2,6 +2,8 @@
 
 For consent-based sharing of supplemental alert suggestions without ordinary Fleet log or policy exchange, use the separate [knowledge channel](knowledge.md#exchange-and-withdrawal) with dedicated credentials.
 
+A fleet is several machines of **one service**. To let one service learn from attacks on another, use [experience from other services](defender.md#experience-from-other-services). It uses the same signed exchange with a secret of its own.
+
 One installation is one machine: an engine, its store, the AI defender. A site that runs on several machines behind a load balancer needs three things to hold across them. A client blocked on one machine should be blocked on all. A rule should be written once, from the attacks all of them saw. And the defender should see an attack wherever it arrived.
 
 `immunity fleet` does that. Every machine keeps judging by itself, from its own store, with nothing on the network between a request and its answer. What the machines share travels beside the traffic, a few seconds behind it.

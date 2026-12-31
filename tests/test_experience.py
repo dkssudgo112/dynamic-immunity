@@ -9,7 +9,7 @@ from dynamic_immunity import cli, experience, weak_spots
 from dynamic_immunity.defender import prompts
 from dynamic_immunity.defender.loop import Defender
 from dynamic_immunity.defender.providers import ProviderError, Roster
-from dynamic_immunity.events import http_event
+from dynamic_immunity.events import http_event, stored_view, unusual_headers
 from dynamic_immunity.immune import lifecycle
 
 from test_defender import Scripted
@@ -77,7 +77,21 @@ class Case(unittest.TestCase):
         self.assertEqual([[r["view"]["query"] for r in h["requests"]] for h in one["harm"]], [["reach=all"]])
         self.assertTrue(one["ordinary"])
         self.assertNotIn("203.0.113.9", json.dumps(one))
-        self.assertFalse({"ip", "headers", "ua"} & set().union(*one["ordinary"]))
+        self.assertFalse({"ip", "ua"} & set().union(*one["ordinary"]))
+
+    def test_a_forged_header_is_part_of_the_case_and_ordinary_ones_are_not(self):
+        sent = {"X-Role": "admin", "User-Agent": "Mozilla/5.0", "Authorization": "Bearer secret", "X-Forwarded-For": "203.0.113.9"}
+        spot = {"id": "weak_1", "page": "/notes", "kind": "role", "state": "open", "created": 1.0, "title": "role from a header", "why": "", "tried": [], "returned": 0,
+                "requests": [{"event": "e", "ts": 1.0, "view": stored_view(http_event("GET", "/notes", sent, "", "203.0.113.9").view), "respelled": [], "answer": 9, "passed": True}]}
+        self.engine.store.save_weak_spot(spot, 1.0)
+        (harm,) = experience.case(self.engine, "notes")["harm"]
+        self.assertEqual(harm["requests"][0]["view"]["headers"], {"x-role": "admin"})
+        self.assertIn("[headers x-role: admin]", experience._harm(harm))
+        self.assertNotIn("secret", json.dumps(harm))
+
+    def test_a_header_that_may_hold_a_credential_is_named_without_its_value(self):
+        view = http_event("GET", "/", {"X-Session-Token": "s3cr3t", "X-Auth": "s3cr3t", "X-Shop-Key": "s3cr3t", "X-Keyboard": "qwerty", "X-Role": "admin"}, "", "203.0.113.9").view
+        self.assertEqual(unusual_headers(view), {"x-session-token": "<redacted>", "x-auth": "<redacted>", "x-shop-key": "<redacted>", "x-keyboard": "qwerty", "x-role": "admin"})
 
     def test_a_page_has_a_limited_number_of_ordinary_requests(self):
         for n in range(60):
@@ -164,15 +178,61 @@ class Foresight(unittest.TestCase):
         defender, writer, second = self.held({"agree": True, "why": "narrow enough"})
         better = found("/loans/export", "^reach=all$")
         writer.complete = lambda system, prompt, **kw: json.dumps({"rule": better["rule"], "must_allow": ["GET /loans/export?reach=allotment"]})
-        (new,) = defender._handle("cycle", {})["refined"]
+        done = defender._handle("cycle", {})
+        (new,) = done["refined"]
         states = {a["id"]: a["state"] for a in self.engine.store.antibodies()}
-        self.assertEqual((states.pop(new), list(states.values())), ("observing", ["retired"]))
-        self.clock.now += self.engine.config["learning"]["observe_seconds"] + 1
-        self.assertEqual(defender._handle("cycle", {})["promoted"], [new])
+        # What was sent while the first version observed is on record, so the second one need not wait for another day.
+        self.assertEqual((done["promoted"], states.pop(new), list(states.values())), ([new], "active", ["retired"]))
         self.assertIn("a wide range hands out", second.calls[-1]["prompt"])         # it still says what the rule is for
         self.engine.reload()
         self.assertTrue(self.engine.evaluate(http_event("GET", "/loans/export?reach=all", {}, "", "203.0.113.9")).blocked)
         self.assertFalse(self.engine.evaluate(http_event("GET", "/loans/export?reach=allotment", {}, "", "203.0.113.9")).blocked)
+
+    def in_force(self, *reviews):
+        """A foreseen rule that took effect although it refuses what people do on other days."""
+        writer = Writer()
+        self.engine.store.put(experience.PLAYBOOK, {**experience.blank(), "guide": LONG + "\nrefuse all.*"})
+        defender = Defender(self.engine, roster=team(writer, Scripted("second", [{"requests": []}, {"agree": True, "why": "fine"}, *reviews])))
+        experience.foresee(defender)
+        self.clock.now += self.engine.config["learning"]["observe_seconds"] + 1
+        (old,) = defender._handle("cycle", {})["promoted"]
+        self.engine.store._run("UPDATE antibodies SET rule=json_set(rule, '$.scope', 'untrusted') WHERE id=?", (old,))
+        self.engine.reload()
+        return defender, writer, old
+
+    def regulars(self, defender, *people):
+        for n in people:
+            who = "192.0.2.%d" % n
+            for _ in range(40):
+                self.engine.feedback(self.engine.evaluate(http_event("GET", "/loans/list", {}, "", who)).event_id, status=200)
+                self.clock.now += 60
+            self.assertFalse(self.engine.evaluate(http_event("GET", "/loans/export?reach=allotment", {}, "", who)).blocked)
+
+    def test_a_rule_in_force_that_regulars_keep_running_into_is_written_again(self):
+        defender, writer, old = self.in_force({"agree": True, "why": "narrow enough"})
+        better, asked = found("/loans/export", "^reach=all$"), []
+        writer.complete = lambda system, prompt, **kw: asked.append(prompt) or json.dumps({"rule": better["rule"], "must_allow": []})
+        self.regulars(defender, 41)
+        self.assertEqual(defender._handle("cycle", {})["corrected"], [])        # one person may be an intruder with patience
+        self.regulars(defender, 42)
+        newcomer = lambda reach: self.engine.evaluate(http_event("GET", "/loans/export?reach=" + reach, {}, "", "203.0.113.%d" % len(reach))).blocked
+        self.assertTrue(newcomer("allotment"))
+        (new,) = defender._handle("cycle", {})["corrected"]
+        self.assertIn("2 people with a clean history", asked[0])
+        self.assertIn("reach=allotment", asked[0])
+        self.assertEqual([self.engine.store.antibody(i)["state"] for i in (old, new)], ["retired", "active"])
+        self.engine.reload()
+        self.assertEqual((newcomer("allotment"), newcomer("all")), (False, True))
+
+    def test_a_correction_that_changes_nothing_or_that_nobody_agrees_to_leaves_the_rule_in_force(self):
+        for answer, review in ((found("/loans/export", "^reach=allo")["rule"], []), (None, []), (found("/loans/export", "^reach=all$")["rule"], [{"agree": False, "why": "no"}] * 4)):
+            defender, writer, old = self.in_force(*review)
+            writer.complete = lambda system, prompt, **kw: json.dumps({"rule": answer, "must_allow": []})
+            self.regulars(defender, 41, 42)
+            defender._handle("cycle", {})
+            self.assertEqual(self.engine.store.antibody(old)["state"], "active")
+            self.assertEqual(defender._handle("cycle", {})["corrected"], [])    # the same requests are no reason to ask again
+            self.setUp()
 
     def test_a_regular_who_does_the_same_narrows_a_foreseen_rule_and_five_end_it(self):
         self.engine.store.put(experience.PLAYBOOK, {**experience.blank(), "guide": LONG + "\nrefuse all"})

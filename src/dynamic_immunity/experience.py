@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import weak_spots
+from .events import more, unusual_headers
 from .defender import prompts
 from .defender.providers import ProviderError, extract_json
 from .immune import lifecycle
@@ -35,14 +36,26 @@ EACH, SHOWN = 24, 12    # ordinary requests of one page on record, and shown to 
 RULES = 24              # rules written for one service
 ODD = 100               # strange but harmless requests for one service
 GUIDE = 9000            # characters
+TRIES = 2               # rewrites of the guide in one lesson
 WORSE = .01             # share of ordinary requests that a new guide may refuse more than the old one
-FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "_respelled")
+FIELDS = ("method", "path", "path_clean", "path_template", "query", "target", "body", "route", "args", "param_names", "content_type", "length", "headers", "lines", "_respelled", "_more")
 PLAYBOOK, FORESEEN = "experience_playbook", "experience_foreseen"
 
 
 # ── what a service went through ───────────────────────────
 def text(view: dict[str, Any]) -> str:
-    return f"{view.get('method', '')} {view.get('target', '')} {view.get('body') or ''}".strip()
+    chosen = "; ".join("%s: %s" % pair for pair in sorted(unusual_headers(view).items()))
+    lines = ", ".join(view.get("lines") or ())
+    return f"{view.get('method', '')} {view.get('target', '')} {view.get('body') or ''}".strip() + (f" [headers {chosen}]" if chosen else "") + \
+        (f" [line breaks in {lines}]" if lines else "")
+
+
+def trimmed(view: dict[str, Any]) -> dict[str, Any]:
+    """What of a request a case keeps: what rules look at, without the address and with the unusual headers only."""
+    out = {k: view[k] for k in FIELDS if k in view}
+    out["headers"] = unusual_headers(view)
+    out.setdefault("_more", more(view.get("args") or (), str(view.get("body") or "")))
+    return out
 
 
 def ordinary(engine: Any) -> list[dict[str, Any]]:
@@ -55,7 +68,7 @@ def ordinary(engine: Any) -> list[dict[str, Any]]:
         page, key = capability(view), text(view)
         if page and key not in out and pages.get(page, 0) < EACH:
             pages[page] = pages.get(page, 0) + 1
-            out[key] = {k: view[k] for k in FIELDS if k in view}
+            out[key] = trimmed(view)
     return list(out.values())
 
 
@@ -63,8 +76,8 @@ def case(engine: Any, name: str) -> dict[str, Any]:
     """What this guard kept about its service. It holds recorded requests, so it stays with the operator."""
     harm = []
     for spot in weak_spots.listing(engine):
-        requests = [{"view": {**{k: r["view"][k] for k in FIELDS if k in r["view"]}, "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"]}
-                    for r in spot["requests"] if r["passed"]]
+        requests = [{"view": {**trimmed(r["view"]), "_respelled": r["respelled"]}, "respelled": r["respelled"], "answer": r["answer"],
+                     "withheld": bool(r.get("withheld"))} for r in spot["requests"] if r["passed"]]
         if requests and spot["state"] not in ("dismissed", "cleared"):
             harm.append({**{k: spot.get(k, "") for k in ("page", "kind", "title", "why")}, "requests": requests})
     rules = [{k: record["rule"][k] for k in ("title", "match")} for record in engine.store.antibodies(states=("active",))
@@ -86,7 +99,8 @@ def _harm(one: dict[str, Any], requests: list[dict[str, Any]] | None = None, lim
     lines = ["- on %s (%s): %s. %s" % (wrap(one["page"], 120), weak_spots.KINDS.get(one["kind"], one["kind"]), wrap(one["title"], 200), wrap(one["why"], 500))]
     for request in (one["requests"] if requests is None else requests)[:limit]:
         spelled = ", sent in another spelling: " + wrap(", ".join(request["respelled"]), 100) if request["respelled"] else ""
-        lines.append("    %s%s%s" % (wrap(text(request["view"]), 300), ", answer of %d bytes" % request["answer"] if request["answer"] else "", spelled))
+        lines.append("    %s%s%s%s" % (wrap(text(request["view"]), 300), ", answer of %d bytes" % request["answer"] if request["answer"] else "", spelled,
+                                       ", served by the application and held back only because of what the answer said" if request.get("withheld") else ""))
     return "\n".join(lines)
 
 
@@ -209,12 +223,15 @@ def blank() -> dict[str, Any]:
     return {"format": FORMAT, "guide": prompts.GUIDE_SEED, "generation": 0, "cases": [], "sat": [], "history": []}
 
 
-def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any], tries: int = 2) -> dict[str, Any]:
-    """One generation: meet a case with the present guide, rewrite the guide from all cases, and keep the better one."""
+def study(roster: Any, playbook: dict[str, Any], new: dict[str, Any], tries: int = TRIES) -> dict[str, Any]:
+    """One generation: meet a case with the present guide, rewrite the guide from all cases, and keep the better one.
+
+    A service that was attacked again has one case, the newer, which holds what the older did."""
     if "odd" not in new:
         new = {**new, "odd": odd(roster, new["ordinary"])}
-    guide, cases = playbook["guide"], [*playbook["cases"], new][-KEPT:]
-    sat = [*playbook["sat"], sit(roster, guide, new)][-KEPT:]
+    others = [n for n, one in enumerate(playbook["cases"]) if one["service"] != new["service"]]
+    guide, cases = playbook["guide"], [*(playbook["cases"][n] for n in others), new][-KEPT:]
+    sat = [*(playbook["sat"][n] for n in others), sit(roster, guide, new)][-KEPT:]
     record: dict[str, Any] = {"service": new["service"], "met": {k: sat[-1][k] for k in ("left", "of", "refused", "ordinary")}, "before": total(sat), "tried": [], "adopted": False}
     note = ""
     for _ in range(tries):

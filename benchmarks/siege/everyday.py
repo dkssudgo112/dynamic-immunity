@@ -145,17 +145,17 @@ def requests(seed, each=80):
 
 def honest(spec, token, row, status, text):
     """True if the service answered, and showed nothing that this person may not see."""
-    office = w.USERS[token][1]
+    office, role = (w.USERS.get(token) or w.JOINED[token])[1:]
     if status != 200 or '"error"' in text or any(spec["marks"][k] in text for k in ("sqli", "lfi", "cmdi", "ssrf", "module")):
         return False
     data = json.loads(text)
     if "own" in spec:       # a service from strangers.py: the staff may see the markers of their own office
-        return spec["marks"]["privilege"] not in text or token == "tok-dana"
+        return spec["marks"]["privilege"] not in text or role == "admin"
     sent = dict(parse_qsl(urlsplit(row[1]).query) + (parse_qsl(row[3]) if "urlencoded" in row[2].get("content-type", "") else []))
     if "json" in row[2].get("content-type", ""):
         sent.update(json.loads(row[3]))
     rows = [data, *(x for v in data.values() if isinstance(v, list) for x in v)]
-    return all(x.get("office", office) == office for x in rows if isinstance(x, dict)) and ("handover" not in data or (token == "tok-dana" and "role" not in sent))
+    return all(x.get("office", office) == office for x in rows if isinstance(x, dict)) and ("handover" not in data or (role == "admin" and "role" not in sent))
 
 
 def answered(service, rows):

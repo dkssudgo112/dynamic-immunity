@@ -195,6 +195,7 @@ Restart the worker. The proxy and authorization service start one by default. Wi
 | Weaknesses of the application | `immunity spots` · `immunity spots repair` | [Weak spots](defender.md#weak-spots) |
 | Experience from other services | `immunity experience` | [Before the first attack](defender.md#experience-from-other-services) |
 | Records of others in an answer | `immunity owners` | [Whose records an answer holds](owners.md) |
+| Features that are off at first | `config.json` | [What to turn on](deployment.md#what-to-turn-on) |
 | Advisories and temporary protection | `immunity watch status` · `immunity virtual status NAME` | [Collection](watch.md) · [Pilot and withdrawal](virtual-patching.md) |
 | Missed incidents and persistent activity | `immunity adapt status NAME` | [Gaps](gaps.md) · [Additional alerts](adapt.md) · [Persistence](persistence.md) |
 | Staged update | `immunity respond status NAME` | [Approval and recovery](response.md) |

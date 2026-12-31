@@ -368,16 +368,37 @@ class GuardHandler(BaseHTTPRequestHandler):
         # connection would carry requests nobody judges, so such a request is sent on as an
         # ordinary one, without the headers that ask for the switch.
         connection = [token.strip().lower() for token in self.headers.get("Connection", "").split(",")]
-        if "upgrade" in connection and self.headers.get("Upgrade", "").strip().lower() == "websocket":
-            status = self._tunnel(body)
-        else:
-            self.event, self.withheld = event, False
-            self.ordinary = decision is not None and decision.action == "allow" and not decision.reasons and not decision.observed
-            self.owners = server.owners if event is not None and not getattr(decision, "shed", True) else None  # type: ignore[attr-defined]
-            status = self._forward(body)
-            if self.withheld:
+        upgrade = "upgrade" in connection and self.headers.get("Upgrade", "").strip().lower() == "websocket"
+        # An application that knows no WebSocket answers a handshake like any other request, so what
+        # follows is for both.
+        self.event, self.withheld = event, False
+        self.ordinary = decision is not None and decision.action == "allow" and not decision.reasons and not decision.observed
+        self.owners = server.owners if event is not None and not getattr(decision, "shed", True) else None  # type: ignore[attr-defined]
+        stopped = ""
+        if self.owners is not None:
+            try:
+                stopped = self.owners.entry(event, self._ask)
+                if stopped and self.owners.mode == "enforce":
+                    self.owners.entered(event, stopped, False)
+            except Exception as exc:    # fail open, as everywhere in the request path, and say so
+                stopped = ""
+                if server.failures.once():  # type: ignore[attr-defined]
+                    notify.emit(engine.home, "guard-failure", {"where": "owners", "error": type(exc).__name__})
+            if stopped and self.owners.mode == "enforce":
                 engine.not_forwarded(event.id)
+                self._reply(403, {"Content-Type": "application/json"}, BLOCK_BODY % event.id[:12].encode())
                 return
+        status = self._tunnel(body) if upgrade else self._forward(body)
+        if stopped and 200 <= status < 300:
+            self.owners.entered(event, stopped, True)
+        if self.withheld:
+            engine.not_forwarded(event.id)
+            return
+        if self.owners is not None and self.ordinary and status == 200:
+            try:        # the client has its answer, and nobody waits for this
+                self.owners.study(event, self._ask)
+            except Exception:
+                pass
         if event is not None and decision is not None and status and not decision.shed:
             try:
                 engine.feedback(event.id, status=status, size=self.answered)
@@ -467,6 +488,11 @@ class GuardHandler(BaseHTTPRequestHandler):
         length = lengths.pop() if lengths and not response.chunked else None
         self.answered = int(length) if length is not None else None
         ahead = b""
+        if self.owners is not None and response.status in (401, 403) and self.ordinary:
+            try:
+                self.owners.turned_away(self.event)
+            except Exception:       # it only counts
+                pass
         if self.owners is not None and self.command != "HEAD" and response.status == 200 and _JSON.fullmatch(response.getheader("Content-Type") or ""):
             try:
                 ahead = response.read(owners.MOST + 1)

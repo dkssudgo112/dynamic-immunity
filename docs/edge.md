@@ -63,6 +63,7 @@ client -> immunity-edge proxy -> application
 - **What reaches the application is written anew** from what was parsed, with one `Content-Length` and no `Transfer-Encoding`. A header that came more than once is one line, for the guard and for the application.
 - **Bytes pass unread only for a WebSocket**, and only once the application has answered 101. Any other protocol switch is not passed on: after it the connection would carry requests nobody reads.
 - **The application's answer is read strictly too.** One that cannot be read in one way is 502, and one that is cut short closes the client's connection.
+- **Answers are read for owners and administrators** if [`server.owners.mode`](owners.md) is on, on the same tables of the store as in Python. What was found goes to `edge/crossings.jsonl`, and the Python side keeps the list of weak spots from it. The mode is read when the edge starts.
 - **Connections to the application are kept** and used again (`--idle-upstream`, 64).
 - **A request over 8 MB is answered 413.** The proxy reads a request whole before it judges it. `server.max_inspect_bytes` (1 MB) of the body are handed to the reader.
 - **The counters** are asked for with a target that is no path, from the same machine: `curl --request-target immunity:edge http://127.0.0.1:8080`. Every path belongs to the application, and the port is the one clients reach.
@@ -127,6 +128,7 @@ This is strong evidence, and it is evidence. What would turn a difference into a
 - `immunity.db`: the store, as the Python engine reads and writes it. The edge does not create or change its layout; Python does, when it opens it.
 - `alerts.jsonl`: appended to, as by the Python engine.
 - `edge/shadow.jsonl`: the requests written down for comparison.
+- `edge/crossings.jsonl`: answers that were not for whoever asked (`server.owners`).
 
 ### Limits of the edge that judges
 

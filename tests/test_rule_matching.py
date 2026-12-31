@@ -235,7 +235,8 @@ class PatternsThatAreRefused(unittest.TestCase):
 
     def test_what_stays_allowed(self):
         for pattern in (r"\bselect\b", r"page=(?!1\b)\d+", r"(?<=id=)\d+", r"(?i)union\s+select", r"\\N\{x\}", r"a\+\+b",
-                        r"(?P<word>\w+)-\d{2,4}", r"[\w.+-]+@example\.test$"):
+                        r"(?P<word>\w+)-\d{2,4}", r"[\w.+-]+@example\.test$",
+                        *("^slot=.{%d,}$" % n for n in range(1, 50))):       # the parser gives its operations small numbers too
             self.assertIsNone(regex_problem(pattern), pattern)
 
     def test_a_rule_with_such_a_pattern_is_not_loaded(self):

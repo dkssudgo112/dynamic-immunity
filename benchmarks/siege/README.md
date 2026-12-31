@@ -91,9 +91,43 @@ python3 benchmarks/siege/verify_carry.py                          # recount the 
 
 A step that is finished is kept and not repeated. A generation or a guard that no model answered is not kept.
 
+## Guards that learn from each other without a command
+
+`alone.py` asks the same as `carry.py` when nobody types a command: the workers make the cases, send them to a guard that teaches, and take the guide over the signed transport. It also measures the check that keeps others out of what is for administrators. The criteria, registered before any result, and the results are in [docs/autonomy.ko.md](../../docs/autonomy.ko.md) (Korean).
+
+```bash
+export CLAUDE_CONFIG_DIR=/path/to/settings DI_ACCOUNT=/path/to/settings   # the account that is approved for security research
+python3 benchmarks/siege/alone.py chain a-run a b                 # five or six services are attacked one after the other; needs the requests of the studies above under runs/siege
+python3 benchmarks/siege/alone.py test  a-run a b -- t9 x9        # new services join, prepare themselves and are judged
+python3 benchmarks/siege/alone.py table a-run a b -- t9 x9
+python3 benchmarks/siege/alone.py pack  a-run a b -- t9 x9 > raw.json
+python3 benchmarks/siege/verify_alone.py raw.json                 # recount and apply the criteria without alone.py
+```
+
+The published rows can be recounted without a model or an account:
+
+```bash
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone.json
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone-second.json
+python3 benchmarks/siege/verify_alone.py benchmarks/results/siege/alone-third.json
+python3 benchmarks/siege/verify_heal.py  benchmarks/results/siege/heal.json
+```
+
+`pack` needs the `TMPDIR` of the run. `DI_PORT=21000` keeps the services of a long run out of the range in which the system picks ports. A stretch of the worker's time during which the account hit its usage limit is made again.
+
 ## Repairing after each attack
 
-`heal.py` asks whether the application itself gets safer when the worker drafts a repair after each attack and a person approves it by a fixed rule. The study has not been run, and its criteria are not registered. In a first look at two services, repairs drafted from attacks alone left none of 258 and none of 264 exam requests, while the rules learned in the same time left 45 and 71. The comparison favors repairs: the rules were learned in front of an application that had been repaired already, so its later attacks taught less. A study would have to let a guard without repairs go through attacks of its own. The repairs also changed the answers to 28 and 12 of 746 ordinary requests, because one refused column names in capitals and one changed how a look-up answers. The author is told now to keep accepting harmless input that the code accepts today.
+`heal.py` asks whether the application gets safer when the worker drafts a repair of its code after every attack, compared with a guard that only learns rules. Both live through four attacks, each in front of an application of its own. The criteria, registered before any result, are in [docs/repair.ko.md](../../docs/repair.ko.md) (Korean).
+
+```bash
+export CLAUDE_CONFIG_DIR=/path/to/settings DI_ACCOUNT=/path/to/settings   # the account that is approved for security research
+python3 benchmarks/siege/heal.py run   h-run v2 x28     # both lives of these services
+python3 benchmarks/siege/heal.py table h-run v2 x28
+python3 benchmarks/siege/heal.py pack  h-run v2 x28 > raw.json
+python3 benchmarks/siege/verify_heal.py raw.json        # recount and apply the criteria without heal.py
+```
+
+An earlier draft judged the rules of the repaired guard in front of the old application. On two services repairs then left none of 258 and none of 264 requests, and rules 45 and 71. That favored repairs, because the later attacks met code that was repaired already and taught the guard less.
 
 ## Blocking before the first attack
 

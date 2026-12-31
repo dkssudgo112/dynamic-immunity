@@ -703,13 +703,15 @@ immunity respond status NAME [--case ID] [--html FILE]
 
 다른 서비스가 공격을 겪으며 배운 내용을 이 서비스에 미리 적용합니다. 소스는 필요하지 않습니다.
 
-`immunity experience [OPTIONS] [{show,case,learn,save,use,foresee}] [FILE ...]`
+`immunity experience [OPTIONS] [{show,status,case,learn,save,use,foresee,serve}] [FILE ...]`
 
 | 옵션 | 동작과 값 |
 |---|---|
 | `--name NAME` | 사례에 적을 서비스 이름 |
+| `--listen HOST:PORT` | `serve`에서 다른 서비스가 접속할 주소 · 기본값 `127.0.0.1:9293` |
+| `--certfile FILE` · `--keyfile FILE` | `serve`에서 HTTPS 사용 |
 
-`case FILE`은 이 서비스가 겪은 일을 파일로 저장합니다. `learn FILE...`은 이런 사례를 보고 규칙 작성 지침서를 고친 뒤 더 나은 쪽을 남깁니다. 지침서는 `show`로 확인하고, `save FILE`과 `use FILE`로 다른 서비스에 옮깁니다. `foresee`를 실행하면 AI가 이 서비스의 정상 요청과 지침서로 규칙을 씁니다. 새 규칙은 관찰부터 시작합니다. 사례 파일에는 기록된 요청이 들어 있으므로 회사 밖으로 내보내지 마세요. [동작 방식](defender.md#experience-from-other-services)(영문)
+`case FILE`은 이 서비스가 겪은 일을 파일로 저장합니다. `learn FILE...`은 이런 사례를 보고 규칙 작성 지침서를 고친 뒤 더 나은 쪽을 남깁니다. 지침서는 `show`로 확인하고, `save FILE`과 `use FILE`로 다른 서비스에 옮깁니다. `foresee`를 실행하면 AI가 이 서비스의 정상 요청과 지침서로 규칙을 씁니다. 새 규칙은 관찰부터 시작합니다. [`experience.auto`](defender.md#by-itself)를 켜면 작업자가 이 과정을 스스로 합니다. 지침서를 관리할 서버에서 `serve`를 실행해 두면 다른 서비스가 사례를 보내고 지침서를 받아 갑니다. 주고받은 내역은 `status`에 나옵니다. 사례 파일에는 기록된 요청이 들어 있으므로 회사 밖으로 내보내지 마세요. [동작 방식](defender.md#experience-from-other-services)(영문)
 
 ### `owners`
 

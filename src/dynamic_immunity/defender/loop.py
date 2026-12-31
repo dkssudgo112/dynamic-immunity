@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .. import dreaming, experience, knowledge, notify, owners, project, weak_spots
+from .. import dreaming, experience, knowledge, lessons, notify, owners, project, weak_spots
 from ..engine import Engine
 from ..immune import lifecycle, synthesize, unnoticed
 from ..immune.verify import _view as stored, capability, example_view
@@ -45,7 +45,7 @@ DEFAULTS = {
     "timers": {"cycle": 60, "patrol": 900, "sensors": 60, "drill": 21600, "feed": 3600,
                "arena": 86400, "dream": 21600, "evolve": 21600},
 }
-MAX_REWRITES = 2           # of one rule, after that it stays under observation
+MAX_REWRITES = 3           # of one rule, after that it stays under observation
 UNREADABLE = "gave an unreadable answer"
 SKIP_DIRS = project.SKIP | {"vendor", ".next", "target", ".tox", ".mypy_cache"}
 PRIORITY = ("requirements", "pyproject", "package.json", "go.mod", "gemfile", "pom.xml", "dockerfile", "compose",
@@ -116,14 +116,18 @@ class Defender:
         if engine.config.get("virtual_patches"):
             timers["virtual-patch"] = 60
         self.settings["timers"] = {**timers, **((engine.config.get("defender") or {}).get("timers") or {})}
+        if lessons.settings(engine)["auto"]:
+            timers["experience"] = 900
         if not dreaming.enabled(engine):
             self.settings["timers"]["dream"] = 0
         self.owner = owner or f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._author = ""
         self._objections: dict[str, str] = {}
-        self._repair_due = False
+        self._observed: dict[str, float] = {}       # since when a rule had observed when the reviewer held it back
+        self._repair_due = self._study_due = False
         self._mending: threading.Thread | None = None
         self._counting = threading.Lock()
+        self._studied: dict[str, Any] = {}
 
     # ── scheduling ────────────────────────────────────────
     def setup(self) -> None:
@@ -138,6 +142,8 @@ class Defender:
             self.engine.store._run("DELETE FROM timers WHERE name = 'advisory-watch'")
         if "defense-review" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'defense-review'")
+        if "experience" not in self.settings["timers"]:
+            self.engine.store._run("DELETE FROM timers WHERE name = 'experience'")
         if "virtual-patch" not in self.settings["timers"]:
             self.engine.store._run("DELETE FROM timers WHERE name = 'virtual-patch'")
         for name, every in self.settings["timers"].items():
@@ -154,6 +160,7 @@ class Defender:
         from .. import edge
         try:
             edge.verify(self.engine, self.engine.home / edge.DIR_NAME / edge.SHADOW_NAME)
+            edge.crossings(self.engine, self.engine.home / edge.DIR_NAME / edge.CROSSINGS_NAME)
         except Exception as exc:
             notify.emit(self.engine.home, "guard-failure", {"where": "edge-verify", "error": type(exc).__name__})
 
@@ -165,21 +172,31 @@ class Defender:
             return {"skipped": "another worker holds the inbox"}
         with self.inbox.heartbeat(self.owner):
             summary = self._drain(max_items)
-        if self._repair_due:
+        if self._repair_due or self._study_due:
             self.inbox.release(self.owner)      # so that another worker sees to what comes in meanwhile
+            repair = self._repair_due
             result = self.mend()
-            for handled in (h for h in summary["handled"] if h["kind"] == "repair"):
-                handled["result"] = result
+            for handled in summary["handled"]:
+                if handled["kind"] == "repair" and repair:
+                    handled["result"] = result
+                elif handled["kind"] == "experience":
+                    handled["aside"] = self._studied
         return summary
 
     def mend(self) -> dict[str, Any]:
-        """Draft the repairs that are due. That takes minutes to hours, so it runs beside the inbox and not in it."""
-        self._repair_due = False
-        try:
-            return weak_spots.repair(self)
-        except Exception as exc:
-            notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
-            return {"error": f"{type(exc).__name__}: {exc}"}
+        """Draft the repairs that are due, and learn. That takes minutes to hours, so it runs beside the inbox and not in it."""
+        repair, study = self._repair_due or not self._study_due, self._study_due
+        self._repair_due = self._study_due = False
+        result: dict[str, Any] = {}
+        if study:
+            self._studied = lessons.aside(self)
+        if repair:
+            try:
+                result = weak_spots.repair(self)
+            except Exception as exc:
+                notify.emit(self.engine.home, "guard-failure", {"where": "repair", "error": type(exc).__name__})
+                result = {"error": f"{type(exc).__name__}: {exc}"}
+        return result
 
     def _drain(self, max_items: int) -> dict[str, Any]:
         summary: dict[str, Any] = {"fired": self.inbox.due(), "queued": self._queue_incidents(), "handled": []}
@@ -261,7 +278,7 @@ class Defender:
                                 configured = True
                             if configured:
                                 self._drain(3)
-                                if self._repair_due and not (self._mending and self._mending.is_alive()):
+                                if (self._repair_due or self._study_due) and not (self._mending and self._mending.is_alive()):
                                     self._mending = threading.Thread(target=self.mend, name="immunity-repair", daemon=True)
                                     self._mending.start()
                         delay = interval
@@ -382,6 +399,9 @@ class Defender:
                 # its examples or force a model call by triggering this job.
                 self.inbox.put("adapt", source=f"adapt:{int(self.engine.clock() // 60)}")
             self._queue_repair()
+            # What the guard went through waits while something is being investigated. This was the last of it.
+            if lessons.settings(self.engine)["auto"] and lessons.settled(self.engine, self.engine.store.get(lessons.STATE, {})):
+                self.inbox.put("experience", source=f"experience:{payload['incident']}:{int(self.engine.clock())}")
             return result
         if kind == "cycle":
             if any(isinstance(c, dict) and c.get("arena_response")
@@ -390,7 +410,18 @@ class Defender:
                 arena_memory.request_reviews(self.engine, self.outbox, urgent_only=True)
             self._objections = {}
             changed = lifecycle.cycle(self.engine, reviewer=self._promotion_reviewer())
+            changed["corrected"] = self.correct()
             changed["refined"] = [new for old, why in self._objections.items() if (new := self.refine(old, why))]
+            # A rewrite was replayed against everything that was sent while its predecessor observed. It goes back to the reviewer at once:
+            # one word that a second model objects to would leave a page without the rest of the rule for another day.
+            due = changed["corrected"] + changed["refined"]
+            while due:
+                self._objections = {}
+                for one in due:
+                    for what, ids in lifecycle.cycle(self.engine, reviewer=self._promotion_reviewer(), only=one).items():
+                        changed[what] += [i for i in ids if i not in changed[what]]
+                due = [new for old, why in self._objections.items() if (new := self.refine(old, why))]
+                changed["refined"] += due
             weak_spots.review(self.engine)
             self._queue_repair()
             from .. import outcomes
@@ -420,6 +451,8 @@ class Defender:
             return changed
         if kind == "patrol":
             return self.patrol()
+        if kind == "experience":
+            return lessons.turn(self)
         if kind == "repair":
             self._repair_due = True
             return {"started": True}
@@ -588,15 +621,15 @@ class Defender:
         return hyper.train(self.engine, authors.Route(providers, reserve), require_forecast=True)
 
     # ── budget ────────────────────────────────────────────
-    def _spend(self) -> bool:
+    def _spend(self, runs: int = 1) -> bool:
         day = time.strftime("%Y-%m-%d")
         with self._counting:        # a repair spends beside the inbox
             used = self.engine.store.get("defender_runs", {})
             if used.get("day") != day:
                 used = {"day": day, "runs": 0}
-            if used["runs"] >= int(self.settings["daily_runs"]):
+            if used["runs"] + runs > int(self.settings["daily_runs"]):
                 return False
-            used["runs"] += 1
+            used["runs"] += runs
             self.engine.store.put("defender_runs", used)
         return True
 
@@ -829,14 +862,44 @@ class Defender:
             return None, why
         if not agreed:
             self._objections[record["id"]] = why
+            self._observed[record["id"]] = record["observe_started"]
         return agreed, why
+
+    def correct(self) -> list[str]:
+        """Have rules in force rewritten that several people with a clean history keep running into. Returns the new ones.
+
+        Such a rule lets these people through and still refuses the next newcomer who does the same. One of them may be an intruder
+        with patience. So it is their requests that count, which a model reads, and the rewrite has to pass a second one."""
+        out, store, learning = [], self.engine.store, self.engine.config["learning"]
+        if not learning["enabled"] or not self.roster.usable("investigate") or self._promotion_reviewer() is None:
+            return out
+        waiting = {record["rule"].get("_replaces") for record in store.antibodies(states=("observing",))}
+        for record in store.antibodies(states=("active",)):
+            rule = record["rule"]
+            if record["origin"] not in ("survey", "defender") or record["id"] in waiting or not record["benign_matches"] or rule.get("_contract") or "_arena_response" in rule:
+                continue
+            met = store.sightings(record["id"], max(record["created"], float(rule.get("_corrected", 0))), 40, "spared")
+            people = {row["principal"] for row in met}
+            if len(people) < max(2, int(learning["clean_quorum"])):
+                continue
+            with store.atomic():
+                latest = store.antibody(record["id"])
+                if not latest or latest["state"] != "active":
+                    continue
+                latest["rule"]["_corrected"] = self.engine.clock()      # only what is sent from now on asks again
+                store.save_antibody(latest)
+            if new := self._reword(record, "The rule is in force. Since then %d people with a clean history have sent %d requests that it matches. They were let through, "
+                                   "but newcomers who send the same are refused." % (len(people), len(met)), met):
+                out.append(new)
+        return out
 
     def refine(self, antibody_id: str, objection: str) -> str:
         """Rewrite a rule the reviewer held back, from the objection and the requests it has met.
 
         A rule written before any attack has to guess what one looks like, and one written from an attack can still
-        catch ordinary text. Both are often a little too wide. The rewrite is a new rule from recorded requests: it passes every check again, observes again and is reviewed again. The
-        first version is withdrawn only when the rewrite is accepted. Returns the new rule's id, or "".
+        catch ordinary text. Both are often a little too wide. The rewrite is a new rule from recorded requests: it passes every check again, also
+        against what was sent while the first version observed, and is reviewed again. The first version is withdrawn only when the rewrite is
+        accepted. Returns the new rule's id, or "".
 
         It keeps the origin. It is still about a weakness of this application, which is not for a vaccine pack,
         and it refuses nobody before the second model has agreed (``learning.contain_while_observing``).
@@ -869,20 +932,21 @@ class Defender:
             return ""
         better = {**answer["rule"], "title": rule["title"], "surface": record["surface"]}
         outcome = lifecycle.propose(self.engine, better, origin=record["origin"], rewrites=int(record["rule"].get("_rewrites", 0)) + 1, evidence=attacks, author=reply.provider,
+                                    observed_since=self._observed.pop(antibody_id, 0.0), replaces=str(record["rule"].get("_replaces", "")),
                                     note=f"rewritten from {antibody_id} after review: {objection}"[:300])
         if outcome["accepted"] and outcome["id"] != antibody_id and lifecycle.supersede(self.engine, antibody_id, outcome["id"]):
             return outcome["id"]
         return ""
 
-    def _reword(self, record: dict[str, Any], objection: str) -> str:
-        """Rewrite a rule that was written ahead of any attack from the objection alone.
+    def _reword(self, record: dict[str, Any], objection: str, spared: list[dict[str, Any]] | None = None) -> str:
+        """Rewrite a rule that was written ahead of any attack from the objection alone, or one in force from the ordinary requests it meets.
 
         Waiting for a match would mean waiting for the first attack, and the objection usually names what is wrong."""
         store = self.engine.store
         if not self._spend():
             return ""
         rule = {k: v for k, v in record["rule"].items() if k in ("title", "surface", "match", "action", "danger")}
-        met = store.sightings(record["id"], record["created"], 12)
+        met = spared[:12] if spared else store.sightings(record["id"], record["created"], 12)
         try:
             reply = self.roster.ask("investigate", prompts.REWORD_SYSTEM, json.dumps(
                 {"rule": rule, "guards": self._weakness(record), "objection": objection, "requests_it_matched": [describe_event(r) for r in met],
@@ -894,10 +958,20 @@ class Defender:
         if not isinstance(answer.get("rule"), dict) or not self.roster.gateway.grant(reply.provider, "propose"):
             return ""
         allow = answer.get("must_allow") if isinstance(answer.get("must_allow"), list) else []
-        outcome = lifecycle.propose(self.engine, {**answer["rule"], "title": rule["title"], "surface": record["surface"]}, origin=record["origin"],
-                                    evidence=[], preventive=True, foreseen=True, rewrites=int(record["rule"].get("_rewrites", 0)) + 1, author=reply.provider,
+        better = {**answer["rule"], "title": rule["title"], "surface": record["surface"]}
+        if spared:
+            try:
+                tested = Rule.from_dict({"id": "rewrite", **better})
+                if any(tested.matches(stored(row["payload"])) for row in spared):
+                    return ""           # nothing would be different for the people it is about
+            except (KeyError, TypeError, ValueError):
+                return ""
+        outcome = lifecycle.propose(self.engine, better, origin=record["origin"], evidence=record["evidence"], preventive=not record["evidence"],
+                                    foreseen=bool(record["rule"].get("_foreseen")), rewrites=1 if spared else int(record["rule"].get("_rewrites", 0)) + 1, author=reply.provider,
+                                    observed_since=self.engine.clock() - float(self.engine.config["learning"]["observe_seconds"]) if spared else self._observed.pop(record["id"], 0.0),
+                                    replaces=record["id"] if spared else str(record["rule"].get("_replaces", "")),
                                     must_allow=[x for x in allow if isinstance(x, (str, dict))][:12], note=f"rewritten from {record['id']} after review: {objection}"[:300])
-        if outcome["accepted"] and outcome["id"] != record["id"] and lifecycle.supersede(self.engine, record["id"], outcome["id"]):
+        if outcome["accepted"] and outcome["id"] != record["id"] and (spared or lifecycle.supersede(self.engine, record["id"], outcome["id"])):
             return outcome["id"]
         return ""
 

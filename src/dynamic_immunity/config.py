@@ -44,7 +44,7 @@ DEFAULTS: dict[str, Any] = {
         "max_inspect_bytes": 1048576,
         "sensitive_prefixes": ["/admin", "/login", "/api/auth", "/api/admin"],
         "tarpit_ms": 1500,
-        # Whose records the application hands out, learned from its JSON answers (Python proxy only). "off" reads no answers,
+        # Whose records the application hands out, learned from its JSON answers (by either proxy). "off" reads no answers,
         # "observe" learns and reports an answer with somebody else's records, "enforce" withholds it. See docs/owners.md.
         "owners": {"mode": "off"},
         "burst": {"requests": 60, "seconds": 10},
@@ -142,6 +142,8 @@ DEFAULTS: dict[str, Any] = {
         # still only observes clients in good standing. Off by default; see docs/arena.md.
         "contain_while_observing": False,
     },
+    # Experience from other services without anybody's hand; see docs/defender.md. "hub" is the guard that keeps the guide.
+    "experience": {"auto": False, "hub": "", "service": "", "cafile": "", "lessons_per_day": 2},
     "drill": {"interval_seconds": 6 * 3600, "variants": 6},
     "notify": {"min_stage": "quarantine"},
     # Notifications and approvals over Slack, Discord, Telegram and a generic webhook; see docs/channels.md.

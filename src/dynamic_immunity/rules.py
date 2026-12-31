@@ -50,6 +50,7 @@ SCALAR_OPS = (
 )
 LIST_OPS = ("has", "has_any", "has_all")
 MAX_REGEX_LEN = 400
+MAX_NESTING = 50        # groups inside groups of a pattern
 MAX_CONDITIONS = 24
 
 # Catches the usual shapes of catastrophic backtracking: a quantified group that
@@ -156,6 +157,8 @@ ALIASES = {"respelled": "_respelled"}
 
 def lookup(view: dict[str, Any], dotted: str) -> Any:
     """Resolve ``headers.user-agent`` style paths; missing fields give None."""
+    if dotted == "args" and isinstance(view, dict) and view.get("_more"):
+        return [*(view.get("args") or ()), *view["_more"]]
     current: Any = view
     for part in ALIASES.get(dotted, dotted).split("."):
         if isinstance(current, dict) and part in current:
@@ -282,6 +285,8 @@ def _disjunction(parts: tuple[Matcher, ...]) -> Matcher:
 def _getter(dotted: str) -> Callable[[Any], Any]:
     dotted = ALIASES.get(dotted, dotted)
     parts = dotted.split(".")
+    if dotted == "args":
+        return lambda view: lookup(view, dotted)
     if len(parts) == 1:
         def one(view: Any) -> Any:
             return view.get(dotted) if type(view) is dict else lookup(view, dotted)
@@ -504,13 +509,17 @@ _ONLY_PYTHON.pop(None, None)
 
 def _only_python_decides(parsed: Any) -> str | None:
     """Why a parsed pattern is refused, or None. Walks everything the parser nested."""
-    stack = [parsed]
+    stack = [(parsed, 0)]
     while stack:
-        item = stack.pop()
-        if isinstance(item, (list, tuple)) or type(item).__name__ == "SubPattern":
-            if isinstance(item, tuple) and item and item[0] in _ONLY_PYTHON:
+        item, depth = stack.pop()
+        nested = type(item).__name__ == "SubPattern"
+        if depth > MAX_NESTING:
+            return f"groups nested more than {MAX_NESTING} deep"
+        if isinstance(item, (list, tuple)) or nested:
+            # An operation is a number with a name. The first number of a plain pair may be a count: a{12,} is no backreference.
+            if isinstance(item, tuple) and item and type(item[0]) is type(_sre_constants.GROUPREF) and item[0] in _ONLY_PYTHON:
                 return _ONLY_PYTHON[item[0]]
-            stack.extend(item)
+            stack.extend((one, depth + nested) for one in item)
     return None
 
 

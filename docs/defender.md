@@ -58,7 +58,7 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
 | `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
-| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. After an objection the first match brings the next review, with the requests that matched | promote, hold, or rewrite the rule from the objection and observe again: a survey rule once it has met requests, a rule from an attack up to twice |
+| Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. A rewrite after an objection is reviewed again at once, because it was replayed against everything that was sent while the first version observed. Rules in force that at least two people with a clean history keep running into are looked at too | promote, hold, rewrite a rule from the objection up to three times, or replace a rule in force by one that leaves such ordinary requests alone |
 | A client has shown a weakness, with `patch.daily` set | draft a fix of the code, else an input contract for that page | request for approval |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
@@ -93,12 +93,47 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 - What failed once is tried again only after something new got through. When a repaired page gives way again, its spot opens again, and the next author reads that the first fix did not hold.
 - An author may find that the code withstands the requests. If any of them got through, the operator is told: one model has said so, after it had read what the client wrote.
 - The author reads the recorded requests as untrusted text. A model that may not see events gets neither the requests nor what another model wrote about them ([AI gateway](ai-gateway.md)).
+- The worker cannot tell from a request that the answer held somebody else's record. Set [`server.owners.mode`](owners.md) to `observe` or `enforce`, or such a weakness is neither listed nor repaired.
 
-Whether repairs stop more of the later attacks than learned rules do has not been measured yet.
+A [registered study](repair.ko.md) (Korean) on eight new services measured what this adds. After four attacks each, 155 instead of 1,898 requests reached their goal in the repaired applications without any guard. In front of them, learned rules and the ownership check had stopped nearly everything already, so the guard with repairs let as many adapted attacks through as the one without (57 and 58 of 1,333). A weakness that the guard had always stopped was not repaired by itself: `immunity spots repair ID` drafts a fix for it.
 
 ### Experience from other services
 
-A learned rule is tied to one page of one application, so it helps no other application. The people who build them often forget the same check again, though. `immunity experience` carries what one service went through over to the next one that the same operator runs, before anybody attacks it. The source is not needed.
+A learned rule is tied to one page of one application, so it helps no other application. The people who build them often forget the same check again, though. So what one service went through can protect the next one that the same operator runs, before anybody attacks it. The source is not needed.
+
+```mermaid
+flowchart LR
+    A["Service A is attacked"] --> C["Its worker makes a case<br/>once the attack has settled"]
+    C -->|signed exchange| T["The guard that teaches<br/>rewrites the guide"]
+    T --> Q{"Better on every case<br/>on record?"}
+    Q -->|No| K["The old guide stays"]
+    Q -->|Yes| G["New guide"]
+    G -->|signed exchange| B["The worker of service B<br/>writes rules from ordinary requests"]
+    B --> O["Observe for a day,<br/>then a second model"] --> P["Refuse"]
+```
+
+#### By itself
+
+Choose one guard to teach. It may protect a service as well. Give all guards the same secret, at least 32 characters, that is not the secret of a fleet:
+
+```bash
+export IMMUNITY_EXPERIENCE_TOKEN="$(openssl rand -hex 32)"
+```
+
+| Guard | `config.json` | Processes |
+|---|---|---|
+| Teacher | `"experience": {"auto": true}` | `immunity experience serve --listen 0.0.0.0:9293 --certfile hub.pem --keyfile hub.key` and `immunity defender run` |
+| Every service | `"experience": {"auto": true, "hub": "https://teacher.internal:9293", "service": "orders"}` | `immunity defender run`, as before |
+
+The worker then does the following every 15 minutes, and asks a model only when there is something to do.
+
+- **A case.** Once nothing new got through for the observation period and an hour, and every incident was looked at, it makes a case and sends it to the teacher. If the teacher is away, the case waits.
+- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`.
+- **Rules.** A service gets rules after its first ordinary day, again when the guide has changed (at most once a day), and once a week if it has new pages. A new service needs nothing but the address of the teacher.
+
+Without `hub` a guard teaches itself. `immunity experience status` shows what was sent, learned and written. Services get the guide only, never the cases of others. The teacher holds recorded requests of all of them, so protect it like the store.
+
+#### By hand
 
 | Step | Command | What happens |
 |---|---|---|
@@ -109,15 +144,15 @@ A learned rule is tied to one page of one application, so it helps no other appl
 
 - These rules pass the same checks as those of a survey: they observe for a day, must leave ordinary use alone, and a second model has to agree.
 - A writer checks a rule against the ordinary requests that come to its own mind. So a second model thinks of harmless requests that look strange, and a rule that refuses one of them goes back.
-- If the reviewer objects, the rule is rewritten at once instead of after the first match. If fewer than five clients in good standing did the same, the rule spares clients with a history and goes to the reviewer; five of them end it.
+- If the reviewer objects, the rule is rewritten and reviewed again at once instead of after the first match. If fewer than five clients in good standing did the same, the rule spares clients with a history and goes to the reviewer; five of them end it.
 - A guide is text from a model that has read what attackers wrote. It says only what to look for. No guide can switch a check off.
 - A case holds recorded requests. Keep it within your organization.
 
 What it adds is measured in [docs/experience.ko.md](experience.ko.md) (Korean).
 
-### Records of others
+### Records of others, and pages for administrators
 
-Somebody else's record asked for by its number looks like ordinary use. The Python proxy can learn from the answers whose records a page hands out, and withhold those of others. It is off by default: [Whose records an answer holds](owners.md).
+Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The Python proxy can learn from the answers whose records a page hands out and who is an administrator, and withhold what is not for the client. It is off by default: [Whose records an answer holds](owners.md).
 
 ## Its tools
 

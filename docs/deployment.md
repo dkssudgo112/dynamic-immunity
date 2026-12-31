@@ -166,6 +166,19 @@ immunity defender status
 
 See [defender.md](defender.md) for connecting models.
 
+### What to turn on
+
+Three features are off at first. Turn them on in this order, one at a time. With two providers connected, a second model reviews every rule, and a rule that at least two regular clients keep running into is written again.
+
+| Step | Setting | What it does | Before you turn it on |
+|---|---|---|---|
+| 1 | `server.owners.mode`: `observe` | Tells the worker when an answer holds records of others or content for administrators. No model is asked | Needs `immunity proxy`. Read its [limits](owners.md#what-to-know-before-turning-it-on) |
+| 2 | `server.owners.mode`: `enforce` | Withholds such answers | Look through `immunity spots` for ordinary work after a few days of `observe` |
+| 3 | `experience.auto`: `true` | Makes a case after an attack, improves the guide for writing rules and [shares it](defender.md#by-itself) with your other services | Choose one guard to teach. Models are asked more often |
+| 4 | `patch.daily`: 1 or more | Drafts a [fix of the code](#code-fixes) for a weakness that let requests through. A person approves it | Set `patch.test_command`. Without step 1, nobody notices that somebody read the records of others, so that is not repaired |
+
+What this adds was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
+
 ## Where the home directory lives
 
 `.immunity` holds the configuration, with the decoy credentials in it, and the database. `immunity init` writes a `.gitignore` for both. That keeps them out of a repository; it does not keep them from anything that is handed the application's working tree, and a testing agent that reads source reads untracked files too. On a server, put the home outside the application's tree and point to it with `IMMUNITY_HOME`.
