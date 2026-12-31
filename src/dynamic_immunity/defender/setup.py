@@ -11,6 +11,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
+from .. import sources
 from . import credentials
 from .catalog import ACTIONS, CLIS, DEFAULT_LIMITS, PRESETS, ROLES, check, discovery, endpoint, valid_id
 from .gateway import PROBE, Gateway, local_only, validate
@@ -18,6 +19,7 @@ from .providers import ProviderError, Roster
 
 MODES = ("off", "local", "routed")
 LIMITS = (*DEFAULT_LIMITS, "daily_tokens", "daily_usd")
+LONG, WIDE = 16384, 200_000     # what a review of the code takes
 
 
 def _list(raw):
@@ -289,6 +291,9 @@ def _edit(engine, args, *, interactive=False):
     cleanup = []
     try:
         _change(home, policy, args, cleanup)
+        if getattr(args, "long_answers", False):        # a review lists weak spots, rules and typical requests
+            policy["limits"]["max_output_tokens"] = max(LONG, policy["limits"].get("max_output_tokens", 0))
+            policy["limits"]["max_input_bytes"] = max(WIDE, policy["limits"].get("max_input_bytes", 0))
         if interactive:
             cfg = policy["profiles"][args.name]
             if args.list_models:
@@ -382,6 +387,18 @@ def wizard(engine):
     roles = _ask("Role group number or comma-separated roles", "1")
     roles = {"1": "triage,investigate,advisory", "2": "research", "3": "adapter", "4": "review",
              "5": "triage,investigate,advisory,research"}.get(roles, roles)
+    # Reading the code is a disclosure of its own, so the profile gets it only together with an answer to this.
+    source, folder = (engine.config.get("patch") or {}).get("source"), ""
+    reads = f"and {name} reads the code to find weak spots" + (" and drafts fixes" if choice in ("claude", "codex") else "")
+    if source:
+        reading = _yes(f"May {name} read the source code in {source}" + (" and draft fixes in a copy of it?" if choice in ("claude", "codex") else "?"), "yes")
+    else:
+        folder = sources.ask(reads, _ask)
+        reading = bool(folder)
+    if reading:
+        roles = ",".join(dict.fromkeys([*_list(roles), "survey", *(["patch"] if choice in ("claude", "codex") else [])]))
+        if choice in CLIS and choice not in ("claude", "codex"):        # reads the files by itself instead of being shown some of them
+            options.extend(["--allow", ",".join(sorted({*(ROLES.get(r, r) for r in _list(roles)), "workspace"}))])
     options.extend(["--roles", roles])
     actions = _ask("Allowed actions (notify,propose,contain or none)", "notify")
     options.extend(["--actions", "" if actions == "none" else actions])
@@ -401,12 +418,16 @@ def wizard(engine):
     register(parser)
     args = parser.parse_args(options)
     args.list_models = list_models
-    return _edit(engine, args, interactive=True)
+    args.long_answers = reading and choice not in CLIS
+    result = _edit(engine, args, interactive=True)
+    if folder and result.get("saved", True):
+        result["source"] = str(sources.name(engine.home, folder))
+    return result
 
 
 def run(args):
     from ..cli import _engine
-    from ..config import find_home, init_home
+    from ..config import find_home, new_home
 
     try:
         if args.task == "catalog":
@@ -414,7 +435,7 @@ def run(args):
             return 0
         home = Path(args.home) if args.home else find_home()
         if not (home/"config.json").exists() and args.task in ("setup", "add", "off"):
-            init_home(home, {"defender": {"providers": []}})
+            new_home(home, {"defender": {"providers": []}})
         engine = _engine(args)
         if args.task in ("status", None):
             result = status(engine)

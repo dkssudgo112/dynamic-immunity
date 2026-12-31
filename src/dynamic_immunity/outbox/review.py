@@ -282,6 +282,8 @@ def overview(box, a):
             lines.append(
                 f"변경 {_show(str(p['commit'])[:12])} · 기준 {_show(str(record['base'])[:12])}. 병합 전 변경점과 되돌리기 계획을 확인하세요."
             )
+            if str(record.get("tests", "")).startswith("not run"):
+                lines.append("시험은 아직 돌리지 않았습니다. 승인하면 병합하기 전에 돌리고, 실패하면 병합하지 않습니다.")
     return "\n".join(lines)
 
 

@@ -168,16 +168,30 @@ See [defender.md](defender.md) for connecting models.
 
 ### What to turn on
 
-Three features are off at first. Turn them on in this order, one at a time. With two providers connected, a second model reviews every rule, and a rule that at least two regular clients keep running into is written again.
+A new installation starts with most features on: the [list](../README.md#features-and-defaults) names all of them. An installation from before keeps its settings when you update. `immunity --home HOME init --recommended` brings it to what a new one starts with. It adds the settings below, except where you have set something else.
 
-| Step | Setting | What it does | Before you turn it on |
-|---|---|---|---|
-| 1 | `server.owners.mode`: `observe` | Tells the worker when an answer holds records of others or content for administrators. No model is asked | Needs `immunity proxy`. Read its [limits](owners.md#what-to-know-before-turning-it-on) |
-| 2 | `server.owners.mode`: `enforce` | Withholds such answers | Look through `immunity spots` for ordinary work after a few days of `observe` |
-| 3 | `experience.auto`: `true` | Makes a case after an attack, improves the guide for writing rules and [shares it](defender.md#by-itself) with your other services | Choose one guard to teach. Models are asked more often |
-| 4 | `patch.daily`: 1 or more | Drafts a [fix of the code](#code-fixes) for a weakness that let requests through. A person approves it | Set `patch.test_command`. Without step 1, nobody notices that somebody read the records of others, so that is not repaired |
+| Setting | New | What to expect |
+|---|---|---|
+| `server.owners.mode` | `observe` | The proxy reads JSON answers and now and then asks the application a question of its own, with the credentials of the client at hand. Nothing is withheld. In the Python proxy this took 0.6 ms for an answer with one record and 1.4 ms for one with twelve ([limits](owners.md#what-to-know-before-turning-it-on)) |
+| `server.recent_context_seconds` | `900` | The last 2,000 requests are kept in the store, also harmless ones, with credentials redacted. A model that investigates an incident reads those of that client. 0.07 ms per request. The Rust edge does not keep them |
+| `learning.contain_while_observing` | `true` | A rule from a recorded attack refuses clients without a history at once instead of after a day. It passed the checks against ordinary requests by then, and nobody has reviewed it yet |
+| `agent.mcp_require_pin` | `true` | `immunity mcp-proxy` refuses a tool that no `tools/list` has shown. A client that keeps its own list has to ask for it once |
+| `experience.auto` | `true` | Needs a model. A lesson takes up to about 25 calls, at most two a day |
+| `defender.roles.research`, `learning.arena_red_models` | `anthropic`, `openai`; `1` | Used only where such an API key is set, at most four calls a day. With managed profiles the `research` route decides instead |
+| `feeds.kev` | `true` | Fetches the list of CISA, and only where there is software to compare it with |
+| `patch.automatic`, `patch.versions` | `true` | Nothing until you [name the folder of the source code](#code-fixes). Then drafted fixes wait for your approval, and so do new versions of packages with a published vulnerability. They cost calls to a model, and [half of the day's budget](#what-it-costs) is kept for attacks |
+| `patch.test_before_approval` | `false` | The tests run after you approve and before the merge |
+| `defender.timers.source` | `600` | Compares the code with what was reviewed last, every ten minutes and without a model. A model reads what is different once the code has been quiet for an hour |
 
-What this adds was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
+Then decide on what stays off:
+
+| Step | Setting | Before you turn it on |
+|---|---|---|
+| 1 | `experience.hub` on every service | Choose one guard to [teach](defender.md#by-itself) and give all of them a secret. Alone, a guard learns from its own attacks only |
+| 2 | `server.owners.mode`: `enforce` | Look through `immunity spots` for ordinary work after a few days of `observe` |
+| 3 | `patch.test_before_approval`: `true` | Have `patch.test_command` start a container: it runs code that a model wrote, maybe after reading an attacker's requests, and nobody has seen it yet |
+
+What sharing, ownership and repairs add was measured on services made for the purpose ([sharing and ownership](autonomy.ko.md), [repairs](repair.ko.md), both in Korean), not on a real one.
 
 ## Where the home directory lives
 
@@ -279,27 +293,70 @@ The cache refreshes after an hour. Upon refresh failure a cache younger than 24 
 
 ## Code fixes
 
-```json
-"patch": {"test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"],
-          "source": "/srv/my-app"}
+Tell the guard where the source code is. `immunity init` and the AI setup ask for it once, and the command below answers it later. Restart the worker afterwards.
+
+```bash
+immunity init --source /srv/my-app
 ```
 
-| Key | Default | Meaning |
+In a new installation the rest follows by itself:
+
+| What | Needs | When |
 |---|---|---|
-| `test_command` | none | runs the project's tests on a drafted fix. Without it a draft reaches you untested |
+| Packages are checked against OSV and CISA's list | the folder | every hour |
+| A model reviews the code for [weak spots](defender.md#weak-spots) | a model with the role `survey` | at once, then whenever the code has changed and has been quiet for an hour. It then reads what is different |
+| Fixes are drafted | `claude` or `codex` with the role `patch`, a git repository | at once for an attack that got through. For what a review found, the next one when you have answered the last |
+| [New versions](#new-versions) are prepared, and a model reads what they mean for your code | a git repository. The model is optional | when a published vulnerability names a package |
+
+Every change waits for a person's approval on a branch of its own. Nothing is merged, installed or deployed before that. An installation from before the update starts none of this by itself. `immunity init --recommended --source /srv/my-app` turns it on.
+
+```json
+"patch": {"source": "/srv/my-app", "test_command": ["pytest", "-q"], "deploy_command": ["systemctl", "restart", "my-app"]}
+```
+
+| Key | Without it | Meaning |
+|---|---|---|
+| `test_command` | none | runs the project's tests on a drafted fix. Without it a draft reaches you, and is merged, untested |
 | `deploy_command` | none | runs after the merge |
 | `timeout` | `1800` | seconds for one turn of the author, one run of the tests or one deployment |
-| `source` | the folder of the last survey | where the code is, for the repair of [weak spots](defender.md#weak-spots) |
-| `daily` | `0` | how many repairs may start by themselves in a day once a client has shown a weakness. Each costs calls to a model |
+| `source` | the folder of the last survey | where the code is |
+| `automatic` | `false`, in a new installation `true` | whether repairs start by themselves. An attack that got through starts one at once. For what a review found, or what somebody tried and was refused, one question is open at a time, with up to four weak spots in it, the most serious first |
+| `daily` | none | an upper limit for a day, if you want one. Without `automatic` it is what makes repairs start by themselves, and only for what a client has shown |
+| `review_quiet_seconds` | `3600` | how long nobody may have changed the code before a model reads what is different. Somebody who never stops is waited for no longer than a day. `0` has it read at the next check |
+| `versions` | `false`, in a new installation `true` | whether [new versions](#new-versions) are prepared. The packages in `source` are then checked against OSV |
+| `test_before_approval` | `true`, in a new installation `false` | whether the tests run on a draft that started by itself before you are asked. If not, they run after you approve, and the change is merged only if they pass |
+
+To start one by hand:
 
 ```bash
 immunity survey ./my-app
 immunity patch draft --repo ./my-app --weakness 0
 ```
 
-A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there. The approval request carries the summary, the diff statistics, the test result, and whether the tests that came with the fix fail without it. It stays open for seven days. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted. If the code has changed since the draft, the tests run once more on both together before the merge.
+A coding-agent CLI (`claude` or `codex`) edits a separate git worktree on a branch named `immunity/fix-…`. Your tests run there, for a draft that you started by hand before you are asked. The approval request carries the summary, the diff statistics, the test result, and whether the tests that came with the fix fail without it. It stays open for seven days. On approval the branch is merged and the deploy command runs; if it fails, the merge is reverted. If the code has changed since the draft, the tests run once more on both together before the merge. If the checkout has uncommitted changes, nothing is merged and the same question comes back.
+
+Until you approve, no part of a draft is executed: with `test_before_approval` off its tests wait, git hooks are off while it is committed, and a draft that touched files of git itself is thrown away. **Read the diff before you approve.** A second model looks for mistakes in it, and none of this proves that the change is harmless.
 
 `immunity spots repair` drafts a fix for what clients have shown. The author then reads their requests, marked as untrusted text. **The tests run what that model wrote, with the rights of the guard's account.** Variables that look like credentials are left out of their environment, but files that the account can read are not out of reach. Let `test_command` start a container where that matters. A test that needs a credential gets it from the command: `["env", "DB_PASSWORD=test", "pytest", "-q"]`.
+
+### New versions
+
+When OSV publishes a vulnerability of a package in the source, the guard looks for the nearest version above it that no known vulnerability affects, writes that number into a branch and asks you. The version is a fact on record and not a model's choice: a model may remember one that does not exist or does not fix it. Only package names and versions go to OSV.
+
+A connected model then reads your code and answers two questions for each package: does the code use what is vulnerable, and does the new version break something? Its answers are in the request, those that concern you most first. `claude` and `codex` may also adapt the code to the new version, on the same branch, and a second model reads that change. The model knows the packages from its training and cannot look anything up, so take its answers as an opinion. Without a model, or without room in the budget, the request comes without one and says so.
+
+- It changes exact versions (`==`) in `requirements*.txt` without checksums, and exact versions in a `package.json` without a lock file. For `uv.lock`, `poetry.lock`, `package-lock.json` and checksums you get the command to run instead, together with the model's answers, because only the package manager can write them.
+- Versions within the same major version come in one request. Steps to another major version follow in a request of their own.
+- A new vulnerability replaces an open request by one that covers both. What you declined comes back only if another vulnerability names the package. What nobody answered within seven days is asked again.
+- **The merge installs nothing.** Let `deploy_command` install the packages and restart the service, or do it yourself. From then on the check reads the new number, also if the old version is still installed. `feeds.installed_python` reads what is really installed.
+- Your tests say something about the new versions only if `test_command` installs them, for example by building a container. If they fail, none of the versions in that request is merged, and it is up to you which of them to take.
+- Pre-releases and other versions that are not plain numbers are left to you, and so is a vulnerability without a published fix.
+
+To install an update by a command of your own instead, register it under [security updates](#security-updates).
+
+### What it costs
+
+No number limits how often the code is reviewed or a fix is drafted. The budget does that you set for the day: `defender.daily_runs`, and the [limits of the AI gateway](ai-gateway.md). Work that nobody waits for starts only while less than half of it is used. That goes for reviews, drafts that start by themselves, a model's opinion on new versions, and the published advisories that a model reads. The other half is there for an attack, which may come at any time. What finds no room today is done tomorrow. `defender.reserve` changes the share: `0.5` keeps half, `0` keeps nothing back.
 
 ## Running it as a service
 

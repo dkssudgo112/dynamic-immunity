@@ -59,7 +59,7 @@ For example, to protect a web service on port 8000 on the same host, run the fol
 immunity --home "$HOME/.immunity-site" protect --ai --upstream http://127.0.0.1:8000
 ```
 
-Choose a model, data sharing settings, permissions and budget on first use. The proxy sends GET requests at startup to check for conflicts with decoy paths. Route traffic to `127.0.0.1:8080` and restrict direct access to the origin. [Verify the connection](docs/README.md#connect-http) · [Upgrade an existing site](docs/README.md#upgrading-an-existing-site)
+Choose a model, data sharing settings, permissions and budget on first use. Setup also asks where the source code is. With that folder the guard watches the packages for published vulnerabilities and drafts [fixes for your approval](docs/deployment.md#code-fixes). You can skip the question, or answer it in the command with `--source FOLDER`. The proxy sends GET requests at startup to check for conflicts with decoy paths. Route traffic to `127.0.0.1:8080` and restrict direct access to the origin. [Verify the connection](docs/README.md#connect-http) · [Upgrade an existing site](docs/README.md#upgrading-an-existing-site)
 
 | Workload | Integration and setup |
 |---|---|
@@ -71,6 +71,76 @@ Choose a model, data sharing settings, permissions and budget on first use. The 
 | Monitoring | Signed inventories, host audit, OpenTelemetry and coverage checks<br>[Inventory](docs/inventory.md) · [Telemetry](docs/telemetry.md) · [Coverage](docs/connecting-products.md) |
 
 [Register a product](docs/onboarding.md) · [Onboarding commands](docs/cli-onboard.md) · [Enterprise policy commands](docs/cli-control.md) · [Multi-server deployment](docs/fleet.md)
+
+## Features and defaults
+
+This is what a new installation does. `config.json` lists the settings, and changing one takes effect after a restart. An installation that exists keeps its settings when you update. `immunity init --recommended` turns on there what a new one starts with.
+
+<!-- features -->
+| Feature | What it does | New installation | Setting |
+|---|---|---|---|
+| **Protection** | | | |
+| Built-in rules | Refuses known attacks on web services (23 rules) and AI agents (14) | On | `immunity status` |
+| Stages | Watches, slows and blocks a client as danger adds up | On | `"stages"` |
+| Decoy pages | Serves fake `/.env` and the like to find intruders | On | `server.decoys.enabled` |
+| Bursts | Notices a client that sends more than a person does | On | `server.burst.requests` |
+| Probing | Notices a client that asks for many things that do not exist | On | `server.probe.misses` |
+| Leaks by agents | Asks before an agent that read outside text and touched sensitive data sends something out | On | `agent.confirm_after_untrusted` |
+| MCP tools that were never listed | Refuses calls to them | On | `agent.mcp_require_pin` |
+| [Records of others, administrators' content](docs/owners.md) | Reports answers that were not for the client. `enforce` withholds them | On: `observe` | `server.owners.mode` |
+| **Learning** | | | |
+| [Rules](docs/rules.md) | Tests, observes, promotes and retires learned rules | On | `learning.enabled` |
+| [Early containment](docs/arena.md) | A rule from a recorded attack refuses strangers while it still observes regular clients | On | `learning.contain_while_observing` |
+| [Investigation, patrol and review](docs/defender.md) | Models investigate attacks, look for unnoticed ones and review each other's rules | On, needs a model; two for reviews | `defender.enabled` |
+| Requests before an incident | Shows the investigator what the client sent shortly before | On: 15 minutes | `server.recent_context_seconds` |
+| Past verdicts | Reminds the investigator what people decided about similar incidents | On | `knowledge.recall` |
+| [Experience](docs/defender.md#by-itself) | Turns attacks into a better guide for writing rules and investigating | On, needs a model | `experience.auto` |
+| Sharing experience | Exchanges that guide with your other services | Off until you name the server that keeps it | `experience.hub` |
+| [Defense experiments](docs/architecture.md#learning-algorithms) | Compares ways to find rules every six hours | On | `learning.strategy_search` |
+| [Memory dreaming](docs/dreaming.md) | Looks for gaps that keep coming back and has the guide read again for them | On | `dreaming.enabled` |
+| [Research](docs/defender.md#model-authored-research) | A model proposes changes to the learner, at most four calls a day | On, needs an API key | `defender.roles.research` |
+| Practice problems by a model | Adds one to the daily [arena](docs/arena.md) | On, needs the research model | `learning.arena_red_models` |
+| **Software** | | | |
+| [Advisories](docs/deployment.md#security-updates) | Matches your software against OSV | On, needs an inventory | `feeds.osv_enabled` |
+| Known exploitation | Marks matches that CISA lists as exploited | On, needs an inventory | `feeds.kev` |
+| Decoy files | Raises an alert when somebody touches one | On, once you plant them | `sensors.canaries` |
+| **Source code** | | | |
+| Folder of the source code | Starts everything in this group | Off until you name it: `init --source FOLDER` | `patch.source` |
+| [Review of the code](docs/defender.md#reviews-of-the-code) | Looks for weak spots, and reads what is different whenever the code has changed | On, needs the folder and a model | `defender.timers.source` |
+| [Fixes of the code](docs/deployment.md#code-fixes) | Drafts them for what got through and for what a review found. A person approves each | On, needs the folder and `claude` or `codex` | `patch.automatic` |
+| [New versions of packages](docs/deployment.md#new-versions) | Prepares the version that ends a published vulnerability. A model reads what it means for your code. A person approves it | On, needs the folder in a git repository | `patch.versions` |
+| Tests before the approval | Runs your tests on a draft before you are asked. Off, they run after you approve and before the merge | Off | `patch.test_before_approval` |
+| **Off until you set them up** | | | |
+| [Several servers of one service](docs/fleet.md) | Shares blocks and rules between them | Off, needs a secret | `fleet.token` |
+| [Messages and approvals](docs/channels.md) | Slack, Discord, Telegram and webhooks | Off, needs a token | `outbox.channels` |
+| [Conversation about an approval](docs/channels.md) | A model answers a reviewer's questions in the chat | Off, needs a channel | `outbox.review_ai` |
+| Log watching | Reads the logs of other programs | Off, needs paths | `sensors.logs` |
+| [Shared knowledge](docs/knowledge.md) | Exchanges reviewed findings with other installations | Off, needs a partner | `knowledge.publish` |
+| No questions to a person | Refuses where the guard would ask | Off | `agent.headless` |
+| [Enterprise control](docs/enterprise.md) | Signed policies across sites | Off, needs keys | `control.enabled` |
+<!-- /features -->
+
+Four things stay off because they can do harm without a decision of yours:
+
+| Off | Why |
+|---|---|
+| Withholding answers (`server.owners.mode`: `enforce`) | It refused 1 to 2% of the ordinary requests of new people in our [tests](docs/autonomy.ko.md) (Korean). Look through `immunity spots` for a few days first |
+| Tests before the approval (`patch.test_before_approval`) | Your tests would run code that a model wrote, maybe after reading an attacker's requests, before anybody has seen it. Turn it on when `patch.test_command` starts a container |
+| No questions (`agent.headless`) | Everything that you could have confirmed would be refused |
+| Refusing under overload (`server.overload`: `deny`) | A request that cannot be judged within 50 ms passes, and an alert is recorded. `deny` is safer and turns a slow guard into an outage |
+
+Used by command:
+
+| Task | Commands |
+|---|---|
+| Connect | `proxy`, `authz`, `protect`, `install-hooks`, `mcp-proxy`, `fleet`, `edge` |
+| Look | `status`, `incidents`, `antibody`, `spots`, `owners`, `experience`, `dashboard`, `outcomes`, `memory`, `knowledge` |
+| Strengthen | `survey` reads your code, `contract` declares what a page accepts, `virtual` patches for a while, `canary` plants decoy files, `waf` runs Coraza (observing first in the web edition), `keep` names requests that must work |
+| Repair and update | `spots repair`, `patch`, `update`, `respond`, `watch`, `feed` |
+| Train and measure | `drill`, `arena`, `evolve`, `dream`, `gaps`, `adapt`, `check-normal` |
+| Share | `experience`, `vaccine`, `fleet` |
+
+The [command reference](docs/cli.md) describes all of them.
 
 ## Operations
 
@@ -183,7 +253,7 @@ The local engine checks requests and tool calls before they run. AI Defender rev
 
 With the optional [research role](docs/defender.md#model-authored-research), a model can propose changes to the learner (`learn`) and the procedure that chooses the next experiment (`revise`). The [evaluator](docs/architecture.md#learning-algorithms) checks new cases and retests earlier decisions. Each rule proposed by an accepted learner still goes through its own checks.
 
-With [`experience.auto`](docs/defender.md#by-itself), a service that was attacked passes on what it learned. Its worker makes a case, one guard improves a guide for writing rules from the cases, and your other services protect themselves with it before anybody attacks them. [What to turn on](docs/deployment.md#what-to-turn-on) lists this and the other features that are off at first.
+A service that was attacked also passes on [what it learned](docs/defender.md#by-itself). Its worker makes a case as soon as the attack was investigated. One guard improves a guide from the cases. Your other services write rules with it before anybody attacks them, and read it when they investigate an attack of their own.
 
 ## Evaluation
 

@@ -57,9 +57,10 @@ Uses the official SDK, which is an optional dependency. The default model is `cl
 | A new advisory | read it against your system profile | temporary rules, upgrade note |
 | Scheduled defensive experiments (6 h) | compare bounded rule candidates with local examples and normal profiles | observation or a recorded reason to abstain |
 | Advisory check (5 min with explicit inventory or nginx, otherwise 1 h) | compare configured versions independently of the model | notify and request approval for an eligible plan. Malicious packages have their own incident route |
-| `immunity survey <path>` | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
+| `immunity survey <path>`, or the code in `patch.source` changed | read your code and configuration | routes, sensitive paths, weak spots, protective rules |
 | Cycle timer (1 min), two providers connected | review each rule before promotion. A rule the survey wrote is reviewed after its observation period, also when nothing has matched it: the reviewer is shown the weakness and ordinary requests to that page. A rewrite after an objection is reviewed again at once, because it was replayed against everything that was sent while the first version observed. Rules in force that at least two people with a clean history keep running into are looked at too | promote, hold, rewrite a rule from the objection up to three times, or replace a rule in force by one that leaves such ordinary requests alone |
-| A client has shown a weakness, with `patch.daily` set | draft a fix of the code, else an input contract for that page | request for approval |
+| A client has shown a weakness, or a review found one, with `patch.automatic` on | draft a fix of the code, else an input contract for that page | request for approval |
+| A published vulnerability names a package in `patch.source` | find the nearest version without one, and have a model read what it means for the code | [request for approval](deployment.md#new-versions) |
 | A person answers an approval request | carry it out | release, registered update, patch merge |
 
 ### Attacks that nothing objected to
@@ -70,6 +71,14 @@ A built-in rule knows how an injection looks. It does not know that a wide expor
 - Nothing is unusual where something new is what to expect. A parameter counts as a choice if at most one request in ten brings a new value, or one in four when somebody new comes to a page that regulars know. So patrol says nothing about a page that hardly anybody uses, nor about one record number in place of another.
 - Each reason is shown once per client. What the model lets pass can become ordinary use later, like anything else that client does.
 - An investigation that finds a client harmless takes back what patrol did, if nothing else objected in the meantime. One that finds an attack takes the client's requests out of the sample of normal traffic.
+
+### Reviews of the code
+
+`immunity survey <path>` has a model read the code once. With `patch.source` set, a new installation does that by itself, and goes on for as long as the worker runs. Every ten minutes it compares the code with what was reviewed last: in a git repository by what is different from the commit it read, elsewhere by the files. That needs no model.
+
+If something is different and nobody has changed the code for an hour (`patch.review_quiet_seconds`), a model reads the difference and as much of the rest as that takes. It reads everything again if more than 200 files or 60,000 characters are different. Images and lock files alone start no review. There is no limit to how often this happens, except the [day's budget](deployment.md#what-it-costs). After a review that failed it waits an hour, and twice as long after each further failure, up to a day.
+
+The next reviewer is told what is on record, so that it looks for what the last one missed. It writes rules only for new weak spots. What a review found is a model's reading of the code. Some of it can be wrong, and a review without findings does not mean that there is nothing to find. New files that are not committed yet do not count as a change.
 
 ### Weak spots
 
@@ -88,9 +97,10 @@ A learned rule knows the requests it was written from, and the flaw behind them 
 
 `immunity spots repair` has a coding agent draft a [fix of the code](deployment.md#code-fixes). If none comes about, or a person declines it, the next attempt is an [input contract](cli.md#contract) for that page only. Each waits seven days for a person's approval. No contract can say whose record a number belongs to, so for such a weakness the operator gets a message instead.
 
-- By default a repair starts when the operator asks for it, and a message says so once for every weak spot that let requests through. With [`patch.daily`](deployment.md#code-fixes) above zero, up to that many drafts a day start by themselves. They run beside the investigations, so an attack in the meantime does not have to wait.
+- A new installation that knows [where the code is](deployment.md#code-fixes) starts drafts by itself (`patch.automatic`). What got through comes first and does not wait. What was tried and refused, and then what a review found, comes one draft at a time: the next begins when a person has answered the last. That way nobody can have drafts written by trying pages that hold. The [day's budget](deployment.md#what-it-costs) is the only other limit. Everywhere else a repair starts when the operator asks for it, and a message says so once for every weak spot that let requests through. They run beside the investigations, so an attack in the meantime does not have to wait.
 - The tests that come with a fix have to fail without it. If they do not, they go back to the author, and the approval request says what they are worth.
 - What failed once is tried again only after something new got through. When a repaired page gives way again, its spot opens again, and the next author reads that the first fix did not hold.
+- An author may leave a weak spot open, for example because the code alone cannot say who a client is. The approval request names it, it keeps its state after the merge, and the operator is told.
 - An author may find that the code withstands the requests. If any of them got through, the operator is told: one model has said so, after it had read what the client wrote.
 - The author reads the recorded requests as untrusted text. A model that may not see events gets neither the requests nor what another model wrote about them ([AI gateway](ai-gateway.md)).
 - The worker cannot tell from a request that the answer held somebody else's record. Set [`server.owners.mode`](owners.md) to `observe` or `enforce`, or such a weakness is neither listed nor repaired.
@@ -127,8 +137,10 @@ export IMMUNITY_EXPERIENCE_TOKEN="$(openssl rand -hex 32)"
 
 The worker then does the following every 15 minutes, and asks a model only when there is something to do.
 
-- **A case.** Once nothing new got through for the observation period and an hour, and every incident was looked at, it makes a case and sends it to the teacher. If the teacher is away, the case waits.
-- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`.
+- **A case.** Ten minutes after the last request of an attack, once every incident was looked at, it makes a case and sends it to the teacher. When the rules that the attack led to have proved right, it sends the case once more with them. If the teacher is away, the case waits. Attempts that only learned rules stopped are told as well, at most once a day: a new service has the built-in rules and none of these.
+- **A lesson.** The teacher's worker rewrites the guide from the cases, at most `lessons_per_day` times (2). A lesson takes one call for the new case and up to two rewrites, each tried on every case on record, so with ten cases about 25 calls. They count towards `defender.daily_runs`. A new guide takes over if less harm gets past it at hardly any cost to ordinary use, or if as much does and it covers more of the stopped attempts or refuses less.
+- **A gap that keeps coming back.** [Memory dreaming](dreaming.md) finds in weeks of local records whether rules refuse ordinary use, miss attacks or hold for examples only. A service tells the teacher which of the three it is, one word and nothing else. The guide is then rewritten with that in view, also without a new case, once a week.
+- **Investigations.** Whoever investigates an attack reads the guide too. It says what such a page went wrong with elsewhere and in which variants. It is marked as untrusted text, because a model wrote it that had read what clients sent, and it says nothing about the incident.
 - **Rules.** A service gets rules after its first ordinary day, again when the guide has changed (at most once a day), and once a week if it has new pages. A new service needs nothing but the address of the teacher.
 
 Without `hub` a guard teaches itself. `immunity experience status` shows what was sent, learned and written. Services get the guide only, never the cases of others. The teacher holds recorded requests of all of them, so protect it like the store.
@@ -152,7 +164,7 @@ What it adds is measured in [docs/experience.ko.md](experience.ko.md) (Korean).
 
 ### Records of others, and pages for administrators
 
-Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The Python proxy can learn from the answers whose records a page hands out and who is an administrator, and withhold what is not for the client. It is off by default: [Whose records an answer holds](owners.md).
+Somebody else's record asked for by its number looks like ordinary use, and so does a page for administrators that forgets to check who asks. The proxy can learn from the answers whose records a page hands out and who is an administrator. A new installation reports what was not for the client and withholds nothing: [Whose records an answer holds](owners.md).
 
 ## Its tools
 
@@ -190,7 +202,7 @@ Three details keep the check from being turned around:
 
 `get_incident` returns the incident's events and, next to them, requests that clients in good standing made on the same routes or tools. A writer who sees only the attack draws conclusions about the whole route. `list_antibodies` marks the titles and notes of imported rules as untrusted text: they were written by whoever published the pack.
 
-With `server.recent_context_seconds` set above zero (default `0`, off), the engine also keeps a bounded recent request log (`server.recent_context_keep`, default 2,000 rows) for server traffic. `get_incident` then adds `earlier_client_requests`: the same client's unflagged requests from the configured window before the incident, wrapped like other client text. This lets a defender notice a quiet change that preceded a later alarm without recording every request as an event.
+With `server.recent_context_seconds` above zero (900 in a new installation), the engine also keeps a bounded recent request log (`server.recent_context_keep`, default 2,000 rows) for server traffic. `get_incident` then adds `earlier_client_requests`: the same client's unflagged requests from the configured window before the incident, wrapped like other client text. This lets a defender notice a quiet change that preceded a later alarm without recording every request as an event.
 
 The prompt asks for rules that are tied to the route or tool, that key on what the request needs in order to do harm and not on incidental constants, and that carry no exceptions.
 

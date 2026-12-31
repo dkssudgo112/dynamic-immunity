@@ -10,7 +10,7 @@ import sys
 import threading
 from urllib.parse import urlsplit
 
-from .. import config
+from .. import config, sources
 from ..control.model import Refused, require
 from ..defender.loop import Defender
 from ..defender.providers import ProviderError
@@ -38,6 +38,8 @@ def register(parser):
     select.add_argument("--worker", action="store_true", help="run the worker for already attached gates")
     parser.add_argument("--port", type=int, help="loopback port (proxy 8080, authorization 9191)")
     parser.add_argument("--ai", action="store_true", help="use configured AI routes or guide first-time setup")
+    parser.add_argument("--source", metavar="FOLDER", help="where the code of the application is: its packages are checked for published "
+                                                           "vulnerabilities, and a connected model reviews it now and after changes")
     parser.add_argument("server", nargs=argparse.REMAINDER, help="-- COMMAND [ARGS ...] for MCP")
 
 
@@ -72,11 +74,14 @@ def _home(args, channel):
     # A checkout cannot select a worker, its command hooks, or its credentials.
     path = args.home or os.environ.get(config.HOME_ENV) or Path.home() / config.DIR_NAME
     home = Path(path).expanduser().resolve()
+    require(not args.source or Path(args.source).expanduser().is_dir(), "there is no such source folder")
     if not (home / "config.json").is_file():
         require(channel != "worker", "initialize the site and attach its gates first")
         require(not home.exists() or not any(home.iterdir()), "choose an empty or initialized site directory")
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
-        config.init_home(home, {"defender": {"providers": []}})
+        config.new_home(home, {"defender": {"providers": []}})
+    if args.source:
+        sources.name(home, args.source)
     cfg = config.load(home)
     require(cfg["mode"] == "enforce", "site is not enforcing. Review its mode before starting protection")
     defender = cfg["defender"]
@@ -155,6 +160,8 @@ def _worker(engine, args):
         _note("No automatic AI route available. Local rules remain available.")
         if args.ai:
             _note("AI was requested. Check credentials, permissions and budgets before relying on it.")
+    if enabled:
+        _note(sources.outlook(engine, worker.roster) or "Source code not named. With --source FOLDER its packages are checked and its code is reviewed.")
     if not enabled:
         require(not args.worker, "the site's worker is disabled")
         _note("Background defense is disabled in this site.")

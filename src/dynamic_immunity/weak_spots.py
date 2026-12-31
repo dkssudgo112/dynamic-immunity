@@ -14,7 +14,8 @@ it is gone:
     dismissed   the operator says that this is what the page is for
 
 ``repair`` drafts a fix of the code, else a contract for the page, and asks a person about it. The operator starts it, or
-the worker does for what a client has shown, as often in a day as ``patch.daily`` allows. A means that failed is not tried
+the worker does. With ``patch.automatic`` a draft begins at once for what got through. For the rest one question is open at a
+time: the next draft begins when a person has answered. ``patch.daily`` limits how many may begin in a day. A means that failed is not tried
 again before something new got through. A repaired page that gives way again opens its spot again, and the next author
 reads why the first fix failed.
 """
@@ -49,6 +50,8 @@ CWE = {"query": (89, 90, 564, 643, 943), "command": (77, 78, 88), "file": (22, 2
        "role": (250, 266, 269, 287, 306, 915), "combination": (840, 841)}
 PENDING = ("open", "guarded", "suspected")      # what ``repair`` works on, most urgent first
 KEPT, TRIES, AT_ONCE = 12, 3, 8
+FEW = 4                 # what a review found is fixed in portions that a person can read
+SEVERITY = ("critical", "high", "medium", "low")
 MEANS = ("patch", "contract")
 AGAIN = 21600.0         # the same work is not started again within this time, nor a spot taken from whoever has it in hand
 STALE, BROKE = "could not be merged any more", "did not hold"
@@ -175,17 +178,26 @@ def _kind(weakness: dict[str, Any]) -> str:
     return next((kind for kind, numbers in CWE.items() if number and int(number[0]) in numbers), "other")
 
 
-def learn(engine: Any, weaknesses: list[dict[str, Any]], by: str) -> None:
-    """Add what a review of the source found. A spot that is on record already keeps its state and its history."""
+def learn(engine: Any, weaknesses: list[dict[str, Any]], by: str) -> list[str]:
+    """Add what a review of the source found. A spot that is on record already keeps its state and its history. Returns the new ones."""
+    new = []
     with engine.store.atomic():
         for weakness in weaknesses:
             spot = _find(engine, _page(weakness), _kind(weakness))
             if weakness.get("title") and not spot["title"]:
                 spot["read"] = True     # described by whoever read the code, not by whoever read a client's requests
             _describe(spot, by=by, **{k: weakness.get(k) for k in ("title", "why", "file", "line", "fix", "cwe", "severity")})
-            spot["state"] = spot["state"] or "known"
+            if not spot["state"]:
+                spot["state"] = "known"
+                new.append(spot["id"])
             engine.store.save_weak_spot(spot, engine.clock())
             weakness["spot"] = spot["id"]
+    return new
+
+
+def on_record(engine: Any) -> list[dict[str, Any]]:
+    """What a reviewer of the source has said already, for the next one. A repaired spot is left out: it may be back."""
+    return [s for s in listing(engine) if s.get("read") and s["state"] != "repaired"]
 
 
 def dismiss(engine: Any, identifier: str, back: bool = False) -> bool:
@@ -284,16 +296,41 @@ def _in_hand(engine: Any, spot: dict[str, Any]) -> bool:
     return "drafting" in spot and spot["drafting"] > engine.clock() - AGAIN
 
 
+def automatic(engine: Any) -> bool:
+    """Whether repairs start by themselves, for what clients have shown and for what a review of the code found."""
+    return (engine.config.get("patch") or {}).get("automatic") is True
+
+
 def due(engine: Any) -> list[dict[str, Any]]:
-    """Spots that a client showed and that nobody has in hand, most urgent first."""
-    return sorted((s for s in listing(engine, PENDING) if left(s) and not _in_hand(engine, s)), key=_urgency)
+    """Spots that a client showed and that nobody has in hand, most urgent first.
+
+    With ``automatic``, only those that something got through. If there are none, a few of the others: what somebody tried
+    and was refused, then what a review of the code found, one draft at a time. Two drafts on the same code get in each
+    other's way, a person has to read both, and an attacker could have drafts written by trying pages that hold."""
+    if not automatic(engine):
+        return sorted((s for s in listing(engine, PENDING) if left(s) and not _in_hand(engine, s)), key=_urgency)
+    shown = sorted((s for s in listing(engine, ("open", "guarded")) if left(s) and not _in_hand(engine, s)), key=_urgency)
+    if shown or listing(engine, ("waiting",)):
+        return shown
+    rest = [s for s in listing(engine, ("suspected", "known")) if left(s)]
+    if any(_in_hand(engine, s) for s in rest):
+        return []
+    return sorted(rest, key=lambda s: (s["state"] == "known", SEVERITY.index(s["severity"]) if s.get("severity") in SEVERITY else 2, s["created"]))[:FEW]
 
 
-def daily(engine: Any) -> int:
-    """How many repairs a day may start by themselves. None, unless the operator says so: every draft costs calls to a
-    model, and hands what a client sent to an author who writes code."""
-    said = (engine.config.get("patch") or {}).get("daily", 0)
+def daily(engine: Any) -> int | None:
+    """How many repairs a day may start by themselves. None means that no number is set: with ``automatic`` they start as
+    the evidence, the person's answers and the budget allow (``Defender.spare``). Without either, none starts: every draft
+    costs calls to a model, and hands what a client sent to an author who writes code."""
+    said = (engine.config.get("patch") or {}).get("daily")
+    if said is None and automatic(engine):
+        return None
     return said if type(said) is int and said > 0 else 0
+
+
+def tested_first(engine: Any) -> bool:
+    """Whether the project's tests run on a draft that nobody asked for before somebody has approved it."""
+    return (engine.config.get("patch") or {}).get("test_before_approval", True) is not False
 
 
 def job(engine: Any) -> str:
@@ -313,7 +350,8 @@ def _room(defender: Any, chosen: bool) -> bool:
     store, day = defender.engine.store, int(defender.engine.clock() // 86400)
     used = store.get("weak_spot_repairs", {})
     done = used.get("n", 0) if used.get("day") == day else 0
-    if not chosen and done >= daily(defender.engine) or not defender._spend():
+    limit = daily(defender.engine)
+    if not chosen and (limit is not None and done >= limit or automatic(defender.engine) and not defender.spare("patch")) or not defender._spend():
         return False
     if not chosen:
         store.put("weak_spot_repairs", {"day": day, "n": done + 1})
@@ -346,13 +384,26 @@ def _tell(defender: Any, spots: list[dict[str, Any]], what: str) -> None:
 def announce(defender: Any) -> None:
     """Repairs do not start by themselves here, so say once that requests got through."""
     _tell(defender, [s for s in due(defender.engine) if s["state"] == "open" and "told" not in s],
-          "Requests got through. 'immunity spots show' lists them, and 'immunity spots repair' has a fix drafted.")
+          "Requests got through. 'immunity spots show' lists them, and 'immunity spots repair' has a fix drafted." +
+          ("" if source(defender.engine) else " The guard has to know where the code is first: 'immunity init --source FOLDER'."))
+
+
+def _able(defender: Any, folder: Path) -> str:
+    """What is missing for a draft that starts from the code alone. An empty string if nothing is."""
+    from .ops.patch import _git
+    if defender.roster.patcher() is None:
+        return "no coding-agent CLI (claude or codex) may edit a copy of the code"
+    return "" if _git(folder, "rev-parse", "--show-toplevel")[0] == 0 else "the code is in no git repository that this account may use"
 
 
 def repair(defender: Any, spots: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Draft the strongest repair that is left and ask a person. Without ``spots``, for whatever is due."""
     engine, chosen = defender.engine, spots is not None
     folder, wanted = source(engine), {s["id"] for s in spots or ()}
+    if not chosen and folder and (first := due(engine)) and not any(r["passed"] for r in first[0]["requests"]) and (missing := _able(defender, folder)):
+        # Not counted as a try, so that it starts as soon as somebody provides what is missing.
+        _tell(defender, first, f"No fix can be drafted for this: {missing}. 'immunity spots show' tells more.")
+        return {"due": len(first), "error": missing}
     with engine.store.atomic():     # the worker and the operator do not both pay for a draft of the same spot
         here = engine.store.weak_spots(changing=True)
         spots = sorted((s for s in here if s["id"] in wanted and not _in_hand(engine, s)), key=_urgency) if chosen else due(engine)
@@ -388,7 +439,7 @@ def _repair(defender: Any, spots: list[dict[str, Any]], folder: Path, chosen: bo
         if not _room(defender, chosen):
             return dict(out, error="no repair left for today")
         _change(engine, rest, lambda s: s.update(drafting=engine.clock()))
-        out[means] = draft(defender, rest, folder)
+        out[means] = draft(defender, rest, folder, chosen)
         if out[means].get("retry"):
             return out      # a model that cannot be reached says nothing about the means
     stuck = [s for s in spots if s["state"] in PENDING and not left(s)]
@@ -397,12 +448,17 @@ def _repair(defender: Any, spots: list[dict[str, Any]], folder: Path, chosen: bo
     return out
 
 
-def _patch(defender: Any, spots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
+def _patch(defender: Any, spots: list[dict[str, Any]], folder: Path, chosen: bool) -> dict[str, Any]:
     from .ops import patch
     engine = defender.engine
-    result = patch.draft(engine, defender.roster, defender.outbox, folder, spots=spots)
+    result = patch.draft(engine, defender.roster, defender.outbox, folder, spots=spots, test=chosen or tested_first(engine))
     sound = {s["id"]: result["sound"][n] for n, s in enumerate(spots) if n in result.get("sound", {})}
-    fine, rest = [s for s in spots if s["id"] in sound], [s for s in spots if s["id"] not in sound]
+    unsolved = {s["id"]: result["unsolved"][n] for n, s in enumerate(spots) if n in result.get("unsolved", {}) and s["id"] not in sound}
+    fine, rest = [s for s in spots if s["id"] in sound], [s for s in spots if s["id"] not in sound and s["id"] not in unsolved]
+    beyond = [s for s in spots if s["id"] in unsolved]
+    for spot in beyond:
+        _note(engine, [spot], "patch", "not fixed: " + unsolved[spot["id"]])
+    _tell(defender, beyond, "The author of a fix could not close this in the code alone. 'immunity spots show' tells why.")
 
     def withstands(spot: dict[str, Any]) -> None:
         merged = [t for t in spot["tried"] if t["result"] == BROKE]
@@ -426,7 +482,7 @@ def _patch(defender: Any, spots: list[dict[str, Any]], folder: Path) -> dict[str
     return {k: result[k] for k in ("ok", "patch", "tests", "proof", "rounds", "approval", "error", "retry") if k in result}
 
 
-def _contract(defender: Any, spots: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
+def _contract(defender: Any, spots: list[dict[str, Any]], folder: Path, chosen: bool) -> dict[str, Any]:
     from . import contract
     engine = defender.engine
     result = contract.draft(defender, folder, pages=sorted({s["page"] for s in spots}), reasons=brief(defender.roster, spots, "survey"))
@@ -484,12 +540,16 @@ def decided(engine: Any, resolved: dict[str, Any], result: dict[str, Any]) -> No
         if newer and last["means"] == "contract":
             last["approval"] = newer
             return
+        if result.get("again"):         # the checkout was in the way, and the same fix is before the person once more
+            last["approval"] = result["again"]
+            return
         last["ts"] = engine.clock()
         if result.get("done") and last["means"] == "patch":
             last["result"] = "merged"
             spot.update(state="repaired", repaired=engine.clock())
         else:
             last["result"] = "in force" if result.get("done") else decision if decision != "approved" else \
-                "was taken back because the deployment failed" if result.get("reverted") else STALE
+                "was taken back because the deployment failed" if result.get("reverted") else \
+                "failed the project's tests" if result.get("tests_failed") else STALE
             spot["state"] = _state(spot, met)
     _change(engine, spots, carry)

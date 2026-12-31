@@ -124,11 +124,11 @@ The worker checks trusted normal traffic and protected examples on each lifecycl
 
 The defender loop runs the arena once a day against a private copy of the current rules. Set `defender.timers.arena` to `0` to turn off the timer. The worker saves the result in `arena_last`, reports remaining gaps and requests approval for qualified candidates if an outbox is available. The six-hour drill independently replays recorded incidents.
 
-When learning, strategy search, the authored learner and evolution timer are enabled, daily practice also runs six league rounds. Set `learning.arena_red_models` to 1, 2 or 3 to opt in to scheduled research calls. The default is zero. Missing profiles or budget leave scheduled practice offline. Training never activates a site rule or authorizes deployment.
+When learning, strategy search, the authored learner and evolution timer are enabled, daily practice also runs six league rounds. `learning.arena_red_models` says how many of them a research model may design, up to 3. A new installation has 1, one from before 0. Missing profiles or budget leave scheduled practice offline. Training never activates a site rule or authorizes deployment.
 
 ## Not waiting for the observation period
 
-For rules derived from recorded local incidents, `learning.contain_while_observing` is off by default. It lets those rules refuse clients without standing during observation, while clients in good standing are still only observed. Exercise the behaviour with `--early` before enabling it. This option cannot accelerate an Arena grant.
+For rules derived from recorded local incidents, `learning.contain_while_observing` lets those rules refuse clients without standing during observation, while clients in good standing are still only observed. It is on in a new installation and off in one from before. Exercise the behaviour with `--early`. This option cannot accelerate an Arena grant.
 
 ## Reading the output
 

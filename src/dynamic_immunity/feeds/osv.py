@@ -28,11 +28,18 @@ _LOCK = re.compile(r'name\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"')
 def inventory(root: Path) -> list[dict[str, str]]:
     """Pinned dependencies found under ``root``: Python and npm manifests, plus an explicit inventory file."""
     found: dict[tuple[str, str, str], dict[str, str]] = {}
+    for ecosystem, name, version, path in pins(root):
+        found.setdefault((ecosystem, name.lower(), version), {"name": name, "version": version, "ecosystem": ecosystem,
+                                                              "source": path.name})
+    return list(found.values())
+
+
+def pins(root: Path) -> list[tuple[str, str, str, Path]]:
+    """Every place under ``root`` that names one version of a package: ecosystem, name, version, file."""
+    found: list[tuple[str, str, str, Path]] = []
 
     def add(name: str, version: str, ecosystem: str, source: Path) -> None:
-        key = (ecosystem, name.lower(), version)
-        found.setdefault(key, {"name": name, "version": version, "ecosystem": ecosystem,
-                               "source": source.name})
+        found.append((ecosystem, name, version, source))
 
     for path in sorted(project.files(root)):
         name = path.name.lower()
@@ -60,7 +67,7 @@ def inventory(root: Path) -> list[dict[str, str]]:
                     add(str(item["name"]), str(item["version"]), str(item.get("ecosystem", "")), path)
         except (OSError, ValueError, KeyError, TypeError):
             continue
-    return list(found.values())
+    return found
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -220,6 +227,9 @@ def configured(engine: Engine, *, errors: list[str] | None = None) -> list[dict[
     profile = engine.store.get("self_profile") or {}
     if profile.get("root"):
         roots.append(Path(profile["root"]))
+    patch = engine.config.get("patch") or {}
+    if patch.get("versions") is True and patch.get("source"):
+        roots.append(Path(patch["source"]))
     packages = []
     for root in dict.fromkeys(roots):
         if root.is_dir():

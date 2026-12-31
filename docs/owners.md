@@ -48,11 +48,11 @@ People who get records of several owners in more than 30% of their answers on a 
 
 | Mode | Behavior |
 |---|---|
-| `off` | Default. No answer is read |
-| `observe` | Learn, and report an answer with somebody else's records. It is passed on |
+| `off` | No answer is read. An installation from before this feature has this |
+| `observe` | A new installation starts here. Learn, and report an answer with somebody else's records. It is passed on |
 | `enforce` | Withhold such an answer with status 403 |
 
-Start with `observe` for a few ordinary days. `immunity owners` lists the pages and fields that name an owner. Then set `enforce` and restart the proxy. Every crossing puts the page on the list of [weak spots](defender.md#weak-spots), so a repair of the code can be drafted for it.
+Keep `observe` for a few ordinary days. `immunity owners` lists the pages and fields that name an owner. Then set `enforce` and restart the proxy. Every crossing puts the page on the list of [weak spots](defender.md#weak-spots), so a repair of the code can be drafted for it.
 
 ## What to know before turning it on
 

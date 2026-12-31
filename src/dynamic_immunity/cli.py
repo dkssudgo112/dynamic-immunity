@@ -26,7 +26,7 @@ _OPENED: list[Engine] = []
 def _engine(args: argparse.Namespace) -> Engine:
     home = Path(args.home) if getattr(args, "home", None) else cfg.find_home()
     if not (home / "config.json").is_file():
-        cfg.init_home(home)
+        cfg.new_home(home)
     engine = Engine.open(home)
     _OPENED.append(engine)       # main() closes the database when the command is done
     return engine
@@ -63,7 +63,14 @@ def cmd_init(args: argparse.Namespace) -> int:
     first = not (home / "config.json").exists()
     if first:
         overrides["defender"] = {"providers": []}
-    cfg.init_home(home, overrides)
+    from . import sources
+    try:
+        cfg.new_home(home, overrides, again=args.recommended)
+        if args.source:
+            sources.name(home, args.source)
+    except ValueError as exc:
+        print(f"immunity: {exc}", file=sys.stderr)
+        return 2
     if args.ai or (first and not args.no_ai and sys.stdin.isatty() and
                    input("Set up AI profiles and permissions now? [y/N] ").strip().lower() in ("y", "yes", "네")):
         from .defender.setup import run
@@ -74,9 +81,14 @@ def cmd_init(args: argparse.Namespace) -> int:
         from .defender.setup import run
         if run(argparse.Namespace(task="off", home=str(home))):
             return 2
+    elif first and not args.source and sys.stdin.isatty() and (folder := sources.ask()):
+        sources.name(home, folder)
     engine = Engine.open(home)
     _OPENED.append(engine)
     print(f"Initialized {home}")
+    if first or args.recommended:
+        print("On from the start: reports of records and content that were not for the client, experience from every attack, and more.")
+        print("  config.json lists all of it. What each does: docs/deployment.md#what-to-turn-on")
     if args.upstream:
         from .adapters.http_proxy import learn_self
         served = learn_self(engine, args.upstream)
@@ -89,6 +101,10 @@ def cmd_init(args: argparse.Namespace) -> int:
     else:
         print("AI defender: no model connected. Local rules and offline learning are available.")
         print("  Run immunity ai setup to connect a model and select its permissions.")
+    if told := sources.outlook(engine, roster):
+        print(told)
+    elif first or args.recommended:
+        print("Source code: not named. 'immunity init --source FOLDER' has its packages checked, and its code reviewed by a connected model.")
     if args.survey:
         return cmd_survey(argparse.Namespace(home=str(home), path=args.survey, json=False))
     return 0
@@ -695,7 +711,7 @@ def cmd_install_hooks(args: argparse.Namespace) -> int:
         if home.is_symlink() or (home / "config.json").is_symlink() or path.is_symlink() or path.parent.is_symlink():
             raise ValueError("untrusted hook path")
         if not (home / "config.json").exists():
-            cfg.init_home(home)
+            cfg.new_home(home)
         claude_code._home_for({"cwd": base}, home)
         backup = claude_code.install(path, command)
     except (OSError, ValueError, TypeError):
@@ -1578,8 +1594,10 @@ def cmd_spots(args: argparse.Namespace) -> int:
     print(ui.table(rows, ["id", "state", "page", "kind", "got through", "tried", "weakness"]) if rows else
           "Nothing on record. A survey, or a client that shows a weakness, puts one here.")
     limit = weak_spots.daily(engine)
-    print("\nUp to %d repairs a day start by themselves (patch.daily)." % limit if limit else
-          "\nRepairs start by hand: immunity spots repair [ID]. Set patch.daily to have them start after an attack.")
+    print("\nRepairs start by themselves%s%s." % (
+              ", up to %d a day (patch.daily)" % limit if limit else " (patch.automatic), the next one when you have answered the last",
+              "" if weak_spots.source(engine) else ", once you say where the code is: immunity init --source FOLDER") if limit != 0 else
+          "\nRepairs start by hand: immunity spots repair [ID]. Set patch.automatic to have them start by themselves.")
     if ((engine.config.get("server") or {}).get("owners") or {}).get("mode", "off") == "off":
         print("Answers with somebody else's records are not looked for, so they are missing here. Set server.owners.mode to observe.")
     return 0
@@ -1708,7 +1726,10 @@ def build_parser(parser_type=argparse.ArgumentParser) -> argparse.ArgumentParser
     ai.add_argument("--no-ai", action="store_true", help="disable model calls and keep local learning")
     p.add_argument("--upstream", help="your server's address, to learn which decoy paths it really serves")
     p.add_argument("--mode", choices=["enforce", "observe"])
+    p.add_argument("--source", metavar="FOLDER", help="where the code of the application is: its packages are checked for published "
+                                                      "vulnerabilities, and a connected model reviews it now and after changes")
     p.add_argument("--survey", metavar="PATH", help="also let the AI defender review your code at PATH")
+    p.add_argument("--recommended", action="store_true", help="turn on in an existing installation what a new one starts with")
 
     p = add("prepare", cmd_prepare, "learn and verify configured examples before accepting traffic")
     p.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="maximum wait for activation")

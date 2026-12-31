@@ -152,7 +152,7 @@ Registered systems can also learn an [operation decoder](onboarding.md) named `a
 
 ### Between services
 
-The rules above belong to one application. What carries over to another is the way to write them. The worker keeps it as a [guide](defender.md#experience-from-other-services), a text that a model rewrites after an attack on any service of the operator, from the harmful requests that the present guide would have missed. A new guide replaces the old one only after it did better on every case on record.
+The rules above belong to one application. What carries over to another is the way to write them. The worker keeps it as a [guide](defender.md#experience-from-other-services), a text that a model rewrites after an attack on any service of the operator, from the harmful requests that the present guide would have missed. A new guide replaces the old one only after it did better over the cases on record. Whoever investigates an attack reads it as well, and memory dreaming has it rewritten for a gap that keeps coming back.
 
 ```mermaid
 flowchart TD
@@ -161,9 +161,10 @@ flowchart TD
         E --> I["Worker: investigate, write rules, review"]
         I --> E
     end
-    I -->|"case, after an attack"| T["Teaching guard"]
+    I -->|"case, right after an attack and<br/>again with what proved right"| T["Teaching guard"]
     T -->|"rewrite, try on every case"| T
-    T -->|"guide, if it is better"| W["Worker of every service:<br/>rules before the first attack"]
+    D["Memory dreaming:<br/>a gap that keeps coming back"] -->|"one of three words"| T
+    T -->|"guide, if it is better"| W["Worker of every service:<br/>rules before the first attack,<br/>and every investigation"]
     W -->|"observe, second model"| E
 ```
 

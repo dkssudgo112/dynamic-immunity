@@ -73,7 +73,7 @@ Managed routes are strict allowlists. API data follows the role. Program inputs 
 
 † Only if every profile on that route may also see `events`. Otherwise the model gets the page and the kind of weakness.
 
-`survey` plus `workspace` enables a CLI to read the project directly. The file packer's path exclusions do not apply to that access. Source files and incident samples may contain sensitive information. Use a limited service account and an approved workspace. Model action grants are `notify` for operator messages and approval requests, `propose` for defensive candidates, and `contain` for tightening client or engine state. A role can still perform its own job, such as reviewing a candidate. System alerts and independent human signatures retain their own controls.
+`survey` plus `workspace` enables a CLI to read the project directly. The file packer's path exclusions do not apply to that access. Source files and incident samples may contain sensitive information. Use a limited service account and an approved workspace. Model action grants are `notify` for operator messages and approval requests, `propose` for defensive candidates, and `contain` for tightening client or engine state. A role can still perform its own job, such as reviewing a candidate. The wizard grants `survey`, and `patch` to `codex` and `claude`, only together with [the folder of the source code](deployment.md#code-fixes). For an API it then raises the common limits to 16,384 output tokens and 200,000 input bytes, which a review needs. The plan shows both before it is saved. System alerts and independent human signatures retain their own controls.
 
 ```bash
 immunity ai edit private --allow events,examples,research
